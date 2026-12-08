@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.fadingEdges
@@ -86,7 +87,7 @@ fun PlaybackInfoPanel(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // In the order the picture travels: the file, the server, this device, the screen.
                 plan.infoSections(videoDecoder, audioDecoder, soundPassedThrough = audio?.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM, quality = quality, video = video).forEach { section ->
-                    Text(section.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+                    Text(section.title.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
                     InfoRows(section.rows)
                 }
             }
@@ -109,11 +110,11 @@ fun PlaybackInfoPanel(
 }
 
 @Composable
-private fun InfoRows(rows: List<Pair<String, String>>) {
+private fun InfoRows(rows: List<Pair<dev.nitrate.core.words.Words, dev.nitrate.core.words.Words>>) {
     for ((label, value) in rows) {
         Row {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(120.dp))
-            Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), color = if (label == "Note") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            Text(label.text(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(120.dp))
+            Text(value.text(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), color = if (label.key.endsWith("_note")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         }
     }
 }

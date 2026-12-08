@@ -64,8 +64,8 @@ data class PlaybackReport(
 
         if (videoDecoder != null || audioDecoder != null) {
             section("Decoders in use")
-            videoDecoder?.let { line("Video: ${Decoders.describe(it)}") }
-            audioDecoder?.let { line("Audio: ${Decoders.describe(it)}") }
+            videoDecoder?.let { line("Video: ${Decoders.tierOf(it).name.lowercase()} ($it)") }
+            audioDecoder?.let { line("Audio: ${Decoders.tierOf(it).name.lowercase()} ($it)") }
             line()
         }
 

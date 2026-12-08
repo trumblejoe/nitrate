@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -50,12 +51,12 @@ internal fun YourSetupSection(c: dev.nitrate.android.AppContainer, playback: Pla
                         },
                     )
                 },
-                overlineContent = { Text(v.area.title) },
-                headlineContent = { Text(v.headline) },
+                overlineContent = { Text(v.area.title.text()) },
+                headlineContent = { Text(v.headline.text()) },
                 supportingContent = {
                     Column {
                         // Where it came from ends the line ("read from the TV", "timed by your phone"…).
-                        Text(v.evidenceLine)
+                        Text(v.evidenceLine.text())
                         if (v.actions.isNotEmpty() || v.offers.isNotEmpty()) Row {
                             v.actions.forEach { a ->
                                 TextButton(onClick = {
@@ -71,10 +72,10 @@ internal fun YourSetupSection(c: dev.nitrate.android.AppContainer, playback: Pla
                                         // Not offered on a computer (plugged straight in; no guide for its menus).
                                         YourSetup.Action.TEST_STRAIGHT_IN, YourSetup.Action.GUIDE -> Unit
                                     }
-                                }) { Text(a.label) }
+                                }) { Text(a.label.text()) }
                             }
                             // Settings changes it offers: made only when pressed.
-                            v.offers.forEach { o -> TextButton(onClick = { update { o.change.apply(it) } }) { Text(o.label) } }
+                            v.offers.forEach { o -> TextButton(onClick = { update { o.change.apply(it) } }) { Text(o.label.text()) } }
                         }
                     }
                 },

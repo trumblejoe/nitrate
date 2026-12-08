@@ -206,10 +206,10 @@ class DesktopPlayerTest {
         waitFor("the file") { mpv.loads.size == 1 }
         val diagnosis = kotlinx.coroutines.runBlocking { session.diagnosis(c.capabilities) }
         assertTrue(diagnosis != null, "a diagnosis for a streamed play")
-        session.applyFix(dev.nitrate.core.playback.PlaybackFix.Convert("Have the server convert it", ""))
+        session.applyFix(dev.nitrate.core.playback.PlaybackFix.Convert(dev.nitrate.core.words.Words.plain("Have the server convert it"), null))
         waitFor("converted") { mpv.loads.size == 2 }
         assertTrue(server.resolved.last(), "asked the server to convert")
-        session.applyFix(dev.nitrate.core.playback.PlaybackFix.PlayOriginal("Play the original", ""))
+        session.applyFix(dev.nitrate.core.playback.PlaybackFix.PlayOriginal(dev.nitrate.core.words.Words.plain("Play the original"), null))
         waitFor("as it is") { mpv.loads.size == 3 }
         assertFalse(server.resolved.last(), "the file as it is again")
         session.release()

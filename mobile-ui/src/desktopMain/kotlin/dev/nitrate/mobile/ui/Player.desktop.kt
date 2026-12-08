@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -876,20 +877,23 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
     // In the order the picture travels: the file, the server, this computer (mpv's own readings with it).
     val thisComputer = stringResource(Res.string.player_desktop_info_this_computer)
     val audioProcessing = stringResource(Res.string.player_desktop_info_audio_processing)
-    val sections = listOf(dev.nitrate.core.playback.InfoSection(stringResource(Res.string.player_desktop_info_playing), listOf(stringResource(Res.string.player_desktop_info_player) to "mpv", stringResource(Res.string.player_desktop_info_source) to (if (local) stringResource(Res.string.player_desktop_info_downloaded) else stringResource(Res.string.player_desktop_info_streaming))))) +
+    val sections = listOf(stringResource(Res.string.player_desktop_info_playing) to listOf(stringResource(Res.string.player_desktop_info_player) to "mpv", stringResource(Res.string.player_desktop_info_source) to (if (local) stringResource(Res.string.player_desktop_info_downloaded) else stringResource(Res.string.player_desktop_info_streaming)))) +
         plan.infoSections(
             null, null, pictureWords = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, stringResource(Res.string.player_desktop_info_graphics_card)), soundWords = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
             quality = session.travel.quality.collectAsState().value,
             serverReport = session.serverReport.collectAsState().value,
-        ).map { if (it.title == "This device") it.copy(title = thisComputer, rows = it.rows + listOfNotNull(processing?.let { p -> audioProcessing to p }) + mpvRows) else it }
+        ).map { s ->
+            val rows = s.rows.map { (k, v) -> k.text() to v.text() }
+            if (s.title.key == "info_this_device") thisComputer to rows + listOfNotNull(processing?.let { p -> audioProcessing to p }) + mpvRows else s.title.text() to rows
+        }
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.player_desktop_info)) },
         text = {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                sections.forEachIndexed { i, section ->
-                    Text(section.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = if (i == 0) 0.dp else 10.dp, bottom = 4.dp))
-                    section.rows.forEach { (label, value) ->
+                sections.forEachIndexed { i, (title, rows) ->
+                    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = if (i == 0) 0.dp else 10.dp, bottom = 4.dp))
+                    rows.forEach { (label, value) ->
                         Row(Modifier.padding(vertical = 2.dp)) {
                             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(140.dp))
                             Text(value, style = MaterialTheme.typography.bodyMedium)

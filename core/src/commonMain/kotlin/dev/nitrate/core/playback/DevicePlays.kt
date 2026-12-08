@@ -1,5 +1,10 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.listed
 /**
  * Settings → Tools → What this device plays: for every format, what Android reports, what the TV's
  * HDMI report says, what the checks found, the user's choice in Formats, and what happens; with a
@@ -7,32 +12,34 @@ package dev.nitrate.core.playback
  * itself). Built from what's kept on the device only: no server question, no new check.
  */
 object DevicePlays {
-    enum class Group(val title: String) { PICTURE("Picture"), HDR("HDR"), SOUND("Sound"), SUBTITLES("Subtitles") }
+    enum class Group(val title: Words) { PICTURE(words("devplays_picture")), HDR(words("devplays_hdr")), SOUND(words("devplays_sound")), SUBTITLES(words("devplays_subtitles")) }
 
     data class Row(
         /** The Formats id: "hevc", "range:HDR10", "eac3", [ToneMapping.ID]. */
         val id: String,
-        val name: String,
+        val name: Words,
         val group: Group,
         /** What Android reports, in words ("4K, 10-bit, hardware", "passed through", "no"). */
-        val android: String,
+        val android: Words,
         /** What the TV's HDMI report says ("listed", "not listed"); null where it doesn't say or wasn't read. */
-        val hdmi: String?,
+        val hdmi: Words?,
         /** What the checks found ("Playback test: plays · TV check: shown"); null: none run for it. */
-        val checks: String?,
+        val checks: Words?,
         /** The user's choice in Formats; null: Automatic. */
         val choice: Override?,
         /** What happens to it now ("plays here", "server converts the picture", "tone-mapped here"). */
-        val result: String,
+        val result: Words,
         /** Where the sources disagree, in words; null: they don't. */
-        val disagreement: String? = null,
+        val disagreement: Words? = null,
         /** The change that would settle it, and its button's words. */
         val fix: SettingsChange? = null,
-        val fixLabel: String? = null,
+        val fixLabel: Words? = null,
         /** The choice in words where Formats' own don't fit (subtitles: "Server burns it in"). */
-        val choiceWords: String? = null,
+        val choiceWords: Words? = null,
+        /** Whether Android reports it (HDR formats). */
+        val reported: Boolean = false,
     ) {
-        val choiceLabel: String get() = choiceWords ?: choice?.label ?: "Automatic"
+        val choiceLabel: Words get() = choiceWords ?: choice?.let { Words.of(it.label) } ?: words("devplays_automatic")
     }
 
     /** Every row, picture then HDR then sound then subtitles; formats nothing reports or checked left out, except the common ones. */
@@ -53,28 +60,28 @@ object DevicePlays {
             val burned = kind.id in settings.burnInSubtitles
             val drawn = r?.let { it.outcome == Outcome.PASSED }
             val android = when {
-                caps.engine == PlayerEngine.MPV -> "mpv draws it"
-                caps.engine != PlayerEngine.MEDIA3 -> if (kind == SubtitleKind.SRT || kind == SubtitleKind.WEBVTT) "Apple's player draws it" else "the server burns it in for Apple's player"
-                kind == SubtitleKind.ASS -> "libass draws it, styled (Media3 as plain text without it)"
-                kind.picture -> "Media3 draws the pictures"
-                else -> "Media3 draws the text"
+                caps.engine == PlayerEngine.MPV -> words("devplays_sub_mpv")
+                caps.engine != PlayerEngine.MEDIA3 -> if (kind == SubtitleKind.SRT || kind == SubtitleKind.WEBVTT) words("devplays_sub_apple") else words("devplays_sub_apple_burns")
+                kind == SubtitleKind.ASS -> words("devplays_sub_libass")
+                kind.picture -> words("devplays_sub_media3_pictures")
+                else -> words("devplays_sub_media3_text")
             }
-            val checks = r?.let { "Playback test: " + (it.detail ?: if (drawn == true) "drawn on time" else "not drawn").replaceFirstChar { c -> c.lowercase() } }
+            val checks = r?.let { words("devplays_test", it.detail?.let { d -> Words.plain(d.replaceFirstChar { c -> c.lowercase() }) } ?: if (drawn == true) words("devplays_drawn_on_time") else words("devplays_not_drawn")) }
             var row = Row(
-                subtitleId(kind), "${kind.label} subtitles", Group.SUBTITLES, android, null, checks,
+                subtitleId(kind), words("devplays_kind_subtitles", kind.label), Group.SUBTITLES, android, null, checks,
                 if (burned) Override.NEVER else null,
-                if (burned) "server burns it into the picture" else "drawn here",
-                choiceWords = if (burned) "Server burns it in" else null,
+                if (burned) words("devplays_server_burns_in") else words("devplays_drawn_here"),
+                choiceWords = if (burned) words("devplays_burn_in") else null,
             )
             if (drawn == false && !burned) row = row.copy(
-                disagreement = "Not drawn in the playback test",
-                fix = SettingsChange.BurnInSubtitles(kind.id), fixLabel = "Server burns it in")
+                disagreement = words("devplays_not_drawn_in_test"),
+                fix = SettingsChange.BurnInSubtitles(kind.id), fixLabel = words("devplays_burn_in"))
             row
         }.filter { it.checks != null || it.choice != null } // Only what the playback test (TV) found, or a choice made.
     }
 
     /** The playback test's sound clips of [codec], in words: "stereo plays · 5.1 plays (…, 6 channels, every speaker on its own channel)". */
-    private fun soundTest(check: DeviceCheck?, codec: String): Pair<String?, CheckedClip?> {
+    private fun soundTest(check: DeviceCheck?, codec: String): Pair<Words?, CheckedClip?> {
         val clips = check?.clips ?: return null to null
         var misplaced: CheckedClip? = null
         val parts = PlaybackTest.CLIPS.filter { it.kind == ClipKind.AUDIO && it.codec == codec }.mapNotNull { c ->
@@ -84,13 +91,13 @@ object DevicePlays {
             val played = r.outcome == Outcome.PASSED || r.outcome == Outcome.FALLBACK
             val how = if (c.channels > 2 && played) listOfNotNull(
                 r.decoder?.let(Decoders::describe),
-                r.channels?.let { "$it channels" },
-                ChannelPlacement.words(r.placement, r.channels).replaceFirstChar { it.lowercase() }.takeIf { r.channels != null || r.placement != null },
-            ).joinToString(", ").ifEmpty { null } else null
-            "$name ${r.outcome.label.lowercase()}" + (how?.let { " ($it)" }.orEmpty())
+                r.channels?.let { plural("devplays_channels", it, it) },
+                ChannelPlacement.words(r.placement, r.channels, inSentence = true).takeIf { r.channels != null || r.placement != null },
+            ).takeIf { it.isNotEmpty() }?.joined(words("words_comma")) else null
+            how?.let { words("devplays_clip_outcome_how", name, r.outcome.lower, it) } ?: words("devplays_clip_outcome", name, r.outcome.lower)
         }
         val library = if (codec == "aac") PlaybackTest.libraryOnly(check, PlaybackTest.HE_AAC) else null
-        return (listOfNotNull(parts.joinToString(" · ").ifEmpty { null }?.let { "Playback test: $it" }, library).joinToString(" · ").ifEmpty { null }) to misplaced
+        return listOfNotNull(parts.takeIf { it.isNotEmpty() }?.let { words("devplays_test", it.joined()) }, library?.let { Words.of(it) }).takeIf { it.isNotEmpty() }?.joined() to misplaced
     }
 
     /** The row's id for interlaced video (1080i TV recordings, DVDs). */
@@ -107,17 +114,17 @@ object DevicePlays {
         val hardware = caps.video.values.any { it.hardware }
         val onServer = settings.deinterlaceOnServer
         var row = Row(
-            INTERLACED, "Interlaced video (1080i, DVDs)", Group.PICTURE,
-            if (hardware) "hardware decoders deinterlace (how well depends on the box)" else "software only: does not deinterlace",
+            INTERLACED, words("devplays_interlaced"), Group.PICTURE,
+            if (hardware) words("devplays_hardware_deinterlace") else words("devplays_software_only_deinterlace"),
             null,
-            seen?.let { "TV check: " + when (it.answer) { Answer.YES -> "smooth, no comb lines"; Answer.NO -> "looked combed"; else -> "not sure" } },
+            seen?.let { words("devplays_tv_check", when (it.answer) { Answer.YES -> words("devplays_smooth_no_comb"); Answer.NO -> words("devplays_looked_combed"); else -> words("devplays_not_sure") }) },
             if (onServer) Override.NEVER else null,
-            if (onServer || !hardware) "server deinterlaces it" else "deinterlaced here",
+            if (onServer || !hardware) words("devplays_server_deinterlaces_it") else words("devplays_deinterlaced_here"),
         )
         row = when {
             seen?.answer == Answer.NO && !onServer -> row.copy(
-                disagreement = "Looked combed in the TV check, but it is deinterlaced here",
-                fix = SettingsChange.DeinterlaceOnServer, fixLabel = "Server deinterlaces")
+                disagreement = words("devplays_combed_but_here"),
+                fix = SettingsChange.DeinterlaceOnServer, fixLabel = words("devplays_server_deinterlaces"))
             else -> row
         }
         return row
@@ -135,30 +142,34 @@ object DevicePlays {
             val test = playbackTest(settings.deviceCheck, id)
             val tvCheck = seen.filter { it.format == id && it.format in TvCheck.DECODE_FORMATS }.maxByOrNull { it.atMs }
             if (v == null && test == null && tvCheck == null && settings.overrides[id] == null && id !in COMMON_VIDEO) return@mapNotNull null
-            val android = v?.let { "${it.maxHeight}p, ${if (it.tenBit) "10-bit" else "8-bit"}, ${if (it.hardware) "hardware" else "software"}" + (CodecLevels.describeDecoder(it)?.let { d -> ", $d" } ?: "") } ?: "no"
+            val android = v?.let {
+                val bits = words("audiopath_bits", if (it.tenBit) 10 else 8)
+                val kind = if (it.hardware) words("devplays_hardware") else words("devplays_software")
+                CodecLevels.describeDecoder(it)?.let { d -> words("devplays_android_caps_decoder", it.maxHeight, bits, kind, d) } ?: words("devplays_android_caps", it.maxHeight, bits, kind)
+            } ?: words("devplays_no")
             val checks = listOfNotNull(
-                test?.let { "Playback test: ${it.label.lowercase()}" },
-                tvCheck?.let { "TV check: " + if (it.answer == Answer.YES) "plays" else if (it.answer == Answer.NO) "did not play smoothly" else "not sure" },
-                PlaybackTest.measured(settings.deviceCheck, id)?.let { if ("played smoothly" in it) "your hardest file: smooth" else "your hardest file: too demanding" },
-            ).joinToString(" · ").ifEmpty { null }
+                test?.let { words("devplays_test", it.lower) },
+                tvCheck?.let { words("devplays_tv_check", if (it.answer == Answer.YES) words("outcome_passed_lower") else if (it.answer == Answer.NO) words("devplays_not_smooth") else words("devplays_not_sure")) },
+                PlaybackTest.measured(settings.deviceCheck, id)?.let { if (it.key == "ptest_hardest_smooth" || it.key == "ptest_hardest_smooth_frames") words("devplays_hardest_smooth") else words("devplays_hardest_demanding") },
+            ).takeIf { it.isNotEmpty() }?.joined()
             val plays = test?.let { it == Outcome.PASSED || it == Outcome.FALLBACK } ?: tvCheck?.answer?.let { if (it == Answer.UNSURE) null else it == Answer.YES }
             val choice = settings.overrides[id]
             val name = capabilityLabel(id)
-            var row = Row(id, name, Group.PICTURE, android, null, checks, choice,
+            var row = Row(id, Words.of(name), Group.PICTURE, android, null, checks, choice,
                 if (cap.allowed) Decoders.playsHere(id) else Decoders.serverConverts(id))
             // The level and frame-rate clips against the decoder's rating.
             val rated = speedClips(settings.deviceCheck, id, v)
-            row = row.copy(checks = listOfNotNull(row.checks, rated?.first).joinToString(" · ").ifEmpty { null })
+            row = row.copy(checks = listOfNotNull(row.checks, rated?.first).takeIf { it.isNotEmpty() }?.joined())
             row = when {
                 rated?.second != null && choice == null -> row.copy(
                     disagreement = rated.second,
-                    fix = rated.third, fixLabel = rated.third?.let { "Set $name to This device" })
+                    fix = rated.third, fixLabel = rated.third?.let { words("devplays_set_this_device", name) })
                 plays == true && v == null && choice == null -> row.copy(
-                    disagreement = "Plays in the checks, though this device does not report it",
-                    fix = SettingsChange.ForceAllow(id), fixLabel = "Set $name to This device")
+                    disagreement = words("devplays_plays_unreported"),
+                    fix = SettingsChange.ForceAllow(id), fixLabel = words("devplays_set_this_device", name))
                 plays == false && v != null && choice == null -> row.copy(
-                    disagreement = "This device reports it, but it did not play well in the checks",
-                    fix = SettingsChange.ConvertHere(id), fixLabel = "Server converts $name")
+                    disagreement = words("devplays_reported_plays_badly"),
+                    fix = SettingsChange.ConvertHere(id), fixLabel = words("devplays_server_converts", name))
                 else -> row
             }
             row
@@ -170,17 +181,17 @@ object DevicePlays {
      * they found, and where they disagree with it (played beyond its rating: This device lifts the
      * limits sent to the server; rated for it but didn't play well: nothing to change, said).
      */
-    private fun speedClips(check: DeviceCheck?, codec: String, v: VideoCodecCaps?): Triple<String, String?, SettingsChange?>? {
+    private fun speedClips(check: DeviceCheck?, codec: String, v: VideoCodecCaps?): Triple<Words, Words?, SettingsChange?>? {
         val clips = check?.clips ?: return null
         val tried = PlaybackTest.CLIPS.filter { it.codec == codec && (it.level != null && it.fps == 24 || it.fps != 24) }
             .mapNotNull { c -> clips[c.key]?.let { c to (it.outcome == Outcome.PASSED || it.outcome == Outcome.FALLBACK) } }
         if (tried.isEmpty()) return null
-        val found = tried.joinToString(" · ") { (c, ok) -> "${c.label.removePrefix(codecLabel(codec)).trim()}: ${if (ok) "plays" else "does not play well"}" }
+        val found = tried.map { (c, ok) -> c.label.removePrefix(codecLabel(codec)).trim().let { n -> if (ok) words("devplays_clip_plays", n) else words("devplays_clip_plays_badly", n) } }.joined()
         val beyond = tried.firstOrNull { (c, ok) -> ok && v != null && !c.claimed(DeviceCapabilities(mapOf(codec to v), emptyMap(), emptySet(), 3840, 2160, "")) }
         val short = tried.firstOrNull { (c, ok) -> !ok && v != null && c.claimed(DeviceCapabilities(mapOf(codec to v), emptyMap(), emptySet(), 3840, 2160, "")) }
         return when {
-            beyond != null -> Triple(found, "The playback test played ${beyond.first.label.removePrefix(codecLabel(codec)).trim()}, beyond what its decoder is rated for", SettingsChange.ForceAllow(codec))
-            short != null -> Triple(found, "Its decoder is rated for ${short.first.label.removePrefix(codecLabel(codec)).trim()}, but it did not play well in the playback test", null)
+            beyond != null -> Triple(found, words("devplays_beyond_rating", beyond.first.label.removePrefix(codecLabel(codec)).trim()), SettingsChange.ForceAllow(codec))
+            short != null -> Triple(found, words("devplays_rated_but_badly", short.first.label.removePrefix(codecLabel(codec)).trim()), null)
             else -> Triple(found, null, null)
         }
     }
@@ -210,47 +221,51 @@ object DevicePlays {
             val choice = settings.overrides[id]
             val transfer = ToneMapping.transferOf(f)
             val result = when {
-                CapabilityRules.hdrFormats(caps, settings).any { it.id == id && it.allowed } -> "shown as $name"
-                f == "HDR10Plus" && "HDR10" in allowed -> "plays as HDR10"
-                transfer != null && ToneMapping.here(caps, settings, transfer) -> "tone-mapped here"
-                f == "DOVI" && ("DOVIWithHDR10" in allowed) -> "plays as its HDR10 layer"
-                else -> "server tone-maps"
+                CapabilityRules.hdrFormats(caps, settings).any { it.id == id && it.allowed } -> words("videopath_shown_as", name)
+                f == "HDR10Plus" && "HDR10" in allowed -> words("outcome_fallback_lower")
+                transfer != null && ToneMapping.here(caps, settings, transfer) -> words("decoders_tone_mapped_here")
+                f == "DOVI" && ("DOVIWithHDR10" in allowed) -> words("devplays_hdr10_layer")
+                else -> words("decoders_server_tone_maps")
             }
             // The playback test's clips of this HDR in each codec (HEVC, AV1, VP9 for HDR10), decoder named.
             val byCodec = PlaybackTest.CLIPS.filter { it.kind == ClipKind.VIDEO && it.hdr == f && it.dolbyVisionProfile == null }
                 .mapNotNull { c -> settings.deviceCheck?.clips?.get(c.key)?.let { c to it } }
-            val tested = byCodec.joinToString(" · ") { (c, r) -> "${codecLabel(c.codec)} ${r.outcome.label.lowercase()}" + (r.decoder?.let { " (${Decoders.describe(it)})" }.orEmpty()) }
-                .ifEmpty { null }?.let { "Playback test: $it" }
+            val tested = byCodec.map { (c, r) -> r.decoder?.let { words("devplays_clip_outcome_how", codecLabel(c.codec), r.outcome.lower, Decoders.describe(it)) } ?: words("devplays_clip_outcome", codecLabel(c.codec), r.outcome.lower) }
+                .takeIf { it.isNotEmpty() }?.let { words("devplays_test", it.joined()) }
             val ownProfile7 = if (f == "DOVI") PlaybackTest.libraryOnly(settings.deviceCheck, PlaybackTest.PROFILE_7) else null
-            val tvSaid = shown?.let { "TV check: " + (if (it == Answer.YES) "shown" else "not shown") + (if (phone) " (measured by your phone: ${latest?.phone})" else "") }
-            val checks = listOfNotNull(tvSaid, tested, ownProfile7).joinToString(" · ").ifEmpty { null }
+            val tvSaid = shown?.let { val what = if (it == Answer.YES) words("devplays_shown") else words("devplays_not_shown"); if (phone) words("devplays_tv_check_phone", what, latest?.phone.orEmpty()) else words("devplays_tv_check", what) }
+            val checks = listOfNotNull(tvSaid, tested, ownProfile7?.let { Words.of(it) }).takeIf { it.isNotEmpty() }?.joined()
             val decodes = { ok: Boolean -> byCodec.filter { (_, r) -> (r.outcome == Outcome.PASSED || r.outcome == Outcome.FALLBACK) == ok }.map { (c, _) -> codecLabel(c.codec) } }
             val someFail = decodes(false).takeIf { it.isNotEmpty() && decodes(true).isNotEmpty() }
             // The TV check wins; without an answer, the HDMI report.
             val takes = shown?.let { it == Answer.YES } ?: inReport
-            var row = Row(id, name, Group.HDR, if (reported) "yes" else "no", inReport?.let { if (it) "listed" else "not listed" }, checks, choice, result)
+            var row = Row(id, Words.of(name), Group.HDR, if (reported) words("devplays_yes") else words("devplays_no"), inReport?.let { if (it) words("devplays_listed") else words("devplays_not_listed") }, checks, choice, result, reported = reported)
             row = when {
                 takes == true && !reported && choice == null -> row.copy(
-                    disagreement = if (shown == Answer.YES) (if (phone) "Your phone measured it on the TV" else "Your TV showed it") + ", though Android does not report it" else "The HDMI report lists it, though Android does not",
-                    fix = SettingsChange.ForceAllow(id), fixLabel = "Set $name to This device")
+                    disagreement = if (shown == Answer.YES) (if (phone) words("devplays_phone_measured_unreported") else words("devplays_tv_showed_unreported")) else words("devplays_hdmi_lists_unreported"),
+                    fix = SettingsChange.ForceAllow(id), fixLabel = words("devplays_set_this_device", name))
                 shown == Answer.NO && (reported || choice == Override.ALWAYS) && choice != Override.NEVER -> row.copy(
-                    disagreement = "${if (choice == Override.ALWAYS) "Set to This device" else "Android reports it"}, but " + (if (phone) "your phone measured it not shown on the TV" else "your TV did not show it") +
-                        (WiringDetect.hint(id, settings.wiringNow)?.let { " · $it" } ?: ""),
-                    fix = SettingsChange.ConvertHere(id), fixLabel = "Server converts $name")
+                    disagreement = when {
+                        choice == Override.ALWAYS && phone -> words("devplays_set_but_phone_not_shown")
+                        choice == Override.ALWAYS -> words("devplays_set_but_tv_not_shown")
+                        phone -> words("devplays_reported_but_phone_not_shown")
+                        else -> words("devplays_reported_but_tv_not_shown")
+                    }.let { w -> WiringDetect.hint(id, settings.wiringNow)?.let { listOf(w, Words.of(it)).joined() } ?: w },
+                    fix = SettingsChange.ConvertHere(id), fixLabel = words("devplays_server_converts", name))
                 shown == null && inReport == false && reported -> row.copy(
-                    disagreement = "Android reports it, but the HDMI report does not list it: the TV & receiver check settles it")
+                    disagreement = words("devplays_reported_not_listed"))
                 // One codec's HDR failing while another's plays is about that codec: Server converts it in Formats if its HDR files fail.
                 someFail != null -> row.copy(
-                    disagreement = "${someFail.joinToString(" and ")} $name did not play in the playback test, though ${decodes(true).joinToString(" and ")} $name did")
+                    disagreement = words("devplays_some_codecs_fail", listed(someFail), name, listed(decodes(true))))
                 else -> row
             }
             row
-        }.filter { it.android == "yes" || it.hdmi != null || it.checks != null || it.choice != null || it.id in COMMON_HDR }
+        }.filter { it.reported || it.hdmi != null || it.checks != null || it.choice != null || it.id in COMMON_HDR }
         val toneMap = ToneMapping.capability(caps, settings)?.let { cap ->
             Row(
-                ToneMapping.ID, capabilityLabel(ToneMapping.ID), Group.HDR,
-                "asks the decoder (Android 12+)", null,
-                listOfNotNull(ToneMapping.found(settings.deviceCheck)?.let { "Playback test: $it" }, ToneMapping.leftAsHdr(caps, settings)).joinToString(" · ").ifEmpty { null },
+                ToneMapping.ID, Words.of(capabilityLabel(ToneMapping.ID)), Group.HDR,
+                words("devplays_asks_decoder"), null,
+                listOfNotNull(ToneMapping.found(settings.deviceCheck)?.let { words("devplays_test", it) }, ToneMapping.leftAsHdr(caps, settings)?.let { Words.of(it) }).takeIf { it.isNotEmpty() }?.joined(),
                 settings.overrides[ToneMapping.ID],
                 if (cap.allowed) Decoders.playsHere(ToneMapping.ID) else Decoders.serverConverts(ToneMapping.ID),
             )
@@ -272,49 +287,48 @@ object DevicePlays {
             val (tested, misplaced) = soundTest(settings.deviceCheck, id)
             if (a?.supported != true && receiver == null && timing == null && tested == null && settings.overrides[id] == null && id !in COMMON_AUDIO) return@mapNotNull null
             val android = when {
-                a == null || !a.supported -> "no"
-                a.passthrough && a.decoder != null -> "passed through, or decoded here"
-                a.passthrough -> "passed through"
-                else -> "decoded here"
+                a == null || !a.supported -> words("devplays_no")
+                a.passthrough && a.decoder != null -> words("devplays_passed_or_decoded")
+                a.passthrough -> words("devplays_passed_through")
+                else -> words("devplays_decoded_here")
             }
             val checks = listOfNotNull(
                 receiver?.let {
-                    if (it.phone != null && it.answer == Answer.NO) "TV check: your phone heard nothing"
-                    else "TV check: receiver " + when (it.answer) { Answer.YES -> "showed it"; Answer.NO -> "did not show it"; Answer.UNSURE -> "not sure" }
+                    if (it.phone != null && it.answer == Answer.NO) words("devplays_tv_check_phone_heard_nothing")
+                    else words("devplays_tv_check_receiver", when (it.answer) { Answer.YES -> words("devplays_showed_it"); Answer.NO -> words("devplays_did_not_show_it"); Answer.UNSURE -> words("devplays_not_sure") })
                 },
-                timing?.let { "Sound timing: ${it.verdict.label.lowercase()}" },
+                timing?.let { words("devplays_sound_timing", it.verdict.lower) },
                 tested,
-            ).joinToString(" · ").ifEmpty { null }
+            ).takeIf { it.isNotEmpty() }?.joined()
             val choice = settings.overrides[id]
             val result = when {
                 !cap.allowed -> Decoders.serverConverts(id)
-                id in settings.decodeHere -> "decoded here (your choice)"
-                a?.passthrough == true -> "sent untouched"
-                else -> "decoded here"
+                id in settings.decodeHere -> words("devplays_decoded_here_chosen")
+                a?.passthrough == true -> words("devplays_sent_untouched")
+                else -> words("devplays_decoded_here")
             }
-            var row = Row(id, capabilityLabel(id), Group.SOUND, android, inReport?.let { if (it) "listed" else "not listed" }, checks, choice, result)
+            var row = Row(id, Words.of(capabilityLabel(id)), Group.SOUND, android, inReport?.let { if (it) words("devplays_listed") else words("devplays_not_listed") }, checks, choice, result)
             row = when {
                 // A 5.1 walk with speakers in the wrong place: the decoder's doing; the server converting it puts them right.
                 misplaced != null && choice != Override.NEVER -> row.copy(
-                    disagreement = "In the playback test, " + misplaced.placement!!.misplaced.joinToString("; ").replaceFirstChar { it.lowercase() },
-                    fix = SettingsChange.ConvertHere(id), fixLabel = "Server converts ${capabilityLabel(id)}")
+                    disagreement = words("devplays_misplaced", misplaced.placement!!.misplaced.joinToString("; ").replaceFirstChar { it.lowercase() }),
+                    fix = SettingsChange.ConvertHere(id), fixLabel = words("devplays_server_converts", capabilityLabel(id)))
                 inReport == true && a?.passthrough != true -> row.copy(
-                    disagreement = "The HDMI report lists it, but Android does not pass it through: check the device's sound output setting (Surround: Auto or Best available)")
+                    disagreement = words("devplays_listed_not_passed"))
                 // Not shown, or nothing heard by the phone, though sent untouched: decoding it here (or the server
                 // converting it) is offered alike, never made; settled once it's chosen.
                 receiver?.answer == Answer.NO && receiver.passthrough == true && id !in settings.decodeHere && choice != Override.NEVER -> {
-                    val notShown = if (receiver.phone != null) "your phone heard nothing from the receiver" else "the receiver did not show it"
+                    val notShown = if (receiver.phone != null) words("devplays_phone_heard_nothing") else words("devplays_receiver_not_shown")
                     val decodes = a?.decoder != null
                     row.copy(
-                        disagreement = WiringDetect.hint(id, settings.wiringNow)?.let { "Sent untouched, but $notShown: $it" }
-                            ?: "Sent untouched, but $notShown: check its input decode mode (Auto)",
+                        disagreement = words("devplays_sent_untouched_but", notShown, WiringDetect.hint(id, settings.wiringNow) ?: words("devplays_check_decode_mode")),
                         fix = if (decodes) SettingsChange.DecodeHere(id) else SettingsChange.ConvertHere(id),
-                        fixLabel = if (decodes) "Decode ${capabilityLabel(id)} here" else "Server converts ${capabilityLabel(id)}",
+                        fixLabel = if (decodes) words("devplays_decode_here", capabilityLabel(id)) else words("devplays_server_converts", capabilityLabel(id)),
                     )
                 }
                 a?.supported != true && receiver?.answer == Answer.YES && choice == null -> row.copy(
-                    disagreement = "The receiver showed it, though Android does not report it",
-                    fix = SettingsChange.ForceAllow(id), fixLabel = "Set ${capabilityLabel(id)} to This device")
+                    disagreement = words("devplays_receiver_showed_unreported"),
+                    fix = SettingsChange.ForceAllow(id), fixLabel = words("devplays_set_this_device", capabilityLabel(id)))
                 else -> row
             }
             row

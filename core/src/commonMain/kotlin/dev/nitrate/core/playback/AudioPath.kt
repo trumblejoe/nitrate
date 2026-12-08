@@ -1,5 +1,10 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.joinedAll
+import dev.nitrate.core.words.listed
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.formatOneDecimal
 
 /** How the sound leaves the device: as plain decoded PCM, or untouched for a receiver to decode. */
@@ -28,51 +33,51 @@ data class AudioPath(
     /** Stereo spread over the speakers here ("5.1"), or null. */
     val upmixedTo: String? = null,
     /** Nitrate's sound processing switched on (night mode, dialogue boost). */
-    val processing: List<String> = emptyList(),
+    val processing: List<Words> = emptyList(),
     /** For surround formats a receiver could take untouched but that were decoded here: why. */
-    val decodedWhy: String? = null,
+    val decodedWhy: Words? = null,
 ) {
     /** Rows for the Info panel, after the general ones. */
-    fun rows(): List<Pair<String, String>> = buildList {
-        val file = listOfNotNull(inCodec?.uppercase(), channels(inChannels), rate(inRateHz), inBits?.let { "$it-bit" })
-        if (file.isNotEmpty()) add("Audio in file" to file.joinToString(" · "))
+    fun rows(): List<Pair<Words, Words>> = buildList {
+        val file = listOfNotNull(inCodec?.uppercase(), channels(inChannels), rate(inRateHz), inBits?.let { words("audiopath_bits", it) })
+        if (file.isNotEmpty()) add(words("audiopath_audio_file") to file.joinedAll())
         when (delivery) {
-            AudioDelivery.BITSTREAM -> add("Handling" to "Sent untouched for the TV or receiver to decode")
-            AudioDelivery.DECODED -> add("Handling" to listOfNotNull("Decoded on this device", upmixedTo?.let { "upmixed stereo → $it" }).plus(processing).joinToString(" · "))
+            AudioDelivery.BITSTREAM -> add(words("audiopath_handling") to words("audiopath_sent_untouched_tv_receiver"))
+            AudioDelivery.DECODED -> add(words("audiopath_handling") to listOfNotNull(words("audiopath_decoded_device"), upmixedTo?.let { words("audiopath_upmixed", it) }).plus(processing).joined())
             null -> Unit
         }
         val out = listOfNotNull(outFormat, channels(outChannels), rate(outRateHz))
-        if (out.isNotEmpty()) add("Audio out" to out.joinToString(" · "))
-        output?.let { add("Output" to it) }
-        decodedWhy?.takeIf { delivery == AudioDelivery.DECODED }?.let { add("Why decoded" to it) }
+        if (out.isNotEmpty()) add(words("audiopath_audio_out") to out.joinedAll())
+        output?.let { add(words("audiopath_output") to Words.of(it)) }
+        decodedWhy?.takeIf { delivery == AudioDelivery.DECODED }?.let { add(words("audiopath_why_decoded") to it) }
         if (delivery == AudioDelivery.DECODED && mixerRateHz != null && outRateHz != null && mixerRateHz != outRateHz) {
-            add("Android mixer" to "${rate(mixerRateHz)} (converted to this unless the device sends audio directly)")
+            add(words("audiopath_android_mixer") to words("audiopath_converted_unless_device_sends", rate(mixerRateHz)!!))
         }
-        hint()?.let { add("Note" to it) }
+        hint()?.let { add(words("audiopath_note") to it) }
     }
 
     /** What a receiver will make of it, when that's worth saying. */
-    fun hint(): String? {
+    fun hint(): Words? {
         val sent = if (delivery == AudioDelivery.DECODED) (mixerRateHz?.takeIf { outRateHz == null } ?: outRateHz) else null
         return when {
             delivery == AudioDelivery.DECODED && outChannels == 2 && (sent ?: 0) > 48_000 ->
-                "Stereo above 48 kHz: many receivers (Denon, Marantz) will not upmix it to surround, offering only Stereo or Direct."
+                words("audiopath_stereo_above_khz_many")
             delivery == AudioDelivery.DECODED && outChannels == 2 ->
-                "Stereo PCM: a receiver can upmix it to all your speakers (e.g. Dolby Surround or DTS Neural:X) if its sound mode is not Direct or Stereo."
+                words("audiopath_stereo_pcm_receiver_can")
             else -> null
         }
     }
 
     private fun channels(n: Int?) = when (n) {
         null, 0 -> null
-        1 -> "mono"
-        2 -> "stereo"
-        6 -> "5.1"
-        8 -> "7.1"
-        else -> "$n ch"
+        1 -> words("audiopath_mono")
+        2 -> words("audiopath_stereo")
+        6 -> Words.plain("5.1")
+        8 -> Words.plain("7.1")
+        else -> words("audiopath_channels", n)
     }
 
-    private fun rate(hz: Int?) = hz?.takeIf { it > 0 }?.let { if (it % 1000 == 0) "${it / 1000} kHz" else "${formatOneDecimal(it / 1000.0)} kHz" }
+    private fun rate(hz: Int?) = hz?.takeIf { it > 0 }?.let { words("audiopath_khz", if (it % 1000 == 0) "${it / 1000}" else formatOneDecimal(it / 1000.0)) }
 
     companion object {
         /** Formats a TV or receiver can take untouched (bitstream), by the server's codec names. */
@@ -83,17 +88,17 @@ data class AudioPath(
          * needs decoded sound), a playback speed other than 1×, or Android saying the output doesn't
          * take it ([outputAccepts]; null when unknown). Null for formats that are always decoded.
          */
-        fun decodeReason(codec: String?, processing: List<String>, speed: Float, outputAccepts: Boolean?, chosen: Boolean = false): String? {
+        fun decodeReason(codec: String?, processing: List<Words>, speed: Float, outputAccepts: Boolean?, chosen: Boolean = false): Words? {
             val c = codec?.lowercase() ?: return null
             if (c !in BITSTREAM_CODECS) return null
             val name = when (c) { "ac3" -> "Dolby Digital"; "eac3" -> "Dolby Digital Plus"; "truehd", "mlp" -> "Dolby TrueHD"; else -> "DTS" }
             return when {
                 // The user's own choice (Picture & Sound → Sync, or the drift fix): no trouble to explain.
-                chosen -> "$name decoded here, as chosen in Picture & Sound."
-                processing.isNotEmpty() -> "${processing.joinToString(" and ").replaceFirstChar { it.uppercase() }} is on, and works only on decoded audio; Sound: Normal sends $name untouched."
-                speed != 1f -> "Playing at ${formatOneDecimal(speed.toDouble())}×: audio at another speed has to be decoded."
-                outputAccepts == false -> "Android reports that this output will not accept $name untouched: check the device's own surround setting (Fire TV: Display & Sounds → Audio → Surround Sound, Best Available or Dolby Digital Plus) and that the TV or receiver supports it (over ARC some TVs pass only Dolby Digital)."
-                outputAccepts == true -> "The output accepts $name untouched, but the player decoded it; Send log would show why."
+                chosen -> words("audiopath_decoded_here_chosen_picture", name)
+                processing.isNotEmpty() -> words("audiopath_processing_on", listed(processing), name)
+                speed != 1f -> words("audiopath_playing_audio_another_speed", formatOneDecimal(speed.toDouble()))
+                outputAccepts == false -> words("audiopath_android_reports_output_will", name)
+                outputAccepts == true -> words("audiopath_output_accepts_untouched_but", name)
                 else -> null
             }
         }

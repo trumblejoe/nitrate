@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,7 +82,7 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     selected = false,
                     onClick = { onOpen(title.itemId) },
                     headlineContent = { Text(title.name) },
-                    supportingContent = { Text(listOfNotNull(pluralStringResource(R.plurals.household_devices_on_devices, count, count), title.delivery, title.reason).joinToString(" · "), style = MaterialTheme.typography.bodySmall) },
+                    supportingContent = { Text(listOfNotNull(pluralStringResource(R.plurals.household_devices_on_devices, count, count), title.delivery.text(), title.reason?.text()).joinToString(" · "), style = MaterialTheme.typography.bodySmall) },
                 )
             }
         }
@@ -110,7 +111,7 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 headlineContent = { Text("${d.userName} · ${d.deviceName}") },
                 supportingContent = {
                     Column {
-                        Text(listOfNotNull(s?.model, s?.app, agoLabel(d.atMs, now)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                        Text(listOfNotNull(s?.model, s?.app, agoLabel(d.atMs, now).text()).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                         Text(
                             listOfNotNull(
                                 d.convertedCount?.let { n -> s?.library?.let { l -> stringResource(R.string.household_devices_converted_in, n, l) } ?: stringResource(R.string.household_devices_converted, n) },
@@ -135,26 +136,26 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
             dev.nitrate.tv.ui.lists.ScrollBox(maxHeight = 440, takeFocus = true) {
             if (s == null) Text(stringResource(R.string.household_devices_unreadable), color = MaterialTheme.colorScheme.onSurfaceVariant)
             s?.let {
-                Rows(stringResource(R.string.household_devices_row_device), listOfNotNull(stringResource(R.string.household_devices_row_model) to it.model, stringResource(R.string.household_devices_row_app) to it.app, stringResource(R.string.household_devices_row_sent) to agoLabel(d.atMs, now), stringResource(R.string.household_devices_row_hdr) to it.displayHdr.joinToString().ifEmpty { stringResource(R.string.household_devices_none) },
-                    d.checkupAskedMs?.let { at -> stringResource(R.string.household_devices_row_checkup) to agoLabel(at, now) }))
-                Rows(stringResource(R.string.household_devices_settings), it.settings.map { l -> l.label to l.value })
-                if (it.counts.isNotEmpty()) Rows(it.library?.let { l -> stringResource(R.string.household_devices_library_overview_named, l) } ?: stringResource(R.string.household_devices_library_overview), it.counts.map { l -> l.label to l.value })
-                if (it.quality.isNotEmpty()) Rows(stringResource(R.string.household_devices_plays_30_days), it.quality.map { l -> l.label to l.value })
-                if (it.seen.isNotEmpty()) Rows(stringResource(R.string.household_devices_tv_check), it.seen.map { l -> l.label to l.value })
+                Rows(stringResource(R.string.household_devices_row_device), listOfNotNull(stringResource(R.string.household_devices_row_model) to it.model, stringResource(R.string.household_devices_row_app) to it.app, stringResource(R.string.household_devices_row_sent) to agoLabel(d.atMs, now).text(), stringResource(R.string.household_devices_row_hdr) to it.displayHdr.joinToString().ifEmpty { stringResource(R.string.household_devices_none) },
+                    d.checkupAskedMs?.let { at -> stringResource(R.string.household_devices_row_checkup) to agoLabel(at, now).text() }))
+                Rows(stringResource(R.string.household_devices_settings), it.settings.map { l -> l.label.text() to l.value.text() })
+                if (it.counts.isNotEmpty()) Rows(it.library?.let { l -> stringResource(R.string.household_devices_library_overview_named, l) } ?: stringResource(R.string.household_devices_library_overview), it.counts.map { l -> l.label.text() to l.value.text() })
+                if (it.quality.isNotEmpty()) Rows(stringResource(R.string.household_devices_plays_30_days), it.quality.map { l -> l.label.text() to l.value.text() })
+                if (it.seen.isNotEmpty()) Rows(stringResource(R.string.household_devices_tv_check), it.seen.map { l -> l.label.text() to l.value.text() })
                 if (d.problems.isNotEmpty()) {
                     Text(stringResource(R.string.household_devices_to_look_at), style = MaterialTheme.typography.titleMedium, color = Amber, modifier = Modifier.padding(top = 8.dp))
-                    d.problems.forEach { p -> Text(p, style = MaterialTheme.typography.bodyMedium) }
+                    d.problems.forEach { p -> Text(p.text(), style = MaterialTheme.typography.bodyMedium) }
                 }
                 if (it.tests.isNotEmpty()) {
                     Text(stringResource(R.string.household_devices_test_plays_heading), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                     it.tests.forEach { t ->
-                        Text("${t.name}: ${t.summary}", style = MaterialTheme.typography.bodyMedium, color = if (t.ok) MaterialTheme.colorScheme.onSurface else Amber)
-                        (t.answers.map { a -> "${a.label} ${a.value}" } + t.differences).forEach { line -> Text("   $line", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Text("${t.name}: ${t.summary.text()}", style = MaterialTheme.typography.bodyMedium, color = if (t.ok) MaterialTheme.colorScheme.onSurface else Amber)
+                        (t.answers.map { a -> "${a.label.text()} ${a.value.text()}" } + t.differences.map { x -> x.text() }).forEach { line -> Text("   $line", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
                 if (it.converted.isNotEmpty()) {
                     Text(stringResource(R.string.household_devices_converted_here, it.converted.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                    it.converted.take(60).forEach { c -> Text(listOfNotNull(c.name, c.reason).joinToString(": "), style = MaterialTheme.typography.bodySmall) }
+                    it.converted.take(60).forEach { c -> Text(listOfNotNull(c.name, c.reason?.text()).joinToString(": "), style = MaterialTheme.typography.bodySmall) }
                 }
             }
             }

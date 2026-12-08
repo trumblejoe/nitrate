@@ -1,5 +1,6 @@
 package dev.nitrate.core.setup
 
+import dev.nitrate.core.words.code
 import dev.nitrate.core.backup.DeviceBackups
 import dev.nitrate.core.backup.DeviceSettings
 import dev.nitrate.core.backup.Difference
@@ -183,7 +184,7 @@ object Checkup {
 
     /** The due checks for the admin's Household devices page: check → state and why. */
     fun summaryLines(items: List<CheckupItem>): List<dev.nitrate.core.playback.SummaryLine> =
-        items.filter { it.due }.map { dev.nitrate.core.playback.SummaryLine(it.part.title, (listOf(it.state.label) + it.reasons).joinToString(" · ")) }
+        items.filter { it.due }.map { dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.of(it.part.title), dev.nitrate.core.words.Words.of((listOf(it.state.label) + it.reasons).joinToString(" · "))) }
 
     /** Each due check with its reasons, as the menu's mark remembers them: a new reason marks Settings again. */
     fun reasonKeys(items: List<CheckupItem>): Set<String> =
@@ -219,7 +220,7 @@ object Checkup {
      * Settings again, as a due check does.
      */
     fun formatKeys(caps: dev.nitrate.core.playback.DeviceCapabilities, settings: PlaybackSettings): Set<String> =
-        dev.nitrate.core.playback.DevicePlays.rows(caps, settings).mapNotNull { r -> r.disagreement?.let { "formats:${r.id}:$it" } }.toSet()
+        dev.nitrate.core.playback.DevicePlays.rows(caps, settings).mapNotNull { r -> r.disagreement?.let { "formats:${r.id}:${it.code()}" } }.toSet()
 
     /** Fixes real plays suggest ([PlayTrouble]), shown beside the checks: they're offered in Picture & Sound. */
     fun fromPlays(settings: PlaybackSettings): Int = PlayTrouble.suggestions(settings).size

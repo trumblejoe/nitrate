@@ -1,5 +1,12 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -7,8 +14,8 @@ import kotlin.test.assertTrue
 
 class AudioDecodeReasonTest {
     @Test fun processingComesFirst() {
-        val why = AudioPath.decodeReason("eac3", listOf("dialogue boost"), 1f, outputAccepts = true)!!
-        assertTrue(why.startsWith("Dialogue boost is on"), why)
+        val why = AudioPath.decodeReason("eac3", listOf(dev.nitrate.core.words.words("predict_dialogue_boost")), 1f, outputAccepts = true)!!
+        assertTrue(why.startsWith("Sound processing is on (dialogue boost)"), why)
         assertTrue("Dolby Digital Plus" in why, why)
     }
 
@@ -28,8 +35,8 @@ class AudioDecodeReasonTest {
     }
 
     @Test fun rowShowsOnlyWhenDecoded() {
-        val path = AudioPath(inCodec = "eac3", delivery = AudioDelivery.DECODED, decodedWhy = "because")
-        assertEquals("because", path.rows().toMap()["Why decoded"])
-        assertNull(path.copy(delivery = AudioDelivery.BITSTREAM).rows().toMap()["Why decoded"])
+        val path = AudioPath(inCodec = "eac3", delivery = AudioDelivery.DECODED, decodedWhy = Words.plain("because"))
+        assertEquals("because", path.rows().english().toMap()["Why decoded"])
+        assertNull(path.copy(delivery = AudioDelivery.BITSTREAM).rows().english().toMap()["Why decoded"])
     }
 }

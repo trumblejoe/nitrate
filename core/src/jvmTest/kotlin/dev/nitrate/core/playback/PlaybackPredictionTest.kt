@@ -1,5 +1,12 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.jellyfin.ProfileCheck
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.model.MediaStream
@@ -95,7 +102,7 @@ class PlaybackPredictionTest {
         val p = ProfileCheck.predict(tv.copy(hdr = emptySet()), PlaybackSettings(), film(), encoders = intel)
         // 10-bit HEVC isn't read on the chip here, so the processor reads it first.
         assertEquals("Read on the processor, encoded to HEVC on the graphics chip (Intel Quick Sync)", p.conversion)
-        assertTrue(p.rows().any { it.first == "Conversion" })
+        assertTrue(p.rows().any { it.first.english() == "Conversion" })
         assertEquals("Tone-mapped to SDR by the server on the graphics chip (Intel Quick Sync) (see why above)", p.hdr)
         // HEVC encoding off on the server: the picture comes out as H.264 whatever the device takes.
         val noHevc = ProfileCheck.predict(tv.copy(hdr = emptySet()), PlaybackSettings(), film(), encoders = intel.copy(hevc = false, hevc10Decode = true, toneMapping = "off"))
@@ -171,7 +178,7 @@ class PlaybackPredictionTest {
     @Test fun nightModeDecodesSurroundAndSaysSo() {
         val p = ProfileCheck.predict(tv, PlaybackSettings(nightMode = true), film())
         assertEquals(SoundRoute.DECODED, p.sound)
-        assertTrue("Night mode is on" in p.soundDetail!!, p.soundDetail)
+        assertTrue("Sound processing is on (night mode)" in p.soundDetail!!, p.soundDetail)
     }
 
     @Test fun aTitleThatFailedHereBeforeIsTriedAsItIs() {
@@ -209,7 +216,7 @@ class PlaybackPredictionTest {
         assertEquals(1, o.count(OverviewFilter.DIRECT))
         assertEquals(1, o.count(OverviewFilter.SOUND))
         assertEquals("Plays (2020)", entries[0].name)
-        val report = o.report()
+        val report = kotlinx.coroutines.runBlocking { o.report(say = { it.english() }) }
         assertTrue("== Audio converted (1) ==" in report, report)
         assertTrue("- Loud:" in report, report)
         assertTrue("converted to AAC converted" !in report, report)

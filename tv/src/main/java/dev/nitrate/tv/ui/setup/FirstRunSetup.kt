@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.setup
 
+import dev.nitrate.android.words.text
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -348,9 +349,9 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
                     },
                     modifier = Modifier.width(28.dp),
                 )
-                Text(v.area.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(160.dp))
+                Text(v.area.title.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(160.dp))
                 // Where it came from beside it ("read from the TV", "measured by your phone"…).
-                Text(v.brief, style = MaterialTheme.typography.titleMedium)
+                Text(v.brief.text(), style = MaterialTheme.typography.titleMedium)
             }
         }
     }

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,7 +67,7 @@ fun DevicePlaysScreen(
             if (inGroup.isEmpty()) return@forEach
             item(key = "h-${group.name}") {
                 Text(
-                    group.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    group.title.text(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
                 )
             }
@@ -75,19 +76,19 @@ fun DevicePlaysScreen(
                     modifier = Modifier.clickable {
                         if (r.fix == null) actions.nav.navigate(SettingsPageRoute((if (r.group == DevicePlays.Group.SUBTITLES) SettingsPage.SUBTITLES else SettingsPage.ADVANCED).name))
                     },
-                    headlineContent = { Text((if (r.disagreement != null) "⚠ " else "") + r.name) },
+                    headlineContent = { Text((if (r.disagreement != null) "⚠ " else "") + r.name.text()) },
                     supportingContent = {
                         Column {
-                            Text(listOfNotNull(stringResource(Res.string.device_plays_device, r.android.toString()), r.hdmi?.let { stringResource(Res.string.device_plays_hdmi, it.toString()) }, r.checks).joinToString(" · "))
-                            r.disagreement?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            Text(listOfNotNull(stringResource(Res.string.device_plays_device, r.android.text()), r.hdmi?.let { stringResource(Res.string.device_plays_hdmi, it.text()) }, r.checks?.text()).joinToString(" · "))
+                            r.disagreement?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
                             val fix = r.fix
-                            if (fix != null) TextButton(onClick = { scope.launch { c.playbackSettings.update(fix::apply) } }) { Text(r.fixLabel ?: stringResource(Res.string.device_plays_change)) }
+                            if (fix != null) TextButton(onClick = { scope.launch { c.playbackSettings.update(fix::apply) } }) { Text(r.fixLabel?.text() ?: stringResource(Res.string.device_plays_change)) }
                         }
                     },
                     trailingContent = {
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(r.choiceLabel, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                            Text(r.result, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(r.choiceLabel.text(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                            Text(r.result.text(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     },
                 )

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.admin
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -840,7 +841,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
                 onClick = { if (e.canUndo) undoing = e },
                 headlineContent = { Text("${e.itemName.ifBlank { stringResource(R.string.admin_a_title) }} · ${e.kind.label}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = {
-                    Text(listOf(dev.nitrate.core.playback.agoLabel(e.atMs, now), e.userName, e.summary).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(listOf(dev.nitrate.core.playback.agoLabel(e.atMs, now).text(), e.userName, e.summary).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
                 trailingContent = { if (e.canUndo) Text(stringResource(R.string.admin_undo), color = dev.nitrate.tv.ui.theme.accentText()) },
             )

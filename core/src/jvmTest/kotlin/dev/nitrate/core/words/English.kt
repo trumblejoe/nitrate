@@ -62,3 +62,29 @@ fun assertEquals(expected: String?, actual: Words?, message: String? = null) = k
 /** `assertEquals(listOf("Join", "Not now"), choices.map { it.label })`, in English. */
 @JvmName("assertEqualsAll")
 fun assertEquals(expected: List<String?>, actual: List<Words?>, message: String? = null) = kotlin.test.assertEquals(expected, actual.map { it?.english() }, message)
+
+/** The player's Info rows (and the like), in English. */
+@JvmName("englishRows")
+fun List<Pair<Words, Words>>.english(): List<Pair<String, String>> = map { it.english() }
+
+/** `"HDR10" in words`: whether the English has [text]. */
+operator fun Words.contains(text: String): Boolean = text in english()
+
+/** Whether the English starts with [prefix]. */
+fun Words.startsWith(prefix: String): Boolean = english().startsWith(prefix)
+
+/** Whether the English ends with [suffix]. */
+fun Words.endsWith(suffix: String): Boolean = english().endsWith(suffix)
+
+/** Whether any of these, in English, is [text]. */
+@JvmName("containsText")
+operator fun List<Words>.contains(text: String): Boolean = text in english()
+
+/** `assertTrue(cond, words)`: the message in English. */
+fun assertTrue(actual: Boolean, message: Words?) = kotlin.test.assertTrue(actual, message?.english())
+
+/** JUnit's order, message first, in English. */
+fun assertTrue(message: Words?, actual: Boolean) = kotlin.test.assertTrue(actual, message?.english())
+
+/** `assertFalse(cond, words)`: the message in English. */
+fun assertFalse(actual: Boolean, message: Words?) = kotlin.test.assertFalse(actual, message?.english())

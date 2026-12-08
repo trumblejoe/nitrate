@@ -1,16 +1,19 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joinedAll
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.model.MediaStream
 import dev.nitrate.core.model.StreamKind
 import dev.nitrate.core.model.formatOneDecimal
 
 /** What the server will do with a file for this device. */
-enum class PredictedDelivery(val label: String) {
-    DIRECT("Plays as it is"),
-    REMUX("Repackaged by the server"),
-    SOUND_CONVERTED("Audio converted by the server"),
-    CONVERTED("Picture converted by the server"),
+enum class PredictedDelivery(val label: Words, /** In a sentence ("predicted: plays as it is"). */ val lower: Words) {
+    DIRECT(words("predict_plays"), words("predict_plays_lower")),
+    REMUX(words("predict_repackaged_server"), words("predict_repackaged_server_lower")),
+    SOUND_CONVERTED(words("predict_audio_converted_server"), words("predict_audio_converted_server_lower")),
+    CONVERTED(words("predict_picture_converted_server"), words("predict_picture_converted_server_lower")),
 }
 
 /** The server's side of a prediction (from the profile Nitrate sends): see `ProfileCheck`. */
@@ -22,19 +25,19 @@ data class DeliveryVerdict(
 )
 
 /** Which decoder shows the picture (or decodes the sound); [plain] is how Info, Settings and reports say it ([Decoders]). */
-enum class DecoderTier(val label: String, val plain: String) {
-    HARDWARE("Hardware decoder", "This device's hardware"),
-    DEVICE_SOFTWARE("Android's software decoder", "Android's software decoder"),
-    NITRATE_SOFTWARE("Nitrate's software decoder (FFmpeg)", "Nitrate's FFmpeg"),
-    NONE("No picture", "Nothing"),
+enum class DecoderTier(val label: Words, val plain: Words, /** [label] in a sentence. */ val lower: Words, /** [plain] in a sentence. */ val plainLower: Words) {
+    HARDWARE(words("predict_hardware_decoder"), words("predict_device_s_hardware"), words("predict_hardware_decoder_lower"), words("predict_device_s_hardware_lower")),
+    DEVICE_SOFTWARE(words("predict_android_s_software_decoder"), words("predict_android_s_software_decoder"), words("predict_android_s_software_decoder"), words("predict_android_s_software_decoder")),
+    NITRATE_SOFTWARE(words("predict_nitrate_s_software_decoder"), words("predict_nitrate_s_ffmpeg"), words("predict_nitrate_s_software_decoder"), words("predict_nitrate_s_ffmpeg")),
+    NONE(words("predict_no_picture"), words("predict_nothing"), words("predict_no_picture_lower"), words("predict_nothing_lower")),
 }
 
 /** How the sound reaches the speakers. */
-enum class SoundRoute(val label: String) {
-    PASSTHROUGH("Sent untouched for the TV or receiver to decode"),
-    DECODED("Decoded on this device"),
-    CONVERTED("Converted by the server"),
-    NONE("No audio"),
+enum class SoundRoute(val label: Words) {
+    PASSTHROUGH(words("predict_sent_untouched_tv_receiver")),
+    DECODED(words("predict_decoded_device")),
+    CONVERTED(words("predict_converted_server")),
+    NONE(words("predict_no_audio")),
 }
 
 /** The display's mode now and the modes it offers (TV only; null on phones). */
@@ -50,44 +53,46 @@ data class PlaybackPrediction(
     val delivery: PredictedDelivery,
     val reasons: List<String>,
     /** "HEVC 4K 10-bit HDR10". */
-    val picture: String?,
+    val picture: Words?,
     val decoder: DecoderTier,
     val decoderName: String?,
-    val hdr: String?,
+    val hdr: Words?,
     val sound: SoundRoute,
     /** "Dolby Digital Plus 5.1", with why when it's decoded. */
-    val soundDetail: String?,
-    val refresh: String?,
-    val subtitles: String?,
+    val soundDetail: Words?,
+    val refresh: Words?,
+    val subtitles: Words?,
     /** What the device check confirmed (or found wrong) for this kind of file. */
-    val checked: List<String> = emptyList(),
+    val checked: List<Words> = emptyList(),
     /** Where the server converts the picture ("Read on the processor, encoded to HEVC on the graphics chip (Intel Quick Sync)"), from its settings ([ServerEncoders]); null when it isn't converted or that isn't known. */
-    val conversion: String? = null,
+    val conversion: Words? = null,
+    /** The audio track as the file has it ("Dolby Digital Plus 5.1"), for [summary]. */
+    val soundFormat: String? = null,
 ) {
     /** Label → text, for How it plays and the overview's detail. */
-    fun rows(): List<Pair<String, String>> = buildList {
-        add("Server" to (delivery.label + reasons.takeIf { it.isNotEmpty() }?.joinToString("; ", prefix = ": ").orEmpty()))
-        conversion?.let { add("Conversion" to it) }
-        picture?.let { add("Picture" to it) }
-        if (decoder != DecoderTier.NONE) add("Decoder" to decoder.label + (decoderName?.let { " ($it)" } ?: ""))
-        hdr?.let { add("HDR" to it) }
-        if (sound != SoundRoute.NONE) add("Sound" to listOfNotNull(soundDetail, sound.label).joinToString(": "))
-        refresh?.let { add("Refresh rate" to it) }
-        subtitles?.let { add("Subtitles" to it) }
-        checked.forEach { add("Device check" to it) }
+    fun rows(): List<Pair<Words, Words>> = buildList {
+        add(words("predict_server") to (if (reasons.isEmpty()) delivery.label else words("predict_delivery_because", delivery.label, reasons.joinedAll(words("words_semicolon")))))
+        conversion?.let { add(words("predict_conversion") to it) }
+        picture?.let { add(words("predict_picture") to it) }
+        if (decoder != DecoderTier.NONE) add(words("predict_decoder") to (decoderName?.let { words("predict_decoder_named", decoder.label, it) } ?: decoder.label))
+        hdr?.let { add(words("predict_hdr") to it) }
+        if (sound != SoundRoute.NONE) add(words("predict_sound") to (soundDetail?.let { words("predict_sound_route", it, sound.label) } ?: sound.label))
+        refresh?.let { add(words("predict_refresh_rate") to it) }
+        subtitles?.let { add(words("predict_subtitles") to it) }
+        checked.forEach { add(words("predict_device_check") to it) }
     }
 
     /** One line for a list: the route, the picture and the sound. */
-    val summary: String
+    val summary: Words
         get() = listOfNotNull(
             delivery.label,
-            picture?.let { p -> if (decoder == DecoderTier.HARDWARE || decoder == DecoderTier.NONE) p else "$p (${decoder.label.lowercase()})" },
-            soundDetail?.substringBefore(':')?.let { when (sound) {
-                SoundRoute.PASSTHROUGH -> "$it untouched"
-                SoundRoute.DECODED -> "$it decoded"
-                else -> it // already says what it's converted to
-            } },
-        ).joinToString(" · ")
+            picture?.let { p -> if (decoder == DecoderTier.HARDWARE || decoder == DecoderTier.NONE) p else words("predict_picture_on", p, decoder.label) },
+            when (sound) {
+                SoundRoute.PASSTHROUGH -> soundFormat?.let { words("predict_untouched", it) }
+                SoundRoute.DECODED -> soundFormat?.let { words("predict_decoded", it) }
+                else -> soundDetail // already says what it's converted to
+            },
+        ).joinedAll()
 }
 
 object PlaybackPredictor {
@@ -132,8 +137,12 @@ object PlaybackPredictor {
         val keepsHdr = converted && hdrSource && !tonemapped(verdict) && outCodec != null && carriesHdr(outCodec, caps, settings)
         val sdrOut = converted && hdrSource && (tonemapped(verdict) || !keepsHdr)
         val picture = video?.let { v ->
-            if (converted) "${describe(v)}, converted to ${codecLabel(outCodec)}" + (if (keepsHdr) " 10-bit, ${hdrName(v.rangeType)} kept" else if (sdrOut) " SDR" else "")
-            else describe(v)
+            if (converted) when {
+                keepsHdr -> words("predict_converted_kept", describe(v), codecLabel(outCodec), hdrName(v.rangeType))
+                sdrOut -> words("predict_converted_sdr", describe(v), codecLabel(outCodec))
+                else -> words("predict_converted", describe(v), codecLabel(outCodec))
+            }
+            else Words.plain(describe(v))
         }
         val (tier, decoderName) = when {
             video == null -> DecoderTier.NONE to null
@@ -142,23 +151,26 @@ object PlaybackPredictor {
 
         val hdr = video?.let { v ->
             when {
-                converted && keepsHdr -> "${hdrName(v.rangeType)} kept: the server converts it to 10-bit ${codecLabel(outCodec)}, no tone-mapping"
-                converted && sdrOut && !tonemapped(verdict) -> "Tone-mapped to SDR by the server" + (encoders?.toneMapPlace?.let { " $it" } ?: "") +
-                    ": it converts to ${codecLabel(outCodec)}" + (if (outCodec == "h264") ", which carries no HDR" else " 8-bit here, which carries no HDR")
+                converted && keepsHdr -> words("predict_kept_server_converts_bit", hdrName(v.rangeType), codecLabel(outCodec))
+                converted && sdrOut && !tonemapped(verdict) -> {
+                    val place = encoders?.toneMapPlace
+                    if (outCodec == "h264") place?.let { words("predict_sdr_server_at_h264", it, codecLabel(outCodec)) } ?: words("predict_sdr_server_h264", codecLabel(outCodec))
+                    else place?.let { words("predict_sdr_server_at_8bit", it, codecLabel(outCodec)) } ?: words("predict_sdr_server_8bit", codecLabel(outCodec))
+                }
                 else -> hdrPath(v, verdict, caps, settings, dvLayers, encoders)
             }
         }
 
         // Sound.
-        val processing = listOfNotNull("dialogue boost".takeIf { settings.dialogueBoost }, "night mode".takeIf { settings.nightMode })
+        val processing = listOfNotNull(words("predict_dialogue_boost").takeIf { settings.dialogueBoost }, words("predict_night_mode").takeIf { settings.nightMode })
         val audioCodec = audio?.codec?.lowercase()
         val audioDesc = audio?.let { a -> listOfNotNull(codecLabel(a.codec), channels(a.channels)).joinToString(" ") }
         val (sound, soundDetail) = when {
-            audio == null -> SoundRoute.NONE to null
-            verdict.convertsSoundTo != null -> SoundRoute.CONVERTED to "$audioDesc, converted to ${codecLabel(verdict.convertsSoundTo)}"
-            audioCodec in AudioPath.BITSTREAM_CODECS && caps.audio[audioCodec]?.passthrough == true && processing.isEmpty() && audioCodec !in settings.decodeHere -> SoundRoute.PASSTHROUGH to audioDesc
-            audioCodec in AudioPath.BITSTREAM_CODECS -> SoundRoute.DECODED to (audioDesc + ": " + (AudioPath.decodeReason(audioCodec, processing, 1f, outputAccepts = caps.audio[audioCodec]?.passthrough == true, chosen = audioCodec in settings.decodeHere) ?: "decoded here"))
-            else -> SoundRoute.DECODED to audioDesc
+            audio == null -> SoundRoute.NONE to null as Words?
+            verdict.convertsSoundTo != null -> SoundRoute.CONVERTED to words("predict_converted", audioDesc.orEmpty(), codecLabel(verdict.convertsSoundTo))
+            audioCodec in AudioPath.BITSTREAM_CODECS && caps.audio[audioCodec]?.passthrough == true && processing.isEmpty() && audioCodec !in settings.decodeHere -> SoundRoute.PASSTHROUGH to audioDesc?.let { Words.plain(it) }
+            audioCodec in AudioPath.BITSTREAM_CODECS -> SoundRoute.DECODED to words("predict_decoded_because", audioDesc.orEmpty(), AudioPath.decodeReason(audioCodec, processing, 1f, outputAccepts = caps.audio[audioCodec]?.passthrough == true, chosen = audioCodec in settings.decodeHere) ?: words("predict_decoded_here"))
+            else -> SoundRoute.DECODED to audioDesc?.let { Words.plain(it) }
         }
 
         val refresh = display?.let { d -> video?.frameRate?.let { fps -> refreshPlan(fps, d, settings, check?.refresh) } }
@@ -166,15 +178,15 @@ object PlaybackPredictor {
         val subtitles = subtitle?.let { s ->
             val codec = s.codec?.lowercase()
             when {
-                verdict.reasons.any { "subtitles" in it } -> "Drawn into the picture by the server"
+                verdict.reasons.any { "subtitles" in it } -> words("predict_drawn_into_picture_server")
                 isStyledSubtitle(codec) -> when (settings.subtitleStyle.styled) {
-                    StyledSubtitles.FILE -> "Drawn here as the file styles them"
-                    StyledSubtitles.SIMPLE -> "Drawn here, simplified"
-                    StyledSubtitles.MINE -> "Drawn here in your subtitle style"
-                    StyledSubtitles.EXACT -> "Drawn into the picture by the server"
+                    StyledSubtitles.FILE -> words("predict_drawn_here_file_styles")
+                    StyledSubtitles.SIMPLE -> words("predict_drawn_here_simplified")
+                    StyledSubtitles.MINE -> words("predict_drawn_here_your_subtitle")
+                    StyledSubtitles.EXACT -> words("predict_drawn_into_picture_server")
                 }
-                codec in setOf("pgssub", "dvdsub", "dvbsub", "hdmv_pgs_subtitle", "dvd_subtitle") -> "Shown as they are (picture subtitles)"
-                else -> "Drawn here in your subtitle style"
+                codec in setOf("pgssub", "dvdsub", "dvbsub", "hdmv_pgs_subtitle", "dvd_subtitle") -> words("predict_shown_they_picture_subtitles")
+                else -> words("predict_drawn_here_your_subtitle")
             }
         }
 
@@ -191,6 +203,7 @@ object PlaybackPredictor {
             subtitles = subtitles,
             checked = check?.let { checked(it, if (converted) null else video, outCodec, audioCodec, sound, video?.rangeType, video?.frameRate?.let { r -> r in 23.5f..24.5f } == true, settings.frameRateMatch) }.orEmpty(),
             conversion = if (converted && video != null && outCodec != null) encoders?.conversion(video.codec, (video.bitDepth ?: 8) > 8, outCodec) else null,
+            soundFormat = audioDesc,
         )
     }
 
@@ -233,56 +246,64 @@ object PlaybackPredictor {
         return CapabilityRules.profile7Choice(caps, settings, layers).because
     }
 
-    private fun hdrPath(v: MediaStream, verdict: DeliveryVerdict, caps: DeviceCapabilities, settings: PlaybackSettings, dvLayers: DolbyVisionLayers? = null, encoders: ServerEncoders? = null): String? {
+    private fun hdrPath(v: MediaStream, verdict: DeliveryVerdict, caps: DeviceCapabilities, settings: PlaybackSettings, dvLayers: DolbyVisionLayers? = null, encoders: ServerEncoders? = null): Words? {
         val range = v.rangeType ?: return null
         if (range == "SDR" || range == "Unknown") return null
-        if (tonemapped(verdict)) return "Tone-mapped to SDR by the server" + (encoders?.toneMapPlace?.let { " $it" } ?: "") + " (see why above)"
+        if (tonemapped(verdict)) return encoders?.toneMapPlace?.let { words("predict_sdr_server_at_see_above", it) } ?: words("predict_sdr_server_see_above")
         val allowed = CapabilityRules.allowedRangeTypes(caps, settings).toSet()
         val dv = CapabilityRules.hdrFormats(caps, settings).any { it.id == PlaybackSettings.hdrId("DOVI") && it.allowed }
         // A screen without this HDR, whose decoder turns it into SDR here (ToneMapping).
         ToneMapping.transferOf(range)?.takeIf { range in ToneMapping.ranges(caps, settings) && !(range.startsWith("DOVI") && dv) }?.let {
-            return "Tone-mapped to SDR by this device's decoder (the server sends it as it is)"
+            return words("predict_tone_mapped_sdr_device")
         }
         return when {
             range.startsWith("DOVIWithEL") || v.dvProfile == 7 ->
-                "Dolby Vision profile 7 (" + (dvLayers?.short ?: "MEL or FEL: known once played") + ") " + CapabilityRules.profile7(caps, settings, dvLayers).label +
-                    (profile7Because(caps, settings, dvLayers)?.let { ": $it" } ?: "")
-            range.startsWith("DOVI") && dv -> "Dolby Vision" + (v.dvProfile?.let { " (profile $it)" } ?: "") +
-                (if ("DOVI" !in caps.hdr) " as it is from the server. " + VideoPath.hdrUnreported(
-                    caps.hdr, settings.deviceCheck?.seen?.let(TvCheck::showedHdr) == true, caps.model.startsWith("Amazon", ignoreCase = true)) else "")
-            range == "DOVIWithHDR10" || range == "DOVIWithHDR10Plus" -> "HDR10 (Dolby Vision's base layer; this display does not support Dolby Vision)"
-            range == "DOVIWithHLG" -> "HLG (Dolby Vision's base layer)"
-            range == "DOVIWithSDR" -> "SDR (Dolby Vision's base layer)"
-            range == "HDR10Plus" && "HDR10Plus" in allowed -> "HDR10+"
-            range == "HDR10Plus" -> "HDR10 (without the HDR10+ extras)"
-            range in allowed && range !in caps.hdr -> "$range as it is from the server. " + VideoPath.hdrUnreported(
-                caps.hdr, settings.deviceCheck?.seen?.let(TvCheck::showedHdr) == true, caps.model.startsWith("Amazon", ignoreCase = true))
-            range in allowed -> "$range as it is"
-            else -> range
+                (dvLayers?.short ?: words("predict_mel_fel_known_once")).let { kind ->
+                    val how = CapabilityRules.profile7(caps, settings, dvLayers).label
+                    profile7Because(caps, settings, dvLayers)?.let { words("predict_dv7_because", kind, how, it) } ?: words("predict_dv7", kind, how)
+                }
+            range.startsWith("DOVI") && dv -> {
+                val name = v.dvProfile?.let { words("predict_dv_profile", it) } ?: words("predict_dv")
+                if ("DOVI" !in caps.hdr) words("predict_from_server", name, VideoPath.hdrUnreported(
+                    caps.hdr, settings.deviceCheck?.seen?.let(TvCheck::showedHdr) == true, caps.model.startsWith("Amazon", ignoreCase = true)))
+                else name
+            }
+            range == "DOVIWithHDR10" || range == "DOVIWithHDR10Plus" -> words("predict_hdr_dolby_vision_s")
+            range == "DOVIWithHLG" -> words("predict_hlg_dolby_vision_s")
+            range == "DOVIWithSDR" -> words("predict_sdr_dolby_vision_s")
+            range == "HDR10Plus" && "HDR10Plus" in allowed -> Words.plain("HDR10+")
+            range == "HDR10Plus" -> words("predict_hdr_without_hdr_extras")
+            range in allowed && range !in caps.hdr -> words("predict_from_server", range, VideoPath.hdrUnreported(
+                caps.hdr, settings.deviceCheck?.seen?.let(TvCheck::showedHdr) == true, caps.model.startsWith("Amazon", ignoreCase = true)))
+            range in allowed -> words("predict_text", range)
+            else -> Words.plain(range)
         }
     }
 
     /** What happens to the refresh rate for [fps] on this display with this device's setting. */
-    fun refreshPlan(fps: Float, display: DisplaySnapshot, settings: PlaybackSettings, checked: RefreshCheck? = null): String {
+    fun refreshPlan(fps: Float, display: DisplaySnapshot, settings: PlaybackSettings, checked: RefreshCheck? = null): Words {
         val now = display.current
         val cadence = DisplayModes.cadence(fps, now.refreshRate)
         val stays = when (cadence) {
-            DisplayModes.Cadence.JUDDER -> "Stays at ${hz(now.refreshRate)} Hz: slight judder for ${hz(fps)} fps"
-            else -> "Stays at ${hz(now.refreshRate)} Hz, which suits ${hz(fps)} fps"
+            DisplayModes.Cadence.JUDDER -> words("predict_stays_hz_slight_judder", hz(now.refreshRate), hz(fps))
+            else -> words("predict_stays_hz_which_suits", hz(now.refreshRate), hz(fps))
         }
         return when (settings.frameRateMatch) {
-            FrameRateMatch.OFF -> if (cadence == DisplayModes.Cadence.JUDDER) "$stays (refresh-rate matching is off)" else stays
-            FrameRateMatch.SEAMLESS -> if (cadence == DisplayModes.Cadence.JUDDER) "Switches to suit ${hz(fps)} fps only if the TV can without a blank screen; else ${stays.replaceFirstChar { it.lowercase() }}" else stays
+            FrameRateMatch.OFF -> if (cadence == DisplayModes.Cadence.JUDDER) words("predict_refresh_rate_matching_off", stays) else stays
+            FrameRateMatch.SEAMLESS -> if (cadence == DisplayModes.Cadence.JUDDER) words("predict_switches_suit_fps_only", hz(fps), hz(now.refreshRate), hz(fps)) else stays
             FrameRateMatch.ALWAYS -> DisplayModes.best(display.modes, now, fps)?.let { t ->
-                "Switches to ${hz(t.refreshRate)} Hz before it starts" + (checked?.blackMs?.let { " (about ${formatOneDecimal(it / 1000.0)} s of black on this TV)" } ?: " (a moment of black)") +
-                    // Measured by the device check: surround that the receiver stopped taking after a switch.
-                    (if (checked != null && checked.switched && checked.surroundBefore.isNotEmpty() && checked.surroundBackMs == null) "; in the device check, surround sound was not passed through again after the switch" else "")
-            } ?: if (cadence == DisplayModes.Cadence.JUDDER) "$stays (this TV offers no better mode)" else stays
+                // Measured by the device check: surround that the receiver stopped taking after a switch.
+                val lost = checked != null && checked.switched && checked.surroundBefore.isNotEmpty() && checked.surroundBackMs == null
+                checked?.blackMs?.let { ms ->
+                    val s = formatOneDecimal(ms / 1000.0)
+                    if (lost) words("predict_switches_black_lost", hz(t.refreshRate), s) else words("predict_switches_black", hz(t.refreshRate), s)
+                } ?: if (lost) words("predict_switches_moment_lost", hz(t.refreshRate)) else words("predict_switches_moment", hz(t.refreshRate))
+            } ?: if (cadence == DisplayModes.Cadence.JUDDER) words("predict_tv_offers_no_better", stays) else stays
         }
     }
 
     /** What the device check says about this kind of file. */
-    private fun checked(check: DeviceCheck, video: MediaStream?, outCodec: String?, audioCodec: String?, sound: SoundRoute, fileRange: String?, film: Boolean = false, frameRateMatch: FrameRateMatch? = null): List<String> = buildList {
+    private fun checked(check: DeviceCheck, video: MediaStream?, outCodec: String?, audioCodec: String?, sound: SoundRoute, fileRange: String?, film: Boolean = false, frameRateMatch: FrameRateMatch? = null): List<Words> = buildList {
         val clips = PlaybackTest.CLIPS.associateBy { it.key }
         val codec = video?.codec?.lowercase() ?: outCodec
         if (codec != null) {
@@ -294,24 +315,24 @@ object PlaybackPredictor {
                 .filter { (c, _) -> c.kind == ClipKind.VIDEO && c.codec == codec }
                 .sortedWith(compareBy({ (c, _) -> if (c.height >= height) 0 else 1 }, { (c, _) -> if (c.tenBit == tenBit) 0 else 1 }, { (c, _) -> if (c.hdr == hdr) 0 else 1 }, { (c, _) -> kotlin.math.abs(c.height - height) }))
                 .firstOrNull()
-            match?.let { (c, r) -> add("${c.label}: ${r.outcome.label.lowercase()}" + (r.decoder?.let { " ($it)" } ?: "")) }
+            match?.let { (c, r) -> add(r.decoder?.let { words("predict_clip_outcome_by", c.label, r.outcome.lower, it) } ?: words("predict_clip_outcome", c.label, r.outcome.lower)) }
         }
         // What the user saw at the TV and receiver for this kind of file (the TV & receiver check).
         val hdrKind = fileRange?.let { r -> when { r.startsWith("DOVI") -> "DOVI"; r.startsWith("HDR10") -> "HDR10"; r == "HLG" -> "HLG"; else -> null } }
         // The person's answers and the phone's alike (the later of the two), the phone's own words quoted; film motion for a film at 24.
         addAll(TvCheck.quoted(check.seen, hdrKind, audioCodec.takeIf { sound == SoundRoute.PASSTHROUGH }, film, frameRateMatch))
         // How its sound kept time passed through (the sound timing check).
-        audioCodec?.let { SoundTiming.quoted(check, it) }?.let { add(it) }
+        audioCodec?.let { SoundTiming.quoted(check, it) }?.let { add(Words.of(it)) }
         if (audioCodec != null) {
             // The format's plain clip before its 5.1 walk.
             check.clips.entries.filter { (asset, _) -> clips[asset]?.let { it.kind == ClipKind.AUDIO && it.codec == audioCodec } == true }.minByOrNull { (asset, _) -> clips.getValue(asset).channels }?.let { (asset, r) ->
                 val label = clips.getValue(asset).label
                 add(when {
-                    r.outcome != Outcome.PASSED -> "$label: ${r.outcome.label.lowercase()}"
-                    r.passthrough == true -> "$label went out untouched"
-                    r.passthrough == false && audioCodec in AudioPath.BITSTREAM_CODECS && sound == SoundRoute.PASSTHROUGH -> "$label was decoded in the check, though the output now accepts it untouched"
-                    r.passthrough == false -> "$label was decoded here"
-                    else -> "$label plays"
+                    r.outcome != Outcome.PASSED -> words("predict_clip_outcome", label, r.outcome.lower)
+                    r.passthrough == true -> words("predict_went_out_untouched", label)
+                    r.passthrough == false && audioCodec in AudioPath.BITSTREAM_CODECS && sound == SoundRoute.PASSTHROUGH -> words("predict_was_decoded_check_though", label)
+                    r.passthrough == false -> words("predict_was_decoded_here", label)
+                    else -> words("predict_plays_2", label)
                 })
             }
         }

@@ -1,5 +1,12 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.jellyfin.JellyfinDeviceProfile
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.model.MediaStream
@@ -35,7 +42,7 @@ class StutterFindingTest {
         val profile = JellyfinDeviceProfile.create(rated41, limited)
         assertTrue(profile.codecProfiles.any { p -> p.codec == "h264" && p.applyConditions.isEmpty() && p.conditions.any { it.property == "VideoLevel" && it.value == "41" } })
         val d = PlaybackDoctor.diagnose(plan(anime(51, 4)).copy(method = PlayMethod.TRANSCODE, transcodeReasons = listOf("VideoLevelNotSupported")), rated41, limited)
-        assertTrue(d.findings.flatMap { it.fixes }.any { it.label == "Lift the level 4.1 limit for H.264" }, d.findings.toString())
+        assertTrue(d.findings.flatMap { it.fixes }.any { it.label.english() == "Lift the level 4.1 limit for H.264" }, d.findings.toString())
     }
 
     @Test fun tooManyReferenceFramesUnderALowerLabel() {

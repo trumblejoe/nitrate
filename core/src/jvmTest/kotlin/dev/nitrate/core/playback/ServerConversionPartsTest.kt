@@ -1,5 +1,11 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -33,11 +39,11 @@ class ServerConversionPartsTest {
 
     @Test
     fun infoShowsWhatTheServerIsDoing() {
-        val rows = VideoPath(inFps = 23.976f, serverReport = converting.copy(parts = ConversionParts(decode = "software", encode = "software", encoder = "libx264"))).rows().toMap()
+        val rows = VideoPath(inFps = 23.976f, serverReport = converting.copy(parts = ConversionParts(decode = "software", encode = "software", encoder = "libx264"))).rows().english().toMap()
         assertTrue(rows.getValue("Working").startsWith("Picture converted to H.264, decoded and encoded on the processor, running at 96 fps"), rows.toString())
         // Who decodes on the device is the Picture decoder row; Decoding says only tunneled.
-        assertEquals(null, VideoPath(software = true).rows().toMap()["Decoding"])
-        assertEquals("tunnelled", VideoPath(tunneled = true).rows().toMap()["Decoding"])
+        assertEquals(null, VideoPath(software = true).rows().english().toMap()["Decoding"])
+        assertEquals("tunnelled", VideoPath(tunneled = true).rows().english().toMap()["Decoding"])
     }
 
     @Test
@@ -49,21 +55,21 @@ class ServerConversionPartsTest {
             isHls = true, audioIndex = 1, subtitleIndex = -1, externalSubtitles = emptyList(), transcodeReasons = listOf("VideoCodecNotSupported"),
         )
         val video = VideoPath(
-            inCodec = "h264", inWidth = 1920, inHeight = 1080, inFps = 23.976f, inRange = "SDR", convertingTo = "H.264 · up to 1080p",
+            inCodec = "h264", inWidth = 1920, inHeight = 1080, inFps = 23.976f, inRange = "SDR", convertingTo = Words.plain("H.264 · up to 1080p"),
             serverReport = converting.copy(parts = ConversionParts(decode = "hardware", encode = "hardware")),
         )
         val sections = plan.infoSections("c2.android.avc.decoder", null, video = video)
         assertEquals(listOf("File", "Server", "This device", "Screen"), sections.map { it.title })
-        val server = sections[1].rows.toMap()
+        val server = sections[1].rows.english().toMap()
         assertEquals("Picture and audio converted", server["Sends"])
         // The server's own report says which parts; before it's in, the reasons say only "converted".
-        assertEquals("The picture converted, the audio as it is", plan.infoSections(null, null, video = video.copy(serverReport = converting.copy(audioDirect = true)))[1].rows.toMap()["Sends"])
-        assertEquals("Converted", plan.infoSections(null, null, video = video.copy(serverReport = null))[1].rows.toMap()["Sends"])
+        assertEquals("The picture converted, the audio as it is", plan.infoSections(null, null, video = video.copy(serverReport = converting.copy(audioDirect = true)))[1].rows.english().toMap()["Sends"])
+        assertEquals("Converted", plan.infoSections(null, null, video = video.copy(serverReport = null))[1].rows.english().toMap()["Sends"])
         assertEquals("H.264 · up to 1080p", server["Converts to"])
         assertTrue(server.getValue("Working").contains("decoded and encoded on Intel Quick Sync"))
         val device = sections[2].rows
-        assertEquals("Receives" to "H.264 · 1920×1080 · 23.976 fps · SDR", device[0])
-        assertEquals("Picture decoder" to "Android's software decoder (c2.android.avc.decoder)", device[1])
-        assertEquals("HEVC · 1920×1080 · 10-bit", sections[0].rows.toMap()["Video"])
+        assertEquals("Receives" to "H.264 · 1920×1080 · 23.976 fps · SDR", device[0]?.english())
+        assertEquals("Picture decoder" to "Android's software decoder (c2.android.avc.decoder)", device[1]?.english())
+        assertEquals("HEVC · 1920×1080 · 10-bit", sections[0].rows.english().toMap()["Video"])
     }
 }

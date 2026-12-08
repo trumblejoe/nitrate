@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
 import kotlinx.serialization.Serializable
 
 /**
@@ -46,7 +47,7 @@ data class TimingRun(
 
 /** What the check concluded for one format. */
 @Serializable
-enum class TimingVerdict(val label: String) {
+enum class TimingVerdict(val label: String, /** In a sentence ("keeps time"). */ val lower: Words = Words.plain(label.lowercase())) {
     /** Passed through, it kept time. */
     STEADY("Keeps time"),
 

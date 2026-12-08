@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /**
@@ -46,11 +48,11 @@ object ChannelPlacement {
     }
 
     /** The judgement in a line. */
-    fun words(p: Placement?, channels: Int?): String = when {
-        p == null && channels != null && channels < 6 -> "Mixed down to $channels channels before leaving the device, so placement could not be checked"
-        p == null -> "Placement not checked"
-        p.placed -> "Every speaker on its own channel"
-        else -> "Speakers in the wrong place: " + p.misplaced.joinToString("; ")
+    fun words(p: Placement?, channels: Int?, inSentence: Boolean = false): Words = when {
+        p == null && channels != null && channels < 6 -> if (inSentence) words("placement_mixed_down_lower", channels) else words("placement_mixed_down", channels)
+        p == null -> if (inSentence) words("placement_not_checked_lower") else words("placement_not_checked")
+        p.placed -> if (inSentence) words("placement_placed_lower") else words("placement_placed")
+        else -> p.misplaced.joinToString("; ").let { if (inSentence) words("placement_wrong_lower", it) else words("placement_wrong", it) }
     }
 }
 

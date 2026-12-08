@@ -1,5 +1,13 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.assertFalse
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.jellyfin.JellyfinDeviceProfile
 import dev.nitrate.core.setup.Checkup
 import org.junit.Assert.assertEquals
@@ -201,7 +209,7 @@ class FormatGapsTest {
 
     @Test fun `Dolby Vision quotes the library's profile 7 file only when there is one`() {
         val dv = PlaybackSettings.hdrId("DOVI")
-        assertFalse(DevicePlays.rows(caps(), PlaybackSettings()).first { it.id == dv }.checks.orEmpty().contains("profile 7"))
+        assertFalse(DevicePlays.rows(caps(), PlaybackSettings()).first { it.id == dv }.checks?.contains("profile 7") == true)
         val check = DeviceCheck(1, "Box", clips = mapOf("library:hevc:dv7" to CheckedClip(Outcome.PASSED, profile7 = Profile7Playback.AS_PROFILE_8)))
         assertEquals("Your profile 7 file played as Dolby Vision, converted to profile 8.1", DevicePlays.rows(caps(), PlaybackSettings(deviceCheck = check)).first { it.id == dv }.checks)
     }

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -627,7 +628,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
                             style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            listOf(dev.nitrate.core.playback.agoLabel(e.atMs, now), e.userName).filter { it.isNotBlank() }.joinToString(" · "),
+                            listOf(dev.nitrate.core.playback.agoLabel(e.atMs, now).text(), e.userName).filter { it.isNotBlank() }.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

@@ -1,12 +1,18 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.joinedAll
 import kotlinx.serialization.Serializable
 
+/** One line of a device's summary: [label] and [value]; [problem]: worth the admin's eye. */
 @Serializable
-data class SummaryLine(val label: String, val value: String)
+data class SummaryLine(val label: Words, val value: Words, val problem: Boolean = false)
 
 @Serializable
-data class SummaryTitle(val itemId: String, val name: String, val delivery: String, val reason: String? = null)
+data class SummaryTitle(val itemId: String, val name: String, val delivery: Words, val reason: Words? = null)
 
 /** The sound output a device plays through, as it describes itself ([SoundOutput]). */
 @Serializable
@@ -46,7 +52,7 @@ data class PictureFacts(
     /** The display's refresh rates at its current size ("23.976", "50", "59.94"…). */
     val rates: List<String> = emptyList(),
     /** Match frame rate's choice ("Seamless only", "Always", "Off"). */
-    val frameRateMatch: String = "",
+    val frameRateMatch: Words = Words.NONE,
     val choices: PictureChoices = PictureChoices(),
     /** The TV's model as the user chose or typed it ([PlaybackSettings.tvModel]). */
     val tv: String = "",
@@ -61,7 +67,7 @@ data class PictureFacts(
                 d.modes.filter { it.width == d.current.width && it.height == d.current.height }
                     .map { rateLabel(it.refreshRate) }.distinct().sortedBy { it.toDoubleOrNull() ?: 0.0 }
             }.orEmpty(),
-            frameRateMatch = settings.frameRateMatch.label,
+            frameRateMatch = Words.of(settings.frameRateMatch.label),
             choices = PictureChoices.of(settings),
             tv = settings.tvModel,
             toneMaps = ToneMapping.Transfer.entries.mapNotNull { t ->
@@ -117,10 +123,10 @@ data class SoundChoices(
 data class SummaryTest(
     val itemId: String,
     val name: String,
-    val summary: String,
+    val summary: Words,
     val ok: Boolean,
     val answers: List<SummaryLine> = emptyList(),
-    val differences: List<String> = emptyList(),
+    val differences: List<Words> = emptyList(),
 )
 
 /**
@@ -158,13 +164,12 @@ data class DeviceSummary(
     val formats: List<SummaryLine> = emptyList(),
     /** How real plays went here over the last 30 days ([PlayQuality.lines]): starts, buffering, conversions. */
     val quality: List<SummaryLine> = emptyList(),
+    /** What stands out for the admin ([HouseholdDevice.problems]), worked out as it was built. */
+    val problems: List<Words> = emptyList(),
 ) {
     companion object {
         /** Most converted titles kept, so the summary stays small. */
         const val MAX_TITLES = 400
-
-        /** Before a decode clip's title in [seen] ("Decode · AV1"). */
-        const val DECODE_LABEL = "Decode · "
 
         fun build(
             deviceName: String,
@@ -179,38 +184,52 @@ data class DeviceSummary(
             display: DisplaySnapshot? = null,
             reported: EdidFacts? = null,
             checkup: List<SummaryLine> = emptyList(),
-        ): DeviceSummary = DeviceSummary(
+        ): DeviceSummary {
+          val formats = DevicePlays.rows(caps, settings).mapNotNull { r -> r.disagreement?.let { SummaryLine(Words.of(r.name), Words.of(it)) } }
+          val testLines = tests.sortedByDescending { it.atMs }.take(50).map { t ->
+                SummaryTest(
+                    t.itemId, t.name, t.summary, t.ok,
+                    answers = TestPlay.questions(t).mapNotNull { q -> t.answers[q.id]?.let { SummaryLine(q.text, it.label) } },
+                    differences = t.trail?.differences.orEmpty(),
+                )
+            }
+          val plays = PlayTrouble.summaryLines(settings)
+          return DeviceSummary(
             checkup = checkup,
-            formats = DevicePlays.rows(caps, settings).mapNotNull { r -> r.disagreement?.let { SummaryLine(r.name, it) } },
+            formats = formats,
             quality = PlayQuality.lines(settings.playQuality, atMs),
             deviceName = deviceName,
             model = model,
             app = app,
             atMs = atMs,
             library = overview?.library,
-            settings = PlaybackOverview.settingsSummary(settings).map { (k, v) -> SummaryLine(k, v) },
+            settings = PlaybackOverview.settingsSummary(settings).map { (k, v) -> SummaryLine(Words.of(k), Words.of(v)) },
             displayHdr = caps.hdr.sorted(),
-            counts = overview?.let { o -> OverviewFilter.entries.map { SummaryLine(it.label, o.count(it).toString()) } }.orEmpty(),
+            counts = overview?.let { o -> OverviewFilter.entries.map { SummaryLine(Words.of(it.label), Words.plain(o.count(it).toString())) } }.orEmpty(),
             converted = overview?.entries.orEmpty()
                 .filter { it.prediction.delivery == PredictedDelivery.CONVERTED || it.prediction.delivery == PredictedDelivery.SOUND_CONVERTED }
                 .take(MAX_TITLES)
-                .map { SummaryTitle(it.item.id, it.name, it.prediction.delivery.label, it.prediction.reasons.firstOrNull()) },
-            tests = tests.sortedByDescending { it.atMs }.take(50).map { t ->
-                SummaryTest(
-                    t.itemId, t.name, t.summary, t.ok,
-                    answers = TestPlay.questions(t).mapNotNull { q -> t.answers[q.id]?.let { SummaryLine(q.text.substringBefore("?") + "?", it.label) } },
-                    differences = t.trail?.differences.orEmpty(),
-                )
-            },
+                .map { SummaryTitle(it.item.id, it.name, Words.of(it.prediction.delivery.label), it.prediction.reasons.firstOrNull()?.let { r -> Words.of(r) }) },
+            tests = testLines,
             seen = settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }.map { s ->
                 SummaryLine(
-                    if (s.format in TvCheck.DECODE_FORMATS) "${DECODE_LABEL}${s.title}" else if (s.format == TvCheck.BLACK_LEVEL || s.format == TvCheck.FILM_GRAIN || s.format == TvCheck.CADENCE) "Look · ${s.title}" else s.title,
-                    s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: "") + (s.receiver?.let { " · receiver reported $it" } ?: "") +
-                        (s.phone?.let { " · phone: $it" } ?: "") +
-                        (s.decoder?.let { " · ${TvCheck.decoderKind(it)} ($it)" } ?: "") + (s.dropped?.takeIf { it > 0 }?.let { " · $it frames dropped" } ?: "") + (s.error?.let { " · $it" } ?: ""),
+                    when {
+                        s.format in TvCheck.DECODE_FORMATS -> words("devsum_decode", s.title)
+                        s.format == TvCheck.BLACK_LEVEL || s.format == TvCheck.FILM_GRAIN || s.format == TvCheck.CADENCE -> words("devsum_look", s.title)
+                        else -> Words.plain(s.title)
+                    },
+                    listOfNotNull(
+                        s.passthrough?.let { if (it) words("devsum_answer_sent_untouched", s.answer.label) else words("devsum_answer_decoded", s.answer.label) } ?: s.answer.label,
+                        s.receiver?.let { words("devsum_receiver_reported", it) },
+                        s.phone?.let { words("devsum_phone", it) },
+                        s.decoder?.let { words("devsum_decoder", TvCheck.decoderShort(it), it) },
+                        s.dropped?.takeIf { it > 0 }?.let { words("devsum_frames_dropped", it) },
+                        s.error?.let { Words.plain(it) },
+                    ).joined(),
+                    problem = s.answer == Answer.NO,
                 )
             },
-            plays = PlayTrouble.summaryLines(settings),
+            plays = plays,
             output = output?.let {
                 OutputFacts.of(it, settings.receiverModels[it.key].orEmpty(), reported,
                     settings.versions[dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]?.version?.takeIf { _ -> settings.receiver != null }.orEmpty(),
@@ -218,11 +237,32 @@ data class DeviceSummary(
             },
             sound = SoundChoices.of(settings),
             measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(
-                    it.label + (if (it.base != 0) " · HDMI report" else ""),
-                    listOfNotNull(it.base.takeIf { b -> b != 0 }?.let { b -> "All ${AvSync.signed(b)}" }, AvSync.summary(it.sound, it.picture).takeIf { s -> s.isNotEmpty() }).joinToString(" · "),
+                    if (it.base != 0) words("devsum_hdmi_report", it.label) else Words.plain(it.label),
+                    listOfNotNull(it.base.takeIf { b -> b != 0 }?.let { b -> words("devsum_all", AvSync.signed(b)) }, AvSync.summary(it.sound, it.picture).takeIf { s -> s.isNotEmpty() }).joinedAll(),
                 ) },
             picture = PictureFacts.of(caps, settings, display),
-        )
+            problems = buildList {
+                testLines.filter { !it.ok }.forEach { add(words("devsum_problem", Words.plain(it.name), it.summary)) }
+                // A format whose check disagrees with Android is said once, as the disagreement (what's set, and why it matters).
+                val disagreed = formats.map { it.label }.toSet()
+                settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }
+                    .filter { it.answer == Answer.NO && Words.plain(it.title) !in disagreed }
+                    .forEach { s ->
+                        add(when {
+                            s.format in TvCheck.DECODE_FORMATS -> words("devsum_problem_not_smooth", s.title)
+                            s.format == TvCheck.FILM_GRAIN -> words("devsum_problem_grain", s.title)
+                            s.format == TvCheck.CADENCE -> words("devsum_problem_judders", s.title)
+                            s.format == TvCheck.BLACK_LEVEL -> words("devsum_problem_colour_range", s.title)
+                            else -> words("devsum_problem_not_seen", s.title)
+                        })
+                    }
+                plays.filter { it.problem }.forEach { add(words("devsum_problem", it.label, it.value)) }
+                checkup.forEach { add(words("devsum_problem_checkup", it.label, it.value)) }
+                formats.forEach { add(words("devsum_problem_formats", it.label, it.value)) }
+                addAll(PlayQuality.problems(settings.playQuality, atMs))
+            },
+          )
+        }
     }
 }
 
@@ -240,35 +280,11 @@ data class HouseholdDevice(
 ) {
     /** Picture or sound converted: the count from its overview, when it read one. */
     val convertedCount: Int?
-        get() = summary?.counts?.filter { it.label == OverviewFilter.PICTURE.label || it.label == OverviewFilter.SOUND.label }
-            ?.takeIf { it.isNotEmpty() }?.sumOf { it.value.toIntOrNull() ?: 0 }
+        get() = summary?.counts?.filter { it.label == Words.of(OverviewFilter.PICTURE.label) || it.label == Words.of(OverviewFilter.SOUND.label) }
+            ?.takeIf { it.isNotEmpty() }?.sumOf { it.value.args.firstOrNull()?.toString()?.toIntOrNull() ?: 0 }
 
-    /** What stands out: tests not as predicted, things not seen at the TV or receiver. */
-    val problems: List<String>
-        get() = buildList {
-            val s = summary ?: return@buildList
-            s.tests.filter { !it.ok }.forEach { add("${it.name}: ${it.summary}") }
-            // A format whose check disagrees with Android is said once, as the disagreement (what's set, and why it matters).
-            val disagreed = s.formats.map { it.label }.toSet()
-            s.seen.filter { it.value.startsWith(Answer.NO.label) && it.label !in disagreed }.forEach {
-                // Decode clips' lines name their decoder; the others are what the TV or receiver showed.
-                add(when {
-                    it.label.startsWith(DeviceSummary.DECODE_LABEL) -> "${it.label.removePrefix(DeviceSummary.DECODE_LABEL)}: did not play smoothly here"
-                    it.label.startsWith("Look · ") -> it.label.removePrefix("Look · ").let { l ->
-                        when {
-                            "grain" in l.lowercase() -> "$l: grain not drawn"
-                            "motion" in l.lowercase() -> "$l: judders (the display did not match the film's frame rate)"
-                            else -> "$l: looked wrong (colour range)"
-                        }
-                    }
-                    else -> "${it.label}: not seen at the TV or receiver"
-                })
-            }
-            s.plays.filter { ':' in it.value && !it.value.endsWith(": fine") }.forEach { add("${it.label}: ${it.value}") }
-            s.checkup.forEach { add("Checkup · ${it.label}: ${it.value}") }
-            s.formats.forEach { add("Formats · ${it.label}: ${it.value}") }
-            addAll(PlayQuality.problems(s.quality))
-        }
+    /** What stands out: tests not as predicted, things not seen at the TV or receiver ([DeviceSummary.problems]). */
+    val problems: List<Words> get() = summary?.problems.orEmpty()
 }
 
 object Household {
@@ -282,12 +298,12 @@ object Household {
 }
 
 /** "just now", "5 min ago", "3 h ago", "2 days ago". */
-fun agoLabel(atMs: Long, nowMs: Long): String {
+fun agoLabel(atMs: Long, nowMs: Long): Words {
     val s = ((nowMs - atMs) / 1000).coerceAtLeast(0)
     return when {
-        s < 60 -> "just now"
-        s < 3600 -> "${s / 60} min ago"
-        s < 86_400 -> "${s / 3600} h ago"
-        else -> "${s / 86_400} day${if (s / 86_400 == 1L) "" else "s"} ago"
+        s < 60 -> words("devsum_just_now")
+        s < 3600 -> words("devsum_minutes_ago", s / 60)
+        s < 86_400 -> words("devsum_hours_ago", s / 3600)
+        else -> (s / 86_400).toInt().let { plural("devsum_days_ago", it, it) }
     }
 }

@@ -1566,7 +1566,7 @@ class AppContainer(
 
     /** Saves the overview in the server's logs (Dashboard → Logs), for the admin; returns the file name. */
     suspend fun sendPlaybackOverview(overview: dev.nitrate.core.playback.PlaybackOverview): Result<String> =
-        runCatching { server.sendClientLog(overview.report(testPlays.value.values)) }
+        runCatching { server.sendClientLog(overview.report(testPlays.value.values) { it.string() }) }
 
     /** The last overview read (library id → overview), so coming back from a test play doesn't read the library again. */
     var lastOverview: Pair<String?, dev.nitrate.core.playback.PlaybackOverview>? = null

@@ -41,8 +41,8 @@ class PlaybackReportTest {
         assertTrue("#0 VIDEO: hevc, Main 10, 720x480, 10-bit, SDR" in text)
         assertTrue("Video hevc: up to" in text && "8-bit" in text)
         // Who decodes, in plain words with the decoder's own name in brackets.
-        assertTrue(text, "Video: This device's hardware (OMX.MTK.VIDEO.DECODER.AVC)" in text)
-        assertTrue(text, "Audio: Android's software decoder (c2.android.aac.decoder)" in text)
+        assertTrue(text, "Video: hardware (OMX.MTK.VIDEO.DECODER.AVC)" in text)
+        assertTrue(text, "Audio: device_software (c2.android.aac.decoder)" in text)
         assertTrue("Player events" in text)
         assertFalse("The access token never leaves in a report", "SECRET123" in text)
         assertTrue("api_key=<removed>" in text)

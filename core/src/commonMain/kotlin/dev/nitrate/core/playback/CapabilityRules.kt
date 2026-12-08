@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.PlaybackPlan
 import dev.nitrate.core.model.StreamKind
 
@@ -206,10 +208,10 @@ enum class DolbyVisionLayers(val short: String, val label: String) {
 }
 
 /** How dual-layer Dolby Vision (profile 7) is played: see [CapabilityRules.profile7]. */
-enum class Profile7Playback(val label: String) {
-    DOLBY_VISION("as Dolby Vision (profile 7)"),
-    AS_PROFILE_8("as Dolby Vision, converted to profile 8.1 while playing"),
-    BASE_LAYER("as HDR10 (its base layer)"),
+enum class Profile7Playback(val label: Words) {
+    DOLBY_VISION(words("p7way_dolby_vision")),
+    AS_PROFILE_8(words("p7way_as_profile_8")),
+    BASE_LAYER(words("p7way_base_layer")),
 }
 
 /**

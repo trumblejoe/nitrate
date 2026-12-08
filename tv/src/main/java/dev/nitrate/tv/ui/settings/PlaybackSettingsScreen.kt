@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import dev.nitrate.core.playback.SubtitleEdge
 import dev.nitrate.core.playback.SubtitleBackground
 import dev.nitrate.core.playback.SubtitleStyle
@@ -163,18 +164,18 @@ private fun LazyListScope.mainPage(
     val suggesting = offers.isNotEmpty() || suggestions.isNotEmpty()
     if (suggesting) section(R.string.playback_settings_suggestions)
     suggestions.forEachIndexed { i, t ->
-        val device = t.tally.label.substringBefore(" · ")
         item {
+            val device = t.tally.label.text().substringBefore(" · ")
             val fix = t.fix
             // A picture's way is the same whatever the sound output: no device under it.
             val under = device.takeUnless { t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE) }
             val focusFirst = if (i == 0) Modifier.focusRequester(first) else Modifier
             if (fix != null) {
-                ChoiceRow(stringResource(R.string.playback_settings_warning, t.headline), t.fixLabel ?: stringResource(R.string.playback_settings_change_it), under, focusFirst) {
+                ChoiceRow(stringResource(R.string.playback_settings_warning, t.headline.text()), t.fixLabel?.text() ?: stringResource(R.string.playback_settings_change_it), under, focusFirst) {
                     update { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
                 }
             } else {
-                ChoiceRow(stringResource(R.string.playback_settings_warning, t.headline), stringResource(R.string.playback_settings_count_again), under, focusFirst) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
+                ChoiceRow(stringResource(R.string.playback_settings_warning, t.headline.text()), stringResource(R.string.playback_settings_count_again), under, focusFirst) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
             }
         }
         if (t.fix != null) item {
@@ -368,7 +369,7 @@ private fun LazyListScope.advancedPage(
         val how = CapabilityRules.profile7(capabilities, settings)
         ToggleRow(
             stringResource(R.string.playback_settings_profile7), settings.convertProfile7,
-            stringResource(R.string.playback_settings_now, how.label),
+            stringResource(R.string.playback_settings_now, how.label.text()),
         ) { v -> update { it.copy(convertProfile7 = v) } }
     }
     item {
@@ -405,7 +406,7 @@ private fun LazyListScope.advancedPage(
                 stringResource(R.string.playback_settings_limit_10bit).takeIf { cap.id in settings.tenBitAllowed },
                 stringResource(R.string.playback_settings_limit_software).takeIf { c != null && !c.hardware && settings.overrides[cap.id] != dev.nitrate.core.playback.Override.ALWAYS },
             )
-            CapabilityRow(cap, reported, limits, settings, update, measured = dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id), nitrateDecodes = capabilities.nitrateDecodes)
+            CapabilityRow(cap, reported, limits, settings, update, measured = dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.text(), nitrateDecodes = capabilities.nitrateDecodes)
         }
 
         section(R.string.playback_settings_hdr_formats, R.string.playback_settings_hdr_formats_detail)
@@ -425,7 +426,7 @@ private fun LazyListScope.advancedPage(
         section(R.string.playback_settings_formats_audio)
         items(CapabilityRules.audioCodecs(capabilities, settings), key = { it.id }) { cap ->
             val a = capabilities.audio[cap.id]
-            val reported = a?.let { dev.nitrate.core.playback.Decoders.decodedBy(capabilities, cap.id)?.let { d -> stringResource(R.string.playback_settings_decoded_by, d) } }
+            val reported = a?.let { dev.nitrate.core.playback.Decoders.decodedBy(capabilities, cap.id)?.let { d -> stringResource(R.string.playback_settings_decoded_by, d.text()) } }
             CapabilityRow(cap, reported, emptyList(), settings, update, nitrateDecodes = capabilities.nitrateDecodes)
         }
         item(key = "passthrough-extras") {
@@ -702,7 +703,7 @@ private fun CapabilityRow(
             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                 Text(dev.nitrate.core.playback.NitrateDecoder.label(settings, cap.id), color = MaterialTheme.colorScheme.primary)
                 Text(
-                    if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id) else dev.nitrate.core.playback.Decoders.serverConverts(cap.id),
+                    if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).text() else dev.nitrate.core.playback.Decoders.serverConverts(cap.id).text(),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (cap.allowed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )

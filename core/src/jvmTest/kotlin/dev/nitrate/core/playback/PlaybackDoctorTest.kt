@@ -1,5 +1,13 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.assertFalse
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.model.MediaStream
 import dev.nitrate.core.model.PlayMethod
@@ -45,7 +53,8 @@ class PlaybackDoctorTest {
         assertEquals(PlaybackQuality.SOUND_CONVERTED, d.quality)
         val f = d.findings.single()
         assertTrue(f.text, "Dolby TrueHD" in f.text && "picture is not touched" in f.text)
-        assertEquals(PlaybackFix.UseAudio(2, "Switch to English AC3 5.1", "This track plays as it is here."), f.fixes.single())
+        val use = f.fixes.single() as PlaybackFix.UseAudio
+        kotlin.test.assertEquals(listOf("2", "Switch to English AC3 5.1", "This track plays as it is here."), listOf(use.index.toString(), use.label.english(), use.detail?.english()))
     }
 
     @Test fun burnedInSubtitlesOfferTheTextTrackAndOff() {
@@ -61,7 +70,7 @@ class PlaybackDoctorTest {
     fun awayTheTravelLimitIsNamedAndTheHomeLimitIsLeftAlone() {
         val away = QualityDecision(NetworkPlace.AWAY, 12_000_000, auto = true, measuredBps = 18_000_000)
         val d = PlaybackDoctor.diagnose(plan(reasons = listOf("ContainerBitrateExceedsLimit")), caps(), PlaybackSettings(), quality = away)
-        val f = d.findings.single { it.title == "The file is bigger than the limit" }
+        val f = d.findings.single { it.title.english() == "The file is bigger than the limit" }
         assertTrue(f.text, "Quality away from home" in f.text && "Auto: 12 Mbps" in f.text)
         assertTrue(f.fixes.none { it is PlaybackFix.Change })
     }

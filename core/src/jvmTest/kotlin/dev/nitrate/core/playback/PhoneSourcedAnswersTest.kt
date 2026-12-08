@@ -1,5 +1,13 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.assertFalse
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.setup.CheckupFacts
 import dev.nitrate.core.setup.CheckupPart
 import dev.nitrate.core.setup.CheckupState
@@ -165,7 +173,7 @@ class PhoneSourcedAnswersTest {
         val v = YourSetup.hdr(DisplaySeen(3840, 2160, 60f), settings(hdr10(Answer.YES)))
         assertEquals(YourSetup.State.FIX, v.state)
         assertEquals("Your TV shows HDR10 · the box does not report it", v.headline)
-        assertEquals(listOf(YourSetup.Offer(SettingsChange.ForceAllow(PlaybackSettings.hdrId("HDR10")), "Set HDR10 to Always")), v.offers)
+        kotlin.test.assertEquals(listOf(SettingsChange.ForceAllow(PlaybackSettings.hdrId("HDR10")) to "Set HDR10 to Always"), v.offers.map { it.change to it.label.english() })
         assertEquals(CheckSource.PHONE, v.source)
         // Once set, good.
         val set = v.offers.single().change.apply(settings(hdr10(Answer.YES)))
@@ -210,7 +218,7 @@ class PhoneSourcedAnswersTest {
         assertEquals("No sound from the receiver for DTS in the check", v.headline)
         assertTrue("DTS: $silence" in v.evidence, v.evidence)
         assertEquals(CheckSource.PHONE, v.source)
-        assertEquals(listOf(YourSetup.Offer(SettingsChange.DecodeHere("dts"), "Decode DTS here")), v.offers)
+        kotlin.test.assertEquals(listOf(SettingsChange.DecodeHere("dts") to "Decode DTS here"), v.offers.map { it.change to it.label.english() })
         assertEquals("The receiver did not show DTS in the check", YourSetup.sound(output, settings(withoutPhone(dts(Answer.NO))), dtsCaps()).headline)
         assertEquals(YourSetup.State.GOOD, YourSetup.sound(output, settings(dts(Answer.NO), base = PlaybackSettings(decodeHere = setOf("dts"))), dtsCaps()).state)
         // How it plays quotes the phone.
@@ -256,7 +264,7 @@ class PhoneSourcedAnswersTest {
         val v = YourSetup.film(takes24, judder)!!
         assertEquals(YourSetup.State.FIX, v.state)
         assertEquals("Films judder (measured by your phone)", v.headline)
-        assertEquals(listOf(YourSetup.Offer(SettingsChange.MatchFrameRate(FrameRateMatch.ALWAYS), "Set Match frame rate to Always")), v.offers)
+        kotlin.test.assertEquals(listOf(SettingsChange.MatchFrameRate(FrameRateMatch.ALWAYS) to "Set Match frame rate to Always"), v.offers.map { it.change to it.label.english() })
         assertTrue(v.evidence.startsWith(judderWords), v.evidence)
         assertEquals(v.evidence, v.evidenceLine, "the headline says it was measured already")
         assertEquals(v.headline, v.brief)

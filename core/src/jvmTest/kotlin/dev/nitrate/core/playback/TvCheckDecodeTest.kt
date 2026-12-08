@@ -1,5 +1,12 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -19,9 +26,9 @@ class TvCheckDecodeTest {
 
     @Test
     fun whoDecodedIt() {
-        assertEquals("Nitrate's decoder", TvCheck.decoderKind("nitrate.ffmpeg.h264"))
-        assertEquals("software", TvCheck.decoderKind("c2.android.av1.decoder"))
-        assertEquals("hardware", TvCheck.decoderKind("OMX.amlogic.vp9.decoder.awesome"))
+        assertEquals("Nitrate's decoder", TvCheck.decoderShort("nitrate.ffmpeg.h264"))
+        assertEquals("software", TvCheck.decoderShort("c2.android.av1.decoder"))
+        assertEquals("hardware", TvCheck.decoderShort("OMX.amlogic.vp9.decoder.awesome"))
     }
 
     @Test
@@ -71,7 +78,7 @@ class TvCheckDecodeSummaryTest {
         )
         val settings = PlaybackSettings(deviceCheck = DeviceCheck(1, "AFTKRT", seen = seen))
         val summary = DeviceSummary.build("TV", "AFTKRT", "Nitrate", 0, caps(), settings, null, emptyList())
-        assertEquals("No · software (c2.android.av1.decoder) · 90 frames dropped", summary.seen.first { it.label == "Decode · AV1" }.value)
+        assertEquals("No · software (c2.android.av1.decoder) · 90 frames dropped", summary.seen.first { it.label.english() == "Decode · AV1" }.value)
         val device = HouseholdDevice("u", "U", "d", "TV", 1, summary)
         // HDR10 once: as the disagreement with what Android reports, not also as "not seen".
         assertEquals(listOf("AV1: did not play smoothly here", "Formats · HDR10: Android reports it, but your TV did not show it"), device.problems)

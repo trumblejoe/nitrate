@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.string
 import dev.nitrate.android.AppContainer
 import dev.nitrate.android.remote.RemotePlayer
 import dev.nitrate.core.model.MediaItem
@@ -566,13 +567,13 @@ class DesktopPlayerSession(
     }
 
     /** This playback as a report (Info's Send log and Copy, and the kept log): what was played and how, with mpv's readings. */
-    fun report(): dev.nitrate.android.PlayerReport {
+    suspend fun report(): dev.nitrate.android.PlayerReport {
         val decoding = player.decoding()
         return dev.nitrate.android.PlayerReport(
             item = _item.value,
             plan = _plan.value,
-            videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"),
-            audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
+            videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, getString(Res.string.desktop_player_session_graphics_card))?.string(),
+            audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding)?.string(),
             events = player.describe().map { (k, v) -> "mpv · $k: $v" } + listOfNotNull(_soundProcessing.value?.let { "Sound processing: $it" }),
             error = _error.value,
         )
@@ -725,8 +726,8 @@ class DesktopPlayerSession(
         return dev.nitrate.core.playback.PlaybackTrail.build(
             dev.nitrate.core.playback.TrailInput(
                 title = name, source = p.source, plan = p, caps = caps, settings = s, prediction = prediction,
-                videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, getString(Res.string.desktop_player_session_graphics_card)),
-                audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
+                videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, getString(Res.string.desktop_player_session_graphics_card))?.string(),
+                audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding)?.string(),
                 serverReport = serverReport.value,
             ),
         )
@@ -804,7 +805,7 @@ class DesktopPlayerSession(
 
     fun release() {
         logKeeper?.cancel()
-        if (keepsLog) runCatching { report() }.getOrNull()?.takeIf { it.item != null }?.let(container::keepPlaybackLog)
+        if (keepsLog) kotlinx.coroutines.runBlocking { runCatching { report() }.getOrNull() }?.takeIf { it.item != null }?.let(container::keepPlaybackLog)
         if (download != null) {
             // Outlives the screen: the last position is saved after the player's gone.
             val at = currentMs()

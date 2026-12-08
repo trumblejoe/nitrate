@@ -1,5 +1,11 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -18,9 +24,9 @@ class PlayQualityTest {
         assertEquals(2_100, q.averageStartMs)
         assertEquals(
             listOf("Plays: 2 in 2 days · 2 h watched", "Start: 2.1 s on average · slowest 2.4 s", "Buffering: 2 times · 0.1% of watching", "Converted: picture 0 · audio only 1 · repackaged 0 of 2"),
-            PlayQuality.lines(q, 12 * day).map { "${it.label}: ${it.value}" },
+            PlayQuality.lines(q, 12 * day).map { "${it.label.english()}: ${it.value.english()}" },
         )
-        assertTrue(PlayQuality.problems(PlayQuality.lines(q, 12 * day)).isEmpty())
+        assertTrue(PlayQuality.problems(q, 12 * day).isEmpty())
     }
 
     @Test fun anOldCountStartsAfreshAndAnOldOneIsntSent() {
@@ -31,7 +37,7 @@ class PlayQualityTest {
 
     @Test fun slowStartsAndBufferingStandOutForTheAdmin() {
         val q = PlayQuality.record(PlayQuality(), day, startMs = 8_000, watchedMs = hour, stalls = 6, stalledMs = 90_000, delivery = PlaybackQuality.PICTURE_CONVERTED)
-        assertEquals(listOf("Plays · slow to start (8.0 s on average)", "Plays · buffering 2.4% of watching"), PlayQuality.problems(PlayQuality.lines(q, day)))
+        assertEquals(listOf("Plays · slow to start (8.0 s on average)", "Plays · buffering 2.4% of watching"), PlayQuality.problems(q, day))
         val summary = DeviceSummary.build("TV", "Test TV", "Nitrate", day, caps(), PlaybackSettings(playQuality = q), null, emptyList())
         val device = HouseholdDevice("u", "U", "d", "TV", day, summary)
         assertTrue("Plays · buffering 2.4% of watching" in device.problems, device.problems.toString())
@@ -43,7 +49,7 @@ class PlayQualityTest {
         repeat(4) { q = PlayQuality.record(q, 1_000, 1_000, hour, 0, 0, PlaybackQuality.ORIGINAL, DecoderTier.HARDWARE) }
         repeat(2) { q = PlayQuality.record(q, 1_000, 1_000, hour, 0, 0, PlaybackQuality.ORIGINAL, DecoderTier.NITRATE_SOFTWARE, stuttered = true) }
         val lines = PlayQuality.lines(q, 2_000)
-        kotlin.test.assertEquals("4 by this device's hardware · 2 by nitrate's FFmpeg · stuttered in 2 of 6", lines.single { it.label == "Picture decoded" }.value)
-        kotlin.test.assertTrue(PlayQuality.problems(lines).contains("Plays · the picture stuttered in 2 of 6"))
+        kotlin.test.assertEquals("4 by this device's hardware · 2 by Nitrate's FFmpeg · stuttered in 2 of 6", lines.single { it.label.english() == "Picture decoded" }.value?.english())
+        kotlin.test.assertTrue(PlayQuality.problems(q, 2_000).contains("Plays · the picture stuttered in 2 of 6"))
     }
 }

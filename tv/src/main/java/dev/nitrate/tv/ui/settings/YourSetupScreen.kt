@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -104,10 +105,10 @@ fun YourSetupScreen(
                 selected = false,
                 onClick = {},
                 leadingContent = { Text(v.mark, style = MaterialTheme.typography.headlineSmall, color = tint) },
-                overlineContent = { Text(v.area.title) },
-                headlineContent = { Text(v.headline) },
+                overlineContent = { Text(v.area.title.text()) },
+                headlineContent = { Text(v.headline.text()) },
                 // Where it came from ends the line: "measured by your phone", "you answered", "read from the TV"…
-                supportingContent = { Text(v.evidenceLine) },
+                supportingContent = { Text(v.evidenceLine.text()) },
                 modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
             )
             if (v.actions.isNotEmpty() || v.offers.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 56.dp, bottom = 6.dp)) {
@@ -125,10 +126,10 @@ fun YourSetupScreen(
                                 if (key != null && listed != null) update { it.copy(speakerLayouts = it.speakerLayouts + (key to listed)) }
                             }
                         }
-                    }) { Text(a.label) }
+                    }) { Text(a.label.text()) }
                 }
                 // Settings changes it offers (the TV check's own offers): made only when pressed.
-                v.offers.forEach { o -> OutlinedButton(onClick = { update { o.change.apply(it) } }) { Text(o.label) } }
+                v.offers.forEach { o -> OutlinedButton(onClick = { update { o.change.apply(it) } }) { Text(o.label.text()) } }
             }
         }
         Text(stringResource(R.string.your_setup_how_connected), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))

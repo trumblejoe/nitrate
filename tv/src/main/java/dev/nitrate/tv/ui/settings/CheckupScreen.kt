@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -122,11 +123,11 @@ fun CheckupScreen(
                 selected = false,
                 onClick = onYourSetup,
                 headlineContent = {
-                    Text(verdicts.joinToString("   ") { "${it.mark} ${it.area.title}" })
+                    Text(verdicts.map { "${it.mark} ${it.area.title.text()}" }.joinToString("   "))
                 },
                 supportingContent = {
                     // Each with where it came from ("measured by your phone", "you answered"…).
-                    Text(verdicts.filter { it.state != dev.nitrate.core.playback.YourSetup.State.GOOD }.joinToString(" · ") { it.brief }.ifEmpty { stringResource(R.string.checkup_screen_nothing_to_fix) })
+                    Text(verdicts.filter { it.state != dev.nitrate.core.playback.YourSetup.State.GOOD }.map { it.brief.text() }.joinToString(" · ").ifEmpty { stringResource(R.string.checkup_screen_nothing_to_fix) })
                 },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = if (Checkup.runOrder(items).isEmpty() && phonePlan == null) Modifier.focusRequester(first) else Modifier,

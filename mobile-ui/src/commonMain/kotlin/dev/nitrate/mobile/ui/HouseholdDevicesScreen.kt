@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -105,7 +106,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
             items(common.take(20), key = { "c" + it.first.itemId }) { (title, count) ->
                 Column(Modifier.fillMaxWidth().clickable { actions.nav.navigate(DetailsRoute(title.itemId)) }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(title.name, style = MaterialTheme.typography.titleSmall)
-                    Text(listOfNotNull(pluralStringResource(Res.plurals.household_devices_on_devices, count, count), title.delivery, title.reason).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(listOfNotNull(pluralStringResource(Res.plurals.household_devices_on_devices, count, count), title.delivery.text(), title.reason?.text()).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -124,7 +125,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
             val s = d.summary
             Column(Modifier.fillMaxWidth().clickable { open = d }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                 Text("${d.userName} · ${d.deviceName}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(listOfNotNull(s?.model, s?.app, agoLabel(d.atMs, now)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                Text(listOfNotNull(s?.model, s?.app, agoLabel(d.atMs, now).text()).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                 Text(
                     listOfNotNull(
                         d.convertedCount?.let { stringResource(Res.string.household_devices_converted_count, it) },
@@ -153,23 +154,23 @@ fun HouseholdDevicesScreen(actions: AppActions) {
                             Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                             lines.forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall) }
                         }
-                        group(stringResource(Res.string.household_devices_group_device), listOfNotNull(stringResource(Res.string.household_devices_model, it.model.toString()), stringResource(Res.string.household_devices_app, it.app.toString()), stringResource(Res.string.household_devices_sent, agoLabel(d.atMs, now)), stringResource(Res.string.household_devices_hdr_reports, it.displayHdr.joinToString().ifEmpty { stringResource(Res.string.household_devices_none) }),
-                            d.checkupAskedMs?.let { at -> stringResource(Res.string.household_devices_checkup_asked, agoLabel(at, now)) }))
+                        group(stringResource(Res.string.household_devices_group_device), listOfNotNull(stringResource(Res.string.household_devices_model, it.model.toString()), stringResource(Res.string.household_devices_app, it.app.toString()), stringResource(Res.string.household_devices_sent, agoLabel(d.atMs, now).text()), stringResource(Res.string.household_devices_hdr_reports, it.displayHdr.joinToString().ifEmpty { stringResource(Res.string.household_devices_none) }),
+                            d.checkupAskedMs?.let { at -> stringResource(Res.string.household_devices_checkup_asked, agoLabel(at, now).text()) }))
                         var asked by remember(d.deviceId) { mutableStateOf(false) }
                         TextButton(onClick = {
                             asked = true
                             scope.launch { runCatching { actions.server.askCheckup(d.userId, d.deviceId) }; load() }
                         }, enabled = !asked) { Text(if (asked) stringResource(Res.string.household_devices_checkup_requested) else stringResource(Res.string.household_devices_ask_checkup)) }
-                        group(stringResource(Res.string.household_devices_group_settings), it.settings.map { l -> "${l.label}: ${l.value}" })
-                        group(it.library?.let { l -> stringResource(Res.string.household_devices_group_library_of, l) } ?: stringResource(Res.string.household_devices_group_library), it.counts.map { l -> "${l.label}: ${l.value}" })
-                        group(stringResource(Res.string.household_devices_group_plays), it.quality.map { l -> "${l.label}: ${l.value}" })
-                        group(stringResource(Res.string.household_devices_group_tv_check), it.seen.map { l -> "${l.label}: ${l.value}" })
+                        group(stringResource(Res.string.household_devices_group_settings), it.settings.map { l -> "${l.label.text()}: ${l.value.text()}" })
+                        group(it.library?.let { l -> stringResource(Res.string.household_devices_group_library_of, l) } ?: stringResource(Res.string.household_devices_group_library), it.counts.map { l -> "${l.label.text()}: ${l.value.text()}" })
+                        group(stringResource(Res.string.household_devices_group_plays), it.quality.map { l -> "${l.label.text()}: ${l.value.text()}" })
+                        group(stringResource(Res.string.household_devices_group_tv_check), it.seen.map { l -> "${l.label.text()}: ${l.value.text()}" })
                         if (d.problems.isNotEmpty()) {
                             Text(stringResource(Res.string.household_devices_to_review), style = MaterialTheme.typography.titleSmall, color = Amber, modifier = Modifier.padding(top = 8.dp))
-                            d.problems.forEach { p -> Text(p, style = MaterialTheme.typography.bodySmall) }
+                            d.problems.forEach { p -> Text(p.text(), style = MaterialTheme.typography.bodySmall) }
                         }
-                        group(stringResource(Res.string.household_devices_group_tests), it.tests.flatMap { t -> listOf("${t.name}: ${t.summary}") + (t.answers.map { a -> "   ${a.label} ${a.value}" } + t.differences.map { x -> "   $x" }) })
-                        group(stringResource(Res.string.household_devices_group_converted, it.converted.size), it.converted.take(60).map { c -> listOfNotNull(c.name, c.reason).joinToString(": ") })
+                        group(stringResource(Res.string.household_devices_group_tests), it.tests.flatMap { t -> listOf("${t.name}: ${t.summary.text()}") + (t.answers.map { a -> "   ${a.label.text()} ${a.value.text()}" } + t.differences.map { x -> "   ${x.text()}" }) })
+                        group(stringResource(Res.string.household_devices_group_converted, it.converted.size), it.converted.take(60).map { c -> listOfNotNull(c.name, c.reason?.text()).joinToString(": ") })
                     }
                 }
             },

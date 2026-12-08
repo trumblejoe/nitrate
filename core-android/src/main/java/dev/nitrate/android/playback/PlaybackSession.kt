@@ -1,5 +1,8 @@
 package dev.nitrate.android.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.android.words.string
 import dev.nitrate.android.report
 import android.content.Context
 import android.net.Uri
@@ -230,7 +233,7 @@ class PlaybackSession(
 
     private fun updateProcessing() {
         _audioPath.value = _audioPath.value.copy(
-            processing = listOfNotNull("dialogue boost".takeIf { nightMode.dialogueBoost }, "night mode".takeIf { nightMode.enabled }),
+            processing = listOfNotNull(words("predict_dialogue_boost").takeIf { nightMode.dialogueBoost }, words("predict_night_mode").takeIf { nightMode.enabled }),
         )
     }
 
@@ -341,7 +344,7 @@ class PlaybackSession(
             picture = picture,
         )
         log("Counted for ${outcome.deviceLabel} · ${out?.let(dev.nitrate.core.playback.AvSync::outputLabel) ?: "sound not known"}" +
-            (picture?.let { " · picture ${dev.nitrate.core.playback.PlayTrouble.pictureLabel(it)}" } ?: "") + ": ${played / 60_000} min" +
+            (picture?.let { " · picture $it" } ?: "") + ": ${played / 60_000} min" +
             listOfNotNull("drifted".takeIf { outcome.drifted }, "dropped out".takeIf { outcome.dropouts }, "stuttered".takeIf { outcome.jerky }).joinToString("") { ", $it" })
         appScope.launch { runCatching { settings.update { dev.nitrate.core.playback.PlayTrouble.record(it, outcome, System.currentTimeMillis()) } } }
     }
@@ -565,6 +568,9 @@ class PlaybackSession(
     /** Shows a short message over the video (cleared after a few seconds). */
     fun tell(message: String) = showNotice(message)
 
+    /** A log line with [words] in it, added once they are read in the app's language. */
+    private fun log(words: Words, line: (String) -> String) { appScope.launch { log(line(words.string())) } }
+
     private fun log(message: String) = synchronized(events) {
         if (events.size >= MAX_EVENTS) events.removeFirst()
         events.addLast("${clock.format(java.util.Date())}  $message")
@@ -747,7 +753,7 @@ class PlaybackSession(
                 DefaultMediaSourceFactory(context, DolbyVisionProfile7(
                     { profile7Now() },
                     onFailures = { n -> log("Dolby Vision: $n frames' metadata couldn't be converted (shown as HDR10)") },
-                    onProfile7 = { way -> isProfile7 = true; log("Dolby Vision profile 7 opened: plays ${way.label}") },
+                    onProfile7 = { way -> isProfile7 = true; log(way.label) { "Dolby Vision profile 7 opened: plays $it" } },
                     onLayers = { layers, bytes ->
                         dvLayers = layers
                         log("Dolby Vision profile 7: ${layers.label}, enhancement layer ${bytes / 1024} KB a frame, removed before the decoder")
@@ -1144,12 +1150,12 @@ class PlaybackSession(
             override fun onVideoDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 // Nitrate's software decoder reads as such in the Info panel and reports.
                 _videoDecoder.value = if (name.startsWith("nitrate.ffmpeg.")) "${dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER} ${name.removePrefix("nitrate.ffmpeg.")}" else name
-                log("Video decoder: ${dev.nitrate.core.playback.Decoders.tierOf(name).plain} ($name, ${initializationDurationMs}ms to start)")
+                log("Video decoder: ${dev.nitrate.core.playback.Decoders.tierOf(name).name.lowercase()} ($name, ${initializationDurationMs}ms to start)")
             }
 
             override fun onAudioDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 _audioDecoder.value = name
-                log("Audio decoder: ${dev.nitrate.core.playback.Decoders.tierOf(name).plain} ($name, ${initializationDurationMs}ms to start)")
+                log("Audio decoder: ${dev.nitrate.core.playback.Decoders.tierOf(name).name.lowercase()} ($name, ${initializationDurationMs}ms to start)")
             }
 
             override fun onVideoInputFormatChanged(e: AnalyticsListener.EventTime, format: androidx.media3.common.Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
@@ -1200,7 +1206,7 @@ class PlaybackSession(
                     }
                     val chosen = audioInFormat?.let { NightModeDecoding.codecOf(it) }?.let { it in decodeHere } == true
                     dev.nitrate.core.playback.AudioPath.decodeReason(path.inCodec, path.processing, exo.playbackParameters.speed, accepts, chosen)
-                        ?.also { log(if (chosen) it else "Decoded rather than passed through: $it") }
+                        ?.also { w -> log(w) { if (chosen) it else "Decoded rather than passed through: $it" } }
                 }
                 _audioPath.value = _audioPath.value.copy(decodedWhy = why)
                 // What drift warnings name, and what "decode it here" would apply to.
@@ -1616,31 +1622,31 @@ class PlaybackSession(
         val p = _plan.value ?: return null
         val sync = _syncWarning.value?.let { w ->
             dev.nitrate.core.playback.PlaybackFinding(
-                w.trouble.title, w.text,
+                Words.plain(w.trouble.title), Words.plain(w.text),
                 fixes = listOfNotNull(
                     // Drifting with sound passed through: decoding it here stops it for good.
                     passedThrough?.takeIf { w.trouble == dev.nitrate.core.playback.SyncTrouble.DRIFT }?.let { codec ->
                         dev.nitrate.core.playback.PlaybackFix.Change(
                             dev.nitrate.core.playback.SettingsChange.DecodeHere(codec),
-                            "Decode ${dev.nitrate.core.playback.codecLabel(codec)} on this device",
-                            "Sent to the receiver as PCM from now on; it keeps time, but the receiver no longer shows ${dev.nitrate.core.playback.codecLabel(codec)}",
+                            words("doctor_decode_device", dev.nitrate.core.playback.codecLabel(codec)),
+                            words("doctor_sent_receiver_pcm_from", dev.nitrate.core.playback.codecLabel(codec)),
                         )
                     },
-                    dev.nitrate.core.playback.PlaybackFix.Resync("Line them up again", "Reloads from this moment"),
+                    dev.nitrate.core.playback.PlaybackFix.Resync(words("doctor_line_them_up_again"), words("doctor_reloads_from_moment")),
                     // Sound decoded here that kept running dry or drifting: the server converts only the
                     // sound (the picture plays as it is), never the picture for a sound problem.
                     soundTroubleCodec(w, p)?.let { codec ->
                         dev.nitrate.core.playback.PlaybackFix.ConvertPart(
-                            codec, "Have the server convert just the sound",
-                            "From this moment, for this playback: ${dev.nitrate.core.playback.codecLabel(codec)} becomes a format this device handles easily; the picture plays as it is",
+                            codec, words("doctor_have_server_convert_just"),
+                            words("doctor_from_moment_playback_becomes", dev.nitrate.core.playback.codecLabel(codec)),
                         )
                     },
-                    dev.nitrate.core.playback.PlaybackFix.Convert("Have the server convert it", "From this moment, for this playback; smoother on this device, a little softer picture")
+                    dev.nitrate.core.playback.PlaybackFix.Convert(words("doctor_have_server_convert"), words("doctor_from_moment_playback_smoother"))
                         .takeIf { w.convertHelps && soundTroubleCodec(w, p) == null && p.method != PlayMethod.TRANSCODE && localProgress == null },
                 ),
             )
         }
-        if (localProgress != null) return sync?.let { dev.nitrate.core.playback.PlaybackDiagnosis(dev.nitrate.core.playback.PlaybackQuality.ORIGINAL, "Plays from this device", listOf(it), p) }
+        if (localProgress != null) return sync?.let { dev.nitrate.core.playback.PlaybackDiagnosis(dev.nitrate.core.playback.PlaybackQuality.ORIGINAL, words("doctor_plays_from_device"), listOf(it), p) }
         val d = dev.nitrate.core.playback.PlaybackDoctor.diagnose(p, caps, settings.current(), forcedTranscode, quality = _quality.value, converted = converted, stutter = droppedFrames to smoothMs)
         return if (sync == null) d else d.copy(findings = listOf(sync) + d.findings)
     }
@@ -1786,7 +1792,7 @@ class PlaybackSession(
     fun applyFix(fix: dev.nitrate.core.playback.PlaybackFix) {
         val p = _plan.value ?: return
         val at = exo.currentPosition
-        log("Fix: ${fix.label}")
+        log(fix.label) { "Fix: $it" }
         when (fix) {
             is dev.nitrate.core.playback.PlaybackFix.UseAudio -> { forcedTranscode = false; selectTrack(StreamKind.AUDIO, fix.index) }
             is dev.nitrate.core.playback.PlaybackFix.UseSubtitle -> { forcedTranscode = false; selectTrack(StreamKind.SUBTITLE, fix.index) }
@@ -2025,7 +2031,7 @@ class PlaybackSession(
                 // Another item (not a track change): past the credits it was watched.
                 server.reportStopped(old, if (old.itemId != p.itemId) stopAt(old.itemId, exo.currentPosition) else exo.currentPosition)
             }
-            log("Server: ${dev.nitrate.core.playback.Decoders.serverWords(p)} (${p.method})" + (if (p.transcodeReasons.isNotEmpty()) " because ${p.transcodeReasons.joinToString(", ")}" else "") + "; ${dev.nitrate.core.playback.PlaybackReport.streamSummary(p)}")
+            log(dev.nitrate.core.playback.Decoders.serverWords(p)) { "Server: $it (${p.method})" + (if (p.transcodeReasons.isNotEmpty()) " because ${p.transcodeReasons.joinToString(", ")}" else "") + "; ${dev.nitrate.core.playback.PlaybackReport.streamSummary(p)}" }
             // The TV's refresh-rate switch, before the player sets anything up: the HDMI link drops
             // while the TV changes mode, and sound prepared then is decoded (the output takes only
             // PCM for that moment). The gate keeps its own time limits.

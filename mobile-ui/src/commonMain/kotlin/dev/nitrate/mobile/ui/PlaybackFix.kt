@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -62,20 +63,20 @@ fun PlaybackFixDialog(
     var logMessage by remember { mutableStateOf<String?>(null) }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(diagnosis?.quality?.label ?: stringResource(Res.string.playback_fix_title)) },
+        title = { Text(diagnosis?.quality?.label?.text() ?: stringResource(Res.string.playback_fix_title)) },
         text = {
             when {
                 error != null -> Text(stringResource(Res.string.server_unreachable, error.toString()), color = MaterialTheme.colorScheme.error)
                 diagnosis == null -> Text(stringResource(Res.string.playback_fix_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> FadingLazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item { Text(diagnosis.summary, style = MaterialTheme.typography.bodyLarge) }
+                    item { Text(diagnosis.summary.text(), style = MaterialTheme.typography.bodyLarge) }
                     // On this device: decoder, HDR, sound, subtitles (the server's part is the summary above).
-                    diagnosis.prediction?.rows()?.filter { it.first != "Server" }?.takeIf { it.isNotEmpty() }?.let { rows ->
+                    diagnosis.prediction?.rows()?.filter { it.first.key != "predict_server" }?.takeIf { it.isNotEmpty() }?.let { rows ->
                         item {
                             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(stringResource(Res.string.playback_fix_on_device), style = MaterialTheme.typography.titleSmall, color = accentColor())
                                 rows.forEach { (label, text) ->
-                                    Text("$label: $text", style = MaterialTheme.typography.bodyMedium)
+                                    Text("${label.text()}: ${text.text()}", style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
@@ -86,10 +87,10 @@ fun PlaybackFixDialog(
                     diagnosis.findings.forEach { f ->
                         item {
                             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(f.title, style = MaterialTheme.typography.titleSmall, color = accentColor())
-                                Text(f.text, style = MaterialTheme.typography.bodyMedium)
+                                Text(f.title.text(), style = MaterialTheme.typography.titleSmall, color = accentColor())
+                                Text(f.text.text(), style = MaterialTheme.typography.bodyMedium)
                                 f.adminTip?.let {
-                                    Text(stringResource(Res.string.playback_fix_for_admin, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(Res.string.playback_fix_for_admin, it.text()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -97,8 +98,8 @@ fun PlaybackFixDialog(
                             item {
                                 val applies = canApply(fix)
                                 Column(Modifier.padding(top = 4.dp)) {
-                                    OutlinedButton(onClick = { onFix(fix) }, enabled = applies) { Text(fix.label) }
-                                    (if (applies) fix.detail else stringResource(Res.string.playback_fix_choose_in_player))?.let {
+                                    OutlinedButton(onClick = { onFix(fix) }, enabled = applies) { Text(fix.label.text()) }
+                                    (if (applies) fix.detail?.text() else stringResource(Res.string.playback_fix_choose_in_player))?.let {
                                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
                                     }
                                 }

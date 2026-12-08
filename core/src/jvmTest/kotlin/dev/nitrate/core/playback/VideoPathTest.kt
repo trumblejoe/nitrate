@@ -1,5 +1,11 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,7 +51,7 @@ class VideoPathTest {
             displayWidth = 3840, displayHeight = 2160, displayHz = 23.976f, displayHdr = setOf("HDR10", "HLG"),
             droppedFrames = 2, bufferedMs = 24_500, networkBps = 80_000_000, fileBps = 45_000_000,
             subtitles = "Drawn by libass (as the file styles them)", secondSubtitle = "English",
-        ).rows().toMap()
+        ).rows().english().toMap()
         assertEquals("HEVC · 3840×2160 · 23.976 fps · HDR10", r["Receives"])
         assertEquals("3840×2160 @ 23.976 Hz · HDR10, HLG", r["Display"])
         assertEquals("2 dropped frames · 24.5 s ready · network 80.0 Mbps (video needs 45.0 Mbps)", r["Smoothness"])

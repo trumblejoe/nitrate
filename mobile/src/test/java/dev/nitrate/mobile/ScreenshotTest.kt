@@ -177,6 +177,9 @@ class ScreenshotTest {
         // Everything that can be tapped says what it is.
         val silent = dev.nitrate.testing.A11y.silent(compose)
         check(silent.isEmpty()) { "$name: a screen reader would say nothing for:\n" + silent.joinToString("\n") }
+        // Every word on screen was read from the strings file.
+        val unread = dev.nitrate.testing.A11y.unread(compose)
+        check(unread.isEmpty()) { "$name: words shown before they were read:\n" + unread.joinToString("\n") }
         // Leaving any group stops its clock-sync loop, which would otherwise keep the next test busy.
         compose.runOnUiThread { container.syncPlay.handle(dev.nitrate.core.events.ServerEvent.SyncPlayGroupUpdate("", dev.nitrate.core.syncplay.SyncPlayUpdate.Left)) }
         shot = container
@@ -2568,7 +2571,7 @@ class ScreenshotTest {
         c.playbackSettings.update {
             it.copy(troubles = mapOf(
                 dev.nitrate.core.playback.PlayTrouble.pictureKey("hevc", 10, "hdr10", 2160, false) to
-                    dev.nitrate.core.playback.TroubleTally("Picture · HEVC 10-bit HDR10 4K", plays = 4, jerky = 3, lastMs = 2),
+                    dev.nitrate.core.playback.TroubleTally(dev.nitrate.core.words.Words.plain("Picture · HEVC 10-bit HDR10 4K"), plays = 4, jerky = 3, lastMs = 2),
             ))
         }
     }, act = {

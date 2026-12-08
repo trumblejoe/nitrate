@@ -9,8 +9,9 @@ package dev.nitrate.core.words
  * [args] are names and numbers (from the server, the file or the user), more [Words] (put into words
  * first), a [Clock] or a [Weekday] (written the platform's way for the user's language). With a
  * [count] the entry is a plural (`<plurals>`), chosen by it. A [key] that's empty joins its [args]
- * as they are ([plain], [joined]).
+ * as they are ([plain], [joined]). They can be stored as JSON ([WordsSerializer]).
  */
+@kotlinx.serialization.Serializable(with = WordsSerializer::class)
 data class Words(val key: String, val args: List<Any> = emptyList(), val count: Int? = null) {
     companion object {
         /** Text that's already words (a library's name, a title): shown as it is, in every language. */
@@ -18,6 +19,9 @@ data class Words(val key: String, val args: List<Any> = emptyList(), val count: 
 
         /** Nothing to show. */
         val NONE = Words("", emptyList())
+
+        /** [x] as words: itself when it's [Words] already, else shown as it is (a name, a number, a codec). */
+        fun of(x: Any): Words = x as? Words ?: Words("", listOf(x))
     }
 }
 
@@ -40,6 +44,23 @@ fun List<Words>.joined(separator: Words = words("words_dot")): Words =
         1 -> first()
         else -> Words("", flatMapIndexed { i, w -> if (i == 0) listOf(w) else listOf(separator, w) })
     }
+
+/**
+ * These words followed directly by [other]. Only for pieces that can't be one sentence (a clause
+ * added when something applies): whole sentences in the strings file are preferred, since word order
+ * differs between languages.
+ */
+operator fun Words.plus(other: Words): Words = Words("", listOf(this, other))
+
+/** The words as a code ("devplays_tv_showed(HDR10)"), the same in every language: for keys that must not change with the language. */
+fun Words.code(): String = if (args.isEmpty()) key else key + args.joinToString(",", "(", ")") { if (it is Words) it.code() else it.toString() }
+
+/** Whether [text] is among the values in these words (a name, a codec), at any depth; the words of the entries themselves aren't searched. */
+fun Words.mentions(text: String): Boolean = args.any { if (it is Words) it.mentions(text) else text in it.toString() }
+
+/** Words and plain values (names, numbers, codecs) one after another, with [separator] between them. */
+@kotlin.jvm.JvmName("joinedAll")
+fun List<Any>.joinedAll(separator: Words = words("words_dot")): Words = map { Words.of(it) }.joined(separator)
 
 /** Names (or other words) as a list in a sentence: "Sam", "Sam and Tommy", "Frank, Tommy and Jane". */
 fun listed(items: List<Any>): Words = when (items.size) {

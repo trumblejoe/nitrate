@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -34,12 +35,12 @@ fun TrailView(trail: PlaybackTrail, modifier: Modifier = Modifier) {
         )
         trail.trails.forEach { t ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(t.title, style = MaterialTheme.typography.titleSmall)
+                Text(t.title.text(), style = MaterialTheme.typography.titleSmall)
                 t.steps.forEachIndexed { i, s ->
                     Column(Modifier.padding(start = 4.dp)) {
-                        Text("${i + 1}. ${s.step}: ${s.what}", style = MaterialTheme.typography.bodyMedium, color = if (s.differs != null) Differs else MaterialTheme.colorScheme.onSurface)
-                        Text(listOfNotNull(s.who.label, s.why).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        s.differs?.let { Text(it.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelSmall, color = Differs) }
+                        Text("${i + 1}. ${s.step.text()}: ${s.what.text()}", style = MaterialTheme.typography.bodyMedium, color = if (s.differs != null) Differs else MaterialTheme.colorScheme.onSurface)
+                        Text(listOfNotNull(s.who.label.text(), s.why?.text()).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        s.differs?.let { Text(it.text().replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelSmall, color = Differs) }
                     }
                 }
             }

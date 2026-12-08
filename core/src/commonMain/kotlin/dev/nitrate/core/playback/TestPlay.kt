@@ -1,5 +1,10 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.mentions
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.model.StreamKind
 import kotlinx.serialization.Serializable
@@ -20,27 +25,27 @@ data class TestPlayResult(
 ) {
     val ok: Boolean get() = error == null && trail != null && trail.differences.isEmpty() && droppedFrames <= TestPlay.DROPPED_OK
 
-    /** One line: "Played as predicted", "2 things differed", "Didn't play: …". */
-    val summary: String
+    /** One line: "Played as predicted", "2 results not as predicted", "Did not play: …". */
+    val summary: Words
         get() = when {
-            error != null -> "Did not play: $error"
-            trail == null -> "No result"
+            error != null -> words("testplay_did_not_play", error)
+            trail == null -> words("testplay_no_result")
             else -> listOfNotNull(
-                trail.differences.size.let { if (it == 0) "Played as predicted" else "$it result${if (it == 1) "" else "s"} not as predicted" },
-                droppedFrames.takeIf { it > TestPlay.DROPPED_OK }?.let { "$it dropped frames" },
-            ).joinToString(" · ")
+                trail.differences.size.let { if (it == 0) words("testplay_played_predicted") else plural("testplay_not_as_predicted", it, it) },
+                droppedFrames.takeIf { it > TestPlay.DROPPED_OK }?.let { words("testplay_dropped_frames", it) },
+            ).joined()
         }
 }
 
 /** An answer about what the TV or receiver showed. */
 @Serializable
-enum class Answer(val label: String) { YES("Yes"), NO("No"), UNSURE("Not sure") }
+enum class Answer(val label: Words) { YES(words("testplay_yes")), NO(words("testplay_no")), UNSURE(words("testplay_not_sure")) }
 
 /** A question for the user after a test play: what the app can't see on its own. */
-data class TestQuestion(val id: String, val text: String)
+data class TestQuestion(val id: String, val text: Words)
 
 /** Something to do about a test play: a setting to change (with [change]), or advice to follow. */
-data class TestAdvice(val text: String, val change: SettingsChange? = null, val changeLabel: String? = null)
+data class TestAdvice(val text: Words, val change: SettingsChange? = null, val changeLabel: Words? = null)
 
 object TestPlay {
     const val TV = "tv"
@@ -48,21 +53,28 @@ object TestPlay {
 
     private val HDR_WORDS = listOf("HDR10", "HDR10+", "HLG", "Dolby Vision")
 
+    /** The trail's part [title] (the trail's own code, `trail_picture`…). */
+    private fun PlaybackTrail.part(title: String): Trail? = trails.firstOrNull { it.title.key == title }
+
+    /** That part's step [step] (`trail_receiver`…). */
+    private fun Trail?.step(step: String): TrailStep? = this?.steps?.firstOrNull { it.step.key == step }
+
     /** The file's HDR as the trail names it ("Dolby Vision", "HDR10"…), or null for SDR. */
     fun fileHdr(result: TestPlayResult): String? {
-        val file = result.trail?.trails?.firstOrNull { it.title == "Picture" }?.steps?.firstOrNull()?.what ?: return null
-        return HDR_WORDS.sortedByDescending { it.length }.firstOrNull { it in file }
+        val file = result.trail?.part("trail_picture")?.steps?.firstOrNull()?.what ?: return null
+        return HDR_WORDS.sortedByDescending { it.length }.firstOrNull { file.mentions(it) }
     }
 
     /** What to ask after [result]: whether the TV switched to HDR (for an HDR file), and what the receiver showed. */
     fun questions(result: TestPlayResult): List<TestQuestion> = buildList {
         val trail = result.trail ?: return@buildList
         fileHdr(result)?.let { hdr ->
-            add(TestQuestion(TV, "Did the TV switch to HDR while it played? (an HDR or Dolby Vision badge, or its HDR picture mode; the file is $hdr)"))
+            add(TestQuestion(TV, words("testplay_did_tv_switch_hdr", hdr)))
         }
-        val receiver = trail.trails.firstOrNull { it.title == "Sound" }?.steps?.firstOrNull { it.step == "At the receiver" }?.what?.removePrefix("Expect ")?.trim()
-        val out = trail.trails.firstOrNull { it.title == "Sound" }?.steps?.firstOrNull { it.step == "Went out" }?.what
-        if (receiver != null && out != null && !out.contains("stereo") && out != "Not yet") add(TestQuestion(RECEIVER, "Did the receiver show $receiver?"))
+        val sound = trail.part("trail_sound")
+        val receiver = sound.step("trail_receiver")?.what?.takeIf { it.key == "trail_expect" }?.args?.firstOrNull()
+        val out = sound.step("trail_went_out")?.what
+        if (receiver != null && out != null && !out.mentions("stereo") && out.key != "trail_not_yet") add(TestQuestion(RECEIVER, words("testplay_did_receiver_show", receiver)))
     }
 
     /**
@@ -86,32 +98,32 @@ object TestPlay {
             when {
                 sawHdr && f !in caps.hdr -> Unit
                 settings.overrides[id] == Override.NEVER ->
-                    add(TestAdvice("$name is set to Server converts on this device, so the server tone-maps it.", SettingsChange.ClearOverride(id), "Set $name back to Automatic"))
+                    add(TestAdvice(words("testplay_set_server_converts_device", name), SettingsChange.ClearOverride(id), words("testplay_set_back_automatic", name)))
             }
         }
         if (sawHdr) {
             // The TV shows HDR though Android doesn't say so: let the server send it as it is.
             formats.filter { it !in caps.hdr && settings.overrides[PlaybackSettings.hdrId(it)] != Override.ALWAYS }.forEach { f ->
                 val name = when (f) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> f }
-                add(TestAdvice("Your TV showed HDR, but Android does not report $name on this display.", SettingsChange.ForceAllow(PlaybackSettings.hdrId(f)), "Set $name to Always"))
+                add(TestAdvice(words("testplay_your_tv_showed_hdr", name), SettingsChange.ForceAllow(PlaybackSettings.hdrId(f)), words("testplay_set_always", name)))
             }
         }
         if (hdr != null && tv == Answer.NO) add(TestAdvice(
-            if (caps.hdr.isEmpty()) "The TV did not switch to HDR, and Android reports no HDR here: the HDMI chain is not passing it. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, and an 18 Gbps cable."
-            else "The TV did not switch to HDR, though the display reports it: check the TV's HDR setting for that input, and the device's own display settings (Dynamic range: Adaptive).",
+            if (caps.hdr.isEmpty()) words("testplay_tv_did_not_switch")
+            else words("testplay_tv_did_not_switch_2"),
         ))
         if (result.answers[RECEIVER] == Answer.NO) add(TestAdvice(
-            "The receiver did not show what was sent. Check that its input's decode mode is Auto, and the device's surround setting (Fire TV: Display & Sounds → Audio → Surround Sound: Best available).",
+            words("testplay_receiver_did_not_show"),
         ))
         val trail = result.trail
-        val server = trail?.trails?.firstOrNull { it.title == "Picture" }?.steps?.firstOrNull { it.step == "Server reported" }
-        if (server?.differs != null) add(TestAdvice("The server converts too slowly to keep up: use hardware acceleration (an admin can see it in Server-side settings → Converting on the server)."))
-        val smooth = trail?.trails?.firstOrNull { it.title == "Smoothness" }?.steps.orEmpty()
-        if (smooth.any { it.step == "Stalls" && it.differs != null } && smooth.any { it.step == "Network" && it.why != null }) add(TestAdvice(
-            "The network is slower than this file needs, so it stops to buffer: a wired connection or 5 GHz Wi-Fi helps. A bitrate limit would make the server convert it smaller instead.",
+        val server = trail?.part("trail_picture").step("trail_server_reported")
+        if (server?.differs != null) add(TestAdvice(words("testplay_server_converts_too_slowly")))
+        val smooth = trail?.part("trail_smoothness")?.steps.orEmpty()
+        if (smooth.any { it.step.key == "trail_stalls" && it.differs != null } && smooth.any { it.step.key == "trail_network" && it.why != null }) add(TestAdvice(
+            words("testplay_network_slower_than_file"),
         ))
-        if (smooth.any { it.step == "Seek" && it.differs?.contains("surround") == true }) add(TestAdvice(
-            "Surround went from untouched to decoded after jumping. Send the playback log (player Info) so it can be looked into.",
+        if (smooth.any { it.step.key == "trail_seek" && it.differs?.key == "trail_lost_untouched_surround_after" }) add(TestAdvice(
+            words("testplay_surround_went_from_untouched"),
         ))
     }
 

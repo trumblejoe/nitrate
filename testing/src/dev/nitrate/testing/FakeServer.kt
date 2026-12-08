@@ -750,18 +750,18 @@ class FakeServer : MediaServer {
         )
     }
     override suspend fun householdDevices(): List<dev.nitrate.core.playback.HouseholdDevice> {
-        val avatar = dev.nitrate.core.playback.SummaryTitle("m1", "Northern Lights (2021)", "Picture converted by the server", "Dolby Vision is tone-mapped to SDR by the server: the display doesn't report Dolby Vision")
-        val reel = dev.nitrate.core.playback.SummaryTitle("m5", "Old Reel (1987)", "Picture converted by the server", "MPEG-4 video isn't something this device decodes")
+        val avatar = dev.nitrate.core.playback.SummaryTitle("m1", "Northern Lights (2021)", dev.nitrate.core.words.Words.plain("Picture converted by the server"), dev.nitrate.core.words.Words.plain("Dolby Vision is tone-mapped to SDR by the server: the display doesn't report Dolby Vision"))
+        val reel = dev.nitrate.core.playback.SummaryTitle("m5", "Old Reel (1987)", dev.nitrate.core.words.Words.plain("Picture converted by the server"), dev.nitrate.core.words.Words.plain("MPEG-4 video isn't something this device decodes"))
         fun summary(name: String, model: String, hdr: List<String>, converted: List<dev.nitrate.core.playback.SummaryTitle>, tests: List<dev.nitrate.core.playback.SummaryTest> = emptyList(), seen: List<dev.nitrate.core.playback.SummaryLine> = emptyList()) =
             dev.nitrate.core.playback.DeviceSummary(name, model, "Nitrate 0.0.0-dev.54", 0, "All libraries",
-                settings = listOf(dev.nitrate.core.playback.SummaryLine("Bitrate limit", "No limit"), dev.nitrate.core.playback.SummaryLine("Refresh rate", "Always")),
+                settings = listOf(dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Bitrate limit"), dev.nitrate.core.words.Words.plain("No limit")), dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Refresh rate"), dev.nitrate.core.words.Words.plain("Always"))),
                 displayHdr = hdr,
-                counts = listOf(dev.nitrate.core.playback.SummaryLine("Everything", "240"), dev.nitrate.core.playback.SummaryLine("Plays as it is", "${240 - converted.size}"), dev.nitrate.core.playback.SummaryLine("Picture converted", "${converted.size}"), dev.nitrate.core.playback.SummaryLine("Audio converted", "0")),
+                counts = listOf(dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Everything"), dev.nitrate.core.words.Words.plain("240")), dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Plays as it is"), dev.nitrate.core.words.Words.plain("${240 - converted.size}")), dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Picture converted"), dev.nitrate.core.words.Words.plain("${converted.size}")), dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Audio converted"), dev.nitrate.core.words.Words.plain("0"))),
                 converted = converted, tests = tests, seen = seen)
         return listOf(
             dev.nitrate.core.playback.HouseholdDevice("u1", "joe", "tv-1", "Living room", System.currentTimeMillis() - 2 * 3_600_000, summary("Living room", "AFTKRT", emptyList(), listOf(avatar, reel),
-                tests = listOf(dev.nitrate.core.playback.SummaryTest("m1", "Northern Lights (2021)", "1 thing not as predicted", false, listOf(dev.nitrate.core.playback.SummaryLine("Did the TV switch to HDR while it played?", "No")))),
-                seen = listOf(dev.nitrate.core.playback.SummaryLine("HDR10 · 4K", "No"), dev.nitrate.core.playback.SummaryLine("Dolby TrueHD 5.1", "Yes (sent untouched)")))),
+                tests = listOf(dev.nitrate.core.playback.SummaryTest("m1", "Northern Lights (2021)", dev.nitrate.core.words.Words.plain("1 thing not as predicted"), false, listOf(dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Did the TV switch to HDR while it played?"), dev.nitrate.core.words.Words.plain("No"))))),
+                seen = listOf(dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("HDR10 · 4K"), dev.nitrate.core.words.Words.plain("No")), dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.plain("Dolby TrueHD 5.1"), dev.nitrate.core.words.Words.plain("Yes (sent untouched)"))))),
             dev.nitrate.core.playback.HouseholdDevice("u2", "sam", "phone-1", "Sam's phone", System.currentTimeMillis() - 26 * 3_600_000, summary("Sam's phone", "Pixel 9", listOf("HDR10", "HLG"), listOf(reel))),
             dev.nitrate.core.playback.HouseholdDevice("u2", "sam", "tv-2", "Bedroom TV", System.currentTimeMillis() - 5 * 60_000, summary("Bedroom TV", "Chromecast HD", listOf("HDR10"), listOf(avatar, reel))),
         )

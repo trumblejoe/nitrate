@@ -1,5 +1,10 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.joinedAll
 import dev.nitrate.core.model.formatOneDecimal
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -38,7 +43,7 @@ data class VideoPath(
     val subtitles: String? = null,
     val secondSubtitle: String? = null,
     /** What the server converts to, when it does ("H.264 · 1920 px wide · 8 Mbps"). */
-    val convertingTo: String? = null,
+    val convertingTo: Words? = null,
     /** What the server says it's doing while it converts or repackages (with the Companion, each part as it really is). */
     val serverReport: ServerConversion? = null,
     /** The TV check's answers say the TV showed an HDR clip (`TvCheck.showedHdr`). */
@@ -54,94 +59,113 @@ data class VideoPath(
     /** The file's level and reference frames, and the decoder's rating ("4.1 · 16 ref frames (need 5.1) · decoder up to 5.1"). */
     val level: String? = null,
     /** Why the decoder is the one it is when it isn't this device's hardware ([Decoders.pictureWhy]). */
-    val decoderWhy: String? = null,
+    val decoderWhy: Words? = null,
 ) {
     /** Every row, in the order the picture travels: [serverRows], [deviceRows], [screenRows]. */
-    fun rows(): List<Pair<String, String>> = serverRows() + deviceRows() + screenRows()
+    fun rows(): List<Pair<Words, Words>> = serverRows() + deviceRows() + screenRows()
 
     /** What the server makes of the picture when it converts or repackages: what it sends, and how it's doing it. */
-    fun serverRows(): List<Pair<String, String>> = buildList {
-        convertingTo?.let { add("Converts to" to it) }
-        serverReport?.let { add("Working" to it.describe(inFps)) }
+    fun serverRows(): List<Pair<Words, Words>> = buildList {
+        convertingTo?.let { add(words("videopath_converts_to") to it) }
+        serverReport?.let { add(words("videopath_working") to Words.of(it.describe(inFps))) }
     }
 
     /** What this device receives and how it's handled here (who decodes it is [Decoders], beside these). */
-    fun deviceRows(): List<Pair<String, String>> = buildList {
-        val shown = listOfNotNull(inCodec?.let(::codecLabel), size(inWidth, inHeight), inFps?.takeIf { it > 0 }?.let { "${fps(it)} fps" }, inRange)
-        if (shown.isNotEmpty()) add("Receives" to shown.joinToString(" · "))
-        hdrPath()?.let { add("HDR" to it) }
-        level?.let { add("Level" to it) }
-        decoderWhy?.let { add("Why this decoder" to it) }
-        if (tunneled) add("Decoding" to "tunnelled")
-        subtitles?.let { add("Subtitles" to it + (secondSubtitle?.let { s -> " · second: $s" } ?: "")) }
+    fun deviceRows(): List<Pair<Words, Words>> = buildList {
+        val shown = listOfNotNull(inCodec?.let(::codecLabel), size(inWidth, inHeight), inFps?.takeIf { it > 0 }?.let { words("videopath_fps", fps(it)) }, inRange)
+        if (shown.isNotEmpty()) add(RECEIVES to shown.joinedAll())
+        hdrPath()?.let { add(words("videopath_hdr") to it) }
+        level?.let { add(words("videopath_level") to Words.of(it)) }
+        decoderWhy?.let { add(words("videopath_why_this_decoder") to it) }
+        if (tunneled) add(words("videopath_decoding") to words("videopath_tunnelled"))
+        subtitles?.let { add(words("videopath_subtitles") to (secondSubtitle?.let { s -> words("videopath_subtitles_second", it, s) } ?: Words.of(it))) }
     }
 
     /** The display, how smoothly it's going, and what's worth fixing. */
-    fun screenRows(): List<Pair<String, String>> = buildList {
-        val display = listOfNotNull(size(displayWidth, displayHeight), displayHz?.takeIf { it > 0 }?.let { "${fps(it)} Hz" })
-        if (display.isNotEmpty()) add("Display" to display.joinToString(" @ ") + (displayHdr?.let { if (it.isEmpty()) " · no HDR" else " · ${it.sorted().joinToString(", ")}" } ?: ""))
-        add("Smoothness" to listOfNotNull(
-            "$droppedFrames dropped frame${if (droppedFrames == 1) "" else "s"}",
-            bufferedMs?.let { "${formatOneDecimal(it / 1000.0)} s ready" },
-            networkBps?.takeIf { it > 0 }?.let { "network ${mbps(it)}" + (fileBps?.let { f -> " (video needs ${mbps(f)})" } ?: "") },
-        ).joinToString(" · "))
-        notes().forEach { add("Note" to it) }
+    fun screenRows(): List<Pair<Words, Words>> = buildList {
+        val size = size(displayWidth, displayHeight)
+        val hz = displayHz?.takeIf { it > 0 }?.let { fps(it) }
+        val display = when {
+            size != null && hz != null -> words("videopath_display_at", size, hz)
+            size != null -> Words.plain(size)
+            hz != null -> words("videopath_hz", hz)
+            else -> null
+        }
+        if (display != null) add(words("videopath_display") to listOfNotNull(display, displayHdr?.let { if (it.isEmpty()) words("videopath_no_hdr") else Words.plain(it.sorted().joinToString(", ")) }).joined())
+        add(words("videopath_smoothness") to listOfNotNull(
+            plural("videopath_dropped_frames", droppedFrames, droppedFrames),
+            bufferedMs?.let { words("videopath_s_ready", formatOneDecimal(it / 1000.0)) },
+            networkBps?.takeIf { it > 0 }?.let { n -> fileBps?.let { f -> words("videopath_network_needs", mbps(n), mbps(f)) } ?: words("videopath_network", mbps(n)) },
+        ).joined())
+        notes().forEach { add(words("videopath_note") to it) }
     }
 
     /** The file's HDR, how it's sent to the decoder, and whether the display shows it as such. */
-    fun hdrPath(): String? {
+    fun hdrPath(): Words? {
         val range = inRange ?: return null
         if (range == "SDR" && fileRange == null) return null
-        val from = fileRange?.takeIf { it != range }?.let { "$it → " }.orEmpty()
-        val kind = dvLayers?.let { "${it.short}, " }.orEmpty()
+        val name: Any = fileRange?.takeIf { it != range }?.let { words("videopath_from_to", it, range) } ?: range
+        val kind = dvLayers?.short
         val how = when (profile7) {
-            Profile7Playback.AS_PROFILE_8 -> " ($kind" + "converted to profile 8.1 here)"
-            Profile7Playback.BASE_LAYER -> " (${kind}its base layer)"
-            Profile7Playback.DOLBY_VISION -> dvLayers?.let { " (${it.short})" }.orEmpty()
-            else -> ""
+            Profile7Playback.AS_PROFILE_8 -> kind?.let { words("videopath_p8_kind", name, it) } ?: words("videopath_p8", name)
+            Profile7Playback.BASE_LAYER -> kind?.let { words("videopath_base_kind", name, it) } ?: words("videopath_base", name)
+            Profile7Playback.DOLBY_VISION -> kind?.let { words("videopath_named", name, it) } ?: Words.of(name)
+            else -> Words.of(name)
         }
-        val shown = when {
-            range == "SDR" -> ""
-            toneMapped == true -> ", tone-mapped to SDR here"
-            toneMapped == false -> ", sent as HDR (this device's decoder does not tone-map; Server converts in Formats has the server do it)"
-            sentAsHdr != null -> ", sent as HDR ($sentAsHdr)"
-            displayHdr == null -> ""
-            range in displayHdr -> ", shown as $range"
-            range == "Dolby Vision" && "HDR10" in displayHdr -> ", shown as HDR10 (the display does not support Dolby Vision)"
+        return listOfNotNull(how, hdrShown()).joined(words("words_comma"))
+    }
+
+    /** Whether the display shows the HDR as such ("shown as HDR10", "tone-mapped to SDR here"); null for SDR or when not known. */
+    fun hdrShown(): Words? {
+        val range = inRange ?: return null
+        return when {
+            range == "SDR" -> null
+            toneMapped == true -> words("videopath_tone_mapped_here")
+            toneMapped == false -> words("videopath_sent_hdr_no_tonemap")
+            sentAsHdr != null -> words("videopath_sent_hdr_because", sentAsHdr)
+            displayHdr == null -> null
+            range in displayHdr -> words("videopath_shown_as", range)
+            range == "Dolby Vision" && "HDR10" in displayHdr -> words("videopath_shown_hdr10_no_dv")
             // Nitrate sends it on as HDR; what the device does with it Android doesn't say.
-            else -> ", " + hdrUnreported(displayHdr, tvShowedHdr, fireTv).replaceFirstChar { it.lowercase() }
+            else -> hdrUnreported(displayHdr, tvShowedHdr, fireTv, inSentence = true)
         }
-        return "$from$range$how$shown"
     }
 
     /** What's worth fixing, plainly. */
-    fun notes(): List<String> = buildList {
+    fun notes(): List<Words> = buildList {
         val content = inFps?.takeIf { it > 0 }
         val display = displayHz?.takeIf { it > 0 }
         if (content != null && display != null && !cadenceFits(content, display)) {
-            add("${fps(content)} fps on a ${fps(display)} Hz display: motion stutters slightly (judder). Refresh rate in the player's More → Settings (or Match frame rate in Settings → Picture & Sound) switches the display to suit.")
+            add(words("videopath_judder_note", fps(content), fps(display)))
         }
-        syncTrouble?.let { add(it) }
-        if (droppedFrames >= DROPPED_WARN) add("Dropped frames: this device is struggling with this video. A lower quality or another version may play smoothly.")
+        syncTrouble?.let { add(Words.of(it)) }
+        if (droppedFrames >= DROPPED_WARN) add(words("videopath_dropped_note"))
         val need = fileBps
         if (need != null && networkBps != null && networkBps in 1 until need && (bufferedMs ?: Long.MAX_VALUE) < LOW_BUFFER_MS) {
-            add("The network is slower than this video needs: expect pauses to load. A lower quality (or a wired connection) would help.")
+            add(words("videopath_network_note"))
         }
     }
 
     companion object {
         const val DROPPED_WARN = 30
 
+        /** The label of the row that says what this device receives (the player's Info puts it first). */
+        val RECEIVES = words("videopath_receives")
+
         /**
          * HDR sent on to a display Android says doesn't take it. Nitrate can't see the HDMI signal
          * and Android doesn't say whether the device converts it to SDR (Fire TV's Adaptive) or sends
          * it as HDR anyway (Always HDR), so it says what it knows, the TV check's answer, and the tip.
          */
-        fun hdrUnreported(displayHdr: Set<String>, tvShowedHdr: Boolean, fireTv: Boolean): String {
-            val reports = if (displayHdr.isEmpty()) "no HDR" else "only ${displayHdr.sorted().joinToString(", ")}"
-            val tip = "if the picture looks dim, try setting " + (if (fireTv) "Fire TV to Always HDR" else "this device to always send HDR")
-            return if (tvShowedHdr) "Sent as HDR. Android reports $reports, but your TV showed it in the TV check ($tip)."
-            else "Sent as HDR. Android reports $reports on this display ($tip)."
+        fun hdrUnreported(displayHdr: Set<String>, tvShowedHdr: Boolean, fireTv: Boolean, inSentence: Boolean = false): Words {
+            val reports = if (displayHdr.isEmpty()) words("videopath_reports_no_hdr") else words("videopath_reports_only", displayHdr.sorted().joinToString(", "))
+            val tip = if (fireTv) words("videopath_tip_fire_tv") else words("videopath_tip_device")
+            return when {
+                tvShowedHdr && inSentence -> words("videopath_unreported_showed_lower", reports, tip)
+                tvShowedHdr -> words("videopath_unreported_showed", reports, tip)
+                inSentence -> words("videopath_unreported_lower", reports, tip)
+                else -> words("videopath_unreported", reports, tip)
+            }
         }
         const val LOW_BUFFER_MS = 5_000L
 
@@ -159,7 +183,7 @@ data class VideoPath(
          * What a server conversion makes, from the stream address it hands out (its VideoCodec,
          * MaxWidth/MaxHeight and VideoBitrate). Null when it isn't converting the video.
          */
-        fun convertingTo(url: String): String? {
+        fun convertingTo(url: String): Words? {
             fun param(name: String) = Regex("[?&]$name=([^&]+)", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)
             val codec = param("VideoCodec")?.split("%2C", ",", ignoreCase = true)?.firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
             if (url.contains("static=true", ignoreCase = true)) return null
@@ -170,12 +194,12 @@ data class VideoPath(
                 "vp9" -> "VP9"
                 else -> codec.uppercase()
             }
-            val size = param("MaxHeight")?.let { "up to ${it}p" } ?: param("MaxWidth")?.let { "up to $it px wide" }
+            val size = param("MaxHeight")?.let { words("videopath_up_to_p", it) } ?: param("MaxWidth")?.let { words("videopath_up_to_px", it) }
             val rate = param("VideoBitrate")?.toLongOrNull()?.let { mbps(it) }
-            return listOfNotNull(name, size, rate).joinToString(" · ")
+            return listOfNotNull(name, size, rate).joinedAll()
         }
 
-        private fun mbps(bps: Long) = "${formatOneDecimal(bps / 1_000_000.0)} Mbps"
+        private fun mbps(bps: Long) = words("videopath_mbps", formatOneDecimal(bps / 1_000_000.0))
     }
 
     private fun size(w: Int?, h: Int?) = if (w != null && h != null && w > 0 && h > 0) "$w×$h" else null

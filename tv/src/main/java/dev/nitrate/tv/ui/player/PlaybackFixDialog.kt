@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.launch
@@ -56,25 +57,25 @@ fun PlaybackFixDialog(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(diagnosis?.quality?.label ?: stringResource(R.string.playback_fix_title), style = MaterialTheme.typography.headlineSmall)
+            Text(diagnosis?.quality?.label?.text() ?: stringResource(R.string.playback_fix_title), style = MaterialTheme.typography.headlineSmall)
             when {
                 error != null -> Text(stringResource(R.string.server_unreachable, error), color = MaterialTheme.colorScheme.error)
                 diagnosis == null -> Text(stringResource(R.string.contacting_server), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> {
-                    Text(diagnosis.summary, style = MaterialTheme.typography.bodyLarge)
+                    Text(diagnosis.summary.text(), style = MaterialTheme.typography.bodyLarge)
                     if (diagnosis.findings.isEmpty() && diagnosis.quality != PlaybackQuality.ORIGINAL) {
                         Text(stringResource(R.string.playback_fix_nothing_here), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         // On this device: decoder, HDR, sound, refresh rate, subtitles (the server's part is above).
-                        diagnosis.prediction?.rows()?.filter { it.first != "Server" }?.takeIf { it.isNotEmpty() }?.let { rows ->
+                        diagnosis.prediction?.rows()?.filter { it.first.key != "predict_server" }?.takeIf { it.isNotEmpty() }?.let { rows ->
                             item {
                                 Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(stringResource(R.string.playback_fix_on_this_device), style = MaterialTheme.typography.titleMedium)
                                     rows.forEach { (label, text) ->
                                         androidx.compose.foundation.layout.Row {
-                                            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(130.dp))
-                                            Text(text, style = MaterialTheme.typography.bodyMedium)
+                                            Text(label.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(130.dp))
+                                            Text(text.text(), style = MaterialTheme.typography.bodyMedium)
                                         }
                                     }
                                 }
@@ -83,8 +84,8 @@ fun PlaybackFixDialog(
                         diagnosis.findings.forEach { f ->
                             item {
                                 Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(f.title, style = MaterialTheme.typography.titleMedium)
-                                    Text(f.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(f.title.text(), style = MaterialTheme.typography.titleMedium)
+                                    Text(f.text.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     f.adminTip?.let {
                                         Text(stringResource(R.string.playback_fix_admin_tip, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
@@ -98,8 +99,8 @@ fun PlaybackFixDialog(
                                         selected = false,
                                         enabled = applies,
                                         onClick = { onFix(fix) },
-                                        headlineContent = { Text(fix.label) },
-                                        supportingContent = (if (applies) fix.detail else stringResource(R.string.playback_fix_choose_in_player))?.let { { Text(it) } },
+                                        headlineContent = { Text(fix.label.text()) },
+                                        supportingContent = (if (applies) fix.detail?.text() else stringResource(R.string.playback_fix_choose_in_player))?.let { { Text(it) } },
                                         modifier = if (first) Modifier.focusRequester(focus) else Modifier,
                                     )
                                 }

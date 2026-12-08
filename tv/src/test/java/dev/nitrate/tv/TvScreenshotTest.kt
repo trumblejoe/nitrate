@@ -123,6 +123,9 @@ class TvScreenshotTest {
         // Everything that can be focused or pressed says what it is.
         val silent = dev.nitrate.testing.A11y.silent(compose)
         check(silent.isEmpty()) { "$name: a screen reader would say nothing for:\n" + silent.joinToString("\n") }
+        // Every word on screen was read from the strings file.
+        val unread = dev.nitrate.testing.A11y.unread(compose)
+        check(unread.isEmpty()) { "$name: words shown before they were read:\n" + unread.joinToString("\n") }
     }
 
     private suspend fun customize(c: AppContainer) {
@@ -3632,7 +3635,7 @@ class TvScreenshotTest {
     @Test fun troubleSettings() = shoot("tv-trouble-settings", setup = { c ->
         c.playbackSettings.update {
             it.copy(
-                troubles = mapOf("HDMI:DENON-AVR|dtshd" to dev.nitrate.core.playback.TroubleTally("DENON-AVR (HDMI) · DTS-HD MA / DTS:X untouched", plays = 4, drifted = 3, lastMs = 1)),
+                troubles = mapOf("HDMI:DENON-AVR|dtshd" to dev.nitrate.core.playback.TroubleTally(dev.nitrate.core.words.Words.plain("DENON-AVR (HDMI) · DTS-HD MA / DTS:X untouched"), plays = 4, drifted = 3, lastMs = 1)),
                 receiver = dev.nitrate.core.receiver.ReceiverLink(dev.nitrate.core.receiver.ReceiverBrand.DENON, "192.168.1.40", "Living Room"),
             )
         }
@@ -4138,7 +4141,7 @@ class TvScreenshotTest {
                     displayWidth = 3840, displayHeight = 2160, displayHz = 60f, displayHdr = setOf("HDR10", "HLG"),
                     droppedFrames = if (notes) 240 else 0, bufferedMs = if (notes) 1_200 else 31_000, networkBps = if (notes) 4_000_000 else 220_000_000, fileBps = 9_400_000,
                     subtitles = "Styled (ASS), drawn by libass as the file styles them", secondSubtitle = "English",
-                    convertingTo = "H.264 · up to 1080p · 8.0 Mbps".takeIf { converting }, serverReport = report,
+                    convertingTo = dev.nitrate.core.words.Words.plain("H.264 · up to 1080p · 8.0 Mbps").takeIf { converting }, serverReport = report,
                 ),
             )
         }

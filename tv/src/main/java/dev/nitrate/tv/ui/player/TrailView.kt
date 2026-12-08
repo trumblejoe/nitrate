@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,14 +52,14 @@ fun TrailView(trail: PlaybackTrail, modifier: Modifier = Modifier) {
 @Composable
 private fun TrailColumn(t: Trail, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(t.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 2.dp))
+        Text(t.title.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 2.dp))
         t.steps.forEachIndexed { i, s ->
             Row {
-                Text("${i + 1}. ${s.step}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(140.dp))
+                Text("${i + 1}. ${s.step.text()}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(140.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(s.what, style = MaterialTheme.typography.bodyMedium, color = if (s.differs != null) Differs else MaterialTheme.colorScheme.onSurface)
-                    Text(listOfNotNull(s.who.label, s.why).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    s.differs?.let { Text(it.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelMedium, color = Differs) }
+                    Text(s.what.text(), style = MaterialTheme.typography.bodyMedium, color = if (s.differs != null) Differs else MaterialTheme.colorScheme.onSurface)
+                    Text(listOfNotNull(s.who.label.text(), s.why?.text()).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    s.differs?.let { Text(it.text().replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelMedium, color = Differs) }
                 }
             }
         }

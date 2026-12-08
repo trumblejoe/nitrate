@@ -328,15 +328,15 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 troubles.forEach { t ->
                     item {
                         ListItem(
-                            headlineContent = { Text(stringResource(Res.string.settings_pages_warning, t.headline)) },
-                            supportingContent = if (t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE)) null else { { Text(t.tally.label.substringBefore(" · ")) } },
+                            headlineContent = { Text(stringResource(Res.string.settings_pages_warning, t.headline.text())) },
+                            supportingContent = if (t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE)) null else { { Text(t.tally.label.text().substringBefore(" · ")) } },
                             trailingContent = {
                                 androidx.compose.foundation.layout.Row {
                                     androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }) { Text(if (t.fix != null) stringResource(Res.string.settings_pages_not_now) else stringResource(Res.string.settings_pages_count_again)) }
                                     t.fix?.let { fix ->
                                         androidx.compose.material3.TextButton(onClick = {
                                             updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
-                                        }) { Text(t.fixLabel ?: stringResource(Res.string.settings_pages_change_it)) }
+                                        }) { Text(t.fixLabel?.text() ?: stringResource(Res.string.settings_pages_change_it)) }
                                     }
                                 }
                             },
@@ -510,7 +510,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 }
                 heading(headingFormats)
                 items(CapabilityRules.videoCodecs(caps, playback) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback)) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
-                    Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id), caps)
+                    Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id)?.text(), caps)
                 }
             }
             SettingsPage.SUBTITLES -> {
@@ -829,12 +829,12 @@ internal fun Capability(
             Text(
                 (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) stringResource(Res.string.settings_pages_tone_mapping) + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · $it" } ?: "") else if (cap.claimed) stringResource(Res.string.settings_pages_device_supports) else stringResource(Res.string.settings_pages_device_does_not_report)) +
                     (decodedBy?.let { " · " + stringResource(Res.string.settings_pages_decoded_by, it) } ?: "") +
-                    (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · $it" } ?: ""),
+                    (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · ${it.text()}" } ?: ""),
             )
         },
         trailingContent = {
             Text(
-                dev.nitrate.core.playback.NitrateDecoder.label(settings, cap.id) + " · " + if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).removeSuffix(" play") else dev.nitrate.core.playback.Decoders.serverConverts(cap.id),
+                dev.nitrate.core.playback.NitrateDecoder.label(settings, cap.id) + " · " + if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).text().removeSuffix(" play") else dev.nitrate.core.playback.Decoders.serverConverts(cap.id).text(),
                 color = if (cap.allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
         },

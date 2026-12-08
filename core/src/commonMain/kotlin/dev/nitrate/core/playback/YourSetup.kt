@@ -1,5 +1,10 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.listed
 import kotlinx.serialization.Serializable
 
 /**
@@ -18,41 +23,43 @@ data class StraightInReading(val hdr: List<String>, val atMs: Long, val sound: L
  * would settle it, and never guesses. The detail pages stay behind it ("Look closer").
  */
 object YourSetup {
-    enum class Area(val title: String) { PICTURE("Picture"), FILM("Film motion"), HDR("HDR"), BLACK_LEVEL("Black level"), SOUND("Sound"), SPEAKERS("Speakers"), LIP_SYNC("Lip sync") }
+    enum class Area(val title: Words) { PICTURE(words("setup_area_picture")), FILM(words("setup_area_film")), HDR(words("setup_area_hdr")), BLACK_LEVEL(words("setup_area_black")), SOUND(words("setup_area_sound")), SPEAKERS(words("setup_area_speakers")), LIP_SYNC(words("setup_area_lip_sync")) }
     enum class State { GOOD, FIX, NOT_SURE }
 
     /** What the person can do from a verdict. */
-    enum class Action(val label: String) {
-        TV_DOES_HDR("My TV supports HDR"),
-        TV_NO_HDR("My TV does not support HDR"),
-        TEST_STRAIGHT_IN("Test straight into the TV"),
-        GUIDE("How to set it up"),
-        MATCH_RATE("Match each film's frame rate"),
-        USE_SPEAKERS("Use the receiver's speakers"),
+    enum class Action(val label: Words) {
+        TV_DOES_HDR(words("setup_tv_does_hdr")),
+        TV_NO_HDR(words("setup_tv_no_hdr")),
+        TEST_STRAIGHT_IN(words("setup_test_straight_in")),
+        GUIDE(words("setup_guide")),
+        MATCH_RATE(words("setup_match_rate")),
+        USE_SPEAKERS(words("setup_use_speakers")),
     }
 
     /** A settings change a verdict offers (the same change the TV check's advice offers), made only when pressed. */
-    data class Offer(val change: SettingsChange, val label: String)
+    data class Offer(val change: SettingsChange, val label: Words)
 
     data class Verdict(
         val area: Area,
         val state: State,
-        val headline: String,
-        val evidence: String,
+        val headline: Words,
+        val evidence: Words,
         val actions: List<Action> = emptyList(),
         /** Where it came from: its tag ends the evidence line ([evidenceLine]); null where nothing was read ("Not known on this box"). */
         val source: CheckSource? = null,
         /** Settings changes it offers ([Offer]): pressed, `update { offer.change.apply(it) }`. */
         val offers: List<Offer> = emptyList(),
+        /** The headline already says where it came from ("… (measured by your phone)"). */
+        val sourceInHeadline: Boolean = false,
     ) {
         /** "✓", "⚠" or "?": the mark beside the headline. */
         val mark: String get() = when (state) { State.GOOD -> "✓"; State.FIX -> "⚠"; State.NOT_SURE -> "?" }
 
         /** The evidence with where it came from: "… · measured by your phone" (not again where the headline says it). */
-        val evidenceLine: String get() = source?.takeIf { it.tag !in headline }?.let { "$evidence · ${it.tag}" } ?: evidence
+        val evidenceLine: Words get() = source?.takeIf { !sourceInHeadline }?.let { listOf(evidence, it.tag).joined() } ?: evidence
 
         /** The headline with where it came from, for lists that show no evidence (the Checkup's card, the setup's Done step). */
-        val brief: String get() = source?.takeIf { it.tag !in headline }?.let { "$headline (${it.tag})" } ?: headline
+        val brief: Words get() = source?.takeIf { !sourceInHeadline }?.let { words("setup_brief", headline, it.tag) } ?: headline
     }
 
     private const val UHD = 2160
@@ -78,8 +85,8 @@ object YourSetup {
     private fun computerVerdicts(display: DisplaySeen?, output: SoundOutput?, settings: PlaybackSettings, report: EdidFacts?, dateOf: (Long) -> String, caps: DeviceCapabilities?): List<Verdict> {
         val hdr = hdr(display, settings, dateOf).let { v ->
             when (v.state) {
-                State.GOOD -> v.copy(headline = "The display takes HDR", evidence = v.evidence + " · on Windows, Settings → Display → Use HDR must be on for it")
-                else -> if (display?.hdr?.isEmpty() == true) Verdict(Area.HDR, State.GOOD, "The display takes no HDR · nothing to fix", "Its HDMI report lists none", source = CheckSource.TV) else v.copy(actions = v.actions - Action.TEST_STRAIGHT_IN - Action.GUIDE)
+                State.GOOD -> v.copy(headline = words("setup_display_takes_hdr"), evidence = listOf(v.evidence, words("setup_windows_use_hdr")).joined())
+                else -> if (display?.hdr?.isEmpty() == true) Verdict(Area.HDR, State.GOOD, words("setup_display_no_hdr"), words("setup_hdmi_lists_none"), source = CheckSource.TV) else v.copy(actions = v.actions - Action.TEST_STRAIGHT_IN - Action.GUIDE)
             }
         }
         val picture = picture(display, settings.copy(wiring = null)).let { it.copy(actions = it.actions - Action.TEST_STRAIGHT_IN - Action.GUIDE) }
@@ -93,7 +100,7 @@ object YourSetup {
     private fun sourceOf(answers: List<SeenClip>): CheckSource? = answers.maxByOrNull { it.atMs }?.source
 
     /** An answer's words where something answered for the person: "HDR10: The two greys measured nearly alike…". */
-    private fun quote(s: SeenClip, name: String): String? = TvCheck.said(s)?.let { "$name: $it" }
+    private fun quote(s: SeenClip, name: String): Words? = TvCheck.said(s)?.let { words("setup_quote", name, it) }
 
     /** Android's HDR name ("Dolby Vision") as the TV check's ("DOVI"). */
     private fun checkId(name: String) = when (name) { "Dolby Vision" -> "DOVI"; "HDR10+" -> "HDR10Plus"; else -> name }
@@ -109,29 +116,29 @@ object YourSetup {
     fun film(display: DisplaySeen?, settings: PlaybackSettings): Verdict? {
         val match = settings.frameRateMatch
         val measured = TvCheck.filmMotion(settings.deviceCheck?.seen.orEmpty(), match)
-        val words = measured?.seen?.phone ?: "Film motion measured"
+        val words: Any = measured?.seen?.phone ?: words("setup_film_measured")
         if (measured != null && !measured.stale) return when {
-            !measured.judders -> Verdict(Area.FILM, State.GOOD, "Films play at their own rate (measured by your phone)", "$words · refresh-rate matching: ${match.label}", source = CheckSource.PHONE)
+            !measured.judders -> Verdict(Area.FILM, State.GOOD, words("setup_films_own_rate_phone"), words("setup_measured_matching", words, match.label), source = CheckSource.PHONE, sourceInHeadline = true)
             match != FrameRateMatch.ALWAYS -> Verdict(
-                Area.FILM, State.FIX, "Films judder (measured by your phone)", "$words · refresh-rate matching: ${match.label}",
-                source = CheckSource.PHONE, offers = listOf(Offer(SettingsChange.MatchFrameRate(FrameRateMatch.ALWAYS), "Set Match frame rate to Always")),
+                Area.FILM, State.FIX, words("setup_films_judder_phone"), words("setup_measured_matching", words, match.label),
+                source = CheckSource.PHONE, offers = listOf(Offer(SettingsChange.MatchFrameRate(FrameRateMatch.ALWAYS), words("setup_set_match_always"))), sourceInHeadline = true,
             )
             else -> Verdict(
-                Area.FILM, State.FIX, "Films judder (measured by your phone)",
-                "$words · even with refresh-rate matching Always: the TV may not take 24 Hz from this input, or its motion setting adds judder",
-                source = CheckSource.PHONE,
+                Area.FILM, State.FIX, words("setup_films_judder_phone"),
+                words("setup_judder_even_always", words),
+                source = CheckSource.PHONE, sourceInHeadline = true,
             )
         }
         val base = screenFilm(display, settings)
         if (measured == null) return base
         // Measured under another setting: the screen's verdict, said to be unmeasured since.
-        val then = "Your phone measured ${if (measured.judders) "judder" else "even motion"} with refresh-rate matching ${measured.seen.frameRateMatch?.label}; it is ${match.label} now"
+        val then = if (measured.judders) words("setup_phone_measured_judder", measured.seen.frameRateMatch?.label.orEmpty(), match.label) else words("setup_phone_measured_even", measured.seen.frameRateMatch?.label.orEmpty(), match.label)
         return when {
             measured.judders && match == FrameRateMatch.ALWAYS || base == null -> Verdict(
-                Area.FILM, State.NOT_SURE, "Not measured since refresh-rate matching changed", "$then · check film motion with your phone again", source = CheckSource.PHONE,
-                offers = if (measured.judders && match != FrameRateMatch.ALWAYS) listOf(Offer(SettingsChange.MatchFrameRate(FrameRateMatch.ALWAYS), "Set Match frame rate to Always")) else emptyList(),
+                Area.FILM, State.NOT_SURE, words("setup_not_measured_since"), listOf(then, words("setup_check_film_again")).joined(), source = CheckSource.PHONE,
+                offers = if (measured.judders && match != FrameRateMatch.ALWAYS) listOf(Offer(SettingsChange.MatchFrameRate(FrameRateMatch.ALWAYS), words("setup_set_match_always"))) else emptyList(),
             )
-            else -> base.copy(evidence = "${base.evidence} · $then")
+            else -> base.copy(evidence = listOf(base.evidence, then).joined())
         }
     }
 
@@ -139,9 +146,9 @@ object YourSetup {
     private fun screenFilm(display: DisplaySeen?, settings: PlaybackSettings): Verdict? {
         val takes24 = display?.filmRate ?: return null
         return when {
-            takes24 && settings.frameRateMatch != FrameRateMatch.OFF -> Verdict(Area.FILM, State.GOOD, "Films play at their own 24 frames a second", "The screen takes 24 Hz · refresh-rate matching: ${settings.frameRateMatch.label}", source = CheckSource.TV)
-            takes24 -> Verdict(Area.FILM, State.FIX, "Films play at 60 Hz, with a slight judder", "The screen takes 24 Hz, but refresh-rate matching is off", listOf(Action.MATCH_RATE), source = CheckSource.SETTINGS)
-            else -> Verdict(Area.FILM, State.GOOD, "Films play at 60 Hz · the screen's limit", "The screen lists no 24 Hz mode · nothing to fix", source = CheckSource.TV)
+            takes24 && settings.frameRateMatch != FrameRateMatch.OFF -> Verdict(Area.FILM, State.GOOD, words("setup_films_own_24"), words("setup_screen_24_matching", settings.frameRateMatch.label), source = CheckSource.TV)
+            takes24 -> Verdict(Area.FILM, State.FIX, words("setup_films_60_judder"), words("setup_screen_24_off"), listOf(Action.MATCH_RATE), source = CheckSource.SETTINGS)
+            else -> Verdict(Area.FILM, State.GOOD, words("setup_films_60_limit"), words("setup_screen_no_24"), source = CheckSource.TV)
         }
     }
 
@@ -151,13 +158,13 @@ object YourSetup {
      */
     fun blackLevel(settings: PlaybackSettings): Verdict? {
         val s = checked(settings)[TvCheck.BLACK_LEVEL]?.takeIf { it.answer != Answer.UNSURE } ?: return null
-        val words = TvCheck.said(s)
+        val words = TvCheck.said(s)?.let { Words.of(it) }
         return if (s.answer == Answer.YES) Verdict(
-            Area.BLACK_LEVEL, State.GOOD, "Blacks look right",
-            words ?: "Every bar above black showed, and nothing below it", source = s.source,
+            Area.BLACK_LEVEL, State.GOOD, words("setup_blacks_right"),
+            words ?: words("setup_every_bar_showed"), source = s.source,
         ) else Verdict(
-            Area.BLACK_LEVEL, State.FIX, "Blacks look wrong · the colour range",
-            (words?.let { "$it · " } ?: "") + "set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs)",
+            Area.BLACK_LEVEL, State.FIX, words("setup_blacks_wrong"),
+            listOfNotNull(words, words("setup_set_colour_range")).joined(),
             source = s.source,
         )
     }
@@ -168,9 +175,9 @@ object YourSetup {
         val out = output ?: return null
         val chosen = settings.speakerLayouts[out.key]
         return when {
-            chosen == null -> Verdict(Area.SPEAKERS, State.FIX, "The receiver lists ${listed.label} · not set here", "From its HDMI report: ${report.speakers.joinToString(" ")}", listOf(Action.USE_SPEAKERS), source = CheckSource.TV)
-            chosen == listed -> Verdict(Area.SPEAKERS, State.GOOD, "${listed.label}, as the receiver lists", "From its HDMI report: ${report.speakers.joinToString(" ")}", source = CheckSource.TV)
-            else -> Verdict(Area.SPEAKERS, State.NOT_SURE, "You chose ${chosen.label}; the receiver lists ${listed.label}", "From its HDMI report: ${report.speakers.joinToString(" ")}", listOf(Action.USE_SPEAKERS), source = CheckSource.TV)
+            chosen == null -> Verdict(Area.SPEAKERS, State.FIX, words("setup_receiver_lists_not_set", listed.label), words("setup_from_hdmi_report", report.speakers.joinToString(" ")), listOf(Action.USE_SPEAKERS), source = CheckSource.TV)
+            chosen == listed -> Verdict(Area.SPEAKERS, State.GOOD, words("setup_as_receiver_lists", listed.label), words("setup_from_hdmi_report", report.speakers.joinToString(" ")), source = CheckSource.TV)
+            else -> Verdict(Area.SPEAKERS, State.NOT_SURE, words("setup_you_chose_receiver_lists", chosen.label, listed.label), words("setup_from_hdmi_report", report.speakers.joinToString(" ")), listOf(Action.USE_SPEAKERS), source = CheckSource.TV)
         }
     }
 
@@ -178,33 +185,34 @@ object YourSetup {
     fun lipSync(output: SoundOutput?, settings: PlaybackSettings, report: EdidFacts? = null, dateOf: (Long) -> String = { "" }): Verdict? {
         val out = output ?: return null
         val m = settings.measuredSync[AvSync.deviceKey(out.key, settings.tunneling)] ?: settings.measuredSync[out.key]
-        val date = m?.atMs?.takeIf { it > 0 }?.let(dateOf)?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-        val latency = report?.let { r -> listOfNotNull(r.videoLatencyMs?.let { "picture $it ms" }, r.audioLatencyMs?.let { "audio $it ms" }).joinToString(", ") }.orEmpty()
+        val date = m?.atMs?.takeIf { it > 0 }?.let(dateOf)?.takeIf { it.isNotBlank() }
+        val latency = report?.let { r -> listOfNotNull(r.videoLatencyMs?.let { words("setup_latency_picture", it) }, r.audioLatencyMs?.let { words("setup_latency_audio", it) }).takeIf { it.isNotEmpty() }?.joined(words("words_comma")) }
         return when {
-            m?.byPhone == true -> Verdict(Area.LIP_SYNC, State.GOOD, "Timed by your phone$date", "Sound and picture kept together for ${m.label.ifBlank { "this output" }}", source = CheckSource.PHONE_TIMED)
-            m != null || latency.isNotBlank() -> Verdict(Area.LIP_SYNC, State.NOT_SURE, "A starting point from the TV's own report", latency.ifBlank { "Its HDMI report's delays" } + " · your phone's audio sync check times it for this one", source = CheckSource.TV)
-            else -> Verdict(Area.LIP_SYNC, State.NOT_SURE, "Not timed yet", "Your phone's audio sync check times sound against picture here")
+            m?.byPhone == true -> Verdict(Area.LIP_SYNC, State.GOOD, date?.let { words("setup_timed_by_phone_on", it) } ?: words("setup_timed_by_phone"),
+                m.label.takeIf { it.isNotBlank() }?.let { words("setup_kept_together_for", it) } ?: words("setup_kept_together"), source = CheckSource.PHONE_TIMED)
+            m != null || latency != null -> Verdict(Area.LIP_SYNC, State.NOT_SURE, words("setup_starting_point"), listOf(latency ?: words("setup_hdmi_delays"), words("setup_sync_check_times_this")).joined(), source = CheckSource.TV)
+            else -> Verdict(Area.LIP_SYNC, State.NOT_SURE, words("setup_not_timed"), words("setup_sync_check_times"))
         }
     }
 
-    private fun mode(w: Int, h: Int, hz: Float) = (if (h >= UHD) "4K" else "${h}p") + " at ${kotlin.math.round(hz).toInt()} Hz"
+    private fun mode(w: Int, h: Int, hz: Float) = if (h >= UHD) words("setup_mode_4k", kotlin.math.round(hz).toInt()) else words("setup_mode_p", h, kotlin.math.round(hz).toInt())
 
     fun picture(display: DisplaySeen?, settings: PlaybackSettings): Verdict {
-        if (display == null) return Verdict(Area.PICTURE, State.NOT_SURE, "Not known on this box", "The box did not report what the screen takes")
+        if (display == null) return Verdict(Area.PICTURE, State.NOT_SURE, words("setup_not_known"), words("setup_screen_not_reported"))
         val through = settings.wiringNow?.wiring == Wiring.RECEIVER_THEN_TV
         val best = mode(display.maxWidth, display.maxHeight, display.maxHz)
-        val evidence = "The screen offers up to ${display.maxWidth}×${display.maxHeight} at ${kotlin.math.round(display.maxHz).toInt()} Hz"
+        val evidence = words("setup_screen_offers_up_to", "${display.maxWidth}×${display.maxHeight}", kotlin.math.round(display.maxHz).toInt())
         return when {
             display.maxHeight >= UHD && display.maxHz >= 50f -> Verdict(Area.PICTURE, State.GOOD, best, evidence)
-            display.maxHeight >= UHD -> Verdict(Area.PICTURE, State.FIX, "4K only up to ${kotlin.math.round(display.maxHz).toInt()} Hz", "$evidence · 60 Hz 4K needs a Premium High Speed cable and the TV input's enhanced mode", listOf(Action.GUIDE))
-            through -> Verdict(Area.PICTURE, State.NOT_SURE, "$best · not sure that is all your TV takes", "$evidence · if your TV is 4K, the receiver or its cable holds it back", listOf(Action.TEST_STRAIGHT_IN, Action.GUIDE))
-            else -> Verdict(Area.PICTURE, State.GOOD, best, "$evidence · the most this screen takes")
+            display.maxHeight >= UHD -> Verdict(Area.PICTURE, State.FIX, words("setup_4k_only_up_to", kotlin.math.round(display.maxHz).toInt()), listOf(evidence, words("setup_needs_cable")).joined(), listOf(Action.GUIDE))
+            through -> Verdict(Area.PICTURE, State.NOT_SURE, listOf(best, words("setup_not_sure_all")).joined(), listOf(evidence, words("setup_receiver_holds_back")).joined(), listOf(Action.TEST_STRAIGHT_IN, Action.GUIDE))
+            else -> Verdict(Area.PICTURE, State.GOOD, best, listOf(evidence, words("setup_most_screen_takes")).joined())
         }.copy(source = CheckSource.TV)
     }
 
     fun hdr(display: DisplaySeen?, settings: PlaybackSettings, dateOf: (Long) -> String = { "" }): Verdict {
         val now = display?.hdr.orEmpty()
-        if (display == null) return Verdict(Area.HDR, State.NOT_SURE, "Not known on this box", "The box did not report what the screen takes")
+        if (display == null) return Verdict(Area.HDR, State.NOT_SURE, words("setup_not_known"), words("setup_screen_not_reported"))
         // The TV check's answers (the person's or the phone's, the later of the two) confirm or contradict what the screen claims.
         val seen = checked(settings)
         if (now.isNotEmpty()) {
@@ -212,11 +220,11 @@ object YourSetup {
             val shown = now.filter { seen[checkId(it)]?.answer == Answer.YES }.sorted()
             val quotes = missed.mapNotNull { n -> quote(seen.getValue(checkId(n)), n) }
             return if (missed.isNotEmpty()) Verdict(
-                Area.HDR, State.FIX, "The screen offers ${missed.joinToString(", ")} but did not show it",
-                "The screen takes ${now.sorted().joinToString(", ")} · in the TV check it did not show ${missed.joinToString(", ")}" + quotes.joinToString("") { " · $it" } + " · the TV input's HDR or enhanced mode",
+                Area.HDR, State.FIX, words("setup_offers_but_not_shown", missed.joinToString(", ")),
+                (listOf(words("setup_takes_not_shown", now.sorted().joinToString(", "), missed.joinToString(", "))) + quotes + words("setup_hdr_enhanced_mode")).joined(),
                 listOf(Action.GUIDE), source = sourceOf(missed.map { seen.getValue(checkId(it)) }),
             ) else Verdict(
-                Area.HDR, State.GOOD, "HDR reaches the TV", "The screen takes ${now.sorted().joinToString(", ")}" + if (shown.isNotEmpty()) " · confirmed in the TV check" else "",
+                Area.HDR, State.GOOD, words("setup_hdr_reaches"), listOfNotNull(words("setup_screen_takes", now.sorted().joinToString(", ")), words("setup_confirmed_tv_check").takeIf { shown.isNotEmpty() }).joined(),
                 source = sourceOf(shown.map { seen.getValue(checkId(it)) }) ?: CheckSource.TV,
             )
         }
@@ -225,43 +233,43 @@ object YourSetup {
         if (shownAnyway.isNotEmpty()) {
             val names = shownAnyway.joinToString(", ", transform = TvCheck::pictureName)
             val src = sourceOf(shownAnyway.map { seen.getValue(it) })
-            val shownWords = "The screen offers none, but the TV showed $names in the TV check" + shownAnyway.mapNotNull { quote(seen.getValue(it), TvCheck.pictureName(it)) }.joinToString("") { " · $it" }
+            val shownWords = (listOf(words("setup_offers_none_tv_showed", names)) + shownAnyway.mapNotNull { quote(seen.getValue(it), TvCheck.pictureName(it)) }).joined()
             val notLet = shownAnyway.filter { settings.overrides[PlaybackSettings.hdrId(it)] != Override.ALWAYS }
-            return if (notLet.isEmpty()) Verdict(Area.HDR, State.GOOD, "HDR reaches the TV", "$shownWords · set to Always in Formats", source = src)
+            return if (notLet.isEmpty()) Verdict(Area.HDR, State.GOOD, words("setup_hdr_reaches"), listOf(shownWords, words("setup_set_always_formats")).joined(), source = src)
             else Verdict(
-                Area.HDR, State.FIX, "Your TV shows $names · the box does not report it", "$shownWords · let the server send it as it is",
-                source = src, offers = notLet.map { Offer(SettingsChange.ForceAllow(PlaybackSettings.hdrId(it)), "Set ${TvCheck.pictureName(it)} to Always") },
+                Area.HDR, State.FIX, words("setup_tv_shows_not_reported", names), listOf(shownWords, words("setup_let_server_send")).joined(),
+                source = src, offers = notLet.map { Offer(SettingsChange.ForceAllow(PlaybackSettings.hdrId(it)), words("setup_set_to_always", TvCheck.pictureName(it))) },
             )
         }
         val straight = settings.straightIn
-        val when_ = straight?.let { dateOf(it.atMs).takeIf { d -> d.isNotBlank() }?.let { d -> " ($d)" }.orEmpty() }.orEmpty()
+        val on = straight?.let { dateOf(it.atMs).takeIf { d -> d.isNotBlank() } }
         return when {
             // Straight in, the TV offered HDR: something between drops it.
             straight != null && straight.hdr.isNotEmpty() -> Verdict(
-                Area.HDR, State.FIX, "HDR does not reach the TV",
-                "Straight into the TV it takes ${straight.hdr.sorted().joinToString(", ")}$when_; through this setup, none · the receiver or its cable drops it",
+                Area.HDR, State.FIX, words("setup_hdr_not_reaching"),
+                on?.let { words("setup_straight_takes_on", straight.hdr.sorted().joinToString(", "), it) } ?: words("setup_straight_takes", straight.hdr.sorted().joinToString(", ")),
                 listOf(Action.GUIDE), source = CheckSource.TV,
             )
             // Straight in, none either: the TV's own inputs.
             straight != null && settings.tvHdr != true -> Verdict(
-                Area.HDR, State.GOOD, "Your TV does not take HDR from devices · nothing to fix",
-                "Straight into the TV it offered no HDR$when_ · everything plays as ordinary picture, as it should here",
+                Area.HDR, State.GOOD, words("setup_tv_no_hdr_from_devices"),
+                on?.let { words("setup_straight_no_hdr_on", it) } ?: words("setup_straight_no_hdr"),
                 listOf(Action.TV_DOES_HDR), source = CheckSource.TV,
             )
             straight != null -> Verdict(
-                Area.HDR, State.FIX, "Your TV's input is not offering HDR",
-                "Straight into the TV it offered none$when_, and you said it supports HDR · its HDMI mode for that input (see its manual)",
+                Area.HDR, State.FIX, words("setup_input_not_offering"),
+                on?.let { words("setup_straight_none_said_on", it) } ?: words("setup_straight_none_said"),
                 listOf(Action.GUIDE, Action.TV_NO_HDR), source = CheckSource.YOU,
             )
-            settings.tvHdr == false -> Verdict(Area.HDR, State.GOOD, "Your TV does not support HDR · nothing to fix", "You said so, and the screen offers none", listOf(Action.TV_DOES_HDR), source = CheckSource.YOU)
+            settings.tvHdr == false -> Verdict(Area.HDR, State.GOOD, words("setup_tv_no_hdr_nothing"), words("setup_you_said_so"), listOf(Action.TV_DOES_HDR), source = CheckSource.YOU)
             settings.tvHdr == true -> Verdict(
-                Area.HDR, State.FIX, "Your TV supports HDR but is not receiving it",
-                "The screen offers none through this setup · plug straight into the TV to find which part stops it",
+                Area.HDR, State.FIX, words("setup_supports_not_receiving"),
+                words("setup_offers_none_plug_straight"),
                 listOf(Action.TEST_STRAIGHT_IN, Action.GUIDE, Action.TV_NO_HDR), source = CheckSource.YOU,
             )
             else -> Verdict(
-                Area.HDR, State.NOT_SURE, "HDR is not reaching the TV · not sure why yet",
-                "The screen offers none · either your TV does not support HDR (nothing to fix) or something is wrong",
+                Area.HDR, State.NOT_SURE, words("setup_hdr_not_reaching_unsure"),
+                words("setup_offers_none_either"),
                 listOf(Action.TV_DOES_HDR, Action.TV_NO_HDR, Action.TEST_STRAIGHT_IN), source = CheckSource.TV,
             )
         }
@@ -282,47 +290,48 @@ object YourSetup {
     private fun soundOffers(missed: List<SeenClip>, caps: DeviceCapabilities?): List<Offer> = if (caps == null) emptyList() else
         missed.filter { it.passthrough == true }.map {
             val name = codecLabel(it.format)
-            if (caps.audio[it.format]?.decoder != null) Offer(SettingsChange.DecodeHere(it.format), "Decode $name here")
-            else Offer(SettingsChange.ConvertHere(it.format), "Server converts $name")
+            if (caps.audio[it.format]?.decoder != null) Offer(SettingsChange.DecodeHere(it.format), words("devplays_decode_here", name))
+            else Offer(SettingsChange.ConvertHere(it.format), words("devplays_server_converts", name))
         }
 
     fun sound(output: SoundOutput?, settings: PlaybackSettings, caps: DeviceCapabilities? = null): Verdict {
-        if (output == null) return Verdict(Area.SOUND, State.NOT_SURE, "Not known on this box", "The box did not report where its sound goes")
+        if (output == null) return Verdict(Area.SOUND, State.NOT_SURE, words("setup_not_known"), words("setup_sound_not_reported"))
         val claims = output.claims.map { it.lowercase() }.toSet()
         val wiring = settings.wiringNow
         val lossless = listOfNotNull("Dolby TrueHD and Atmos".takeIf { "truehd" in claims || "mat" in claims }, "DTS-HD MA / DTS:X".takeIf { "dtshd" in claims })
         val receiver = wiring?.wiring == Wiring.RECEIVER_THEN_TV || wiring?.wiring == Wiring.TV_THEN_RECEIVER || settings.receiver != null || output.key in settings.receiverModels
-        val evidence = "The sound output takes " + claims.map(AvSync::outputLabel).map { it.removeSuffix(" untouched") }.distinct().joinToString(", ").ifEmpty { "no formats untouched" } +
-            (output.maxChannels?.let { " · up to $it channels" } ?: "")
+        val takes = claims.map(AvSync::outputLabel).map { it.removeSuffix(" untouched") }.distinct().joinToString(", ")
+        val evidence = listOfNotNull(
+            if (takes.isEmpty()) words("setup_output_takes_none") else words("setup_output_takes", takes),
+            output.maxChannels?.let { plural("setup_up_to_channels", it, it) },
+        ).joined()
         val missed = missed(settings, claims)
         val confirmed = checked(settings).values.filter { it.answer == Answer.YES && it.format in setOf("truehd", "dts") }
         return when {
-            output.kind.stereoOnly -> Verdict(Area.SOUND, State.GOOD, "Stereo to ${output.kind.label}", "Sound goes to ${output.kind.label}", source = CheckSource.TV)
+            output.kind.stereoOnly -> Verdict(Area.SOUND, State.GOOD, words("setup_stereo_to", output.kind.label), words("setup_sound_goes_to", output.kind.label), source = CheckSource.TV)
             // The check outranks what the output claims: a format not shown, or (the phone listening) not heard, is a fix, whoever answered.
             missed.isNotEmpty() -> {
                 val names = missed.joinToString(", ") { codecLabel(it.format) }
                 val heard = missed.all { it.phone != null }
                 Verdict(
-                    Area.SOUND, State.FIX, if (heard) "No sound from the receiver for $names in the check" else "The receiver did not show $names in the check",
-                    "The output says it takes it untouched" + missed.mapNotNull { m -> quote(m, codecLabel(m.format)) }.joinToString("") { " · $it" } +
-                        " · the receiver's input or its sound mode · $evidence",
+                    Area.SOUND, State.FIX, if (heard) words("setup_no_sound_from_receiver", names) else words("setup_receiver_not_shown", names),
+                    (listOf(words("setup_output_says_untouched")) + missed.mapNotNull { m -> quote(m, codecLabel(m.format)) } + words("setup_receiver_input_mode") + evidence).joined(),
                     listOf(Action.GUIDE), source = sourceOf(missed), offers = soundOffers(missed, caps),
                 )
             }
-            lossless.isNotEmpty() -> Verdict(Area.SOUND, State.GOOD, "Lossless audio reaches the receiver", "${lossless.joinToString(" and ")} sent untouched" +
-                (if (confirmed.isNotEmpty()) " · confirmed in the TV check" else "") + " · $evidence", source = sourceOf(confirmed) ?: CheckSource.TV)
+            lossless.isNotEmpty() -> Verdict(Area.SOUND, State.GOOD, words("setup_lossless_reaches"), listOfNotNull(words("setup_sent_untouched", listed(lossless)), words("setup_confirmed_tv_check").takeIf { confirmed.isNotEmpty() }, evidence).joined(), source = sourceOf(confirmed) ?: CheckSource.TV)
             receiver && wiring?.wiring == Wiring.TV_THEN_RECEIVER && ("eac3" in claims || "ac3" in claims) -> Verdict(
-                Area.SOUND, State.GOOD, "Surround reaches the receiver over ARC",
-                "Dolby Digital Plus (with Atmos where present) and Dolby Digital · lossless TrueHD and DTS-HD need eARC at both ends · $evidence",
+                Area.SOUND, State.GOOD, words("setup_surround_over_arc"),
+                listOf(words("setup_arc_formats"), evidence).joined(),
                 source = CheckSource.TV,
             )
             receiver && claims.isEmpty() && (output.maxChannels ?: 2) <= 2 -> Verdict(
-                Area.SOUND, State.FIX, "Only stereo reaches the receiver",
-                "The output takes no surround formats and 2 channels · the receiver's HDMI input or ARC setting",
+                Area.SOUND, State.FIX, words("setup_only_stereo"),
+                words("setup_no_surround_formats"),
                 listOf(Action.GUIDE), source = CheckSource.TV,
             )
-            "eac3" in claims || "ac3" in claims -> Verdict(Area.SOUND, State.GOOD, "Surround sound goes out", evidence, source = CheckSource.TV)
-            else -> Verdict(Area.SOUND, State.GOOD, "Audio is decoded here before it goes out", evidence, source = CheckSource.TV)
+            "eac3" in claims || "ac3" in claims -> Verdict(Area.SOUND, State.GOOD, words("setup_surround_goes_out"), evidence, source = CheckSource.TV)
+            else -> Verdict(Area.SOUND, State.GOOD, words("setup_decoded_before_out"), evidence, source = CheckSource.TV)
         }
     }
 }

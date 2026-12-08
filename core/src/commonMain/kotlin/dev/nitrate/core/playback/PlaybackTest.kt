@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 enum class ClipKind { VIDEO, AUDIO, SUBTITLE }
 
 /** A bundled test clip (see tools/generate-test-clips.sh). */
@@ -97,15 +99,15 @@ data class HeaviestFile(
 }
 
 @kotlinx.serialization.Serializable
-enum class Outcome(val label: String) {
-    PASSED("Plays"),
+enum class Outcome(val label: Words, /** The same within a sentence ("plays as HDR10"). */ val lower: Words) {
+    PASSED(words("outcome_passed"), words("outcome_passed_lower")),
 
     /** Dolby Vision Profile 8.1 that played as its HDR10 base layer, without Dolby Vision. */
-    FALLBACK("Plays as HDR10"),
+    FALLBACK(words("outcome_fallback"), words("outcome_fallback_lower")),
 
     /** Decoded, but dropped so many frames it isn't watchable. */
-    SLOW("Too slow"),
-    FAILED("Fails"),
+    SLOW(words("outcome_slow"), words("outcome_slow_lower")),
+    FAILED(words("outcome_failed"), words("outcome_failed_lower")),
 }
 
 data class ClipResult(
@@ -131,7 +133,7 @@ data class ClipResult(
 }
 
 /** One proposed settings change, explained in plain words. */
-data class Suggestion(val description: String, val apply: (PlaybackSettings) -> PlaybackSettings)
+data class Suggestion(val description: Words, val apply: (PlaybackSettings) -> PlaybackSettings)
 
 object PlaybackTest {
     val CLIPS = listOf(
@@ -218,17 +220,17 @@ object PlaybackTest {
     )
 
     /** What the library's own HE-AAC or profile 7 file did here, in words; null if not tried. */
-    fun libraryOnly(check: DeviceCheck?, what: String): String? {
+    fun libraryOnly(check: DeviceCheck?, what: String): Words? {
         val r = check?.clips?.get(libraryKey(what)) ?: return null
         val played = r.outcome == Outcome.PASSED || r.outcome == Outcome.FALLBACK
         return when (what) {
             PROFILE_7 -> when {
-                !played -> "Your profile 7 file did not play here" + (r.profile7?.let { " ${it.label}" }.orEmpty())
-                r.profile7 == Profile7Playback.AS_PROFILE_8 -> "Your profile 7 file played as Dolby Vision, converted to profile 8.1"
-                r.profile7 == Profile7Playback.DOLBY_VISION -> "Your profile 7 file played as Dolby Vision profile 7"
-                else -> "Your profile 7 file played as its HDR10 base layer"
+                !played -> r.profile7?.let { words("ptest_profile7_did_not_play_way", it.label) } ?: words("ptest_your_profile_file_did")
+                r.profile7 == Profile7Playback.AS_PROFILE_8 -> words("ptest_your_profile_file_played")
+                r.profile7 == Profile7Playback.DOLBY_VISION -> words("ptest_your_profile_file_played_2")
+                else -> words("ptest_your_profile_file_played_3")
             }
-            else -> if (played) "Your HE-AAC file played here" + (r.decoder?.let { " (${Decoders.describe(it)})" }.orEmpty()) else "Your HE-AAC file did not play here"
+            else -> if (played) r.decoder?.let { words("ptest_he_aac_played_by", Decoders.describe(it)) } ?: words("ptest_your_he_aac_file") else words("ptest_your_he_aac_file_2")
         }
     }
 
@@ -245,13 +247,13 @@ object PlaybackTest {
     fun libraryKey(codec: String) = "library:$codec"
 
     /** What the device check measured for [codec] on the library's hardest file, in words; null if it wasn't. */
-    fun measured(check: DeviceCheck?, codec: String): String? {
+    fun measured(check: DeviceCheck?, codec: String): Words? {
         val r = check?.clips?.get(libraryKey(codec)) ?: return null
-        val frames = (r.shown + r.dropped).takeIf { it > 0 }?.let { " (${r.dropped} of $it frames dropped)" }.orEmpty()
+        val total = (r.shown + r.dropped).takeIf { it > 0 }
         return when (r.outcome) {
-            Outcome.PASSED, Outcome.FALLBACK -> "Device check: your hardest ${codecLabel(codec)} file played smoothly here$frames"
-            Outcome.SLOW -> "Device check: your hardest ${codecLabel(codec)} file was too demanding for this device$frames; Server converts suits it"
-            Outcome.FAILED -> "Device check: your hardest ${codecLabel(codec)} file did not play here; Server converts suits it"
+            Outcome.PASSED, Outcome.FALLBACK -> total?.let { words("ptest_hardest_smooth_frames", codecLabel(codec), r.dropped, it) } ?: words("ptest_hardest_smooth", codecLabel(codec))
+            Outcome.SLOW -> total?.let { words("ptest_hardest_demanding_frames", codecLabel(codec), r.dropped, it) } ?: words("ptest_hardest_demanding", codecLabel(codec))
+            Outcome.FAILED -> words("ptest_hardest_failed", codecLabel(codec))
         }
     }
 
@@ -329,7 +331,7 @@ object PlaybackTest {
         for (r in all.filter { it.clip.kind == ClipKind.SUBTITLE && !it.ok }) {
             val kind = r.clip.subtitle ?: continue
             if (kind.id in current.burnInSubtitles) continue
-            out += Suggestion("Have the server burn in ${kind.label} subtitles here: ${r.detail.replaceFirstChar { it.lowercase() }}") {
+            out += Suggestion(words("ptest_have_server_burn_subtitles", kind.label, r.detail.replaceFirstChar { it.lowercase() })) {
                 it.copy(burnInSubtitles = it.burnInSubtitles + kind.id)
             }
         }
@@ -343,12 +345,12 @@ object PlaybackTest {
             val hw = caps.video[codec]?.hardware == true
             if (hw && r.clip.height > 1080) {
                 if ((current.codecMaxHeight[codec] ?: Int.MAX_VALUE) <= 1080) continue
-                out += Suggestion("Have the server convert ${codecLabel(codec)} above 1080p here: ${r.clip.label.replaceFirstChar { it.lowercase() }}: ${r.detail.replaceFirstChar { it.lowercase() }}") {
+                out += Suggestion(words("ptest_have_server_convert_above", codecLabel(codec), r.clip.label.replaceFirstChar { it.lowercase() }, r.detail.replaceFirstChar { it.lowercase() })) {
                     it.copy(codecMaxHeight = it.codecMaxHeight + (codec to 1080))
                 }
                 continue
             }
-            out += Suggestion("Have the server convert ${codecLabel(codec)} here: ${r.clip.label.replaceFirstChar { it.lowercase() }}: ${r.detail.replaceFirstChar { it.lowercase() }}") {
+            out += Suggestion(words("ptest_have_server_convert_here", codecLabel(codec), r.clip.label.replaceFirstChar { it.lowercase() }, r.detail.replaceFirstChar { it.lowercase() })) {
                 it.copy(overrides = it.overrides + (codec to Override.NEVER))
             }
         }
@@ -360,14 +362,14 @@ object PlaybackTest {
 
             if (!base.ok) {
                 if (current.overrides[codec] != Override.NEVER) {
-                    out += Suggestion("Have the server convert $name: even ${base.clip.label} ${base.outcome.label.lowercase()}") {
+                    out += Suggestion(words("ptest_have_server_convert_even", name, base.clip.label, base.outcome.lower)) {
                         it.copy(overrides = it.overrides + (codec to Override.NEVER))
                     }
                 }
                 continue
             }
             if (codec !in caps.video && current.overrides[codec] != Override.ALWAYS) {
-                out += Suggestion("Play $name on this device: it plays even though the TV does not report it") {
+                out += Suggestion(words("ptest_play_device_plays_even", name)) {
                     it.copy(overrides = it.overrides + (codec to Override.ALWAYS))
                 }
             }
@@ -379,11 +381,11 @@ object PlaybackTest {
                 val lowerPass = passedHeight(failed.clip.tenBit)?.takeIf { it < failed.clip.height }
                 when {
                     lowerPass != null && (current.codecMaxHeight[codec] ?: Int.MAX_VALUE) > lowerPass ->
-                        out += Suggestion("Limit $name to ${lowerPass}p: ${failed.clip.label} ${failed.outcome.label.lowercase()}") {
+                        out += Suggestion(words("ptest_limit_p", name, lowerPass, failed.clip.label, failed.outcome.lower)) {
                             it.copy(codecMaxHeight = it.codecMaxHeight + (codec to lowerPass))
                         }
                     lowerPass == null && failed.clip.tenBit && passedHeight(false) != null && codec !in current.eightBitOnly ->
-                        out += Suggestion("Limit $name to 8-bit: ${failed.clip.label} ${failed.outcome.label.lowercase()}") {
+                        out += Suggestion(words("ptest_limit_bit", name, failed.clip.label, failed.outcome.lower)) {
                             it.copy(eightBitOnly = it.eightBitOnly + codec)
                         }
                 }
@@ -392,7 +394,7 @@ object PlaybackTest {
             // The TV says 8-bit only, but a 10-bit clip played: let the server send 10-bit.
             val tenBitPass = sdr.firstOrNull { it.ok && it.clip.tenBit }
             if (tenBitPass != null && caps.video[codec]?.tenBit == false && caps.video[codec]?.softwareTenBit != true && codec !in current.tenBitAllowed && codec !in current.eightBitOnly) {
-                out += Suggestion("Allow 10-bit $name: ${tenBitPass.clip.label} played, though the TV does not report 10-bit") {
+                out += Suggestion(words("ptest_allow_bit_played_though", name, tenBitPass.clip.label)) {
                     it.copy(tenBitAllowed = it.tenBitAllowed + codec)
                 }
             }
@@ -400,7 +402,7 @@ object PlaybackTest {
             // Software-only decoders stop at 1080p, unless a bigger clip played smoothly.
             val bigPass = sdr.filter { it.ok && it.clip.height > CapabilityRules.SOFTWARE_MAX_HEIGHT }.maxByOrNull { it.clip.height }
             if (bigPass != null && caps.video[codec]?.hardware == false && current.overrides[codec] == null) {
-                out += Suggestion("Allow $name above 1080p: ${bigPass.clip.label} played smoothly on the software decoder") {
+                out += Suggestion(words("ptest_allow_above_p_played", name, bigPass.clip.label)) {
                     it.copy(overrides = it.overrides + (codec to Override.ALWAYS))
                 }
             }
@@ -409,7 +411,7 @@ object PlaybackTest {
             val dvId = PlaybackSettings.hdrId("DOVI")
             val dvProblem = codecResults.firstOrNull { it.clip.hdr == "DOVI" && it.clip.claimed(caps) && !it.ok }
             if (dvProblem != null && current.overrides[dvId] != Override.NEVER) {
-                out += Suggestion("Have the server convert Dolby Vision: ${dvProblem.clip.label} ${dvProblem.outcome.label.lowercase()}; the server will send the HDR10 layer or tone-map") {
+                out += Suggestion(words("ptest_have_server_convert_dolby", dvProblem.clip.label, dvProblem.outcome.lower)) {
                     it.copy(overrides = it.overrides + (dvId to Override.NEVER))
                 }
             }
@@ -423,7 +425,7 @@ object PlaybackTest {
                 val sdrTwin = sdr.any { it.ok && it.clip.tenBit == failed.clip.tenBit && it.clip.height >= failed.clip.height }
                 val id = PlaybackSettings.hdrId(failed.clip.hdr!!)
                 if (sdrTwin && current.overrides[id] != Override.NEVER) {
-                    out += Suggestion("Have the server convert ${failed.clip.hdr}: ${failed.clip.label} ${failed.outcome.label.lowercase()}; the server will tone-map") {
+                    out += Suggestion(words("ptest_have_server_convert_server", failed.clip.hdr, failed.clip.label, failed.outcome.lower)) {
                         it.copy(overrides = it.overrides + (id to Override.NEVER))
                     }
                 }
@@ -436,7 +438,7 @@ object PlaybackTest {
             // A 5.1 walk: wrong speakers are the decoder's doing; the server converting the format puts them right.
             val misplaced = result.placement?.takeIf { !it.placed }
             if (misplaced != null && current.overrides[codec] != Override.NEVER) {
-                out += Suggestion("Have the server convert ${codecLabel(codec)}: in ${result.clip.label}, ${misplaced.misplaced.joinToString("; ").replaceFirstChar { it.lowercase() }}") {
+                out += Suggestion(words("ptest_have_server_convert", codecLabel(codec), result.clip.label, misplaced.misplaced.joinToString("; ").replaceFirstChar { it.lowercase() })) {
                     it.copy(overrides = it.overrides + (codec to Override.NEVER))
                 }
                 continue
@@ -445,11 +447,11 @@ object PlaybackTest {
             if (result.clip.channels > 2 && results.any { it.ok && it.clip.kind == ClipKind.AUDIO && it.clip.codec == codec && it.clip.channels <= 2 }) continue
             when {
                 !result.ok && claimed && current.overrides[codec] != Override.NEVER ->
-                    out += Suggestion("Have the server convert ${result.clip.label}: the TV reports it but it fails") {
+                    out += Suggestion(words("ptest_have_server_convert_tv", result.clip.label)) {
                         it.copy(overrides = it.overrides + (codec to Override.NEVER))
                     }
                 result.ok && !claimed && current.overrides[codec] != Override.ALWAYS ->
-                    out += Suggestion("Play ${result.clip.label} on this device: it plays even though the TV does not report it") {
+                    out += Suggestion(words("ptest_play_device_plays_even", result.clip.label)) {
                         it.copy(overrides = it.overrides + (codec to Override.ALWAYS))
                     }
             }

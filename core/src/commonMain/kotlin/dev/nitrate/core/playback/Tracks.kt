@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.joinedAll
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.model.MediaStream
 import dev.nitrate.core.model.PlayMethod
@@ -221,7 +225,7 @@ fun String.toReadableReason(): String =
     replace(Regex("([a-z])([A-Z])"), "$1 $2").lowercase().replaceFirstChar { it.uppercase() }
 
 /** One part of the player's Info, in the order the picture travels: the file, the server, this device, the screen. */
-data class InfoSection(val title: String, val rows: List<Pair<String, String>>)
+data class InfoSection(val title: Words, val rows: List<Pair<Words, Words>>)
 
 /**
  * The player's Info in the order the picture travels, so each decoder is read in its place: what
@@ -234,7 +238,7 @@ data class InfoSection(val title: String, val rows: List<Pair<String, String>>)
 fun PlaybackPlan.infoSections(
     videoDecoder: String?, audioDecoder: String?, soundPassedThrough: Boolean = false,
     /** Already in plain words (mpv's, Apple's player): shown as they are in place of [videoDecoder]/[audioDecoder]. */
-    pictureWords: String? = null, soundWords: String? = null,
+    pictureWords: Words? = null, soundWords: Words? = null,
     /** The quality limit this plays with (away, mobile data, lowered); a row only when it's more than home with no limit. */
     quality: QualityDecision? = null,
     video: VideoPath? = null,
@@ -244,17 +248,17 @@ fun PlaybackPlan.infoSections(
     val fileVideo = source.streams.firstOrNull { it.kind == StreamKind.VIDEO }
     val fileAudio = source.streams.firstOrNull { it.index == audioIndex }
     val file = buildList {
-        add("Container" to (source.container ?: "?"))
-        source.bitrate?.let { add("Bitrate" to "${formatOneDecimal(it / 1_000_000.0)} Mbps") }
+        add(words("info_container") to Words.plain(source.container ?: "?"))
+        source.bitrate?.let { add(words("info_bitrate") to words("videopath_mbps", formatOneDecimal(it / 1_000_000.0))) }
         fileVideo?.let {
-            add("Video" to listOfNotNull(it.codec?.uppercase(), it.profile, "${it.width}×${it.height}", it.rangeType, it.bitDepth?.let { b -> "$b-bit" }).joinToString(" · "))
+            add(words("info_video") to listOfNotNull<Any>(it.codec?.uppercase(), it.profile, "${it.width}×${it.height}", it.rangeType, it.bitDepth?.let { b -> words("audiopath_bits", b) }).joinedAll())
         }
-        fileAudio?.let { add("Audio" to listOfNotNull(it.codec?.uppercase(), it.channelLayout, it.language).joinToString(" · ")) }
+        fileAudio?.let { add(words("info_audio") to listOfNotNull(it.codec?.uppercase(), it.channelLayout, it.language).joinedAll()) }
     }
     val server = buildList {
-        add("Sends" to Decoders.sends(this@infoSections, video?.serverReport ?: serverReport))
-        if (transcodeReasons.isNotEmpty()) add("Why" to transcodeReasons.joinToString(", ") { it.toReadableReason() })
-        quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered || it.limitBps < PlaybackSettings.NO_LIMIT }?.let { add("Quality" to it.describe()) }
+        add(words("info_sends") to Decoders.sends(this@infoSections, video?.serverReport ?: serverReport))
+        if (transcodeReasons.isNotEmpty()) add(words("info_why") to transcodeReasons.map { Words.plain(it.toReadableReason()) }.joined(words("words_comma")))
+        quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered || it.limitBps < PlaybackSettings.NO_LIMIT }?.let { add(words("info_quality") to Words.of(it.describe())) }
         addAll(
             (video ?: serverReport?.let { r ->
                 VideoPath(convertingTo = VideoPath.convertingTo(url).takeIf { method == PlayMethod.TRANSCODE }, serverReport = r)
@@ -263,15 +267,15 @@ fun PlaybackPlan.infoSections(
     }
     val device = buildList {
         val rows = video?.deviceRows().orEmpty()
-        rows.firstOrNull { it.first == "Receives" }?.let(::add)
-        (pictureWords ?: videoDecoder?.let(Decoders::describe))?.let { add("Picture decoder" to it) }
-        (soundWords ?: Decoders.describeSound(audioDecoder, soundPassedThrough))?.let { add("Sound decoder" to it) }
-        addAll(rows.filter { it.first != "Receives" })
+        rows.firstOrNull { it.first == VideoPath.RECEIVES }?.let(::add)
+        (pictureWords ?: videoDecoder?.let(Decoders::describe))?.let { add(words("info_picture_decoder") to it) }
+        (soundWords ?: Decoders.describeSound(audioDecoder, soundPassedThrough))?.let { add(words("info_sound_decoder") to it) }
+        addAll(rows.filter { it.first != VideoPath.RECEIVES })
     }
     return listOf(
-        InfoSection("File", file),
-        InfoSection("Server", server),
-        InfoSection("This device", device),
-        InfoSection("Screen", video?.screenRows().orEmpty()),
+        InfoSection(words("info_file"), file),
+        InfoSection(words("info_server"), server),
+        InfoSection(words("info_this_device"), device),
+        InfoSection(words("info_screen"), video?.screenRows().orEmpty()),
     ).filter { it.rows.isNotEmpty() }
 }

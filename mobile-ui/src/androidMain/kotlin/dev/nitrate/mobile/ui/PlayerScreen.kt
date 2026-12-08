@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import dev.nitrate.core.playback.forLook
 import dev.nitrate.android.sendPlaybackReport
 import dev.nitrate.android.playbackReport
@@ -640,16 +641,16 @@ actual fun PlayerScreen(
                     val audioPath by session.audioPath.collectAsState()
                     val videoPath by androidx.compose.runtime.produceState<dev.nitrate.core.playback.VideoPath?>(null, session) { session.videoPath().collect { value = it } }
                     @Composable
-                    fun rows(list: List<Pair<String, String>>) = list.forEach { (label, value) ->
+                    fun rows(list: List<Pair<dev.nitrate.core.words.Words, dev.nitrate.core.words.Words>>) = list.forEach { (label, value) ->
                         Row(Modifier.padding(vertical = 3.dp)) {
-                            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))
-                            Text(value, style = MaterialTheme.typography.bodyMedium, color = if (label == "Note") accentColor() else MaterialTheme.colorScheme.onSurface)
+                            Text(label.text(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))
+                            Text(value.text(), style = MaterialTheme.typography.bodyMedium, color = if (label.key.endsWith("_note")) accentColor() else MaterialTheme.colorScheme.onSurface)
                         }
                     }
                     val quality by session.quality.collectAsState()
                     // In the order the picture travels: the file, the server, this device, the screen.
                     p.infoSections(videoDecoder, audioDecoder, soundPassedThrough = audioPath.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM, quality = quality, video = videoPath).forEachIndexed { i, section ->
-                        Text(section.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = if (i == 0) 0.dp else 12.dp, bottom = 4.dp))
+                        Text(section.title.text(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = if (i == 0) 0.dp else 12.dp, bottom = 4.dp))
                         rows(section.rows)
                     }
                     val sound = audioPath.rows()

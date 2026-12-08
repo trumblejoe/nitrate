@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -33,7 +35,7 @@ data class ServerEncoders(
     private val chip: Boolean get() = acceleration.lowercase() != "none"
 
     /** "the graphics chip (Intel Quick Sync)" or "the processor". */
-    private fun place(onChip: Boolean) = if (onChip) "the graphics chip (${ServerConversion.accelerationLabel(acceleration)})" else "the processor"
+    private fun place(onChip: Boolean): Words = if (onChip) words("encoders_place_chip", ServerConversion.accelerationLabel(acceleration)) else words("encoders_place_processor")
 
     /** Whether the server reads [codec] (10-bit when [tenBit]) on its graphics chip. */
     fun decodesOnChip(codec: String?, tenBit: Boolean): Boolean {
@@ -46,19 +48,19 @@ data class ServerEncoders(
     fun encodesTo(deviceHevc: Boolean): String = if (deviceHevc && hevc) "hevc" else "h264"
 
     /** "Read on the processor, encoded to HEVC on the graphics chip (Intel Quick Sync)". */
-    fun conversion(sourceCodec: String?, tenBit: Boolean, outCodec: String): String {
+    fun conversion(sourceCodec: String?, tenBit: Boolean, outCodec: String): Words {
         val decode = place(decodesOnChip(sourceCodec, tenBit))
         val encode = place(chip && hardwareEncoding)
-        return if (decode == encode) "Read and encoded to ${codecLabel(outCodec)} on $decode"
-        else "Read on $decode, encoded to ${codecLabel(outCodec)} on $encode"
+        return if (decode == encode) words("encoders_read_encoded_on", codecLabel(outCodec), decode)
+        else words("encoders_read_on_encoded_on", decode, codecLabel(outCodec), encode)
     }
 
     /** Where HDR is turned into SDR, in words; null when not known. */
-    val toneMapPlace: String?
+    val toneMapPlace: Words?
         get() = when (toneMapping) {
-            "hardware" -> "on ${place(true)}"
-            "processor" -> "on the processor (slow at 4K)"
-            "off" -> "with the server's tone mapping off: colours come out washed out"
+            "hardware" -> words("encoders_tonemap_on", place(true))
+            "processor" -> words("encoders_tonemap_processor")
+            "off" -> words("encoders_tonemap_off")
             else -> null
         }
 

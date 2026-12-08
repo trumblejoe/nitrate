@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -526,17 +527,17 @@ private fun IosPlayerMore(
             // Who decodes: mpv says (its properties); Apple's player names no decoder.
             val decoding = remember(engine) { session.mpv?.takeIf { engine == IosEngine.MPV }?.let { m -> dev.nitrate.core.playback.MpvDecoding.read { m.property(it) } } }
             // In the order the picture travels: the file, the server, this device.
-            val sections = listOf(dev.nitrate.core.playback.InfoSection(stringResource(Res.string.player_ios_playing), listOf(stringResource(Res.string.player_ios_player) to (if (engine == IosEngine.MPV) "mpv" else stringResource(Res.string.player_ios_apple_player)), stringResource(Res.string.player_ios_source) to (if (local) stringResource(Res.string.player_ios_downloaded_copy) else stringResource(Res.string.player_ios_streaming))))) +
+            val sections = listOf(stringResource(Res.string.player_ios_playing) to listOf(stringResource(Res.string.player_ios_player) to (if (engine == IosEngine.MPV) "mpv" else stringResource(Res.string.player_ios_apple_player)), stringResource(Res.string.player_ios_source) to (if (local) stringResource(Res.string.player_ios_downloaded_copy) else stringResource(Res.string.player_ios_streaming)))) +
                 plan.infoSections(
                     null, null,
                     pictureWords = decoding?.let { dev.nitrate.core.playback.Decoders.mpvPicture(it, stringResource(Res.string.player_ios_device_hardware)) } ?: dev.nitrate.core.playback.Decoders.APPLE_PLAYER.takeIf { decoding == null },
                     soundWords = decoding?.let { dev.nitrate.core.playback.Decoders.mpvSound(it) } ?: dev.nitrate.core.playback.Decoders.APPLE_PLAYER.takeIf { decoding == null },
                     quality = session.travel.quality.collectAsState().value,
                     serverReport = session.serverReport.collectAsState().value,
-                )
-            sections.forEach { section ->
-                Text(section.title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
-                section.rows.forEach { (label, value) ->
+                ).map { s -> s.title.text() to s.rows.map { (k, v) -> k.text() to v.text() } }
+            sections.forEach { (title, rows) ->
+                Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+                rows.forEach { (label, value) ->
                     Row(Modifier.padding(vertical = 2.dp)) {
                         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))
                         Text(value, style = MaterialTheme.typography.bodyMedium)

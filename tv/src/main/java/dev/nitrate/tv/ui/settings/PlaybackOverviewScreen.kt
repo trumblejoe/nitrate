@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.core.words.code
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -126,10 +128,10 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     // How this TV is set: what decides the answers below.
-                    Text(o.settings.joinToString("  ·  ") { (k, v) -> "$k: $v" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(o.settings.map { (k, v) -> "${k.text()}: ${v.text()}" }.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(OverviewFilter.entries.toList(), key = { it.name }) { f ->
-                            FilterChip(filter == f, { filter = f }) { Text("${f.label} · ${o.count(f)}") }
+                            FilterChip(filter == f, { filter = f }) { Text("${f.label.text()} · ${o.count(f)}") }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -162,9 +164,9 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
                     headlineContent = { Text(e.name) },
                     supportingContent = {
                         Column {
-                            Text(e.prediction.summary, style = MaterialTheme.typography.bodySmall)
+                            Text(e.prediction.summary.text(), style = MaterialTheme.typography.bodySmall)
                             e.prediction.reasons.firstOrNull()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
-                            tests[e.item.id]?.let { t -> Text(stringResource(R.string.playback_overview_tested, t.summary), style = MaterialTheme.typography.bodySmall, color = if (t.ok) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFFFFB74D)) }
+                            tests[e.item.id]?.let { t -> Text(stringResource(R.string.playback_overview_tested, t.summary.text()), style = MaterialTheme.typography.bodySmall, color = if (t.ok) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFFFFB74D)) }
                         }
                     },
                 )
@@ -178,8 +180,8 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
             dev.nitrate.tv.ui.lists.ScrollBox(maxHeight = 380) {
                 e.prediction.rows().forEach { (label, text) ->
                     Row {
-                        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(150.dp))
-                        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(label.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(150.dp))
+                        Text(text.text(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -209,7 +211,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
             list.forEach { e ->
                 Column(Modifier.padding(vertical = 2.dp)) {
                     Text(e.source?.let(dev.nitrate.core.playback.TestPlay::describe) ?: e.name, style = MaterialTheme.typography.bodyMedium)
-                    Text("${e.name} · ${e.prediction.delivery.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${e.name} · ${e.prediction.delivery.label.text()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -224,7 +226,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
             val off = finished.count { !it.ok }
             Text(if (off == 0) stringResource(R.string.playback_overview_all_as_predicted) else stringResource(R.string.playback_overview_off_count, off), color = if (off == 0) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFFFFB74D))
             finished.forEach { t ->
-                ListItem(selected = false, onClick = { showTrail = t }, headlineContent = { Text(t.name) }, supportingContent = { Text(t.summary) })
+                ListItem(selected = false, onClick = { showTrail = t }, headlineContent = { Text(t.name) }, supportingContent = { Text(t.summary.text()) })
             }
             OutlinedButton(onClick = { testing = emptyList() }) { Text(stringResource(R.string.close)) }
         }
@@ -261,14 +263,14 @@ private fun TestQuestionsAndAdvice(container: AppContainer, t: dev.nitrate.core.
     var applied by remember(t) { mutableStateOf(emptySet<String>()) }
     dev.nitrate.core.playback.TestPlay.questions(t).forEach { q ->
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
-            Text(q.text, style = MaterialTheme.typography.bodyMedium)
+            Text(q.text.text(), style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 dev.nitrate.core.playback.Answer.entries.forEach { a ->
                     FilterChip(t.answers[q.id] == a, {
                         val updated = t.copy(answers = t.answers + (q.id to a))
                         onChanged(updated)
                         scope.launch { container.saveTestPlay(updated) }
-                    }) { Text(a.label) }
+                    }) { Text(a.label.text()) }
                 }
             }
         }
@@ -278,12 +280,12 @@ private fun TestQuestionsAndAdvice(container: AppContainer, t: dev.nitrate.core.
         Text(stringResource(R.string.playback_overview_what_to_do), style = MaterialTheme.typography.titleMedium)
         advice.forEach { a ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(a.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(a.text.text(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 val change = a.change
                 if (change != null) {
-                    val key = a.changeLabel ?: a.text
+                    val key = (a.changeLabel ?: a.text).code()
                     if (key in applied) Text(stringResource(R.string.playback_overview_done_test_again), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel ?: stringResource(R.string.playback_overview_change_it)) }
+                    else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel?.text() ?: stringResource(R.string.playback_overview_change_it)) }
                 }
             }
         }

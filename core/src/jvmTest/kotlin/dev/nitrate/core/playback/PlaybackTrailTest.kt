@@ -1,5 +1,12 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.jellyfin.ProfileCheck
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -40,18 +47,18 @@ class PlaybackTrailTest {
                 videoDecoder = "OMX.MTK.VIDEO.DECODER.HEVC", displayHzBefore = 59.94f,
             ),
         )
-        val picture = trail.trails.first { it.title == "Picture" }.steps.associateBy { it.step }
+        val picture = trail.trails.first { it.title.english() == "Picture" }.steps.associateBy { it.step.english() }
         assertEquals("Repackaged it (direct stream): the picture is copied untouched", picture.getValue("Server").what)
         assertTrue("Dolby Vision allowed (set to This device)" in picture.getValue("Asked for").why!!, picture.getValue("Asked for").why)
         assertEquals("HEVC (Dolby Vision) · 3840×2160 · 23.976 fps · Dolby Vision", picture.getValue("Arrived").what)
         assertTrue("Android reports no HDR on this display" in picture.getValue("Went out").what, picture.getValue("Went out").what)
         assertEquals("Expect Dolby Vision if this device sends it as HDR, else SDR (Android reports no HDR here)", picture.getValue("At the TV").what)
-        val refresh = trail.trails.first { it.title == "Refresh rate" }.steps.last()
+        val refresh = trail.trails.first { it.title.english() == "Refresh rate" }.steps.last()
         assertEquals("Switched the TV from 59.94 Hz to 23.976 Hz", refresh.what)
-        val sound = trail.trails.first { it.title == "Sound" }.steps.associateBy { it.step }
+        val sound = trail.trails.first { it.title.english() == "Sound" }.steps.associateBy { it.step.english() }
         assertEquals("Not decoded here: sent untouched to the TV or receiver", sound.getValue("Decoded by").what)
         // The prediction was "repackaged" (MKV direct plays here, so as it is): only the server step may differ.
-        assertTrue(trail.render().contains("Playback trail: Avatar (2009)"))
+        assertTrue(kotlinx.coroutines.runBlocking { trail.render { it.english() } }.contains("Playback trail: Avatar (2009)"))
     }
 
     @Test fun whatTurnedOutOtherwiseIsMarked() {
@@ -65,9 +72,9 @@ class PlaybackTrailTest {
         )
         val d = trail.differences
         assertEquals(2, d.size, d.toString())
-        assertTrue(d[0].startsWith("Picture, server: Converted the picture") && "predicted: plays as it is" in d[0], d[0])
+        assertTrue(d[0].startsWith("Picture, Server: Converted the picture") && "predicted: plays as it is" in d[0], d[0])
         assertTrue("predicted: sent untouched" in d[1], d[1])
-        assertTrue("why: the HDR format is not allowed for this device" in trail.render())
+        assertTrue("why: the HDR format is not allowed for this device" in kotlinx.coroutines.runBlocking { trail.render { it.english() } })
     }
 
     @Test fun aSampleTakesOneTitleOfEachKind() {
@@ -106,11 +113,11 @@ class PlaybackTrailTest {
                 smoothness = Smoothness(startMs = 4_200, stalls = 2, stalledMs = 6_300, networkBps = 30_000_000, streamBps = 60_000_000, seekResumeMs = 2_100, passthroughAfterSeek = false),
             ),
         )
-        val d = trail.differences.joinToString("\n")
+        val d = trail.differences.english().joinToString("\n")
         assertTrue("too slow for real time" in d, d)
         assertTrue("stopped to buffer" in d, d)
         assertTrue("lost untouched surround after seeking" in d, d)
-        val text = trail.render()
+        val text = kotlinx.coroutines.runBlocking { trail.render { it.english() } }
         assertTrue("Picture converted to HEVC on the processor at 14 fps (the film is 23.976 fps: cannot keep up; expect pauses)" in text, text)
         assertTrue("2 stalls, 6.3 s in all" in text, text)
     }
@@ -137,7 +144,7 @@ class PlaybackTrailTest {
         // The same title converted on two of three devices comes first.
         fun device(id: String, titles: List<SummaryTitle>) = HouseholdDevice("u", "joe", id, id, 0, summary.copy(converted = titles))
         val t = summary.converted.single()
-        val other = SummaryTitle("m2", "Other", "Picture converted by the server")
+        val other = SummaryTitle("m2", "Other", dev.nitrate.core.words.words("predict_picture_converted_server"))
         val most = Household.mostConverted(listOf(device("a", listOf(t, other)), device("b", listOf(t)), device("c", emptyList())))
         assertEquals(listOf(t.name to 2), most.map { it.first.name to it.second })
     }

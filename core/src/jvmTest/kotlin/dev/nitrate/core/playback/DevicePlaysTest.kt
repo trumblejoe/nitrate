@@ -1,5 +1,12 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.setup.HdmiStamp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,7 +77,7 @@ class DevicePlaysTest {
     @Test fun disagreementsGoToTheAdmin() {
         val s = PlaybackSettings(deviceCheck = seen("HDR10" to Answer.YES))
         val summary = DeviceSummary.build("TV", "Test TV", "Nitrate", 1, caps(hdr = emptySet()), s, null, emptyList())
-        assertEquals(listOf(SummaryLine("HDR10", "Your TV showed it, though Android does not report it")), summary.formats)
+        kotlin.test.assertEquals(listOf("HDR10" to "Your TV showed it, though Android does not report it"), summary.formats.map { it.label.english() to it.value.english() })
         val device = HouseholdDevice("u", "U", "d", "TV", 1, summary)
         assertTrue("Formats · HDR10: Your TV showed it, though Android does not report it" in device.problems)
     }
@@ -80,7 +87,7 @@ class DevicePlaysCheckupTest {
     @Test fun disagreementsMarkSettingsUntilSeen() {
         val s = PlaybackSettings(deviceCheck = DeviceCheck(1, "Test TV", seen = mapOf("hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1))))
         val keys = dev.nitrate.core.setup.Checkup.formatKeys(caps(hdr = emptySet()), s)
-        assertEquals(setOf("formats:range:HDR10:Your TV showed it, though Android does not report it"), keys)
+        assertEquals(setOf("formats:range:HDR10:devplays_tv_showed_unreported"), keys)
         assertTrue(dev.nitrate.core.setup.Checkup.formatKeys(caps(), PlaybackSettings()).isEmpty())
     }
 }

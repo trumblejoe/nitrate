@@ -1,5 +1,10 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.joinedAll
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,7 +15,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class TroubleTally(
     /** The way in words ("DENON-AVR (HDMI) · DTS-HD MA / DTS:X untouched", "Picture · HEVC 10-bit HDR10 4K"). */
-    val label: String = "",
+    val label: Words = Words.NONE,
     val plays: Int = 0,
     /** Sound: sound and picture drifted apart, or the sound's clock kept jumping back and forth. */
     val drifted: Int = 0,
@@ -44,13 +49,13 @@ data class TroubleSuggestion(
     val key: String,
     val tally: TroubleTally,
     /** "DTS-HD MA / DTS:X drifted in 3 of 4 plays", "HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays". */
-    val headline: String,
+    val headline: Words,
     /** The codec to decode here instead of sending untouched ("dts", "truehd"…), when that's the fix. */
     val decode: String?,
     /** The fix ([SettingsChange]): decode here for sound, convert above 1080p / 10-bit / always for pictures. */
     val fix: SettingsChange? = null,
     /** The fix's button: "Decode here", "Convert above 1080p", "Convert 10-bit", "Server converts". */
-    val fixLabel: String? = null,
+    val fixLabel: Words? = null,
 )
 
 /**
@@ -109,8 +114,8 @@ object PlayTrouble {
     }
 
     /** "HEVC 10-bit HDR10 4K", "· software" when decoded in software. */
-    fun pictureLabel(key: String): String {
-        val p = picture(key) ?: return key
+    fun pictureLabel(key: String): Words {
+        val p = picture(key) ?: return Words.plain(key)
         val range = when (p.range) {
             "hdr10" -> "HDR10"
             "hdr10plus" -> "HDR10+"
@@ -123,8 +128,12 @@ object PlayTrouble {
             "1080" -> "HD"
             else -> "SD"
         }
-        return listOfNotNull(codecLabel(p.codec), "10-bit".takeIf { p.tenBit }, range, size).joinToString(" ") +
-            if (p.nitrate) " · Nitrate's decoder" else if (p.software) " · Android's software decoder" else ""
+        val what = listOfNotNull(codecLabel(p.codec), "10-bit".takeIf { p.tenBit }, range, size).joinToString(" ")
+        return when {
+            p.nitrate -> words("trouble_picture_nitrate", what)
+            p.software -> words("trouble_picture_software", what)
+            else -> Words.plain(what)
+        }
     }
 
     /** Whether [dropped] frames over [playedMs] of smooth play is trouble. */
@@ -134,18 +143,18 @@ object PlayTrouble {
     /** [settings] with [outcome] counted (unchanged when it was too short to judge): its sound way and its picture way. */
     fun record(settings: PlaybackSettings, outcome: PlayOutcome, atMs: Long): PlaybackSettings {
         if (outcome.playedMs < MIN_PLAY_MS) return settings
-        fun bump(map: Map<String, TroubleTally>, key: String, label: String, f: (TroubleTally) -> TroubleTally): Map<String, TroubleTally> {
+        fun bump(map: Map<String, TroubleTally>, key: String, label: Words, f: (TroubleTally) -> TroubleTally): Map<String, TroubleTally> {
             val old = map[key] ?: TroubleTally()
             return map + (key to f(old.copy(label = label, plays = old.plays + 1, lastMs = atMs)))
         }
         var all = settings.troubles
         outcome.output?.let { out ->
-            all = bump(all, key(outcome.device, out), "${outcome.deviceLabel} · ${AvSync.outputLabel(out)}") {
+            all = bump(all, key(outcome.device, out), listOf(outcome.deviceLabel, AvSync.outputLabel(out)).joinedAll()) {
                 it.copy(drifted = it.drifted + if (outcome.drifted) 1 else 0, dropouts = it.dropouts + if (outcome.dropouts) 1 else 0)
             }
         }
         outcome.picture?.let { p ->
-            all = bump(all, p, "Picture · ${pictureLabel(p)}") { it.copy(jerky = it.jerky + if (outcome.jerky) 1 else 0) }
+            all = bump(all, p, words("trouble_picture_way", pictureLabel(p))) { it.copy(jerky = it.jerky + if (outcome.jerky) 1 else 0) }
         }
         val kept = all.entries.sortedByDescending { it.value.lastMs }.take(MAX_TALLIES).associate { it.key to it.value }
         return settings.copy(troubles = kept)
@@ -168,18 +177,18 @@ object PlayTrouble {
      * the server converts that codec; 4K, the server converts it above 1080p; 10-bit, it converts
      * 10-bit; else it converts that codec. Null when that's already the setting.
      */
-    fun pictureFix(key: String, settings: PlaybackSettings, nitrateDecodes: Set<String> = emptySet()): Pair<SettingsChange, String>? {
+    fun pictureFix(key: String, settings: PlaybackSettings, nitrateDecodes: Set<String> = emptySet()): Pair<SettingsChange, Words>? {
         val p = picture(key) ?: return null
-        val always = SettingsChange.ConvertHere(p.codec) to "Server converts"
+        val always = SettingsChange.ConvertHere(p.codec) to words("trouble_server_converts")
         // The step before the server: Nitrate's decoder, where it takes this picture (1080p or less; 10-bit only for H.264).
-        val nitrate = (SettingsChange.UseNitrateDecoder(p.codec) to NitrateDecoder.LABEL).takeIf {
+        val nitrate = (SettingsChange.UseNitrateDecoder(p.codec) to Words.of(NitrateDecoder.LABEL)).takeIf {
             !p.nitrate && p.codec in nitrateDecodes && p.codec !in settings.nitrateDecoder && p.size != "2160" && (!p.tenBit || p.codec == "h264")
         }
         val fix = when {
             nitrate != null -> nitrate
             p.software -> always
-            p.size == "2160" -> SettingsChange.LimitHeight(p.codec, 1080) to "Convert above 1080p"
-            p.tenBit -> SettingsChange.EightBitOnly(p.codec) to "Convert 10-bit"
+            p.size == "2160" -> SettingsChange.LimitHeight(p.codec, 1080) to words("trouble_convert_above_1080")
+            p.tenBit -> SettingsChange.EightBitOnly(p.codec) to words("trouble_convert_ten_bit")
             else -> always
         }
         val done = when (val c = fix.first) {
@@ -203,29 +212,33 @@ object PlayTrouble {
             if (t.plays < MIN_PLAYS || t.troubled * 2 < t.plays || t.troubled < 2) return@mapNotNull null
             if (key.startsWith("$PICTURE|")) {
                 val (fix, label) = pictureFix(key, settings, nitrateDecodes) ?: return@mapNotNull null
-                return@mapNotNull TroubleSuggestion(key, t, "${pictureLabel(key)} stuttered in ${t.jerky} of ${t.plays} plays", null, fix, label)
+                return@mapNotNull TroubleSuggestion(key, t, words("trouble_picture_stuttered", pictureLabel(key), t.jerky, t.plays), null, fix, label)
             }
             val output = key.substringAfterLast('|')
             // Decoded here now: this way out isn't used any more.
             if (codecOf(output)?.let { it in settings.decodeHere } == true) return@mapNotNull null
             val soundTrouble = maxOf(t.drifted, t.dropouts)
             val decode = codecOf(output)?.takeIf { soundTrouble * 2 >= t.plays }
-            val what = when (t.troubled) {
-                t.drifted -> "drifted"
-                t.dropouts -> "dropped out"
-                else -> "stuttered"
+            val headline = when (t.troubled) {
+                t.drifted -> words("trouble_sound_drifted", AvSync.outputLabel(output), t.troubled, t.plays)
+                t.dropouts -> words("trouble_sound_dropped_out", AvSync.outputLabel(output), t.troubled, t.plays)
+                else -> words("trouble_sound_stuttered", AvSync.outputLabel(output), t.troubled, t.plays)
             }
-            TroubleSuggestion(key, t, "${AvSync.outputLabel(output)} $what in ${t.troubled} of ${t.plays} plays", decode, decode?.let { SettingsChange.DecodeHere(it) }, decode?.let { "Decode here" })
+            TroubleSuggestion(key, t, headline, decode, decode?.let { SettingsChange.DecodeHere(it) }, decode?.let { words("trouble_decode_here") })
         }.sortedByDescending { it.tally.troubled.toDouble() / it.tally.plays }
 
     /** One line per tally for the device's summary ("… · 4 plays: 3 drifted"). */
     fun summaryLines(settings: PlaybackSettings): List<SummaryLine> =
         settings.troubles.values.sortedByDescending { it.lastMs }.map { t ->
             val parts = listOfNotNull(
-                "${t.drifted} drifted".takeIf { t.drifted > 0 },
-                "${t.dropouts} dropped out".takeIf { t.dropouts > 0 },
-                "${t.jerky} stuttered".takeIf { t.jerky > 0 },
+                words("trouble_drifted", t.drifted).takeIf { t.drifted > 0 },
+                words("trouble_dropped_out", t.dropouts).takeIf { t.dropouts > 0 },
+                words("trouble_stuttered", t.jerky).takeIf { t.jerky > 0 },
             )
-            SummaryLine(t.label, "${t.plays} play${if (t.plays == 1) "" else "s"}" + if (parts.isEmpty()) ": fine" else ": " + parts.joinToString(", "))
+            SummaryLine(
+                t.label,
+                if (parts.isEmpty()) plural("trouble_plays_fine", t.plays, t.plays) else plural("trouble_plays_with", t.plays, t.plays, parts.joined(words("words_comma"))),
+                problem = parts.isNotEmpty(),
+            )
         }
 }

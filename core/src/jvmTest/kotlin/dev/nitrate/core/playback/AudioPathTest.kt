@@ -1,15 +1,21 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AudioPathTest {
-    private fun rows(p: AudioPath) = p.rows().toMap()
+    private fun rows(p: AudioPath) = p.rows().english().toMap()
 
     @Test fun hiResFlacStereoWarnsAboutUpmixing() {
-        val p = AudioPath("flac", 2, 96_000, 24, AudioDelivery.DECODED, "PCM float", 2, 96_000, 96_000, processing = listOf("dialogue boost"))
+        val p = AudioPath("flac", 2, 96_000, 24, AudioDelivery.DECODED, "PCM float", 2, 96_000, 96_000, processing = listOf(dev.nitrate.core.words.words("predict_dialogue_boost")))
         val r = rows(p)
         assertEquals("FLAC · stereo · 96 kHz · 24-bit", r["Audio in file"])
         assertEquals("Decoded on this device · dialogue boost", r["Handling"])

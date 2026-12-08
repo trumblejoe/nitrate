@@ -1,5 +1,11 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.startsWith
+import dev.nitrate.core.words.endsWith
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.remote.RemoteSync
 import dev.nitrate.core.setup.Checkup
 import kotlin.math.PI
@@ -428,7 +434,7 @@ class PhoneWatchTest {
             PhoneWatch.CADENCE_CLIP to SeenClip(Answer.NO, TvCheck.CADENCE, "Film motion · 23.976", 1, phone = "Pictures held 33 and 50 ms in turn: 3:2 judder"),
         )))
         val summary = DeviceSummary.build("TV", "Box", "1.0", 1, caps(), settings, null, emptyList())
-        assertEquals("Yes · phone: One grey measured 3.1 times the other: HDR", summary.seen.first { it.label == "HDR10 · 4K" }.value)
+        assertEquals("Yes · phone: One grey measured 3.1 times the other: HDR", summary.seen.first { it.label.english() == "HDR10 · 4K" }.value)
         val problems = HouseholdDevice("u", "joe", "d", "TV", 1, summary).problems
         assertTrue(problems.contains("Film motion · 23.976: judders (the display did not match the film's frame rate)"), problems.toString())
     }

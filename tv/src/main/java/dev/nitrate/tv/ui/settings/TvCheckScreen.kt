@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.core.words.code
+import dev.nitrate.android.words.text
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -443,14 +445,14 @@ fun TvCheckScreen(
         val advice = settings?.let { TvCheck.advice(seen, container.capabilities, it, rgbSelectable) }.orEmpty()
         if (advice.isNotEmpty()) {
             item { Text(stringResource(R.string.tv_check_what_to_do), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
-            items(advice, key = { it.text }) { a ->
+            items(advice, key = { it.text.code() }) { a ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-                    Text(a.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(a.text.text(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     val change = a.change
                     if (change != null) {
-                        val key = a.changeLabel ?: a.text
+                        val key = (a.changeLabel ?: a.text).code()
                         if (key in applied) Text(stringResource(R.string.tv_check_done), color = MaterialTheme.colorScheme.primary)
-                        else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel ?: stringResource(R.string.tv_check_change_it)) }
+                        else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel?.text() ?: stringResource(R.string.tv_check_change_it)) }
                     }
                 }
             }
@@ -631,7 +633,7 @@ fun TvCheckScreen(
             val firstAnswer = remember { FocusRequester() }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Answer.entries.forEachIndexed { i, a ->
-                    FilterChip(false, { answer(clip, a) }, modifier = if (i == 0) Modifier.focusRequester(firstAnswer) else Modifier) { Text(a.label) }
+                    FilterChip(false, { answer(clip, a) }, modifier = if (i == 0) Modifier.focusRequester(firstAnswer) else Modifier) { Text(a.label.text()) }
                 }
                 OutlinedButton(onClick = { asking = null; play(clip) }) { Text(stringResource(R.string.tv_check_play_again)) }
             }

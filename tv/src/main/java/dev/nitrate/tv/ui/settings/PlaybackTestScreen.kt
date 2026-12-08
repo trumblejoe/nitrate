@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import dev.nitrate.tv.ui.components.fadingEdges
 
 import androidx.annotation.OptIn
@@ -229,7 +231,7 @@ fun PlaybackTestScreen(
         if (clip.kind == ClipKind.AUDIO && result.ok && audioEncoding in PCM_ENCODINGS) {
             val channels = tap.channels.takeIf { it > 0 }
             result = result.copy(channels = channels, placement = if (clip.channels > 2) dev.nitrate.core.playback.ChannelPlacement.judge(tap.levels()) else null)
-            if (clip.channels > 2) result = result.copy(detail = result.detail + "; " + dev.nitrate.core.playback.ChannelPlacement.words(result.placement, channels).replaceFirstChar { it.lowercase() })
+            if (clip.channels > 2) result = result.copy(detail = result.detail + "; " + dev.nitrate.core.playback.ChannelPlacement.words(result.placement, channels, inSentence = true).string())
         }
         if (clip.profile7 != null && result.outcome != Outcome.FAILED) {
             val waiting = kotlinx.coroutines.CompletableDeferred<dev.nitrate.core.playback.Answer>()
@@ -353,7 +355,7 @@ fun PlaybackTestScreen(
                 item {
                     Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(R.string.playback_test_suggested), style = MaterialTheme.typography.titleLarge)
-                        for (s in suggestions) Text("• ${s.description}", style = MaterialTheme.typography.bodyMedium)
+                        for (s in suggestions) Text("• ${s.description.text()}", style = MaterialTheme.typography.bodyMedium)
                         Button(onClick = {
                             scope.launch {
                                 store.update { current -> suggestions.fold(current) { acc, s -> s.apply(acc) } }
@@ -425,7 +427,7 @@ fun PlaybackTestScreen(
                     Text(stringResource(R.string.playback_test_own_files), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.playback_test_own_files_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     saved?.deviceCheck?.takeIf { ownFiles.isEmpty() }?.let { check ->
-                        PlaybackTest.LIBRARY_ONLY.mapNotNull { PlaybackTest.libraryOnly(check, it) }.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        PlaybackTest.LIBRARY_ONLY.mapNotNull { PlaybackTest.libraryOnly(check, it) }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
@@ -546,7 +548,7 @@ private fun ResultRow(clip: TestClip, result: ClipResult?, claimed: Boolean, act
                 when {
                     active -> stringResource(R.string.playback_test_testing)
                     result == null -> "–"
-                    else -> result.outcome.label
+                    else -> result.outcome.label.text()
                 },
                 color = when (result?.outcome) {
                     Outcome.PASSED -> MaterialTheme.colorScheme.primary

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -70,7 +71,7 @@ fun DevicePlaysScreen(
             val inGroup = rows.filter { it.group == group }
             if (inGroup.isEmpty()) return@forEach
             item(key = "h-${group.name}") {
-                Text(group.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                Text(group.title.text(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
             }
             items(inGroup, key = { it.id }) { r ->
                 val isFirst = r == rows.first()
@@ -81,21 +82,21 @@ fun DevicePlaysScreen(
                         if (fix != null) scope.launch { container.playbackSettings.update(fix::apply) }
                         else if (r.group == DevicePlays.Group.SUBTITLES) onSubtitles() else onFormats()
                     },
-                    headlineContent = { Text(if (r.disagreement != null) stringResource(R.string.device_plays_row_warning, r.name) else r.name) },
+                    headlineContent = { Text(if (r.disagreement != null) stringResource(R.string.device_plays_row_warning, r.name.text()) else r.name.text()) },
                     supportingContent = {
                         Column {
                             Text(
-                                listOfNotNull(stringResource(R.string.device_plays_android, r.android), r.hdmi?.let { stringResource(R.string.device_plays_hdmi_report, it) }, r.checks).joinToString(" · "),
+                                listOfNotNull(stringResource(R.string.device_plays_android, r.android.text()), r.hdmi?.let { stringResource(R.string.device_plays_hdmi_report, it.text()) }, r.checks?.text()).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                             )
-                            r.disagreement?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                            r.fixLabel?.let { Text(stringResource(R.string.device_plays_fix, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                            r.disagreement?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                            r.fixLabel?.let { Text(stringResource(R.string.device_plays_fix, it.text()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                         }
                     },
                     trailingContent = {
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(r.choiceLabel, color = MaterialTheme.colorScheme.primary)
-                            Text(r.result, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(r.choiceLabel.text(), color = MaterialTheme.colorScheme.primary)
+                            Text(r.result.text(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     },
                     modifier = Modifier.widthIn(max = 1200.dp).then(if (isFirst) Modifier.focusRequester(first) else Modifier),

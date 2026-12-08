@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.formatOneDecimal
 import kotlinx.serialization.Serializable
 
@@ -76,32 +80,29 @@ data class PlayQuality(
             if (q == null || q.plays == 0 || nowMs - q.sinceMs > WINDOW_MS) return emptyList()
             val days = ((nowMs - q.sinceMs) / (24 * 60 * 60 * 1000)).coerceAtLeast(1)
             return listOfNotNull(
-                SummaryLine("Plays", "${q.plays} in $days ${if (days == 1L) "day" else "days"} · ${q.watchedMs / 3_600_000} h watched"),
-                q.averageStartMs?.let { SummaryLine("Start", "${seconds(it)} on average · slowest ${seconds(q.slowestStartMs)}") },
-                SummaryLine("Buffering", if (q.stalls == 0) "none" else "${q.stalls} ${if (q.stalls == 1) "time" else "times"} · ${formatOneDecimal(q.stalledPercent)}% of watching"),
-                SummaryLine("Converted", listOf("picture ${q.pictureConverted}", "audio only ${q.soundConverted}", "repackaged ${q.repackaged}").joinToString(" · ") + " of ${q.plays}"),
+                SummaryLine(words("quality_plays"), listOf(plural("quality_plays_in_days", days.toInt(), q.plays, days), words("quality_hours_watched", q.watchedMs / 3_600_000)).joined()),
+                q.averageStartMs?.let { SummaryLine(words("quality_start"), words("quality_start_average", seconds(it), seconds(q.slowestStartMs))) },
+                SummaryLine(words("quality_buffering"), if (q.stalls == 0) words("quality_none") else listOf(plural("quality_times", q.stalls, q.stalls), words("quality_percent_of_watching", formatOneDecimal(q.stalledPercent))).joined()),
+                SummaryLine(words("quality_converted"), words("quality_converted_of", q.pictureConverted, q.soundConverted, q.repackaged, q.plays)),
                 q.decoders.takeIf { it.isNotEmpty() }?.let { d ->
                     val decoded = d.values.sum()
-                    SummaryLine("Picture decoded", DecoderTier.entries.mapNotNull { t -> d[t.name]?.let { n -> "$n by ${t.plain.replaceFirstChar { it.lowercase() }}" } }.joinToString(" · ") +
-                        " · stuttered in ${q.stuttered} of $decoded")
+                    SummaryLine(words("quality_picture_decoded"), (DecoderTier.entries.mapNotNull { t -> d[t.name]?.let { n -> words("quality_decoded_by", n, t.plainLower) } } +
+                        words("quality_stuttered_in", q.stuttered, decoded)).joined())
                 },
             )
         }
 
         /** What stands out for the admin: slow starts, a lot of buffering. */
-        fun problems(lines: List<SummaryLine>): List<String> = buildList {
-            lines.firstOrNull { it.label == "Start" }?.value?.substringBefore(" s")?.toDoubleOrNull()?.let { avg ->
-                if (avg * 1000 > SLOW_START_MS) add("Plays · slow to start (${formatOneDecimal(avg)} s on average)")
+        fun problems(q: PlayQuality?, nowMs: Long): List<Words> = buildList {
+            if (q == null || q.plays == 0 || nowMs - q.sinceMs > WINDOW_MS) return@buildList
+            q.averageStartMs?.let { avg ->
+                if (avg > SLOW_START_MS) add(words("quality_problem_slow_start", formatOneDecimal(avg / 1000.0)))
             }
-            lines.firstOrNull { it.label == "Buffering" }?.value?.substringAfter(" · ", "")?.substringBefore("%")?.toDoubleOrNull()?.let { pct ->
-                if (pct > STALLED_PERCENT) add("Plays · buffering ${formatOneDecimal(pct)}% of watching")
-            }
-            lines.firstOrNull { it.label == "Picture decoded" }?.value?.let { Regex("stuttered in (\\d+) of (\\d+)").find(it) }?.let { m ->
-                val (bad, of) = m.destructured
-                if (bad.toInt() * 5 > of.toInt() && bad.toInt() >= 2) add("Plays · the picture stuttered in $bad of $of")
-            }
+            if (q.stalls > 0 && q.stalledPercent > STALLED_PERCENT) add(words("quality_problem_buffering", formatOneDecimal(q.stalledPercent)))
+            val decoded = q.decoders.values.sum()
+            if (decoded > 0 && q.stuttered * 5 > decoded && q.stuttered >= 2) add(words("quality_problem_stuttered", q.stuttered, decoded))
         }
 
-        private fun seconds(ms: Long) = "${formatOneDecimal(ms / 1000.0)} s"
+        private fun seconds(ms: Long) = words("quality_seconds", formatOneDecimal(ms / 1000.0))
     }
 }

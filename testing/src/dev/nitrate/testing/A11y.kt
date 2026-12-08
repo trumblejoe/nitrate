@@ -19,6 +19,22 @@ object A11y {
         return out
     }
 
+    /**
+     * Words shown before they were read from the strings file: a core `Words` put straight into
+     * text shows as "Words(key=…)". Returns each such text.
+     */
+    fun unread(compose: SemanticsNodeInteractionsProvider): List<String> {
+        val out = mutableListOf<String>()
+        fun walk(n: SemanticsNode) {
+            val c = n.config
+            (c.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + c.getOrNull(SemanticsProperties.ContentDescription).orEmpty())
+                .filter { "Words(key=" in it }.forEach { out += it }
+            n.children.forEach(::walk)
+        }
+        compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::walk)
+        return out
+    }
+
     private fun actionable(n: SemanticsNode) =
         n.config.contains(SemanticsActions.OnClick) || n.config.contains(SemanticsProperties.Focused)
 
