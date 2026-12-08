@@ -19,7 +19,7 @@ data class LightSample(val atNs: Long, val exposureNs: Long, val luma: Float)
 data class ToneSample(val atNs: Long, val level: Float, val loudness: Float = 0f)
 
 /** One speaker in the speaker walk: its name and how loud the phone heard it against the loudest (dB, 0 the loudest; null: not heard). */
-data class HeardSpeaker(val name: String, val db: Int?) {
+data class HeardSpeaker(val name: Words, val db: Int?) {
     val missing: Boolean get() = db == null || db <= AvSync.SPEAKER_MISSING_DB
     val quiet: Boolean get() = !missing && db!! <= AvSync.SPEAKER_QUIET_DB
 }
@@ -148,9 +148,9 @@ object AvSync {
     fun isTimed(format: String) = !isWalk(format) && !isLibrary(format)
 
     /** The speakers the walk names, in order (the subwoofer's channel never walked: its beep would be filtered out). */
-    fun walkNames(channels: Int): List<String> = when (channels) {
-        8 -> listOf("Front left", "Front right", "Centre", "Side left", "Side right", "Back left", "Back right")
-        else -> listOf("Front left", "Front right", "Centre", "Surround left", "Surround right")
+    fun walkNames(channels: Int): List<Words> = when (channels) {
+        8 -> listOf(words("avsync_spk_front_left"), words("avsync_spk_front_right"), words("avsync_spk_centre"), words("avsync_spk_side_left"), words("avsync_spk_side_right"), words("avsync_spk_back_left"), words("avsync_spk_back_right"))
+        else -> listOf(words("avsync_spk_front_left"), words("avsync_spk_front_right"), words("avsync_spk_centre"), words("avsync_spk_surround_left"), words("avsync_spk_surround_right"))
     }
 
     /** A speaker heard this far below the loudest is missing; this far, quiet. */
@@ -223,10 +223,10 @@ object AvSync {
     }
 
     /** The speaker walk in a line: "✓ All 5 speakers heard", or the missing and quiet ones. */
-    fun speakerSummary(speakers: List<HeardSpeaker>): String {
+    fun speakerSummary(speakers: List<HeardSpeaker>): Words {
         val off = speakers.filter { it.missing || it.quiet }
-        return if (off.isEmpty()) "All ${speakers.size} speakers heard"
-        else off.joinToString(" · ") { s -> if (s.missing) "${s.name}: not heard" else "${s.name}: ${s.db} dB" }
+        return if (off.isEmpty()) plural("avsync_all_speakers_heard", speakers.size, speakers.size)
+        else off.map { s -> if (s.missing) words("avsync_speaker_not_heard", s.name) else words("avsync_speaker_db", s.name, s.db ?: 0) }.joined()
     }
 
     /** Decoded sound's way out, by its channels: "pcm2", "pcm6", "pcm8". */
@@ -391,17 +391,17 @@ object AvSync {
     }
 
     /** Why there's no answer, in words, from what was seen and heard. */
-    fun whyNot(light: List<LightSample>, tone: List<ToneSample>): String = when {
+    fun whyNot(light: List<LightSample>, tone: List<ToneSample>): Words = when {
         beeps(tone).size < MIN_PAIRS && tone.any { it.loudness > 0f } && !heardSound(tone) -> HEARD_NOTHING
         beeps(tone).size < MIN_PAIRS && tone.any { it.loudness > 0f } -> HEARD_NOISE
-        flashes(light).size < MIN_PAIRS -> "Could not see the flashes: point the camera at the screen"
-        beeps(tone).size < MIN_PAIRS -> "Could not hear the beeps: turn the volume up"
-        else -> "The timings disagreed: hold the phone still and try again"
+        flashes(light).size < MIN_PAIRS -> words("avsync_no_flashes")
+        beeps(tone).size < MIN_PAIRS -> words("avsync_no_beeps")
+        else -> words("avsync_timings_disagreed")
     }
 
-    const val HEARD_NOTHING = "Nothing heard"
-    const val HEARD_NOISE = "Heard sound, but not the beeps"
-    const val HEARD_IT = "Heard"
+    val HEARD_NOTHING = words("avsync_heard_nothing")
+    val HEARD_NOISE = words("avsync_heard_noise")
+    val HEARD_IT = words("avsync_heard_it")
 
     /**
      * Ways out sent untouched that played nothing, or not the beeps (the receiver couldn't play
@@ -487,7 +487,7 @@ object AvSync {
         val format: String,
         val output: String?,
         val measure: AvMeasure?,
-        val why: String? = null,
+        val why: Words? = null,
         val rate: String? = null,
         val range: String? = rangeOf(format),
         /** The 4K clip's size key ([sizeOf]). */
@@ -597,7 +597,7 @@ object AvSync {
             if (answer == null) {
                 recording.cancel()
                 stop()
-                results += Result(format, null, null, "The TV did not respond: is Nitrate open on it?")
+                results += Result(format, null, null, words("avsync_tv_no_response"))
                 break
             }
             step(Step(entry, i, ordered.size, answer.output, answer.rate))
@@ -620,11 +620,11 @@ object AvSync {
                 continue
             }
             val heard = recording.await()
-            results += if (heard == null) Result(entry, answer.output, null, "The camera or microphone could not be used", answer.rate)
+            results += if (heard == null) Result(entry, answer.output, null, words("avsync_recorder_failed"), answer.rate)
             else if (isLibrary(format)) Result(entry, answer.output, null, if (heardSound(heard.second)) HEARD_IT else HEARD_NOTHING, answer.rate)
             else if (isWalk(format)) speakers(heard.first, heard.second, walkChannels(format))
                 ?.let { Result(entry, answer.output, null, speakerSummary(it), answer.rate, speakers = it) }
-                ?: Result(entry, answer.output, null, if (!heardSound(heard.second) && heard.second.any { it.loudness > 0f }) HEARD_NOTHING else "Could not see every flash: point the camera at the screen", answer.rate)
+                ?: Result(entry, answer.output, null, if (!heardSound(heard.second) && heard.second.any { it.loudness > 0f }) HEARD_NOTHING else words("avsync_not_every_flash"), answer.rate)
             else measure(heard.first, heard.second)?.let { Result(entry, answer.output, it, rate = answer.rate) }
                 ?: Result(entry, answer.output, null, whyNot(heard.first, heard.second), answer.rate)
         }

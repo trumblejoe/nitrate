@@ -1,18 +1,20 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /**
  * A loudspeaker position, with where it sits in a top-down room diagram:
  * x from -1 (left wall) to 1 (right wall), y from 0 (screen) to 1 (back wall).
  */
-enum class Speaker(val label: String, val short: String, val x: Float, val y: Float) {
-    FL("Front left", "FL", -0.62f, 0.12f),
-    FR("Front right", "FR", 0.62f, 0.12f),
-    FC("Centre", "C", 0f, 0.06f),
-    LFE("Subwoofer", "SW", 0.34f, 0.04f),
-    SL("Surround left", "SL", -0.92f, 0.58f),
-    SR("Surround right", "SR", 0.92f, 0.58f),
-    BL("Rear left", "RL", -0.45f, 0.94f),
-    BR("Rear right", "RR", 0.45f, 0.94f),
+enum class Speaker(val label: Words, val short: String, val x: Float, val y: Float) {
+    FL(words("speaker_front_left"), "FL", -0.62f, 0.12f),
+    FR(words("speaker_front_right"), "FR", 0.62f, 0.12f),
+    FC(words("speaker_centre"), "C", 0f, 0.06f),
+    LFE(words("speaker_subwoofer"), "SW", 0.34f, 0.04f),
+    SL(words("speaker_surround_left"), "SL", -0.92f, 0.58f),
+    SR(words("speaker_surround_right"), "SR", 0.92f, 0.58f),
+    BL(words("speaker_rear_left"), "RL", -0.45f, 0.94f),
+    BR(words("speaker_rear_right"), "RR", 0.45f, 0.94f),
 }
 
 /**

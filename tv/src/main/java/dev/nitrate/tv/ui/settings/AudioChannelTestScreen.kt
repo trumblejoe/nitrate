@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -231,7 +232,7 @@ fun AudioChannelTestScreen(repository: MediaServer) {
             Text(
                 when {
                     current == null -> stringResource(R.string.audio_channel_test_choose_format)
-                    active != null -> if (looping != null) stringResource(R.string.audio_channel_test_looping, active.label) else active.label
+                    active != null -> if (looping != null) stringResource(R.string.audio_channel_test_looping, active.label.text()) else active.label.text()
                     !current.walk -> stringResource(R.string.audio_channel_test_playing, current.layout)
                     else -> "…"
                 },
@@ -317,7 +318,7 @@ private fun RoomMap(
                     }
                 }
                 Text(
-                    speaker.label + if (speaker == looping) " ⟲" else "",
+                    speaker.label.text() + if (speaker == looping) " ⟲" else "",
                     style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 4.dp).width(96.dp).alpha(if (isActive || speaker == looping) 1f else 0.7f),

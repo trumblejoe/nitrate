@@ -467,20 +467,20 @@ private fun LazyListScope.subtitlesPage(
         }
         item {
             val st = settings.subtitleStyle
-            ChoiceRow(stringResource(R.string.playback_settings_sub_colour), SubtitleStyle.COLORS.firstOrNull { it.first == st.textColor }?.second ?: stringResource(R.string.playback_settings_sub_custom), null) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_colour), SubtitleStyle.COLORS.firstOrNull { it.first == st.textColor }?.second?.text() ?: stringResource(R.string.playback_settings_sub_custom), null) {
                 val list = SubtitleStyle.COLORS.map { it.first }
                 update { it.copy(subtitleStyle = st.copy(textColor = list[(list.indexOf(st.textColor) + 1).mod(list.size)])) }
             }
         }
         item {
             val st = settings.subtitleStyle
-            ChoiceRow(stringResource(R.string.playback_settings_sub_background), st.background.label, null) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_background), st.background.label.text(), null) {
                 update { it.copy(subtitleStyle = st.copy(background = SubtitleBackground.entries[(st.background.ordinal + 1) % SubtitleBackground.entries.size])) }
             }
         }
         item {
             val st = settings.subtitleStyle
-            ChoiceRow(stringResource(R.string.playback_settings_sub_edges), st.edge.label, null) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_edges), st.edge.label.text(), null) {
                 update { it.copy(subtitleStyle = st.copy(edge = SubtitleEdge.entries[(st.edge.ordinal + 1) % SubtitleEdge.entries.size])) }
             }
         }
@@ -534,7 +534,7 @@ private fun LazyListScope.subtitlesPage(
         }
         item {
             val styled = settings.subtitleStyle.styled
-            ChoiceRow(stringResource(R.string.playback_settings_sub_styled), styled.label, styled.detail) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_styled), styled.label.text(), styled.detail.text()) {
                 val all = dev.nitrate.core.playback.StyledSubtitles.entries
                 update { it.copy(subtitleStyle = it.subtitleStyle.copy(styled = all[(styled.ordinal + 1) % all.size])) }
             }

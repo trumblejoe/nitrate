@@ -954,23 +954,23 @@ internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle,
         Text(stringResource(Res.string.settings_pages_subtitle_colour), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.playback.SubtitleStyle.COLORS.forEach { (c, name) ->
-                FilterChip(selected = style.textColor == c, onClick = { onChange(style.copy(textColor = c)) }, label = { Text(name) },
+                FilterChip(selected = style.textColor == c, onClick = { onChange(style.copy(textColor = c)) }, label = { Text(name.text()) },
                     leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(c))) })
             }
         }
         Text(stringResource(Res.string.settings_pages_subtitle_background), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.playback.SubtitleBackground.entries.forEach { b -> FilterChip(selected = style.background == b, onClick = { onChange(style.copy(background = b)) }, label = { Text(b.label) }) }
+            dev.nitrate.core.playback.SubtitleBackground.entries.forEach { b -> FilterChip(selected = style.background == b, onClick = { onChange(style.copy(background = b)) }, label = { Text(b.label.text()) }) }
         }
         Text(stringResource(Res.string.settings_pages_subtitle_edges), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.playback.SubtitleEdge.entries.forEach { e -> FilterChip(selected = style.edge == e, onClick = { onChange(style.copy(edge = e)) }, label = { Text(e.label) }) }
+            dev.nitrate.core.playback.SubtitleEdge.entries.forEach { e -> FilterChip(selected = style.edge == e, onClick = { onChange(style.copy(edge = e)) }, label = { Text(e.label.text()) }) }
         }
         Text(stringResource(Res.string.settings_pages_subtitle_height), style = MaterialTheme.typography.titleSmall)
         androidx.compose.material3.Slider(value = style.bottomMargin, onValueChange = { onChange(style.copy(bottomMargin = it)) }, valueRange = 0f..0.3f)
         Text(stringResource(Res.string.settings_pages_subtitle_styled), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.playback.StyledSubtitles.entries.forEach { s -> FilterChip(selected = style.styled == s, onClick = { onChange(style.copy(styled = s)) }, label = { Text(s.label) }) }
+            dev.nitrate.core.playback.StyledSubtitles.entries.forEach { s -> FilterChip(selected = style.styled == s, onClick = { onChange(style.copy(styled = s)) }, label = { Text(s.label.text()) }) }
         }
         // Smart styling: the default look, the typeface, and what the smart looks do with sound descriptions and names.
         Text(stringResource(Res.string.subtitle_settings_look), style = MaterialTheme.typography.titleSmall)

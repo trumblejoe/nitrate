@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /** How subtitles are drawn, per device. Colours are ARGB. */
@@ -24,18 +26,18 @@ data class SubtitleStyle(
     val font: SubtitleFont = SubtitleFont.AUTO,
 ) {
     companion object {
-        val COLORS = listOf(0xFFFFFFFF to "White", 0xFFFFE680 to "Yellow", 0xFF9EE7FF to "Cyan", 0xFFB7F5B0 to "Green")
+        val COLORS = listOf(0xFFFFFFFF to words("subs_colour_white"), 0xFFFFE680 to words("subs_colour_yellow"), 0xFF9EE7FF to words("subs_colour_cyan"), 0xFFB7F5B0 to words("subs_colour_green"))
         val SCALES = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
     }
 }
 
 /** How ASS/SSA subtitles, which carry their own look, are shown. */
 @Serializable
-enum class StyledSubtitles(val label: String, val detail: String) {
-    FILE("As the file styles them", "Exactly as styled, with the file's fonts, outlines, karaoke and effects, drawn on this device (libass)"),
-    SIMPLE("Simpler", "Colours, sizes and positions only, no file fonts or effects; lighter for slower devices"),
-    EXACT("Drawn into the picture by the server", "Exactly as styled, but the server converts the video while they are on"),
-    MINE("In my subtitle style", "Like any other subtitles"),
+enum class StyledSubtitles(val label: Words, val detail: Words) {
+    FILE(words("subs_styled_file"), words("subs_styled_file_detail")),
+    SIMPLE(words("subs_styled_simple"), words("subs_styled_simple_detail")),
+    EXACT(words("subs_styled_exact"), words("subs_styled_exact_detail")),
+    MINE(words("subs_styled_mine"), words("subs_styled_mine_detail")),
 }
 
 /** This style as the player applies it in [look]: My style only shows styled (ASS) files in it too. */
@@ -48,10 +50,10 @@ fun isPlainTextSubtitle(codec: String?): Boolean = codec?.lowercase() in setOf("
 fun isStyledSubtitle(codec: String?): Boolean = codec?.lowercase() in setOf("ass", "ssa")
 
 @Serializable
-enum class SubtitleBackground(val label: String) { NONE("None"), SHADED("Shaded box"), SOLID("Black box") }
+enum class SubtitleBackground(val label: Words) { NONE(words("subs_bg_none")), SHADED(words("subs_bg_shaded")), SOLID(words("subs_bg_solid")) }
 
 @Serializable
-enum class SubtitleEdge(val label: String) { NONE("None"), OUTLINE("Outline"), SHADOW("Drop shadow") }
+enum class SubtitleEdge(val label: Words) { NONE(words("subs_edge_none")), OUTLINE(words("subs_edge_outline")), SHADOW(words("subs_edge_shadow")) }
 
 /** A subtitle the server can download from a provider (OpenSubtitles...). */
 data class RemoteSubtitle(

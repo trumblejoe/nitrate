@@ -62,10 +62,10 @@ class AvSyncTest {
         val (light, tone) = recording(40)
         val dark = light.map { it.copy(luma = 20f) }
         assertNull(AvSync.measure(dark, tone))
-        assertEquals("Could not see the flashes: point the camera at the screen", AvSync.whyNot(dark, tone))
+        assertEquals("Could not see the flashes: point the camera at the screen", AvSync.whyNot(dark, tone).english())
         val silent = tone.map { it.copy(level = 1f) }
         assertNull(AvSync.measure(light, silent))
-        assertEquals("Could not hear the beeps: turn the volume up", AvSync.whyNot(light, silent))
+        assertEquals("Could not hear the beeps: turn the volume up", AvSync.whyNot(light, silent).english())
     }
 
     @Test fun disagreeingTimingsAreNoAnswer() {
@@ -130,7 +130,7 @@ class AvSyncTest {
             r("dts", "dts", 120),
             r("picture:60", "pcm2", 20, rate = "60"),
             r("picture:dovi", "pcm2", 90),
-            AvSync.Result("truehd", "truehd", null, "Could not hear the beeps: turn the volume up", "24"),
+            AvSync.Result("truehd", "truehd", null, dev.nitrate.core.words.words("avsync_no_beeps"), "24"),
         ))
         assertEquals(mapOf("pcm2" to -40, "pcm6" to -60, "dts" to -120), c.sound)
         assertEquals(mapOf("60" to 20, "dovi" to -50), c.picture)
@@ -256,12 +256,12 @@ class AvSyncTest {
     @Test fun speakerWalkFindsAMissingAndAQuietSpeaker() {
         val (light, tone) = walk(listOf(50f, 50f, 1f, 50f, 10f))
         val speakers = AvSync.speakers(light, tone, 6)!!
-        assertEquals(listOf("Front left", "Front right", "Centre", "Surround left", "Surround right"), speakers.map { it.name })
+        assertEquals(listOf("Front left", "Front right", "Centre", "Surround left", "Surround right"), speakers.map { it.name.english() })
         assertTrue(speakers[2].missing)
         assertTrue(speakers[4].quiet)
-        assertEquals("Centre: not heard · Surround right: -14 dB", AvSync.speakerSummary(speakers))
+        assertEquals("Centre: not heard · Surround right: -14 dB", AvSync.speakerSummary(speakers).english())
         val all = AvSync.speakers(walk(listOf(50f, 48f, 52f, 45f, 50f)).first, walk(listOf(50f, 48f, 52f, 45f, 50f)).second, 6)!!
-        assertEquals("All 5 speakers heard", AvSync.speakerSummary(all))
+        assertEquals("All 5 speakers heard", AvSync.speakerSummary(all).english())
     }
 
     @Test fun walkAndLibraryAreHeardNotTimed() = kotlinx.coroutines.test.runTest {
@@ -284,7 +284,7 @@ class AvSyncTest {
         // The 7.1 walk is skipped on a 5.1 way out; the repeat is of the first timed clip.
         assertEquals(listOf("pcm", "walk6", "walk8", "library:dtshd", "pcm"), played)
         assertEquals(listOf("pcm", "walk6", "library:dtshd", "again:pcm"), results.map { it.format })
-        assertEquals("Centre: not heard", results[1].why)
+        assertEquals("Centre: not heard", results[1].why?.english())
         assertEquals(AvSync.HEARD_NOTHING, results[2].why)
         assertEquals(listOf("dts"), AvSync.unheard(results))
         assertEquals(setOf("pcm2"), AvSync.corrections(results).sound.keys)
@@ -307,7 +307,7 @@ class AvSyncTest {
     @Test fun aTvThatDoesntAnswerEndsTheRun() = kotlinx.coroutines.test.runTest {
         val results = AvSync.run(listOf("pcm", "dts"), play = {}, playing = { _, _ -> null }, stop = {}, record = { null })
         assertEquals(1, results.size)
-        assertEquals("The TV did not respond: is Nitrate open on it?", results.single().why)
+        assertEquals("The TV did not respond: is Nitrate open on it?", results.single().why?.english())
     }
 
     /**

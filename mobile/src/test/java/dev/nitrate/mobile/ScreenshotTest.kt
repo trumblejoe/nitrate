@@ -2322,7 +2322,7 @@ class ScreenshotTest {
         timedResult("dts", "dts", 80),
         timedResult("picture:60", "pcm2", 26, rate = "60"),
         timedResult("picture:dovi", "pcm2", 61),
-        dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Could not hear the beeps: turn the volume up", "24"),
+        dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, dev.nitrate.core.words.words("avsync_no_beeps"), "24"),
         timedResult("again:pcm", "pcm2", 14),
     )
 
@@ -2458,13 +2458,13 @@ class ScreenshotTest {
         compose.onNodeWithText("Heard").performScrollTo().assertExists()
         compose.onNodeWithText("Centre: not heard · Surround right: -14 dB").performScrollTo().assertExists()
         compose.onNodeWithText("DTS-HD MA / DTS:X · from your library").performScrollTo().assertExists()
-        compose.onNodeWithText(dev.nitrate.core.playback.AvSync.HEARD_NOISE).performScrollTo().assertExists()
+        compose.onNodeWithText("Heard sound, but not the beeps").performScrollTo().assertExists()
         compose.onNodeWithText("Decode Dolby TrueHD, DTS on Living room TV").performScrollTo().assertExists()
     }) { a ->
         val speakers = listOf(
-            dev.nitrate.core.playback.HeardSpeaker("Front left", 0), dev.nitrate.core.playback.HeardSpeaker("Front right", -1),
-            dev.nitrate.core.playback.HeardSpeaker("Centre", null), dev.nitrate.core.playback.HeardSpeaker("Surround left", -2),
-            dev.nitrate.core.playback.HeardSpeaker("Surround right", -14),
+            dev.nitrate.core.playback.HeardSpeaker(dev.nitrate.core.words.Words.plain("Front left"), 0), dev.nitrate.core.playback.HeardSpeaker(dev.nitrate.core.words.Words.plain("Front right"), -1),
+            dev.nitrate.core.playback.HeardSpeaker(dev.nitrate.core.words.Words.plain("Centre"), null), dev.nitrate.core.playback.HeardSpeaker(dev.nitrate.core.words.Words.plain("Surround left"), -2),
+            dev.nitrate.core.playback.HeardSpeaker(dev.nitrate.core.words.Words.plain("Surround right"), -14),
         )
         dev.nitrate.mobile.ui.PhoneCheckScreen(
             a, NoWatcher, NoMeter,

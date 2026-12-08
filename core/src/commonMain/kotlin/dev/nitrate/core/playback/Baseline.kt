@@ -1,5 +1,8 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
 /**
  * What the screen and the sound output already tell the box, read before any check: the HDR kinds
  * the screen takes ([DeviceCapabilities.hdr], Jellyfin's names) and the sound formats the output
@@ -19,11 +22,11 @@ data class Baseline(
     val channels: Int?,
 ) {
     /** Why [clip]'s answer is already known from this, in a few words; null when it's worth playing. */
-    fun known(clip: CheckClip, seen: Map<String, SeenClip> = emptyMap()): String? {
+    fun known(clip: CheckClip, seen: Map<String, SeenClip> = emptyMap()): Words? {
         if (clip.isPicture) {
             val hdr = hdr ?: return null
             if (shownUnreported(seen)) return null
-            if (clip.format in TvCheck.PICTURES && clip.format !in hdr) return if (hdr.isEmpty()) "The screen takes no HDR" else "The screen does not take ${pictureName(clip.format)}"
+            if (clip.format in TvCheck.PICTURES && clip.format !in hdr) return if (hdr.isEmpty()) words("baseline_no_hdr") else words("baseline_not_taken", pictureName(clip.format))
             return null
         }
         // The phone's HDR highlights clips stand in for the HDR10 and HLG pictures: known alike.
@@ -31,13 +34,13 @@ data class Baseline(
             val hdr = hdr ?: return null
             if (shownUnreported(seen)) return null
             val format = clip.format.removePrefix(TvCheck.PEAKS_PREFIX)
-            return if (format !in hdr) (if (hdr.isEmpty()) "The screen takes no HDR" else "The screen does not take ${pictureName(format)}") else null
+            return if (format !in hdr) (if (hdr.isEmpty()) words("baseline_no_hdr") else words("baseline_not_taken", pictureName(format))) else null
         }
         if (clip.isDecode || clip.isLook || !clip.kind.equals("Sound", ignoreCase = true)) return null
         return when (clip.format.lowercase()) {
-            "pcm" -> channels?.takeIf { it < 8 }?.let { "The sound output takes $it channels" }
+            "pcm" -> channels?.takeIf { it < 8 }?.let { plural("baseline_channels", it, it) }
             "ac3", "eac3", "truehd", "dts" -> untouched?.takeIf { clip.format.lowercase() !in it && !(clip.format.equals("truehd", true) && "mat" in it) }
-                ?.let { "Not accepted untouched: decoded here" }
+                ?.let { words("baseline_decoded_here") }
             else -> null
         }
     }

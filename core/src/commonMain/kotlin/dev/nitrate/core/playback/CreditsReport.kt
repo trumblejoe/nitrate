@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.formatClock
 
 /** A stretch that looked like credits and wasn't counted, and why (the server's words). */
@@ -39,36 +43,41 @@ data class CreditsReport(
     val hardware: String? = null,
 ) {
     /** In a few words: where the credits start, any scene during or after them, and why. */
-    fun summary(): String {
-        if (reading) return "Reading the end of the title on the server. This takes a few minutes; this page checks again by itself."
-        if (rows == 0) return note ?: "Not read yet."
-        val parts = mutableListOf<String>()
+    fun summary(): Words {
+        if (reading) return words("creport_reading")
+        if (rows == 0) return note?.let { Words.plain(it) } ?: words("creport_not_read")
+        val parts = mutableListOf<Words>()
         val creditsStart = (skips.map { it.creditsStartMs } + listOfNotNull(outroStartMs)).minOrNull()
-        parts += if (creditsStart == null) "No credits found after ${formatClock(startMs)}." else "Credits start at ${formatClock(creditsStart)}."
+        parts += if (creditsStart == null) words("creport_none_after", formatClock(startMs)) else words("creport_start", formatClock(creditsStart))
         skips.forEach { s ->
-            val heard = if (s.spoken) " (someone speaks in it)" else ""
-            parts += if (s.afterCredits) "A scene after them at ${formatClock(s.sceneStartMs)}$heard." else "A scene during them at ${formatClock(s.sceneStartMs)}$heard."
+            val at = formatClock(s.sceneStartMs)
+            parts += when {
+                s.afterCredits && s.spoken -> words("creport_after_spoken", at)
+                s.afterCredits -> words("creport_after", at)
+                s.spoken -> words("creport_during_spoken", at)
+                else -> words("creport_during", at)
+            }
         }
-        if (skips.isNotEmpty() && outroStartMs != null && outroStartMs > skips.maxOf { it.sceneStartMs }) parts += "Final credits from ${formatClock(outroStartMs)}."
-        if (outroRejected) parts += "Viewers marked the final credits as wrong, so they are not used."
-        vetoed.forEach { parts += "Not credits: ${formatClock(it.startMs)}–${formatClock(it.endMs)}, ${it.why}." }
+        if (skips.isNotEmpty() && outroStartMs != null && outroStartMs > skips.maxOf { it.sceneStartMs }) parts += words("creport_final", formatClock(outroStartMs))
+        if (outroRejected) parts += words("creport_outro_rejected")
+        vetoed.forEach { parts += words("creport_vetoed", formatClock(it.startMs), formatClock(it.endMs), it.why) }
         parts += when (dialogueLines) {
-            null -> "No subtitles indexed: the picture alone decided."
-            0 -> "No subtitle lines in this part."
-            else -> "$dialogueLines subtitle lines voted."
+            null -> words("creport_no_subtitles")
+            0 -> words("creport_no_lines")
+            else -> plural("creport_lines_voted", dialogueLines, dialogueLines)
         }
         readLine()?.let { parts += it }
-        return parts.joinToString(" ")
+        return parts.joined(words("words_space"))
     }
 
     /** How the server read it, in a few words to paste: "Read 11 min back in 9 s, hardware (vaapi)." */
-    fun readLine(): String? {
+    fun readLine(): Words? {
         val ms = readMs ?: return null
         val back = readFromMs?.let { ((runtimeMs - it) / 60_000.0).let { m -> kotlin.math.round(m).toLong() } }
         val seconds = kotlin.math.round(ms / 1000.0).toLong()
-        val how = hardware?.let { "hardware ($it)" } ?: "software"
-        val frames = framesDecoded?.let { ", $it frames" }.orEmpty()
-        return (if (back != null) "Read $back min back in $seconds s" else "Read in $seconds s") + "$frames, $how."
+        val how = hardware?.let { words("creport_hardware", it) } ?: words("creport_software")
+        val read = if (back != null) words("creport_read_back", back, seconds) else words("creport_read", seconds)
+        return framesDecoded?.let { words("creport_read_frames", read, plural("creport_frames", it, it), how) } ?: words("creport_read_how", read, how)
     }
 
     companion object {

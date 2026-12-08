@@ -253,12 +253,12 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
         Text(stringResource(Res.string.av_sync_part_picture), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         c.picture.entries.sortedBy { it.key }.forEach { (k, v) -> Line(AvSync.pictureLabel(k).text(), v) }
     }
-    done.filter { it.measure == null && AvSync.isTimed(it.format) }.forEach { r -> Line(formatLabel(r.format), null, r.why ?: stringResource(Res.string.av_sync_part_no_answer)) }
+    done.filter { it.measure == null && AvSync.isTimed(it.format) }.forEach { r -> Line(formatLabel(r.format), null, r.why?.text() ?: stringResource(Res.string.av_sync_part_no_answer)) }
     // What was only listened for: each speaker in turn, and the formats no clip times.
     val heard = done.filter { !AvSync.isTimed(it.format) }
     if (heard.isNotEmpty()) {
         Text(stringResource(Res.string.av_sync_part_heard), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-        heard.forEach { r -> Line(formatLabel(r.format), null, r.why ?: stringResource(Res.string.av_sync_part_no_answer)) }
+        heard.forEach { r -> Line(formatLabel(r.format), null, r.why?.text() ?: stringResource(Res.string.av_sync_part_no_answer)) }
     }
     // Sent untouched and heard nothing (or noise): the receiver can't play it as it is.
     val unheard = AvSync.unheard(done)

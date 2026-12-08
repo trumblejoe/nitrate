@@ -438,7 +438,7 @@ object PlaybackTest {
             // A 5.1 walk: wrong speakers are the decoder's doing; the server converting the format puts them right.
             val misplaced = result.placement?.takeIf { !it.placed }
             if (misplaced != null && current.overrides[codec] != Override.NEVER) {
-                out += Suggestion(words("ptest_have_server_convert", codecLabel(codec), result.clip.label, misplaced.misplaced.joinToString("; ").replaceFirstChar { it.lowercase() })) {
+                out += Suggestion(words("ptest_have_server_convert", codecLabel(codec), result.clip.label, ChannelPlacement.words(misplaced, null, inSentence = true))) {
                     it.copy(overrides = it.overrides + (codec to Override.NEVER))
                 }
                 continue

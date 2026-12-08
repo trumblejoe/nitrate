@@ -435,7 +435,7 @@ fun TvCheckScreen(
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             )
                         } ?: Text(
-                            baseline.known(clip, seen)?.let { stringResource(R.string.tv_check_known, it) } ?: phoneNotes[clip.id]?.let { stringResource(R.string.tv_check_phone, it.text()) } ?: stringResource(R.string.tv_check_not_checked),
+                            baseline.known(clip, seen)?.let { stringResource(R.string.tv_check_known, it.text()) } ?: phoneNotes[clip.id]?.let { stringResource(R.string.tv_check_phone, it.text()) } ?: stringResource(R.string.tv_check_not_checked),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },

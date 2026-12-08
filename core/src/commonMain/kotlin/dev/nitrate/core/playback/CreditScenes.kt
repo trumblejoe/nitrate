@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.Chapter
 import dev.nitrate.core.model.MediaSegment
 import dev.nitrate.core.model.SegmentKind
@@ -523,13 +525,13 @@ class CreditSkipper(private val info: CreditScenesInfo, private val autoSkip: Bo
         /** A skip happens when its credits start (seeking past that start doesn't trigger it late). */
         const val WINDOW_MS = 5_000L
 
-        fun message(action: Action): String = when (action) {
-            is Action.Skip -> if (action.afterCredits) "Scene after the credits" else "Scene during the credits"
-            is Action.Offer -> if (action.afterCredits) "There is a scene after the credits" else "There is a scene during the credits"
+        fun message(action: Action): Words = when (action) {
+            is Action.Skip -> if (action.afterCredits) words("cscene_skip_after") else words("cscene_skip_during")
+            is Action.Offer -> if (action.afterCredits) words("cscene_offer_after") else words("cscene_offer_during")
             is Action.HeadsUp -> when {
-                action.during && action.after -> "Stay for scenes during and after the credits"
-                action.during -> "Stay for a scene during the credits"
-                else -> "Stay for a scene after the credits"
+                action.during && action.after -> words("cscene_stay_both")
+                action.during -> words("cscene_stay_during")
+                else -> words("cscene_stay_after")
             }
         }
     }

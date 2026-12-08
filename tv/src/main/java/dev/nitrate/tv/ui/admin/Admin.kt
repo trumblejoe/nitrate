@@ -572,7 +572,7 @@ private fun CreditsCheck(repository: MediaServer, item: MediaItem) {
         headlineContent = { Text(if (asking) stringResource(R.string.admin_checking) else stringResource(R.string.admin_credits_check)) },
     )
     report?.let { r ->
-        Text(r.summary(), style = MaterialTheme.typography.bodyMedium)
+        Text(r.summary().text(), style = MaterialTheme.typography.bodyMedium)
     }
     error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
 }

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -351,7 +352,7 @@ fun BoxScope.CreditSceneBanner(action: dev.nitrate.core.playback.CreditSkipper.A
                 .padding(start = 18.dp, end = if (button != null) 6.dp else 18.dp, top = 6.dp, bottom = 6.dp).heightIn(min = 40.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(dev.nitrate.core.playback.CreditSkipper.message(a), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+            Text(dev.nitrate.core.playback.CreditSkipper.message(a).text(), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 2)
             if (button != null) {
                 Spacer(Modifier.width(12.dp))
                 Text(

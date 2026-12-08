@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -10,11 +11,11 @@ class BaselineTest {
     private val straightIn = Baseline(hdr = emptySet(), untouched = setOf("ac3", "eac3"), channels = 8)
 
     @Test fun hdrTheScreenDoesntTakeIsKnown() {
-        assertEquals("The screen takes no HDR", throughReceiver.known(clip("Picture", "HDR10")))
-        assertEquals("The screen does not take Dolby Vision", Baseline(setOf("HDR10", "HLG"), null, null).known(clip("Picture", "DOVI")))
-        assertNull(Baseline(setOf("HDR10"), null, null).known(clip("Picture", "HDR10")))
+        assertEquals("The screen takes no HDR", throughReceiver.known(clip("Picture", "HDR10"))?.english())
+        assertEquals("The screen does not take Dolby Vision", Baseline(setOf("HDR10", "HLG"), null, null).known(clip("Picture", "DOVI"))?.english())
+        assertNull(Baseline(setOf("HDR10"), null, null).known(clip("Picture", "HDR10"))?.english())
         // Not known: every picture clip is played.
-        assertNull(Baseline(null, null, null).known(clip("Picture", "HDR10")))
+        assertNull(Baseline(null, null, null).known(clip("Picture", "HDR10"))?.english())
     }
 
     /** A TV that showed HDR though Android listed none (Always HDR): Android's list isn't trusted. */
@@ -24,11 +25,11 @@ class BaselineTest {
     }
 
     @Test fun soundTheOutputDoesntTakeIsKnown() {
-        assertNull(throughReceiver.known(clip("Sound", "truehd")))
-        assertEquals("Not accepted untouched: decoded here", straightIn.known(clip("Sound", "truehd")))
-        assertEquals("Not accepted untouched: decoded here", straightIn.known(clip("Sound", "dts")))
+        assertNull(throughReceiver.known(clip("Sound", "truehd"))?.english())
+        assertEquals("Not accepted untouched: decoded here", straightIn.known(clip("Sound", "truehd"))?.english())
+        assertEquals("Not accepted untouched: decoded here", straightIn.known(clip("Sound", "dts"))?.english())
         assertNull(straightIn.known(clip("Sound", "eac3")))
-        assertEquals("The sound output takes 2 channels", Baseline(null, null, 2).known(clip("Sound", "pcm")))
+        assertEquals("The audio output takes 2 channels", Baseline(null, null, 2).known(clip("Sound", "pcm"))?.english())
         // Decoding and looks are about the box: always played.
         assertNull(throughReceiver.known(clip("Decode", "av1")))
         assertNull(throughReceiver.known(clip("Look", "blacklevel")))

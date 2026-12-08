@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.code
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -301,7 +302,7 @@ fun PhoneCheckScreen(
                                 seen = watch.results.map { it.clip.title to it.seen },
                                 syncLines = sync?.results.orEmpty().map { r ->
                                     "${r.format}" + (r.output?.let { " ($it)" } ?: "") + ": " +
-                                        (r.measure?.let { m -> "audio ${m.soundLateMs} ms late, ${m.pairs} pairs, spread ${m.spreadMs} ms" } ?: r.why ?: "not measured")
+                                        (r.measure?.let { m -> "audio ${m.soundLateMs} ms late, ${m.pairs} pairs, spread ${m.spreadMs} ms" } ?: r.why?.code() ?: "not measured")
                                 },
                             )
                             platformActions.copy(text, "Measurements")

@@ -39,19 +39,19 @@ class FormatGapsTest {
     @Test fun `the centre in the front left is named both ways`() {
         val p = ChannelPlacement.judge(walk(swap = 0 to 2))!!
         assertFalse(p.placed)
-        assertEquals(listOf("Front left from Centre", "Centre from Front left"), p.misplaced)
+        assertEquals(listOf("Front left from Centre", "Centre from Front left"), p.misplaced.map { it.english() })
     }
 
     @Test fun `a speaker heard as loud in another channel isn't placed`() {
         val levels = walk().toMutableList()
         levels[2] = listOf(-3.0, -70.0, 0.0, -70.0, -70.0, -70.0)
-        assertEquals(listOf("Centre: also in Front left"), ChannelPlacement.judge(levels)!!.misplaced)
+        assertEquals(listOf("Centre: also in Front left"), ChannelPlacement.judge(levels)!!.misplaced.map { it.english() })
     }
 
     @Test fun `a silent slot says so, and stereo can't be judged`() {
         val levels = walk().toMutableList()
         levels[3] = List(6) { -90.0 }
-        assertEquals(listOf("Subwoofer: silent"), ChannelPlacement.judge(levels)!!.misplaced)
+        assertEquals(listOf("Subwoofer: silent"), ChannelPlacement.judge(levels)!!.misplaced.map { it.english() })
         assertNull(ChannelPlacement.judge(List(6) { listOf(0.0, 0.0) }))
         assertTrue(ChannelPlacement.words(null, 2).startsWith("Mixed down to 2 channels"))
     }
@@ -117,9 +117,9 @@ class FormatGapsTest {
 
     @Test fun `Opus 5_1 with the centre misplaced offers the server converting Opus`() {
         val r = ClipResult(clip("Opus 5.1"), Outcome.PASSED, "c2.android.opus.decoder", "Played to the end", channels = 6,
-            placement = Placement(false, listOf("Center from Front left")))
+            placement = Placement(false, listOf(dev.nitrate.core.words.words("placement_from", dev.nitrate.core.words.words("speaker_centre"), dev.nitrate.core.words.words("speaker_front_left")))))
         val out = PlaybackTest.suggestions(listOf(pass("Opus stereo"), r), caps(audio = mapOf("opus" to true)), PlaybackSettings())
-        assertEquals(listOf("Have the server convert Opus: in Opus 5.1, center from Front left"), out.map { it.description })
+        assertEquals(listOf("Have the server convert Opus: in Opus 5.1, speakers in the wrong place: Centre from Front left"), out.map { it.description })
         assertEquals(Override.NEVER, out.single().apply(PlaybackSettings()).overrides["opus"])
     }
 
@@ -183,14 +183,14 @@ class FormatGapsTest {
         val check = DeviceCheck(1, "Box", clips = mapOf(
             "opus_stereo.webm" to CheckedClip(Outcome.PASSED, "c2.android.opus.decoder"),
             "opus_51.mka" to CheckedClip(Outcome.PASSED, "ffmpeg6.1-opus", channels = 6, placement = Placement(true)),
-            "aac_51.m4a" to CheckedClip(Outcome.PASSED, "c2.android.aac.decoder", channels = 6, placement = Placement(false, listOf("Center from Front left"))),
+            "aac_51.m4a" to CheckedClip(Outcome.PASSED, "c2.android.aac.decoder", channels = 6, placement = Placement(false, listOf(dev.nitrate.core.words.words("placement_from", dev.nitrate.core.words.words("speaker_centre"), dev.nitrate.core.words.words("speaker_front_left"))))),
         ))
         val rows = DevicePlays.rows(caps(audio = mapOf("aac" to true, "opus" to true)), PlaybackSettings(deviceCheck = check))
         val opus = rows.first { it.id == "opus" }
         assertEquals("Playback test: stereo plays · 5.1 plays (Nitrate's FFmpeg (ffmpeg6.1-opus), 6 channels, every speaker on its own channel)", opus.checks)
         assertNull(opus.disagreement)
         val aac = rows.first { it.id == "aac" }
-        assertEquals("In the playback test, center from Front left", aac.disagreement)
+        assertEquals("In the playback test, speakers in the wrong place: Centre from Front left", aac.disagreement)
         assertEquals(SettingsChange.ConvertHere("aac"), aac.fix)
     }
 

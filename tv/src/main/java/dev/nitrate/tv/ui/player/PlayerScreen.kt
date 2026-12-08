@@ -977,11 +977,12 @@ fun PlayerScreen(
                 is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> stringResource(R.string.player_screen_skip_to_it)
                 else -> null
             }
-            val ask = remember(a) {
+            val creditMessage = dev.nitrate.core.playback.CreditSkipper.message(a).text()
+            val ask = remember(a, creditMessage) {
                 actLabel?.let {
                     dev.nitrate.core.remote.RemotePrompt(
                         "credits-${System.currentTimeMillis()}", dev.nitrate.core.remote.RemotePrompt.Kind.CREDIT_SCENE, repository.deviceId.orEmpty(),
-                        dev.nitrate.core.playback.CreditSkipper.message(a), null, listOf(dev.nitrate.core.remote.RemotePrompt.Choice("act", it)),
+                        creditMessage, null, listOf(dev.nitrate.core.remote.RemotePrompt.Choice("act", it)),
                     )
                 }
             }

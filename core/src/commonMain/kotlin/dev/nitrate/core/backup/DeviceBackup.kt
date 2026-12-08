@@ -165,13 +165,13 @@ object DeviceBackups {
     private fun subtitles(a: SubtitleStyle, n: SubtitleStyle): List<Triple<Words, Words, Words>> = listOf<Triple<Words, Words, Words>>(
         Triple(words("backup_sub_size"), Words.plain("${(a.scale * 100).toInt()}%"), Words.plain("${(n.scale * 100).toInt()}%")),
         Triple(words("backup_sub_colour"), colour(a.textColor), colour(n.textColor)),
-        Triple(words("backup_sub_background"), Words.of(a.background.label), Words.of(n.background.label)),
-        Triple(words("backup_sub_edge"), Words.of(a.edge.label), Words.of(n.edge.label)),
+        Triple(words("backup_sub_background"), a.background.label, n.background.label),
+        Triple(words("backup_sub_edge"), a.edge.label, n.edge.label),
         Triple(words("backup_sub_height"), Words.plain("${(a.bottomMargin * 100).toInt()}%"), Words.plain("${(n.bottomMargin * 100).toInt()}%")),
-        Triple(words("backup_sub_styled"), Words.of(a.styled.label), Words.of(n.styled.label)),
+        Triple(words("backup_sub_styled"), a.styled.label, n.styled.label),
     ).filter { it.second != it.third }
 
-    private fun colour(argb: Long): Words = SubtitleStyle.COLORS.firstOrNull { it.first == argb }?.second?.let { Words.of(it) } ?: Words.plain("#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0').uppercase())
+    private fun colour(argb: Long): Words = SubtitleStyle.COLORS.firstOrNull { it.first == argb }?.second ?: Words.plain("#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0').uppercase())
     private fun onOff(on: Boolean): Words = if (on) words("backup_on") else words("backup_off")
     private fun list(items: Collection<String>): Words = if (items.isEmpty()) words("backup_none") else Words.plain(items.sorted().joinToString(", "))
 

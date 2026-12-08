@@ -311,7 +311,7 @@ object DevicePlays {
             row = when {
                 // A 5.1 walk with speakers in the wrong place: the decoder's doing; the server converting it puts them right.
                 misplaced != null && choice != Override.NEVER -> row.copy(
-                    disagreement = words("devplays_misplaced", misplaced.placement!!.misplaced.joinToString("; ").replaceFirstChar { it.lowercase() }),
+                    disagreement = words("devplays_misplaced", ChannelPlacement.words(misplaced.placement, null, inSentence = true)),
                     fix = SettingsChange.ConvertHere(id), fixLabel = words("devplays_server_converts", capabilityLabel(id)))
                 inReport == true && a?.passthrough != true -> row.copy(
                     disagreement = words("devplays_listed_not_passed"))

@@ -3909,7 +3909,7 @@ class TvScreenshotTest {
             key(dev.nitrate.core.playback.SubtitleKind.VOBSUB) to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.FAILED, detail = "Never drawn"),
             "opus_stereo.webm" to dev.nitrate.core.playback.CheckedClip(O, "c2.android.opus.decoder"),
             "opus_51.mka" to dev.nitrate.core.playback.CheckedClip(O, "ffmpeg6.1-opus", channels = 6, placement = dev.nitrate.core.playback.Placement(true)),
-            "aac_51.m4a" to dev.nitrate.core.playback.CheckedClip(O, "c2.android.aac.decoder", channels = 6, placement = dev.nitrate.core.playback.Placement(false, listOf("Center from Front left"))),
+            "aac_51.m4a" to dev.nitrate.core.playback.CheckedClip(O, "c2.android.aac.decoder", channels = 6, placement = dev.nitrate.core.playback.Placement(false, listOf(dev.nitrate.core.words.words("placement_from", dev.nitrate.core.words.words("speaker_centre"), dev.nitrate.core.words.words("speaker_front_left"))))),
             "hevc_2160p_hdr10.mp4" to dev.nitrate.core.playback.CheckedClip(O, "c2.vendor.hevc.decoder"),
             "av1_2160p_hdr10.mp4" to dev.nitrate.core.playback.CheckedClip(O, "c2.vendor.av1.decoder"),
             "library:hevc:dv7" to dev.nitrate.core.playback.CheckedClip(O, profile7 = dev.nitrate.core.playback.Profile7Playback.AS_PROFILE_8),
@@ -3922,7 +3922,7 @@ class TvScreenshotTest {
         check(shows("OK: Server burns it in")) { "burning it in offered" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Warning: AAC"))
         settle(300)
-        check(shows("In the playback test, center from Front left")) { "AAC 5.1's centre in the front left" }
+        check(shows("In the playback test, speakers in the wrong place: Centre from Front left")) { "AAC 5.1's centre in the front left" }
     }) { c -> dev.nitrate.tv.ui.settings.DevicePlaysScreen(c, onFormats = {}, caps = c.capabilities) }
 
     /** The playback test lists the new kinds: subtitles, and the library's own HE-AAC and profile 7 files (with the Companion). */

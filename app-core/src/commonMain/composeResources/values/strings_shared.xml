@@ -1661,4 +1661,148 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">The darkest step did not show: blacks crushed</item>
         <item quantity="other">The %1$s darkest steps did not show: blacks crushed</item>
     </plurals>
+    <!-- A/V sync: the speaker walk and why a clip has no answer -->
+    <string name="avsync_spk_front_left">Front left</string>
+    <string name="avsync_spk_front_right">Front right</string>
+    <string name="avsync_spk_centre">Centre</string>
+    <string name="avsync_spk_side_left">Side left</string>
+    <string name="avsync_spk_side_right">Side right</string>
+    <string name="avsync_spk_back_left">Back left</string>
+    <string name="avsync_spk_back_right">Back right</string>
+    <string name="avsync_spk_surround_left">Surround left</string>
+    <string name="avsync_spk_surround_right">Surround right</string>
+    <string name="avsync_speaker_not_heard">%1$s: not heard</string>
+    <string name="avsync_speaker_db">%1$s: %2$d dB</string>
+    <string name="avsync_no_flashes">Could not see the flashes: point the camera at the screen</string>
+    <string name="avsync_no_beeps">Could not hear the beeps: turn the volume up</string>
+    <string name="avsync_timings_disagreed">The timings disagreed: hold the phone still and try again</string>
+    <string name="avsync_heard_nothing">Nothing heard</string>
+    <string name="avsync_heard_noise">Heard sound, but not the beeps</string>
+    <string name="avsync_heard_it">Heard</string>
+    <string name="avsync_tv_no_response">The TV did not respond: is Nitrate open on it?</string>
+    <string name="avsync_recorder_failed">The camera or microphone could not be used</string>
+    <string name="avsync_not_every_flash">Could not see every flash: point the camera at the screen</string>
+    <plurals name="avsync_all_speakers_heard">
+        <item quantity="one">All %1$d speakers heard</item>
+        <item quantity="other">All %1$d speakers heard</item>
+    </plurals>
+    <!-- Wiring guide: the steps for each wiring -->
+    <string name="wguide_on_box_input">on the input the box is in</string>
+    <string name="wguide_receiver_hdr">The receiver passes 4K HDR</string>
+    <string name="wguide_receiver_denon">Setup → Video → 4K Signal Format → Enhanced, where available · entry models (AVR-S540BT and similar) have none and pass 4K HDR as it comes</string>
+    <string name="wguide_receiver_yamaha">Setup → HDMI → 4K Mode → Mode 1</string>
+    <string name="wguide_receiver_sony">Settings → HDMI Settings → HDMI Signal Format → Enhanced format</string>
+    <string name="wguide_receiver_other">Its video or HDMI setup: 4K signal format (or 4K mode) → Enhanced, where available · some receivers have none and pass 4K HDR as it comes</string>
+    <string name="wguide_for_receiver_input">for the input the receiver is in</string>
+    <string name="wguide_for_box_input">for the input the box is in</string>
+    <string name="wguide_tv_input">The TV's input takes 4K HDR</string>
+    <string name="wguide_tv_lg">Settings → General → Devices → HDMI Settings → HDMI Deep Colour → 4K</string>
+    <string name="wguide_tv_samsung">Settings → Connection → External Device Manager → Input Signal Plus → on</string>
+    <string name="wguide_tv_sony">Settings → Channels &amp; Inputs → External inputs → HDMI signal format → Enhanced format</string>
+    <string name="wguide_tv_fire">While on that input: Settings → Picture Settings → Advanced Settings → HDMI Input Mode → Mode 2 (2.0), on models that have it · older ones (2018 and before) may take no HDR on any input at all, only in their own apps</string>
+    <string name="wguide_tv_hisense_tcl">Settings → Picture or Inputs → HDMI 2.0 format (or HDMI mode) → Enhanced</string>
+    <string name="wguide_tv_other">Its picture or input settings: enhanced HDMI, HDMI 2.0 format or deep colour → on</string>
+    <string name="wguide_cable">A cable for 4K HDR</string>
+    <string name="wguide_cable_detail">Premium High Speed (18 Gbps) or Ultra High Speed</string>
+    <string name="wguide_restart">The box reads it again</string>
+    <string name="wguide_restart_detail">The line at the top changes within seconds of each change; if it does not, restart the box: some only learn what the screen takes as they start</string>
+    <string name="wguide_cable_box_tv">box to TV</string>
+    <string name="wguide_cable_receiver_tv">receiver to TV</string>
+    <string name="wguide_now_unknown">Right now: this box cannot tell what the TV takes</string>
+    <string name="wguide_now_none">Right now: no HDR reaches the TV · this line changes as you do each step</string>
+    <string name="wguide_now_hdr">Right now: the TV takes %1$s · HDR reaches it</string>
+    <string name="wguide_still_no_hdr">Still no HDR?</string>
+    <string name="wguide_still_no_hdr_detail">What the TV tells the box: Keep this reading, plug the box straight into the TV, and compare. HDR there but not through the receiver means the receiver or its cable stops it. Then Box → TV → receiver keeps HDR, with sound back over ARC or eARC</string>
+    <string name="wguide_arc_port">The receiver on the TV's ARC port</string>
+    <string name="wguide_arc_port_detail">The TV's HDMI marked ARC or eARC, to the receiver's HDMI OUT (ARC) · the box in any other HDMI port</string>
+    <string name="wguide_arc_on">ARC on at both ends</string>
+    <string name="wguide_cec_arc_on">HDMI control (CEC) and ARC on</string>
+    <string name="wguide_cec_denon">receiver: Setup → Video → HDMI Setup → HDMI Control → On, ARC → On</string>
+    <string name="wguide_cec_lg">TV: SIMPLINK (HDMI-CEC) on, Sound Out → HDMI ARC</string>
+    <string name="wguide_cec_samsung">TV: Anynet+ (HDMI-CEC) on, Sound Output → Receiver (HDMI)</string>
+    <string name="wguide_cec_sony">TV: BRAVIA Sync on, Speakers → Audio system</string>
+    <string name="wguide_cec_other">TV: its HDMI-CEC setting on, sound out to the receiver</string>
+    <string name="wguide_tv_untouched">The TV sends sound untouched</string>
+    <string name="wguide_tv_untouched_detail">The TV's digital sound out: Auto, Passthrough or Bitstream, not PCM</string>
+    <string name="wguide_earc">eARC at both ends</string>
+    <string name="wguide_earc_detail">Lossless audio (TrueHD, Atmos in TrueHD, DTS-HD) reaches the receiver</string>
+    <string name="wguide_plain_arc">Plain ARC</string>
+    <string name="wguide_plain_arc_detail">TrueHD, Atmos in TrueHD and DTS-HD reach the receiver as Dolby Digital or DTS: only eARC at both ends carries them</string>
+    <!-- TV check: answers already known from what the device reports -->
+    <string name="baseline_no_hdr">The screen takes no HDR</string>
+    <string name="baseline_not_taken">The screen does not take %1$s</string>
+    <string name="baseline_decoded_here">Not accepted untouched: decoded here</string>
+    <plurals name="baseline_channels">
+        <item quantity="one">The audio output takes %1$d channel</item>
+        <item quantity="other">The audio output takes %1$d channels</item>
+    </plurals>
+    <!-- Scenes during and after the credits -->
+    <string name="cscene_skip_after">Scene after the credits</string>
+    <string name="cscene_skip_during">Scene during the credits</string>
+    <string name="cscene_offer_after">There is a scene after the credits</string>
+    <string name="cscene_offer_during">There is a scene during the credits</string>
+    <string name="cscene_stay_both">Stay for scenes during and after the credits</string>
+    <string name="cscene_stay_during">Stay for a scene during the credits</string>
+    <string name="cscene_stay_after">Stay for a scene after the credits</string>
+    <!-- Credits check (admins): the summary of what the server read -->
+    <string name="creport_reading">Reading the end of the title on the server. This takes a few minutes; this page checks again by itself.</string>
+    <string name="creport_not_read">Not read yet.</string>
+    <string name="creport_none_after">No credits found after %1$s.</string>
+    <string name="creport_start">Credits start at %1$s.</string>
+    <string name="creport_after_spoken">A scene after them at %1$s (someone speaks in it).</string>
+    <string name="creport_after">A scene after them at %1$s.</string>
+    <string name="creport_during_spoken">A scene during them at %1$s (someone speaks in it).</string>
+    <string name="creport_during">A scene during them at %1$s.</string>
+    <string name="creport_final">Final credits from %1$s.</string>
+    <string name="creport_outro_rejected">Viewers marked the final credits as wrong, so they are not used.</string>
+    <string name="creport_vetoed">Not credits: %1$s–%2$s, %3$s.</string>
+    <string name="creport_no_subtitles">No subtitles indexed: the picture alone decided.</string>
+    <string name="creport_no_lines">No subtitle lines in this part.</string>
+    <string name="creport_hardware">hardware (%1$s)</string>
+    <string name="creport_software">software</string>
+    <string name="creport_read_back">Read %1$d min back in %2$d s</string>
+    <string name="creport_read">Read in %1$d s</string>
+    <string name="creport_read_frames">%1$s, %2$s, %3$s.</string>
+    <string name="creport_read_how">%1$s, %2$s.</string>
+    <plurals name="creport_lines_voted">
+        <item quantity="one">%1$d subtitle line voted.</item>
+        <item quantity="other">%1$d subtitle lines voted.</item>
+    </plurals>
+    <plurals name="creport_frames">
+        <item quantity="one">%1$d frame</item>
+        <item quantity="other">%1$d frames</item>
+    </plurals>
+    <!-- Subtitle style: colours, boxes, edges and styled (ASS) subtitles -->
+    <string name="subs_colour_white">White</string>
+    <string name="subs_colour_yellow">Yellow</string>
+    <string name="subs_colour_cyan">Cyan</string>
+    <string name="subs_colour_green">Green</string>
+    <string name="subs_styled_file">As the file styles them</string>
+    <string name="subs_styled_file_detail">Exactly as styled, with the file's fonts, outlines, karaoke and effects, drawn on this device (libass)</string>
+    <string name="subs_styled_simple">Simpler</string>
+    <string name="subs_styled_simple_detail">Colours, sizes and positions only, no file fonts or effects; lighter for slower devices</string>
+    <string name="subs_styled_exact">Drawn into the picture by the server</string>
+    <string name="subs_styled_exact_detail">Exactly as styled, but the server converts the video while they are on</string>
+    <string name="subs_styled_mine">In my subtitle style</string>
+    <string name="subs_styled_mine_detail">Like any other subtitles</string>
+    <string name="subs_bg_none">None</string>
+    <string name="subs_bg_shaded">Shaded box</string>
+    <string name="subs_bg_solid">Black box</string>
+    <string name="subs_edge_none">None</string>
+    <string name="subs_edge_outline">Outline</string>
+    <string name="subs_edge_shadow">Drop shadow</string>
+    <!-- Channel test: speaker positions -->
+    <string name="speaker_front_left">Front left</string>
+    <string name="speaker_front_right">Front right</string>
+    <string name="speaker_centre">Centre</string>
+    <string name="speaker_subwoofer">Subwoofer</string>
+    <string name="speaker_surround_left">Surround left</string>
+    <string name="speaker_surround_right">Surround right</string>
+    <string name="speaker_rear_left">Rear left</string>
+    <string name="speaker_rear_right">Rear right</string>
+    <!-- Channel test: a speaker in the wrong place -->
+    <string name="placement_silent">%1$s: silent</string>
+    <string name="placement_from">%1$s from %2$s</string>
+    <string name="placement_channel">channel %1$d</string>
+    <string name="placement_also_in">%1$s: also in %2$s</string>
 </resources>

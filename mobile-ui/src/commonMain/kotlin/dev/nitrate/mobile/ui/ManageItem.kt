@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -991,7 +992,7 @@ private fun CreditsCheck(actions: AppActions, item: MediaItem) {
         Text(stringResource(Res.string.manage_item_credits_check), style = MaterialTheme.typography.titleSmall)
         PillButton(if (asking) stringResource(Res.string.manage_item_checking) else stringResource(Res.string.manage_item_check_now), null, primary = false, modifier = Modifier.fillMaxWidth(), onClick = { if (!asking) ask() })
         report?.let { r ->
-            Text(r.summary(), style = MaterialTheme.typography.bodyMedium)
+            Text(r.summary().text(), style = MaterialTheme.typography.bodyMedium)
             if (r.rows > 0) PillButton(stringResource(Res.string.manage_item_copy_report), null, primary = false, modifier = Modifier.fillMaxWidth(), onClick = { platform.copy(r.json, "Credits report") })
         }
         error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }

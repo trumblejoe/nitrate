@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.Chapter
 import dev.nitrate.core.model.MediaSegment
 import dev.nitrate.core.model.SegmentKind
@@ -225,15 +226,15 @@ class CreditScenesTest {
         )
         assertEquals(
             "Credits start at 1:50:00. A scene after them at 1:57:00 (someone speaks in it). Not credits: 1:35:00–1:37:00, 15 lines of dialogue over 1:54. 412 subtitle lines voted.",
-            r.summary(),
+            r.summary().english(),
         )
-        assertEquals("No credits found after 1:24:00. No subtitles indexed: the picture alone decided.", r.copy(skips = emptyList(), vetoed = emptyList(), dialogueLines = null).summary())
-        assertTrue(r.copy(reading = true, rows = 0).summary().startsWith("Reading the end of the title"))
-        assertEquals("Too short", r.copy(rows = 0, note = "Too short").summary())
+        assertEquals("No credits found after 1:24:00. No subtitles indexed: the picture alone decided.", r.copy(skips = emptyList(), vetoed = emptyList(), dialogueLines = null).summary().english())
+        assertTrue(r.copy(reading = true, rows = 0).summary().english().startsWith("Reading the end of the title"))
+        assertEquals("Too short", r.copy(rows = 0, note = "Too short").summary().english())
         // How it was read, when the server says.
         val read = r.copy(skips = emptyList(), vetoed = emptyList(), dialogueLines = null, readMs = 9_400, framesDecoded = 312, readFromMs = runtime - 11 * min, hardware = "vaapi")
-        assertEquals("No credits found after 1:24:00. No subtitles indexed: the picture alone decided. Read 11 min back in 9 s, 312 frames, hardware (vaapi).", read.summary())
-        assertEquals("Read 11 min back in 9 s, 312 frames, software.", read.copy(hardware = null).readLine())
+        assertEquals("No credits found after 1:24:00. No subtitles indexed: the picture alone decided. Read 11 min back in 9 s, 312 frames, hardware (vaapi).", read.summary().english())
+        assertEquals("Read 11 min back in 9 s, 312 frames, software.", read.copy(hardware = null).readLine()?.english())
     }
 
     @Test fun skipperSkipsOnceAtTheCredits() {
@@ -255,7 +256,7 @@ class CreditScenesTest {
         val s = CreditSkipper(info, autoSkip = true)
         val a = s.at(110 * min + 1_000)
         assertEquals(CreditSkipper.Action.HeadsUp(true, true), a)
-        assertEquals("Stay for scenes during and after the credits", CreditSkipper.message(a!!))
+        assertEquals("Stay for scenes during and after the credits", CreditSkipper.message(a!!).english())
         assertNull(s.at(110 * min + 2_000))
     }
 

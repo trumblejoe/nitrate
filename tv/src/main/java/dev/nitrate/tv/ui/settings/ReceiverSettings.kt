@@ -289,7 +289,7 @@ internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, 
         // Live: what the screen says it takes, read again as the HDMI chain changes, so each step is seen to work.
         val (reaches, said) = guide.now(rememberDisplayHdr())
         Text(
-            if (reaches == false) stringResource(R.string.receiver_settings_warning, said) else said,
+            if (reaches == false) stringResource(R.string.receiver_settings_warning, said.text()) else said.text(),
             style = MaterialTheme.typography.titleMedium,
             color = when (reaches) { true -> androidx.compose.ui.graphics.Color(0xFF81C784); false -> androidx.compose.ui.graphics.Color(0xFFFFB74D); null -> MaterialTheme.colorScheme.onSurfaceVariant },
         )
@@ -304,8 +304,8 @@ internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, 
                     selected = false,
                     onClick = {},
                     leadingContent = { Text("${n + 1}", style = MaterialTheme.typography.titleMedium) },
-                    headlineContent = { Text(step.title) },
-                    supportingContent = { Text(step.detail) },
+                    headlineContent = { Text(step.title.text()) },
+                    supportingContent = { Text(step.detail.text()) },
                     modifier = if (n == 0) Modifier.focusRequester(first) else Modifier,
                 )
             }

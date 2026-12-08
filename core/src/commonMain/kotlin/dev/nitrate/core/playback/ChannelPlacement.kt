@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
@@ -32,16 +33,16 @@ object ChannelPlacement {
      */
     fun judge(levels: List<List<Double>>): Placement? {
         if (levels.size < ORDER_51.size || levels.any { it.size < ORDER_51.size }) return null
-        val wrong = mutableListOf<String>()
+        val wrong = mutableListOf<Words>()
         for ((slot, speaker) in ORDER_51.withIndex()) {
             val row = levels[slot]
             val loudest = row.indices.maxBy { row[it] }
             val own = row[slot]
             val others = row.filterIndexed { i, _ -> i != slot }.max()
             when {
-                row[loudest] < SILENT_DB -> wrong += "${speaker.label}: silent"
-                loudest != slot -> wrong += "${speaker.label} from ${ORDER_51.getOrNull(loudest)?.label ?: "channel ${loudest + 1}"}"
-                own - others < MARGIN_DB -> wrong += "${speaker.label}: also in ${ORDER_51[row.indices.filter { it != slot }.maxBy { row[it] }].label}"
+                row[loudest] < SILENT_DB -> wrong += words("placement_silent", speaker.label)
+                loudest != slot -> wrong += words("placement_from", speaker.label, ORDER_51.getOrNull(loudest)?.label ?: words("placement_channel", loudest + 1))
+                own - others < MARGIN_DB -> wrong += words("placement_also_in", speaker.label, ORDER_51[row.indices.filter { it != slot }.maxBy { row[it] }].label)
             }
         }
         return Placement(wrong.isEmpty(), wrong)
@@ -52,10 +53,10 @@ object ChannelPlacement {
         p == null && channels != null && channels < 6 -> if (inSentence) words("placement_mixed_down_lower", channels) else words("placement_mixed_down", channels)
         p == null -> if (inSentence) words("placement_not_checked_lower") else words("placement_not_checked")
         p.placed -> if (inSentence) words("placement_placed_lower") else words("placement_placed")
-        else -> p.misplaced.joinToString("; ").let { if (inSentence) words("placement_wrong_lower", it) else words("placement_wrong", it) }
+        else -> p.misplaced.joined(words("words_semicolon")).let { if (inSentence) words("placement_wrong_lower", it) else words("placement_wrong", it) }
     }
 }
 
 /** A 5.1 walk's result: [misplaced] in words ("Center from Front left"). */
 @Serializable
-data class Placement(val placed: Boolean, val misplaced: List<String> = emptyList())
+data class Placement(val placed: Boolean, val misplaced: List<Words> = emptyList())

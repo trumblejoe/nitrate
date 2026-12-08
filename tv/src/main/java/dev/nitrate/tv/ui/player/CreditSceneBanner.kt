@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,7 +48,7 @@ fun CreditSceneBanner(action: CreditSkipper.Action, onAct: (CreditSkipper.Action
         modifier.clip(RoundedCornerShape(20.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 24.dp, end = if (button != null) 10.dp else 24.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(CreditSkipper.message(action), style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text(CreditSkipper.message(action).text(), style = MaterialTheme.typography.titleMedium, color = Color.White)
         if (button != null) {
             Spacer(Modifier.width(18.dp))
             Button(onClick = { onAct(action); onDone() }, modifier = focus.modifier) { Text(button) }

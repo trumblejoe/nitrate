@@ -1,7 +1,11 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.words
+
 /** One step of setting up a wiring: what to make true, and where (the menu path where it's known). */
-data class GuideStep(val title: String, val detail: String)
+data class GuideStep(val title: Words, val detail: Words)
 
 /**
  * How to set up each [Wiring] so 4K HDR reaches the TV and the best sound reaches the receiver:
@@ -42,81 +46,83 @@ object WiringGuide {
 
     /** The receiver passing 4K HDR on to the TV. */
     private fun receiverHdr(r: ReceiverMaker?) = GuideStep(
-        "The receiver passes 4K HDR",
-        when (r) {
+        words("wguide_receiver_hdr"),
+        listOf(when (r) {
             // Denon's AVR-X models have the setting; entry models (the AVR-S540BT's menus have no such item) pass HDR as it comes.
-            ReceiverMaker.DENON -> "Setup → Video → 4K Signal Format → Enhanced, where available · entry models (AVR-S540BT and similar) have none and pass 4K HDR as it comes"
-            ReceiverMaker.YAMAHA -> "Setup → HDMI → 4K Mode → Mode 1"
-            ReceiverMaker.SONY -> "Settings → HDMI Settings → HDMI Signal Format → Enhanced format"
-            else -> "Its video or HDMI setup: 4K signal format (or 4K mode) → Enhanced, where available · some receivers have none and pass 4K HDR as it comes"
-        } + " · on the input the box is in",
+            ReceiverMaker.DENON -> words("wguide_receiver_denon")
+            ReceiverMaker.YAMAHA -> words("wguide_receiver_yamaha")
+            ReceiverMaker.SONY -> words("wguide_receiver_sony")
+            else -> words("wguide_receiver_other")
+        }, words("wguide_on_box_input")).joined(),
     )
 
     /** The TV's HDMI input taking 4K HDR. */
-    private fun tvInput(t: TvMaker?, from: String) = GuideStep(
-        "The TV's input takes 4K HDR",
-        when (t) {
-            TvMaker.LG -> "Settings → General → Devices → HDMI Settings → HDMI Deep Colour → 4K"
-            TvMaker.SAMSUNG -> "Settings → Connection → External Device Manager → Input Signal Plus → on"
-            TvMaker.SONY -> "Settings → Channels & Inputs → External inputs → HDMI signal format → Enhanced format"
+    private fun tvInput(t: TvMaker?, fromReceiver: Boolean) = GuideStep(
+        words("wguide_tv_input"),
+        listOf(when (t) {
+            TvMaker.LG -> words("wguide_tv_lg")
+            TvMaker.SAMSUNG -> words("wguide_tv_samsung")
+            TvMaker.SONY -> words("wguide_tv_sony")
             // Toshiba/Insignia Fire TV sets: Mode 1 (1.4) offers no 4K HDR at all, so the box sends none.
-            TvMaker.FIRE_TV_EDITION -> "While on that input: Settings → Picture Settings → Advanced Settings → HDMI Input Mode → Mode 2 (2.0), on models that have it · older ones (2018 and before) may take no HDR on any input at all, only in their own apps"
-            TvMaker.HISENSE, TvMaker.TCL -> "Settings → Picture or Inputs → HDMI 2.0 format (or HDMI mode) → Enhanced"
-            null -> "Its picture or input settings: enhanced HDMI, HDMI 2.0 format or deep colour → on"
-        } + " · for the input the $from is in",
+            TvMaker.FIRE_TV_EDITION -> words("wguide_tv_fire")
+            TvMaker.HISENSE, TvMaker.TCL -> words("wguide_tv_hisense_tcl")
+            null -> words("wguide_tv_other")
+        }, if (fromReceiver) words("wguide_for_receiver_input") else words("wguide_for_box_input")).joined(),
     )
 
-    private val CABLE = GuideStep("A cable for 4K HDR", "Premium High Speed (18 Gbps) or Ultra High Speed")
-    private val RESTART = GuideStep("The box reads it again", "The line at the top changes within seconds of each change; if it does not, restart the box: some only learn what the screen takes as they start")
+    private val CABLE = GuideStep(words("wguide_cable"), words("wguide_cable_detail"))
+    private val RESTART = GuideStep(words("wguide_restart"), words("wguide_restart_detail"))
 
     /**
      * What reaches the TV right now, from what the screen tells the box it takes ([hdr], read again
      * as things change): true with HDR, false without, null when the box can't tell. The guide shows
      * it live, so each change is seen to work or not.
      */
-    fun now(hdr: Set<String>?): Pair<Boolean?, String> = when {
-        hdr == null -> null to "Right now: this box cannot tell what the TV takes"
-        hdr.isEmpty() -> false to "Right now: no HDR reaches the TV · this line changes as you do each step"
-        else -> true to "Right now: the TV takes ${hdr.sorted().joinToString(", ")} · HDR reaches it"
+    fun now(hdr: Set<String>?): Pair<Boolean?, Words> = when {
+        hdr == null -> null to words("wguide_now_unknown")
+        hdr.isEmpty() -> false to words("wguide_now_none")
+        else -> true to words("wguide_now_hdr", hdr.sorted().joinToString(", "))
     }
 
     /** The steps for [wiring]. [earc]: whether sound back over the TV is eARC (null: not known). */
     fun steps(wiring: Wiring, receiver: ReceiverMaker? = null, tv: TvMaker? = null, earc: Boolean? = null): List<GuideStep> = when (wiring) {
         Wiring.TV -> listOf(
-            tvInput(tv, "box"),
-            CABLE.copy(detail = CABLE.detail + " · box to TV"),
+            tvInput(tv, false),
+            CABLE.copy(detail = listOf(CABLE.detail, words("wguide_cable_box_tv")).joined()),
             RESTART,
         )
         Wiring.RECEIVER_THEN_TV -> listOf(
             receiverHdr(receiver),
-            tvInput(tv, "receiver"),
-            CABLE.copy(detail = CABLE.detail + " · receiver to TV"),
+            tvInput(tv, true),
+            CABLE.copy(detail = listOf(CABLE.detail, words("wguide_cable_receiver_tv")).joined()),
             RESTART,
             GuideStep(
-                "Still no HDR?",
-                "What the TV tells the box: Keep this reading, plug the box straight into the TV, and compare. HDR there but not through the receiver means the receiver or its cable stops it. Then Box → TV → receiver keeps HDR, with sound back over ARC or eARC",
+                words("wguide_still_no_hdr"),
+                words("wguide_still_no_hdr_detail"),
             ),
         )
         Wiring.TV_THEN_RECEIVER -> listOf(
-            GuideStep("The receiver on the TV's ARC port", "The TV's HDMI marked ARC or eARC, to the receiver's HDMI OUT (ARC) · the box in any other HDMI port"),
+            GuideStep(words("wguide_arc_port"), words("wguide_arc_port_detail")),
             GuideStep(
-                "ARC on at both ends",
-                "HDMI control (CEC) and ARC on" +
+                words("wguide_arc_on"),
+                listOfNotNull(
+                    words("wguide_cec_arc_on"),
                     when (receiver) {
-                        ReceiverMaker.DENON -> " · receiver: Setup → Video → HDMI Setup → HDMI Control → On, ARC → On"
-                        else -> ""
-                    } +
-                    when (tv) {
-                        TvMaker.LG -> " · TV: SIMPLINK (HDMI-CEC) on, Sound Out → HDMI ARC"
-                        TvMaker.SAMSUNG -> " · TV: Anynet+ (HDMI-CEC) on, Sound Output → Receiver (HDMI)"
-                        TvMaker.SONY -> " · TV: BRAVIA Sync on, Speakers → Audio system"
-                        else -> " · TV: its HDMI-CEC setting on, sound out to the receiver"
+                        ReceiverMaker.DENON -> words("wguide_cec_denon")
+                        else -> null
                     },
+                    when (tv) {
+                        TvMaker.LG -> words("wguide_cec_lg")
+                        TvMaker.SAMSUNG -> words("wguide_cec_samsung")
+                        TvMaker.SONY -> words("wguide_cec_sony")
+                        else -> words("wguide_cec_other")
+                    },
+                ).joined(),
             ),
-            GuideStep("The TV sends sound untouched", "The TV's digital sound out: Auto, Passthrough or Bitstream, not PCM"),
-            if (earc == true) GuideStep("eARC at both ends", "Lossless audio (TrueHD, Atmos in TrueHD, DTS-HD) reaches the receiver")
-            else GuideStep("Plain ARC", "TrueHD, Atmos in TrueHD and DTS-HD reach the receiver as Dolby Digital or DTS: only eARC at both ends carries them"),
-            tvInput(tv, "box"),
+            GuideStep(words("wguide_tv_untouched"), words("wguide_tv_untouched_detail")),
+            if (earc == true) GuideStep(words("wguide_earc"), words("wguide_earc_detail"))
+            else GuideStep(words("wguide_plain_arc"), words("wguide_plain_arc_detail")),
+            tvInput(tv, false),
             RESTART,
         )
     }
