@@ -1,5 +1,9 @@
 package dev.nitrate.core.family
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.Clock
 import kotlinx.serialization.Serializable
 
 /**
@@ -117,28 +121,23 @@ object ScreenTime {
     }
 
     /** Home's corner on a child's profile: "35 min left today · Bedtime 7:30 PM" (either alone), or null when there's nothing to say. */
-    fun homeLabel(limits: ChildLimits, status: TimeStatus): String? {
+    fun homeLabel(limits: ChildLimits, status: TimeStatus): Words? {
         if (status.stopped) return null
         return listOfNotNull(
-            status.minutesLeft?.let { minutesLabel(it) + " left today" },
-            limits.bedtime?.takeIf { status.untilBedtime != null }?.let { "Bedtime " + clockLabel(it) },
-        ).joinToString(" · ").ifEmpty { null }
+            status.minutesLeft?.let { words("st_left_today", minutesLabel(it)) },
+            limits.bedtime?.takeIf { status.untilBedtime != null }?.let { words("st_bedtime", clockLabel(it)) },
+        ).takeIf { it.isNotEmpty() }?.joined()
     }
 
     /** "1 h 30", "35 min". */
-    fun minutesLabel(minutes: Int): String = when {
-        minutes >= 60 && minutes % 60 == 0 -> "${minutes / 60} h"
-        minutes >= 60 -> "${minutes / 60} h ${minutes % 60}"
-        else -> "$minutes min"
+    fun minutesLabel(minutes: Int): Words = when {
+        minutes >= 60 && minutes % 60 == 0 -> words("st_hours", minutes / 60)
+        minutes >= 60 -> words("st_hours_minutes", minutes / 60, minutes % 60)
+        else -> words("st_minutes", minutes)
     }
 
     /** "7:30 PM" from minutes after midnight. */
-    fun clockLabel(minuteOfDay: Int): String {
-        val h = minuteOfDay / 60 % 24
-        val m = minuteOfDay % 60
-        val h12 = if (h % 12 == 0) 12 else h % 12
-        return "$h12:${m.toString().padStart(2, '0')} ${if (h < 12) "AM" else "PM"}"
-    }
+    fun clockLabel(minuteOfDay: Int): Words = Words.of(Clock(minuteOfDay / 60 % 24, minuteOfDay % 60))
 }
 
 /**
@@ -196,15 +195,15 @@ object ChildChoices {
     /** The choice after [current] (round to the start); one not on the list goes to the first. */
     fun <T> next(choices: List<T>, current: T): T = choices[(choices.indexOf(current) + 1) % choices.size]
 
-    fun allowanceLabel(minutes: Int?) = minutes?.let { ScreenTime.minutesLabel(it) } ?: "No limit"
-    fun bedtimeLabel(minute: Int?) = minute?.let { ScreenTime.clockLabel(it) } ?: "No bedtime"
-    fun oneMoreLabel(minutes: Int?) = minutes?.let { "Up to $it min" } ?: "Never"
+    fun allowanceLabel(minutes: Int?): Words = minutes?.let { ScreenTime.minutesLabel(it) } ?: words("st_no_limit")
+    fun bedtimeLabel(minute: Int?): Words = minute?.let { ScreenTime.clockLabel(it) } ?: words("st_no_bedtime")
+    fun oneMoreLabel(minutes: Int?): Words = minutes?.let { words("st_up_to", it) } ?: words("st_never")
 
     /** "1 h 30 · bedtime 7:30 PM", for a child's line in the list. */
-    fun summary(limits: ChildLimits): String = listOfNotNull(
-        limits.schoolDayMinutes?.let { ScreenTime.minutesLabel(it) + " school days" },
-        limits.bedtime?.let { "bedtime " + ScreenTime.clockLabel(it) },
-    ).joinToString(" · ").ifEmpty { "No limits" }
+    fun summary(limits: ChildLimits): Words = listOfNotNull(
+        limits.schoolDayMinutes?.let { words("st_school_days", ScreenTime.minutesLabel(it)) },
+        limits.bedtime?.let { words("st_bedtime_lower", ScreenTime.clockLabel(it)) },
+    ).takeIf { it.isNotEmpty() }?.joined() ?: words("st_no_limits")
 }
 
 /** A child's profile kept on the Companion: whose account, which display profile, its name and limits. */

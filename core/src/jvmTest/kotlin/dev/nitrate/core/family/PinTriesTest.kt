@@ -1,5 +1,6 @@
 package dev.nitrate.core.family
 
+import dev.nitrate.core.words.english
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -13,7 +14,7 @@ class PinTriesTest {
     }
 
     @Test fun saysHowLongToWait() {
-        assertEquals("Too many tries. Try again in 30 seconds.", PinTries.message(29_500))
-        assertEquals("Too many tries. Try again in 4 minutes.", PinTries.message(4 * 60_000L))
+        assertEquals("Too many tries. Try again in 30 seconds.", PinTries.message(29_500).english())
+        assertEquals("Too many tries. Try again in 4 minutes.", PinTries.message(4 * 60_000L).english())
     }
 }

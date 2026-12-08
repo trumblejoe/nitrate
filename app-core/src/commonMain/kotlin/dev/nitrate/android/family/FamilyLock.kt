@@ -1,5 +1,6 @@
 package dev.nitrate.android.family
 
+import dev.nitrate.android.words.string
 import dev.nitrate.android.nowMs
 import dev.nitrate.android.storage.ProfileStore
 import dev.nitrate.core.MediaServer
@@ -93,7 +94,7 @@ class FamilyLock(private val profiles: ProfileStore, private val server: () -> M
     }
 
     /** "Rated 15" or "Not rated", for the PIN pad's heading. */
-    suspend fun ratedLabel(item: MediaItem): String = TitleLock.ratedLabel(item, seriesRating(item))
+    suspend fun ratedLabel(item: MediaItem): String = TitleLock.ratedLabel(item, seriesRating(item)).string()
 
     suspend fun checkParent(pin: String): Boolean = profiles.checkParent(pin)
 

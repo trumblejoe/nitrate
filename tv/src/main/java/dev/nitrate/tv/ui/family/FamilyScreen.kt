@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.family
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,7 +36,7 @@ import dev.nitrate.tv.R
 
 /** How a lock's age reads: "12", "13 (PG-13)", or "Off". */
 @Composable
-fun lockAgeLabel(age: Int?): String = age?.let { a -> TitleLock.AGES.firstOrNull { it.first == a }?.second ?: "$a" } ?: stringResource(R.string.family_lock_off)
+fun lockAgeLabel(age: Int?): String = age?.let { a -> TitleLock.AGES.firstOrNull { it.first == a }?.second?.text() ?: "$a" } ?: stringResource(R.string.family_lock_off)
 
 /**
  * Settings → Family: the parent PIN and the lock on grown-up titles on this TV (kept here only, never
@@ -114,7 +115,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
                     val limits = userId?.let { children[container.childKey(it, p.id)] }
                     ListItem(selected = false, onClick = { editing = p },
                         headlineContent = { Text(p.name) },
-                        supportingContent = { Text(limits?.let { stringResource(R.string.family_child_summary, dev.nitrate.core.family.ChildChoices.summary(it)) } ?: stringResource(R.string.family_grown_up)) })
+                        supportingContent = { Text(limits?.let { stringResource(R.string.family_child_summary, dev.nitrate.core.family.ChildChoices.summary(it).text()) } ?: stringResource(R.string.family_grown_up)) })
                 }
             }
             item { Text(stringResource(R.string.family_parent_pin), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) }
@@ -199,11 +200,11 @@ fun ChildLimitsDialog(name: String, limits: dev.nitrate.core.family.ChildLimits?
         if (limits != null) {
             @Composable fun Choice(label: String, value: String, next: () -> dev.nitrate.core.family.ChildLimits) =
                 ListItem(selected = false, onClick = { onChange(next()) }, headlineContent = { Text(label) }, trailingContent = { Text(value) })
-            Choice(stringResource(R.string.family_school_days), c.allowanceLabel(limits.schoolDayMinutes)) { limits.copy(schoolDayMinutes = c.next(c.allowance, limits.schoolDayMinutes)) }
-            Choice(stringResource(R.string.family_weekends), c.allowanceLabel(limits.weekendMinutes)) { limits.copy(weekendMinutes = c.next(c.allowance, limits.weekendMinutes)) }
-            Choice(stringResource(R.string.family_bedtime), c.bedtimeLabel(limits.bedtime)) { limits.copy(bedtime = c.next(c.bedtime, limits.bedtime)) }
-            Choice(stringResource(R.string.family_wake_up), dev.nitrate.core.family.ScreenTime.clockLabel(limits.wakeUp)) { limits.copy(wakeUp = c.next(c.wakeUp, limits.wakeUp)) }
-            Choice(stringResource(R.string.family_one_more), c.oneMoreLabel(limits.oneMoreMinutes)) { limits.copy(oneMoreMinutes = c.next(c.oneMore, limits.oneMoreMinutes)) }
+            Choice(stringResource(R.string.family_school_days), c.allowanceLabel(limits.schoolDayMinutes).text()) { limits.copy(schoolDayMinutes = c.next(c.allowance, limits.schoolDayMinutes)) }
+            Choice(stringResource(R.string.family_weekends), c.allowanceLabel(limits.weekendMinutes).text()) { limits.copy(weekendMinutes = c.next(c.allowance, limits.weekendMinutes)) }
+            Choice(stringResource(R.string.family_bedtime), c.bedtimeLabel(limits.bedtime).text()) { limits.copy(bedtime = c.next(c.bedtime, limits.bedtime)) }
+            Choice(stringResource(R.string.family_wake_up), dev.nitrate.core.family.ScreenTime.clockLabel(limits.wakeUp).text()) { limits.copy(wakeUp = c.next(c.wakeUp, limits.wakeUp)) }
+            Choice(stringResource(R.string.family_one_more), c.oneMoreLabel(limits.oneMoreMinutes).text()) { limits.copy(oneMoreMinutes = c.next(c.oneMore, limits.oneMoreMinutes)) }
             ListItem(selected = false, onClick = { onChange(limits.copy(windDown = !limits.windDown)) },
                 headlineContent = { Text(stringResource(R.string.family_wind_down)) }, supportingContent = { Text(stringResource(R.string.family_wind_down_detail)) },
                 trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = limits.windDown, onCheckedChange = null) })

@@ -1,5 +1,6 @@
 package dev.nitrate.core.family
 
+import dev.nitrate.core.words.english
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -83,11 +84,11 @@ class ScreenTimeTest {
     }
 
     @Test fun saysTimesPlainly() {
-        assertEquals("1 h 30", ScreenTime.minutesLabel(90))
-        assertEquals("3 h", ScreenTime.minutesLabel(180))
-        assertEquals("35 min", ScreenTime.minutesLabel(35))
-        assertEquals("7:30 PM", ScreenTime.clockLabel(at(19, 30)))
-        assertEquals("12:05 AM", ScreenTime.clockLabel(5))
+        assertEquals("1 h 30", ScreenTime.minutesLabel(90).english())
+        assertEquals("3 h", ScreenTime.minutesLabel(180).english())
+        assertEquals("35 min", ScreenTime.minutesLabel(35).english())
+        assertEquals("7:30 PM", ScreenTime.clockLabel(at(19, 30)).english())
+        assertEquals("12:05 AM", ScreenTime.clockLabel(5).english())
     }
 
     @Test fun aChildsDayRunsFromWakeUpToWakeUp() {
@@ -107,15 +108,15 @@ class ScreenTimeTest {
         assertEquals(null, ChildChoices.next(ChildChoices.allowance, 240))
         assertEquals(30, ChildChoices.next(ChildChoices.allowance, null))
         assertEquals(30, ChildChoices.next(ChildChoices.allowance, 77))
-        assertEquals("1 h 30 school days · bedtime 7:30 PM", ChildChoices.summary(limits))
-        assertEquals("No limits", ChildChoices.summary(ChildLimits(schoolDayMinutes = null, bedtime = null)))
+        assertEquals("1 h 30 school days · bedtime 7:30 PM", ChildChoices.summary(limits).english())
+        assertEquals("No limits", ChildChoices.summary(ChildLimits(schoolDayMinutes = null, bedtime = null)).english())
     }
 
     @Test fun homesCornerSaysTimeLeftAndBedtime() {
         val s = ScreenTime.status(limits, at(16), weekend = false, watchedMs = 55 * min, extraMs = 0)
-        assertEquals("35 min left today · Bedtime 7:30 PM", ScreenTime.homeLabel(limits, s))
+        assertEquals("35 min left today · Bedtime 7:30 PM", ScreenTime.homeLabel(limits, s)?.english())
         val noAllowance = limits.copy(schoolDayMinutes = null)
-        assertEquals("Bedtime 7:30 PM", ScreenTime.homeLabel(noAllowance, ScreenTime.status(noAllowance, at(16), false, 0, 0)))
+        assertEquals("Bedtime 7:30 PM", ScreenTime.homeLabel(noAllowance, ScreenTime.status(noAllowance, at(16), false, 0, 0))?.english())
         val free = ChildLimits(schoolDayMinutes = null, weekendMinutes = null, bedtime = null)
         assertNull(ScreenTime.homeLabel(free, ScreenTime.status(free, at(16), false, 0, 0)))
         // Given no limits until morning: nothing to count down.

@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.profiles
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -241,7 +243,7 @@ fun PinPad(
         }
         scope.launch { if (check(pin)) onDone(pin) else {
                 val wait = (tryAgainAt?.first() ?: 0L) - dev.nitrate.android.nowMs()
-                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else context.getString(R.string.profiles_pin_wrong)
+                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait).string() else context.getString(R.string.profiles_pin_wrong)
                 pin = ""
             } }
     }

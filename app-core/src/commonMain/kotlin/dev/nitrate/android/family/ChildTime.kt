@@ -1,5 +1,8 @@
 package dev.nitrate.android.family
 
+import dev.nitrate.android.words.string
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.android.nowMs
 import dev.nitrate.android.remote.RemoteControlHub
 import dev.nitrate.android.storage.ProfileStore
@@ -65,8 +68,9 @@ class ChildTime(
     /** A grown-up asked for: more time (after the PIN), or tonight's "One more" (no PIN). */
     class Ask(val state: State, val oneMore: MediaItem?, internal val answer: CompletableDeferred<Boolean> = CompletableDeferred())
 
-    enum class More(val minutes: Int?, val label: String) {
-        QUARTER(15, "15 minutes"), HALF(30, "30 minutes"), HOUR(60, "1 hour"), UNTIL_MORNING(null, "No limits until morning"),
+    enum class More(val minutes: Int?, val label: Words) {
+        QUARTER(15, words("child_more_quarter")), HALF(30, words("child_more_half")), HOUR(60, words("child_more_hour")),
+        UNTIL_MORNING(null, words("child_more_until_morning")),
     }
 
     private val askingState = MutableStateFlow<Ask?>(null)
@@ -189,7 +193,7 @@ class ChildTime(
         } else {
             pauseStarted = null
         }
-        val name = activeName.first() ?: "your child"
+        val name = activeName.first() ?: words("child_your_child").string()
         stateFlow.value = State(key, name, limits, day, status, goodnight = status.stopped && (playing == null || !playing.playing), brightness = brightness)
     }
 
@@ -211,7 +215,7 @@ class ChildTime(
         val status = statusOf(limits, day, clock())
         if (!status.stopped) return true
         val oneMore = item.takeIf { ScreenTime.offersOneMore(limits, status.reason, it.runtimeMs, day.usedOneMore) }
-        val ask = Ask(State(key, activeName.first() ?: "your child", limits, day, status, goodnight = true, brightness = 1f), oneMore, CompletableDeferred())
+        val ask = Ask(State(key, activeName.first() ?: words("child_your_child").string(), limits, day, status, goodnight = true, brightness = 1f), oneMore, CompletableDeferred())
         askingState.value?.answer?.complete(false)
         askingState.value = ask
         return try { ask.answer.await() } finally { askingState.compareAndSet(ask, null) }

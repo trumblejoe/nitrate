@@ -1,5 +1,7 @@
 package dev.nitrate.core.family
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.plural
 /**
  * How long a PIN pad waits after wrong tries, so a PIN can't be guessed by trying them all: the
  * first [FREE] tries are free, then 30 seconds, doubling with each wrong try to at most 15 minutes.
@@ -18,9 +20,9 @@ object PinTries {
     }
 
     /** "Try again in 30 seconds", "Try again in 4 minutes". */
-    fun message(waitMs: Long): String {
-        val seconds = ((waitMs + 999) / 1000).coerceAtLeast(1)
-        return if (seconds < 90) "Too many tries. Try again in $seconds seconds."
-        else "Too many tries. Try again in ${(seconds + 59) / 60} minutes."
+    fun message(waitMs: Long): Words {
+        val seconds = ((waitMs + 999) / 1000).coerceAtLeast(1).toInt()
+        return if (seconds < 90) plural("pin_wait_seconds", seconds, seconds)
+        else ((seconds + 59) / 60).let { plural("pin_wait_minutes", it, it) }
     }
 }

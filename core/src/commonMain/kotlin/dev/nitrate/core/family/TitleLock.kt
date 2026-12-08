@@ -1,5 +1,7 @@
 package dev.nitrate.core.family
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import kotlinx.serialization.Serializable
@@ -85,11 +87,12 @@ object TitleLock {
     }
 
     /** The words for a locked title's rating: "Rated 15", or "Not rated". */
-    fun ratedLabel(item: MediaItem, seriesRating: String? = null): String =
-        ratingOf(item, seriesRating)?.let { "Rated $it" } ?: "Not rated"
+    fun ratedLabel(item: MediaItem, seriesRating: String? = null): Words =
+        ratingOf(item, seriesRating)?.let { words("lock_rated", it) } ?: words("lock_not_rated")
 
     /** The choices of age the setting offers, with how each reads. */
-    val AGES: List<Pair<Int, String>> = listOf(
-        0 to "Everyone", 7 to "7", 10 to "10 (PG)", 12 to "12", 13 to "13 (PG-13)", 14 to "14 (TV-14)", 15 to "15", 16 to "16",
+    val AGES: List<Pair<Int, Words>> = listOf(
+        0 to words("lock_age_everyone"), 7 to Words.plain("7"), 10 to Words.plain("10 (PG)"), 12 to Words.plain("12"),
+        13 to Words.plain("13 (PG-13)"), 14 to Words.plain("14 (TV-14)"), 15 to Words.plain("15"), 16 to Words.plain("16"),
     )
 }

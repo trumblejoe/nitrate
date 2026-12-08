@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui.family
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -89,7 +90,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** How a lock's age reads: "12", "13 (PG-13)", or "Off". */
 @Composable
-fun lockAgeLabel(age: Int?): String = age?.let { a -> TitleLock.AGES.firstOrNull { it.first == a }?.second ?: "$a" } ?: stringResource(Res.string.family_section_lock_off)
+fun lockAgeLabel(age: Int?): String = age?.let { a -> TitleLock.AGES.firstOrNull { it.first == a }?.second?.text() ?: "$a" } ?: stringResource(Res.string.family_section_lock_off)
 
 /**
  * Settings → Family: the parent PIN and the lock on grown-up titles on this device (kept here only,
@@ -142,7 +143,7 @@ fun FamilySection(container: dev.nitrate.android.AppContainer, onLeave: () -> Un
             if (displayProfiles.isEmpty()) ListItem(headlineContent = { Text(stringResource(Res.string.family_section_no_profiles)) }, supportingContent = { Text(stringResource(Res.string.family_section_no_profiles_where)) })
             displayProfiles.forEach { p ->
                 val limits = userId?.let { children[container.childKey(it, p.id)] }
-                Line(p.name, limits?.let { stringResource(Res.string.family_section_child_summary, dev.nitrate.core.family.ChildChoices.summary(it)) } ?: stringResource(Res.string.family_section_grown_up)) { editing = p }
+                Line(p.name, limits?.let { stringResource(Res.string.family_section_child_summary, dev.nitrate.core.family.ChildChoices.summary(it).text()) } ?: stringResource(Res.string.family_section_grown_up)) { editing = p }
             }
             if (container.account.collectAsState().value?.isAdmin == true && onServer) OtherChildren(container)
             Heading(stringResource(Res.string.family_section_pin_heading))
@@ -236,11 +237,11 @@ fun ChildLimitsDialog(name: String, limits: dev.nitrate.core.family.ChildLimits?
                         headlineContent = { Text(label) },
                         trailingContent = { Text(value, color = MaterialTheme.colorScheme.primary) },
                     )
-                    Choice(stringResource(Res.string.family_section_school_days), c.allowanceLabel(limits.schoolDayMinutes)) { limits.copy(schoolDayMinutes = c.next(c.allowance, limits.schoolDayMinutes)) }
-                    Choice(stringResource(Res.string.family_section_weekends), c.allowanceLabel(limits.weekendMinutes)) { limits.copy(weekendMinutes = c.next(c.allowance, limits.weekendMinutes)) }
-                    Choice(stringResource(Res.string.family_section_bedtime), c.bedtimeLabel(limits.bedtime)) { limits.copy(bedtime = c.next(c.bedtime, limits.bedtime)) }
-                    Choice(stringResource(Res.string.family_section_wake_up), dev.nitrate.core.family.ScreenTime.clockLabel(limits.wakeUp)) { limits.copy(wakeUp = c.next(c.wakeUp, limits.wakeUp)) }
-                    Choice(stringResource(Res.string.family_section_one_more), c.oneMoreLabel(limits.oneMoreMinutes)) { limits.copy(oneMoreMinutes = c.next(c.oneMore, limits.oneMoreMinutes)) }
+                    Choice(stringResource(Res.string.family_section_school_days), c.allowanceLabel(limits.schoolDayMinutes).text()) { limits.copy(schoolDayMinutes = c.next(c.allowance, limits.schoolDayMinutes)) }
+                    Choice(stringResource(Res.string.family_section_weekends), c.allowanceLabel(limits.weekendMinutes).text()) { limits.copy(weekendMinutes = c.next(c.allowance, limits.weekendMinutes)) }
+                    Choice(stringResource(Res.string.family_section_bedtime), c.bedtimeLabel(limits.bedtime).text()) { limits.copy(bedtime = c.next(c.bedtime, limits.bedtime)) }
+                    Choice(stringResource(Res.string.family_section_wake_up), dev.nitrate.core.family.ScreenTime.clockLabel(limits.wakeUp).text()) { limits.copy(wakeUp = c.next(c.wakeUp, limits.wakeUp)) }
+                    Choice(stringResource(Res.string.family_section_one_more), c.oneMoreLabel(limits.oneMoreMinutes).text()) { limits.copy(oneMoreMinutes = c.next(c.oneMore, limits.oneMoreMinutes)) }
                     ListItem(
                         modifier = Modifier.toggleable(limits.windDown, role = androidx.compose.ui.semantics.Role.Switch) { onChange(limits.copy(windDown = it)) },
                         headlineContent = { Text(stringResource(Res.string.family_section_wind_down)) },
@@ -281,8 +282,8 @@ private fun OtherChildren(container: dev.nitrate.android.AppContainer) {
     Heading(stringResource(Res.string.family_section_other_accounts))
     children.forEach { c ->
         val day = days[c.userId + c.profileId]
-        val watched = day?.let { " · " + stringResource(Res.string.family_section_watched_today, dev.nitrate.core.family.ScreenTime.minutesLabel((it.watchedMs / 60_000).toInt())) }.orEmpty()
-        Line("${c.name} (${c.userName})", dev.nitrate.core.family.ChildChoices.summary(c.limits) + watched) { open = c }
+        val watched = day?.let { " · " + stringResource(Res.string.family_section_watched_today, dev.nitrate.core.family.ScreenTime.minutesLabel((it.watchedMs / 60_000).toInt()).text()) }.orEmpty()
+        Line("${c.name} (${c.userName})", dev.nitrate.core.family.ChildChoices.summary(c.limits).text() + watched) { open = c }
     }
     Line(stringResource(Res.string.family_section_add_child), stringResource(Res.string.family_section_add_child_detail)) { adding = true }
     open?.let { c ->

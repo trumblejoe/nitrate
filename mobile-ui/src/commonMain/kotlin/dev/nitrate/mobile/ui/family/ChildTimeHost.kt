@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui.family
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +78,7 @@ fun ChildTimeHost(child: ChildTime, family: FamilyLock, onHome: Boolean = false)
 /** On Home: the time left today and tonight's bedtime, at the top (nothing to tap). */
 @Composable
 fun HomeCorner(s: ChildTime.State) {
-    val label = ScreenTime.homeLabel(s.limits, s.status) ?: return
+    val label = ScreenTime.homeLabel(s.limits, s.status)?.text() ?: return
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.TopEnd) {
         Text(
             label, style = MaterialTheme.typography.labelLarge, color = Color(0xFFF5B942),
@@ -112,7 +113,7 @@ fun Goodnight(s: ChildTime.State, onAsk: () -> Unit) {
             }
             val bedtime = s.status.reason == StopReason.BEDTIME
             Text(if (bedtime) stringResource(Res.string.child_time_host_goodnight_name, s.name) else stringResource(Res.string.child_time_host_all_today_name, s.name), style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
-            Text(if (bedtime) stringResource(Res.string.child_time_host_see_you_morning, ScreenTime.clockLabel(s.limits.wakeUp)) else stringResource(Res.string.child_time_host_see_you_tomorrow),
+            Text(if (bedtime) stringResource(Res.string.child_time_host_see_you_morning, ScreenTime.clockLabel(s.limits.wakeUp).text()) else stringResource(Res.string.child_time_host_see_you_tomorrow),
                 style = MaterialTheme.typography.bodyLarge, color = Color(0xFFB9C0D6), textAlign = TextAlign.Center)
             Button(onClick = onAsk, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(Res.string.child_time_host_ask_grown_up)) }
         }
@@ -131,7 +132,7 @@ fun AskGrownUp(child: ChildTime, family: FamilyLock, ask: ChildTime.Ask) {
                 Column(horizontalAlignment = Alignment.End) {
                     ask.oneMore?.let { more ->
                         TextButton(onClick = { child.takeOneMore(ask) }) {
-                            Text(stringResource(Res.string.child_time_host_one_more, more.spokenTitle) + (more.runtimeMs?.let { " (${ScreenTime.minutesLabel((it / 60_000).toInt().coerceAtLeast(1))})" } ?: ""))
+                            Text(stringResource(Res.string.child_time_host_one_more, more.spokenTitle) + (more.runtimeMs?.let { " (${ScreenTime.minutesLabel((it / 60_000).toInt().coerceAtLeast(1)).text()})" } ?: ""))
                         }
                     }
                     TextButton(onClick = { step = "pin" }) { Text(stringResource(Res.string.child_time_host_ask_grown_up)) }
@@ -145,7 +146,7 @@ fun AskGrownUp(child: ChildTime, family: FamilyLock, ask: ChildTime.Ask) {
             title = { Text(stringResource(Res.string.child_time_host_more_time, ask.state.name)) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    ChildTime.More.entries.forEach { more -> TextButton(onClick = { child.give(ask, more) }) { Text(more.label) } }
+                    ChildTime.More.entries.forEach { more -> TextButton(onClick = { child.give(ask, more) }) { Text(more.label.text()) } }
                 }
             },
             dismissButton = { TextButton(onClick = { child.decline(ask) }) { Text(stringResource(Res.string.cancel)) } },

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.family
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -62,7 +63,7 @@ fun ChildTimeHost(child: ChildTime, family: FamilyLock, onHome: Boolean = false)
 /** On Home: the time left today and tonight's bedtime, in the bottom corner (nothing to press). */
 @Composable
 internal fun HomeCorner(s: ChildTime.State) {
-    val label = ScreenTime.homeLabel(s.limits, s.status) ?: return
+    val label = ScreenTime.homeLabel(s.limits, s.status)?.text() ?: return
     Box(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp), contentAlignment = Alignment.BottomEnd) {
         Text(
             label, style = MaterialTheme.typography.labelLarge, color = Color(0xFFF5B942),
@@ -99,7 +100,7 @@ internal fun Goodnight(s: ChildTime.State, onAsk: () -> Unit) {
             Column(Modifier.align(Alignment.CenterStart).padding(start = 120.dp)) {
                 val bedtime = s.status.reason == StopReason.BEDTIME
                 Text(if (bedtime) stringResource(R.string.child_time_host_goodnight_name, s.name) else stringResource(R.string.child_time_host_all_for_today_name, s.name), style = MaterialTheme.typography.displaySmall, color = Color.White)
-                Text(if (bedtime) stringResource(R.string.child_time_host_see_you_morning, ScreenTime.clockLabel(s.limits.wakeUp)) else stringResource(R.string.child_time_host_see_you_tomorrow),
+                Text(if (bedtime) stringResource(R.string.child_time_host_see_you_morning, ScreenTime.clockLabel(s.limits.wakeUp).text()) else stringResource(R.string.child_time_host_see_you_tomorrow),
                     style = MaterialTheme.typography.titleMedium, color = Color(0xFFB9C0D6), modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
                 Button(onClick = onAsk, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.child_time_host_ask_grown_up)) }
             }
@@ -128,7 +129,7 @@ internal fun AskGrownUp(child: ChildTime, family: FamilyLock, ask: ChildTime.Ask
             ask.oneMore?.let { more ->
                 ListItem(selected = false, onClick = { child.takeOneMore(ask) }, modifier = Modifier.focusRequester(first),
                     headlineContent = { Text(stringResource(R.string.child_time_host_one_more, more.spokenTitle)) },
-                    supportingContent = { more.runtimeMs?.let { Text(ScreenTime.minutesLabel((it / 60_000).toInt().coerceAtLeast(1))) } })
+                    supportingContent = { more.runtimeMs?.let { Text(ScreenTime.minutesLabel((it / 60_000).toInt().coerceAtLeast(1)).text()) } })
             }
             ListItem(selected = false, onClick = { child.decline(ask) }, headlineContent = { Text(stringResource(R.string.child_time_host_goodnight)) },
                 modifier = if (ask.oneMore == null) Modifier.focusRequester(first) else Modifier)
@@ -139,7 +140,7 @@ internal fun AskGrownUp(child: ChildTime, family: FamilyLock, ask: ChildTime.Ask
             Text(stringResource(R.string.child_time_host_more_time, ask.state.name), style = MaterialTheme.typography.headlineSmall)
             ChildTime.More.entries.forEachIndexed { i, more ->
                 ListItem(selected = false, onClick = { child.give(ask, more) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                    headlineContent = { Text(more.label) })
+                    headlineContent = { Text(more.label.text()) })
             }
         }
     }

@@ -1,5 +1,6 @@
 package dev.nitrate.core.family
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import org.junit.Assert.assertEquals
@@ -74,7 +75,7 @@ class TitleLockTest {
         // An episode's own rating wins over its show's.
         assertFalse(TitleLock.needsSeriesRating(episode("TV-PG")))
         assertFalse(TitleLock.isLocked(episode("TV-PG"), above12, scale, seriesRating = "TV-MA"))
-        assertEquals("Rated TV-MA", TitleLock.ratedLabel(episode(), "TV-MA"))
+        assertEquals("Rated TV-MA", TitleLock.ratedLabel(episode(), "TV-MA").english())
     }
 
     @Test fun extrasTakeTheirTitlesRating() {
@@ -103,7 +104,7 @@ class TitleLockTest {
         // Jellyfin's own parental controls go by an admin's Custom rating over the official one: so does the lock.
         assertTrue(TitleLock.isLocked(film("PG").copy(customRating = "18"), above12, scale))
         assertFalse(TitleLock.isLocked(film("R").copy(customRating = "PG"), above12, scale))
-        assertEquals("Rated 18", TitleLock.ratedLabel(film("PG").copy(customRating = "18")))
+        assertEquals("Rated 18", TitleLock.ratedLabel(film("PG").copy(customRating = "18")).english())
         val show = episode().copy(customRating = " ")
         assertTrue(TitleLock.needsSeriesRating(show))
     }

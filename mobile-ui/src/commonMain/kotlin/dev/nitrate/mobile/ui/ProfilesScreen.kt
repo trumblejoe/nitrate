@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
@@ -299,7 +301,7 @@ fun PinDialog(
         scope.launch {
             if (check(pin)) onDone(pin) else {
                 val wait = (tryAgainAt?.first() ?: 0L) - dev.nitrate.android.nowMs()
-                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else getString(Res.string.profiles_pin_incorrect)
+                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait).string() else getString(Res.string.profiles_pin_incorrect)
                 pin = ""
             }
         }
