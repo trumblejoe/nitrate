@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -182,7 +184,7 @@ fun TripsScreen(actions: AppActions) {
                     Column {
                         Text(tripDates(trip) + " · " + if (now >= trip.returnMs) stringResource(Res.string.trips_screen_status_over) else if (now >= trip.leaveMs) stringResource(Res.string.trips_screen_status_under_way) else pluralStringResource(Res.plurals.trips_screen_days_to_go, TripPlanner.days(now, trip.leaveMs), TripPlanner.days(now, trip.leaveMs)))
                         Text(stringResource(Res.string.trips_screen_on_devices, trip.devices.joinToString { it.name }.ifEmpty { stringResource(Res.string.trips_screen_no_device_yet) }), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        ready?.let { Text(it.describe(now, stringResource(Res.string.trips_screen_this_kind, trips.here?.kind ?: stringResource(Res.string.trips_screen_device))), color = if (it.late) MaterialTheme.colorScheme.error else accentColor()) }
+                        ready?.let { Text(it.describe(now, Words.plain(stringResource(Res.string.trips_screen_this_kind, trips.here?.kind ?: stringResource(Res.string.trips_screen_device)))).text(), color = if (it.late) MaterialTheme.colorScheme.error else accentColor()) }
                     }
                 },
             )
@@ -261,7 +263,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
                     OutlinedButton(onClick = { picking = "leave" }) { Text(stringResource(Res.string.trips_screen_leaving, formatDate(trip.leaveMs, DateStyle.MEDIUM))) }
                     OutlinedButton(onClick = { picking = "return" }) { Text(stringResource(Res.string.trips_screen_returning, formatDate(trip.returnMs, DateStyle.MEDIUM))) }
                 }
-                Text(TripPlanner.summary(trip), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(TripPlanner.summary(trip).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -320,7 +322,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
             item { SectionTitle(stringResource(Res.string.trips_screen_on_this_kind, here?.kind ?: stringResource(Res.string.trips_screen_device)), Modifier.padding(top = 8.dp)) }
             item {
                 Column(Modifier.padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(r.describe(now, stringResource(Res.string.trips_screen_this_kind, here?.kind ?: stringResource(Res.string.trips_screen_device))), color = if (r.late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    Text(r.describe(now, Words.plain(stringResource(Res.string.trips_screen_this_kind, here?.kind ?: stringResource(Res.string.trips_screen_device)))).text(), color = if (r.late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                     if (now < trip.leaveMs) OutlinedButton(onClick = { save { actions.scope.launch { runCatching { trips.pack() } } } }) { Text(stringResource(Res.string.trips_screen_save_and_pack)) }
                 }
             }
@@ -383,7 +385,7 @@ private fun DeviceLine(packer: Packer, device: TripDevice?, trip: Trip, isHere: 
                     Text("${packer.kind.replaceFirstChar { it.uppercase() }} · $free")
                     device?.let { d ->
                         val share = TripPlanner.share(trip, d, packer.freeBytes, computer = packer.kind == "computer")
-                        Text(share.describe(), color = if (share.fits) accentColor() else MaterialTheme.colorScheme.error)
+                        Text(share.describe().text(), color = if (share.fits) accentColor() else MaterialTheme.colorScheme.error)
                     }
                 }
             },
@@ -402,7 +404,7 @@ private fun PickLine(pick: TripPick, trip: Trip, onChange: (TripPick) -> Unit, o
     Column {
         ListItem(
             headlineContent = { Text(pick.name) },
-            supportingContent = { Text(TripPlanner.pickWords(pick) + if (pick.suggested) " · " + stringResource(Res.string.trips_screen_suggested) else "") },
+            supportingContent = { Text(TripPlanner.pickWords(pick).text() + if (pick.suggested) " · " + stringResource(Res.string.trips_screen_suggested) else "") },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (pick.kind == PickKind.SHOW) {

@@ -1,5 +1,6 @@
 package dev.nitrate.core.downloads
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.UserState
@@ -99,12 +100,12 @@ class TripPlannerTest {
         val records = listOf(r("a", DownloadState.COMPLETED, 1_000_000_000, 1_000_000_000), r("b", DownloadState.DOWNLOADING, 2_000_000_000, 1_000_000_000), r("c", DownloadState.QUEUED, 1_000_000_000, 0))
         val soon = TripPlanner.readiness(records, 3, leaveMs = now + day, nowMs = now)
         assertEquals(now + 3_600_000, soon.finishMs)
-        assertEquals("1 of 3 on this phone · finishing about 1 h from now", soon.describe(now, "this phone"))
+        assertEquals("1 of 3 on this phone · finishing about 1 h from now", soon.describe(now, dev.nitrate.core.words.Words.plain("this phone")).english())
         val late = TripPlanner.readiness(records, 3, leaveMs = now + 60_000, nowMs = now)
         assertTrue(late.late)
         val done = TripPlanner.readiness(records.map { it.copy(state = DownloadState.COMPLETED) }, 3, now + day, now)
         assertTrue(done.ready)
-        assertEquals("All 3 on this phone: ready to go", done.describe(now, "this phone"))
+        assertEquals("All 3 on this phone: ready to go", done.describe(now, dev.nitrate.core.words.Words.plain("this phone")).english())
     }
 
     @Test

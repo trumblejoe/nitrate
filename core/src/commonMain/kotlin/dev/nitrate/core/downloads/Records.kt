@@ -45,7 +45,7 @@ data class DownloadRecord(
     val subtitles: List<LocalSubtitle> = emptyList(),
     val posterFile: String? = null,
     val backdropFile: String? = null,
-    val error: String? = null,
+    val error: dev.nitrate.core.words.Words? = null,
     val createdAtMs: Long = 0,
     val completedAtMs: Long? = null,
     /** Watch state changed on this device and not yet sent to the server. */

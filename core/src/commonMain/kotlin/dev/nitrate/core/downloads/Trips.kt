@@ -1,5 +1,9 @@
 package dev.nitrate.core.downloads
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import kotlinx.serialization.Serializable
@@ -98,11 +102,11 @@ data class DeviceShare(val device: TripDevice, val quality: DownloadQuality, val
     val fits: Boolean get() = roomBytes == null || bytes <= roomBytes
 
     /** "9.4 GB of 40 GB at 720p", "Too big: 52 GB of 40 GB even at 360p". */
-    fun describe(): String {
-        val room = roomBytes?.let { " of ${DownloadSizing.formatBytes(it)}" }.orEmpty()
-        val at = if (device.quality == null) "${quality.label} (fits)" else quality.label
-        return if (fits) "$titles titles · ${DownloadSizing.formatBytes(bytes)}$room at $at"
-        else "Too big: ${DownloadSizing.formatBytes(bytes)}$room at ${quality.label}. Take something out or give it more room."
+    fun describe(): Words {
+        val size = roomBytes?.let { words("trip_size_of_room", DownloadSizing.formatBytes(bytes), DownloadSizing.formatBytes(it)) } ?: Words.plain(DownloadSizing.formatBytes(bytes))
+        val at = if (device.quality == null) words("trip_quality_fits", quality.label) else Words.plain(quality.label)
+        return if (fits) plural("trip_share_fits", titles, titles, size, at)
+        else words("trip_share_too_big", size, quality.label)
     }
 }
 
@@ -122,14 +126,14 @@ data class TripReadiness(
     val late: Boolean get() = !ready && finishMs != null && finishMs > leaveMs
 
     /** "All 14 on this phone", "9 of 14 · about 2 h to go", "3 couldn't download". */
-    fun describe(nowMs: Long, device: String = "this device"): String = when {
-        titles == 0 -> "Nothing packed on $device yet"
-        ready -> "All $titles on $device: ready to go"
-        else -> buildString {
-            append("$done of $titles on $device")
-            finishMs?.let { append(if (late) " · will not finish before you leave" else " · finishing about ${TripPlanner.durationWords(it - nowMs)} from now") }
-            if (failed > 0) append(" · $failed could not be downloaded")
-        }
+    fun describe(nowMs: Long, device: Words = words("trip_this_device")): Words = when {
+        titles == 0 -> words("trip_nothing_packed", device)
+        ready -> words("trip_all_ready", titles, device)
+        else -> listOfNotNull(
+            words("trip_done_of", done, titles, device),
+            finishMs?.let { if (late) words("trip_will_not_finish") else words("trip_finishing_about", TripPlanner.durationWords(it - nowMs)) },
+            if (failed > 0) plural("trip_failed", failed, failed) else null,
+        ).joined()
     }
 }
 
@@ -291,36 +295,37 @@ object TripPlanner {
     }
 
     /** "About 2 h a day from what you watch: 14 hours for 7 days · packed: 17 hours". */
-    fun summary(trip: Trip): String {
+    fun summary(trip: Trip): Words {
         val need = (trip.hoursPerDay * trip.days * 3_600_000).toLong()
         val packed = trip.picks.sumOf { it.totalMs }
-        val perDay = if (trip.hoursPerDay >= 1) "${kotlin.math.round(trip.hoursPerDay * 10) / 10.0} h" else "${(trip.hoursPerDay * 60).toInt()} min"
-        return "About $perDay a day from what you watch: ${viewingWords(need)} for ${trip.days} ${if (trip.days == 1) "day" else "days"} · packed: ${viewingWords(packed)}"
+        val perDay = if (trip.hoursPerDay >= 1) words("trip_hours_short", (kotlin.math.round(trip.hoursPerDay * 10) / 10.0).toString()) else words("trip_min", (trip.hoursPerDay * 60).toInt())
+        return plural("trip_summary", trip.days, perDay, viewingWords(need), trip.days, viewingWords(packed))
     }
 
     /** "Show: next 6 episodes · 4.5 h", "Film · 2 h 10 min", "Playlist: 12 titles · 20 hours". */
-    fun pickWords(pick: TripPick): String = when (pick.kind) {
-        PickKind.SHOW -> "Next ${pick.episodes ?: 1} ${if ((pick.episodes ?: 1) == 1) "episode" else "episodes"} · ${viewingWords(pick.totalMs)}"
-        PickKind.SEASON -> "${pick.count} unwatched ${if (pick.count == 1) "episode" else "episodes"} · ${viewingWords(pick.totalMs)}"
-        PickKind.PLAYLIST -> "Playlist: ${pick.count} titles · ${viewingWords(pick.totalMs)}"
-        PickKind.COLLECTION -> "Collection: ${pick.count} titles · ${viewingWords(pick.totalMs)}"
+    fun pickWords(pick: TripPick): Words = when (pick.kind) {
+        PickKind.SHOW -> (pick.episodes ?: 1).let { n -> plural("trip_pick_next", n, n, viewingWords(pick.totalMs)) }
+        PickKind.SEASON -> plural("trip_pick_unwatched", pick.count, pick.count, viewingWords(pick.totalMs))
+        PickKind.PLAYLIST -> plural("trip_pick_playlist", pick.count, pick.count, viewingWords(pick.totalMs))
+        PickKind.COLLECTION -> plural("trip_pick_collection", pick.count, pick.count, viewingWords(pick.totalMs))
         PickKind.TITLE -> durationWords(pick.totalMs)
     }
 
     /** "2 h 10 min", "40 min", "3 days". */
-    fun durationWords(ms: Long): String {
+    fun durationWords(ms: Long): Words {
         val minutes = (ms / 60_000).coerceAtLeast(1)
         return when {
-            minutes >= 48 * 60 -> "${minutes / (24 * 60)} days"
-            minutes >= 60 -> "${minutes / 60} h" + (if (minutes % 60 >= 5) " ${minutes % 60} min" else "")
-            else -> "$minutes min"
+            minutes >= 48 * 60 -> (minutes / (24 * 60)).toInt().let { plural("trip_days", it, it) }
+            minutes >= 60 && minutes % 60 >= 5 -> words("trip_h_min", minutes / 60, minutes % 60)
+            minutes >= 60 -> words("trip_h", minutes / 60)
+            else -> words("trip_min", minutes)
         }
     }
 
     /** "31 hours", "45 min" of viewing. */
-    fun viewingWords(ms: Long): String {
+    fun viewingWords(ms: Long): Words {
         val hours = ms / 3_600_000.0
-        return if (hours >= 1.5) "${kotlin.math.round(hours).toInt()} hours" else "${ms / 60_000} min"
+        return if (hours >= 1.5) kotlin.math.round(hours).toInt().let { plural("trip_hours", it, it) } else words("trip_min", ms / 60_000)
     }
 
     /** Records of [tripId] that go once the trip's over: watched ones only ([watchedOnly]), else all; a title someone started stays. */

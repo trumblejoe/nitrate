@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -129,7 +130,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(if (isNew) stringResource(R.string.trips_screen_plan) else trip.name, style = MaterialTheme.typography.headlineMedium)
                 TvTextField(trip.name, { change(trip.copy(name = it)) }, placeholder = stringResource(R.string.trips_screen_name_placeholder), modifier = Modifier.width(480.dp))
-                Text(TripPlanner.summary(trip), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(TripPlanner.summary(trip).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { scope.launch { trips.save(trip.copy(name = trip.name.ifBlank { defaultName })); onDone() } }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.trips_screen_save)) }
                     if (!isNew) OutlinedButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.trips_screen_delete)) }
@@ -155,7 +156,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                     supportingContent = {
                         val free = packer.freeBytes?.let { stringResource(R.string.trips_screen_free, DownloadSizing.formatBytes(it)) } ?: stringResource(R.string.trips_screen_free_unknown)
                         val share = device?.let { TripPlanner.share(trip, it, packer.freeBytes, computer = packer.kind == "computer") }
-                        Text("${packer.kind.replaceFirstChar { it.uppercase() }} · $free" + (share?.let { "\n" + it.describe() } ?: ""))
+                        Text("${packer.kind.replaceFirstChar { it.uppercase() }} · $free" + (share?.let { "\n" + it.describe().text() } ?: ""))
                     },
                     trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = device != null, onCheckedChange = null) },
                 )
@@ -198,7 +199,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                 headlineContent = { Text(pick.name) },
                 supportingContent = {
                     val on = pick.devices?.let { ids -> trip.devices.filter { it.deviceId in ids }.joinToString { it.name } }
-                    val words = on?.let { stringResource(R.string.trips_screen_pick_only_on, TripPlanner.pickWords(pick), it) } ?: TripPlanner.pickWords(pick)
+                    val words = on?.let { stringResource(R.string.trips_screen_pick_only_on, TripPlanner.pickWords(pick).text(), it) } ?: TripPlanner.pickWords(pick).text()
                     Text(if (pick.suggested) stringResource(R.string.trips_screen_pick_suggested, words) else words)
                 },
             )
@@ -242,7 +243,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
         fun edit(p: TripPick) = change(trip.copy(picks = trip.picks.map { if (it.id == p.id) p else it }))
         TvDialog(onDismiss = { pickOpen = null }) {
             Text(pick.name, style = MaterialTheme.typography.titleLarge)
-            Text(TripPlanner.pickWords(pick), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(TripPlanner.pickWords(pick).text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (pick.kind == PickKind.SHOW) {
                 ListItem(selected = false, onClick = { edit(pick.copy(episodes = (pick.episodes ?: 1) + 1)) }, headlineContent = { Text(stringResource(R.string.trips_screen_one_more)) }, modifier = Modifier.focusRequester(focus))
                 ListItem(selected = false, onClick = { edit(pick.copy(episodes = ((pick.episodes ?: 1) - 1).coerceAtLeast(1))) }, headlineContent = { Text(stringResource(R.string.trips_screen_one_fewer)) })

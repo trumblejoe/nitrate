@@ -1049,7 +1049,7 @@ class ScreenshotTest {
     private fun sampleDownloads(): DownloadsData {
         val server = FakeServer()
         fun record(item: MediaItem, quality: DownloadQuality, state: DownloadState, bytes: Long, total: Long, error: String? = null) =
-            DownloadRecord(item.id, server.serverUrl, server.userId, item, quality, state = state, bytesDownloaded = bytes, totalBytes = total, error = error, createdAtMs = bytes)
+            DownloadRecord(item.id, server.serverUrl, server.userId, item, quality, state = state, bytesDownloaded = bytes, totalBytes = total, error = error?.let(dev.nitrate.core.words.Words::plain), createdAtMs = bytes)
         val runtime = 42 * 60_000L
         fun episode(n: Int, watched: Boolean = false, positionMs: Long = 0) = MediaItem(
             "s1e$n", "Episode title $n", ItemKind.EPISODE, seriesName = "The Night Reel", seasonNumber = 1, indexNumber = n, runtimeMs = runtime,

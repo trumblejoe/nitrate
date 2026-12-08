@@ -1,5 +1,6 @@
 package dev.nitrate.core.downloads
 
+import dev.nitrate.core.words.words
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.episodes.UpNext
 import dev.nitrate.core.model.ExternalSubtitle
@@ -441,16 +442,16 @@ class DownloadManager(
             throw e
         } catch (e: ResponseException) {
             val message = when (e.response.status) {
-                HttpStatusCode.Unauthorized -> "Signed out of the server"
-                HttpStatusCode.Forbidden -> "Your account is not allowed to download from this server"
-                HttpStatusCode.NotFound -> "No longer on the server"
-                else -> "Server error ${e.response.status.value}"
+                HttpStatusCode.Unauthorized -> words("download_error_signed_out")
+                HttpStatusCode.Forbidden -> words("download_error_forbidden")
+                HttpStatusCode.NotFound -> words("download_error_gone")
+                else -> words("download_error_server", e.response.status.value)
             }
             edit(key) { it.copy(state = DownloadState.FAILED, error = message) }
             true
         } catch (e: Exception) {
             // Connection trouble: keep it queued and let the scheduler retry with network.
-            edit(key) { it.copy(state = DownloadState.QUEUED, error = "Waiting for connection") }
+            edit(key) { it.copy(state = DownloadState.QUEUED, error = words("download_waiting_connection")) }
             false
         }
     }

@@ -3852,4 +3852,60 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="doctor_have_server_convert">Have the server convert it</string>
     <string name="doctor_from_moment_playback_smoother">From this moment, for this playback; smoother on this device, a little softer picture</string>
     <string name="doctor_plays_from_device">Plays from this device</string>
+    <!-- Trips (core downloads) -->
+    <string name="trip_size_of_room">%1$s of %2$s</string>
+    <string name="trip_quality_fits">%1$s (fits)</string>
+    <string name="trip_share_too_big">Too big: %1$s at %2$s. Take something out or give it more room.</string>
+    <string name="trip_this_device">this device</string>
+    <string name="trip_nothing_packed">Nothing packed on %1$s yet</string>
+    <string name="trip_all_ready">All %1$d on %2$s: ready to go</string>
+    <string name="trip_done_of">%1$d of %2$d on %3$s</string>
+    <string name="trip_will_not_finish">will not finish before you leave</string>
+    <string name="trip_finishing_about">finishing about %1$s from now</string>
+    <string name="trip_hours_short">%1$s h</string>
+    <string name="trip_h_min">%1$d h %2$d min</string>
+    <string name="trip_h">%1$d h</string>
+    <string name="trip_min">%1$d min</string>
+    <plurals name="trip_share_fits">
+        <item quantity="one">%1$d title · %2$s at %3$s</item>
+        <item quantity="other">%1$d titles · %2$s at %3$s</item>
+    </plurals>
+    <plurals name="trip_failed">
+        <item quantity="one">%1$d could not be downloaded</item>
+        <item quantity="other">%1$d could not be downloaded</item>
+    </plurals>
+    <plurals name="trip_summary">
+        <item quantity="one">About %1$s a day from what you watch: %2$s for %3$d day · packed: %4$s</item>
+        <item quantity="other">About %1$s a day from what you watch: %2$s for %3$d days · packed: %4$s</item>
+    </plurals>
+    <plurals name="trip_pick_next">
+        <item quantity="one">Next %1$d episode · %2$s</item>
+        <item quantity="other">Next %1$d episodes · %2$s</item>
+    </plurals>
+    <plurals name="trip_pick_unwatched">
+        <item quantity="one">%1$d unwatched episode · %2$s</item>
+        <item quantity="other">%1$d unwatched episodes · %2$s</item>
+    </plurals>
+    <plurals name="trip_pick_playlist">
+        <item quantity="one">Playlist: %1$d title · %2$s</item>
+        <item quantity="other">Playlist: %1$d titles · %2$s</item>
+    </plurals>
+    <plurals name="trip_pick_collection">
+        <item quantity="one">Collection: %1$d title · %2$s</item>
+        <item quantity="other">Collection: %1$d titles · %2$s</item>
+    </plurals>
+    <plurals name="trip_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="trip_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <!-- Download failures (core downloads) -->
+    <string name="download_error_signed_out">Signed out of the server</string>
+    <string name="download_error_forbidden">Your account is not allowed to download from this server</string>
+    <string name="download_error_gone">No longer on the server</string>
+    <string name="download_error_server">Server error %1$d</string>
+    <string name="download_waiting_connection">Waiting for connection</string>
 </resources>

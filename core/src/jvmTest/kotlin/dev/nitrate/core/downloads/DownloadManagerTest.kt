@@ -1,5 +1,6 @@
 package dev.nitrate.core.downloads
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.jellyfin.ClientIdentity
 import dev.nitrate.core.jellyfin.JellyfinClient
 import dev.nitrate.core.jellyfin.SessionStorage
@@ -220,7 +221,7 @@ class DownloadManagerTest {
         failDownloads = { if (calls++ == 0) throw IOException("connection reset") else error("unused") }
         assertEquals(QueueResult.RETRY, manager.runQueue())
         assertEquals(DownloadState.QUEUED, record().state)
-        assertEquals("Waiting for connection", record().error)
+        assertEquals("Waiting for connection", record().error?.english())
 
         // Half the file made it to disk before the connection dropped.
         File(File(root, USER_DASHED), ITEM_ID).also { it.mkdirs() }.resolve("video.mkv").writeBytes(video.copyOf(4_000))
@@ -264,7 +265,7 @@ class DownloadManagerTest {
         failDownloads = { respond("", HttpStatusCode.Forbidden) }
         assertEquals(QueueResult.DONE, manager.runQueue())
         assertEquals(DownloadState.FAILED, record().state)
-        assertEquals("Your account is not allowed to download from this server", record().error)
+        assertEquals("Your account is not allowed to download from this server", record().error?.english())
         failDownloads = null
         manager.resume(ITEM_ID)
         manager.runQueue()

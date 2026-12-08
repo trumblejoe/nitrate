@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.Words
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -314,7 +315,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
                 supportingContent = {
                     Column {
                         Text(tripDates(trip))
-                        ready?.let { Text(it.describe(now, stringResource(Res.string.downloads_trip_this_device, actions.container.trips.here?.kind ?: stringResource(Res.string.downloads_trip_device))), color = if (it.late) MaterialTheme.colorScheme.error else accentColor()) }
+                        ready?.let { Text(it.describe(now, Words.plain(stringResource(Res.string.downloads_trip_this_device, actions.container.trips.here?.kind ?: stringResource(Res.string.downloads_trip_device)))).text(), color = if (it.late) MaterialTheme.colorScheme.error else accentColor()) }
                     }
                 },
             )
@@ -581,9 +582,9 @@ private fun ActiveRow(r: DownloadRecord, actions: AppActions, onRemove: () -> Un
             DownloadSizing.formatBytes(r.bytesDownloaded),
             r.totalBytes?.let { if (r.quality.isOriginal) stringResource(Res.string.downloads_row_of, DownloadSizing.formatBytes(it)) else stringResource(Res.string.downloads_row_of_about, DownloadSizing.formatBytes(it)) },
         ).joinToString(" ")
-        DownloadState.QUEUED -> r.error ?: stringResource(Res.string.downloads_state_queued)
+        DownloadState.QUEUED -> r.error?.text() ?: stringResource(Res.string.downloads_state_queued)
         DownloadState.PAUSED -> stringResource(Res.string.downloads_state_paused)
-        DownloadState.FAILED -> r.error ?: stringResource(Res.string.downloads_state_failed)
+        DownloadState.FAILED -> r.error?.text() ?: stringResource(Res.string.downloads_state_failed)
         DownloadState.COMPLETED -> ""
     }
     ListItem(
