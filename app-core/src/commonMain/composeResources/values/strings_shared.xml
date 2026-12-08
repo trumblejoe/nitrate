@@ -4077,4 +4077,28 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="wiring_why_receiver_in_front">a receiver in front</string>
     <string name="wiring_why_behind_another">behind another device</string>
     <string name="wiring_why_into_tv">straight into the TV</string>
+    <!-- App updates -->
+    <string name="update_dev_build">This is a development build; it does not update from releases.</string>
+    <string name="update_check_failed">Could not check for updates: %1$s</string>
+    <string name="update_no_connection">no connection</string>
+    <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_not_installed">Android did not install the update: %1$s</string>
+    <string name="update_not_installed_status">Android did not install the update (status %1$d).</string>
+    <!-- The Android player -->
+    <string name="subdraw_off">Off</string>
+    <string name="subdraw_burned">Burned into the picture by the server</string>
+    <string name="subdraw_libass_smart">Text (%1$s), smart styling (%2$s) drawn by libass</string>
+    <string name="subdraw_libass_restyled">Styled (ASS), drawn by libass with its dialogue in your style (hard to read as made)</string>
+    <string name="subdraw_libass_file">Styled (ASS), drawn by libass as the file styles them</string>
+    <string name="subdraw_picture_file">Picture subtitles (PGS) from the server as a file, drawn here as the disc drew them</string>
+    <string name="subdraw_styled_mine">Styled (ASS), shown in your subtitle style</string>
+    <string name="subdraw_styled_simple">Styled (ASS), shown more simply</string>
+    <string name="subdraw_picture">Picture subtitles (%1$s), as the disc drew them</string>
+    <string name="subdraw_text">Text (%1$s), in your subtitle style</string>
+    <string name="player_failed_code">Playback failed: %1$s</string>
+    <string name="player_file_missing">This file is missing on the server. It may have been moved, renamed or replaced since the library was last scanned; scanning the library in Jellyfin finds it again.</string>
+    <string name="player_load_failed">Could not load the item.</string>
+    <string name="player_start_failed">Could not start playback.</string>
+    <!-- Test plays -->
+    <string name="testplay_did_not_start">It did not get going within two minutes.</string>
 </resources>

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
@@ -64,7 +65,7 @@ fun UpdateDialog(state: UpdateState, onUpdate: (AppRelease) -> Unit, onLater: (A
         is UpdateState.Failed -> NitrateDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(Res.string.update_dialog_update)) },
-            text = { Text(state.message) },
+            text = { Text(state.why.text()) },
             confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.update_dialog_ok)) } },
         )
         else -> Unit

@@ -139,7 +139,7 @@ class PlayerReport(
     val videoDecoder: String?,
     val audioDecoder: String?,
     val events: List<String>,
-    val error: String?,
+    val error: dev.nitrate.core.words.Words?,
     /** How smoothly the player's screen drew ([dev.nitrate.core.playback.FrameStats.lines]). */
     val uiFrames: List<String> = emptyList(),
 )

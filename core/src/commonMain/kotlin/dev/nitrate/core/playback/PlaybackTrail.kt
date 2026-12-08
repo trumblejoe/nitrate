@@ -177,7 +177,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                     Profile7Playback.BASE_LAYER -> words("trail_dolby_vision_profile_played")
                     Profile7Playback.DOLBY_VISION -> null
                 } },
-                video?.subtitles?.takeIf { "libass" in it }?.let { words("trail_styled_subtitles_drawn_layer") },
+                video?.subtitles?.takeIf { it.key.startsWith("subdraw_libass") }?.let { words("trail_styled_subtitles_drawn_layer") },
             )
             val out = listOfNotNull(
                 size(video?.displayWidth, video?.displayHeight)?.let { s -> video?.displayHz?.let { words("trail_size_hz", s, PlaybackPredictor.hz(it)) } ?: Words.plain(s) },
@@ -267,7 +267,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
             return Trail(words("trail_subtitles"), listOf(
                 TrailStep(words("trail_file_2"), TrailActor.FILE, listOfNotNull(s.codec?.uppercase(), s.language, s.title).joinedAll()),
                 TrailStep(words("trail_server"), TrailActor.SERVER, server),
-                TrailStep(words("trail_drawn"), TrailActor.NITRATE, video?.subtitles?.let { Words.of(it) } ?: words("trail_not_yet")),
+                TrailStep(words("trail_drawn"), TrailActor.NITRATE, video?.subtitles ?: words("trail_not_yet")),
             ))
         }
 

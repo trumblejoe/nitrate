@@ -120,7 +120,7 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
     override fun check(quiet: Boolean) {
         val channel = _channel.value
         if (channel == UpdateChannel.NONE) {
-            _state.value = UpdateState.Failed("This is a development build; it doesn't update from releases.")
+            _state.value = UpdateState.Failed(dev.nitrate.core.words.words("update_dev_build"))
             return
         }
         if (_state.value is UpdateState.Downloading || _state.value is UpdateState.Installing) return
@@ -139,7 +139,7 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
                     else -> UpdateState.Available(newest)
                 }
             }.onFailure { e ->
-                _state.value = if (quiet) UpdateState.Idle else UpdateState.Failed("Couldn't check for updates: ${e.message ?: "no connection"}")
+                _state.value = if (quiet) UpdateState.Idle else UpdateState.Failed(dev.nitrate.core.words.words("update_check_failed", e.message?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("update_no_connection")))
             }
         }
     }
@@ -172,7 +172,7 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
                 val apk = withContext(Dispatchers.IO) { download(release) }
                 _state.value = UpdateState.Installing(release)
                 withContext(Dispatchers.IO) { commit(apk) }
-            }.onFailure { e -> _state.value = UpdateState.Failed("Update failed: ${e.message ?: e.javaClass.simpleName}", release) }
+            }.onFailure { e -> _state.value = UpdateState.Failed(dev.nitrate.core.words.words("update_failed", (e as? dev.nitrate.core.words.WordsException)?.words ?: dev.nitrate.core.words.Words.plain(e.message ?: e.javaClass.simpleName)), release) }
         }
     }
 
@@ -250,7 +250,7 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
             _state.value = if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
                 release?.let { UpdateState.Available(it) } ?: UpdateState.Idle
             } else {
-                UpdateState.Failed("Android didn't install the update: ${message ?: "status $status"}", release)
+                UpdateState.Failed(message?.let { dev.nitrate.core.words.words("update_not_installed", it) } ?: dev.nitrate.core.words.words("update_not_installed_status", status), release)
             }
         }
     }

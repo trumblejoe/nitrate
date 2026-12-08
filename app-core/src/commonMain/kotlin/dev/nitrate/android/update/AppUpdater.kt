@@ -18,7 +18,7 @@ sealed interface UpdateState {
 
     /** The system needs permission for Nitrate to install apps; [settings] opens that switch (an Android Intent). */
     data class NeedsPermission(val release: AppRelease, val settings: Any) : UpdateState
-    data class Failed(val message: String, val release: AppRelease? = null) : UpdateState
+    data class Failed(val why: dev.nitrate.core.words.Words, val release: AppRelease? = null) : UpdateState
 }
 
 /** Keeps the app up to date from the project's releases, where the platform allows it. */

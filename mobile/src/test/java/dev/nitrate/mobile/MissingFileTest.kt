@@ -93,7 +93,7 @@ class MissingFileTest {
         val server = FakeServer().apply { playbackPlanFor = { _, _, subtitle -> plan("$base/Videos/m1/stream", subtitle) } }
         val session = play(server) { it.error.value != null }
         println("EVENTS " + session.eventLog().joinToString(" | "))
-        assertTrue(session.error.value.orEmpty(), session.error.value.orEmpty().startsWith("This file is missing on the server."))
+        assertTrue(session.error.value.toString(), session.error.value?.key == "player_file_missing")
         // Asked once, never again to convert.
         assertTrue(server.playbackAsks.none { it.first })
         session.release()

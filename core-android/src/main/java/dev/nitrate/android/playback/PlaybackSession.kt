@@ -171,8 +171,12 @@ class PlaybackSession(
     val item: StateFlow<MediaItem?> = _item
     private val _plan = MutableStateFlow<PlaybackPlan?>(null)
     val plan: StateFlow<PlaybackPlan?> = _plan
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error
+    private val _error = MutableStateFlow<dev.nitrate.core.words.Words?>(null)
+    val error: StateFlow<dev.nitrate.core.words.Words?> = _error
+
+    /** [this] as the words to show: its own when it has them, else its message, else [fallback]. */
+    private fun Throwable.shown(fallback: dev.nitrate.core.words.Words) =
+        (this as? dev.nitrate.core.words.WordsException)?.words ?: message?.let { dev.nitrate.core.words.Words.plain(it) } ?: fallback
     private val _notice = MutableStateFlow<dev.nitrate.core.words.Words?>(null)
 
     /** A one-off message, e.g. "switched to transcoding"; cleared after a few seconds. */
@@ -478,17 +482,17 @@ class PlaybackSession(
     }
 
     /** How the chosen subtitle is drawn, in plain words. */
-    private fun subtitleMethod(p: PlaybackPlan): String {
-        val s = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == p.subtitleIndex } ?: return "Off"
+    private fun subtitleMethod(p: PlaybackPlan): dev.nitrate.core.words.Words {
+        val s = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == p.subtitleIndex } ?: return dev.nitrate.core.words.words("subdraw_off")
         val codec = s.codec?.lowercase()
         return when {
-            s.delivery == SubtitleDelivery.ENCODE -> "Burned into the picture by the server"
-            drawsWithLibass(p) && !dev.nitrate.core.playback.isStyledSubtitle(codec) -> "Text (${codec?.uppercase() ?: "?"}), smart styling (${_subtitleLook.value.name.lowercase()}) drawn by libass"
-            drawsWithLibass(p) -> "Styled (ASS), drawn by libass " + if (assRestyled) "with its dialogue in your style (hard to read as made)" else "as the file styles them"
-            pictureFile(p) != null -> "Picture subtitles (PGS) from the server as a file, drawn here as the disc drew them"
-            dev.nitrate.core.playback.isStyledSubtitle(codec) -> "Styled (ASS), shown " + if (styledMode == dev.nitrate.core.playback.StyledSubtitles.MINE) "in your subtitle style" else "more simply"
-            codec in setOf("pgssub", "pgs", "dvdsub", "dvbsub", "vobsub", "sup") -> "Picture subtitles (${codec?.uppercase()}), as the disc drew them"
-            else -> "Text (${codec?.uppercase() ?: "?"}), in your subtitle style"
+            s.delivery == SubtitleDelivery.ENCODE -> dev.nitrate.core.words.words("subdraw_burned")
+            drawsWithLibass(p) && !dev.nitrate.core.playback.isStyledSubtitle(codec) -> dev.nitrate.core.words.words("subdraw_libass_smart", codec?.uppercase() ?: "?", _subtitleLook.value.name.lowercase())
+            drawsWithLibass(p) -> if (assRestyled) dev.nitrate.core.words.words("subdraw_libass_restyled") else dev.nitrate.core.words.words("subdraw_libass_file")
+            pictureFile(p) != null -> dev.nitrate.core.words.words("subdraw_picture_file")
+            dev.nitrate.core.playback.isStyledSubtitle(codec) -> if (styledMode == dev.nitrate.core.playback.StyledSubtitles.MINE) dev.nitrate.core.words.words("subdraw_styled_mine") else dev.nitrate.core.words.words("subdraw_styled_simple")
+            codec in setOf("pgssub", "pgs", "dvdsub", "dvbsub", "vobsub", "sup") -> dev.nitrate.core.words.words("subdraw_picture", codec?.uppercase().toString())
+            else -> dev.nitrate.core.words.words("subdraw_text", codec?.uppercase() ?: "?")
         }
     }
 
@@ -851,7 +855,7 @@ class PlaybackSession(
                     }
                     .onFailure {
                         loading = null
-                        _error.value = it.message ?: "Could not load item"
+                        _error.value = it.shown(dev.nitrate.core.words.words("player_load_failed"))
                     }
             }
         }
@@ -910,7 +914,7 @@ class PlaybackSession(
                 whereFailed(e)?.let { "; at $it" }.orEmpty())
             val failed = _plan.value
             if (failed == null || failed.method == PlayMethod.TRANSCODE || localProgress != null) {
-                _error.value = "Playback failed: ${e.errorCodeName}"
+                _error.value = dev.nitrate.core.words.words("player_failed_code", e.errorCodeName)
                 return
             }
             val at = exo.currentPosition
@@ -930,7 +934,7 @@ class PlaybackSession(
                 }
                 log("The file is missing on the server (404 for ${uri.substringBefore('?').substringAfterLast("/Videos/").take(80)}): not converted, as the server can't read it either")
                 scope.launch { runCatching { server.reportProblem(failed.itemId, failed = true, reason = "File missing on the server") } }
-                _error.value = "This file is missing on the server. It may have been moved, renamed or replaced since the library was last scanned; scanning the library in Jellyfin finds it again."
+                _error.value = dev.nitrate.core.words.words("player_file_missing")
                 return
             }
             if (e.errorCode in DECODER_ERRORS && failed.method == PlayMethod.DIRECT_PLAY) {
@@ -1359,7 +1363,7 @@ class PlaybackSession(
                         log("${remainingParts.size} more part(s) to play after this one")
                     }
                 }
-                .onFailure { _error.value = it.message ?: "Could not load item" }
+                .onFailure { _error.value = it.shown(dev.nitrate.core.words.words("player_load_failed")) }
         }
     }
 
@@ -2049,7 +2053,7 @@ class PlaybackSession(
         }.onFailure {
             if (it is kotlinx.coroutines.CancellationException) throw it
             log("Couldn't start: ${it.message ?: it::class.simpleName}")
-            _error.value = it.message ?: "Could not start playback"
+            _error.value = it.shown(dev.nitrate.core.words.words("player_start_failed"))
         }
     }
 

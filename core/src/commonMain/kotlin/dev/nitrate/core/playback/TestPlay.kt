@@ -19,7 +19,7 @@ data class TestPlayResult(
     val droppedFrames: Int = 0,
     val playedMs: Long = 0,
     /** Why it didn't play, when it didn't. */
-    val error: String? = null,
+    val error: Words? = null,
     /** What the user saw at the TV and receiver ([TestPlay.questions] ids), which the app can't see. */
     val answers: Map<String, Answer> = emptyMap(),
 ) {

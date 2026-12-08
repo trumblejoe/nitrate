@@ -4142,7 +4142,7 @@ class TvScreenshotTest {
                     inCodec = if (converting) "h264" else "hevc", inWidth = 1920, inHeight = 1080, inFps = 23.976f, inRange = "SDR",
                     displayWidth = 3840, displayHeight = 2160, displayHz = 60f, displayHdr = setOf("HDR10", "HLG"),
                     droppedFrames = if (notes) 240 else 0, bufferedMs = if (notes) 1_200 else 31_000, networkBps = if (notes) 4_000_000 else 220_000_000, fileBps = 9_400_000,
-                    subtitles = "Styled (ASS), drawn by libass as the file styles them", secondSubtitle = Words.plain("English"),
+                    subtitles = dev.nitrate.core.words.words("subdraw_libass_file"), secondSubtitle = Words.plain("English"),
                     convertingTo = dev.nitrate.core.words.Words.plain("H.264 · up to 1080p · 8.0 Mbps").takeIf { converting }, serverReport = report,
                 ),
             )

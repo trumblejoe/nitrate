@@ -582,7 +582,7 @@ actual fun PlayerScreen(
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(16.dp),
             )
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(24.dp)) }
+        error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(24.dp)) }
         if (testPlay != null) Text(
             testLeft?.let { stringResource(Res.string.player_screen_test_play_left, (it + 999) / 1000) } ?: stringResource(Res.string.player_screen_test_play_starting),
             style = MaterialTheme.typography.titleSmall,

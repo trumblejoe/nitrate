@@ -1,5 +1,6 @@
 package dev.nitrate.android.notifications
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import android.Manifest
 import android.app.NotificationChannel
@@ -60,11 +61,11 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
         },
         show = object : NotificationShow {
             override fun newEpisodes(seriesId: String, title: String, text: String, openItemId: String, seasons: Boolean) =
-                if (seasons) post(seriesId, title, text, openItemId, SEASONS_CHANNEL, "New seasons") else post(seriesId, title, text, openItemId, CHANNEL, "New episodes")
+                if (seasons) post(seriesId, title, text, openItemId, SEASONS_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_new_seasons)) else post(seriesId, title, text, openItemId, CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_new_episodes))
             override fun social(key: String, title: String, text: String, kind: SocialKind, openInvites: Boolean) = when (kind) {
-                SocialKind.INVITE -> postSocial(key, title, text, INVITES_CHANNEL, "Invites to watch", openInvites)
-                SocialKind.REQUEST -> postSocial(key, title, text, REQUESTS_CHANNEL, REQUESTS_NAME, openInvites)
-                SocialKind.TRIP -> postSocial(key, title, text, TRIPS_CHANNEL, "Packing for a trip", openInvites)
+                SocialKind.INVITE -> postSocial(key, title, text, INVITES_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_invites), openInvites)
+                SocialKind.REQUEST -> postSocial(key, title, text, REQUESTS_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_requests), openInvites)
+                SocialKind.TRIP -> postSocial(key, title, text, TRIPS_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_trips), openInvites)
             }
             override fun scheduleAsk(ask: dev.nitrate.core.partners.ScheduleNews, title: String, text: String) = postScheduleAsk(ask, title, text)
             override fun partyAsk(group: dev.nitrate.core.partners.WatchGroup, ask: dev.nitrate.core.partners.PartyAsk, title: String, text: String) = postPartyAsk(group, ask, title, text)
@@ -132,7 +133,7 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
     /** The reminder: Join (opens the app on the party), +15 min, Not tonight. */
     private fun postParty(groupId: String, title: String, text: String, party: dev.nitrate.core.partners.WatchParty) {
         if (!canNotify()) return
-        channel(PARTY_CHANNEL, "Group Watch Session reminders")
+        channel(PARTY_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_party))
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             putExtra(NewEpisodeNotifier.EXTRA_OPEN_PARTY, groupId)
             addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -147,10 +148,10 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
             .apply {
                 if (joinIntent != null) {
                     setContentIntent(joinIntent)
-                    addAction(0, "Join", joinIntent)
+                    addAction(0, context.getString(dev.nitrate.android.R.string.notify_action_join), joinIntent)
                 }
-                if (party.canPushBack) addAction(0, "+15 min", partyAction(groupId, PartyActionReceiver.LATER))
-                if (party.ask == null) addAction(0, "Not tonight", partyAction(groupId, PartyActionReceiver.SKIP))
+                if (party.canPushBack) addAction(0, context.getString(dev.nitrate.android.R.string.notify_action_later), partyAction(groupId, PartyActionReceiver.LATER))
+                if (party.ask == null) addAction(0, context.getString(dev.nitrate.android.R.string.notify_action_not_tonight), partyAction(groupId, PartyActionReceiver.SKIP))
             }
             .build()
         NotificationManagerCompat.from(context).notify(partyId(groupId), notification)
@@ -159,15 +160,15 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
     /** A postponement or "Not tonight" waiting for the user's yes or no (with the app closed: from the 15-minute check). */
     private fun postPartyAsk(group: dev.nitrate.core.partners.WatchGroup, ask: dev.nitrate.core.partners.PartyAsk, title: String, text: String) {
         if (!canNotify()) return
-        channel(PARTY_CHANNEL, "Group Watch Session reminders")
+        channel(PARTY_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_party))
         val notification = NotificationCompat.Builder(context, PARTY_CHANNEL)
             .setSmallIcon(dev.nitrate.android.R.drawable.ic_stat_new_episode)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
-            .addAction(0, "Yes", partyAction(group.id, PartyActionReceiver.VOTE, ask.id, yes = true))
-            .addAction(0, "No", partyAction(group.id, PartyActionReceiver.VOTE, ask.id, yes = false))
+            .addAction(0, context.getString(dev.nitrate.android.R.string.notify_action_yes), partyAction(group.id, PartyActionReceiver.VOTE, ask.id, yes = true))
+            .addAction(0, context.getString(dev.nitrate.android.R.string.notify_action_no), partyAction(group.id, PartyActionReceiver.VOTE, ask.id, yes = false))
             .build()
         NotificationManagerCompat.from(context).notify(partyId(group.id), notification)
     }
@@ -175,7 +176,7 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
     /** Someone in a group asked to change its schedule: Yes / No without opening the app; a tap opens the app on the question. */
     private fun postScheduleAsk(ask: dev.nitrate.core.partners.ScheduleNews, title: String, text: String) {
         if (!canNotify()) return
-        channel(REQUESTS_CHANNEL, REQUESTS_NAME)
+        channel(REQUESTS_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_requests))
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             putExtra(NewEpisodeNotifier.EXTRA_OPEN_SCHEDULE, ask.groupId)
             addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -187,8 +188,8 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .apply { if (open != null) setContentIntent(PendingIntent.getActivity(context, scheduleId(ask.groupId), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
-            .addAction(0, "Yes", scheduleVote(ask, yes = true))
-            .addAction(0, "No", scheduleVote(ask, yes = false))
+            .addAction(0, context.getString(dev.nitrate.android.R.string.notify_action_yes), scheduleVote(ask, yes = true))
+            .addAction(0, context.getString(dev.nitrate.android.R.string.notify_action_no), scheduleVote(ask, yes = false))
             .build()
         NotificationManagerCompat.from(context).notify(scheduleId(ask.groupId), notification)
     }
@@ -244,7 +245,7 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
     override suspend fun checkInvites() = checks.invites(invitesEnabled.first(), partnerRequestsEnabled.first(), partyRemindersEnabled.first())
 
     override fun tripNews(tripId: String, title: String, text: String) =
-        postSocial("trip:$tripId", title, text, TRIPS_CHANNEL, "Packing for a trip")
+        postSocial("trip:$tripId", title, text, TRIPS_CHANNEL, context.getString(dev.nitrate.android.R.string.notify_channel_trips))
 
     private fun postSocial(key: String, title: String, text: String, channel: String, channelName: String, openInvites: Boolean = false) {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -351,7 +352,6 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
         private const val INVITES_CHANNEL = "watch_invites"
         // The id is kept (Android keeps the user's settings for it); the name says what it holds now.
         private const val REQUESTS_CHANNEL = "partner_requests"
-        private const val REQUESTS_NAME = "Watch group requests"
         private const val PARTY_CHANNEL = "watch_party"
         private const val TRIPS_CHANNEL = "trips"
         private const val PARTY_TAG = "watch-party"
@@ -415,21 +415,21 @@ class PartyActionReceiver : android.content.BroadcastReceiver() {
                 if (container.server.userId == null) container.server.restoreSession()
                 when (action) {
                     LATER -> container.server.partyLater(groupId, 15)?.let { dev.nitrate.core.words.words("partners_done_postponed_to", it.clock).string() }
-                    SKIP -> container.server.partySkip(groupId)?.let { if (it.skipped) "Tonight's Group Watch Session is off." else "Asked the group to skip tonight." }
+                    SKIP -> container.server.partySkip(groupId)?.let { if (it.skipped) context.getString(dev.nitrate.android.R.string.notify_party_skipped) else context.getString(dev.nitrate.android.R.string.notify_party_skip_asked) }
                     SCHEDULE_VOTE -> {
                         val change = intent.getStringExtra(AndroidNewEpisodeNotifier.PARTY_REQUEST) ?: return@runCatching null
                         val yes = intent.getBooleanExtra(AndroidNewEpisodeNotifier.PARTY_YES, false)
                         container.server.voteSchedule(groupId, change, yes)
-                        if (yes) "Thanks: it changes once most of the group agrees." else "Thanks: the others will see your answer."
+                        if (yes) context.getString(dev.nitrate.android.R.string.notify_vote_schedule_yes) else context.getString(dev.nitrate.android.R.string.notify_vote_thanks)
                     }
                     VOTE -> {
                         val request = intent.getStringExtra(AndroidNewEpisodeNotifier.PARTY_REQUEST) ?: return@runCatching null
                         container.server.partyVote(groupId, request, intent.getBooleanExtra(AndroidNewEpisodeNotifier.PARTY_YES, false))
-                        "Thanks: the others will see your answer."
+                        context.getString(dev.nitrate.android.R.string.notify_vote_thanks)
                     }
                     else -> null
                 }
-            }.getOrElse { it.message ?: "That did not work" }
+            }.getOrElse { it.said() ?: context.getString(dev.nitrate.android.R.string.notify_did_not_work) }
             val manager = NotificationManagerCompat.from(context)
             val schedule = action == SCHEDULE_VOTE
             val id = if (schedule) AndroidNewEpisodeNotifier.scheduleId(groupId) else AndroidNewEpisodeNotifier.partyId(groupId)
@@ -441,7 +441,7 @@ class PartyActionReceiver : android.content.BroadcastReceiver() {
                     id,
                     NotificationCompat.Builder(context, if (schedule) "partner_requests" else "watch_party")
                         .setSmallIcon(dev.nitrate.android.R.drawable.ic_stat_new_episode)
-                        .setContentTitle(if (schedule) "Watch group schedule" else "Group Watch Session")
+                        .setContentTitle(if (schedule) context.getString(dev.nitrate.android.R.string.notify_schedule_title) else context.getString(dev.nitrate.android.R.string.notify_party_title))
                         .setContentText(said)
                         .setAutoCancel(true)
                         .setTimeoutAfter(60_000)

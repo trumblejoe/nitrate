@@ -40,7 +40,7 @@ data class VideoPath(
     val networkBps: Long? = null,
     val fileBps: Long? = null,
     /** How subtitles are drawn, and the second one (dual subtitles). */
-    val subtitles: String? = null,
+    val subtitles: Words? = null,
     val secondSubtitle: Words? = null,
     /** What the server converts to, when it does ("H.264 · 1920 px wide · 8 Mbps"). */
     val convertingTo: Words? = null,
@@ -78,7 +78,7 @@ data class VideoPath(
         level?.let { add(words("videopath_level") to Words.of(it)) }
         decoderWhy?.let { add(words("videopath_why_this_decoder") to it) }
         if (tunneled) add(words("videopath_decoding") to words("videopath_tunnelled"))
-        subtitles?.let { add(words("videopath_subtitles") to (secondSubtitle?.let { s -> words("videopath_subtitles_second", it, s) } ?: Words.of(it))) }
+        subtitles?.let { add(words("videopath_subtitles") to (secondSubtitle?.let { s -> words("videopath_subtitles_second", it, s) } ?: it)) }
     }
 
     /** The display, how smoothly it's going, and what's worth fixing. */

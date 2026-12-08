@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.components
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -96,7 +97,7 @@ internal fun UpdateDialog(state: UpdateState, onUpdate: (AppRelease) -> Unit, on
             Text(stringResource(R.string.update_dialog_up_to_date_body), style = MaterialTheme.typography.bodyMedium)
         }
         is UpdateState.Failed -> Panel(stringResource(R.string.update_dialog_failed_title), onDismiss, listOf(Choice(stringResource(R.string.update_dialog_ok), onDismiss))) {
-            Text(state.message, style = MaterialTheme.typography.bodyMedium)
+            Text(state.why.text(), style = MaterialTheme.typography.bodyMedium)
         }
         else -> Unit
     }

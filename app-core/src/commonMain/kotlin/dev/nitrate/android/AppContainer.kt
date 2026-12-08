@@ -1277,7 +1277,7 @@ class AppContainer(
             videoDecoder = player?.videoDecoder,
             audioDecoder = player?.audioDecoder,
             events = player?.events.orEmpty() + listOfNotNull(player?.item?.id?.let { trackNote(it) }?.takeIf { note -> player.events.none { note in it } }),
-            error = player?.error,
+            error = player?.error?.string(),
             uiFrames = player?.uiFrames.orEmpty(),
             screenFrames = screens,
         ).render()

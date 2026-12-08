@@ -20,7 +20,7 @@ suspend fun PlaybackSession.runTestPlay(server: MediaServer, itemId: String, cap
     val to = from + if (seeks) TestPlay.END_MS else TestPlay.PLAY_MS
     loadClip(itemId, from, to)
     val began = System.currentTimeMillis()
-    var failed: String? = null
+    var failed: dev.nitrate.core.words.Words? = null
     var seekStarted: Long? = null
     var seekResumeMs: Long? = null
     var seekFailed = false
@@ -50,7 +50,7 @@ suspend fun PlaybackSession.runTestPlay(server: MediaServer, itemId: String, cap
             passthroughAfter = audioPath.value.delivery == AudioDelivery.BITSTREAM
         }
         if (seekFailed || (plan.value != null && at >= to - 600)) break
-        if (System.currentTimeMillis() - began > TestPlay.END_MS + 120_000) { failed = "It didn't get going within two minutes"; break }
+        if (System.currentTimeMillis() - began > TestPlay.END_MS + 120_000) { failed = dev.nitrate.core.words.words("testplay_did_not_start"); break }
     }
     val trail = runCatching {
         trail(caps) { s -> s.copy(seekResumeMs = seekResumeMs, seekFailed = seekFailed, passthroughAfterSeek = passthroughAfter) }

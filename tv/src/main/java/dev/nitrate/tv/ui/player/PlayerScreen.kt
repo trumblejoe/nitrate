@@ -1070,7 +1070,7 @@ fun PlayerScreen(
             )
         }
         error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center))
+            Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center))
         }
         if (testPlay != null) Text(
             testLeft?.let { stringResource(R.string.player_screen_test_play_left, (it + 999) / 1000) } ?: stringResource(R.string.player_screen_test_play_starting),

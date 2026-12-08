@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On-screen text for the Android-only parts every Android app shares: notifications, the updater, the player. -->
+<resources>
+    <string name="notify_channel_new_episodes">New episodes</string>
+    <string name="notify_channel_new_seasons">New seasons</string>
+    <string name="notify_channel_invites">Invites to watch</string>
+    <string name="notify_channel_requests">Watch group requests</string>
+    <string name="notify_channel_trips">Packing for a trip</string>
+    <string name="notify_channel_party">Group Watch Session reminders</string>
+    <string name="notify_action_join">Join</string>
+    <string name="notify_action_later">+15 min</string>
+    <string name="notify_action_not_tonight">Not tonight</string>
+    <string name="notify_action_yes">Yes</string>
+    <string name="notify_action_no">No</string>
+    <string name="notify_party_skipped">Tonight\'s Group Watch Session is off.</string>
+    <string name="notify_party_skip_asked">Asked the group to skip tonight.</string>
+    <string name="notify_vote_schedule_yes">Thanks: it changes once most of the group agrees.</string>
+    <string name="notify_vote_thanks">Thanks: the others will see your answer.</string>
+    <string name="notify_did_not_work">That did not work.</string>
+    <string name="notify_schedule_title">Watch group schedule</string>
+    <string name="notify_party_title">Group Watch Session</string>
+</resources>
