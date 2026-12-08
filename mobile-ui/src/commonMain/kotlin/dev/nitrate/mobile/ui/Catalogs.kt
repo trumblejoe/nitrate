@@ -1,5 +1,8 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.saidText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,7 +106,7 @@ fun CatalogsScreen(actions: AppActions) {
                 if (catalogs == null || catalogs?.isFailure == true || list.isEmpty()) Text(
                     when {
                         catalogs == null -> stringResource(Res.string.catalogs_loading)
-                        catalogs?.isFailure == true -> stringResource(Res.string.catalogs_server_no_response, catalogs?.exceptionOrNull()?.message.toString())
+                        catalogs?.isFailure == true -> stringResource(Res.string.catalogs_server_no_response, catalogs?.exceptionOrNull()?.saidText().toString())
                         else -> stringResource(Res.string.catalogs_none)
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -119,7 +122,7 @@ fun CatalogsScreen(actions: AppActions) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(c.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(c.kind.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(c.kind.label.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text("›", style = MaterialTheme.typography.headlineSmall, color = accentColor())
             }
@@ -147,7 +150,7 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
         error = null
         runCatching { load() }
             .onSuccess { p -> if (p != null) { page = p; items.clear(); items += p.items; next = p.next } }
-            .onFailure { error = it.message ?: getString(Res.string.catalogs_catalog_no_response) }
+            .onFailure { error = it.said() ?: getString(Res.string.catalogs_catalog_no_response) }
     }
     LaunchedEffect(c, target) { show { if (target == null) client.root() else client.open(target) } }
 
@@ -166,7 +169,7 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(page?.title ?: c.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(page?.title?.text() ?: c.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     // Tagging, converting and the rest of managing a library happen in CLU itself.
                     if (c.kind == CatalogKind.CLU && target == null) {
                         val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
@@ -191,8 +194,8 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(s.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    s.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Text(s.title.text(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    s.subtitle?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 Text("›", style = MaterialTheme.typography.titleLarge, color = accentColor())
             }
@@ -200,8 +203,8 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
         items(items.filter { it.isBook }, key = { "b" + it.id }) { b ->
             Column(Modifier.pressable({ b.book?.let { actions.nav.navigate(CatalogBookRoute(catalogId, catalogJson.encodeToString(CatalogBook.serializer(), it))) } })) {
                 CatalogCover(actions, c, b.cover, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)))
-                Text(b.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                b.subtitle?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Text(b.title.text(), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                b.subtitle?.let { Text(it.text(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = NavBarClearance)) }

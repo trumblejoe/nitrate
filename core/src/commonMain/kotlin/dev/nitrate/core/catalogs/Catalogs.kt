@@ -1,15 +1,17 @@
 package dev.nitrate.core.catalogs
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /** What kind of server a catalog is. */
 @Serializable
-enum class CatalogKind(val label: String) {
+enum class CatalogKind(val label: Words) {
     /** Any OPDS 1.x catalog (Komga, Kavita, Calibre-web, CLU's feed, Codex…), with page streaming when offered. */
-    OPDS("OPDS catalog"),
+    OPDS(words("catalog_kind_opds")),
 
     /** CLU (Comic Library Utilities) through its token API: browse by publisher and series, reading position kept on CLU. */
-    CLU("CLU"),
+    CLU(words("catalog_kind_clu")),
 }
 
 /**
@@ -29,7 +31,7 @@ data class ComicCatalog(
         const val FEATURE = "catalogs"
 
         /** What the catalog pages say when the server offers none. */
-        const val NONE_SET_UP = "No comic catalogs are set up on your server yet. Your server's admin adds them (any OPDS catalog, or CLU) in Jellyfin's Dashboard → Plugins → Nitrate Companion → Comic catalogs."
+        val NONE_SET_UP: Words get() = words("catalog_none_set_up")
     }
 }
 
@@ -87,8 +89,8 @@ data class CatalogBook(
 @Serializable
 data class CatalogItem(
     val id: String,
-    val title: String,
-    val subtitle: String? = null,
+    val title: Words,
+    val subtitle: Words? = null,
     val summary: String? = null,
     val cover: String? = null,
     /** Where a section leads, for [CatalogClient.open]. */
@@ -101,7 +103,7 @@ data class CatalogItem(
 /** A page of a catalog: its sections and books, and where more of it is. */
 @Serializable
 data class CatalogPage(
-    val title: String,
+    val title: Words,
     val items: List<CatalogItem>,
     /** The next part of this page, for [CatalogClient.open]. */
     val next: String? = null,

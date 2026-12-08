@@ -3752,4 +3752,27 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="channel_problem_sources">Add something for the channel to play.</string>
     <string name="channel_problem_days">Each time slot needs at least one day.</string>
     <string name="channel_problem_who">Choose who can watch it, or allow everyone.</string>
+    <!-- Comic catalogs (core catalogs) -->
+    <string name="catalog_kind_opds">OPDS catalog</string>
+    <string name="catalog_kind_clu">CLU</string>
+    <string name="catalog_none_set_up">No comic catalogs are set up on your server yet. Your server's admin adds them (any OPDS catalog, or CLU) in Jellyfin's Dashboard → Plugins → Nitrate Companion → Comic catalogs.</string>
+    <string name="catalog_recent">Recently added</string>
+    <string name="catalog_to_read">To read</string>
+    <string name="catalog_favorites">Favourites</string>
+    <string name="catalog_publishers">Publishers</string>
+    <string name="catalog_all_series">All series</string>
+    <string name="catalog_issues">Issues</string>
+    <string name="catalog_issue">Issue %1$d</string>
+    <string name="catalog_unknown_page">Unknown CLU page: %1$s.</string>
+    <string name="catalog_returned_error">The catalog returned an error (%1$d).</string>
+    <string name="catalog_unreachable">The catalog could not be reached.</string>
+    <string name="catalog_book_failed">The server could not fetch this book (%1$d).</string>
+    <plurals name="catalog_series_count">
+        <item quantity="one">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+    <plurals name="catalog_issue_count">
+        <item quantity="one">%1$d issue</item>
+        <item quantity="other">%1$d issues</item>
+    </plurals>
 </resources>

@@ -1,5 +1,6 @@
 package dev.nitrate.core.catalogs
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.comics.ComicListing
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -17,7 +18,7 @@ class CatalogClientsTest {
         override suspend fun text(url: String): String {
             asked += url
             return pages[url] ?: pages.entries.filter { url.startsWith(it.key) }.maxByOrNull { it.key.length }?.value
-                ?: throw CatalogException("The catalog has nothing at that address (404).")
+                ?: throw CatalogException(dev.nitrate.core.words.Words.plain("The catalog has nothing at that address (404)."))
         }
         override fun fetchUrl(url: String) = "proxy:$url"
         override suspend fun book(url: String): ComicListing? = null
@@ -44,13 +45,13 @@ class CatalogClientsTest {
         assertEquals(40, book.pageCount)
         assertEquals("http://k/opds/v1.2/books/b1/file", book.fileUrl)
         val found = c.search("saga")!!
-        assertEquals("“saga”", found.title)
+        assertEquals("“saga”", found.title.english())
         assertTrue(asked.last().endsWith("/opds/v1.2/search?search=saga"))
     }
 
     @Test fun aRefusalComesThroughInWords() = runBlocking {
         val e = assertFailsWith<CatalogException> { catalogClient(link(ComicCatalog("k", "K", "http://k/opds"), emptyMap())).root() }
-        assertTrue(e.message!!.contains("404"))
+        assertTrue(e.words.english().contains("404"))
     }
 
     @Test fun cluBrowsesIssues() = runBlocking {

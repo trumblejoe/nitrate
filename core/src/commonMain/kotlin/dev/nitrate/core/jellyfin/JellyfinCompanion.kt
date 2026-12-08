@@ -774,9 +774,9 @@ internal class JellyfinCatalogs(private val client: JellyfinClient) {
         override suspend fun text(url: String): String = try {
             client.get("Nitrate", "Catalogs", id, "Fetch", query = mapOf("url" to url)).bodyAsText()
         } catch (e: ClientRequestException) {
-            throw dev.nitrate.core.catalogs.CatalogException(problem(e) ?: "The catalog returned an error (${e.response.status.value}).")
+            throw dev.nitrate.core.catalogs.CatalogException(problem(e)?.let(dev.nitrate.core.words.Words::plain) ?: dev.nitrate.core.words.words("catalog_returned_error", e.response.status.value))
         } catch (e: io.ktor.client.plugins.ServerResponseException) {
-            throw dev.nitrate.core.catalogs.CatalogException(runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull() ?: "The catalog could not be reached.")
+            throw dev.nitrate.core.catalogs.CatalogException(runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull()?.let(dev.nitrate.core.words.Words::plain) ?: dev.nitrate.core.words.words("catalog_unreachable"))
         }
 
         override fun fetchUrl(url: String) = client.url("Nitrate", "Catalogs", id, "Fetch", query = mapOf("url" to url))
@@ -785,9 +785,9 @@ internal class JellyfinCatalogs(private val client: JellyfinClient) {
             val dto: ComicListingDto = JellyfinJson.decodeFromString(client.get("Nitrate", "Catalogs", id, "Book", query = mapOf("url" to url)).bodyAsText())
             dev.nitrate.core.comics.ComicListing(dto.format, dto.pages.map { dev.nitrate.core.comics.ComicPageInfo(it.name, it.width, it.height, it.size) }, dto.comicInfo)
         } catch (e: ClientRequestException) {
-            if (e.response.status.value == 422) null else throw dev.nitrate.core.catalogs.CatalogException(problem(e) ?: "The server could not fetch this book (${e.response.status.value}).")
+            if (e.response.status.value == 422) null else throw dev.nitrate.core.catalogs.CatalogException(problem(e)?.let(dev.nitrate.core.words.Words::plain) ?: dev.nitrate.core.words.words("catalog_book_failed", e.response.status.value))
         } catch (e: io.ktor.client.plugins.ServerResponseException) {
-            throw dev.nitrate.core.catalogs.CatalogException(runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull() ?: "The catalog could not be reached.")
+            throw dev.nitrate.core.catalogs.CatalogException(runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull()?.let(dev.nitrate.core.words.Words::plain) ?: dev.nitrate.core.words.words("catalog_unreachable"))
         }
 
         override fun pageUrl(url: String, index: Int) = client.url("Nitrate", "Catalogs", id, "Book", "Pages", index.toString(), query = mapOf("url" to url))

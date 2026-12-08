@@ -1,5 +1,8 @@
 package dev.nitrate.tv.ui.comics
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.saidText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,8 +80,8 @@ fun CatalogsScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 Text(stringResource(R.string.catalogs_title), style = MaterialTheme.typography.headlineMedium)
                 when {
                     catalogs == null -> stringResource(R.string.catalogs_loading)
-                    catalogs?.isFailure == true -> stringResource(R.string.catalogs_server_failed, catalogs?.exceptionOrNull()?.message.toString())
-                    list.isEmpty() -> ComicCatalog.NONE_SET_UP
+                    catalogs?.isFailure == true -> stringResource(R.string.catalogs_server_failed, catalogs?.exceptionOrNull()?.saidText().toString())
+                    list.isEmpty() -> ComicCatalog.NONE_SET_UP.text()
                     else -> null
                 }?.let { note -> Text(
                     note,
@@ -90,7 +93,7 @@ fun CatalogsScreen(container: AppContainer, onOpen: (String) -> Unit) {
             Card(onClick = { onOpen(c.id) }, modifier = Modifier.width(720.dp).let { if (c == list.first()) it.focusRequester(first) else it }) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                     Text(c.name, style = MaterialTheme.typography.titleLarge)
-                    Text(c.kind.label, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(c.kind.label.text(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -117,7 +120,7 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
         error = null
         runCatching { load() }
             .onSuccess { p -> if (p != null) { page = p; items.clear(); items += p.items; next = p.next } }
-            .onFailure { error = it.message ?: noResponse }
+            .onFailure { error = it.said() ?: noResponse }
     }
     LaunchedEffect(c, target) {
         show { if (target == null) client.root() else client.open(target) }
@@ -146,7 +149,7 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 var qr by remember { mutableStateOf(false) }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(page?.title ?: c.name, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(page?.title?.text() ?: c.name, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // Tagging, converting and the rest of managing a library happen in CLU itself: on a phone or computer.
                     if (c.kind == CatalogKind.CLU && target == null) OutlinedButton(onClick = { qr = true }) { Text(stringResource(R.string.catalogs_open_clu_on_phone)) }
                 }
@@ -176,8 +179,8 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
                 modifier = Modifier.height(96.dp).let { if (i == 0) it.focusRequester(first) else it },
             ) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.Center) {
-                    Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    s.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Text(s.title.text(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    s.subtitle?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }
@@ -188,7 +191,7 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
                     onClick = { b.book?.let(onRead) },
                     modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).let { if (i == 0 && sections.isEmpty()) it.focusRequester(first) else it },
                 ) { CatalogCover(container, c, b.cover) }
-                Text(b.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                Text(b.title.text(), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
