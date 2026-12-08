@@ -148,13 +148,13 @@ fun windowSizeDp(): androidx.compose.ui.unit.DpSize {
 }
 
 /** The screenplay transfer page for a computer on the same Wi-Fi: where it is, and its PIN. */
-data class TransferState(val running: Boolean = false, val address: String? = null, val pin: String? = null, val note: String? = null)
+data class TransferState(val running: Boolean = false, val address: String? = null, val pin: String? = null, val note: dev.nitrate.core.words.Words? = null)
 
 /** Serves the transfer page while switched on. */
 interface ScriptTransfer {
     val state: kotlinx.coroutines.flow.StateFlow<TransferState>
     fun start()
-    fun stop(note: String? = null)
+    fun stop(note: dev.nitrate.core.words.Words? = null)
 }
 
 /** The transfer page for [store]'s scripts, or null where the platform can't serve one (iOS for now). */

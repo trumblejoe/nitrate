@@ -1,5 +1,6 @@
 package dev.nitrate.core.writing
 
+import dev.nitrate.core.words.english
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -157,7 +158,7 @@ class TransferServerTest {
             repeat(TransferServer.MAX_BAD_PINS) { assertEquals(403, get("/api/docs?pin=0").first) }
             runBlocking { kotlinx.coroutines.withTimeout(5_000) { server.state.first { !it.running } } }
             assertFalse(server.state.value.running)
-            assertTrue(server.state.value.note!!.contains("incorrect PINs"))
+            assertTrue(server.state.value.note!!.english().contains("incorrect PINs"))
         } finally {
             server.stop()
         }

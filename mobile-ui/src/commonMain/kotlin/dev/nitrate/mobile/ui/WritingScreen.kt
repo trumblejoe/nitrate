@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -123,6 +124,7 @@ import dev.nitrate.mobile.ui.res.writing_screen_move_to_account
 import dev.nitrate.mobile.ui.res.writing_screen_moved_to
 import dev.nitrate.mobile.ui.res.writing_screen_new_script
 import dev.nitrate.mobile.ui.res.writing_screen_off
+import dev.nitrate.mobile.ui.res.writing_screen_place_when
 import dev.nitrate.mobile.ui.res.writing_screen_open_failed
 import dev.nitrate.mobile.ui.res.writing_screen_pin
 import dev.nitrate.mobile.ui.res.writing_screen_restored
@@ -304,7 +306,7 @@ fun WritingScreen(
     DisposableEffect(transfer) { onDispose { transfer?.stop() } }
     val transferOffBackground = stringResource(Res.string.writing_screen_transfer_off_background)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (transfer?.state?.value?.running == true) transfer.stop(transferOffBackground)
+        if (transfer?.state?.value?.running == true) transfer.stop(dev.nitrate.core.words.Words.plain(transferOffBackground))
     }
 
     fun open(id: String) = scope.launch {
@@ -370,7 +372,7 @@ fun WritingScreen(
                     sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> " · " + stringResource(Res.string.writing_screen_shared_offline)
                     others.isNotEmpty() -> " · " + stringResource(Res.string.writing_screen_with_others, others.joinToString { it.userName })
                     sessionPending -> " · " + stringResource(Res.string.writing_screen_sending)
-                    else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel }.orEmpty()
+                    else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel.text() }.orEmpty()
                 }
                 Text(
                     stringResource(Res.string.writing_screen_words_pages, Fountain.wordCount(value.text), dev.nitrate.mobile.platform.formatDecimal(Fountain.estimatePages(value.text).toDouble(), 1)) + "$sharedNote${if (status.isNotEmpty()) " · $status" else ""}",
@@ -422,7 +424,7 @@ fun WritingScreen(
                         modifier = Modifier.clickable { open(doc.id) },
                         headlineContent = { Text(doc.title) },
                         supportingContent = {
-                            Text(doc.placeLabel + " · " + dev.nitrate.mobile.platform.formatDateTime(doc.modifiedMs))
+                            Text(stringResource(Res.string.writing_screen_place_when, doc.placeLabel.text(), dev.nitrate.mobile.platform.formatDateTime(doc.modifiedMs)))
                         },
                         trailingContent = {
                             if (confirm) {
@@ -616,7 +618,7 @@ fun TransferDialog(state: dev.nitrate.mobile.platform.TransferState, onToggle: (
                     }
                     state.running -> Text(stringResource(Res.string.writing_screen_transfer_no_address, state.pin.toString()))
                     else -> Text(
-                        state.note ?: stringResource(Res.string.writing_screen_off),
+                        state.note?.text() ?: stringResource(Res.string.writing_screen_off),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

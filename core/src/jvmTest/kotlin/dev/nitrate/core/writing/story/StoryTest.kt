@@ -1,5 +1,6 @@
 package dev.nitrate.core.writing.story
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.writing.TextOperation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -182,7 +183,7 @@ class StoryTest {
 
     @Test fun activityGroupsBursts() {
         fun act(v: Long, who: String, at: Long, scene: String) =
-            Activity(who, who, at, at, Ref.scene(scene), scene, Activity.Kind.WROTE, 1, v, v)
+            Activity(who, who, at, at, Ref.scene(scene), dev.nitrate.core.words.Words.plain(scene), Activity.Kind.WROTE, 1, v, v)
         val grouped = Activities.group(listOf(act(1, "ann", 0, "s1"), act(2, "ann", 60_000, "s1"), act(3, "bob", 70_000, "s1"), act(4, "ann", 80_000, "s2"), act(5, "ann", 3_600_000, "s2")))
         assertEquals(listOf(5L to 5L, 4L to 4L, 3L to 3L, 1L to 2L), grouped.map { it.fromVersion to it.toVersion })
         assertEquals(2, grouped.last().count)
@@ -219,7 +220,7 @@ class StoryTest {
         log.forEach { e -> e.records.forEach { story = story.apply(it, e.userId, e.userName, e.atMs) } }
         val scenes = Outline.scenes(op1.apply(text0))
         val acts = History.activities(log, story, scenes)
-        assertEquals(listOf("ann commented on SAM", "bob edited SAM", "bob edited INT. A"), acts.map { "${it.userName} ${it.kind.verb} ${it.targetName}" })
+        assertEquals(listOf("ann commented on SAM", "bob edited SAM", "bob edited INT. A"), acts.map { it.line.english() })
         val (text, who) = History.attribution(text0, "u1", log)
         assertEquals(op1.apply(text0), text)
         assertEquals("u2", who.at(text.indexOf("Two")))

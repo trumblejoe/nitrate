@@ -2965,4 +2965,34 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="bd_black">Black</string>
     <string name="bd_pure_black_oled_screens">Pure black, for OLED screens</string>
     <string name="fx_occasion_detail">%1$s: %2$s</string>
+    <!-- Writing: where a script lives, the transfer page, story progress, links and activity -->
+    <string name="writing_place_from">From %1$s</string>
+    <string name="writing_place_shared">Shared with %1$s</string>
+    <string name="writing_place_synced">Synced</string>
+    <string name="writing_place_device">On this device</string>
+    <string name="transfer_ports_busy">Could not start: ports %1$d–%2$d are in use.</string>
+    <string name="transfer_bad_pins">Turned off after %1$d incorrect PINs.</string>
+    <string name="transfer_idle">Turned off after 15 minutes without use.</string>
+    <string name="transfer_stopped">Stopped.</string>
+    <string name="story_status_todo">To do</string>
+    <string name="story_status_drafting">Drafting</string>
+    <string name="story_status_done">Done</string>
+    <string name="story_edge_appears">Appears in</string>
+    <string name="story_edge_set_in">Set in</string>
+    <string name="story_edge_relates">Relationship</string>
+    <string name="story_edge_linked">Linked to scene</string>
+    <string name="story_act_wrote">%1$s edited %2$s</string>
+    <string name="story_act_scene_details">%1$s changed the details of %2$s</string>
+    <string name="story_act_entry">%1$s edited %2$s</string>
+    <string name="story_act_list">%1$s changed the list %2$s</string>
+    <string name="story_act_link">%1$s linked %2$s</string>
+    <string name="story_act_comment">%1$s commented on %2$s</string>
+    <string name="story_act_deleted">%1$s deleted %2$s</string>
+    <string name="story_act_restored">%1$s restored %2$s</string>
+    <string name="story_name_title_page">the title page</string>
+    <string name="story_name_removed_scene">a scene since removed</string>
+    <string name="story_name_scene">a scene</string>
+    <string name="story_name_entry">an entry</string>
+    <string name="story_name_list">a list</string>
+    <string name="story_name_pair">%1$s and %2$s</string>
 </resources>

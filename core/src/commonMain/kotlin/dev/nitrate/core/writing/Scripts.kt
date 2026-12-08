@@ -1,5 +1,7 @@
 package dev.nitrate.core.writing
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /**
  * A saved screenplay. [sharedId] when it's synced with the signed-in account's server (privately,
  * or shared with [sharedWith]); [ownerName] when someone else owns it and shared it.
@@ -16,11 +18,11 @@ data class WritingDoc(
     val isShared get() = sharedId != null && (sharedWith.isNotEmpty() || ownerName != null)
 
     /** Where it lives, for document lists: someone's, shared, synced, or only here. */
-    val placeLabel: String get() = when {
-        ownerName != null -> "From $ownerName"
-        isShared -> "Shared with " + sharedWith.joinToString()
-        sharedId != null -> "Synced"
-        else -> "On this device"
+    val placeLabel: Words get() = when {
+        ownerName != null -> words("writing_place_from", ownerName)
+        isShared -> words("writing_place_shared", sharedWith.joinToString())
+        sharedId != null -> words("writing_place_synced")
+        else -> words("writing_place_device")
     }
 }
 

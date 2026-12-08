@@ -1,5 +1,7 @@
 package dev.nitrate.core.writing.story
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /**
@@ -58,7 +60,7 @@ data class Ref(val kind: Kind, val id: String) {
 
 data class StoryLink(val id: String, val from: Ref, val to: Ref, val label: String, val record: StoryRecord)
 
-enum class SceneStatus(val label: String) { TODO("To do"), DRAFTING("Drafting"), DONE("Done") }
+enum class SceneStatus(val label: Words) { TODO(words("story_status_todo")), DRAFTING(words("story_status_drafting")), DONE(words("story_status_done")) }
 
 /** A scene's own details (its text is in the script). */
 data class SceneMeta(

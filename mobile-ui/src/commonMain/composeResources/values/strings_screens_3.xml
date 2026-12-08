@@ -174,13 +174,12 @@
     <string name="story_panels_shared_only">Only for shared scripts</string>
     <string name="story_panels_activity">Activity</string>
     <string name="story_panels_refresh">Refresh</string>
-    <string name="story_panels_activity_line">%1$s %2$s %3$s</string>
-    <plurals name="story_panels_activity_line_changes">
-        <item quantity="one">%1$s %2$s %3$s (%4$d change)</item>
-        <item quantity="other">%1$s %2$s %3$s (%4$d changes)</item>
+        <plurals name="story_panels_activity_line_changes">
+        <item quantity="one">%1$s (%2$d change)</item>
+        <item quantity="other">%1$s (%2$d changes)</item>
     </plurals>
     <string name="story_panels_version_title">As it was at %1$s</string>
-    <string name="story_panels_version_after">After %1$s %2$s %3$s.</string>
+    <string name="story_panels_version_after">After %1$s.</string>
     <string name="story_panels_restore_confirm">Tap again to restore the script</string>
     <string name="story_panels_restore_version">Restore this version</string>
     <string name="story_panels_map_scenes">Scenes</string>

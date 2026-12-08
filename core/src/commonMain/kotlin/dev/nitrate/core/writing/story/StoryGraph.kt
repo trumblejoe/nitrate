@@ -1,18 +1,20 @@
 package dev.nitrate.core.writing.story
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlin.math.max
 import kotlin.math.sqrt
 
 /** What a line on the map means; each kind has its own colour and can be filtered. */
-enum class EdgeKind(val label: String) {
+enum class EdgeKind(val label: Words) {
     /** A character speaks in a scene (from the script). */
-    APPEARS("Appears in"),
+    APPEARS(words("story_edge_appears")),
     /** A scene is set in a location (from its heading). */
-    SET_IN("Set in"),
+    SET_IN(words("story_edge_set_in")),
     /** A link a writer made between two entries. */
-    RELATES("Relationship"),
+    RELATES(words("story_edge_relates")),
     /** A link a writer made between a scene and an entry (or two scenes). */
-    LINKED("Linked to scene"),
+    LINKED(words("story_edge_linked")),
 }
 
 data class MapNode(

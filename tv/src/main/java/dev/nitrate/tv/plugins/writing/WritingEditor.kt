@@ -1,5 +1,6 @@
 package dev.nitrate.tv.plugins.writing
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.android.writing.asTransferDocs
 import android.content.ActivityNotFoundException
@@ -308,7 +309,7 @@ fun WritingEditor(
                     sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> stringResource(R.string.writing_editor_note_offline)
                     others.isNotEmpty() -> stringResource(R.string.writing_editor_note_with, others.joinToString { it.userName })
                     sessionPending -> stringResource(R.string.writing_editor_note_sending)
-                    else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel }.orEmpty()
+                    else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel.text() }.orEmpty()
                 }
                 Text(
                     stringResource(R.string.writing_editor_counts, Fountain.wordCount(value.text), Fountain.estimatePages(value.text), sharedNote, if (status.isNotEmpty()) stringResource(R.string.writing_editor_note_status, status) else ""),
@@ -439,7 +440,7 @@ private fun Documents(
                         transfer.running && transfer.address != null ->
                             stringResource(R.string.writing_editor_transfer_on, transfer.address.toString(), transfer.pin.toString())
                         transfer.running -> stringResource(R.string.writing_editor_transfer_no_address, transfer.pin.toString())
-                        else -> transfer.note ?: stringResource(R.string.writing_editor_transfer_off)
+                        else -> transfer.note?.text() ?: stringResource(R.string.writing_editor_transfer_off)
                     },
                 )
             },
@@ -456,7 +457,7 @@ private fun Documents(
                         onClick = { onOpen(doc.id) },
                         onLongClick = { confirmDelete = doc.id },
                         headlineContent = { Text(doc.title) },
-                        supportingContent = { Text(doc.placeLabel + " · " + format.format(Date(doc.modifiedMs))) },
+                        supportingContent = { Text(stringResource(R.string.writing_editor_place_when, doc.placeLabel.text(), format.format(Date(doc.modifiedMs)))) },
                         modifier = Modifier.weight(1f),
                     )
                     // The visible way to what holding OK on a document does.

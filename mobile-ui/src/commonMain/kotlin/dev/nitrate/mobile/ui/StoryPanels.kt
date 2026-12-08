@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,7 +90,6 @@ import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.story_panels_a_scene
 import dev.nitrate.mobile.ui.res.story_panels_activity
-import dev.nitrate.mobile.ui.res.story_panels_activity_line
 import dev.nitrate.mobile.ui.res.story_panels_activity_line_changes
 import dev.nitrate.mobile.ui.res.story_panels_add
 import dev.nitrate.mobile.ui.res.story_panels_add_comment
@@ -231,7 +231,7 @@ private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, on
             Text("${scene.index + 1}. ${scene.heading}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             meta?.synopsis?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             val facts = listOfNotNull(
-                meta?.status?.label,
+                meta?.status?.label?.text(),
                 meta?.assigneeName?.let { "→ $it" },
                 scene.characters.takeIf { it.isNotEmpty() }?.joinToString(),
                 commentCount.takeIf { comments > 0 },
@@ -297,7 +297,7 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(meta.status == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, clearStatus = true))) }, label = { Text(stringResource(Res.string.story_panels_not_set)) })
                 SceneStatus.entries.forEach { st ->
-                    FilterChip(meta.status == st, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, status = st))) }, label = { Text(st.label) })
+                    FilterChip(meta.status == st, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, status = st))) }, label = { Text(st.label.text()) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -600,7 +600,7 @@ fun ActivityPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
             Row(Modifier.fillMaxWidth().clickable { viewing = a }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(Color(StoryColors.writer(a.userId)), CircleShape))
                 Column(Modifier.padding(start = 10.dp)) {
-                    Text(if (a.count > 1) pluralStringResource(Res.plurals.story_panels_activity_line_changes, a.count, a.userName, a.kind.verb, a.targetName, a.count) else stringResource(Res.string.story_panels_activity_line, a.userName, a.kind.verb, a.targetName), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (a.count > 1) pluralStringResource(Res.plurals.story_panels_activity_line_changes, a.count, a.line.text(), a.count) else a.line.text(), style = MaterialTheme.typography.bodyMedium)
                     Text(whenText(a.untilMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -619,7 +619,7 @@ private fun VersionDialog(ctx: StoryContext, history: StoryHistory, activity: Ac
         title = { Text(stringResource(Res.string.story_panels_version_title, whenText(activity.untilMs))) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).fadingScroll()) {
-                Text(stringResource(Res.string.story_panels_version_after, activity.userName, activity.kind.verb, activity.targetName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.story_panels_version_after, activity.line.text()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 Text(text?.let(Outline::stripMarkers) ?: stringResource(Res.string.story_panels_loading), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             }
@@ -664,7 +664,7 @@ fun MapPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
                 FilterChip(
                     k in filter.edgeKinds,
                     { filter = filter.copy(edgeKinds = if (k in filter.edgeKinds) filter.edgeKinds - k else filter.edgeKinds + k) },
-                    label = { Text(k.label) },
+                    label = { Text(k.label.text()) },
                     leadingIcon = { Box(Modifier.size(10.dp).background(Color(StoryColors.edge(k)), CircleShape)) },
                 )
             }

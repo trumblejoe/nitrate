@@ -1,5 +1,7 @@
 package dev.nitrate.core.writing.story
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.writing.ScriptEdit
 import dev.nitrate.core.writing.TextOperation
 
@@ -11,7 +13,7 @@ object History {
         val items = mutableListOf<Activity>()
         for (e in log) {
             if (e.op != null) {
-                val name = e.sceneId?.let { sceneNames[it] } ?: if (e.sceneId == null) "the title page" else "a scene since removed"
+                val name = e.sceneId?.let { sceneNames[it] }?.let(Words::plain) ?: if (e.sceneId == null) words("story_name_title_page") else words("story_name_removed_scene")
                 items += Activity(e.userId, e.userName, e.atMs, e.atMs, e.sceneId?.let(Ref::scene), name, Activity.Kind.WROTE, 1, e.version, e.version)
             }
             for (c in e.records) items += describe(c, e, story, sceneNames)
@@ -20,31 +22,32 @@ object History {
     }
 
     private fun describe(c: RecordChange, e: ScriptEdit, story: Story, sceneNames: Map<String, String>): Activity {
-        fun act(kind: Activity.Kind, target: Ref?, name: String) = Activity(e.userId, e.userName, e.atMs, e.atMs, target, name, kind, 1, e.version, e.version)
+        fun act(kind: Activity.Kind, target: Ref?, name: Words) = Activity(e.userId, e.userName, e.atMs, e.atMs, target, name, kind, 1, e.version, e.version)
         val record = story.records[c.id]
         return when (c.type) {
             RecordTypes.SCENE -> {
                 val sceneId = c.id.removePrefix("scene-")
-                act(if (c.delete) Activity.Kind.DELETED else Activity.Kind.SCENE_DETAILS, Ref.scene(sceneId), sceneNames[sceneId] ?: "a scene")
+                act(if (c.delete) Activity.Kind.DELETED else Activity.Kind.SCENE_DETAILS, Ref.scene(sceneId), sceneNames[sceneId]?.let(Words::plain) ?: words("story_name_scene"))
             }
-            RecordTypes.ENTRY -> act(if (c.delete) Activity.Kind.DELETED else Activity.Kind.ENTRY, Ref.entry(c.id), c.set["name"] ?: record?.get("name") ?: "an entry")
-            RecordTypes.LIST -> act(if (c.delete) Activity.Kind.DELETED else Activity.Kind.LIST, null, c.set["name"] ?: record?.get("name") ?: "a list")
+            RecordTypes.ENTRY -> act(if (c.delete) Activity.Kind.DELETED else Activity.Kind.ENTRY, Ref.entry(c.id), (c.set["name"] ?: record?.get("name"))?.let(Words::plain) ?: words("story_name_entry"))
+            RecordTypes.LIST -> act(if (c.delete) Activity.Kind.DELETED else Activity.Kind.LIST, null, (c.set["name"] ?: record?.get("name"))?.let(Words::plain) ?: words("story_name_list"))
             RecordTypes.LINK -> {
                 val from = c.set["from"] ?: record?.get("from")
                 val to = c.set["to"] ?: record?.get("to")
-                act(if (c.delete) Activity.Kind.DELETED else Activity.Kind.LINK, from?.let(Ref::parse), listOfNotNull(from, to).joinToString(" and ") { nameOf(it, story, sceneNames) })
+                act(if (c.delete) Activity.Kind.DELETED else Activity.Kind.LINK, from?.let(Ref::parse), listOfNotNull(from, to).map { nameOf(it, story, sceneNames) }.let { if (it.size == 2) words("story_name_pair", it[0], it[1]) else it.firstOrNull() ?: Words.plain("") })
             }
             RecordTypes.COMMENT -> {
                 val on = c.set["on"] ?: record?.get("on") ?: ""
                 act(Activity.Kind.COMMENT, Ref.parse(on), nameOf(on, story, sceneNames))
             }
-            else -> act(Activity.Kind.ENTRY, null, c.type)
+            else -> act(Activity.Kind.ENTRY, null, Words.plain(c.type))
         }
     }
 
-    fun nameOf(ref: String, story: Story, sceneNames: Map<String, String>): String = when (val r = Ref.parse(ref)) {
-        null -> ref
-        else -> if (r.kind == Ref.Kind.SCENE) sceneNames[r.id] ?: "a scene" else story.entry(r.id)?.name ?: story.records[r.id]?.get("name") ?: "an entry"
+    fun nameOf(ref: String, story: Story, sceneNames: Map<String, String>): Words = when (val r = Ref.parse(ref)) {
+        null -> Words.plain(ref)
+        else -> if (r.kind == Ref.Kind.SCENE) sceneNames[r.id]?.let(Words::plain) ?: words("story_name_scene")
+        else (story.entry(r.id)?.name ?: story.records[r.id]?.get("name"))?.let(Words::plain) ?: words("story_name_entry")
     }
 
     /** The scene a text change landed in: the marker on the heading at or before where it starts (as the server works it out). */

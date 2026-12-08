@@ -165,7 +165,7 @@ actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStor
                 scope.launch { server.state.collect { s -> out.value = TransferState(s.running, s.address, s.pin, s.note) } }
             }
             override fun start() = server.start(dev.nitrate.android.writing.lanAddress(context))
-            override fun stop(note: String?) = server.stop(note)
+            override fun stop(note: dev.nitrate.core.words.Words?) = server.stop(note)
         }
     }
 }

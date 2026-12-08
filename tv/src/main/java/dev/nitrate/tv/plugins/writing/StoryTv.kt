@@ -1,5 +1,6 @@
 package dev.nitrate.tv.plugins.writing
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -154,7 +155,7 @@ private fun ScenesTv(ctx: StoryContext, onOpen: (String) -> Unit) {
                 headlineContent = { Text("${scene.index + 1}. ${scene.heading}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = {
                     val facts = listOfNotNull(
-                        meta?.synopsis?.takeIf { it.isNotBlank() }, meta?.status?.label, meta?.assigneeName?.let { "→ $it" },
+                        meta?.synopsis?.takeIf { it.isNotBlank() }, meta?.status?.label?.text(), meta?.assigneeName?.let { "→ $it" },
                         scene.characters.takeIf { it.isNotEmpty() }?.joinToString(), pluralStringResource(R.plurals.story_tv_comments, comments, comments).takeIf { comments > 0 },
                     )
                     if (facts.isNotEmpty()) Text(facts.joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -201,7 +202,7 @@ private fun SceneDetail(ctx: StoryContext, sceneId: String, onDone: () -> Unit) 
         Text(stringResource(R.string.story_tv_progress), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(meta.status == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, clearStatus = true))) }) { Text(stringResource(R.string.story_tv_not_set)) }
-            SceneStatus.entries.forEach { st -> FilterChip(meta.status == st, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, status = st))) }) { Text(st.label) } }
+            SceneStatus.entries.forEach { st -> FilterChip(meta.status == st, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, status = st))) }) { Text(st.label.text()) } }
         }
         Text(stringResource(R.string.story_tv_who_writing), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -416,7 +417,7 @@ private fun ActivityTv(ctx: StoryContext, onOpen: (Activity) -> Unit) {
                 selected = false,
                 onClick = { onOpen(a) },
                 leadingContent = { Box(Modifier.size(12.dp).background(Color(StoryColors.writer(a.userId)), CircleShape)) },
-                headlineContent = { Text(if (a.count > 1) stringResource(R.string.story_tv_activity_count, a.userName, a.kind.verb, a.targetName, a.count) else stringResource(R.string.story_tv_activity, a.userName, a.kind.verb, a.targetName)) },
+                headlineContent = { Text(if (a.count > 1) stringResource(R.string.story_tv_activity_count, a.line.text(), a.count) else a.line.text()) },
                 supportingContent = { Text(whenText(a.untilMs)) },
                 modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
             )
@@ -433,7 +434,7 @@ private fun VersionView(ctx: StoryContext, activity: Activity, onDone: () -> Uni
     val first = remember { FocusRequester() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.story_tv_as_it_was, whenText(activity.untilMs)), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.story_tv_after, activity.userName, activity.kind.verb, activity.targetName), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.story_tv_after, activity.line.text()), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.story_tv_back)) }
             OutlinedButton(onClick = {
@@ -482,7 +483,7 @@ private fun MapTv(ctx: StoryContext, onOpen: (Ref) -> Unit) {
                 val k = EdgeKind.entries[i]
                 FilterChip(k in filter.edgeKinds, { filter = filter.copy(edgeKinds = if (k in filter.edgeKinds) filter.edgeKinds - k else filter.edgeKinds + k) }, leadingIcon = {
                     Box(Modifier.size(10.dp).background(Color(StoryColors.edge(k)), CircleShape))
-                }) { Text(k.label) }
+                }) { Text(k.label.text()) }
             }
             item { FilterChip(filter.showScenes, { filter = filter.copy(showScenes = !filter.showScenes) }) { Text(stringResource(R.string.story_tv_scenes_filter)) } }
             items(lists.size) { i ->

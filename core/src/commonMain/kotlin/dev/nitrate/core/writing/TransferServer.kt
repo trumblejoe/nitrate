@@ -1,5 +1,7 @@
 package dev.nitrate.core.writing
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import io.ktor.http.decodeURLPart
 import io.ktor.http.decodeURLQueryComponent
 import io.ktor.network.selector.SelectorManager
@@ -253,7 +255,7 @@ if(pin)load().catch(()=>{});
  * Turns itself off after [IDLE_MS] without requests or [MAX_BAD_PINS] wrong PINs.
  */
 class TransferServer(private val docs: TransferDocs) {
-    data class State(val running: Boolean = false, val address: String? = null, val pin: String? = null, val note: String? = null)
+    data class State(val running: Boolean = false, val address: String? = null, val pin: String? = null, val note: Words? = null)
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
@@ -273,21 +275,21 @@ class TransferServer(private val docs: TransferDocs) {
             val sel = SelectorManager(Dispatchers.Default).also { selector = it }
             val server = PORTS.firstNotNullOfOrNull { port -> runCatching { aSocket(sel).tcp().bind("0.0.0.0", port) }.getOrNull() }
             if (server == null) {
-                stop("Could not start: ports ${PORTS.first}–${PORTS.last} are in use")
+                stop(words("transfer_ports_busy", PORTS.first, PORTS.last))
                 return@launch
             }
             socket = server
             lastRequest = TimeSource.Monotonic.markNow()
             val pin = newPin()
             val handler = TransferHandler(docs, pin, MAX_BAD_PINS) { count ->
-                if (count >= MAX_BAD_PINS) stop("Turned off after $MAX_BAD_PINS incorrect PINs")
+                if (count >= MAX_BAD_PINS) stop(words("transfer_bad_pins", MAX_BAD_PINS))
             }
             val port = (server.localAddress as? InetSocketAddress)?.port
             _state.value = State(true, hostAddress?.let { h -> port?.let { "http://$h:$it" } }, pin)
             launch {
                 while (isActive) {
                     delay(30_000)
-                    if (lastRequest.elapsedNow().inWholeMilliseconds > IDLE_MS) stop("Turned off after 15 minutes without use")
+                    if (lastRequest.elapsedNow().inWholeMilliseconds > IDLE_MS) stop(words("transfer_idle"))
                 }
             }
             while (isActive) {
@@ -296,7 +298,7 @@ class TransferServer(private val docs: TransferDocs) {
                 launch { try { serve(client, handler) } finally { connections.release() } }
             }
             // Stopped listening for some other reason than being turned off: say so.
-            if (scope === s) stop("Stopped")
+            if (scope === s) stop(words("transfer_stopped"))
         }
     }
 
@@ -319,7 +321,7 @@ class TransferServer(private val docs: TransferDocs) {
         }
     }
 
-    fun stop(note: String? = null) {
+    fun stop(note: Words? = null) {
         runCatching { socket?.close() }
         socket = null
         runCatching { selector?.close() }

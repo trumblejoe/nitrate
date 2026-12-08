@@ -265,6 +265,7 @@
     <string name="writing_screen_transfer_keep_open">Keep this screen open · turns off after 15 minutes unused</string>
     <string name="writing_screen_transfer_no_address">No network address · connect to Wi-Fi · PIN %1$s</string>
     <string name="writing_screen_off">Off</string>
+    <string name="writing_screen_place_when">%1$s · %2$s</string>
 
     <!-- DeviceBackup.kt: device backups -->
     <string name="device_backup_age_just_now">just now</string>

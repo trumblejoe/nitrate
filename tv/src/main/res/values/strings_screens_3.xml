@@ -672,6 +672,7 @@
     <string name="writing_editor_transfer_on">%1$s · PIN %2$s</string>
     <string name="writing_editor_transfer_no_address">On, but this TV\'s network address could not be found. PIN %1$s.</string>
     <string name="writing_editor_transfer_off">Off</string>
+    <string name="writing_editor_place_when">%1$s · %2$s</string>
     <string name="writing_editor_options">Options</string>
     <string name="writing_editor_options_for">Options for %1$s</string>
     <string name="writing_editor_delete_confirm">Select again to delete “%1$s”</string>
@@ -772,10 +773,9 @@
     <string name="story_tv_history_line">%1$s %2$s</string>
     <string name="story_tv_history_restorable">%1$s · select to restore this version</string>
     <string name="story_tv_history_not_shared">History starts once it is shared</string>
-    <string name="story_tv_activity">%1$s %2$s %3$s</string>
-    <string name="story_tv_activity_count">%1$s %2$s %3$s (%4$d changes)</string>
+        <string name="story_tv_activity_count">%1$s (%2$d changes)</string>
     <string name="story_tv_as_it_was">As it was at %1$s</string>
-    <string name="story_tv_after">After %1$s %2$s %3$s.</string>
+    <string name="story_tv_after">After %1$s.</string>
     <string name="story_tv_restore_confirm">Select again to restore the script</string>
     <string name="story_tv_restore">Restore this version</string>
     <string name="story_tv_scenes_filter">Scenes</string>

@@ -1,5 +1,7 @@
 package dev.nitrate.core.writing.story
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.writing.TextOperation
 
 /**
@@ -87,16 +89,28 @@ data class Activity(
     val untilMs: Long,
     /** What it was about: a scene, an entry, a list, a comment... */
     val target: Ref?,
-    val targetName: String,
+    val targetName: Words,
     val kind: Kind,
     /** How many changes it groups. */
     val count: Int,
     val fromVersion: Long,
     val toVersion: Long,
 ) {
-    enum class Kind(val verb: String) {
-        WROTE("edited"), SCENE_DETAILS("changed details of"), ENTRY("edited"), LIST("changed list"),
-        LINK("linked"), COMMENT("commented on"), DELETED("deleted"), RESTORED("restored"),
+    enum class Kind(val key: String) {
+        WROTE("story_act_wrote"), SCENE_DETAILS("story_act_scene_details"), ENTRY("story_act_entry"), LIST("story_act_list"),
+        LINK("story_act_link"), COMMENT("story_act_comment"), DELETED("story_act_deleted"), RESTORED("story_act_restored"),
+    }
+
+    /** Who did what to what, as one sentence ("Ann commented on SAM"). */
+    val line: Words get() = when (kind) {
+        Kind.WROTE -> words("story_act_wrote", userName, targetName)
+        Kind.SCENE_DETAILS -> words("story_act_scene_details", userName, targetName)
+        Kind.ENTRY -> words("story_act_entry", userName, targetName)
+        Kind.LIST -> words("story_act_list", userName, targetName)
+        Kind.LINK -> words("story_act_link", userName, targetName)
+        Kind.COMMENT -> words("story_act_comment", userName, targetName)
+        Kind.DELETED -> words("story_act_deleted", userName, targetName)
+        Kind.RESTORED -> words("story_act_restored", userName, targetName)
     }
 }
 
