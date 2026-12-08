@@ -130,7 +130,7 @@ private fun Featured(item: MediaItem, args: ShowArgs, modifier: Modifier) {
     Column(modifier.background(Color(0x99080A10), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // As large as the room left by the text allows, at the poster's own shape.
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.fillMaxHeight().aspectRatio(if (args.music) 1f else 2f / 3f, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1E2230))) {
+            Box(Modifier.fillMaxHeight().aspectRatio(if (args.music) 1f else 2f / 3f, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(12.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant)) {
                 AsyncImage(args.repository.imageUrl(item, ImageKind.PRIMARY, 480), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
             }
         }

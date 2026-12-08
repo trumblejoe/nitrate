@@ -505,7 +505,7 @@ fun BrowseLibrary(
         LaunchedEffect(at) { kotlinx.coroutines.delay(1_800); if (note?.second == at) note = null }
         Text(
             text, style = MaterialTheme.typography.titleMedium, color = Color.White,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp).background(Color(0xE0101114), RoundedCornerShape(50)).padding(horizontal = 22.dp, vertical = 10.dp),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp).background(MaterialTheme.colorScheme.background.copy(alpha = 0.88f), RoundedCornerShape(50)).padding(horizontal = 22.dp, vertical = 10.dp),
         )
     }
     }

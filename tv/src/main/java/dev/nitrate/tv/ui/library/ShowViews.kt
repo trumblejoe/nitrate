@@ -196,7 +196,8 @@ private fun SharedOnTv(view: BrowseView, args: ShowArgs, modifier: Modifier) {
 
 // ---- Shared pieces ----
 
-private val Card = Color(0xFF1E2230)
+/** A cover's place while it loads: the theme's raised surface. */
+private val Card: Color @Composable get() = androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant
 
 /** A poster (or square cover), its title on a plain card when there's no picture. */
 @Composable
@@ -288,6 +289,7 @@ private fun rnd(i: Int, salt: Int): Float {
 @Composable
 private fun CoverFlow(args: ShowArgs, modifier: Modifier) {
     val items = args.items
+    val floor = androidx.tv.material3.MaterialTheme.colorScheme.background
     val index = rememberChoice(args)
     val pos by animateFloatAsState(index.intValue.toFloat(), spring(dampingRatio = 0.85f, stiffness = 300f), label = "flow")
     var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -319,10 +321,10 @@ private fun CoverFlow(args: ShowArgs, modifier: Modifier) {
                         alpha = (1.4f - abs(d) * 0.12f).coerceIn(0f, 1f)
                     },
             ) {
-                Poster(item, args, Modifier.fillMaxWidth().height(h).then(if (abs(d) < 0.5f && focused) Modifier.border(3.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier))
+                Poster(item, args, Modifier.fillMaxWidth().height(h).then(if (abs(d) < 0.5f && focused) Modifier.border(3.dp, Color(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.focus), RoundedCornerShape(10.dp)) else Modifier))
                 // The floor's reflection: the cover upside down, fading away.
                 Poster(item, args, Modifier.fillMaxWidth().height(h * 0.22f).graphicsLayer { scaleY = -1f; alpha = 0.22f }
-                    .drawWithContent { drawContent(); drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF0D0F14)))) })
+                    .drawWithContent { drawContent(); drawRect(Brush.verticalGradient(listOf(Color.Transparent, floor))) })
             }
             }
         }
