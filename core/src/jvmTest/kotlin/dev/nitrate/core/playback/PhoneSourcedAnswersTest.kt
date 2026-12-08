@@ -33,15 +33,15 @@ class PhoneSourcedAnswersTest {
 
     /** The HDR10 question as the TV keeps it: under the question's id, the phone's words beside the answer. */
     private fun hdr10(a: Answer, at: Long = 1, phone: String? = if (a == Answer.YES) peaksWords else flatWords, displayHdr: Set<String>? = null) =
-        "hdr10" to SeenClip(a, "HDR10", "HDR10 · 4K", at, phone = phone, displayHdr = displayHdr)
+        "hdr10" to SeenClip(a, "HDR10", "HDR10 · 4K", at, phone = phone?.let { Words.plain(it) }, displayHdr = displayHdr)
 
     private fun dts(a: Answer, at: Long = 1, phone: String? = silence, passthrough: Boolean? = true) =
-        "dts_51" to SeenClip(a, "dts", "DTS 5.1", at, passthrough = passthrough, phone = phone)
+        "dts_51" to SeenClip(a, "dts", "DTS 5.1", at, passthrough = passthrough, phone = phone?.let { Words.plain(it) })
 
-    private fun blackLevel(a: Answer, words: String?, at: Long = 1) = "look_blacklevel" to SeenClip(a, TvCheck.BLACK_LEVEL, "Black level", at, phone = words)
+    private fun blackLevel(a: Answer, words: String?, at: Long = 1) = "look_blacklevel" to SeenClip(a, TvCheck.BLACK_LEVEL, "Black level", at, phone = words?.let { Words.plain(it) })
 
     private fun cadence(a: Answer, at: Long = 1, match: FrameRateMatch? = null) =
-        PhoneWatch.CADENCE_CLIP to SeenClip(a, TvCheck.CADENCE, "Film motion · 23.976", at, phone = if (a == Answer.NO) judderWords else evenWords, frameRateMatch = match)
+        PhoneWatch.CADENCE_CLIP to SeenClip(a, TvCheck.CADENCE, "Film motion · 23.976", at, phone = Words.plain(if (a == Answer.NO) judderWords else evenWords), frameRateMatch = match)
 
     private fun settings(vararg seen: Pair<String, SeenClip>, base: PlaybackSettings = PlaybackSettings()) =
         base.copy(deviceCheck = DeviceCheck(1, "Test TV", seen = mapOf(*seen)))
@@ -75,7 +75,7 @@ class PhoneSourcedAnswersTest {
         // The person said HDR10 showed; later the phone's stand-in (kept under its own id) measured it didn't.
         val personThenPhone = mapOf(
             "hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1),
-            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = flatWords),
+            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = Words.plain(flatWords)),
         )
         val a = TvCheck.answers(personThenPhone)
         assertEquals(setOf("hdr10"), a.keys)
@@ -86,19 +86,19 @@ class PhoneSourcedAnswersTest {
         // The other way round: the person's later answer wins.
         val phoneThenPerson = mapOf(
             "hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 3),
-            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = flatWords),
+            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = Words.plain(flatWords)),
         )
         assertEquals(CheckSource.YOU, TvCheck.answers(phoneThenPerson).getValue("hdr10").source)
         assertTrue(TvCheck.showedHdr(phoneThenPerson))
         // The black steps answer the black level, as the black level.
-        assertEquals(TvCheck.BLACK_LEVEL, TvCheck.answers(mapOf(PhoneWatch.BLACK_STEPS_CLIP to SeenClip(Answer.NO, TvCheck.BLACK_STEPS, "Black steps", 1, phone = "x"))).values.single().format)
+        assertEquals(TvCheck.BLACK_LEVEL, TvCheck.answers(mapOf(PhoneWatch.BLACK_STEPS_CLIP to SeenClip(Answer.NO, TvCheck.BLACK_STEPS, "Black steps", 1, phone = Words.plain("x")))).values.single().format)
     }
 
     @Test fun yourSetupSaysWhichSourceTheLaterAnswerCameFrom() {
         val display = DisplaySeen(3840, 2160, 60f, hdr = setOf("HDR10"))
         val phoneLater = YourSetup.hdr(display, Answered.of(
             "hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1),
-            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = flatWords),
+            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = Words.plain(flatWords)),
         ))
         assertEquals(YourSetup.State.FIX, phoneLater.state)
         assertEquals(CheckSource.PHONE, phoneLater.source)
@@ -106,7 +106,7 @@ class PhoneSourcedAnswersTest {
         assertTrue(phoneLater.evidenceLine.endsWith(" · measured by your phone"), phoneLater.evidenceLine)
         val personLater = YourSetup.hdr(display, Answered.of(
             "hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 3),
-            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = flatWords),
+            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = Words.plain(flatWords)),
         ))
         assertEquals(YourSetup.State.GOOD, personLater.state)
         assertEquals(CheckSource.YOU, personLater.source)
@@ -158,7 +158,7 @@ class PhoneSourcedAnswersTest {
         // The phone's later No outweighs the person's earlier Yes: decoder asked for SDR again.
         val laterNo = Answered.of(
             "hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1),
-            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = flatWords),
+            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.NO, "peaks:HDR10", "HDR highlights · HDR10", 2, phone = Words.plain(flatWords)),
         )
         assertNull(ToneMapping.evidence(laterNo, ToneMapping.Transfer.PQ))
         // Shown while Android listed none: Android's HDR list isn't trusted, every picture clip played.
@@ -236,7 +236,7 @@ class PhoneSourcedAnswersTest {
     @Test fun blackLevelFromThePhone() {
         val crushed = "The darkest step did not show: blacks crushed"
         val advice = TvCheck.advice(mapOf(blackLevel(Answer.NO, crushed)), dtsCaps(), PlaybackSettings()).single()
-        assertTrue(advice.text.startsWith("The black level looked wrong (your phone: the darkest step did not show: blacks crushed): the box and the TV disagree about the colour range"), advice.text)
+        assertTrue(advice.text.startsWith("The black level looked wrong. Your phone measured: The darkest step did not show: blacks crushed. The box and the TV disagree about the colour range"), advice.text)
         assertTrue(TvCheck.advice(mapOf(blackLevel(Answer.NO, null)), dtsCaps(), PlaybackSettings()).single().text.startsWith("The black level looked wrong: "))
         val v = YourSetup.blackLevel(settings(blackLevel(Answer.NO, crushed)))!!
         assertEquals(YourSetup.State.FIX, v.state)
@@ -249,7 +249,7 @@ class PhoneSourcedAnswersTest {
         val areas = YourSetup.verdicts(DisplaySeen(3840, 2160, 60f), null, settings(blackLevel(Answer.NO, crushed))).map { it.area }
         assertEquals(areas.indexOf(YourSetup.Area.HDR) + 1, areas.indexOf(YourSetup.Area.BLACK_LEVEL))
         // The phone's black steps kept under their own id count for the black level too.
-        val standIn = settings(PhoneWatch.BLACK_STEPS_CLIP to SeenClip(Answer.NO, TvCheck.BLACK_STEPS, "Black steps", 1, phone = crushed))
+        val standIn = settings(PhoneWatch.BLACK_STEPS_CLIP to SeenClip(Answer.NO, TvCheck.BLACK_STEPS, "Black steps", 1, phone = Words.plain(crushed)))
         assertEquals(YourSetup.State.FIX, YourSetup.blackLevel(standIn)!!.state)
         assertTrue(TvCheck.advice(standIn.deviceCheck!!.seen, dtsCaps(), standIn).any { "colour range" in it.text })
     }
@@ -339,7 +339,7 @@ class PhoneSourcedAnswersTest {
         )
         // The phone answered the HDR10 question through its stand-in (kept under the stand-in's id) and the black level; the person DTS.
         val seen = mapOf(
-            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.YES, "peaks:HDR10", "HDR highlights · HDR10", 1, phone = peaksWords),
+            PhoneWatch.PEAKS_HDR10 to SeenClip(Answer.YES, "peaks:HDR10", "HDR highlights · HDR10", 1, phone = Words.plain(peaksWords)),
             blackLevel(Answer.YES, "ok"),
             withoutPhone(dts(Answer.YES)),
         )

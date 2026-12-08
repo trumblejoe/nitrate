@@ -322,7 +322,7 @@ object PlaybackPredictor {
         // The person's answers and the phone's alike (the later of the two), the phone's own words quoted; film motion for a film at 24.
         addAll(TvCheck.quoted(check.seen, hdrKind, audioCodec.takeIf { sound == SoundRoute.PASSTHROUGH }, film, frameRateMatch))
         // How its sound kept time passed through (the sound timing check).
-        audioCodec?.let { SoundTiming.quoted(check, it) }?.let { add(Words.of(it)) }
+        audioCodec?.let { SoundTiming.quoted(check, it) }?.let { add(it) }
         if (audioCodec != null) {
             // The format's plain clip before its 5.1 walk.
             check.clips.entries.filter { (asset, _) -> clips[asset]?.let { it.kind == ClipKind.AUDIO && it.codec == audioCodec } == true }.minByOrNull { (asset, _) -> clips.getValue(asset).channels }?.let { (asset, r) ->

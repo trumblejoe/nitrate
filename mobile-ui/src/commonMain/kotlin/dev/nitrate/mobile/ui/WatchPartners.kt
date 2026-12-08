@@ -2,6 +2,7 @@ package dev.nitrate.mobile.ui
 
 import dev.nitrate.core.words.Words
 import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.border
@@ -721,7 +722,7 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
         if (ask != null) AskWhenList(ask, error, onBack = { askingWhen = null }) { minutes ->
             scope.launch {
                 val e = container.groupAsks.ask(ask.groupId, ask.episode.id, minutes)
-                if (e != null) error = e else { onDismiss(); platform.toast(getString(Res.string.watch_partners_asked_toast, ask.names)) }
+                if (e != null) error = e else { onDismiss(); platform.toast(getString(Res.string.watch_partners_asked_toast, ask.names.string())) }
             }
         } else TogetherChoicesList(item, info, standings, choices, error, ::run)
     }
@@ -744,7 +745,7 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
 @Composable
 fun AskWhenList(ask: dev.nitrate.core.partners.TogetherChoice.AskToWatch, error: String? = null, onBack: () -> Unit, onWhen: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(Res.string.watch_partners_ask_title, ask.names), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.watch_partners_ask_title, ask.names.text()), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(ask.what.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Text(stringResource(Res.string.watch_partners_ask_when), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))

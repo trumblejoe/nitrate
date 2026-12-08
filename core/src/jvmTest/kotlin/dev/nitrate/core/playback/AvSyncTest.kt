@@ -1,6 +1,7 @@
 package dev.nitrate.core.playback
 
 import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.english
 import dev.nitrate.core.remote.RemoteSync
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -98,9 +99,9 @@ class AvSyncTest {
         assertEquals(setOf(receiver, headphones), s.measuredSync.keys)
         s = AvSync.saved(s, headphones, "Buds (Bluetooth)", mapOf("pcm2" to 0), emptyMap())
         assertEquals(setOf(receiver), s.measuredSync.keys)
-        assertEquals("DTS untouched −60 ms · 60 Hz +20 ms · Dolby Vision −40 ms", s.measuredSync.getValue(receiver).let { AvSync.summary(it.sound, it.picture) })
+        assertEquals("DTS untouched −60 ms · 60 Hz +20 ms · Dolby Vision −40 ms", s.measuredSync.getValue(receiver).let { AvSync.summary(it.sound, it.picture)?.english() })
         assertEquals("DENON-AVR (HDMI) · tunnelled", AvSync.deviceLabel("DENON-AVR (HDMI)", tunneled = true))
-        assertEquals("Decoded here · 5.1", AvSync.outputLabel(AvSync.pcm(6)))
+        assertEquals("Decoded here · 5.1", AvSync.outputLabel(AvSync.pcm(6)).english())
         assertEquals("24", AvSync.rateKey(23.976f))
         assertEquals("50", AvSync.rateKey(50f))
         assertEquals("60", AvSync.rateKey(59.94f))
@@ -137,11 +138,11 @@ class AvSyncTest {
         val with7 = AvSync.corrections(listOf(r("pcm", "pcm2", 40), r("picture:dovi7", "pcm2", 105)))
         assertEquals(mapOf("dovi7" to -65), with7.picture)
         assertEquals("dovi7", AvSync.rangeOf("picture:dovi7"))
-        assertEquals("Dolby Vision 7", AvSync.pictureLabel("dovi7"))
+        assertEquals("Dolby Vision 7", AvSync.pictureLabel("dovi7").english())
         // HDR10+ has its own too.
         val with10p = AvSync.corrections(listOf(r("pcm", "pcm2", 40), r("picture:hdr10plus", "pcm2", 70)))
         assertEquals(mapOf("hdr10plus" to -30), with10p.picture)
-        assertEquals("HDR10+", AvSync.pictureLabel("hdr10plus"))
+        assertEquals("HDR10+", AvSync.pictureLabel("hdr10plus").english())
     }
 
     /** 4K is timed on its own, and comes off profile 7's 4K clip, so a 4K Dolby Vision 7 play adds each once. */
@@ -149,7 +150,7 @@ class AvSyncTest {
         fun r(format: String, output: String, late: Int) = AvSync.Result(format, output, AvMeasure(late, 15, 4), rate = "24")
         val c = AvSync.corrections(listOf(r("pcm", "pcm2", 40), r("picture:2160", "pcm2", 70), r("picture:dovi7", "pcm2", 105), r("picture:hdr10", "pcm2", 60)))
         assertEquals(mapOf("2160" to -30, "dovi7" to -35, "hdr10" to -20), c.picture)
-        assertEquals("4K", AvSync.pictureLabel("2160"))
+        assertEquals("4K", AvSync.pictureLabel("2160").english())
         assertEquals("2160", AvSync.sizeKey(2160))
         assertNull(AvSync.sizeKey(1080))
         // A 4K profile 7 play: the stereo way, 4K and profile 7, once each.

@@ -1,5 +1,8 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.words
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -244,11 +247,11 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
     part.device?.let { Text(stringResource(Res.string.av_sync_part_on, it.second.toString()), style = MaterialTheme.typography.titleMedium) }
     if (c.sound.isNotEmpty()) {
         Text(stringResource(Res.string.av_sync_part_sound), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-        c.sound.entries.sortedBy { AvSync.FORMATS.indexOf(it.key) }.forEach { (k, v) -> Line(AvSync.outputLabel(k), v) }
+        c.sound.entries.sortedBy { AvSync.FORMATS.indexOf(it.key) }.forEach { (k, v) -> Line(AvSync.outputLabel(k).text(), v) }
     }
     if (c.picture.isNotEmpty()) {
         Text(stringResource(Res.string.av_sync_part_picture), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-        c.picture.entries.sortedBy { it.key }.forEach { (k, v) -> Line(AvSync.pictureLabel(k), v) }
+        c.picture.entries.sortedBy { it.key }.forEach { (k, v) -> Line(AvSync.pictureLabel(k).text(), v) }
     }
     done.filter { it.measure == null && AvSync.isTimed(it.format) }.forEach { r -> Line(formatLabel(r.format), null, r.why ?: stringResource(Res.string.av_sync_part_no_answer)) }
     // What was only listened for: each speaker in turn, and the formats no clip times.
@@ -282,7 +285,7 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
     // Ways out no clip can be made for: none is corrected, said once at the end.
     val untimed = AvSync.untimedInLibrary(part.untimedTv, library)
     if (untimed.isNotEmpty()) Text(
-        stringResource(Res.string.av_sync_part_not_timed, untimed.joinToString(", ") { AvSync.outputLabel(it).removeSuffix(" untouched") }),
+        stringResource(Res.string.av_sync_part_not_timed, untimed.map { AvSync.formatName(it) }.joined(words("words_comma")).text()),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp),
@@ -308,10 +311,10 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
 private fun formatLabel(format: String): String = when {
     AvSync.isRepeat(format) -> stringResource(Res.string.av_sync_part_again, formatLabel(format.removePrefix(AvSync.REPEAT_PREFIX)))
     AvSync.isWalk(format) -> if (format == AvSync.OPUS_WALK) stringResource(Res.string.av_sync_part_speakers_opus, if (AvSync.walkChannels(format) == 8) "7.1" else "5.1") else stringResource(Res.string.av_sync_part_speakers, if (AvSync.walkChannels(format) == 8) "7.1" else "5.1")
-    AvSync.isLibrary(format) -> stringResource(Res.string.av_sync_part_from_library, AvSync.outputLabel(format.removePrefix(AvSync.LIBRARY_PREFIX)).removeSuffix(" untouched"))
-    AvSync.isPicture(format) -> AvSync.pictureLabel(format.removePrefix("picture:"))
-    format == "pcm" -> AvSync.outputLabel(AvSync.pcm(2))
-    else -> AvSync.outputLabel(format)
+    AvSync.isLibrary(format) -> stringResource(Res.string.av_sync_part_from_library, AvSync.formatName(format.removePrefix(AvSync.LIBRARY_PREFIX)).text())
+    AvSync.isPicture(format) -> AvSync.pictureLabel(format.removePrefix("picture:")).text()
+    format == "pcm" -> AvSync.outputLabel(AvSync.pcm(2)).text()
+    else -> AvSync.outputLabel(format).text()
 }
 
 /** One result: what it is, and its correction ("In sync", "−80 ms") or why there's none. */

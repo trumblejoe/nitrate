@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.english
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -48,7 +49,7 @@ class SoundTimingTest {
         assertEquals(TimingChange.DECODE_HERE, r.change)
         assertEquals(DtsOutput.DECODE, store.current().dtsOutput)
         assertEquals(r, store.current().deviceCheck!!.sound["dts"])
-        assertEquals("Sound Timing Check: DTS passed through drifted here; decoded here since", SoundTiming.quoted(store.current().deviceCheck, "dts"))
+        assertEquals("Sound Timing Check: DTS passed through drifted here; decoded here since", SoundTiming.quoted(store.current().deviceCheck, "dts")?.english())
 
         store.update { SoundTiming.undo(it, r) }
         assertEquals(DtsOutput.PASS_THROUGH, store.current().dtsOutput)
@@ -100,10 +101,10 @@ class SoundTimingTest {
 
     @Test fun words() {
         assertEquals("DTS-HD MA 5.1", dts.describe)
-        assertEquals("150 s, clock wobbled 1×, unsteady".substringBefore(", unsteady"), SoundTiming.runText(TimingRun(playedMs = 150_000, jumps = 2, wobbles = 1)))
-        assertEquals("240 s, steady", SoundTiming.runText(steady))
+        assertEquals("150 s, clock wobbled 1×, unsteady".substringBefore(", unsteady"), SoundTiming.runText(TimingRun(playedMs = 150_000, jumps = 2, wobbles = 1)).english())
+        assertEquals("240 s, steady", SoundTiming.runText(steady).english())
         val r = SoundTimingResult("dts", TimingVerdict.PASSTHROUGH_UNSTEADY, change = TimingChange.DECODE_HERE, file = "DTS-HD MA 5.1")
-        assertEquals("DTS-HD MA 5.1 · Drifts passed through → Decoded here", SoundTiming.line(r))
+        assertEquals("DTS-HD MA 5.1 · Drifts passed through → Decoded here", SoundTiming.line(r).english())
         assertEquals(8, SoundTiming.minutes(2))
     }
 }

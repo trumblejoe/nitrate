@@ -298,11 +298,11 @@ object YourSetup {
         if (output == null) return Verdict(Area.SOUND, State.NOT_SURE, words("setup_not_known"), words("setup_sound_not_reported"))
         val claims = output.claims.map { it.lowercase() }.toSet()
         val wiring = settings.wiringNow
-        val lossless = listOfNotNull("Dolby TrueHD and Atmos".takeIf { "truehd" in claims || "mat" in claims }, "DTS-HD MA / DTS:X".takeIf { "dtshd" in claims })
+        val lossless = listOfNotNull(AvSync.formatName("truehd").takeIf { "truehd" in claims || "mat" in claims }, AvSync.formatName("dtshd").takeIf { "dtshd" in claims })
         val receiver = wiring?.wiring == Wiring.RECEIVER_THEN_TV || wiring?.wiring == Wiring.TV_THEN_RECEIVER || settings.receiver != null || output.key in settings.receiverModels
-        val takes = claims.map(AvSync::outputLabel).map { it.removeSuffix(" untouched") }.distinct().joinToString(", ")
+        val takes = claims.map(AvSync::formatName).distinct()
         val evidence = listOfNotNull(
-            if (takes.isEmpty()) words("setup_output_takes_none") else words("setup_output_takes", takes),
+            if (takes.isEmpty()) words("setup_output_takes_none") else words("setup_output_takes", takes.joined(words("words_comma"))),
             output.maxChannels?.let { plural("setup_up_to_channels", it, it) },
         ).joined()
         val missed = missed(settings, claims)

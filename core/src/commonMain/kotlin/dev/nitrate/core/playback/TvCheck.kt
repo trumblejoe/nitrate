@@ -38,7 +38,7 @@ data class SeenClip(
     /** Sound: what a receiver on the network said it was playing, when it answered for the user ([dev.nitrate.core.receiver.ReceiverSignals]). */
     val receiver: String? = null,
     /** What the user's phone measured, in words, when it answered for the user ([PhoneWatch.answer]): "One grey measured 3.1 times the other: HDR". */
-    val phone: String? = null,
+    val phone: Words? = null,
     /** Decode: the decoder that played it ("c2.android.av1.decoder", "nitrate.ffmpeg.h264"). */
     val decoder: String? = null,
     /** Decode: frames dropped while it played. */
@@ -158,7 +158,7 @@ object TvCheck {
         answers(seen).values.groupBy { it.format }.mapValues { (_, v) -> v.maxBy { it.atMs } }
 
     /** The answer's own words where something answered for the person: the phone's, else the receiver's. */
-    fun said(s: SeenClip): String? = s.phone ?: s.receiver
+    fun said(s: SeenClip): Words? = s.phone ?: s.receiver?.let { Words.plain(it) }
 
     /**
      * What the phone measured of film motion ([CADENCE]), and whether it still holds: measured under
@@ -240,7 +240,7 @@ object TvCheck {
         latest[BLACK_LEVEL]?.takeIf { it.answer == Answer.NO }?.let {
             add(TestAdvice(
                 listOfNotNull(
-                    it.phone?.let { p -> words("tvcheck_black_level_wrong_phone", p.replaceFirstChar { c -> c.lowercase() }) } ?: words("tvcheck_black_level_wrong"),
+                    it.phone?.let { p -> words("tvcheck_black_level_wrong_phone", p) } ?: words("tvcheck_black_level_wrong"),
                     words("tvcheck_set_both_by_hand").takeIf { rgbRangeSelectable == false },
                 ).joined(words("words_space")),
             ))

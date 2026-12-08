@@ -294,8 +294,8 @@ class PlaybackSession(
         val measured = dev.nitrate.core.playback.AvSync.delayFor(s.copy(audioDelayMs = 0), device, out, rate, range, size, interlaced)
         if (measured * 1000L != outputDelayUs) {
             outputDelayUs = measured * 1000L
-            log("Audio sync measured by the phone on ${m?.label ?: device} for ${dev.nitrate.core.playback.AvSync.outputLabel(out)}" +
-                listOfNotNull(rate, size, range).joinToString("") { " · " + dev.nitrate.core.playback.AvSync.pictureLabel(it) } +
+            log("Audio sync measured by the phone on ${m?.label ?: device} for $out" +
+                listOfNotNull(rate, size, range).joinToString("") { " · $it" } +
                 ": ${dev.nitrate.core.playback.AvSync.signed(measured)}")
         }
     }
@@ -344,7 +344,7 @@ class PlaybackSession(
             jerky = dev.nitrate.core.playback.PlayTrouble.jerky(dropped, played),
             picture = picture,
         )
-        log("Counted for ${outcome.deviceLabel} · ${out?.let(dev.nitrate.core.playback.AvSync::outputLabel) ?: "sound not known"}" +
+        log("Counted for ${outcome.deviceLabel} · ${out ?: "sound not known"}" +
             (picture?.let { " · picture $it" } ?: "") + ": ${played / 60_000} min" +
             listOfNotNull("drifted".takeIf { outcome.drifted }, "dropped out".takeIf { outcome.dropouts }, "stuttered".takeIf { outcome.jerky }).joinToString("") { ", $it" })
         appScope.launch { runCatching { settings.update { dev.nitrate.core.playback.PlayTrouble.record(it, outcome, System.currentTimeMillis()) } } }

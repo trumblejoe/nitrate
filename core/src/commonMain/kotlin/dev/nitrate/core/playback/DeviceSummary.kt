@@ -238,7 +238,7 @@ data class DeviceSummary(
             sound = SoundChoices.of(settings),
             measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(
                     if (it.base != 0) words("devsum_hdmi_report", it.label) else Words.plain(it.label),
-                    listOfNotNull(it.base.takeIf { b -> b != 0 }?.let { b -> words("devsum_all", AvSync.signed(b)) }, AvSync.summary(it.sound, it.picture).takeIf { s -> s.isNotEmpty() }).joinedAll(),
+                    listOfNotNull(it.base.takeIf { b -> b != 0 }?.let { b -> words("devsum_all", AvSync.signed(b)) }, AvSync.summary(it.sound, it.picture)).joinedAll(),
                 ) },
             picture = PictureFacts.of(caps, settings, display),
             problems = buildList {

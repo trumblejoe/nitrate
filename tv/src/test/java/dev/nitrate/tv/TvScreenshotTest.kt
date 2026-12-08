@@ -2530,9 +2530,9 @@ class TvScreenshotTest {
     /** Answers the phone gave, kept with its words; film motion juddering offers Match frame rate, never set by itself. */
     @Test fun tvCheckPhoneAnswered() = shoot("tv-tv-check-phone-answered", setup = { c ->
         c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(0, "TV", seen = mapOf(
-            "hdr10" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1, phone = "One grey measured 3.1 times the other: HDR"),
-            "dolby_truehd_51" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "truehd", "Dolby TrueHD 5.1", 1, passthrough = true, phone = "The phone heard nothing"),
-            "look_cadence" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1, phone = "Pictures held 33 and 50 ms in turn: 3:2 judder"),
+            "hdr10" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1, phone = dev.nitrate.core.words.Words.plain("One grey measured 3.1 times the other: HDR")),
+            "dolby_truehd_51" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "truehd", "Dolby TrueHD 5.1", 1, passthrough = true, phone = dev.nitrate.core.words.Words.plain("The phone heard nothing")),
+            "look_cadence" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1, phone = dev.nitrate.core.words.Words.plain("Pictures held 33 and 50 ms in turn: 3:2 judder")),
         ))) }
     }, act = {
         repeat(40) { if (!shows("Phone: One grey measured 3.1 times the other: HDR")) { Thread.sleep(25); settle(100) } }
@@ -2555,7 +2555,7 @@ class TvScreenshotTest {
      */
     @Test fun tvCheckPhoneNeeded() = shoot("tv-tv-check-phone-needed", setup = { c ->
         c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(0, "TV", seen = mapOf(
-            "look_cadence" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1, phone = "Pictures held 33 and 50 ms in turn: 3:2 judder"),
+            "look_cadence" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1, phone = dev.nitrate.core.words.Words.plain("Pictures held 33 and 50 ms in turn: 3:2 judder")),
         ))) }
     }, act = {
         repeat(40) { if (!focusedHasText("Check them all")) { Thread.sleep(25); settle(100) } }
@@ -3789,9 +3789,9 @@ class TvScreenshotTest {
                 frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS,
                 deviceCheck = dev.nitrate.core.playback.DeviceCheck(1, "TV", seen = mapOf(
                     "look_cadence" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1,
-                        phone = "Pictures held 33 and 50 ms in turn: 3:2 judder", frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS),
+                        phone = dev.nitrate.core.words.Words.plain("Pictures held 33 and 50 ms in turn: 3:2 judder"), frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS),
                     "look_blacklevel" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "blacklevel", "Black level", 1,
-                        phone = "The darkest step did not show: blacks crushed"),
+                        phone = dev.nitrate.core.words.Words.plain("The darkest step did not show: blacks crushed")),
                 )),
             )
         }

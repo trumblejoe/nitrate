@@ -233,7 +233,7 @@ object DevicePlays {
             val tested = byCodec.map { (c, r) -> r.decoder?.let { words("devplays_clip_outcome_how", codecLabel(c.codec), r.outcome.lower, Decoders.describe(it)) } ?: words("devplays_clip_outcome", codecLabel(c.codec), r.outcome.lower) }
                 .takeIf { it.isNotEmpty() }?.let { words("devplays_test", it.joined()) }
             val ownProfile7 = if (f == "DOVI") PlaybackTest.libraryOnly(settings.deviceCheck, PlaybackTest.PROFILE_7) else null
-            val tvSaid = shown?.let { val what = if (it == Answer.YES) words("devplays_shown") else words("devplays_not_shown"); if (phone) words("devplays_tv_check_phone", what, latest?.phone.orEmpty()) else words("devplays_tv_check", what) }
+            val tvSaid = shown?.let { val what = if (it == Answer.YES) words("devplays_shown") else words("devplays_not_shown"); if (phone) words("devplays_tv_check_phone", what, latest?.phone ?: Words.NONE) else words("devplays_tv_check", what) }
             val checks = listOfNotNull(tvSaid, tested, ownProfile7?.let { Words.of(it) }).takeIf { it.isNotEmpty() }?.joined()
             val decodes = { ok: Boolean -> byCodec.filter { (_, r) -> (r.outcome == Outcome.PASSED || r.outcome == Outcome.FALLBACK) == ok }.map { (c, _) -> codecLabel(c.codec) } }
             val someFail = decodes(false).takeIf { it.isNotEmpty() && decodes(true).isNotEmpty() }

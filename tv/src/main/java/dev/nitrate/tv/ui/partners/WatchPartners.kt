@@ -2,6 +2,7 @@ package dev.nitrate.tv.ui.partners
 
 import dev.nitrate.core.words.Words
 import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -633,7 +634,7 @@ fun TogetherChoicesDialog(
         AskWhenDialog(ask, error, onBack = { askingWhen = null }) { minutes ->
             scope.launch {
                 val e = container.groupAsks.ask(ask.groupId, ask.episode.id, minutes)
-                if (e != null) error = e else asked = context.getString(R.string.watch_partners_asked, ask.names)
+                if (e != null) error = e else asked = context.getString(R.string.watch_partners_asked, ask.names.string())
             }
         }
         return
@@ -1083,7 +1084,7 @@ fun CountingDialog(ask: dev.nitrate.core.partners.CountAsk, onAnswer: (all: Bool
 fun AskWhenDialog(ask: dev.nitrate.core.partners.TogetherChoice.AskToWatch, error: String?, onBack: () -> Unit, onWhen: (Int) -> Unit) {
     val first = remember { FocusRequester() }
     TvDialog(onBack, width = 720) {
-        Text(stringResource(R.string.watch_partners_ask_to_watch, ask.names), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.watch_partners_ask_to_watch, ask.names.text()), style = MaterialTheme.typography.headlineSmall)
         Text(ask.what.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Text(stringResource(R.string.watch_partners_when), style = MaterialTheme.typography.titleMedium)

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -183,11 +184,11 @@ private fun Running(p: SoundTiming.Progress?, onStop: () -> Unit, modifier: Modi
 private fun ResultLine(r: SoundTimingResult, undo: (() -> Unit)?) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
-            Text(SoundTiming.line(r), style = MaterialTheme.typography.titleMedium)
+            Text(SoundTiming.line(r).text(), style = MaterialTheme.typography.titleMedium)
             Text(
                 listOfNotNull(
-                    r.passedThrough?.let { stringResource(R.string.sound_timing_untouched, SoundTiming.runText(it)) },
-                    r.decoded?.let { stringResource(R.string.sound_timing_decoded, SoundTiming.runText(it)) },
+                    r.passedThrough?.let { stringResource(R.string.sound_timing_untouched, SoundTiming.runText(it).text()) },
+                    r.decoded?.let { stringResource(R.string.sound_timing_decoded, SoundTiming.runText(it).text()) },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

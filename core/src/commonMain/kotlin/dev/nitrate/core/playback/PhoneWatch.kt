@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.code
 import kotlin.math.pow
 import kotlin.math.roundToLong
 import kotlinx.serialization.Serializable
@@ -15,23 +19,23 @@ import kotlin.math.sqrt
 @Serializable
 enum class WatchKind(
     /** Where to hold the phone, in the phone page's words. */
-    val pointAt: String,
+    val pointAt: Words,
     /** The microphone listens for the clip's tones ([PhoneWatch.SOUND_TONES_HZ]). */
     val listens: Boolean = false,
     /** The camera at its highest frame rate ([PhoneWatch.MIN_CADENCE_FPS] or more to tell). */
     val fastCamera: Boolean = false,
 ) {
     /** A sound clip: whether there was sound at all (the microphone only; the camera stays off). */
-    SOUND("Keep the phone in the room, near the speakers", listens = true),
+    SOUND(words("pwatch_point_speakers"), listens = true),
 
     /** The HDR highlights clips: two greys in turn, the camera's exposure held. */
-    HDR_PEAKS("Point the phone at the TV"),
+    HDR_PEAKS(words("pwatch_point_tv")),
 
     /** The black steps clip: near-black levels in turn, after a white second that shows where the TV is. */
-    BLACK_STEPS("Point the phone at the TV"),
+    BLACK_STEPS(words("pwatch_point_tv")),
 
     /** The film motion clip: how long each picture stays on screen. */
-    CADENCE("Point the phone at the TV", fastCamera = true),
+    CADENCE(words("pwatch_point_tv"), fastCamera = true),
 }
 
 /**
@@ -69,7 +73,7 @@ data class PhoneSeen(
     val cameraFps: Float? = null,
     /** SOUND: per tone (Hz), its loud and quiet levels ([PhoneWatch.toneLevels]), for tuning what counts as heard. */
     val toneLevels: Map<Int, List<Float>>? = null,
-    val note: String? = null,
+    val note: Words? = null,
 ) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -79,7 +83,7 @@ data class PhoneSeen(
 }
 
 /** The phone's confident answer to a TV check question, and why, in words (kept as [SeenClip.phone]). */
-data class PhoneAnswer(val answer: Answer, val words: String)
+data class PhoneAnswer(val answer: Answer, val words: Words)
 
 /**
  * The phone watches the TV & receiver check: its camera and microphone answer the questions the
@@ -182,7 +186,7 @@ object PhoneWatch {
     const val TONE_FLOOR = 0.0002f
 
     /** Whether the microphone heard sound, and if not sure, why ([Hearing.note]). */
-    data class Hearing(val heard: Boolean?, val note: String? = null)
+    data class Hearing(val heard: Boolean?, val note: Words? = null)
 
     /**
      * Whether the clip's tones were heard ([tones]: the tone levels by frequency, [SOUND_TONES_HZ]):
@@ -192,13 +196,13 @@ object PhoneWatch {
      */
     fun heard(tones: Map<Int, List<ToneSample>>): Hearing {
         val lists = tones.values.filter { it.isNotEmpty() }
-        val longest = lists.maxByOrNull { it.size } ?: return Hearing(null, "The microphone heard nothing at all: is it allowed?")
+        val longest = lists.maxByOrNull { it.size } ?: return Hearing(null, words("pwatch_heard_nothing_at_all"))
         val spanMs = (longest.last().atNs - longest.first().atNs) / 1_000_000
-        if (longest.size < 20 || spanMs < MIN_LISTEN_MS) return Hearing(null, "Listened too briefly")
+        if (longest.size < 20 || spanMs < MIN_LISTEN_MS) return Hearing(null, words("pwatch_too_brief"))
         if (lists.any(::hearsTone)) return Hearing(true)
         // Digital silence (zeros) is a microphone not working, not a quiet room.
-        if (longest.count { it.loudness > 1e-6f } < longest.size * 0.8) return Hearing(null, "The microphone gave no sound: is it allowed?")
-        return if (!AvSync.heardSound(longest)) Hearing(false) else Hearing(null, "Heard sound, but not the clip's tones")
+        if (longest.count { it.loudness > 1e-6f } < longest.size * 0.8) return Hearing(null, words("pwatch_no_sound"))
+        return if (!AvSync.heardSound(longest)) Hearing(false) else Hearing(null, words("pwatch_not_tones"))
     }
 
     /** Each tone's loud and quiet levels (90th and 20th of every hundred samples), as [hearsTone] compares them. */
@@ -227,7 +231,7 @@ object PhoneWatch {
                 s.noise?.let { "noise=${fmt(it)}" },
                 s.cameraFps?.let { "cameraFps=${fmt(it)}" },
                 s.cadenceMs?.let { ms -> "cadenceMs=" + ms.take(40).joinToString(",") { fmt(it) } },
-                s.note?.let { "note=\"$it\"" },
+                s.note?.let { "note=${it.code()}" },
             )
             appendLine("${s.clipId} ($title, ${s.kind.name.lowercase()}): " + parts.joinToString(" · ").ifEmpty { "nothing measured" })
         }
@@ -296,7 +300,7 @@ object PhoneWatch {
     private const val MIN_SWING = 6
 
     /** The ratio between the two greys, whether the camera ran out of range, and why it couldn't tell. */
-    data class Peaks(val ratio: Float?, val saturated: Boolean = false, val note: String? = null)
+    data class Peaks(val ratio: Float?, val saturated: Boolean = false, val note: Words? = null)
 
     /**
      * The peaks clip's two greys: the TV is the cells whose brightness swings most over the clip
@@ -330,7 +334,7 @@ object PhoneWatch {
         val clipped = f.filterIndexed { i, _ -> high[i] }.map { p -> region.count { p.cells[it] >= SATURATED }.toFloat() / region.size }
         val saturated = hi >= SATURATED || (clipped.isNotEmpty() && median(clipped) > 1f / 3)
         if (saturated) return Peaks(null, saturated = true, note = TOO_BRIGHT)
-        if (lo < MIN_LUMA) return Peaks(null, note = "Too dark for the phone's camera to compare the greys")
+        if (lo < MIN_LUMA) return Peaks(null, note = words("pwatch_too_dark_greys"))
         val ratio = hi / lo
         // Two greys well apart must each hold for their 1.5 s, steady: else the exposure or the phone moved.
         if (ratio >= 1.15f) moved(f, series, high)?.let { return Peaks(null, note = it) }
@@ -338,7 +342,7 @@ object PhoneWatch {
     }
 
     /** Why runs of the same grey weren't steady (shorter than the clip's steps, or drifting within), if they weren't. */
-    private fun moved(f: List<LightFrame>, series: List<Float>, high: BooleanArray): String? {
+    private fun moved(f: List<LightFrame>, series: List<Float>, high: BooleanArray): Words? {
         val runs = mutableListOf<IntRange>()
         var start = 0
         for (i in 1..series.size) if (i == series.size || high[i] != high[start]) { runs += start until i; start = i }
@@ -372,7 +376,7 @@ object PhoneWatch {
     const val MIN_STEPS_LUMA = 40f
 
     /** The camera's brightness at each step, its picture-to-picture noise, and whether below black showed. */
-    data class BlackSteps(val levels: List<Float>?, val noise: Float? = null, val belowBlack: Boolean? = null, val note: String? = null)
+    data class BlackSteps(val levels: List<Float>?, val noise: Float? = null, val belowBlack: Boolean? = null, val note: Words? = null)
 
     /**
      * The black steps clip: the white second finds the TV (the cells it lights) and when the steps
@@ -387,7 +391,7 @@ object PhoneWatch {
         val top = f.map { p -> p.cells.sortedDescending().take((n / 10).coerceAtLeast(1)).average().toFloat() }
         val lo = top.min()
         val hi = top.max()
-        if (hi - lo < 60f) return BlackSteps(null, note = "Could not see the white second: point the phone at the TV")
+        if (hi - lo < 60f) return BlackSteps(null, note = words("pwatch_no_white"))
         // Near the brightest (the steps' 40 is well below white), for about a second: the first such run.
         val white = top.map { it > hi - (hi - lo) * 0.2f }
         val period = framePeriodNs(f)
@@ -401,7 +405,7 @@ object PhoneWatch {
         fun startOf(r: IntRange) = f[r.first].atNs - period / 2
         fun endOf(r: IntRange) = if (r.last + 1 < f.size) f[r.last + 1].atNs - period / 2 else f[r.last].atNs + period / 2
         val run = runs.firstOrNull { r -> ((endOf(r) - startOf(r)) / 1_000_000).let { it >= BLACK_WHITE_MS * 0.6 && it <= BLACK_WHITE_MS * 1.3 } }
-            ?: return BlackSteps(null, note = "Could not see the white second: point the phone at the TV")
+            ?: return BlackSteps(null, note = words("pwatch_no_white"))
         val startNs = startOf(run)
         val endNs = endOf(run)
         // The TV: cells the white lit well above how they are otherwise.
@@ -421,16 +425,16 @@ object PhoneWatch {
             val from = stepsNs + k * BLACK_STEP_MS * 1_000_000 + 300_000_000L
             val to = stepsNs + (k + 1) * BLACK_STEP_MS * 1_000_000 - 200_000_000L
             val values = f.filter { it.atNs in from..to }.map { p -> trimmedMean(region.map { p.cells[it].toFloat() }) }
-            if (values.size < 3) return BlackSteps(null, note = "The phone stopped watching before the steps ended")
+            if (values.size < 3) return BlackSteps(null, note = words("pwatch_stopped_early"))
             val m = values.average().toFloat()
             levels += m
             spreads += sqrt(values.sumOf { ((it - m) * (it - m)).toDouble() }.toFloat() / values.size)
         }
         val noise = maxOf(median(spreads), 0.3f)
-        if (levels.max() >= SATURATED) return BlackSteps(levels, noise, note = "Too bright for the phone's camera: its exposure moved off the dark")
+        if (levels.max() >= SATURATED) return BlackSteps(levels, noise, note = words("pwatch_too_bright_dark"))
         // The camera settles on level 30 filling the screen, which it then sees well up from black: far darker,
         // its exposure is too low to see the darkest steps, and a right TV would look crushed.
-        if (levels[4] < MIN_STEPS_LUMA) return BlackSteps(levels, noise, note = "Too dark for the phone's camera to see the darkest steps")
+        if (levels[4] < MIN_STEPS_LUMA) return BlackSteps(levels, noise, note = words("pwatch_too_dark_steps"))
         // Black three times over: alike, or the phone or its exposure moved.
         val blacks = listOf(levels[0], levels[6], levels[8])
         if (blacks.max() - blacks.min() > maxOf(3 * noise, 2f)) return BlackSteps(levels, noise, note = MOVED)
@@ -465,7 +469,7 @@ object PhoneWatch {
     }
 
     /** How the film motion clip moved: [cadence] when it could tell, the times between pictures, the camera's rate. */
-    data class Motion(val cadence: Cadence?, val intervalsMs: List<Float>, val cameraFps: Float?, val note: String? = null)
+    data class Motion(val cadence: Cadence?, val intervalsMs: List<Float>, val cameraFps: Float?, val note: Words? = null)
 
     /**
      * The film motion clip: the cells the moving bar changes; each camera picture's change there from
@@ -479,19 +483,19 @@ object PhoneWatch {
         if (fps == null || f.size < 20) return Motion(null, emptyList(), fps, TOO_FEW)
         if (fps < MIN_CADENCE_FPS) return Motion(
             null, emptyList(), fps,
-            "The phone's camera ran at ${fps.roundToInt()} pictures a second: too slow to time the TV's (it needs ${MIN_CADENCE_FPS.roundToInt()})",
+            words("pwatch_camera_slow", fps.roundToInt(), MIN_CADENCE_FPS.roundToInt()),
         )
         val n = f.first().cells.size
         val total = FloatArray(n)
         for (i in 1 until f.size) for (c in 0 until n) total[c] += abs(f[i].cells[c] - f[i - 1].cells[c]).toFloat()
         val most = total.max()
-        if (most <= 0f) return Motion(null, emptyList(), fps, "Could not see the bar move: point the phone at the TV")
+        if (most <= 0f) return Motion(null, emptyList(), fps, words("pwatch_no_bar"))
         val moving = (0 until n).filter { total[it] >= most * 0.3f }
         val change = (1 until f.size).map { i -> moving.sumOf { abs(f[i].cells[it] - f[i - 1].cells[it]) }.toFloat() }
         val still = median(change)
         val spread = median(change.map { abs(it - still) }) * 1.4826f
         val big = change.sorted()[(change.size * 95) / 100]
-        if (big - still < maxOf(6f * spread, moving.size * 0.5f)) return Motion(null, emptyList(), fps, "Could not see the bar move: point the phone at the TV")
+        if (big - still < maxOf(6f * spread, moving.size * 0.5f)) return Motion(null, emptyList(), fps, words("pwatch_no_bar"))
         val threshold = still + maxOf(4f * spread, (big - still) * 0.3f)
         // Changes between pictures i-1 and i, grouped where they follow one another.
         val events = mutableListOf<Float>()
@@ -576,13 +580,13 @@ object PhoneWatch {
         if (seen.clipId != clip.id || watchKind(clip) != seen.kind) return null
         return when (seen.kind) {
             WatchKind.SOUND -> {
-                if (seen.heard == false) PhoneAnswer(Answer.NO, "The phone heard nothing") else null
+                if (seen.heard == false) PhoneAnswer(Answer.NO, words("pwatch_heard_nothing")) else null
             }
             WatchKind.HDR_PEAKS -> {
                 val r = seen.peakRatio?.takeIf { !seen.saturated } ?: return null
                 when {
-                    r >= HDR_RATIO -> PhoneAnswer(Answer.YES, "One grey measured ${oneDecimal(r)} times the other: HDR")
-                    r <= SDR_RATIO -> PhoneAnswer(Answer.NO, "The two greys measured nearly alike: shown without HDR")
+                    r >= HDR_RATIO -> PhoneAnswer(Answer.YES, words("pwatch_hdr", oneDecimal(r)))
+                    r <= SDR_RATIO -> PhoneAnswer(Answer.NO, words("pwatch_greys_alike"))
                     else -> null
                 }
             }
@@ -596,9 +600,9 @@ object PhoneWatch {
                 val below = seen.belowBlack ?: belowBlackShown(levels, noise)
                 val lost = shown.takeWhile { !it }.size
                 when {
-                    below -> PhoneAnswer(Answer.NO, "Blacker than black showed: blacks washed out")
-                    lost > 0 -> PhoneAnswer(Answer.NO, if (lost == 1) "The darkest step did not show: blacks crushed" else "The $lost darkest steps did not show: blacks crushed")
-                    shown.all { it } -> PhoneAnswer(Answer.YES, "Every step above black showed, and nothing below it")
+                    below -> PhoneAnswer(Answer.NO, words("pwatch_washed_out"))
+                    lost > 0 -> PhoneAnswer(Answer.NO, plural("pwatch_darkest_steps", lost, lost))
+                    shown.all { it } -> PhoneAnswer(Answer.YES, words("pwatch_all_steps"))
                     else -> null
                 }
             }
@@ -606,11 +610,11 @@ object PhoneWatch {
                 val fps = seen.cameraFps ?: return null
                 val intervals = seen.cadenceMs ?: return null
                 when (cadenceOf(intervals, fps)) {
-                    Cadence.EVEN -> PhoneAnswer(Answer.YES, "Each picture held as long as the last: the display matched 23.976")
+                    Cadence.EVEN -> PhoneAnswer(Answer.YES, words("pwatch_even"))
                     Cadence.UNEVEN -> {
                         val short = median(intervals.filter { it <= FILM_FRAME_MS }).roundToInt()
                         val long = median(intervals.filter { it > FILM_FRAME_MS && it < 1.8f * FILM_FRAME_MS }).roundToInt()
-                        PhoneAnswer(Answer.NO, "Pictures held $short and $long ms in turn: 3:2 judder")
+                        PhoneAnswer(Answer.NO, words("pwatch_judder", short, long))
                     }
                     null -> null
                 }
@@ -625,22 +629,22 @@ object PhoneWatch {
      * it stays too slow; Check them all measures it again); never over an earlier answer
      * ([answeredBefore]). Null: nothing kept (the person is asked, or the clip had an answer).
      */
-    fun unsureKept(clip: CheckClip, seen: PhoneSeen?, answeredBefore: Boolean): String? {
+    fun unsureKept(clip: CheckClip, seen: PhoneSeen?, answeredBefore: Boolean): Words? {
         if (seen == null || answeredBefore || !isPhoneOnly(clip) || !isOwnQuestion(clip) || answer(clip, seen) != null) return null
         return say(clip, seen)
     }
 
     /** What the phone found, in words, for its own page: its answer's words, else why it couldn't tell. */
-    fun say(clip: CheckClip, seen: PhoneSeen): String =
-        answer(clip, seen)?.let { "${it.answer.label}: ${it.words}" } ?: seen.note
-            ?: if (seen.kind == WatchKind.SOUND && seen.heard == true) "Heard it: the TV asks what the receiver shows" else "Not sure: the TV asks you"
+    fun say(clip: CheckClip, seen: PhoneSeen): Words =
+        answer(clip, seen)?.let { words("pwatch_say", it.answer.label, it.words) } ?: seen.note
+            ?: if (seen.kind == WatchKind.SOUND && seen.heard == true) words("pwatch_heard_it") else words("pwatch_not_sure")
 
     // ---- Shared helpers ----
 
-    private const val TOO_FEW = "The phone saw too few pictures"
-    private const val TOO_BRIGHT = "Too bright for the phone's camera: it could not compare the greys"
-    private const val NO_TV = "Could not see the TV: point the phone at it"
-    private const val MOVED = "The phone or its camera's exposure moved: hold it still"
+    private val TOO_FEW = words("pwatch_too_few")
+    private val TOO_BRIGHT = words("pwatch_too_bright_greys")
+    private val NO_TV = words("pwatch_no_tv")
+    private val MOVED = words("pwatch_moved")
 
     /** The pictures of the grid most of them have (a camera switching grids mid-clip). */
     private fun sameGrid(frames: List<LightFrame>): List<LightFrame> {

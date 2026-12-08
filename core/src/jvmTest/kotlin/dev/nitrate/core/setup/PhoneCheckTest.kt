@@ -1,5 +1,7 @@
 package dev.nitrate.core.setup
 
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.Words
 import dev.nitrate.core.playback.Answer
 import dev.nitrate.core.playback.AvSync
 import dev.nitrate.core.playback.CheckClip
@@ -51,7 +53,7 @@ class PhoneCheckTest {
         // Film motion measured: nothing left for a phone.
         assertNull(plan(s.copy(deviceCheck = DeviceCheck(10, "Box", seen = seen("hdr10", "dts", "look_cadence")))))
         // A phone that couldn't tell (its camera too slow) leaves it Not sure: not offered again and again.
-        val unsure = seen("hdr10", "dts") + ("look_cadence" to SeenClip(Answer.UNSURE, "cadence", "Film motion", 10, phone = "too slow"))
+        val unsure = seen("hdr10", "dts") + ("look_cadence" to SeenClip(Answer.UNSURE, "cadence", "Film motion", 10, phone = Words.plain("too slow")))
         assertNull(plan(s.copy(deviceCheck = DeviceCheck(10, "Box", seen = unsure))))
     }
 

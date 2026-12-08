@@ -90,11 +90,11 @@ class PhoneWatchTest {
     @Test fun hdrShownMeasuresOneGreySeveralTimesTheOther() {
         // A 700-nit TV in HDR: the peak 7 times the 100-nit white.
         val seen = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(7.0), 2_000.0, 20_000.0))
-        val ratio = assertNotNull(seen.peakRatio, seen.note)
+        val ratio = assertNotNull(seen.peakRatio, seen.note?.english())
         assertTrue(ratio in 2.2f..2.7f, "ratio $ratio")
         val a = assertNotNull(PhoneWatch.answer(peaks, seen))
         assertEquals(Answer.YES, a.answer)
-        assertTrue(a.words.matches(Regex("One grey measured 2\\.\\d times the other: HDR")), a.words)
+        assertTrue(a.words.english().matches(Regex("One grey measured 2\\.\\d times the other: HDR")), a.words.english())
         // The TV far off, a fourteenth of the picture: the same.
         val far = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(7.0), 2_000.0, 20_000.0, scene = Scene(tvCols = 12..19, tvRows = 6..10)))
         assertTrue(far.peakRatio!! in 2.2f..2.7f, "far ratio ${far.peakRatio}")
@@ -104,7 +104,7 @@ class PhoneWatchTest {
         // Tone-mapped to SDR: 100-nit white near the top, the peak a little above it.
         val seen = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(1.6), 2_000.0, 20_000.0))
         assertTrue(seen.peakRatio!! < PhoneWatch.SDR_RATIO, "ratio ${seen.peakRatio}")
-        assertEquals(PhoneAnswer(Answer.NO, "The two greys measured nearly alike: shown without HDR"), PhoneWatch.answer(peaks, seen))
+        assertEquals(Answer.NO to "The two greys measured nearly alike: shown without HDR", PhoneWatch.answer(peaks, seen)?.let { it.answer to it.words.english() })
         // Exactly alike (clipped to the same white by the box): still the TV, still No.
         val flat = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film({ 0.6 }, 2_000.0, 20_000.0))
         assertEquals(Answer.NO, PhoneWatch.answer(peaks, flat)?.answer, flat.toString())
@@ -113,7 +113,7 @@ class PhoneWatchTest {
     @Test fun inBetweenIsNotSure() {
         val seen = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(3.0), 2_000.0, 20_000.0))
         assertTrue(seen.peakRatio!! in PhoneWatch.SDR_RATIO..PhoneWatch.HDR_RATIO, "ratio ${seen.peakRatio}")
-        assertNull(PhoneWatch.answer(peaks, seen))
+        assertNull(PhoneWatch.answer(peaks, seen)?.let { it.answer to it.words.english() })
     }
 
     @Test fun aSaturatedCameraIsNotSure() {
@@ -121,7 +121,7 @@ class PhoneWatchTest {
         val seen = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(7.0), 2_000.0, 20_000.0, exposure = { 900.0 }))
         assertTrue(seen.saturated)
         assertNull(seen.peakRatio)
-        assertNull(PhoneWatch.answer(peaks, seen))
+        assertNull(PhoneWatch.answer(peaks, seen)?.let { it.answer to it.words.english() })
         assertNull(PhoneWatch.answer(peaks, PhoneSeen(peaks.id, WatchKind.HDR_PEAKS, peakRatio = 3.0f, saturated = true)))
     }
 
@@ -138,14 +138,14 @@ class PhoneWatchTest {
         }
         val seen = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(7.0), 2_000.0, 20_000.0, exposure = adapting))
         assertNull(seen.peakRatio, "ratio ${seen.peakRatio}")
-        assertNotNull(seen.note)
-        assertNull(PhoneWatch.answer(peaks, seen))
+        assertNotNull(seen.note?.english())
+        assertNull(PhoneWatch.answer(peaks, seen)?.let { it.answer to it.words.english() })
     }
 
     @Test fun noTvInViewIsNotSure() {
         val seen = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(7.0), 2_000.0, 20_000.0, scene = Scene(tvCols = 40..41)))
         assertNull(seen.peakRatio)
-        assertEquals("Could not see the TV: point the phone at it", seen.note)
+        assertEquals("Could not see the TV: point the phone at it", seen.note?.english())
     }
 
     // ---- Black steps ----
@@ -175,29 +175,29 @@ class PhoneWatchTest {
     @Test fun everyStepShowingAndNothingBelowBlackIsRight() {
         for (floor in listOf(0.0, 0.0005, 0.002)) { // OLED, a good LCD, a glowing one
             val seen = PhoneWatch.see(steps.id, WatchKind.BLACK_STEPS, stepsFilm(rightRange(floor)))
-            assertNotNull(seen.blackSteps, seen.note)
+            assertNotNull(seen.blackSteps, seen.note?.english())
             assertEquals(false, seen.belowBlack)
-            assertEquals(PhoneAnswer(Answer.YES, "Every step above black showed, and nothing below it"), PhoneWatch.answer(steps, seen), "floor $floor: $seen")
+            assertEquals(Answer.YES to "Every step above black showed, and nothing below it", PhoneWatch.answer(steps, seen)?.let { it.answer to it.words.english() }, "floor $floor: $seen")
         }
     }
 
     @Test fun crushedBlacksLoseTheDarkestSteps() {
         val seen = PhoneWatch.see(steps.id, WatchKind.BLACK_STEPS, stepsFilm(crushed))
         assertEquals(listOf(false, false, true, true, true), PhoneWatch.stepsShown(seen.blackSteps!!, seen.noise!!))
-        assertEquals(PhoneAnswer(Answer.NO, "The 2 darkest steps did not show: blacks crushed"), PhoneWatch.answer(steps, seen))
+        assertEquals(Answer.NO to "The 2 darkest steps did not show: blacks crushed", PhoneWatch.answer(steps, seen)?.let { it.answer to it.words.english() })
     }
 
     @Test fun belowBlackShowingIsWashedOut() {
         val seen = PhoneWatch.see(steps.id, WatchKind.BLACK_STEPS, stepsFilm(washedOut))
         assertEquals(true, seen.belowBlack)
-        assertEquals(PhoneAnswer(Answer.NO, "Blacker than black showed: blacks washed out"), PhoneWatch.answer(steps, seen))
+        assertEquals(Answer.NO to "Blacker than black showed: blacks washed out", PhoneWatch.answer(steps, seen)?.let { it.answer to it.words.english() })
     }
 
     @Test fun noWhiteSecondOrTooDarkIsNotSure() {
         // Pointed at the wall: no white second.
         val wall = PhoneWatch.see(steps.id, WatchKind.BLACK_STEPS, film({ 0.0 }, 600.0, 18_000.0))
         assertNull(wall.blackSteps)
-        assertNull(PhoneWatch.answer(steps, wall))
+        assertNull(PhoneWatch.answer(steps, wall)?.let { it.answer to it.words.english() })
         // A camera so dark even the brightest step doesn't show: nothing said about the darker ones.
         val dark = PhoneWatch.see(steps.id, WatchKind.BLACK_STEPS, film({ t -> rightRange()(stepLevel(t)) }, 600.0, 18_000.0, exposure = { 230.0 }))
         assertEquals("Too dark for the phone's camera to see the darkest steps", dark.note)
@@ -244,7 +244,7 @@ class PhoneWatchTest {
             val m = PhoneWatch.cadence(motionFilm(23.976, { 1 }, fps), fps.toFloat())
             assertEquals(PhoneWatch.Cadence.EVEN, m.cadence, "at $fps: ${m.intervalsMs.take(20)}")
             val seen = PhoneWatch.see(motion.id, WatchKind.CADENCE, motionFilm(23.976, { 1 }, fps), cameraFps = fps.toFloat())
-            assertEquals(PhoneAnswer(Answer.YES, "Each picture held as long as the last: the display matched 23.976"), PhoneWatch.answer(motion, seen))
+            assertEquals(Answer.YES to "Each picture held as long as the last: the display matched 23.976", PhoneWatch.answer(motion, seen)?.let { it.answer to it.words.english() })
         }
         // A 100 fps camera: each time off by up to 10 ms, still even.
         assertEquals(PhoneWatch.Cadence.EVEN, PhoneWatch.cadence(motionFilm(23.976, { 1 }, 100.0), 100f).cadence)
@@ -258,15 +258,15 @@ class PhoneWatchTest {
             val m = PhoneWatch.cadence(frames, fps.toFloat())
             assertEquals(PhoneWatch.Cadence.UNEVEN, m.cadence, "at $fps, $exposure ms: ${m.intervalsMs.take(20)}")
             val seen = PhoneWatch.see(motion.id, WatchKind.CADENCE, frames, cameraFps = fps.toFloat())
-            assertEquals(PhoneAnswer(Answer.NO, "Pictures held 33 and 50 ms in turn: 3:2 judder"), PhoneWatch.answer(motion, seen))
+            assertEquals(Answer.NO to "Pictures held 33 and 50 ms in turn: 3:2 judder", PhoneWatch.answer(motion, seen)?.let { it.answer to it.words.english() })
         }
     }
 
     @Test fun aSixtyFpsCameraCantTell() {
         val seen = PhoneWatch.see(motion.id, WatchKind.CADENCE, motionFilm(59.94, { if (it % 2 == 0) 3 else 2 }, 60.0), cameraFps = 60f)
         assertNull(seen.cadenceMs)
-        assertEquals("The phone's camera ran at 60 pictures a second: too slow to time the TV's (it needs 100)", seen.note)
-        assertNull(PhoneWatch.answer(motion, seen))
+        assertEquals("The phone's camera ran at 60 pictures a second: too slow to time the TV's (it needs 100)", seen.note?.english())
+        assertNull(PhoneWatch.answer(motion, seen)?.let { it.answer to it.words.english() })
         // Its rate from the pictures' own times when the phone doesn't say.
         assertEquals(60, PhoneWatch.cadence(motionFilm(23.976, { 1 }, 60.0)).cameraFps?.roundToInt())
     }
@@ -279,7 +279,7 @@ class PhoneWatchTest {
         assertNull(PhoneWatch.unsureKept(motion, slow, answeredBefore = true))
         assertNull(PhoneWatch.unsureKept(motion, null, answeredBefore = false))
         // A stand-in the phone couldn't tell asks the person its question instead; a measured answer is an answer.
-        val dark = PhoneSeen(steps.id, WatchKind.BLACK_STEPS, note = "Too dark for the phone's camera to see the darkest steps")
+        val dark = PhoneSeen(steps.id, WatchKind.BLACK_STEPS, note = Words.plain("Too dark for the phone's camera to see the darkest steps"))
         assertNull(PhoneWatch.unsureKept(steps, dark, answeredBefore = false))
         val even = PhoneWatch.see(motion.id, WatchKind.CADENCE, motionFilm(23.976, { 1 }, 120.0), cameraFps = 120f)
         assertNull(PhoneWatch.unsureKept(motion, even, answeredBefore = false))
@@ -333,7 +333,7 @@ class PhoneWatchTest {
         val seen = PhoneWatch.see(dtsClip.id, WatchKind.SOUND, tones = listen(soundClip(0.0)))
         assertEquals(false, seen.heard)
         // Heard nothing: the receiver got the clip and played it silently, or got nothing.
-        assertEquals(PhoneAnswer(Answer.NO, "The phone heard nothing"), PhoneWatch.answer(dtsClip, seen))
+        assertEquals(Answer.NO to "The phone heard nothing", PhoneWatch.answer(dtsClip, seen)?.let { it.answer to it.words.english() })
     }
 
     @Test fun soundWithoutTheTonesOrNoMicrophoneIsNotSure() {
@@ -352,7 +352,7 @@ class PhoneWatchTest {
     @Test fun soundHeardIsLeftToThePerson() {
         // The phone only listens: which format the receiver shows is the person's to say.
         val heard = PhoneSeen(dtsClip.id, WatchKind.SOUND, heard = true)
-        assertNull(PhoneWatch.answer(dtsClip, heard))
+        assertNull(PhoneWatch.answer(dtsClip, heard)?.let { it.answer to it.words.english() })
         assertNull(PhoneWatch.answer(dtsClip, PhoneSeen(dtsClip.id, WatchKind.SOUND)))
         // Another clip's sighting answers nothing.
         assertNull(PhoneWatch.answer(ac3Clip, heard.copy(heard = false)))
@@ -418,7 +418,7 @@ class PhoneWatchTest {
     }
 
     @Test fun juddersOfferMatchFrameRateNeverApplied() {
-        val judder = mapOf(PhoneWatch.CADENCE_CLIP to SeenClip(Answer.NO, TvCheck.CADENCE, "Film motion · 23.976", 1, phone = "Pictures held 33 and 50 ms in turn: 3:2 judder"))
+        val judder = mapOf(PhoneWatch.CADENCE_CLIP to SeenClip(Answer.NO, TvCheck.CADENCE, "Film motion · 23.976", 1, phone = Words.plain("Pictures held 33 and 50 ms in turn: 3:2 judder")))
         val advice = TvCheck.advice(judder, caps(), PlaybackSettings()).single()
         assertEquals(SettingsChange.MatchFrameRate(FrameRateMatch.ALWAYS), advice.change)
         assertEquals("Set Match frame rate to Always", advice.changeLabel)
@@ -430,8 +430,8 @@ class PhoneWatchTest {
 
     @Test fun theSummarySaysWhatThePhoneSaw() {
         val settings = PlaybackSettings(deviceCheck = DeviceCheck(1, "Box", seen = mapOf(
-            "hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1, phone = "One grey measured 3.1 times the other: HDR"),
-            PhoneWatch.CADENCE_CLIP to SeenClip(Answer.NO, TvCheck.CADENCE, "Film motion · 23.976", 1, phone = "Pictures held 33 and 50 ms in turn: 3:2 judder"),
+            "hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1, phone = Words.plain("One grey measured 3.1 times the other: HDR")),
+            PhoneWatch.CADENCE_CLIP to SeenClip(Answer.NO, TvCheck.CADENCE, "Film motion · 23.976", 1, phone = Words.plain("Pictures held 33 and 50 ms in turn: 3:2 judder")),
         )))
         val summary = DeviceSummary.build("TV", "Box", "1.0", 1, caps(), settings, null, emptyList())
         assertEquals("Yes · phone: One grey measured 3.1 times the other: HDR", summary.seen.first { it.label.english() == "HDR10 · 4K" }.value)

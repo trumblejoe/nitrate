@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -93,7 +95,7 @@ class WatchPart(
         now = LookingAt(clip, kind)
         live = null
         val got = w.watch(kind, durationMs + EXTRA_MS) { live = it }
-        val seen = got.error?.let { PhoneSeen(clip.id, kind, note = it) }
+        val seen = got.error?.let { PhoneSeen(clip.id, kind, note = Words.plain(it)) }
             ?: withContext(Dispatchers.Default) { PhoneWatch.see(clip.id, kind, got.frames, got.tones, got.cameraFps) }
         runCatching { container.remote.sendSync(target.id, RemoteSync.seen(run, seen)) }
         results = results + WatchedClip(clip, seen)
@@ -178,7 +180,7 @@ fun WatchRunning(part: WatchPart, tvName: String) {
         )
     } else {
         Text(n.clip.title, style = MaterialTheme.typography.titleLarge)
-        Text(n.kind.pointAt, style = MaterialTheme.typography.titleMedium)
+        Text(n.kind.pointAt.text(), style = MaterialTheme.typography.titleMedium)
         part.live?.let { Text(watchReadingText(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -202,7 +204,7 @@ private fun SeenLine(w: WatchedClip) {
     Column {
         Text(w.clip.title, style = MaterialTheme.typography.titleSmall)
         Text(
-            "$mark ${PhoneWatch.say(w.clip, w.seen)}",
+            "$mark ${PhoneWatch.say(w.clip, w.seen).text()}",
             style = MaterialTheme.typography.bodyMedium,
             color = if (a == Answer.NO) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )

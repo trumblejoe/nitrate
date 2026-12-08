@@ -749,7 +749,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="tvcheck_or_decode_here">Or decode it here and send it on as PCM.</string>
     <string name="tvcheck_or_server_converts">Or have the server convert it.</string>
     <string name="tvcheck_black_level_wrong">The black level looked wrong: the box and the TV disagree about the colour range. Set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs).</string>
-    <string name="tvcheck_black_level_wrong_phone">The black level looked wrong (your phone: %1$s): the box and the TV disagree about the colour range. Set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs).</string>
+    <string name="tvcheck_black_level_wrong_phone">The black level looked wrong. Your phone measured: %1$s. The box and the TV disagree about the colour range. Set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs).</string>
     <string name="tvcheck_set_both_by_hand">The TV does not follow the box's choice by itself: set both by hand.</string>
     <string name="tvcheck_grain_not_drawn">AV1's film grain is not drawn here: AV1 films look smoother than they were made. The server can convert AV1 instead (with the grain in the picture), at the cost of converting.</string>
     <string name="tvcheck_grain_not_drawn_by">AV1's film grain is not drawn here (%1$s): AV1 films look smoother than they were made. The server can convert AV1 instead (with the grain in the picture), at the cost of converting.</string>
@@ -1587,4 +1587,78 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="backup_saved_settings">%1$s's, saved %2$s</string>
     <!-- Audio path output -->
     <string name="audiopath_output_speakers">%1$s · speakers %2$s</string>
+    <!-- Audio sync formats -->
+    <string name="avsync_untouched">%1$s untouched</string>
+    <string name="avsync_decoded">Decoded here · %1$s</string>
+    <string name="avsync_mono">mono</string>
+    <string name="avsync_stereo">stereo</string>
+    <string name="avsync_eac3_atmos">Dolby Digital Plus with Atmos</string>
+    <string name="avsync_truehd_atmos">Dolby TrueHD and Atmos</string>
+    <string name="avsync_hz">%1$s Hz</string>
+    <string name="avsync_with_delay">%1$s %2$s</string>
+    <plurals name="avsync_channels">
+        <item quantity="one">%1$s channel</item>
+        <item quantity="other">%1$s channels</item>
+    </plurals>
+    <!-- Sound Timing Check -->
+    <string name="stiming_keeps_time">Keeps time</string>
+    <string name="stiming_keeps_time_lower">keeps time</string>
+    <string name="stiming_drifts">Drifts passed through</string>
+    <string name="stiming_drifts_lower">drifts passed through</string>
+    <string name="stiming_unsteady">Unsteady either way</string>
+    <string name="stiming_unsteady_lower">unsteady either way</string>
+    <string name="stiming_not_passed">Not passed through</string>
+    <string name="stiming_not_passed_lower">not passed through</string>
+    <string name="stiming_failed">Did not play</string>
+    <string name="stiming_failed_lower">did not play</string>
+    <string name="stiming_change_decode">Decoded here</string>
+    <string name="stiming_change_decode_since">decoded here since</string>
+    <string name="stiming_change_server">Server converts the audio</string>
+    <string name="stiming_change_server_since">the server converts the audio since</string>
+    <string name="stiming_line_changed">%1$s → %2$s</string>
+    <string name="stiming_line_undone">%1$s · Undone</string>
+    <string name="stiming_stopped">Stopped: %1$s</string>
+    <string name="stiming_output_decoded">The output decoded it</string>
+    <string name="stiming_seconds">%1$s s</string>
+    <string name="stiming_wobbled">clock wobbled %1$s×</string>
+    <string name="stiming_jumped">jumped %1$s×</string>
+    <string name="stiming_drifted">drifted %1$s×</string>
+    <string name="stiming_ran_dry">ran dry %1$s×</string>
+    <string name="stiming_steady">steady</string>
+    <string name="stiming_quoted_steady">Sound Timing Check: %1$s passed through kept time here</string>
+    <string name="stiming_quoted_drifted">Sound Timing Check: %1$s passed through drifted here</string>
+    <string name="stiming_quoted_drifted_changed">Sound Timing Check: %1$s passed through drifted here; %2$s</string>
+    <string name="stiming_quoted_both">Sound Timing Check: %1$s was unsteady when decoded here too</string>
+    <!-- Phone watching the TV check -->
+    <string name="pwatch_point_speakers">Keep the phone in the room, near the speakers</string>
+    <string name="pwatch_point_tv">Point the phone at the TV</string>
+    <string name="pwatch_heard_nothing_at_all">The microphone heard nothing at all: is it allowed?</string>
+    <string name="pwatch_too_brief">Listened too briefly</string>
+    <string name="pwatch_no_sound">The microphone gave no sound: is it allowed?</string>
+    <string name="pwatch_not_tones">Heard sound, but not the clip's tones</string>
+    <string name="pwatch_too_dark_greys">Too dark for the phone's camera to compare the greys</string>
+    <string name="pwatch_no_white">Could not see the white second: point the phone at the TV</string>
+    <string name="pwatch_stopped_early">The phone stopped watching before the steps ended</string>
+    <string name="pwatch_too_bright_dark">Too bright for the phone's camera: its exposure moved off the dark</string>
+    <string name="pwatch_too_dark_steps">Too dark for the phone's camera to see the darkest steps</string>
+    <string name="pwatch_no_bar">Could not see the bar move: point the phone at the TV</string>
+    <string name="pwatch_heard_nothing">The phone heard nothing</string>
+    <string name="pwatch_greys_alike">The two greys measured nearly alike: shown without HDR</string>
+    <string name="pwatch_washed_out">Blacker than black showed: blacks washed out</string>
+    <string name="pwatch_all_steps">Every step above black showed, and nothing below it</string>
+    <string name="pwatch_even">Each picture held as long as the last: the display matched 23.976</string>
+    <string name="pwatch_heard_it">Heard it: the TV asks what the receiver shows</string>
+    <string name="pwatch_not_sure">Not sure: the TV asks you</string>
+    <string name="pwatch_too_few">The phone saw too few pictures</string>
+    <string name="pwatch_too_bright_greys">Too bright for the phone's camera: it could not compare the greys</string>
+    <string name="pwatch_no_tv">Could not see the TV: point the phone at it</string>
+    <string name="pwatch_moved">The phone or its camera's exposure moved: hold it still</string>
+    <string name="pwatch_camera_slow">The phone's camera ran at %1$s pictures a second: too slow to time the TV's (it needs %2$s)</string>
+    <string name="pwatch_hdr">One grey measured %1$s times the other: HDR</string>
+    <string name="pwatch_judder">Pictures held %1$s and %2$s ms in turn: 3:2 judder</string>
+    <string name="pwatch_say">%1$s: %2$s</string>
+    <plurals name="pwatch_darkest_steps">
+        <item quantity="one">The darkest step did not show: blacks crushed</item>
+        <item quantity="other">The %1$s darkest steps did not show: blacks crushed</item>
+    </plurals>
 </resources>

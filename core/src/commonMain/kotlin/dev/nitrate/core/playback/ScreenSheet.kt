@@ -153,7 +153,7 @@ data class ScreenSheet(
                 if (output != null) {
                     val to = ownName(output.name)?.let { Words.plain(it) } ?: Words.plain("HDMI")
                     add(SOUND, words("sheet_sound_to"), output.maxChannels?.let { words("sheet_sound_to_channels", to, it) } ?: to)
-                    val untouched = output.claims.map(AvSync::outputLabel).map { it.removeSuffix(" untouched") }.distinct()
+                    val untouched = output.claims.map(AvSync::formatName).distinct()
                     add(SOUND, words("sheet_untouched"), if (untouched.isEmpty()) words("sheet_untouched_none") else names(untouched))
                 }
                 if (report != null) {

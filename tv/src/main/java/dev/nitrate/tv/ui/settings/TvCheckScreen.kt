@@ -140,7 +140,7 @@ fun TvCheckScreen(
     var quietMs by remember { mutableLongStateOf(0L) }
     var waiting by remember { mutableStateOf<CheckClip?>(null) }
     val sightings = remember { mutableStateMapOf<String, PhoneSeen>() }
-    var phoneNotes by remember { mutableStateOf(emptyMap<String, String>()) }
+    var phoneNotes by remember { mutableStateOf(emptyMap<String, dev.nitrate.core.words.Words>()) }
     var watchedRun by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     // A question only a phone answers, chosen with no phone watching: the household's phones asked
@@ -176,7 +176,7 @@ fun TvCheckScreen(
         queue.firstOrNull()?.let { n -> queue = queue.drop(1); play(n) }
     }
 
-    fun answer(clip: CheckClip, a: Answer, fromReceiver: String? = null, phoneWords: String? = null, played: CheckClip = clip) {
+    fun answer(clip: CheckClip, a: Answer, fromReceiver: String? = null, phoneWords: dev.nitrate.core.words.Words? = null, played: CheckClip = clip) {
         val record = SeenClip(
             answer = a, format = clip.format, title = clip.title, atMs = System.currentTimeMillis(),
             passthrough = encoding?.let { it !in PCM }?.takeIf { !played.isPicture && !played.isDecode && !played.isLook },
@@ -430,12 +430,12 @@ fun TvCheckScreen(
                                     else when (it.answer) { Answer.YES -> stringResource(R.string.tv_check_seen); Answer.NO -> stringResource(R.string.tv_check_not_seen); Answer.UNSURE -> stringResource(R.string.tv_check_not_sure) },
                                     it.passthrough?.let { p -> if (p) stringResource(R.string.tv_check_sent_untouched) else stringResource(R.string.tv_check_decoded_here) },
                                     it.receiver?.let { r -> stringResource(R.string.tv_check_receiver, r) },
-                                    it.phone?.let { p -> stringResource(R.string.tv_check_phone, p) },
+                                    it.phone?.let { p -> stringResource(R.string.tv_check_phone, p.text()) },
                                 ).joinToString(" · "),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             )
                         } ?: Text(
-                            baseline.known(clip, seen)?.let { stringResource(R.string.tv_check_known, it) } ?: phoneNotes[clip.id]?.let { stringResource(R.string.tv_check_phone, it) } ?: stringResource(R.string.tv_check_not_checked),
+                            baseline.known(clip, seen)?.let { stringResource(R.string.tv_check_known, it) } ?: phoneNotes[clip.id]?.let { stringResource(R.string.tv_check_phone, it.text()) } ?: stringResource(R.string.tv_check_not_checked),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
@@ -602,7 +602,7 @@ fun TvCheckScreen(
             Text(clip.lookFor, style = MaterialTheme.typography.bodyMedium)
             receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook }?.let { Text(stringResource(R.string.tv_check_receiver, it.label), style = MaterialTheme.typography.bodyMedium) }
             // Why the phone couldn't tell, when it watched.
-            phoneNotes[clip.id]?.let { Text(stringResource(R.string.tv_check_phone, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            phoneNotes[clip.id]?.let { Text(stringResource(R.string.tv_check_phone, it.text()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(
                 when {
                     clip.format == TvCheck.INTERLACED -> stringResource(R.string.tv_check_ask_interlaced)

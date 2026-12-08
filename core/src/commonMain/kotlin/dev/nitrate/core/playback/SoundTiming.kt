@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.Words
 import kotlinx.serialization.Serializable
 
@@ -47,28 +49,28 @@ data class TimingRun(
 
 /** What the check concluded for one format. */
 @Serializable
-enum class TimingVerdict(val label: String, /** In a sentence ("keeps time"). */ val lower: Words = Words.plain(label.lowercase())) {
+enum class TimingVerdict(val label: Words, /** In a sentence ("keeps time"). */ val lower: Words) {
     /** Passed through, it kept time. */
-    STEADY("Keeps time"),
+    STEADY(words("stiming_keeps_time"), words("stiming_keeps_time_lower")),
 
     /** Passed through, it didn't; decoded here, it did: passthrough is the trouble. */
-    PASSTHROUGH_UNSTEADY("Drifts passed through"),
+    PASSTHROUGH_UNSTEADY(words("stiming_drifts"), words("stiming_drifts_lower")),
 
     /** Unsteady decoded here too: something else (the network, the device busy), so nothing changed. */
-    BOTH_UNSTEADY("Unsteady either way"),
+    BOTH_UNSTEADY(words("stiming_unsteady"), words("stiming_unsteady_lower")),
 
     /** The output decoded it rather than passing it through, so there was no passthrough to time. */
-    NOT_PASSED_THROUGH("Not passed through"),
+    NOT_PASSED_THROUGH(words("stiming_not_passed"), words("stiming_not_passed_lower")),
 
     /** It didn't play (an error). */
-    FAILED("Did not play"),
+    FAILED(words("stiming_failed"), words("stiming_failed_lower")),
 }
 
 /** What the check changed for a format (undone with [SoundTiming.undo]). */
 @Serializable
-enum class TimingChange(val label: String) {
-    DECODE_HERE("Decoded here"),
-    SERVER_CONVERTS("Server converts the audio"),
+enum class TimingChange(val label: Words, /** In a sentence, with "since": "decoded here since". */ val since: Words) {
+    DECODE_HERE(words("stiming_change_decode"), words("stiming_change_decode_since")),
+    SERVER_CONVERTS(words("stiming_change_server"), words("stiming_change_server_since")),
 }
 
 /** One format's result, kept in [DeviceCheck.sound] by codec. */
@@ -162,22 +164,22 @@ object SoundTiming {
     }
 
     /** One line for a result: "DTS-HD MA 5.1 · Drifts passed through → Decoded here". */
-    fun line(r: SoundTimingResult): String = listOfNotNull(
-        r.file ?: codecLabel(r.codec),
-        r.verdict.label,
-    ).joinToString(" · ") + (r.change?.let { " → ${it.label}" } ?: if (r.undone) " · Undone" else "")
+    fun line(r: SoundTimingResult): Words {
+        val what = listOf(Words.plain(r.file ?: codecLabel(r.codec)), r.verdict.label).joined()
+        return r.change?.let { words("stiming_line_changed", what, it.label) } ?: if (r.undone) words("stiming_line_undone", what) else what
+    }
 
     /** What it measured, in words, for a run. */
-    fun runText(run: TimingRun): String = when {
-        run.error != null -> "Stopped: ${run.error}"
-        !run.passedThrough -> "The output decoded it"
+    fun runText(run: TimingRun): Words = when {
+        run.error != null -> words("stiming_stopped", run.error)
+        !run.passedThrough -> words("stiming_output_decoded")
         else -> listOfNotNull(
-            "${run.playedMs / 1000} s",
-            run.wobbles.takeIf { it > 0 }?.let { "clock wobbled $it×" },
-            (run.jumps - 2 * run.wobbles).takeIf { it > 0 }?.let { "jumped $it×" },
-            run.drifts.takeIf { it > 0 }?.let { "drifted $it×" },
-            run.underruns.takeIf { it > 0 }?.let { "ran dry $it×" },
-        ).joinToString(", ").let { if (!run.unsteady) "$it, steady" else it }
+            words("stiming_seconds", run.playedMs / 1000),
+            run.wobbles.takeIf { it > 0 }?.let { words("stiming_wobbled", it) },
+            (run.jumps - 2 * run.wobbles).takeIf { it > 0 }?.let { words("stiming_jumped", it) },
+            run.drifts.takeIf { it > 0 }?.let { words("stiming_drifted", it) },
+            run.underruns.takeIf { it > 0 }?.let { words("stiming_ran_dry", it) },
+        ).let { if (!run.unsteady) it + words("stiming_steady") else it }.joined(words("words_comma"))
     }
 
     /** Where the check is: which format, which way, how far. */
@@ -231,14 +233,13 @@ object SoundTiming {
     }
 
     /** What How it plays says about [codec]'s timing here; null when it wasn't checked. */
-    fun quoted(check: DeviceCheck?, codec: String): String? {
+    fun quoted(check: DeviceCheck?, codec: String): Words? {
         val r = check?.sound?.get(codec) ?: return null
         val name = codecLabel(codec)
         return when (r.verdict) {
-            TimingVerdict.STEADY -> "Sound Timing Check: $name passed through kept time here"
-            TimingVerdict.PASSTHROUGH_UNSTEADY -> "Sound Timing Check: $name passed through drifted here" +
-                (r.change?.let { "; ${it.label.lowercase()} since" } ?: "")
-            TimingVerdict.BOTH_UNSTEADY -> "Sound Timing Check: $name was unsteady when decoded here too"
+            TimingVerdict.STEADY -> words("stiming_quoted_steady", name)
+            TimingVerdict.PASSTHROUGH_UNSTEADY -> r.change?.let { words("stiming_quoted_drifted_changed", name, it.since) } ?: words("stiming_quoted_drifted", name)
+            TimingVerdict.BOTH_UNSTEADY -> words("stiming_quoted_both", name)
             TimingVerdict.NOT_PASSED_THROUGH, TimingVerdict.FAILED -> null
         }
     }

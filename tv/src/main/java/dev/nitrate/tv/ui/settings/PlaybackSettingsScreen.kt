@@ -266,7 +266,7 @@ private fun LazyListScope.mainPage(
     settings.measuredSync.entries.sortedBy { it.value.label }.forEach { (device, m) ->
         item {
             val from = if (m.base != 0) R.string.playback_settings_sync_from_hdmi else R.string.playback_settings_sync_from_phone
-            val values = listOfNotNull(m.base.takeIf { it != 0 }?.let { stringResource(R.string.playback_settings_sync_all, dev.nitrate.core.playback.AvSync.signed(it)) }, dev.nitrate.core.playback.AvSync.summary(m.sound, m.picture).ifEmpty { null })
+            val values = listOfNotNull(m.base.takeIf { it != 0 }?.let { stringResource(R.string.playback_settings_sync_all, dev.nitrate.core.playback.AvSync.signed(it)) }, dev.nitrate.core.playback.AvSync.summary(m.sound, m.picture)?.text())
             ChoiceRow(stringResource(from, m.label.ifBlank { device }), stringResource(R.string.playback_settings_clear), values.joinToString(" · ")) {
                 update { it.copy(measuredSync = it.measuredSync - device) }
             }

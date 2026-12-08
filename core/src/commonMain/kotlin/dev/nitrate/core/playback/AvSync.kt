@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -240,26 +244,34 @@ object AvSync {
      * "ac3", "eac3", "eac3joc" (with Atmos), "truehd" (Atmos too: the same stream), "dts" (the core),
      * "dtshd" (DTS-HD MA, DTS:X), "dtsuhd" (DTS:X Profile 2).
      */
-    fun outputLabel(key: String): String = when {
-        key.startsWith("pcm") -> "Decoded here · " + when (key.removePrefix("pcm").toIntOrNull()) { 1 -> "mono"; 2 -> "stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "${key.removePrefix("pcm")} channels" }
-        key == "eac3joc" -> "Dolby Digital Plus with Atmos untouched"
-        key == "dtshd" -> "DTS-HD MA / DTS:X untouched"
-        key == "dtsuhd" -> "DTS:X Profile 2 untouched"
-        key == "truehd" -> "Dolby TrueHD and Atmos untouched"
-        else -> "${codecLabel(key)} untouched"
+    fun outputLabel(key: String): Words = if (key.startsWith("pcm")) formatName(key) else words("avsync_untouched", formatName(key))
+
+    /** The format of a way out ([outputLabel] keys) without "untouched": "Dolby TrueHD and Atmos", "DTS", "Decoded here · 5.1". */
+    fun formatName(key: String): Words = when {
+        key.startsWith("pcm") -> words(
+            "avsync_decoded",
+            when (val n = key.removePrefix("pcm").toIntOrNull()) {
+                1 -> words("avsync_mono"); 2 -> words("avsync_stereo"); 6 -> Words.plain("5.1"); 8 -> Words.plain("7.1")
+                else -> plural("avsync_channels", n ?: 0, key.removePrefix("pcm"))
+            },
+        )
+        key == "eac3joc" -> words("avsync_eac3_atmos")
+        key == "dtshd" -> Words.plain("DTS-HD MA / DTS:X")
+        key == "dtsuhd" -> Words.plain("DTS:X Profile 2")
+        key == "truehd" -> words("avsync_truehd_atmos")
+        else -> Words.plain(codecLabel(key))
     }
 
     /** A picture key in words: "60 Hz", "HDR10", "Dolby Vision". */
-    fun pictureLabel(key: String): String = when (key) {
-        "hdr10" -> "HDR10"
-        "hdr10plus" -> "HDR10+"
-        "hlg" -> "HLG"
-        "dovi" -> "Dolby Vision"
-        "dovi7" -> "Dolby Vision 7"
-        "24" -> "24 Hz"
-        UHD -> "4K"
-        INTERLACED -> "1080i"
-        else -> "$key Hz"
+    fun pictureLabel(key: String): Words = when (key) {
+        "hdr10" -> Words.plain("HDR10")
+        "hdr10plus" -> Words.plain("HDR10+")
+        "hlg" -> Words.plain("HLG")
+        "dovi" -> Words.plain("Dolby Vision")
+        "dovi7" -> Words.plain("Dolby Vision 7")
+        UHD -> Words.plain("4K")
+        INTERLACED -> Words.plain("1080i")
+        else -> words("avsync_hz", key)
     }
 
     /** Ways out no clip can be made for (no free encoder): timed only if a file of the user's could be, so never yet. */
@@ -463,9 +475,9 @@ object AvSync {
     }
 
     /** "DTS untouched −60 ms · 60 Hz +20 ms" for Picture & Sound. */
-    fun summary(sound: Map<String, Int>, picture: Map<String, Int> = emptyMap()): String =
-        (sound.entries.sortedBy { it.key }.map { "${outputLabel(it.key)} ${signed(it.value)}" } +
-            picture.entries.sortedBy { it.key }.map { "${pictureLabel(it.key)} ${signed(it.value)}" }).joinToString(" · ")
+    fun summary(sound: Map<String, Int>, picture: Map<String, Int> = emptyMap()): Words? =
+        (sound.entries.sortedBy { it.key }.map { words("avsync_with_delay", outputLabel(it.key), signed(it.value)) } +
+            picture.entries.sortedBy { it.key }.map { words("avsync_with_delay", pictureLabel(it.key), signed(it.value)) }).takeIf { it.isNotEmpty() }?.joined()
 
     /** Where a run is: the clip's format, which of how many, and (once the TV says) how it goes out and at what rate. */
     data class Step(val format: String, val index: Int, val count: Int, val output: String? = null, val rate: String? = null)
