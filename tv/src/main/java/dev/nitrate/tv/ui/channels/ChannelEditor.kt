@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.channels
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import dev.nitrate.tv.ui.components.fadingEdges
 
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +78,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
     }
     fun save(startOver: Boolean) {
         val c = channel ?: return
-        Channels.problem(c)?.let { error = it; return }
+        Channels.problem(c)?.let { p -> scope.launch { error = p.string() }; return }
         busy = true
         error = null
         scope.launch {
@@ -116,7 +118,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
         item {
             Text(stringResource(R.string.channel_editor_taking_turns), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }) { Text(m.label) } }
+                ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }) { Text(m.label.text()) } }
             }
         }
         item {
@@ -130,7 +132,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
                 Text(stringResource(R.string.channel_editor_time_slots), style = MaterialTheme.typography.titleLarge)
                 c.blocks.forEachIndexed { i, b ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.channel_editor_slot_line, b.name, Channels.describe(b), b.sources.size), modifier = Modifier.width(620.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.channel_editor_slot_line, b.name, Channels.describe(b).text(), b.sources.size), modifier = Modifier.width(620.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         OutlinedButton(onClick = { editingBlock = i }) { Text(stringResource(R.string.channel_editor_edit)) }
                         OutlinedButton(onClick = { channel = c.copy(blocks = c.blocks.filterIndexed { j, _ -> j != i }) }) { Text(stringResource(R.string.channel_editor_remove)) }
                     }
@@ -197,7 +199,7 @@ private fun BlockDialog(server: MediaServer, block: ChannelBlock, onChange: (Cha
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (0..6).forEach { d ->
                         val on = d in block.days
-                        FilterChip(on, { onChange(block.copy(days = if (on) block.days - d else (block.days + d).sorted())) }) { Text(Channels.dayName(d)) }
+                        FilterChip(on, { onChange(block.copy(days = if (on) block.days - d else (block.days + d).sorted())) }) { Text(Channels.dayName(d).text()) }
                     }
                 }
             }
@@ -215,7 +217,7 @@ private fun BlockDialog(server: MediaServer, block: ChannelBlock, onChange: (Cha
             }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChannelMix.entries.forEach { m -> FilterChip(block.mix == m, { onChange(block.copy(mix = m)) }) { Text(m.label) } }
+                    ChannelMix.entries.forEach { m -> FilterChip(block.mix == m, { onChange(block.copy(mix = m)) }) { Text(m.label.text()) } }
                 }
             }
             item { LineupEditor(server, block.sources) { onChange(block.copy(sources = it)) } }
@@ -242,7 +244,7 @@ private fun LineupEditor(server: MediaServer, sources: List<ChannelSource>, onCh
         sources.forEachIndexed { i, s ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}. ${s.name}", modifier = Modifier.width(340.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.kind.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(100.dp))
+                Text(s.kind.label.text(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(100.dp))
                 OutlinedButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0) { Text("▲") }
                 OutlinedButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex) { Text("▼") }
                 FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }) { Text(stringResource(R.string.channel_editor_shuffle)) }

@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
@@ -234,7 +236,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
     }
     fun save(startOver: Boolean) {
         val c = channel ?: return
-        Channels.problem(c)?.let { error = it; return }
+        Channels.problem(c)?.let { p -> scope.launch { error = p.string() }; return }
         busy = true
         error = null
         scope.launch {
@@ -260,7 +262,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         SectionTitle(stringResource(Res.string.channels_section_lineup))
         Lineup(server, c.sources) { channel = c.copy(sources = it) }
         SectionTitle(stringResource(Res.string.channels_section_turns))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }, label = { Text(m.label) }) } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }, label = { Text(m.label.text()) }) } }
         SectionTitle(stringResource(Res.string.channels_section_start))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ALIGN_CHOICES.forEach { (m, l) -> FilterChip(c.alignMinutes == m, { channel = c.copy(alignMinutes = m) }, label = { Text(stringResource(l)) }) } }
         SectionTitle(stringResource(Res.string.channels_section_slots))
@@ -268,7 +270,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(b.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(Res.string.channels_slot_summary, Channels.describe(b), b.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.channels_slot_summary, Channels.describe(b).text(), b.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { editingBlock = i }) { Text(stringResource(Res.string.channels_edit)) }
                 TextButton(onClick = { channel = c.copy(blocks = c.blocks.filterIndexed { j, _ -> j != i }) }) { Text(stringResource(Res.string.channels_remove)) }
@@ -326,12 +328,12 @@ private fun BlockSheet(server: MediaServer, block: ChannelBlock, onChange: (Chan
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (0..6).forEach { d ->
                         val on = d in block.days
-                        FilterChip(on, { onChange(block.copy(days = if (on) block.days - d else (block.days + d).sorted())) }, label = { Text(Channels.dayName(d)) })
+                        FilterChip(on, { onChange(block.copy(days = if (on) block.days - d else (block.days + d).sorted())) }, label = { Text(Channels.dayName(d).text()) })
                     }
                 }
                 TimeStepper(stringResource(Res.string.channels_slot_starts), block.startMinute) { onChange(block.copy(startMinute = it)) }
                 TimeStepper(stringResource(Res.string.channels_slot_ends), block.endMinute) { onChange(block.copy(endMinute = it)) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { ChannelMix.entries.forEach { m -> FilterChip(block.mix == m, { onChange(block.copy(mix = m)) }, label = { Text(m.label) }) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { ChannelMix.entries.forEach { m -> FilterChip(block.mix == m, { onChange(block.copy(mix = m)) }, label = { Text(m.label.text()) }) } }
                 Lineup(server, block.sources) { onChange(block.copy(sources = it)) }
             }
         },
@@ -368,7 +370,7 @@ private fun Lineup(server: MediaServer, sources: List<ChannelSource>, onChange: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${i + 1}. ${s.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(s.kind.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.kind.label.text(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Compact: the title keeps the room. Shuffle is a state (chosen or not), the rest one-tap icons.
                 androidx.compose.material3.FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }, label = { Text(stringResource(Res.string.channels_shuffle)) })

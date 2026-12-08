@@ -1,17 +1,20 @@
 package dev.nitrate.core.channels
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.words
 import dev.nitrate.core.livetv.TvProgram
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.plugins.NitratePlugin
 
 /** What a lineup entry plays. [wire] is the Companion plugin's name for it. */
-enum class SourceKind(val wire: String, val label: String) {
-    SERIES("Series", "Show"),
-    ITEM("Item", "Title"),
-    COLLECTION("Collection", "Collection"),
-    PLAYLIST("Playlist", "Playlist"),
-    LIBRARY("Library", "Library"),
+enum class SourceKind(val wire: String, val label: Words) {
+    SERIES("Series", words("channel_source_series")),
+    ITEM("Item", words("channel_source_item")),
+    COLLECTION("Collection", words("channel_source_collection")),
+    PLAYLIST("Playlist", words("channel_source_playlist")),
+    LIBRARY("Library", words("channel_source_library")),
     ;
 
     companion object {
@@ -29,10 +32,10 @@ enum class SourceKind(val wire: String, val label: String) {
 }
 
 /** How a lineup's sources take turns. */
-enum class ChannelMix(val wire: String, val label: String) {
-    ROTATE("Rotate", "One from each in turn"),
-    SEQUENTIAL("Sequential", "Each in full, one after another"),
-    SHUFFLE("Shuffle", "Mixed at random"),
+enum class ChannelMix(val wire: String, val label: Words) {
+    ROTATE("Rotate", words("channel_mix_rotate")),
+    SEQUENTIAL("Sequential", words("channel_mix_sequential")),
+    SHUFFLE("Shuffle", words("channel_mix_shuffle")),
     ;
 
     companion object {
@@ -106,7 +109,7 @@ object Channels {
     /** How many programs a tune-in queues. */
     const val TUNE_COUNT = 20
 
-    private val DAY_NAMES = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    private val DAY_NAMES = listOf(words("channel_day_sun"), words("channel_day_mon"), words("channel_day_tue"), words("channel_day_wed"), words("channel_day_thu"), words("channel_day_fri"), words("channel_day_sat"))
 
     /** "7:30" / "19:30"-style time for minutes after midnight. */
     fun time(minute: Int): String {
@@ -115,18 +118,18 @@ object Channels {
     }
 
     /** "Sat 8:00–10:00", "Weekdays 18:00–20:00", "Every day 23:00–1:00". */
-    fun describe(block: ChannelBlock): String {
+    fun describe(block: ChannelBlock): Words {
         val days = block.days.toSet()
         val dayText = when (days) {
-            (0..6).toSet() -> "Every day"
-            (1..5).toSet() -> "Weekdays"
-            setOf(0, 6) -> "Weekends"
-            else -> days.sorted().joinToString(", ") { DAY_NAMES[it] }
+            (0..6).toSet() -> words("channel_every_day")
+            (1..5).toSet() -> words("channel_weekdays")
+            setOf(0, 6) -> words("channel_weekends")
+            else -> days.sorted().map { DAY_NAMES[it] }.joined(words("words_comma"))
         }
-        return "$dayText ${time(block.startMinute)}–${time(block.endMinute)}"
+        return words("channel_slot_time", dayText, time(block.startMinute), time(block.endMinute))
     }
 
-    fun dayName(day: Int) = DAY_NAMES[day]
+    fun dayName(day: Int): Words = DAY_NAMES[day]
 
     /** The guide's programs as Live TV-style programs, so the guide layout ([dev.nitrate.core.livetv.Guide]) works on them. */
     fun asTvPrograms(guide: ChannelGuide): List<TvProgram> = guide.programs.map { p ->
@@ -158,11 +161,11 @@ object Channels {
     }
 
     /** What's wrong with [channel] before saving, or null. */
-    fun problem(channel: HouseChannel): String? = when {
-        channel.name.isBlank() -> "Give the channel a name."
-        channel.sources.isEmpty() && channel.blocks.all { it.sources.isEmpty() } -> "Add something for the channel to play."
-        channel.blocks.any { it.days.isEmpty() } -> "Each time slot needs at least one day."
-        !channel.everyone && channel.users.isEmpty() -> "Choose who can watch it, or allow everyone."
+    fun problem(channel: HouseChannel): Words? = when {
+        channel.name.isBlank() -> words("channel_problem_name")
+        channel.sources.isEmpty() && channel.blocks.all { it.sources.isEmpty() } -> words("channel_problem_sources")
+        channel.blocks.any { it.days.isEmpty() } -> words("channel_problem_days")
+        !channel.everyone && channel.users.isEmpty() -> words("channel_problem_who")
         else -> null
     }
 

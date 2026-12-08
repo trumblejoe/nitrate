@@ -3728,4 +3728,28 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">New episode of a show you watch</item>
         <item quantity="other">%1$d new episodes of a show you watch</item>
     </plurals>
+    <!-- House channels (core channels) -->
+    <string name="channel_source_series">Show</string>
+    <string name="channel_source_item">Title</string>
+    <string name="channel_source_collection">Collection</string>
+    <string name="channel_source_playlist">Playlist</string>
+    <string name="channel_source_library">Library</string>
+    <string name="channel_mix_rotate">One from each in turn</string>
+    <string name="channel_mix_sequential">Each in full, one after another</string>
+    <string name="channel_mix_shuffle">Mixed at random</string>
+    <string name="channel_day_sun">Sun</string>
+    <string name="channel_day_mon">Mon</string>
+    <string name="channel_day_tue">Tue</string>
+    <string name="channel_day_wed">Wed</string>
+    <string name="channel_day_thu">Thu</string>
+    <string name="channel_day_fri">Fri</string>
+    <string name="channel_day_sat">Sat</string>
+    <string name="channel_every_day">Every day</string>
+    <string name="channel_weekdays">Weekdays</string>
+    <string name="channel_weekends">Weekends</string>
+    <string name="channel_slot_time">%1$s %2$s–%3$s</string>
+    <string name="channel_problem_name">Give the channel a name.</string>
+    <string name="channel_problem_sources">Add something for the channel to play.</string>
+    <string name="channel_problem_days">Each time slot needs at least one day.</string>
+    <string name="channel_problem_who">Choose who can watch it, or allow everyone.</string>
 </resources>
