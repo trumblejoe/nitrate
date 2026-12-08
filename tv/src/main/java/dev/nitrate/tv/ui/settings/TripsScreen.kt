@@ -157,7 +157,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                         val share = device?.let { TripPlanner.share(trip, it, packer.freeBytes, computer = packer.kind == "computer") }
                         Text("${packer.kind.replaceFirstChar { it.uppercase() }} · $free" + (share?.let { "\n" + it.describe() } ?: ""))
                     },
-                    trailingContent = { Switch(checked = device != null, onCheckedChange = null) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = device != null, onCheckedChange = null) },
                 )
             }
             if (device != null) {
@@ -208,7 +208,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                 selected = false, onClick = { change(trip.copy(topUpOnWifi = !trip.topUpOnWifi)) },
                 headlineContent = { Text(stringResource(R.string.trips_screen_top_up)) },
                 supportingContent = { Text(stringResource(R.string.trips_screen_top_up_detail)) },
-                trailingContent = { Switch(checked = trip.topUpOnWifi, onCheckedChange = null) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = trip.topUpOnWifi, onCheckedChange = null) },
             )
         }
     }
@@ -257,7 +257,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                         edit(pick.copy(devices = next.takeIf { it.toSet() != trip.devices.map { x -> x.deviceId }.toSet() }))
                     },
                     headlineContent = { Text(stringResource(R.string.trips_screen_on_device, d.name)) },
-                    trailingContent = { Switch(checked = on, onCheckedChange = null) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
                     modifier = if (pick.kind != PickKind.SHOW && d == trip.devices.first()) Modifier.focusRequester(focus) else Modifier,
                 )
             }

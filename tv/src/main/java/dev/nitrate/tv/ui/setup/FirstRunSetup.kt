@@ -297,7 +297,7 @@ private fun MenuStep(container: AppContainer, data: SetupData, catalog: MenuCata
             onClick = { chosen = if (on) chosen - s.key else chosen + s.key },
             headlineContent = { Text(stringResource(R.string.first_run_create_group, s.name), style = MaterialTheme.typography.titleLarge) },
             supportingContent = { Text(s.stops.mapNotNull { c?.entries?.get(it)?.label }.joinToString(", ")) },
-            trailingContent = { Switch(checked = on, onCheckedChange = null) },
+            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
             modifier = Modifier.widthIn(max = 900.dp).then(if (i == 0) Modifier.focusRequester(primary) else Modifier),
         )
     }

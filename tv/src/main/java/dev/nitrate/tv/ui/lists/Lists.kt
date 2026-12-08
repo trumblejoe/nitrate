@@ -112,15 +112,17 @@ fun SidePanel(width: Int, content: @Composable () -> Unit) {
         ) {
             // Dark glass, tinted with the title's colour where there is one (a details page, the focused title).
             val tint = LocalDialogTint.current ?: dev.nitrate.tv.ui.effects.rememberArtColor(dev.nitrate.tv.ui.effects.LocalThemeBehind.current?.artwork)
+            // The glass in the app theme's own colours.
+            val base = dev.nitrate.core.look.DarkGlass.plainFor(dev.nitrate.tv.ui.theme.LocalThemeTokens.current)
             val glass by androidx.compose.animation.animateColorAsState(
-                androidx.compose.ui.graphics.Color(dev.nitrate.core.look.DarkGlass.tinted(tint?.let { dev.nitrate.tv.ui.effects.argbOf(it) })[0]), label = "glass",
+                androidx.compose.ui.graphics.Color(dev.nitrate.core.look.DarkGlass.tinted(tint?.let { dev.nitrate.tv.ui.effects.argbOf(it) }, base)[0]), label = "glass",
             )
-            val pane = dev.nitrate.core.look.DarkGlass.tinted(tint?.let { dev.nitrate.tv.ui.effects.argbOf(it) }).map { androidx.compose.ui.graphics.Color(it) }
+            val pane = dev.nitrate.core.look.DarkGlass.tinted(tint?.let { dev.nitrate.tv.ui.effects.argbOf(it) }, base).map { androidx.compose.ui.graphics.Color(it) }
             val shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
             androidx.compose.foundation.layout.Box(
                 Modifier.width(panel).fillMaxHeight()
                     // Solid underneath: the page's words never show through the panel's own.
-                    .background(androidx.compose.ui.graphics.Color(dev.nitrate.core.look.DarkGlass.PLAIN[2] or 0xFF000000), shape)
+                    .background(androidx.compose.ui.graphics.Color(base[2] or 0xFF000000), shape)
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(glass) + pane.drop(1)), shape)
                     .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(dev.nitrate.core.look.DarkGlass.EDGE.map { androidx.compose.ui.graphics.Color(it) }), shape),
             ) { content() }

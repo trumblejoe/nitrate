@@ -645,7 +645,7 @@ fun RowsPage(
 private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.nitrate.core.pages.CaptionSize, logoUrl: String?, modifier: Modifier) {
     val boxed = LocalDisplayPrefs.current.tvCaptionBox && item != null
     Column(modifier.fillMaxWidth(0.55f), verticalArrangement = Arrangement.Bottom) {
-      Column(if (boxed) Modifier.background(dev.nitrate.tv.ui.components.CaptionBoxColor, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 10.dp) else Modifier) {
+      Column(if (boxed) Modifier.background(dev.nitrate.tv.ui.components.CaptionBoxColor, androidx.tv.material3.MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 10.dp) else Modifier) {
         if (item == null) return@Column
         // Minimal: the title's logo in place of its name, when it has one.
         var logoFailed by remember(logoUrl) { mutableStateOf(false) }

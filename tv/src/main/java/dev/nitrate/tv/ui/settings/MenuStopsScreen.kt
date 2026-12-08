@@ -259,7 +259,7 @@ private fun StopChoices(
                     selected = on,
                     onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.setStops(p, group.id, if (on) group.stops - lib else group.stops + lib) } },
                     headlineContent = { Text(catalog.entries[lib]?.label.orEmpty()) },
-                    trailingContent = { androidx.tv.material3.Switch(checked = on, onCheckedChange = null) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
                     modifier = if (i == 0) Modifier.focusRequester(inner) else Modifier,
                 )
             }

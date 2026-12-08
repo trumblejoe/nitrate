@@ -143,8 +143,8 @@ internal fun SideMenu(
                 .background(
                     if (black) Brush.horizontalGradient(listOf(Color.Black, Color.Black))
                     else Brush.horizontalGradient(
-                        // Solid: the page's words beneath never show through the stops'.
-                        listOf(Color(0xFF101014), Color(0xFF14151B)).let { if (end) it.reversed() else it },
+                        // Solid, in the theme's ground and raised colours: the page's words beneath never show through the stops'.
+                        listOf(androidx.tv.material3.MaterialTheme.colorScheme.background, androidx.tv.material3.MaterialTheme.colorScheme.surface).let { if (end) it.reversed() else it },
                     ),
                 )
                 .onPreviewKeyEvent { e ->

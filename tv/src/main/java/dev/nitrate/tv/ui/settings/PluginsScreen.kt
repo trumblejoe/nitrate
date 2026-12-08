@@ -55,7 +55,7 @@ fun PluginsScreen(registry: PluginRegistry, ui: List<TvPluginUi>, context: Plugi
                     onClick = { scope.launch { registry.setEnabled(plugin.id, !on) } },
                     headlineContent = { Text(plugin.name) },
                     supportingContent = { Text(plugin.description) },
-                    trailingContent = { Switch(checked = on, onCheckedChange = null) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
                     modifier = if (plugin == registry.all.first()) Modifier.focusRequester(first) else Modifier,
                 )
                 val settings = ui.firstOrNull { it.pluginId == plugin.id }?.settings

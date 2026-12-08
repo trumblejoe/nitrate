@@ -732,7 +732,7 @@ private fun ToggleRow(label: String, checked: Boolean, subtitle: String?, modifi
         modifier = modifier,
         headlineContent = { Text(label) },
         supportingContent = subtitle?.let { { Text(it) } },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = checked, onCheckedChange = null) },
     )
 }
 

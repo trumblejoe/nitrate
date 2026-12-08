@@ -588,7 +588,7 @@ private fun IndividualChatChoices(
                             onClick = { if (group) groups = if (id in groups) groups - id else groups + id else people = if (id in people) people - id else people + id },
                             leadingContent = if (group) ({ androidx.tv.material3.Icon(dev.nitrate.tv.ui.partners.GroupIcon, contentDescription = stringResource(R.string.details_header_group)) }) else null,
                             headlineContent = { Text(name) },
-                            trailingContent = { androidx.tv.material3.Switch(checked = on, onCheckedChange = null) },
+                            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
                             modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                         )
                     }

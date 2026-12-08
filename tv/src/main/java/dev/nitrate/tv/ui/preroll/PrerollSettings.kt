@@ -72,7 +72,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
     fun Toggle(label: String, detail: String?, on: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, flip: () -> Unit) = ListItem(
         selected = false, enabled = enabled, onClick = flip,
         headlineContent = { Text(label) }, supportingContent = detail?.let { { Text(it) } },
-        trailingContent = { Switch(checked = on, onCheckedChange = null) }, modifier = modifier,
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) }, modifier = modifier,
     )
     @Composable
     fun Choice(label: String, detail: String?, value: String, enabled: Boolean = true, next: () -> Unit) = ListItem(
@@ -104,7 +104,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
                     selected = false, enabled = live, onClick = { update { it.copy(verses = !it.verses) } },
                     headlineContent = { Text(stringResource(R.string.preroll_settings_verse)) },
                     supportingContent = { Text(stringResource(R.string.preroll_settings_verse_detail, Poems.all.size)) },
-                    trailingContent = { Switch(checked = pre.verses, onCheckedChange = null) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pre.verses, onCheckedChange = null) },
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedButton(onClick = { preview = PrerollStep.Verse(Poems.pick(kotlin.random.Random.Default)) }) { Text(stringResource(R.string.preroll_settings_preview)) }
@@ -137,7 +137,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
                     onClick = { update { it.copy(scenes = if (scene in it.scenes) it.scenes - scene else it.scenes + scene) } },
                     headlineContent = { Text(scene.label) },
                     supportingContent = { Text(when { hasClip -> stringResource(R.string.preroll_settings_scene_film, scene.detail); scene.drawn -> stringResource(R.string.preroll_settings_scene_drawn, scene.detail); else -> stringResource(R.string.preroll_settings_scene_needs_clip, scene.detail) }) },
-                    trailingContent = { Switch(checked = scene in pre.scenes, onCheckedChange = null) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = scene in pre.scenes, onCheckedChange = null) },
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedButton(onClick = { preview = PrerollStep.Scene(scene) }, enabled = usable) { Text(stringResource(R.string.preroll_settings_preview)) }

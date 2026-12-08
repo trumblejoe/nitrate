@@ -56,7 +56,7 @@ fun ArtCaption(
     // The caption box (`DisplayPrefs.tvCaptionBox`): the words on a dark, rounded box instead of a shade.
     val boxed = LocalDisplayPrefs.current.tvCaptionBox
     Column(
-        modifier.then(if (boxed) Modifier.background(CaptionBoxColor, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 12.dp) else Modifier)
+        modifier.then(if (boxed) Modifier.background(CaptionBoxColor, MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 12.dp) else Modifier)
             .widthIn(max = captionWidth(compact)),
         horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
@@ -120,4 +120,5 @@ fun ArtCaptionShade(modifier: Modifier = Modifier, top: Boolean = false, side: B
 }
 
 /** The caption box's colour: dark enough for white words over any picture, the picture still seen through it. */
-val CaptionBoxColor = Color(0xA6000000)
+/** The caption box (Display → Caption box): the theme's ground, see-through, with the theme's large corners. */
+val CaptionBoxColor: Color @androidx.compose.runtime.Composable get() = Color(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.ground).copy(alpha = 0.65f)

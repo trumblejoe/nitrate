@@ -252,7 +252,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         onClick = flip,
         headlineContent = { Text(label) },
         supportingContent = detail?.let { { Text(it) } },
-        trailingContent = { Switch(checked = on, onCheckedChange = null) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
         modifier = modifier,
     )
     @Composable
@@ -644,7 +644,7 @@ private fun StillWatchingToggle(container: AppContainer) {
         selected = false,
         onClick = { scope.launch { container.playbackSettings.update { it.copy(askStillWatching = !it.askStillWatching) } } },
         headlineContent = { Text(stringResource(R.string.pages_still_watching)) },
-        trailingContent = { Switch(checked = settings.askStillWatching, onCheckedChange = null) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = settings.askStillWatching, onCheckedChange = null) },
     )
 }
 
@@ -657,7 +657,7 @@ private fun PictureInPictureToggle(container: AppContainer) {
         selected = false,
         onClick = { scope.launch { container.playbackSettings.update { it.copy(pictureInPicture = !it.pictureInPicture) } } },
         headlineContent = { Text(stringResource(R.string.pages_pip)) },
-        trailingContent = { Switch(checked = settings.pictureInPicture, onCheckedChange = null) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = settings.pictureInPicture, onCheckedChange = null) },
     )
 }
 
@@ -675,7 +675,7 @@ private fun MissingEpisodesToggle(container: AppContainer) {
             scope.launch { if (runCatching { container.server.setShowMissingEpisodes(next) }.isFailure) on = !next }
         },
         headlineContent = { Text(stringResource(R.string.pages_missing_episodes)) },
-        trailingContent = { Switch(checked = on == true, onCheckedChange = null) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on == true, onCheckedChange = null) },
     )
 }
 
@@ -730,7 +730,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.menuSettingItems(
                 selected = false,
                 onClick = { update { it.copy(tvMenu = TvMenuStyle.TOP, tvMenuAutoHide = !on) } },
                 headlineContent = { Text(stringResource(R.string.pages_fade_in)) },
-                trailingContent = { Switch(checked = on, onCheckedChange = null) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
             )
         }
         // The pop-up shows the sections of whichever page is in focus anyway; the rail, bar and dial
@@ -741,7 +741,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.menuSettingItems(
                 onClick = { update { it.copy(tvMenuShowAllSections = !it.tvMenuShowAllSections) } },
                 headlineContent = { Text(stringResource(R.string.pages_all_sections)) },
                 supportingContent = { Text(if (prefs.tvMenuShowAllSections) stringResource(R.string.pages_all_sections_on) else stringResource(R.string.pages_all_sections_off)) },
-                trailingContent = { Switch(checked = prefs.tvMenuShowAllSections, onCheckedChange = null) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = prefs.tvMenuShowAllSections, onCheckedChange = null) },
             )
         }
         item {
@@ -749,7 +749,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.menuSettingItems(
                 selected = false,
                 onClick = { update { it.copy(tvMenuBlack = !it.tvMenuBlack) } },
                 headlineContent = { Text(stringResource(R.string.pages_black_menu)) },
-                trailingContent = { Switch(checked = prefs.tvMenuBlack, onCheckedChange = null) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = prefs.tvMenuBlack, onCheckedChange = null) },
             )
         }
         item {

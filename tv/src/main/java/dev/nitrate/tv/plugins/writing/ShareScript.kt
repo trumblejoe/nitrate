@@ -116,7 +116,7 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
                             selected = false,
                             onClick = { chosen = if (p.id in chosen) chosen - p.id else chosen + p.id },
                             headlineContent = { Text(p.name) },
-                            trailingContent = { Checkbox(checked = p.id in chosen, onCheckedChange = null) },
+                            trailingContent = { dev.nitrate.tv.ui.theme.ThemedCheckbox(checked = p.id in chosen, onCheckedChange = null) },
                         )
                     }
                 }

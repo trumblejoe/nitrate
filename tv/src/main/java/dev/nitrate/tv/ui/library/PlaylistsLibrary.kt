@@ -397,7 +397,7 @@ private fun PlaylistViewOptions(view: PlaylistLibraryView, onChange: (PlaylistLi
                 onClick = { onChange(view.copy(groupByTag = !view.groupByTag)) },
                 headlineContent = { Text(stringResource(R.string.playlists_library_group_by_tag)) },
                 supportingContent = { Text(stringResource(R.string.playlists_library_untagged_note, OTHER_GROUP)) },
-                trailingContent = { Switch(checked = view.groupByTag, onCheckedChange = null) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = view.groupByTag, onCheckedChange = null) },
             )
         }
     }

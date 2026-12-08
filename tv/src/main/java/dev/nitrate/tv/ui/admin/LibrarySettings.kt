@@ -129,13 +129,13 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
         }
         item {
             ListItem(selected = false, onClick = { s = s.copy(saveLocal = !s.saveLocal) }, headlineContent = { Text(stringResource(R.string.library_settings_save_artwork)) },
-                trailingContent = { Switch(checked = s.saveLocal, onCheckedChange = null) })
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = s.saveLocal, onCheckedChange = null) })
         }
         s.nfo?.let { nfo ->
             item {
                 ListItem(selected = false, onClick = { s = s.copy(nfo = !nfo) }, headlineContent = { Text(stringResource(R.string.library_settings_write_nfo)) },
                     supportingContent = { Text(stringResource(R.string.library_settings_for_kodi)) },
-                    trailingContent = { Switch(checked = nfo, onCheckedChange = null) })
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = nfo, onCheckedChange = null) })
             }
         }
         item {

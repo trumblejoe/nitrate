@@ -443,7 +443,7 @@ private fun Documents(
                     },
                 )
             },
-            trailingContent = { Switch(checked = transfer.running, onCheckedChange = null) },
+            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = transfer.running, onCheckedChange = null) },
         )
         val targets by produceState(emptyList<dev.nitrate.android.writing.SharedWriting.SyncOption>(), confirmDelete) { this.value = moveTargets() }
         LazyColumn(Modifier.fillMaxSize()) {

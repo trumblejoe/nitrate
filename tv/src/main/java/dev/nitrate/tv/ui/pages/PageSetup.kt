@@ -245,7 +245,7 @@ private fun TabItem(label: String, detail: String?, shown: Boolean?, modifier: M
         selected = false, onClick = onClick,
         headlineContent = { Text(label) },
         supportingContent = detail?.let { { Text(it) } },
-        trailingContent = { if (shown != null) Switch(checked = shown, onCheckedChange = null) else Text(stringResource(R.string.page_setup_always), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { if (shown != null) dev.nitrate.tv.ui.theme.ThemedSwitch(checked = shown, onCheckedChange = null) else Text(stringResource(R.string.page_setup_always), color = MaterialTheme.colorScheme.onSurfaceVariant) },
         modifier = modifier,
     )
 }

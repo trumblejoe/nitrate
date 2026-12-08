@@ -142,6 +142,42 @@ fun NitrateTheme(content: @Composable () -> Unit) {
 }
 
 /**
+ * A switch in the theme's colours. tv-material's own takes its colours from a copy cached on the
+ * first colour scheme, so a changed theme, accent or True black would never reach it: every TV
+ * switch is this one.
+ */
+@Composable
+fun ThemedSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, enabled: Boolean = true) {
+    val c = MaterialTheme.colorScheme
+    val off = 0.38f
+    androidx.tv.material3.Switch(
+        checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled,
+        colors = androidx.tv.material3.SwitchDefaults.colors(
+            checkedThumbColor = c.onPrimary, checkedTrackColor = c.primary, checkedBorderColor = c.primary, checkedIconColor = c.primary,
+            uncheckedThumbColor = c.onSurfaceVariant, uncheckedTrackColor = c.surfaceVariant, uncheckedBorderColor = c.border, uncheckedIconColor = c.surfaceVariant,
+            disabledCheckedThumbColor = c.surface, disabledCheckedTrackColor = c.onSurface.copy(alpha = off),
+            disabledCheckedBorderColor = Color.Transparent, disabledCheckedIconColor = c.onSurface.copy(alpha = off),
+            disabledUncheckedThumbColor = c.onSurface.copy(alpha = off), disabledUncheckedTrackColor = c.surfaceVariant.copy(alpha = off),
+            disabledUncheckedBorderColor = c.onSurface.copy(alpha = 0.12f), disabledUncheckedIconColor = c.surfaceVariant.copy(alpha = off),
+        ),
+    )
+}
+
+/** A checkbox in the theme's colours, for the same reason as [ThemedSwitch]. */
+@Composable
+fun ThemedCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+    val c = MaterialTheme.colorScheme
+    androidx.tv.material3.Checkbox(
+        checked = checked, onCheckedChange = onCheckedChange, modifier = modifier,
+        colors = androidx.tv.material3.CheckboxDefaults.colors(
+            checkedColor = c.primary, uncheckedColor = c.onSurfaceVariant, checkmarkColor = c.onPrimary,
+            disabledCheckedColor = c.onSurface.copy(alpha = 0.38f), disabledUncheckedColor = c.onSurface.copy(alpha = 0.38f),
+            disabledIndeterminateColor = c.onSurface.copy(alpha = 0.38f),
+        ),
+    )
+}
+
+/**
  * The accent for words inside something focusable (a list item's value, a ✓): the accent on the dark
  * page, its dark shade once the item is focused and turns to the theme's ink (accent on ink could
  * hardly be read). It follows the item's own content colour, which a focused TV surface makes dark.

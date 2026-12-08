@@ -340,7 +340,7 @@ fun RowBuilder(
                     Section(stringResource(R.string.page_editor_section_items)) { listOf(12, 24, 48).forEach { n -> FilterChip(selected = query.limit == n, onClick = { query = query.copy(limit = n) }) { Text("$n") } } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ListItem(selected = false, onClick = { query = query.copy(favoritesOnly = !query.favoritesOnly) }, headlineContent = { Text(stringResource(R.string.page_editor_favourites_only)) },
-                            trailingContent = { Switch(checked = query.favoritesOnly, onCheckedChange = null) })
+                            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = query.favoritesOnly, onCheckedChange = null) })
                     }
                     Spacer(Modifier.height(8.dp))
                 }

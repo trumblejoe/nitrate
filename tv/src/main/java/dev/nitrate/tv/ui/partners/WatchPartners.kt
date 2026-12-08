@@ -339,7 +339,7 @@ fun TogetherSwitch(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: 
         onClick = { onChange(schedule.copy(together = !schedule.together)) },
         headlineContent = { Text(if (schedule.together) stringResource(R.string.watch_partners_together_on) else stringResource(R.string.watch_partners_together_off)) },
         supportingContent = { Text(schedule.togetherNote) },
-        trailingContent = { androidx.tv.material3.Switch(checked = schedule.together, onCheckedChange = null) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = schedule.together, onCheckedChange = null) },
         modifier = modifier.width(760.dp),
     )
 }

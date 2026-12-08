@@ -95,7 +95,7 @@ fun EffectsSettingsScreen(container: AppContainer) {
         selected = false, onClick = flip, enabled = enabled,
         headlineContent = { Text(label) },
         supportingContent = detail?.let { { Text(it) } },
-        trailingContent = { Switch(checked = on, onCheckedChange = null) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
         modifier = modifier,
     )
 
@@ -134,7 +134,7 @@ fun EffectsSettingsScreen(container: AppContainer) {
                             else stringResource(R.string.effects_settings_your_dates_line, spanText(Occasions.current(o, today, dates)), o.look, whenNext(o, today, dates)),
                         )
                     },
-                    trailingContent = { Switch(checked = fx.isOn(o), onCheckedChange = null) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = fx.isOn(o), onCheckedChange = null) },
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedButton(onClick = { editingDates = o }) { Text(stringResource(R.string.effects_settings_dates)) }

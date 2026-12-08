@@ -203,7 +203,7 @@ private fun Toggle(text: String, on: Boolean, modifier: Modifier, onClick: () ->
         selected = on,
         onClick = onClick,
         headlineContent = { Text(text) },
-        trailingContent = { Switch(checked = on, onCheckedChange = null) },
+        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
         modifier = modifier,
     )
 }

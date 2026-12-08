@@ -269,7 +269,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
         }
         item {
             ListItem(selected = false, onClick = { m = meta.copy(lockData = !meta.lockData) }, headlineContent = { Text(stringResource(R.string.admin_lock_item)) },
-                trailingContent = { Switch(checked = meta.lockData, onCheckedChange = null) })
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = meta.lockData, onCheckedChange = null) })
         }
         if (!meta.lockData) item {
             // Fields Jellyfin can lock one by one: refreshes and identifying leave them as they are.
@@ -533,8 +533,8 @@ private fun RefreshTab(repository: MediaServer, item: MediaItem, creditsCheck: B
         RefreshMode.entries.forEach { r ->
             ListItem(selected = mode == r, onClick = { mode = r }, headlineContent = { Text(r.label) }, trailingContent = { if (mode == r) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) })
         }
-        ListItem(selected = false, onClick = { images = !images }, headlineContent = { Text(stringResource(R.string.admin_replace_existing_images)) }, trailingContent = { Switch(checked = images, onCheckedChange = null) })
-        ListItem(selected = false, onClick = { trickplay = !trickplay }, headlineContent = { Text(stringResource(R.string.admin_regenerate_trickplay)) }, trailingContent = { Switch(checked = trickplay, onCheckedChange = null) })
+        ListItem(selected = false, onClick = { images = !images }, headlineContent = { Text(stringResource(R.string.admin_replace_existing_images)) }, trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = images, onCheckedChange = null) })
+        ListItem(selected = false, onClick = { trickplay = !trickplay }, headlineContent = { Text(stringResource(R.string.admin_regenerate_trickplay)) }, trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = trickplay, onCheckedChange = null) })
         Button(onClick = {
             scope.launch { runCatching { repository.refreshItem(item.id, mode, images, trickplay) }.onSuccess { notify(context.getString(R.string.admin_refresh_started)) }.onFailure { notify(context.getString(R.string.admin_refresh_failed, it.message.toString())) } }
         }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.admin_refresh)) }
@@ -775,7 +775,7 @@ private fun UsersTab(repository: MediaServer, metadataEditors: Boolean, notify: 
                         enabled = !locked,
                         onClick = { scope.launch { runCatching { repository.setPermissions(u.id, set(u.permissions, !get(u.permissions))) }.onFailure { notify("${it.message}") }; tick++ } },
                         headlineContent = { Text(stringResource(label)) },
-                        trailingContent = { Switch(checked = get(u.permissions), onCheckedChange = null) },
+                        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = get(u.permissions), onCheckedChange = null) },
                     )
                 }
                 // Administrators edit everything anyway: the role is for everyone else.
@@ -790,7 +790,7 @@ private fun UsersTab(repository: MediaServer, metadataEditors: Boolean, notify: 
                             onClick = { set(if (scope0.isEditor) dev.nitrate.core.admin.MetadataEditorScope.NONE else dev.nitrate.core.admin.MetadataEditorScope(true, allLibraries = true)) },
                             headlineContent = { Text(stringResource(R.string.admin_role_editor)) },
                             supportingContent = { Text(stringResource(R.string.admin_every_change_logged), color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                            trailingContent = { Switch(checked = scope0.isEditor, onCheckedChange = null) },
+                            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = scope0.isEditor, onCheckedChange = null) },
                         )
                     }
                     if (scope0.isEditor) item(key = "editor-libraries") {

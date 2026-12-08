@@ -127,7 +127,7 @@ fun ProfilesScreen(
                     selected = false,
                     onClick = { scope.launch { container.profiles.setAskAtStart(!askAtStart) } },
                     headlineContent = { Text(stringResource(R.string.profiles_ask_at_start)) },
-                    trailingContent = { Switch(checked = askAtStart, onCheckedChange = null) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = askAtStart, onCheckedChange = null) },
                     modifier = Modifier.width(560.dp),
                 )
             }

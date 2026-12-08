@@ -51,7 +51,7 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             selected = false,
             onClick = { scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(backupToServer = !it.backupToServer) } } },
             headlineContent = { Text(stringResource(R.string.writing_ui_backup_to_server)) },
-            trailingContent = { Switch(checked = s.backupToServer, onCheckedChange = null) },
+            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = s.backupToServer, onCheckedChange = null) },
         )
         // Which accounts' scripts sync with their server (this TV only; Primary by default).
         val shared = context.container.sharedWriting
@@ -74,7 +74,7 @@ object WritingUi : PlayerPanel, ScreenPlugin {
                 },
                 headlineContent = { Text(stringResource(R.string.writing_ui_sync_with, o.account.serverName, o.account.userName)) },
                 supportingContent = { Text(if (o.primary) stringResource(R.string.writing_ui_primary_server) else stringResource(R.string.writing_ui_another_server)) },
-                trailingContent = { Switch(checked = o.on, onCheckedChange = null) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = o.on, onCheckedChange = null) },
             )
         }
     }

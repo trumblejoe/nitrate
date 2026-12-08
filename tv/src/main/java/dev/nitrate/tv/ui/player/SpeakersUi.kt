@@ -57,7 +57,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             selected = false,
             onClick = { update { it.copy(upmixStereo = !it.upmixStereo) } },
             headlineContent = { Text(if (settings.upmixStereo) stringResource(R.string.speakers_ui_upmix_automatic) else stringResource(R.string.speakers_ui_upmix_off)) },
-            trailingContent = { Switch(checked = settings.upmixStereo, onCheckedChange = null) },
+            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = settings.upmixStereo, onCheckedChange = null) },
         )
         if (output != null) {
             Text(stringResource(R.string.speakers_ui_audio_going_to, output.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 4.dp))

@@ -146,7 +146,7 @@ internal fun MenuPopup(
         val cardWidth = min(maxWidth - 80.dp, 1040.dp)
         val cardHeight = maxHeight - 48.dp
         val shape = RoundedCornerShape(28.dp)
-        val cardColour = if (black) Color.Black else Color(0xFF121218)
+        val cardColour = if (black) Color.Black else androidx.tv.material3.MaterialTheme.colorScheme.background // the theme's ground
         Row(
             modifier
                 .width(cardWidth)

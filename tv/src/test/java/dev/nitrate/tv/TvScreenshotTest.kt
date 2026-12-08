@@ -206,6 +206,18 @@ class TvScreenshotTest {
     @Test fun homeSoftRows() = themedHome(dev.nitrate.core.look.AppTheme.SOFT, dev.nitrate.core.pages.PageArrangement.STACKED)
     @Test fun homeMarqueeFullArt() = themedHome(dev.nitrate.core.look.AppTheme.MARQUEE, dev.nitrate.core.pages.PageArrangement.FULL_ART)
 
+    /** Full art in Marquee with the caption box and the menu open: the box, the menu and its glass in the theme's colours. */
+    @Test fun homeMarqueeMenu() = shoot("tv-home-marquee-menu", { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.MARQUEE, tvCaptionBox = true))
+    }, act = {
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-home-marquee-caption-box.png")
+        press("menu")
+        settle(600)
+        check(somethingFocused()) { "the menu should take focus" }
+    }) { c ->
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+    }
+
     /** The Theme choice in Display settings: reached from Easy mode, ◀ to another theme, OK, and the page redraws in it. */
     @Test fun themeSetting() = shoot("tv-display-theme-marquee", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.SOFT)) }, act = {
         repeat(6) { if (!focusedHasText("Soft")) press("down") }
@@ -214,6 +226,7 @@ class TvScreenshotTest {
         check(focusedHasText("Marquee")) { "◀ should step through the themes; focused: ${focusedNodes()}" }
         press("ok")
         settle(400)
+        check(focusedHasText("Marquee")) { "the chosen theme keeps focus as the page redraws in it; focused: ${focusedNodes()}" }
     }) { c -> DisplaySettingsScreen(c) }
 
     /** A drawn page theme shows over Home itself, not only in the picker's preview. */

@@ -61,7 +61,7 @@ object PreviousEpisodeUi : TvPluginUi {
             onClick = { onToggle(!checked) },
             headlineContent = { Text(label) },
             supportingContent = detail?.let { { Text(it) } },
-            trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = checked, onCheckedChange = null) },
         )
     }
 }

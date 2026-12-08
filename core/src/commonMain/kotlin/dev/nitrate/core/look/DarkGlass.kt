@@ -11,15 +11,22 @@ object DarkGlass {
     /** The pane from top to bottom, untinted. */
     val PLAIN: List<Long> = listOf(0xF21C2029, 0xF514171E, 0xF80C0E13)
 
+    /** The pane in a theme's own colours (core `look/AppTheme`): its raised surface settling into its ground. */
+    fun plainFor(theme: ThemeTokens): List<Long> = listOf(
+        withAlpha(mix(theme.raised, theme.raisedHigh, 0.4f), 0xF2),
+        withAlpha(mix(theme.raised, theme.ground, 0.5f), 0xF5),
+        withAlpha(theme.ground, 0xF8),
+    )
+
     /** The edge: bright along the top, fading down the sides. */
     val EDGE: List<Long> = listOf(0x52FFFFFF, 0x0FFFFFFF)
 
-    /** The pane tinted by [tint] (a title's colour): its darkened colour at the top, settling into dark glass below. */
-    fun tinted(tint: Long?): List<Long> {
-        if (tint == null) return PLAIN
-        val top = mix(darkened(tint, 0.42f), PLAIN[0], 0.35f)
-        val middle = mix(darkened(tint, 0.24f), PLAIN[1], 0.55f)
-        return listOf(withAlpha(top, 0xF2), withAlpha(middle, 0xF5), PLAIN[2])
+    /** The pane tinted by [tint] (a title's colour): its darkened colour at the top, settling into [base] (dark glass) below. */
+    fun tinted(tint: Long?, base: List<Long> = PLAIN): List<Long> {
+        if (tint == null) return base
+        val top = mix(darkened(tint, 0.42f), base[0], 0.35f)
+        val middle = mix(darkened(tint, 0.24f), base[1], 0.55f)
+        return listOf(withAlpha(top, 0xF2), withAlpha(middle, 0xF5), base[2])
     }
 
     /** A tab pane (TV Dark glass tabs): the strip behind them, the open one, the focused one. */

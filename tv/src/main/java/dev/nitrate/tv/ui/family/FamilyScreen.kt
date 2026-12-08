@@ -93,7 +93,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
                 item {
                     ListItem(selected = false, onClick = { scope.launch { family.setSettings(lock.copy(lockUnrated = !lock.lockUnrated)) } },
                         headlineContent = { Text(stringResource(R.string.family_lock_unrated)) },
-                        trailingContent = { Switch(checked = lock.lockUnrated, onCheckedChange = null) })
+                        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = lock.lockUnrated, onCheckedChange = null) })
                 }
                 item {
                     val shown = unlocks.everything(dev.nitrate.android.nowMs())
@@ -195,7 +195,7 @@ fun ChildLimitsDialog(name: String, limits: dev.nitrate.core.family.ChildLimits?
         ListItem(selected = false, onClick = { onChange(if (limits == null) dev.nitrate.core.family.ChildLimits() else null) }, modifier = Modifier.focusRequester(first),
             headlineContent = { Text(stringResource(R.string.family_child_profile)) },
             supportingContent = { Text(stringResource(R.string.family_child_profile_detail)) },
-            trailingContent = { Switch(checked = limits != null, onCheckedChange = null) })
+            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = limits != null, onCheckedChange = null) })
         if (limits != null) {
             @Composable fun Choice(label: String, value: String, next: () -> dev.nitrate.core.family.ChildLimits) =
                 ListItem(selected = false, onClick = { onChange(next()) }, headlineContent = { Text(label) }, trailingContent = { Text(value) })
@@ -206,7 +206,7 @@ fun ChildLimitsDialog(name: String, limits: dev.nitrate.core.family.ChildLimits?
             Choice(stringResource(R.string.family_one_more), c.oneMoreLabel(limits.oneMoreMinutes)) { limits.copy(oneMoreMinutes = c.next(c.oneMore, limits.oneMoreMinutes)) }
             ListItem(selected = false, onClick = { onChange(limits.copy(windDown = !limits.windDown)) },
                 headlineContent = { Text(stringResource(R.string.family_wind_down)) }, supportingContent = { Text(stringResource(R.string.family_wind_down_detail)) },
-                trailingContent = { Switch(checked = limits.windDown, onCheckedChange = null) })
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = limits.windDown, onCheckedChange = null) })
         }
     }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }

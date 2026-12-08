@@ -242,18 +242,18 @@ fun PlaylistScreen(
                     if (onStoryOrder != null) ListItem(
                         selected = false, onClick = { onStoryOrder(pl.id, !inOrder) },
                         headlineContent = { Text(stringResource(R.string.playlist_screen_story_order)) },
-                        trailingContent = { androidx.tv.material3.Switch(checked = inOrder, onCheckedChange = null) },
+                        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = inOrder, onCheckedChange = null) },
                     )
                     pinning?.let { pin ->
                         ListItem(
                             selected = false, onClick = { pin.setHome(pl.id, pl.name.orEmpty(), !pin.onHome) },
                             headlineContent = { Text(if (pin.onHome) stringResource(R.string.playlist_screen_unpin_home) else stringResource(R.string.playlist_screen_pin_home)) },
-                            trailingContent = { androidx.tv.material3.Switch(checked = pin.onHome, onCheckedChange = null) },
+                            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.onHome, onCheckedChange = null) },
                         )
                         ListItem(
                             selected = false, onClick = { pin.setMenu(pl.id, pl.name.orEmpty(), !pin.inMenu) },
                             headlineContent = { Text(if (pin.inMenu) stringResource(R.string.playlist_screen_remove_menu) else stringResource(R.string.playlist_screen_add_menu)) },
-                            trailingContent = { androidx.tv.material3.Switch(checked = pin.inMenu, onCheckedChange = null) },
+                            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.inMenu, onCheckedChange = null) },
                         )
                     }
                     ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_rename)) })
