@@ -534,7 +534,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                                 // Group: the people mark; Individual: the check. Never both.
                                 if (groupMarkFor(actions, item) != null) GroupMarkToggle(actions, item, marker)
                                 else if (item.user.played && LocalDisplayPrefs.current.watchedMarks) Icon(Icons.Default.Check, stringResource(Res.string.library_screens_watched), tint = MaterialTheme.colorScheme.primary)
-                                item.runtimeMs?.takeIf { LocalDisplayPrefs.current.runtime }?.let { Text(formatRuntime(it), style = MaterialTheme.typography.labelMedium) }
+                                item.runtimeMs?.takeIf { LocalDisplayPrefs.current.runtime }?.let { Text(formatRuntime(it).text(), style = MaterialTheme.typography.labelMedium) }
                                 // The visible way to what a long press offers (play from here, mark watched up to here…).
                                 if (!audio && video) IconButton(onClick = { menuFor = item }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more_for, item.spokenTitle)) }
                             }

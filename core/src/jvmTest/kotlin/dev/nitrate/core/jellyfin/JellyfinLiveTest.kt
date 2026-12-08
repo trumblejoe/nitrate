@@ -967,7 +967,7 @@ class JellyfinLiveTest {
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
         val port = io.ktor.http.Url(url).port
         val check = client.testAddress("127.0.0.1:$port")
-        println("Test 127.0.0.1:$port -> ${check.summary()}")
+        println("Test 127.0.0.1:$port -> ${check.summary().english()}")
         assertTrue(check.ok)
         // A local address that answers nowhere: the remote one is used.
         assertEquals(SessionState.VALID, client.saveServerAddresses(url, local = "http://10.255.255.1:$port", vpn = null, remote = "http://127.0.0.1:$port"))

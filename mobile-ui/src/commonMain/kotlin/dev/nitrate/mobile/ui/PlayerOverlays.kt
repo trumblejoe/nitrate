@@ -157,7 +157,7 @@ fun BoxScope.SkipButton(segment: MediaSegment?, onSkip: (MediaSegment) -> Unit) 
             Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).pressable({ onSkip(s) }).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(s.kind.skipLabel, color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+            Text(s.kind.skipLabel.text(), color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Default.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(18.dp))
         }

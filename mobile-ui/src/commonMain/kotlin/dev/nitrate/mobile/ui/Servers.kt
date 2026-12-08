@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -124,7 +125,7 @@ private fun ServerCard(actions: AppActions, server: SavedServer, onChanged: () -
                     if (server.primary) Text(stringResource(Res.string.servers_primary), style = MaterialTheme.typography.labelSmall, color = contentOn(accentColor()), modifier = Modifier.background(accentColor(), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                 }
                 Text(server.accounts.joinToString { it.userName }.ifEmpty { server.url }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                server.inUse()?.let { Text("$it  ·  ${server.active}", style = MaterialTheme.typography.labelMedium, color = accentColor()) }
+                server.inUse()?.let { Text("${it.text()}  ·  ${server.active}", style = MaterialTheme.typography.labelMedium, color = accentColor()) }
             }
             Text(if (open) "▴" else "▾", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -178,7 +179,7 @@ private fun AddressField(actions: AppActions, serverUrl: String, label: String, 
                 },
             ) { Text(if (testing) stringResource(Res.string.servers_testing) else stringResource(Res.string.servers_test)) }
             result?.let { r ->
-                Text(r.summary(), color = if (r.ok) Color(0xFF4CC38A) else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text(r.summary().text(), color = if (r.ok) Color(0xFF4CC38A) else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             }
         }
     }

@@ -1,5 +1,6 @@
 package dev.nitrate.core.nights
 
+import dev.nitrate.core.words.joinedAll
 import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
@@ -155,20 +156,20 @@ data class Pick(
     val title: String get() = item.displayTitle
 
     /** "S2:E1 · 1h 42m · then S2:E2, S2:E3" or "1h 56m · 2016": never an episode's name (it may spoil). */
-    val facts: String get() = listOfNotNull(
+    val facts: Words get() = listOfNotNull<Any>(
         item.takeIf { it.isEpisode }?.let { "S${it.seasonNumber ?: "?"}:E${it.indexNumber ?: "?"}" },
         runtimeMs.takeIf { it > 0 }?.let { dev.nitrate.core.model.formatRuntime(it) },
         item.productionYear?.takeIf { !item.isEpisode }?.toString(),
         item.officialRating?.takeIf { !item.isEpisode },
         then,
-    ).joinToString(" · ")
+    ).joinedAll()
 
     /** "Group · Tommy" for a group's part ([groups]: the user's), else "Individual" (core `Viewing`). */
     fun viewing(groups: List<WatchGroup>): Words =
         groups.firstOrNull { it.id == groupId }?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL
 
     /** "then S2:E2, S2:E3" for a show's further parts; null for one part. */
-    val then: String? get() = parts.drop(1).takeIf { it.isNotEmpty() }?.joinToString(", ", "then ") { "S${it.seasonNumber ?: "?"}:E${it.indexNumber ?: "?"}" }
+    val then: Words? get() = parts.drop(1).takeIf { it.isNotEmpty() }?.let { rest -> words("night_then", rest.joinToString(", ") { "S${it.seasonNumber ?: "?"}:E${it.indexNumber ?: "?"}" }) }
 }
 
 /** What the host likes, from their own diary: each genre's lean, -1 (rated low) to 1 (rated high). */

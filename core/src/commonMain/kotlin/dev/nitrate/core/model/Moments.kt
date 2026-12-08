@@ -4,13 +4,13 @@ import kotlinx.serialization.Serializable
 
 /** A marked part of a video, from the server's media segments (intro skipper plugins, chapters). */
 @Serializable
-enum class SegmentKind(val skipLabel: String) {
-    INTRO("Skip intro"),
-    RECAP("Skip recap"),
-    PREVIEW("Skip preview"),
-    COMMERCIAL("Skip ad"),
-    OUTRO("Skip credits"),
-    UNKNOWN("Skip"),
+enum class SegmentKind(val skipLabel: dev.nitrate.core.words.Words) {
+    INTRO(dev.nitrate.core.words.words("segment_skip_intro")),
+    RECAP(dev.nitrate.core.words.words("segment_skip_recap")),
+    PREVIEW(dev.nitrate.core.words.words("segment_skip_preview")),
+    COMMERCIAL(dev.nitrate.core.words.words("segment_skip_ad")),
+    OUTRO(dev.nitrate.core.words.words("segment_skip_credits")),
+    UNKNOWN(dev.nitrate.core.words.words("segment_skip")),
 }
 
 @Serializable

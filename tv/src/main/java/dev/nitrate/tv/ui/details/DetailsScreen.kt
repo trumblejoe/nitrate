@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.graphics.toArgb
 import androidx.tv.material3.ListItem
 import androidx.compose.material.icons.Icons
@@ -243,7 +244,7 @@ fun DetailsScreen(
                                     aspectRatio = 16f / 9f,
                                     title = if (episode.spoiler) episode.name else "${episode.indexNumber ?: "–"}. ${episode.name.orEmpty()}",
                                     subtitle = listOfNotNull(
-                                        if (thisOne) stringResource(R.string.details_screen_this_one) else dev.nitrate.core.model.AirDates.status(episode, System.currentTimeMillis()) ?: episode.runtimeMs?.let(::formatRuntime),
+                                        if (thisOne) stringResource(R.string.details_screen_this_one) else (dev.nitrate.core.model.AirDates.status(episode, System.currentTimeMillis()) ?: episode.runtimeMs?.let(::formatRuntime))?.text(),
                                     ).joinToString(" · ").ifEmpty { null },
                                     onFocus = { focusedEpisode = episode },
                                     onClick = { if (thisOne) { if (episode.isPlayable) onPlay(episode, false) } else onOpen(episode) },
@@ -409,7 +410,7 @@ fun DetailsScreen(
                                     width = 260.dp,
                                     aspectRatio = 16f / 9f,
                                     title = x.name,
-                                    subtitle = listOfNotNull(x.extraType, x.runtimeMs?.let { dev.nitrate.core.model.formatRuntime(it) }).joinToString(" · "),
+                                    subtitle = listOfNotNull(x.extraType, x.runtimeMs?.let { dev.nitrate.core.model.formatRuntime(it).text() }).joinToString(" · "),
                                     onClick = { onPlay(x, true) },
                                 )
                             }

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -105,7 +106,7 @@ private fun ServerSection(container: AppContainer, server: SavedServer, headerMo
             supportingContent = {
                 Column {
                     Text(server.accounts.joinToString { it.userName }.ifEmpty { server.url })
-                    server.inUse()?.let { Text("$it  ·  ${server.active}", color = MaterialTheme.colorScheme.primary) }
+                    server.inUse()?.let { Text("${it.text()}  ·  ${server.active}", color = MaterialTheme.colorScheme.primary) }
                 }
             },
             trailingContent = { Text(if (open) "▴" else "▾") },
@@ -157,6 +158,6 @@ private fun AddressRow(container: AppContainer, serverUrl: String, label: String
                 },
             ) { Text(if (testing) stringResource(R.string.servers_screen_testing) else stringResource(R.string.servers_screen_test_connection)) }
         }
-        result?.let { r -> Text(r.summary(), style = MaterialTheme.typography.bodyMedium, color = if (r.ok) Color(0xFF4CC38A) else MaterialTheme.colorScheme.error) }
+        result?.let { r -> Text(r.summary().text(), style = MaterialTheme.typography.bodyMedium, color = if (r.ok) Color(0xFF4CC38A) else MaterialTheme.colorScheme.error) }
     }
 }

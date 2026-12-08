@@ -48,7 +48,7 @@ sealed interface SsoStatus {
 }
 
 /** The server rejected a username/password. */
-class InvalidCredentialsException : Exception("Incorrect username or password")
+class InvalidCredentialsException : dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("signin_incorrect"))
 
 /** A saved sign-in on this device, for switching between servers and users. */
 data class SavedAccount(
@@ -83,27 +83,27 @@ data class SavedServer(
 sealed interface AddressCheck {
     /** A Jellyfin server answered at [url] in [millis]; [sameServer] is false if it's a different server than this account's. */
     data class Reached(val url: String, val serverName: String, val millis: Long, val sameServer: Boolean) : AddressCheck
-    data class Failed(val message: String) : AddressCheck
+    data class Failed(val why: dev.nitrate.core.words.Words) : AddressCheck
 }
 
 /** One line for showing a test's result. */
-fun AddressCheck.summary(): String = when (this) {
+fun AddressCheck.summary(): dev.nitrate.core.words.Words = when (this) {
     is AddressCheck.Reached ->
-        if (sameServer) "Connected to $serverName in $millis ms ($url)"
-        else "This is a different Jellyfin server ($serverName), not this account's server"
-    is AddressCheck.Failed -> message
+        if (sameServer) dev.nitrate.core.words.words("address_connected", serverName, millis, url)
+        else dev.nitrate.core.words.words("address_other_server", serverName)
+    is AddressCheck.Failed -> why
 }
 
 /** Whether a test means the address is good to use. */
 val AddressCheck.ok: Boolean get() = this is AddressCheck.Reached && sameServer
 
 /** Which address is in use, in words (null when this isn't the current server). */
-fun SavedServer.inUse(): String? = when (val now = active?.trimEnd('/')) {
+fun SavedServer.inUse(): dev.nitrate.core.words.Words? = when (val now = active?.trimEnd('/')) {
     null -> null
-    local?.trimEnd('/') -> "Using the local address"
-    vpn?.trimEnd('/') -> "Using the VPN address"
-    remote?.trimEnd('/') -> "Using the remote address"
-    else -> "Using $now"
+    local?.trimEnd('/') -> dev.nitrate.core.words.words("address_using_local")
+    vpn?.trimEnd('/') -> dev.nitrate.core.words.words("address_using_vpn")
+    remote?.trimEnd('/') -> dev.nitrate.core.words.words("address_using_remote")
+    else -> dev.nitrate.core.words.words("address_using", now)
 }
 
 /** A home-network address: private IPv4 ranges, .local names, or a bare hostname. */

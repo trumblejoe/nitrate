@@ -246,7 +246,7 @@ interface MediaServer {
      * Whether a Jellyfin server answers at [input] (with or without scheme and port), and how fast;
      * with [serverUrl], also whether it's that saved server.
      */
-    suspend fun testAddress(input: String, serverUrl: String? = null): AddressCheck = AddressCheck.Failed("Not supported")
+    suspend fun testAddress(input: String, serverUrl: String? = null): AddressCheck = AddressCheck.Failed(dev.nitrate.core.words.words("address_not_supported"))
 
     /**
      * Moves to whichever saved address answers (the local one first) and checks the sign-in; for

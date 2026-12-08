@@ -298,7 +298,7 @@ class FakeServer : MediaServer {
     )
     override suspend fun testAddress(input: String, serverUrl: String?): dev.nitrate.core.model.AddressCheck =
         if (input.contains("192.168")) dev.nitrate.core.model.AddressCheck.Reached("http://192.168.1.20:8096", "Home", 18, sameServer = true)
-        else dev.nitrate.core.model.AddressCheck.Failed("No Jellyfin server answered at \"$input\"")
+        else dev.nitrate.core.model.AddressCheck.Failed(dev.nitrate.core.words.words("address_no_server", input))
 
     override fun backdropUrl(item: MediaItem): String? = art("${artKey(item)}-backdrop")
     override fun backdropUrls(item: MediaItem) = listOfNotNull(backdropUrl(item))

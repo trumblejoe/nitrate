@@ -140,7 +140,7 @@ object DetailsFacts {
         return listOfNotNull(
             span,
             plural("df_episodes", here.size, here.size),
-            total.takeIf { it >= 60_000L }?.let { Words.plain(formatRuntime(it)) },
+            total.takeIf { it >= 60_000L }?.let { formatRuntime(it) },
             leftLine(left)?.takeIf { withLeft && left < total },
         ).joined()
     }

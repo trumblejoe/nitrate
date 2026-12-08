@@ -267,7 +267,7 @@ private fun PickRow(actions: AppActions, shown: MediaItem, pick: Pick, viewing: 
         MediaCard(shown, actions.server.cardImage(shown, CardShape.POSTER), CardShape.POSTER, onClick = {}, width = 96.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(pick.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(pick.facts, style = MaterialTheme.typography.bodySmall)
+            Text(pick.facts.text(), style = MaterialTheme.typography.bodySmall)
             Text(pick.why.text(), style = MaterialTheme.typography.bodySmall)
             if (viewing.isNotBlank()) Text(viewing, style = MaterialTheme.typography.labelMedium, color = accentColor())
             votes?.let { Text(it, style = MaterialTheme.typography.labelMedium) }

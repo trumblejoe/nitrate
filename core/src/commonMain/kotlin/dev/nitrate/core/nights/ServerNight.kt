@@ -57,7 +57,7 @@ data class NightQueued(
     val line: Words get() = listOfNotNull(
         if (kind == "Series") words("night_queued_show") else words("night_queued_film"),
         year?.let { Words.plain(it.toString()) },
-        runtimeMs?.takeIf { it > 0 }?.let { Words.plain(dev.nitrate.core.model.formatRuntime(it)) },
+        runtimeMs?.takeIf { it > 0 }?.let { dev.nitrate.core.model.formatRuntime(it) },
         addedBy?.let { words("night_added_by", it) },
         plural("night_votes", ups, ups),
     ).joined()

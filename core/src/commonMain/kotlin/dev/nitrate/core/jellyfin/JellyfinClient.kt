@@ -457,7 +457,7 @@ class JellyfinClient(
 
     override suspend fun testAddress(input: String, serverUrl: String?): AddressCheck {
         val start = kotlin.time.TimeSource.Monotonic.markNow()
-        val found = probe(input, PROBE_TIMEOUT_MS) ?: return AddressCheck.Failed("No Jellyfin server responded at \"${input.trim()}\"")
+        val found = probe(input, PROBE_TIMEOUT_MS) ?: return AddressCheck.Failed(dev.nitrate.core.words.words("address_no_server", input.trim()))
         val millis = start.elapsedNow().inWholeMilliseconds
         val expected = when {
             serverUrl == null || serverUrl.trimEnd('/') == current?.serverUrl?.trimEnd('/') -> serverId ?: current?.serverId

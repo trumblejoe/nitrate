@@ -544,7 +544,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 MediaCard(
                                     x, server.cardImage(x, CardShape.WIDE), CardShape.WIDE,
                                     onClick = { actions.play(x, true) },
-                                    width = 220.dp, title = x.name, subtitle = listOfNotNull(x.extraType, x.runtimeMs?.let { dev.nitrate.core.model.formatRuntime(it) }).joinToString(" · "),
+                                    width = 220.dp, title = x.name, subtitle = listOfNotNull(x.extraType, x.runtimeMs?.let { dev.nitrate.core.model.formatRuntime(it).text() }).joinToString(" · "),
                                 )
                             }
                         }
@@ -701,13 +701,13 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 val now = dev.nitrate.android.nowMs()
-                val status = if (thisOne) stringResource(Res.string.details_screen_this_one) else dev.nitrate.core.model.AirDates.status(episode, now)
+                val status = if (thisOne) stringResource(Res.string.details_screen_this_one) else dev.nitrate.core.model.AirDates.status(episode, now)?.text()
                 if (status != null) Text(status, style = MaterialTheme.typography.labelMedium, color = accentTextColor(), modifier = Modifier.padding(top = 2.dp))
                 else {
                     // Runtime, the air date and its own rating, each only when wanted; no rating on a spoiler.
                     val prefs = LocalDisplayPrefs.current
                     listOfNotNull(
-                        episode.runtimeMs?.let(::formatRuntime),
+                        episode.runtimeMs?.let { formatRuntime(it).text() },
                         dev.nitrate.core.details.DetailsFacts.airDate(episode, now)?.text().takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
                         dev.nitrate.core.details.DetailsFacts.rating(safe).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.EPISODE_RATINGS) },
                     ).joinToString("  ·  ").ifBlank { null }?.let {

@@ -1,5 +1,6 @@
 package dev.nitrate.core.model
 
+import dev.nitrate.core.words.english
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,7 +17,7 @@ class FormatTest {
         assertEquals("2:03", formatClock(123_000))
         assertEquals("1:02:03", formatClock(3_723_000))
         assertEquals("0:05", formatClock(5_000))
-        assertEquals("1h 52m", formatRuntime(6_720_000))
-        assertEquals("48m", formatRuntime(2_880_000))
+        assertEquals("1h 52m", formatRuntime(6_720_000).english())
+        assertEquals("48m", formatRuntime(2_880_000).english())
     }
 }

@@ -234,7 +234,7 @@ internal fun EpisodeLine(
                 // Runtime (or when it airs), the air date and its own rating, each only when wanted; no rating on a spoiler.
                 val now = System.currentTimeMillis()
                 listOfNotNull(
-                    dev.nitrate.core.model.AirDates.status(episode, now) ?: episode.runtimeMs?.let(::formatRuntime),
+                    (dev.nitrate.core.model.AirDates.status(episode, now) ?: episode.runtimeMs?.let(::formatRuntime))?.text(),
                     dev.nitrate.core.details.DetailsFacts.airDate(episode, now)?.text().takeIf { !episode.isMissing && prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
                     dev.nitrate.core.details.DetailsFacts.rating(episode).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.EPISODE_RATINGS) && prefs.communityRating },
                 ).joinToString("  ·  ").ifBlank { null }?.let {

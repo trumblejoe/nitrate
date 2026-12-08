@@ -43,9 +43,9 @@ object AirDates {
     }
 
     /** "Airs Fri 21 Nov" for an episode still to come, "Missing" for one that aired but isn't here, else null. */
-    fun status(item: MediaItem, nowMs: Long): String? {
+    fun status(item: MediaItem, nowMs: Long): dev.nitrate.core.words.Words? {
         if (!item.isMissing) return null
         val at = item.premiereDateMs
-        return if (at != null && at > nowMs - 86_400_000L) "Airs ${short(at)}" else "Missing"
+        return if (at != null && at > nowMs - 86_400_000L) dev.nitrate.core.words.words("air_airs", short(at)) else dev.nitrate.core.words.words("air_missing")
     }
 }

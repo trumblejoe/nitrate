@@ -192,7 +192,7 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
                             .semantics { contentDescription = pickDescription },
                     )
                     Text(pick.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                    Text(pick.facts, style = MaterialTheme.typography.bodySmall)
+                    Text(pick.facts.text(), style = MaterialTheme.typography.bodySmall)
                     Text(pick.why.text(), style = MaterialTheme.typography.bodySmall)
                     Text(pick.viewing(groups).text(), style = MaterialTheme.typography.labelMedium)
                     if (state.anyVotes) Text(Votes.words(tally[pick.id] ?: 0).text(), style = MaterialTheme.typography.labelMedium)

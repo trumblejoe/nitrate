@@ -319,7 +319,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             shape = CardShape.WIDE,
                             width = 272.dp,
                             title = item.displayTitle.takeIf { display.showTitles },
-                            subtitle = line(item)?.text() ?: listOfNotNull(dev.nitrate.core.model.AirDates.status(item, dev.nitrate.android.nowMs()) ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles },
+                            subtitle = line(item)?.text() ?: listOfNotNull(dev.nitrate.core.model.AirDates.status(item, dev.nitrate.android.nowMs())?.text() ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles },
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
@@ -504,5 +504,5 @@ fun timeLeft(item: MediaItem): String? {
     val pct = item.user.playedPercentage ?: return null
     if (pct <= 0 || item.user.played) return null
     val left = (runtime * (1 - pct / 100)).toLong()
-    return if (left > 60_000) stringResource(Res.string.home_screen_time_left, formatRuntime(left)) else null
+    return if (left > 60_000) stringResource(Res.string.home_screen_time_left, formatRuntime(left).text()) else null
 }

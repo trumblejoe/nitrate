@@ -251,7 +251,7 @@ fun MediaItem.metaLine(): String = buildList {
         productionYear?.let { add(it.toString()) }
     }
     officialRating?.let { add(it) }
-    runtimeMs?.takeIf { kind != ItemKind.SERIES }?.let { add(formatRuntime(it)) }
+    runtimeMs?.takeIf { kind != ItemKind.SERIES }?.let { add(formatRuntime(it).text()) }
     communityRating?.let { add("★ " + dev.nitrate.mobile.platform.formatDecimal(it.toDouble(), 1)) }
     criticRating?.let { add(stringResource(Res.string.components_critics, it.toInt())) }
 }.joinToString("  ·  ")

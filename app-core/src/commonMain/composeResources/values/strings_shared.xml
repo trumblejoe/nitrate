@@ -3908,4 +3908,26 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="download_error_gone">No longer on the server</string>
     <string name="download_error_server">Server error %1$d</string>
     <string name="download_waiting_connection">Waiting for connection</string>
+    <!-- Air dates, runtimes, skip buttons and server addresses (core model) -->
+    <string name="air_airs">Airs %1$s</string>
+    <string name="air_missing">Missing</string>
+    <string name="runtime_h_m">%1$dh %2$dm</string>
+    <string name="runtime_m">%1$dm</string>
+    <string name="segment_skip_intro">Skip intro</string>
+    <string name="segment_skip_recap">Skip recap</string>
+    <string name="segment_skip_preview">Skip preview</string>
+    <string name="segment_skip_ad">Skip ad</string>
+    <string name="segment_skip_credits">Skip credits</string>
+    <string name="segment_skip">Skip</string>
+    <string name="signin_incorrect">Incorrect username or password</string>
+    <string name="address_connected">Connected to %1$s in %2$d ms (%3$s)</string>
+    <string name="address_other_server">This is a different Jellyfin server (%1$s), not this account's server</string>
+    <string name="address_using_local">Using the local address</string>
+    <string name="address_using_vpn">Using the VPN address</string>
+    <string name="address_using_remote">Using the remote address</string>
+    <string name="address_using">Using %1$s</string>
+    <string name="address_no_server">No Jellyfin server responded at “%1$s”</string>
+    <string name="address_not_supported">Not supported</string>
+    <!-- Movie night picks (core nights) -->
+    <string name="night_then">then %1$s</string>
 </resources>

@@ -192,7 +192,7 @@ fun PlaylistScreen(
                 if (shown.id == pl.id) {
                     val runtime = all.sumOf { it.runtimeMs ?: 0L }
                     Text(
-                        listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let(::formatRuntime)).joinToString(" · "),
+                        listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString(" · "),
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     status?.takeIf { it.total > 0 }?.let { WatchedBar(it.share, it.line) }
@@ -442,7 +442,7 @@ private fun PlaylistEntry(
                     tint = if (dev.nitrate.core.partners.GroupMarks.watched(group, item)) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.5f),
                     modifier = Modifier.size(20.dp),
                 ) else if (item.user.played) Text("✓", color = MaterialTheme.colorScheme.primary)
-                item.runtimeMs?.let { Text(formatRuntime(it)) }
+                item.runtimeMs?.let { Text(formatRuntime(it).text()) }
             }
         },
     )

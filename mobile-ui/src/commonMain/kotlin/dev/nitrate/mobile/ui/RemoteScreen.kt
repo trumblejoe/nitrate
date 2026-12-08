@@ -234,7 +234,7 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
     val segments by produceState(emptyList<dev.nitrate.core.model.MediaSegment>(), np.id) { value = runCatching { server.mediaSegments(np.id) }.getOrDefault(emptyList()) }
     PlaybackMoments.skippable(segments, position)?.let { seg ->
         Text(
-            seg.kind.skipLabel, color = contentOn(accentColor()), fontWeight = FontWeight.Bold,
+            seg.kind.skipLabel.text(), color = contentOn(accentColor()), fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(top = 14.dp).clip(RoundedCornerShape(20.dp)).background(accentColor()).pressable({ send { seek(seg.endMs) } })
                 .padding(horizontal = 22.dp, vertical = 10.dp),
         )

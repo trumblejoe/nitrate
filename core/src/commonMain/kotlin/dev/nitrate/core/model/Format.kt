@@ -4,9 +4,9 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /** "1h 52m" or "48m". */
-fun formatRuntime(ms: Long): String {
+fun formatRuntime(ms: Long): dev.nitrate.core.words.Words {
     val minutes = ms / 60_000
-    return if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
+    return if (minutes >= 60) dev.nitrate.core.words.words("runtime_h_m", minutes / 60, minutes % 60) else dev.nitrate.core.words.words("runtime_m", minutes)
 }
 
 /** "1:02:03" or "2:03" for a playback position. */
