@@ -154,7 +154,7 @@ internal fun Dial(slots: List<NavEntry?>, onClose: () -> Unit, onCorner: (() -> 
                 Text(g.label, style = MaterialTheme.typography.headlineSmall, color = Color.White)
                 g.children.forEachIndexed { i, c ->
                     Row(
-                        Modifier.background(if (i == groupAt) MaterialTheme.colorScheme.primary else Color(0xFF26262B), RoundedCornerShape(50)).padding(horizontal = 22.dp, vertical = 10.dp),
+                        Modifier.background(if (i == groupAt) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50)).padding(horizontal = 22.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         StopIcon(c, Modifier.size(22.dp), tint = if (i == groupAt) Color.Black else Color.White)
@@ -253,7 +253,7 @@ internal fun DialFace(
                             when {
                                 on -> MaterialTheme.colorScheme.primary
                                 e == null -> Color.White.copy(alpha = 0.05f)
-                                else -> Color(0xFF26262B)
+                                else -> MaterialTheme.colorScheme.surfaceVariant
                             },
                             CircleShape,
                         )

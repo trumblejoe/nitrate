@@ -145,7 +145,7 @@ internal fun StopIcon(entry: NavEntry, modifier: Modifier, tint: androidx.compos
 internal fun CheckupDot(modifier: Modifier = Modifier) {
     androidx.compose.foundation.layout.Box(
         modifier.size(13.dp)
-            .background(androidx.compose.ui.graphics.Color(0xFF101114), androidx.compose.foundation.shape.CircleShape)
+            .background(androidx.tv.material3.MaterialTheme.colorScheme.background, androidx.compose.foundation.shape.CircleShape)
             .padding(2.5.dp)
             .background(androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.CircleShape),
     )

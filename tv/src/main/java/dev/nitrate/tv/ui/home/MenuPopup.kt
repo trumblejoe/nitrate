@@ -427,7 +427,7 @@ private fun SectionPill(label: String, selected: Boolean, onClick: () -> Unit, o
         onLongClick = onLongClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0xFF23232C).copy(alpha = 0.92f),
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
             contentColor = Color.White,
             focusedContainerColor = MaterialTheme.colorScheme.onSurface,
             focusedContentColor = Color.Black,
