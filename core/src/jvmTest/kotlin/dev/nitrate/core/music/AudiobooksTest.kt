@@ -1,5 +1,6 @@
 package dev.nitrate.core.music
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.Chapter
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,9 +22,9 @@ class AudiobooksTest {
     }
 
     @Test fun timeLeftCountsTheSpeed() {
-        assertEquals("2 h 13 min left", Audiobooks.timeLeft(0, (2 * 60 + 13) * 60_000L))
-        assertEquals("1 h left", Audiobooks.timeLeft(0, 2 * 3_600_000L, speed = 2f))
-        assertEquals("5 min left", Audiobooks.timeLeft(0, 5 * 60_000L))
+        assertEquals("2 h 13 min left", Audiobooks.timeLeft(0, (2 * 60 + 13) * 60_000L).english())
+        assertEquals("1 h left", Audiobooks.timeLeft(0, 2 * 3_600_000L, speed = 2f).english())
+        assertEquals("5 min left", Audiobooks.timeLeft(0, 5 * 60_000L).english())
         assertEquals("1.5×", Audiobooks.speedLabel(1.5f))
         assertEquals("1×", Audiobooks.speedLabel(1f))
     }

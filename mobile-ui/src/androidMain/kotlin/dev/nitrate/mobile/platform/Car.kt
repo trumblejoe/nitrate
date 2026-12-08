@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.android.words.string
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -150,7 +151,7 @@ class CarBrowsing(private val context: Context, private val scope: CoroutineScop
     override fun onGetItem(session: MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String) = later<MediaItem> {
         val server = server() ?: return@later LibraryResult.ofError(signIn())
         val tab = CarLibrary.tabs.firstOrNull { it.id == mediaId }
-        LibraryResult.ofItem(item(server, tab ?: CarNode(mediaId, "", playable = mediaId.startsWith("play:"))), null)
+        LibraryResult.ofItem(item(server, tab ?: CarNode(mediaId, dev.nitrate.core.words.Words.plain(""), playable = mediaId.startsWith("play:"))), null)
     }
 
     override fun onSearch(session: MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: MediaLibraryService.LibraryParams?) = later<Void> {
@@ -189,7 +190,9 @@ class CarBrowsing(private val context: Context, private val scope: CoroutineScop
         return f
     }
 
-    private fun item(server: MediaServer, node: CarNode): MediaItem {
+    private suspend fun item(server: MediaServer, node: CarNode): MediaItem {
+        val title = node.title.string()
+        val subtitle = node.subtitle?.string()
         val art = node.art?.let { server.imageUrl(it, ImageKind.PRIMARY, 300) }?.let { CarArt.uri(context, it) }
         val extras = Bundle().apply {
             if (node.grid) putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
@@ -197,9 +200,9 @@ class CarBrowsing(private val context: Context, private val scope: CoroutineScop
         }
         return MediaItem.Builder().setMediaId(node.id).setMediaMetadata(
             MediaMetadata.Builder()
-                .setTitle(node.title)
-                .setSubtitle(node.subtitle)
-                .setArtist(node.subtitle)
+                .setTitle(title)
+                .setSubtitle(subtitle)
+                .setArtist(subtitle)
                 .setArtworkUri(art)
                 .setIsBrowsable(!node.playable)
                 .setIsPlayable(node.playable)

@@ -1,5 +1,6 @@
 package dev.nitrate.core.music
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.Chapter
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,8 +20,8 @@ class BookmarksTest {
 
     @Test fun aPlaceIsNamedByItsChapter() {
         val chapters = listOf(Chapter(0, "Prologue"), Chapter(300_000, ""))
-        assertEquals("Prologue · 1:00", Bookmarks.place(Bookmark("a", 60_000), chapters))
-        assertEquals("Chapter 2 · 10:00", Bookmarks.place(Bookmark("a", 600_000), chapters))
-        assertEquals("10:00", Bookmarks.place(Bookmark("a", 600_000), emptyList()))
+        assertEquals("Prologue · 1:00", Bookmarks.place(Bookmark("a", 60_000), chapters).english())
+        assertEquals("Chapter 2 · 10:00", Bookmarks.place(Bookmark("a", 600_000), chapters).english())
+        assertEquals("10:00", Bookmarks.place(Bookmark("a", 600_000), emptyList()).english())
     }
 }

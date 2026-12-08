@@ -1,13 +1,15 @@
 package dev.nitrate.core.music
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.MediaItem
 import kotlin.math.pow
 
 /** Evening out loudness between songs, from the gain Jellyfin measures for each track and album. */
-enum class Levelling(val label: String, val note: String) {
-    OFF("Off", "Songs play as loud as they were made"),
-    TRACK("Every song", "Each song brought to the same loudness: best for mixes and shuffle"),
-    ALBUM("By album", "Albums kept as mastered, quiet songs quiet, and albums levelled against each other"),
+enum class Levelling(val label: Words, val note: Words) {
+    OFF(words("levelling_off"), words("levelling_off_note")),
+    TRACK(words("levelling_track"), words("levelling_track_note")),
+    ALBUM(words("levelling_album"), words("levelling_album_note")),
 }
 
 /**
@@ -49,7 +51,7 @@ object ListenStream {
 }
 
 /** Playing the queue over again: never, all of it, or the one song. */
-enum class Repeat(val label: String) { OFF("Repeat off"), ALL("Repeat all"), ONE("Repeat one") }
+enum class Repeat(val label: Words) { OFF(words("repeat_off")), ALL(words("repeat_all")), ONE(words("repeat_one")) }
 
 /** Where the listening player is: its queue in playing order, the song on, and how it's playing. */
 data class ListenState(

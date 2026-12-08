@@ -3775,4 +3775,29 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">%1$d issue</item>
         <item quantity="other">%1$d issues</item>
     </plurals>
+    <!-- Listening and audiobooks (core music) -->
+    <string name="sleep_minutes">%1$d min</string>
+    <string name="sleep_end_of_chapter">End of chapter</string>
+    <string name="book_left_hours_minutes">%1$d h %2$d min left</string>
+    <string name="book_left_hours">%1$d h left</string>
+    <string name="book_left_minutes">%1$d min left</string>
+    <string name="book_chapter">Chapter %1$d</string>
+    <string name="levelling_off">Off</string>
+    <string name="levelling_off_note">Songs play as loud as they were made</string>
+    <string name="levelling_track">Every song</string>
+    <string name="levelling_track_note">Each song brought to the same loudness: best for mixes and shuffle</string>
+    <string name="levelling_album">By album</string>
+    <string name="levelling_album_note">Albums kept as mastered, quiet songs quiet, and albums levelled against each other</string>
+    <string name="repeat_off">Repeat off</string>
+    <string name="repeat_all">Repeat all</string>
+    <string name="repeat_one">Repeat one</string>
+    <!-- Android Auto folders (core car) -->
+    <string name="car_listen_now">Listen now</string>
+    <string name="car_music">Music</string>
+    <string name="car_audiobooks">Audiobooks</string>
+    <string name="car_shuffle_all">Shuffle all music</string>
+    <string name="car_recently_added">Recently added</string>
+    <string name="car_albums">Albums</string>
+    <string name="car_artists">Artists</string>
+    <string name="car_playlists">Playlists</string>
 </resources>

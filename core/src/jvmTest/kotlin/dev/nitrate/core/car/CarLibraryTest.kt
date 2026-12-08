@@ -1,5 +1,6 @@
 package dev.nitrate.core.car
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.ItemKind
@@ -41,16 +42,16 @@ class CarLibraryTest {
     }
 
     @Test fun theRootIsThreeTabs() = runBlocking {
-        assertEquals(listOf("Listen now", "Music", "Audiobooks"), CarLibrary.children(server, CarLibrary.ROOT).map { it.title })
+        assertEquals(listOf("Listen now", "Music", "Audiobooks"), CarLibrary.children(server, CarLibrary.ROOT).map { it.title.english() })
     }
 
     @Test fun listenNowStartsWithShuffleThenBooksUnderWay() = runBlocking {
         val now = CarLibrary.children(server, CarLibrary.LISTEN_NOW)
         assertEquals(CarLibrary.SHUFFLE_ALL, now[0].id)
-        assertEquals("The Long Reel", now[1].title)
-        assertEquals("1 h 30 min left", now[1].subtitle)
+        assertEquals("The Long Reel", now[1].title?.english())
+        assertEquals("1 h 30 min left", now[1].subtitle?.english())
         assertTrue(now[1].playable)
-        assertEquals("Silver Hours", now[2].title)
+        assertEquals("Silver Hours", now[2].title?.english())
         assertTrue(!now[2].playable)
     }
 
@@ -69,8 +70,8 @@ class CarLibraryTest {
     }
 
     @Test fun oneMusicLibraryListsItsArtistsAndVideoPlaylistsStayOut() = runBlocking {
-        assertEquals(listOf("Ana"), CarLibrary.children(server, CarLibrary.ARTISTS).map { it.title })
-        assertEquals(listOf("Road trip"), CarLibrary.children(server, CarLibrary.PLAYLISTS).map { it.title })
+        assertEquals(listOf("Ana"), CarLibrary.children(server, CarLibrary.ARTISTS).map { it.title.english() })
+        assertEquals(listOf("Road trip"), CarLibrary.children(server, CarLibrary.PLAYLISTS).map { it.title.english() })
         assertEquals(emptyList(), CarLibrary.children(server, CarLibrary.PLAYLISTS, page = 1))
     }
 

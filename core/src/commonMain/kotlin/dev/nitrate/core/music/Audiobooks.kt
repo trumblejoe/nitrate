@@ -1,15 +1,17 @@
 package dev.nitrate.core.music
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.Chapter
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 
 /** Stopping by itself: after a while, or at the end of the chapter (audiobooks). */
 sealed interface Sleep {
-    val label: String
+    val label: Words
 
-    data class After(val minutes: Int) : Sleep { override val label get() = "$minutes min" }
-    data object EndOfChapter : Sleep { override val label get() = "End of chapter" }
+    data class After(val minutes: Int) : Sleep { override val label get() = words("sleep_minutes", minutes) }
+    data object EndOfChapter : Sleep { override val label get() = words("sleep_end_of_chapter") }
 
     companion object {
         val CHOICES: List<Sleep> = listOf(After(5), After(15), After(30), After(45), After(60), EndOfChapter)
@@ -51,14 +53,14 @@ object Audiobooks {
         nextChapterStart(chapters, positionMs) ?: durationMs
 
     /** "2 h 13 min left", at [speed] (what's left takes less at a faster speed). */
-    fun timeLeft(positionMs: Long, durationMs: Long, speed: Float = 1f): String {
+    fun timeLeft(positionMs: Long, durationMs: Long, speed: Float = 1f): Words {
         val left = ((durationMs - positionMs).coerceAtLeast(0) / speed.coerceAtLeast(0.1f)).toLong() / 60_000
         val h = left / 60
         val m = left % 60
         return when {
-            h > 0 && m > 0 -> "$h h $m min left"
-            h > 0 -> "$h h left"
-            else -> "$m min left"
+            h > 0 && m > 0 -> words("book_left_hours_minutes", h, m)
+            h > 0 -> words("book_left_hours", h)
+            else -> words("book_left_minutes", m)
         }
     }
 }

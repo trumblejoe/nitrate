@@ -1,5 +1,8 @@
 package dev.nitrate.core.music
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.Chapter
 import dev.nitrate.core.model.formatClock
 import kotlinx.coroutines.flow.Flow
@@ -31,9 +34,9 @@ object Bookmarks {
     fun edit(list: List<Bookmark>, id: String, note: String) = list.map { if (it.id == id) it.copy(note = note.trim()) else it }
 
     /** "Chapter 12 · 1:23:45": where it is, by chapter when the book has them. */
-    fun place(mark: Bookmark, chapters: List<Chapter>): String {
+    fun place(mark: Bookmark, chapters: List<Chapter>): Words {
         val at = Audiobooks.chapterAt(chapters, mark.positionMs)
-        val chapter = chapters.getOrNull(at)?.name?.takeIf { it.isNotBlank() } ?: if (at >= 0) "Chapter ${at + 1}" else null
-        return listOfNotNull(chapter, formatClock(mark.positionMs)).joinToString(" · ")
+        val chapter = chapters.getOrNull(at)?.name?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: if (at >= 0) words("book_chapter", at + 1) else null
+        return listOfNotNull(chapter, Words.plain(formatClock(mark.positionMs))).joined()
     }
 }

@@ -239,7 +239,7 @@ private fun LazyListScope.mainPage(
     item {
         // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
         val levelling = dev.nitrate.core.music.Levelling.entries
-        ChoiceRow(stringResource(R.string.playback_settings_music_loudness), settings.levelling.label, null) {
+        ChoiceRow(stringResource(R.string.playback_settings_music_loudness), settings.levelling.label.text(), null) {
             update { it.copy(levelling = levelling[(it.levelling.ordinal + 1) % levelling.size]) }
         }
     }

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.music
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
@@ -144,7 +145,7 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
                     if (book) OutlinedButton(onClick = { listening.skipBy(dev.nitrate.core.music.Audiobooks.FORWARD_MS) }, modifier = Modifier.inRow(4)) { Text("+30 s") }
                     else {
                         val next = Repeat.entries[(state.repeat.ordinal + 1) % Repeat.entries.size]
-                        OutlinedButton(onClick = { listening.setRepeat(next) }, modifier = Modifier.inRow(4)) { Text(state.repeat.label) }
+                        OutlinedButton(onClick = { listening.setRepeat(next) }, modifier = Modifier.inRow(4)) { Text(state.repeat.label.text()) }
                     }
                 }
                 if (book) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -155,12 +156,12 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
                     }
                     val sleeps = listOf<dev.nitrate.core.music.Sleep?>(null) + dev.nitrate.core.music.Sleep.CHOICES
                     OutlinedButton(onClick = { listening.setSleep(sleeps[(sleeps.indexOf(state.sleep) + 1) % sleeps.size]) }) {
-                        Text(state.sleep?.let { stringResource(R.string.now_playing_sleep, it.label) } ?: stringResource(R.string.now_playing_sleep_off))
+                        Text(state.sleep?.let { stringResource(R.string.now_playing_sleep, it.label.text()) } ?: stringResource(R.string.now_playing_sleep_off))
                     }
                     if (bookmarkStore != null) OutlinedButton(onClick = {
                         saveMarks(dev.nitrate.core.music.Bookmarks.add(marks, dev.nitrate.core.music.Bookmark(kotlin.random.Random.nextLong().toULong().toString(36), position, createdMs = System.currentTimeMillis())))
                     }) { Text(stringResource(R.string.now_playing_bookmark)) }
-                    Text(dev.nitrate.core.music.Audiobooks.timeLeft(position, state.durationMs, state.speed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(dev.nitrate.core.music.Audiobooks.timeLeft(position, state.durationMs, state.speed).text(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (lyrics != null) OutlinedButton(onClick = { lyricsShown = !lyricsShown }, modifier = Modifier.padding(top = 10.dp)) {
                     Text(if (lyricsShown) stringResource(R.string.now_playing_show_up_next) else stringResource(R.string.now_playing_lyrics))
@@ -182,7 +183,7 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
                                 ListItem(
                                     selected = false, onClick = { listening.seekTo(m.positionMs) }, modifier = Modifier.weight(1f),
                                     headlineContent = { Text(m.note.ifBlank { stringResource(R.string.now_playing_bookmark) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    trailingContent = { Text(dev.nitrate.core.music.Bookmarks.place(m, song.chapters), maxLines = 1) },
+                                    trailingContent = { Text(dev.nitrate.core.music.Bookmarks.place(m, song.chapters).text(), maxLines = 1) },
                                 )
                                 OutlinedButton(onClick = { saveMarks(dev.nitrate.core.music.Bookmarks.remove(marks, m.id)) }) { Text(stringResource(R.string.now_playing_remove)) }
                             }

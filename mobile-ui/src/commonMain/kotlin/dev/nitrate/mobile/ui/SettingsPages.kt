@@ -395,7 +395,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                             Column {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     dev.nitrate.core.music.Levelling.entries.forEach { l ->
-                                        FilterChip(playback.levelling == l, { updatePlayback { it.copy(levelling = l) } }, label = { Text(l.label) })
+                                        FilterChip(playback.levelling == l, { updatePlayback { it.copy(levelling = l) } }, label = { Text(l.label.text()) })
                                     }
                                 }
                             }

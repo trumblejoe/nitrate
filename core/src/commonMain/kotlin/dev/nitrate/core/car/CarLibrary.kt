@@ -1,5 +1,7 @@
 package dev.nitrate.core.car
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.ItemKind
@@ -12,8 +14,8 @@ import dev.nitrate.core.pages.WatchFilter
 /** One entry in the car's library: a folder to open or something to play. */
 data class CarNode(
     val id: String,
-    val title: String,
-    val subtitle: String? = null,
+    val title: Words,
+    val subtitle: Words? = null,
     /** The item whose picture it shows, if any. */
     val art: MediaItem? = null,
     val playable: Boolean = false,
@@ -52,9 +54,9 @@ object CarLibrary {
     const val PAGE = 100
 
     val tabs = listOf(
-        CarNode(LISTEN_NOW, "Listen now"),
-        CarNode(MUSIC, "Music"),
-        CarNode(BOOKS, "Audiobooks", grid = true),
+        CarNode(LISTEN_NOW, words("car_listen_now")),
+        CarNode(MUSIC, words("car_music")),
+        CarNode(BOOKS, words("car_audiobooks"), grid = true),
     )
 
     fun playId(context: String, itemId: String) = "$PLAY$context|$itemId"
@@ -65,16 +67,16 @@ object CarLibrary {
         return when {
             id == ROOT -> if (page == 0) tabs else emptyList()
             id == LISTEN_NOW -> if (page > 0) emptyList() else buildList {
-                add(CarNode(SHUFFLE_ALL, "Shuffle all music", playable = true))
+                add(CarNode(SHUFFLE_ALL, words("car_shuffle_all"), playable = true))
                 // Books under way first: in a car it's most often "carry on".
                 inProgressBooks(server).forEach { add(book(it, LISTEN_NOW)) }
                 server.queryItems(ItemQuery(types = listOf(ItemKind.MUSIC_ALBUM), sort = QuerySort.DATE_ADDED, limit = 24)).forEach { add(folder(it)) }
             }
             id == MUSIC -> if (page > 0) emptyList() else listOf(
-                CarNode(RECENT_ALBUMS, "Recently added", grid = true),
-                CarNode(ALBUMS, "Albums", grid = true),
-                CarNode(ARTISTS, "Artists"),
-                CarNode(PLAYLISTS, "Playlists"),
+                CarNode(RECENT_ALBUMS, words("car_recently_added"), grid = true),
+                CarNode(ALBUMS, words("car_albums"), grid = true),
+                CarNode(ARTISTS, words("car_artists")),
+                CarNode(PLAYLISTS, words("car_playlists")),
             )
             id == RECENT_ALBUMS -> if (page > 0) emptyList()
                 else server.queryItems(ItemQuery(types = listOf(ItemKind.MUSIC_ALBUM), sort = QuerySort.DATE_ADDED, limit = PAGE)).map(::folder)
@@ -84,7 +86,7 @@ object CarLibrary {
                 when (libraries.size) {
                     0 -> emptyList()
                     1 -> artists(server, libraries.single().id, start, pageSize)
-                    else -> if (page > 0) emptyList() else libraries.map { CarNode(ARTISTS_IN + it.id, it.name) }
+                    else -> if (page > 0) emptyList() else libraries.map { CarNode(ARTISTS_IN + it.id, Words.plain(it.name)) }
                 }
             }
             id.startsWith(ARTISTS_IN) -> artists(server, id.removePrefix(ARTISTS_IN), start, pageSize)
@@ -178,17 +180,17 @@ object CarLibrary {
     private fun listenable(item: MediaItem) = item.kind == ItemKind.AUDIO || item.kind == ItemKind.AUDIOBOOK
 
     private fun folder(item: MediaItem): CarNode = when (item.kind) {
-        ItemKind.MUSIC_ARTIST -> CarNode(ARTIST + item.id, item.name, art = item, grid = true)
-        ItemKind.PLAYLIST -> CarNode(PLAYLIST + item.id, item.name, art = item)
-        else -> CarNode(ALBUM + item.id, item.name, subtitle = item.albumArtist ?: item.artists.firstOrNull(), art = item)
+        ItemKind.MUSIC_ARTIST -> CarNode(ARTIST + item.id, Words.plain(item.name), art = item, grid = true)
+        ItemKind.PLAYLIST -> CarNode(PLAYLIST + item.id, Words.plain(item.name), art = item)
+        else -> CarNode(ALBUM + item.id, Words.plain(item.name), subtitle = (item.albumArtist ?: item.artists.firstOrNull())?.let(Words::plain), art = item)
     }
 
     private fun song(item: MediaItem, context: String) =
-        CarNode(playId(context, item.id), item.name, subtitle = item.artists.joinToString(", ").ifEmpty { item.albumArtist }, art = item, playable = true)
+        CarNode(playId(context, item.id), Words.plain(item.name), subtitle = item.artists.joinToString(", ").ifEmpty { item.albumArtist }?.let(Words::plain), art = item, playable = true)
 
     private fun book(item: MediaItem, context: String): CarNode {
         val total = item.runtimeMs
         val left = if (total != null && item.user.positionMs > 0) dev.nitrate.core.music.Audiobooks.timeLeft(item.user.positionMs, total) else null
-        return CarNode(playId(context, item.id), item.name, subtitle = left ?: item.albumArtist ?: item.artists.firstOrNull(), art = item, playable = true)
+        return CarNode(playId(context, item.id), Words.plain(item.name), subtitle = left ?: (item.albumArtist ?: item.artists.firstOrNull())?.let(Words::plain), art = item, playable = true)
     }
 }
