@@ -1,5 +1,7 @@
 package dev.nitrate.core.syncplay
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.events.ServerEvent
 import kotlinx.coroutines.CancellationException
@@ -36,10 +38,10 @@ class SyncPlayController(
     val group: StateFlow<SyncPlayGroup?> = _group
     private val _queue = MutableStateFlow<SyncPlayQueue?>(null)
     val queue: StateFlow<SyncPlayQueue?> = _queue
-    private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    private val _notices = MutableSharedFlow<Words>(extraBufferCapacity = 16)
 
     /** Short messages for the user: "Sam joined", "Waiting for others"... */
-    val notices: SharedFlow<String> = _notices
+    val notices: SharedFlow<Words> = _notices
     private val _openRequests = MutableSharedFlow<SyncPlayQueue>(extraBufferCapacity = 4)
 
     /** The group started something and no player is open: open one on the queue's current item. */
@@ -96,24 +98,24 @@ class SyncPlayController(
         when (update) {
             is SyncPlayUpdate.Joined -> {
                 _group.value = update.group
-                notice("Watching now together: ${update.group.name}")
+                notice(words("syncplay_joined_group", update.group.name))
                 startClock()
             }
             SyncPlayUpdate.Left -> if (inGroup) {
                 left()
-                notice("Left the group")
+                notice(words("syncplay_left_group"))
             }
             is SyncPlayUpdate.UserJoined -> {
                 _group.value = _group.value?.let { it.copy(participants = it.participants + update.name) }
-                notice("${update.name} joined")
+                notice(words("syncplay_user_joined", update.name))
             }
             is SyncPlayUpdate.UserLeft -> {
                 _group.value = _group.value?.let { it.copy(participants = it.participants - update.name) }
-                notice("${update.name} left")
+                notice(words("syncplay_user_left", update.name))
             }
             is SyncPlayUpdate.State -> {
                 _group.value = _group.value?.copy(state = update.state)
-                if (update.state == GroupState.WAITING) notice("Waiting for everyone to catch up…")
+                if (update.state == GroupState.WAITING) notice(words("syncplay_waiting"))
             }
             is SyncPlayUpdate.Queue -> {
                 _queue.value = update.queue
@@ -122,9 +124,9 @@ class SyncPlayController(
             is SyncPlayUpdate.Refused -> {
                 notice(
                     when (update.reason) {
-                        "LibraryAccessDenied" -> "Someone in the group cannot see this item"
-                        "GroupDoesNotExist" -> "That group has ended"
-                        else -> "Not in a group"
+                        "LibraryAccessDenied" -> words("syncplay_no_access")
+                        "GroupDoesNotExist" -> words("syncplay_group_ended")
+                        else -> words("syncplay_not_in_group")
                     },
                 )
                 if (update.reason != "LibraryAccessDenied") left()
@@ -291,7 +293,7 @@ class SyncPlayController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                notice("Could not reach the group: ${e.message ?: "error"}")
+                notice(words("syncplay_unreachable"))
             }
         }
     }
@@ -324,7 +326,7 @@ class SyncPlayController(
         awaitingReady = false
     }
 
-    private fun notice(text: String) {
+    private fun notice(text: Words) {
         _notices.tryEmit(text)
     }
 

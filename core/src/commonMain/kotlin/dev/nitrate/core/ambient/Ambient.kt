@@ -1,5 +1,7 @@
 package dev.nitrate.core.ambient
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.rows.MediaRow
@@ -8,7 +10,7 @@ import dev.nitrate.core.rows.MediaRow
  * One picture of the TV's ambient screensaver: [item]'s artwork with [label] ("Up next",
  * "New") and [title]; [detail] is "S2 · E5" or the year, never an episode's name or story.
  */
-data class AmbientSlide(val item: MediaItem, val label: String, val title: String, val detail: String?)
+data class AmbientSlide(val item: MediaItem, val label: Words, val title: String, val detail: String?)
 
 /**
  * The TV's ambient screensaver: when nothing has been pressed for a while (outside the player),
@@ -24,7 +26,7 @@ object Ambient {
     val CHOICES = listOf(0, 2, 5, 10, 15, 30)
     const val DEFAULT_MINUTES = 5
 
-    fun label(minutes: Int): String = if (minutes == 0) "Off" else "After $minutes minutes"
+    fun label(minutes: Int): Words = if (minutes == 0) words("ambient_off") else words("ambient_after", minutes)
 
     /**
      * From Home's rows: carrying on first (continue watching, next up), then what's new, then the
@@ -44,10 +46,10 @@ object Ambient {
             .take(MAX_SLIDES)
             .map { (key, i) ->
                 val label = when {
-                    key == "home/continue_watching" -> "Continue watching"
-                    key == "home/next_up" -> "Up next"
-                    key.startsWith("home/latest/") -> "New"
-                    else -> "From your library"
+                    key == "home/continue_watching" -> words("ambient_continue")
+                    key == "home/next_up" -> words("ambient_up_next")
+                    key.startsWith("home/latest/") -> words("ambient_new")
+                    else -> words("ambient_library")
                 }
                 val detail = if (i.isEpisode) listOfNotNull(i.seasonNumber?.let { "S$it" }, i.indexNumber?.let { "E$it" }).joinToString(" · ").ifEmpty { null }
                 else i.productionYear?.toString()

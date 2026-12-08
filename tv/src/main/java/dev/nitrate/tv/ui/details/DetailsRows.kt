@@ -162,7 +162,7 @@ internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: M
                     width = 150.dp,
                     aspectRatio = 2f / 3f,
                     title = season.name.ifBlank { stringResource(R.string.details_rows_season_number, season.indexNumber.toString()) },
-                    subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(season) else dev.nitrate.core.details.ShowPages.seasonSize(season)).ifEmpty { null },
+                    subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(season) else dev.nitrate.core.details.ShowPages.seasonSize(season)).text().ifEmpty { null },
                     onClick = { onOpen(season.copy(kind = ItemKind.SEASON, seriesId = season.seriesId ?: show.id)) },
                 )
             }

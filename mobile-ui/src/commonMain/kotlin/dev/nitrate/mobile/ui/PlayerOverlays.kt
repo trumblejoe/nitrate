@@ -267,7 +267,7 @@ fun BoxScope.UpNextCard(
                 Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_overlays_play_now), tint = Color.White)
             }
             Column(Modifier.padding(start = 14.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(dev.nitrate.core.playlists.upNextHeading(seconds?.let { left }, playlist, next), color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(dev.nitrate.core.playlists.upNextHeading(seconds?.let { left }, playlist, next).text().uppercase(), color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Text(next.episodeLabel ?: (next.name + (next.productionYear?.let { " ($it)" } ?: "")), color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     Text(stringResource(Res.string.player_overlays_play_now), color = contentOn(accent), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,

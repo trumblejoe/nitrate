@@ -195,7 +195,7 @@ fun PlaylistScreen(
                         listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString(" · "),
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    status?.takeIf { it.total > 0 }?.let { WatchedBar(it.share, it.line) }
+                    status?.takeIf { it.total > 0 }?.let { WatchedBar(it.share, it.line.text()) }
                 } else {
                     shown.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                     ItemMetaLine(shown)

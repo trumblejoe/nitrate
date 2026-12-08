@@ -1,5 +1,6 @@
 package dev.nitrate.core.ambient
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.rows.MediaRow
@@ -23,11 +24,11 @@ class AmbientTest {
         ) { it.id != "m2" }
         assertEquals(listOf("e5", "m1"), slides.map { it.item.id })
         val first = slides.first()
-        assertEquals("Continue watching", first.label)
+        assertEquals("Continue watching", first.label.english())
         assertEquals("The Night Reel", first.title)
         assertEquals("S2 · E5", first.detail)
         assertFalse(slides.any { s -> "Twist" in s.title || "Twist" in (s.detail ?: "") })
-        assertEquals("New", slides[1].label)
+        assertEquals("New", slides[1].label.english())
         assertEquals("2021", slides[1].detail)
     }
 

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.ambient
 
+import dev.nitrate.android.words.text
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -113,7 +114,7 @@ fun AmbientScreen(slides: List<AmbientSlide>, server: MediaServer, onOpen: (Medi
                         horizontalAlignment = if (i % 2 == 0) Alignment.Start else Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(slide.label.uppercase(), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f))
+                        Text(slide.label.text().uppercase(), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f))
                         Text(slide.title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = Color.White)
                         slide.detail?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f)) }
                     }

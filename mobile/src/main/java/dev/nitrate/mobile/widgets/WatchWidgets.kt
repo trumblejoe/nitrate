@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.widgets
 
+import dev.nitrate.android.words.string
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -104,11 +105,18 @@ object WatchWidgets {
 }
 
 /** What a widget shows: its cards with their pictures, or why there are none. */
-internal class Shown(val cards: List<Pair<WidgetCard, Bitmap?>>, val note: String?)
+internal class Shown(val cards: List<Pair<WidgetCard, Bitmap?>>, val note: String?) {
+    /** The widget's heading and what it says when empty, put into words where [Shown] is made. */
+    var title: String = ""
+    var empty: String = ""
+}
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private suspend fun load(context: Context, kind: WidgetKind): Shown = withContext(Dispatchers.IO) {
+private suspend fun load(context: Context, kind: WidgetKind): Shown =
+    loadCards(context, kind).also { it.title = kind.title.string(); it.empty = kind.empty.string() }
+
+private suspend fun loadCards(context: Context, kind: WidgetKind): Shown = withContext(Dispatchers.IO) {
     val container = (context.applicationContext as? AppContainer.Owner)?.container ?: return@withContext Shown(emptyList(), "Open Nitrate")
     val dir = File(context.cacheDir, "widgets").apply { mkdirs() }
     val kept = File(dir, "${kind.name}.json")
@@ -125,7 +133,7 @@ private suspend fun load(context: Context, kind: WidgetKind): Shown = withContex
     }.getOrNull()
     if (fresh != null) {
         runCatching { kept.writeText(json.encodeToString(ListSerializer(WidgetCardJson.serializer()), fresh.map { WidgetCardJson.of(it.first) })) }
-        return@withContext Shown(fresh, if (fresh.isEmpty()) kind.empty else null)
+        return@withContext Shown(fresh, if (fresh.isEmpty()) kind.empty.string() else null)
     }
     // Offline: what it showed last time.
     val old = runCatching { json.decodeFromString(ListSerializer(WidgetCardJson.serializer()), kept.readText()) }.getOrNull().orEmpty()
@@ -159,13 +167,13 @@ internal fun Content(context: Context, kind: WidgetKind, shown: Shown) {
     val pictures = LocalSize.current.width >= 220.dp
     Column(GlanceModifier.fillMaxSize().background(Panel).cornerRadius(20.dp).padding(12.dp)) {
         Text(
-            kind.title,
+            shown.title,
             style = TextStyle(color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold),
             modifier = GlanceModifier.fillMaxWidth().padding(bottom = 8.dp).clickable(open),
         )
         if (shown.cards.isEmpty()) {
             Box(GlanceModifier.fillMaxSize().clickable(open), contentAlignment = Alignment.Center) {
-                Text(shown.note ?: kind.empty, style = TextStyle(color = Quiet, fontSize = 13.sp))
+                Text(shown.note ?: shown.empty, style = TextStyle(color = Quiet, fontSize = 13.sp))
             }
             return@Column
         }

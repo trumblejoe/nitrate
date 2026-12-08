@@ -4,9 +4,9 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.rows.MediaRow
 
 /** Which home-screen widget: carrying on with what's half watched, or the next episode of shows. */
-enum class WidgetKind(val title: String, val rowKey: String, val empty: String) {
-    CONTINUE("Continue watching", "home/continue_watching", "Nothing half watched"),
-    NEXT_UP("Next up", "home/next_up", "No next episodes"),
+enum class WidgetKind(val title: dev.nitrate.core.words.Words, val rowKey: String, val empty: dev.nitrate.core.words.Words) {
+    CONTINUE(dev.nitrate.core.words.words("widget_continue"), "home/continue_watching", dev.nitrate.core.words.words("widget_continue_empty")),
+    NEXT_UP(dev.nitrate.core.words.words("widget_next_up"), "home/next_up", dev.nitrate.core.words.words("widget_next_up_empty")),
 }
 
 /**

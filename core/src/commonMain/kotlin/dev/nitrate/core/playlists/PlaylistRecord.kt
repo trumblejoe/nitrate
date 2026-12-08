@@ -85,11 +85,11 @@ object PlaylistRecords {
  * What Up Next says it follows: "NEXT IN KIDS BEDTIME · 9s" (a playlist sitting), "NEXT EPISODE · 9s"
  * (the show's order), "NEXT IN THE COLLECTION" (a film's collection, with no countdown).
  */
-fun upNextHeading(secondsLeft: Int?, playlist: String?, next: MediaItem): String {
+fun upNextHeading(secondsLeft: Int?, playlist: String?, next: MediaItem): dev.nitrate.core.words.Words {
     val what = when {
-        playlist != null -> "NEXT IN ${playlist.uppercase()}"
-        next.kind == dev.nitrate.core.model.ItemKind.EPISODE -> "NEXT EPISODE"
-        else -> "NEXT IN THE COLLECTION"
+        playlist != null -> dev.nitrate.core.words.words("upnext_in_playlist", playlist)
+        next.kind == dev.nitrate.core.model.ItemKind.EPISODE -> dev.nitrate.core.words.words("upnext_episode")
+        else -> dev.nitrate.core.words.words("upnext_in_collection")
     }
-    return if (secondsLeft == null) what else "$what · ${secondsLeft}s"
+    return if (secondsLeft == null) what else dev.nitrate.core.words.words("upnext_seconds", what, secondsLeft)
 }

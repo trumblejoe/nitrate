@@ -1,5 +1,6 @@
 package dev.nitrate.core.playlists
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.MediaKind
@@ -34,7 +35,7 @@ class PlaylistPlacesTest {
         assertEquals(5, p.total)
         assertEquals("d", p.next?.id)
         assertFalse(p.resuming)
-        assertEquals("2 of 5 watched", p.line)
+        assertEquals("2 of 5 watched", p.line.english())
     }
 
     @Test fun whereItWasLeftComesFromPlayDates() {

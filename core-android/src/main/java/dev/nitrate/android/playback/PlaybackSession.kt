@@ -868,7 +868,7 @@ class PlaybackSession(
      */
     fun followGroup(syncPlay: SyncPlayController) {
         groupWatch?.cancel()
-        scope.launch { syncPlay.notices.collect { showNotice(dev.nitrate.core.words.Words.plain(it)) } }
+        scope.launch { syncPlay.notices.collect { showNotice(it) } }
         groupWatch = scope.launch {
             syncPlay.group.map { it != null }.distinctUntilChanged().collect { joined ->
                 if (joined && group == null) {

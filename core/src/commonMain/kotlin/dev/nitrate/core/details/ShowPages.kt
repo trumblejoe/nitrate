@@ -1,5 +1,8 @@
 package dev.nitrate.core.details
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.MediaItem
 
 /** A show's and a season's pages: what Play says, and how far through each season is (no I/O). */
@@ -26,18 +29,18 @@ object ShowPages {
     }
 
     /** A season card's line: "Watched", "6 episodes" (not started), "3 of 6 watched" (or "3 to watch" when the total isn't known). */
-    fun seasonLine(season: MediaItem): String {
+    fun seasonLine(season: MediaItem): Words {
         watched(season)?.let { (seen, total) ->
             return when (seen) {
-                total -> "Watched"
-                0 -> if (total == 1) "1 episode" else "$total episodes"
-                else -> "$seen of $total watched"
+                total -> words("season_watched")
+                0 -> plural("season_episodes", total, total)
+                else -> words("season_seen_of", seen, total)
             }
         }
         return when {
-            season.user.played -> "Watched"
-            (season.user.unplayedCount ?: 0) > 0 -> "${season.user.unplayedCount} to watch"
-            else -> ""
+            season.user.played -> words("season_watched")
+            (season.user.unplayedCount ?: 0) > 0 -> words("season_to_watch", season.user.unplayedCount ?: 0)
+            else -> Words.NONE
         }
     }
 
@@ -52,5 +55,5 @@ object ShowPages {
         season.copy(user = season.user.copy(playedPercentage = seasonProgress(season)?.takeIf { withProgress }?.let { it * 100.0 }))
 
     /** A season card's line without how far through it is: "6 episodes" (or nothing when not known). */
-    fun seasonSize(season: MediaItem): String = season.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 episode" else "$it episodes" }.orEmpty()
+    fun seasonSize(season: MediaItem): Words = season.childCount?.takeIf { it > 0 }?.let { plural("season_episodes", it, it) } ?: Words.NONE
 }

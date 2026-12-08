@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import dev.nitrate.core.playlists.upNextHeading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +65,7 @@ fun UpNextCard(
     // Spoiler-safe: an episode not seen yet shows as "S1:E5", with the show's picture.
     val shownNext = dev.nitrate.tv.ui.partners.spoilerSafe(next)
     // Which order it follows, said plainly: the playlist's, the show's or the collection's.
-    val heading = upNextHeading(seconds?.let { left }, playlist, next)
+    val heading = upNextHeading(seconds?.let { left }, playlist, next).text().uppercase()
     val name = shownNext.episodeLabel ?: (shownNext.name + (shownNext.productionYear?.let { " ($it)" } ?: ""))
     Row(
         modifier.clip(RoundedCornerShape(20.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),

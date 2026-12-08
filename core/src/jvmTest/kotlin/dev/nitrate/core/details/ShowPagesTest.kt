@@ -1,5 +1,6 @@
 package dev.nitrate.core.details
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.UserState
@@ -21,9 +22,9 @@ class ShowPagesTest {
     }
 
     @Test fun aSeasonSaysHowFarThroughItIs() {
-        assertEquals("6 episodes", ShowPages.seasonLine(season(6, 6)))
-        assertEquals("3 of 6 watched", ShowPages.seasonLine(season(6, 3)))
-        assertEquals("Watched", ShowPages.seasonLine(season(6, 0, played = true)))
+        assertEquals("6 episodes", ShowPages.seasonLine(season(6, 6)).english())
+        assertEquals("3 of 6 watched", ShowPages.seasonLine(season(6, 3)).english())
+        assertEquals("Watched", ShowPages.seasonLine(season(6, 0, played = true)).english())
         assertEquals(0.5f, ShowPages.seasonProgress(season(6, 3)))
         assertNull(ShowPages.seasonProgress(season(6, 6)))
         assertNull(ShowPages.seasonProgress(season(6, 0, played = true)))
@@ -31,13 +32,13 @@ class ShowPagesTest {
     }
 
     @Test fun withoutATotalItSaysWhatsLeft() {
-        assertEquals("4 to watch", ShowPages.seasonLine(season(null, 4)))
-        assertEquals("", ShowPages.seasonLine(season(null, null)))
+        assertEquals("4 to watch", ShowPages.seasonLine(season(null, 4)).english())
+        assertEquals("", ShowPages.seasonLine(season(null, null)).english())
     }
 
     /** A season just marked unwatched here keeps its old count of none left until the server answers: none watched. */
     @Test fun aSeasonJustMarkedUnwatchedIsNotWatched() {
         val marked = season(6, 0, played = true).let { it.copy(user = it.user.marked(false, 0)) }
-        assertEquals("6 episodes", ShowPages.seasonLine(marked))
+        assertEquals("6 episodes", ShowPages.seasonLine(marked).english())
     }
 }

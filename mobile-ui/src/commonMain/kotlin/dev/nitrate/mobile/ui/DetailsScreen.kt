@@ -355,7 +355,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                     dev.nitrate.core.details.ShowPages.seasonCard(s, withProgress = progress), server.cardImage(s, CardShape.POSTER) ?: server.cardImage(item, CardShape.POSTER), CardShape.POSTER,
                                     onClick = { actions.nav.navigate(DetailsRoute(item.id, seasonId = s.id, group = actions.groupOf(item))) }, width = 116.dp,
                                     title = s.name.ifBlank { seasonNumbered },
-                                    subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(s) else dev.nitrate.core.details.ShowPages.seasonSize(s)).ifEmpty { null },
+                                    subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(s) else dev.nitrate.core.details.ShowPages.seasonSize(s)).text().ifEmpty { null },
                                     onPlay = actions.cardPlay(s),
                                 )
                             }

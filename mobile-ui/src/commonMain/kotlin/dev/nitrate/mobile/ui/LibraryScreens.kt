@@ -450,7 +450,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                                 progress = { s.share }, modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)),
                                 drawStopIndicator = {},
                             )
-                            Text(s.line, style = MaterialTheme.typography.labelLarge)
+                            Text(s.line.text(), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                     // As on a details page: one big button for what you most likely want, round ones for the rest, More for editing.

@@ -3930,4 +3930,38 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="address_not_supported">Not supported</string>
     <!-- Movie night picks (core nights) -->
     <string name="night_then">then %1$s</string>
+    <!-- SyncPlay, seasons, ambient, widgets and playlists (core) -->
+    <string name="syncplay_joined_group">Watching now together: %1$s</string>
+    <string name="syncplay_left_group">Left the group</string>
+    <string name="syncplay_user_joined">%1$s joined</string>
+    <string name="syncplay_user_left">%1$s left</string>
+    <string name="syncplay_waiting">Waiting for everyone to catch up…</string>
+    <string name="syncplay_no_access">Someone in the group cannot see this item</string>
+    <string name="syncplay_group_ended">That group has ended</string>
+    <string name="syncplay_not_in_group">Not in a group</string>
+    <string name="season_watched">Watched</string>
+    <string name="season_seen_of">%1$d of %2$d watched</string>
+    <string name="season_to_watch">%1$d to watch</string>
+    <string name="ambient_off">Off</string>
+    <string name="ambient_after">After %1$d minutes</string>
+    <string name="ambient_continue">Continue watching</string>
+    <string name="ambient_up_next">Up next</string>
+    <string name="ambient_new">New</string>
+    <string name="ambient_library">From your library</string>
+    <string name="widget_continue">Continue watching</string>
+    <string name="widget_continue_empty">Nothing half watched</string>
+    <string name="widget_next_up">Next up</string>
+    <string name="widget_next_up_empty">No next episodes</string>
+    <string name="playlist_nothing_yet">Nothing to watch yet</string>
+    <string name="playlist_all_watched">All %1$d watched</string>
+    <string name="upnext_in_playlist">Next in %1$s</string>
+    <string name="upnext_episode">Next episode</string>
+    <string name="upnext_in_collection">Next in the collection</string>
+    <string name="upnext_seconds">%1$s · %2$ds</string>
+    <plurals name="season_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <!-- SyncPlay failure (core syncplay) -->
+    <string name="syncplay_unreachable">Could not reach the group.</string>
 </resources>
