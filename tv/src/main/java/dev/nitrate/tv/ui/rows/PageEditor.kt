@@ -211,7 +211,7 @@ private fun EntryDialog(
                     onClick = { onDisplay(row, display.stepped(1)) },
                     headlineContent = { Text(stringResource(R.string.page_editor_artwork_style)) },
                     supportingContent = { Text(stringResource(R.string.page_editor_artwork_hint)) },
-                    trailingContent = { Text("${display.styleLabel}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    trailingContent = { Text("${display.styleLabel.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.onPreviewKeyEvent { k ->
                         val by = when (k.key) { Key.MediaFastForward -> 1; Key.MediaRewind -> -1; else -> 0 }
                         if (by == 0) return@onPreviewKeyEvent false
@@ -350,8 +350,8 @@ fun RowBuilder(
                         ListItem(
                             selected = appKey == k.key,
                             onClick = { appKey = k.key },
-                            headlineContent = { Text(k.title) },
-                            supportingContent = { Text(k.description) },
+                            headlineContent = { Text(k.title.text()) },
+                            supportingContent = { Text(k.description.text()) },
                             trailingContent = { if (appKey == k.key) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) },
                         )
                     }

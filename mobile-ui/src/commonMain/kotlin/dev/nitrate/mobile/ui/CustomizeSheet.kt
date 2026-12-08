@@ -216,11 +216,11 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
                 if (tab == 0) {
                     Text(stringResource(Res.string.customize_sheet_style), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RowStyle.choices.forEach { s -> FilterChip(selected = display.style == s, onClick = { save(display.copy(style = s, cards = true)) }, label = { Text(s.label) }) }
+                        RowStyle.choices.forEach { s -> FilterChip(selected = display.style == s, onClick = { save(display.copy(style = s, cards = true)) }, label = { Text(s.label.text()) }) }
                     }
                     Text(stringResource(Res.string.customize_sheet_size), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RowSize.entries.forEach { s -> FilterChip(selected = display.size == s, onClick = { save(display.copy(size = s)) }, label = { Text(s.label) }) }
+                        RowSize.entries.forEach { s -> FilterChip(selected = display.size == s, onClick = { save(display.copy(size = s)) }, label = { Text(s.label.text()) }) }
                     }
                     if (display.style == RowStyle.WIDE) SwitchLine(stringResource(Res.string.customize_sheet_show_cards), null, display.cards) { save(display.copy(cards = it)) }
                     val prefs = LocalDisplayPrefs.current
@@ -239,7 +239,7 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
                     if (display.style == RowStyle.CRESSIDA) {
                         Text(stringResource(Res.string.customize_sheet_ink), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            dev.nitrate.core.rows.CressidaInk.entries.forEach { i -> FilterChip(selected = display.ink == i, onClick = { save(display.copy(ink = i)) }, label = { Text(i.label) }) }
+                            dev.nitrate.core.rows.CressidaInk.entries.forEach { i -> FilterChip(selected = display.ink == i, onClick = { save(display.copy(ink = i)) }, label = { Text(i.label.text()) }) }
                         }
                         TextButton(onClick = { colouring = true }) { Text(stringResource(Res.string.customize_sheet_ink_colour, display.inkColourLabel())) }
                     }

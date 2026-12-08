@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.semantics.stateDescription
@@ -75,7 +76,7 @@ fun InkColourDialog(display: RowDisplay, onSave: (RowDisplay) -> Unit, onDismiss
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InkTint.entries.forEach { t -> FilterChip(tint == t, { tint = t }, label = { Text(t.label) }) }
+                    InkTint.entries.forEach { t -> FilterChip(tint == t, { tint = t }, label = { Text(t.label.text()) }) }
                 }
                 when (tint) {
                     InkTint.SMART -> Text(stringResource(Res.string.ink_colour_smart_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

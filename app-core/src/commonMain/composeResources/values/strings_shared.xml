@@ -3244,4 +3244,65 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">+%1$d more audio track</item>
         <item quantity="other">+%1$d more audio tracks</item>
     </plurals>
+    <!-- Row styles (Customize) -->
+    <string name="rowstyle_poster">Posters</string>
+    <string name="rowstyle_wide">Artwork</string>
+    <string name="rowstyle_showcase">Showcase</string>
+    <string name="rowstyle_full_showcase">Full Showcase</string>
+    <string name="rowstyle_film_strip">Film strip</string>
+    <string name="rowstyle_lightning">Lightning split</string>
+    <string name="rowstyle_cressida">Cressida</string>
+    <!-- Row sizes (Customize) -->
+    <string name="rowsize_small">Small</string>
+    <string name="rowsize_medium">Medium</string>
+    <string name="rowsize_large">Large</string>
+    <!-- Cressida ink colour choices (Customize) -->
+    <string name="inktint_smart">Smart</string>
+    <string name="inktint_accent">Accent</string>
+    <string name="inktint_custom">Custom</string>
+    <!-- Cressida ink designs (Customize) -->
+    <string name="cressida_ivy">Ivy</string>
+    <string name="cressida_tribal">Tribal</string>
+    <string name="cressida_dragon">Eastern dragon</string>
+    <string name="cressida_western_dragon">Western dragon</string>
+    <string name="cressida_constellation">Constellation</string>
+    <string name="cressida_waves">Waves</string>
+    <string name="cressida_deco">Deco</string>
+    <string name="cressida_magic">Magic</string>
+    <string name="cressida_songbird">Songbird</string>
+    <string name="cressida_flames">Flames</string>
+    <string name="cressida_phoenix">Phoenix</string>
+    <string name="cressida_geometry">Geometry</string>
+    <string name="cressida_thorns">Thorns</string>
+    <string name="cressida_circuit">Circuit</string>
+    <!-- Playlist tile images (Customize) -->
+    <string name="pltile_wide">Wide tiles</string>
+    <string name="pltile_square">Square tiles</string>
+    <!-- Playlist progress marks (Customize) -->
+    <string name="plprogress_none">None</string>
+    <string name="plprogress_count">Unwatched count</string>
+    <string name="plprogress_bar">Progress bar</string>
+    <!-- Row styles: Artwork with its cards hidden -->
+    <string name="rowstyle_cards_hidden">Artwork, cards hidden</string>
+    <!-- App rows on offer for pages -->
+    <string name="approw_continue_watching">Continue Watching</string>
+    <string name="approw_continue_watching_what">Titles you are part way through</string>
+    <string name="approw_next_up">Next Up</string>
+    <string name="approw_next_up_what">The next episode of each show you are watching</string>
+    <string name="approw_continue_and_next">Continue Watching and Next Up</string>
+    <string name="approw_continue_and_next_what">Both in one row: titles in progress first, then next episodes</string>
+    <string name="approw_latest">Latest in a library</string>
+    <string name="approw_latest_what">The newest titles in one library</string>
+    <string name="approw_because_1">Because you watched</string>
+    <string name="approw_because_1_what">Titles like something you watched recently (shared with Home's row, worked out once a day)</string>
+    <string name="approw_because_2">Because you watched (second)</string>
+    <string name="approw_because_2_what">Titles like another title you watched recently</string>
+    <string name="approw_continue_listening">Continue Listening</string>
+    <string name="approw_continue_listening_what">Audiobooks you are part way through</string>
+    <string name="approw_continue_reading">Continue Reading</string>
+    <string name="approw_continue_reading_what">Partly read comics and books, and the next issue of series you are reading</string>
+    <string name="approw_watching_together">Watching together</string>
+    <string name="approw_watching_together_what">Shows you watch with someone, and invites</string>
+    <string name="approw_latest_in">Latest in %1$s</string>
+    <string name="approw_in_library">%1$s · %2$s</string>
 </resources>

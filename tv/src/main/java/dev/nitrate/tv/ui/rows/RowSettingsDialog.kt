@@ -88,7 +88,7 @@ fun RowListDialog(
                         selected = false,
                         onClick = { onPick(row) },
                         headlineContent = { Text(row.title) },
-                        supportingContent = { Text(display.styleLabel) },
+                        supportingContent = { Text(display.styleLabel.text()) },
                         modifier = if (row == rows.first()) Modifier.focusRequester(first) else Modifier,
                     )
                 }
@@ -143,17 +143,17 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                     item { captionChoice(display, onChange) }
                 } else {
                 item {
-                    ChoiceItem(stringResource(R.string.row_settings_dialog_style), display.style.label, firstMod) {
+                    ChoiceItem(stringResource(R.string.row_settings_dialog_style), display.style.label.text(), firstMod) {
                         onChange(display.copy(style = display.style.next()))
                     }
                 }
                 item {
-                    ChoiceItem(stringResource(R.string.row_settings_dialog_size), display.size.label) { onChange(display.copy(size = display.size.next())) }
+                    ChoiceItem(stringResource(R.string.row_settings_dialog_size), display.size.label.text()) { onChange(display.copy(size = display.size.next())) }
                 }
                 item { captionChoice(display, onChange) }
                 if (display.style == RowStyle.CRESSIDA) {
                     item {
-                        ChoiceItem(stringResource(R.string.row_settings_dialog_ink), display.ink.label) {
+                        ChoiceItem(stringResource(R.string.row_settings_dialog_ink), display.ink.label.text()) {
                             val inks = dev.nitrate.core.rows.CressidaInk.entries
                             onChange(display.copy(ink = inks[(display.ink.ordinal + 1) % inks.size]))
                         }

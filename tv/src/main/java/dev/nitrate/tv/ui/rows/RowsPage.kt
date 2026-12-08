@@ -146,6 +146,8 @@ fun RowsPage(
     var listingRows by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val pageScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Style names for the note Fast-forward and Rewind show, written outside composition.
+    val say = dev.nitrate.android.words.rememberSay(*(dev.nitrate.core.rows.RowStyle.entries.map { it.label.key } + "rowstyle_cards_hidden").toTypedArray())
     // Into the row at [index] by hand (from a column down the side, where the focus search between
     // rows found nothing): placed first, since it may not be composed, then asked until it has focus.
     // False when there's no such row (Up from the first goes on off the page, to the menu, as usual).
@@ -427,7 +429,7 @@ fun RowsPage(
                                     holding = true
                                     runCatching { holder.requestFocus() }
                                     onSaveDisplay(row, next)
-                                    styleNote = context.getString(R.string.rows_page_style_note, row.title, next.styleLabel) to System.nanoTime()
+                                    styleNote = context.getString(R.string.rows_page_style_note, row.title, say(next.styleLabel)) to System.nanoTime()
                                 }
                                 true
                             },

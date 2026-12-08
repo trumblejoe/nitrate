@@ -1,31 +1,33 @@
 package dev.nitrate.core.rows
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 import dev.nitrate.core.model.MediaItem
 
 /** How a row of items is drawn. Each style picks its own image type and aspect ratio. */
 @Serializable
-enum class RowStyle(val label: String) {
+enum class RowStyle(val label: Words) {
     /** 2:3 Primary images. */
-    POSTER("Posters"),
+    POSTER(words("rowstyle_poster")),
 
     /** 16:9 Thumb images, falling back to backdrops. */
-    WIDE("Artwork"),
+    WIDE(words("rowstyle_wide")),
 
     /** Retired: shown as [WIDE] (see [RowDisplay.normalized]); kept so saved settings still read. */
-    SHOWCASE("Showcase"),
+    SHOWCASE(words("rowstyle_showcase")),
 
     /** Retired: shown as [WIDE] with its cards hidden (see [RowDisplay.normalized]). */
-    FULL_SHOWCASE("Full Showcase"),
+    FULL_SHOWCASE(words("rowstyle_full_showcase")),
 
     /** A tilted strip of film; the frame in the gate (focused, or centred on a phone) is named below it. */
-    FILM_STRIP("Film strip"),
+    FILM_STRIP(words("rowstyle_film_strip")),
 
     /** Two titles to a card, split by a lightning bolt; pick a side. */
-    LIGHTNING("Lightning split"),
+    LIGHTNING(words("rowstyle_lightning")),
 
     /** Half colour, half monochrome under tattoo-like linework, with the title up the edge. */
-    CRESSIDA("Cressida"),
+    CRESSIDA(words("rowstyle_cressida")),
     ;
 
     /** Moves through the styles that can be chosen, round from the last to the first. */
@@ -61,10 +63,10 @@ object RowArt {
 }
 
 @Serializable
-enum class RowSize(val label: String, val posterHeightDp: Int, val wideHeightDp: Int, val bannerHeightDp: Int) {
-    SMALL("Small", 180, 120, 160),
-    MEDIUM("Medium", 220, 150, 220),
-    LARGE("Large", 280, 190, 300),
+enum class RowSize(val label: Words, val posterHeightDp: Int, val wideHeightDp: Int, val bannerHeightDp: Int) {
+    SMALL(words("rowsize_small"), 180, 120, 160),
+    MEDIUM(words("rowsize_medium"), 220, 150, 220),
+    LARGE(words("rowsize_large"), 280, 190, 300),
 }
 
 /** Per-row display options. Anything left at the row's default is not stored. */
@@ -114,7 +116,7 @@ data class RowDisplay(
     }
 
     /** What the style is called, the cards-hidden form of Artwork included. */
-    val styleLabel: String get() = if (cardsHidden) "Artwork, cards hidden" else style.label
+    val styleLabel: Words get() = if (cardsHidden) words("rowstyle_cards_hidden") else style.label
 
     /** Artwork with its cards hidden: one title at a time over the page's background. */
     val cardsHidden: Boolean get() = style == RowStyle.WIDE && !cards
@@ -131,30 +133,30 @@ data class RowDisplay(
 }
 
 @Serializable
-enum class InkTint(val label: String) {
+enum class InkTint(val label: Words) {
     /** Chosen from each card's artwork so it stands out without clashing. */
-    SMART("Smart"),
-    ACCENT("Accent"),
-    CUSTOM("Custom"),
+    SMART(words("inktint_smart")),
+    ACCENT(words("inktint_accent")),
+    CUSTOM(words("inktint_custom")),
 }
 
 /** Designs for the Cressida style's ink. */
 @Serializable
-enum class CressidaInk(val label: String) {
-    IVY("Ivy"),
-    TRIBAL("Tribal"),
-    DRAGON("Eastern dragon"),
-    WESTERN_DRAGON("Western dragon"),
-    CONSTELLATION("Constellation"),
-    WAVES("Waves"),
-    DECO("Deco"),
-    MAGIC("Magic"),
-    SONGBIRD("Songbird"),
-    FLAMES("Flames"),
-    PHOENIX("Phoenix"),
-    GEOMETRY("Geometry"),
-    THORNS("Thorns"),
-    CIRCUIT("Circuit"),
+enum class CressidaInk(val label: Words) {
+    IVY(words("cressida_ivy")),
+    TRIBAL(words("cressida_tribal")),
+    DRAGON(words("cressida_dragon")),
+    WESTERN_DRAGON(words("cressida_western_dragon")),
+    CONSTELLATION(words("cressida_constellation")),
+    WAVES(words("cressida_waves")),
+    DECO(words("cressida_deco")),
+    MAGIC(words("cressida_magic")),
+    SONGBIRD(words("cressida_songbird")),
+    FLAMES(words("cressida_flames")),
+    PHOENIX(words("cressida_phoenix")),
+    GEOMETRY(words("cressida_geometry")),
+    THORNS(words("cressida_thorns")),
+    CIRCUIT(words("cressida_circuit")),
 }
 
 @Serializable
@@ -207,13 +209,13 @@ data class PlaylistLibraryView(
 )
 
 @Serializable
-enum class PlaylistTileImage(val label: String, val columns: Int) {
+enum class PlaylistTileImage(val label: Words, val columns: Int) {
     /** Thumb or backdrop, else stylized art from the primary image. */
-    WIDE("Wide tiles", 3),
+    WIDE(words("pltile_wide"), 3),
 
     /** The playlist's square primary image (usually the server's collage). */
-    SQUARE("Square tiles", 6),
+    SQUARE(words("pltile_square"), 6),
 }
 
 @Serializable
-enum class PlaylistProgress(val label: String) { NONE("None"), COUNT("Unwatched count"), BAR("Progress bar") }
+enum class PlaylistProgress(val label: Words) { NONE(words("plprogress_none")), COUNT(words("plprogress_count")), BAR(words("plprogress_bar")) }

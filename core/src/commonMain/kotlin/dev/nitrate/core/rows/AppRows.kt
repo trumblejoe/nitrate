@@ -1,11 +1,13 @@
 package dev.nitrate.core.rows
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /**
  * One of the app's own rows that can go on any page (custom pages, library pages), as
  * [dev.nitrate.core.pages.RowSource.AppRow]. [library]: whether it can be narrowed to one library
  * ([LibraryUse.OPTIONAL]) or needs one ([LibraryUse.REQUIRED]).
  */
-data class AppRowKind(val key: String, val title: String, val description: String, val library: LibraryUse = LibraryUse.NONE)
+data class AppRowKind(val key: String, val title: Words, val description: Words, val library: LibraryUse = LibraryUse.NONE)
 
 enum class LibraryUse { NONE, OPTIONAL, REQUIRED }
 
@@ -22,25 +24,25 @@ object AppRows {
     const val WATCHING_TOGETHER = "watching_together"
 
     val ALL = listOf(
-        AppRowKind(CONTINUE_WATCHING, "Continue Watching", "Titles you are part way through", LibraryUse.OPTIONAL),
-        AppRowKind(NEXT_UP, "Next Up", "The next episode of each show you are watching", LibraryUse.OPTIONAL),
-        AppRowKind(CONTINUE_AND_NEXT, "Continue Watching and Next Up", "Both in one row: titles in progress first, then next episodes"),
-        AppRowKind(LATEST, "Latest in a library", "The newest titles in one library", LibraryUse.REQUIRED),
-        AppRowKind(BECAUSE_1, "Because you watched", "Titles like something you watched recently (shared with Home's row, worked out once a day)"),
-        AppRowKind(BECAUSE_2, "Because you watched (second)", "Titles like another title you watched recently"),
-        AppRowKind(CONTINUE_LISTENING, "Continue Listening", "Audiobooks you are part way through"),
-        AppRowKind(CONTINUE_READING, "Continue Reading", "Partly read comics and books, and the next issue of series you are reading", LibraryUse.OPTIONAL),
-        AppRowKind(WATCHING_TOGETHER, "Watching together", "Shows you watch with someone, and invites"),
+        AppRowKind(CONTINUE_WATCHING, words("approw_continue_watching"), words("approw_continue_watching_what"), LibraryUse.OPTIONAL),
+        AppRowKind(NEXT_UP, words("approw_next_up"), words("approw_next_up_what"), LibraryUse.OPTIONAL),
+        AppRowKind(CONTINUE_AND_NEXT, words("approw_continue_and_next"), words("approw_continue_and_next_what")),
+        AppRowKind(LATEST, words("approw_latest"), words("approw_latest_what"), LibraryUse.REQUIRED),
+        AppRowKind(BECAUSE_1, words("approw_because_1"), words("approw_because_1_what")),
+        AppRowKind(BECAUSE_2, words("approw_because_2"), words("approw_because_2_what")),
+        AppRowKind(CONTINUE_LISTENING, words("approw_continue_listening"), words("approw_continue_listening_what")),
+        AppRowKind(CONTINUE_READING, words("approw_continue_reading"), words("approw_continue_reading_what"), LibraryUse.OPTIONAL),
+        AppRowKind(WATCHING_TOGETHER, words("approw_watching_together"), words("approw_watching_together_what")),
     )
 
     fun kind(key: String): AppRowKind? = ALL.firstOrNull { it.key == key }
 
     /** What a row of this kind is called before it has loaded, with the library's name when narrowed. */
-    fun title(key: String, libraryName: String?): String {
-        val kind = kind(key) ?: return key
+    fun title(key: String, libraryName: String?): Words {
+        val kind = kind(key) ?: return Words.plain(key)
         return when {
-            key == LATEST && libraryName != null -> "Latest in $libraryName"
-            libraryName != null -> "${kind.title} · $libraryName"
+            key == LATEST && libraryName != null -> words("approw_latest_in", libraryName)
+            libraryName != null -> words("approw_in_library", kind.title, libraryName)
             else -> kind.title
         }
     }

@@ -2052,7 +2052,7 @@ class ScreenshotTest {
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                     pair.forEachIndexed { i, ink ->
                         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                            Text(ink.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 4.dp))
+                            Text(dev.nitrate.testing.sayEnglish(ink.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 4.dp))
                             dev.nitrate.mobile.ui.CressidaCard(films[(r * 2 + i) % films.size], a, "fig-${ink.name}", dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.CRESSIDA, ink = ink), Modifier.fillMaxWidth().height(420.dp))
                         }
                     }
@@ -2072,7 +2072,7 @@ class ScreenshotTest {
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                     pair.forEachIndexed { i, ink ->
                         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                            Text(ink.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 4.dp))
+                            Text(dev.nitrate.testing.sayEnglish(ink.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 4.dp))
                             dev.nitrate.mobile.ui.CressidaCard(films[(r * 2 + i) % films.size], a, "ink-${ink.name}", dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.CRESSIDA, ink = ink), Modifier.fillMaxWidth().height(300.dp))
                         }
                     }

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.library
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.focusGroup
@@ -384,13 +385,13 @@ private fun PlaylistViewOptions(view: PlaylistLibraryView, onChange: (PlaylistLi
                 selected = false,
                 onClick = { onChange(view.copy(image = PlaylistTileImage.entries[(view.image.ordinal + 1) % PlaylistTileImage.entries.size])) },
                 headlineContent = { Text(stringResource(R.string.playlists_library_tiles)) },
-                trailingContent = { Text("${view.image.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${view.image.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
             ListItem(
                 selected = false,
                 onClick = { onChange(view.copy(progress = PlaylistProgress.entries[(view.progress.ordinal + 1) % PlaylistProgress.entries.size])) },
                 headlineContent = { Text(stringResource(R.string.playlists_library_progress)) },
-                trailingContent = { Text("${view.progress.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${view.progress.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
             ListItem(
                 selected = false,

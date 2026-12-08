@@ -357,7 +357,7 @@ private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDi
     if (panel != null) {
         var customizing by remember { mutableStateOf(false) }
         Text(
-            display.styleLabel,
+            display.styleLabel.text(),
             style = MaterialTheme.typography.labelLarge,
             color = accentColor(),
             modifier = Modifier.clip(RoundedCornerShape(14.dp)).pressable({ customizing = true }).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -370,7 +370,7 @@ private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDi
     if (colouring) InkColourDialog(display, onSave = { onDisplay(it); colouring = false }, onDismiss = { colouring = false })
     Box {
         Text(
-            display.styleLabel,
+            display.styleLabel.text(),
             style = MaterialTheme.typography.labelLarge,
             color = accentColor(),
             modifier = Modifier.clip(RoundedCornerShape(14.dp)).pressable({ open = true }).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -378,7 +378,7 @@ private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDi
         DropdownMenu(open, onDismissRequest = { open = false }) {
             RowStyle.choices.forEach { style ->
                 DropdownMenuItem(
-                    text = { Text(style.label) },
+                    text = { Text(style.label.text()) },
                     trailingIcon = { if (style == display.style) Icon(Icons.Default.Check, null) },
                     onClick = { onDisplay(display.copy(style = style, cards = true)); open = false },
                 )
@@ -396,7 +396,7 @@ private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDi
                 Text(stringResource(Res.string.home_screen_ink), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 dev.nitrate.core.rows.CressidaInk.entries.forEach { ink ->
                     DropdownMenuItem(
-                        text = { Text(ink.label) },
+                        text = { Text(ink.label.text()) },
                         trailingIcon = { if (ink == display.ink) Icon(Icons.Default.Check, null) },
                         onClick = { onDisplay(display.copy(ink = ink)); open = false },
                     )

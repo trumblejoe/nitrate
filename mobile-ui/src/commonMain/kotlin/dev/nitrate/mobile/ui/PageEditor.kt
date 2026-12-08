@@ -299,7 +299,7 @@ private fun EntryDialog(
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.page_editor_name)) }, placeholder = { Text(title) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text(stringResource(Res.string.page_editor_style), style = MaterialTheme.typography.titleSmall)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RowStyle.choices.forEach { s -> FilterChip(selected = style == s, onClick = { style = s }, label = { Text(s.label) }) }
+                    RowStyle.choices.forEach { s -> FilterChip(selected = style == s, onClick = { style = s }, label = { Text(s.label.text()) }) }
                 }
                 if (style == RowStyle.WIDE) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -310,7 +310,7 @@ private fun EntryDialog(
                 if (style == RowStyle.CRESSIDA) {
                     Text(stringResource(Res.string.page_editor_ink), style = MaterialTheme.typography.titleSmall)
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        dev.nitrate.core.rows.CressidaInk.entries.forEach { i -> FilterChip(selected = ink == i, onClick = { ink = i }, label = { Text(i.label) }) }
+                        dev.nitrate.core.rows.CressidaInk.entries.forEach { i -> FilterChip(selected = ink == i, onClick = { ink = i }, label = { Text(i.label.text()) }) }
                     }
                     TextButton(onClick = { colouring = true }) { Text(stringResource(Res.string.page_editor_ink_colour, inkColours.inkColourLabel())) }
                 }
@@ -480,8 +480,8 @@ fun RowBuilderDialog(
                             RadioButton(selected = appKey == k.key, onClick = null)
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(k.title, style = MaterialTheme.typography.bodyLarge)
-                                Text(k.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(k.title.text(), style = MaterialTheme.typography.bodyLarge)
+                                Text(k.description.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

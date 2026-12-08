@@ -325,7 +325,7 @@ class RowsViewModel(
         is RowSource.Query -> s.query.genres.firstOrNull()?.let { Words.plain(it) } ?: s.query.describe()
         is RowSource.Collection -> Words.plain(s.name)
         is RowSource.Playlist -> Words.plain(s.name)
-        is RowSource.AppRow -> Words.plain(dev.nitrate.core.rows.AppRows.title(s.key, null))
+        is RowSource.AppRow -> dev.nitrate.core.rows.AppRows.title(s.key, null)
     }
 
     fun save(row: MediaRow, display: RowDisplay) {
