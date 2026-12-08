@@ -3031,7 +3031,10 @@ class TvScreenshotTest {
 
     /** Settings → More → a page: focus goes into the page, and Back (one press) returns to its chip. */
     @Test fun moreSettingsPageFocus() = moreSheet("tv-more-settings-page", "settings", "down") {
-        repeat(12) { if (!focusedHasText("Speakers")) press("down") }
+        // ▼ lands on whichever More chip sits under the focused one (it moves with the theme's type), then ◀ along the row.
+        val inMore = { listOf("Speakers", "Second subtitles", "Find subtitles", "Group Watch").any { focusedHasText(it) } }
+        repeat(12) { if (!inMore()) press("down") }
+        repeat(4) { if (!focusedHasText("Speakers")) press("left") }
         check(focusedHasText("Speakers")) { "should reach the Speakers chip" }
         press("ok")
         settle(600)
