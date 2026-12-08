@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,15 +34,15 @@ fun GuideScreen(admin: Boolean) {
         }
         items(sections, key = { it.id }) { s ->
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(s.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = accentColor())
-                Text(s.intro, style = MaterialTheme.typography.bodyMedium)
+                Text(s.title.text(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = accentColor())
+                Text(s.intro.text(), style = MaterialTheme.typography.bodyMedium)
                 s.steps.forEachIndexed { i, step ->
                     Row {
                         Text("${i + 1}.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(24.dp))
-                        Text(step, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(step.text(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     }
                 }
-                s.tips.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                s.tips.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         item { Spacer(Modifier.padding(bottom = NavBarClearance)) }

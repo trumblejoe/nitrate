@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,15 +61,15 @@ private fun GuideCard(s: GuideSection, modifier: Modifier) {
         ),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(s.title, style = MaterialTheme.typography.titleLarge)
-            Text(s.intro, style = MaterialTheme.typography.bodyLarge)
+            Text(s.title.text(), style = MaterialTheme.typography.titleLarge)
+            Text(s.intro.text(), style = MaterialTheme.typography.bodyLarge)
             s.steps.forEachIndexed { i, step ->
                 Row {
                     Text("${i + 1}.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.width(32.dp))
-                    Text(step, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(step.text(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 }
             }
-            s.tips.forEach { tip -> Text(tip, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            s.tips.forEach { tip -> Text(tip.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
