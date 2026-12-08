@@ -2,6 +2,8 @@
 
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.mobile_app_message
 import dev.nitrate.mobile.ui.res.mobile_app_session_failed
@@ -404,8 +406,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         if (!sent) {
                             val ok = CompletableDeferred<GuardAction>()
                             pending = dev.nitrate.core.plugins.GuardDecision.Ask(
-                                getString(Res.string.mobile_app_play_on_failed, t.deviceName), getString(Res.string.mobile_app_play_on_failed_hint),
-                                listOf(dev.nitrate.core.plugins.GuardChoice(getString(Res.string.mobile_app_ok), GuardAction.Cancel)),
+                                Words.plain(getString(Res.string.mobile_app_play_on_failed, t.deviceName)), Words.plain(getString(Res.string.mobile_app_play_on_failed_hint)),
+                                listOf(dev.nitrate.core.plugins.GuardChoice(Words.plain(getString(Res.string.mobile_app_ok)), GuardAction.Cancel)),
                             ) to ok
                             ok.await().also { pending = null }
                         }
@@ -437,8 +439,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                                 container.playTurnedDown(item)
                                 val ok = CompletableDeferred<GuardAction>()
                                 pending = dev.nitrate.core.plugins.GuardDecision.Ask(
-                                    getString(Res.string.mobile_app_start_failed), failed.message ?: getString(Res.string.mobile_app_start_failed_hint),
-                                    listOf(dev.nitrate.core.plugins.GuardChoice(getString(Res.string.mobile_app_ok), GuardAction.Cancel)),
+                                    Words.plain(getString(Res.string.mobile_app_start_failed)), Words.plain(failed.message ?: getString(Res.string.mobile_app_start_failed_hint)),
+                                    listOf(dev.nitrate.core.plugins.GuardChoice(Words.plain(getString(Res.string.mobile_app_ok)), GuardAction.Cancel)),
                                 ) to ok
                                 ok.await().also { pending = null }
                                 return@launch
@@ -832,12 +834,12 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
 fun GuardDialog(ask: GuardDecision.Ask, onAnswer: (GuardAction) -> Unit) {
     NitrateDialog(
         onDismissRequest = { onAnswer(GuardAction.Cancel) },
-        title = { Text(ask.title) },
-        text = { Text(ask.message) },
+        title = { Text(ask.title.text()) },
+        text = { Text(ask.message.text()) },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
                 ask.choices.forEach { choice ->
-                    TextButton(onClick = { onAnswer(choice.action) }) { Text(choice.label) }
+                    TextButton(onClick = { onAnswer(choice.action) }) { Text(choice.label.text()) }
                 }
             }
         },

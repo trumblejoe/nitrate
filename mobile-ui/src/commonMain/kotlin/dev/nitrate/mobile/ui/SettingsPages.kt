@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.settings_pages_theme
 import dev.nitrate.mobile.ui.res.settings_pages_theme_detail
 import dev.nitrate.mobile.ui.res.settings_theme_glass
@@ -586,7 +587,7 @@ internal fun LazyListScope.pluginSettings(actions: AppActions) {
         val previous by store.settings(PreviousEpisodePlugin.id, PreviousEpisodeSettings()).collectAsState(PreviousEpisodeSettings())
         val writing by store.settings(WritingPlugin.id, WritingSettings()).collectAsState(WritingSettings())
                 val on = plugin.id in enabled
-                PluginBlock(plugin.name, plugin.description, on, { v -> scope.launch { c.plugins.setEnabled(plugin.id, v) } }) {
+                PluginBlock(plugin.name.text(), plugin.description.text(), on, { v -> scope.launch { c.plugins.setEnabled(plugin.id, v) } }) {
                     when (plugin.id) {
                         PreviousEpisodePlugin.id -> {
                             Choice(

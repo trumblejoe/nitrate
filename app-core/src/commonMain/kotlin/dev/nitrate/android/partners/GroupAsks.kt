@@ -1,5 +1,7 @@
 package dev.nitrate.android.partners
 
+import dev.nitrate.core.words.words
+import dev.nitrate.android.words.string
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.partners.AskNews
 import dev.nitrate.core.partners.AskPrompt
@@ -29,10 +31,10 @@ class GroupAsks(private val server: MediaServer, private val scope: CoroutineSco
     /** A later ask this user took whose time came: start it now? */
     val due: StateFlow<WatchAsk?> = dueState
 
-    private val told = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val told = MutableSharedFlow<dev.nitrate.core.words.Words>(extraBufferCapacity = 8)
 
     /** What the user's own asks came to ("Suzy can't right now"), to say in passing. */
-    val toAsker: SharedFlow<String> = told
+    val toAsker: SharedFlow<dev.nitrate.core.words.Words> = told
 
     private val startState = MutableSharedFlow<WatchAsk>(extraBufferCapacity = 2)
 
@@ -65,7 +67,7 @@ class GroupAsks(private val server: MediaServer, private val scope: CoroutineSco
 
     /** Asks [groupId] to watch [itemId] together, now (0) or 15, 30 or 60 minutes later. An error, if any. */
     suspend fun ask(groupId: String, itemId: String, laterMinutes: Int): String? =
-        runCatching { server.askToWatch(groupId, itemId, laterMinutes) }.exceptionOrNull()?.let { it.message ?: "Could not send the request to the group" }
+        runCatching { server.askToWatch(groupId, itemId, laterMinutes) }.exceptionOrNull()?.let { it.message ?: words("partners_error_ask").string() }
 
     /** "Start it": this user hosts it (now: [starts] at once; later: [due] at its time). An error, if any. */
     suspend fun take(a: WatchAsk): String? {
@@ -73,7 +75,7 @@ class GroupAsks(private val server: MediaServer, private val scope: CoroutineSco
         askingState.value = null
         return runCatching { server.answerAsk(a.id, take = true) }
             .onSuccess { if (!it.later) startState.tryEmit(it) }
-            .exceptionOrNull()?.let { it.message ?: "Could not accept the request" }
+            .exceptionOrNull()?.let { it.message ?: words("partners_error_take").string() }
     }
 
     /** Not now (the asker is told). */

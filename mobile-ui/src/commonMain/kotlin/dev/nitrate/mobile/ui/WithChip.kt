@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -114,7 +115,7 @@ fun chatFocus(chip: WithChip?): List<String>? = when {
  */
 @Composable
 fun GroupButton(chip: WithChip?, easy: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val label = (if (easy) chip?.label else chip?.button) ?: return
+    val label = ((if (easy) chip?.label else chip?.button) ?: return).text()
     val shape = RoundedCornerShape(50)
     val base = modifier.widthIn(max = 260.dp).background(Color.White.copy(alpha = 0.16f), shape)
     Row(

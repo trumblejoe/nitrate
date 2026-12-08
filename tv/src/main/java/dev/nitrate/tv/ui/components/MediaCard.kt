@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.components
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.draw.blur
 import dev.nitrate.core.pages.CardTitles
@@ -161,14 +162,14 @@ fun MediaCard(
                             .background(Color(0xCC000000), MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
                         Text(
-                            st.word,
+                            st.word.text(),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                             color = if (st.catchUp) Color.Black else Color.White,
                             maxLines = 1,
                             modifier = Modifier.background(if (st.catchUp) Color(0xFFFFC94D) else Color.Transparent, MaterialTheme.shapes.small).padding(horizontal = 4.dp),
                         )
-                        if (st.partners.isNotEmpty()) Text(st.partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        st.partners.text().takeIf { it.isNotEmpty() }?.let { partners -> Text(partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
                 // The marks, side by side at the top right so none sits on another: the user's own

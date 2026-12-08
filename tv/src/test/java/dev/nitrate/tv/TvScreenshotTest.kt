@@ -46,6 +46,7 @@ import dev.nitrate.core.pages.RowEntry
 import dev.nitrate.core.pages.RowSource
 import dev.nitrate.core.pages.WatchFilter
 import dev.nitrate.testing.FakeServer
+import dev.nitrate.testing.en
 import dev.nitrate.tv.ui.components.ProvideDisplayPrefs
 import dev.nitrate.tv.ui.details.DetailsScreen
 import dev.nitrate.tv.ui.home.HomeScreen
@@ -100,6 +101,9 @@ class TvScreenshotTest {
                 .imageDecoderEnabled(false)
                 .build(),
         )
+        // The shared code's words (Compose resources) are read through an Android context; Robolectric doesn't run the provider that sets it.
+        @OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
+        org.jetbrains.compose.resources.setResourceReaderAndroidContext(compose.activity)
         compose.setContent {
             ProvideDisplayPrefs(container, "user-1") {
                 NitrateTheme {
@@ -4497,7 +4501,7 @@ class TvScreenshotTest {
         check(focusedHasText("Now")) { "Now is focused; focused: ${focusedNodes()}" }
     }) { _ ->
         val episode = dev.nitrate.core.model.MediaItem("s1e2", "Episode 2", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 2)
-        dev.nitrate.tv.ui.partners.AskWhenDialog(dev.nitrate.core.partners.TogetherChoice.AskToWatch(episode, "g1", "Will"), null, onBack = {}, onWhen = {})
+        dev.nitrate.tv.ui.partners.AskWhenDialog(dev.nitrate.core.partners.TogetherChoice.AskToWatch(episode, "g1", dev.nitrate.core.words.Words.plain("Will")), null, onBack = {}, onWhen = {})
     }
 
     private fun nightState(): dev.nitrate.android.nights.NightState {
@@ -4533,9 +4537,9 @@ class TvScreenshotTest {
         val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG")
         c.movieNights.showForTests(nightState().copy(
             picks = listOf(
-                dev.nitrate.core.nights.Pick(listOf(film), "Because you watched Interstellar"),
-                dev.nitrate.core.nights.Pick(listOf(ep, ep5), "Next with Will, who's here", groupId = "g1", groupTitleId = "series-1"),
-                dev.nitrate.core.nights.Pick(listOf(queued), "From tonight's queue, added by Priya", fromQueue = true),
+                dev.nitrate.core.nights.Pick(listOf(film), dev.nitrate.core.words.words("nights_why_because", "Interstellar")),
+                dev.nitrate.core.nights.Pick(listOf(ep, ep5), dev.nitrate.core.words.words("nights_why_group", "Will"), groupId = "g1", groupTitleId = "series-1"),
+                dev.nitrate.core.nights.Pick(listOf(queued), dev.nitrate.core.words.words("nights_why_queue", "Priya"), fromQueue = true),
             ),
             votes = mapOf("user-1" to "m1", "user-2" to "s1e4"),
         ))
@@ -4610,7 +4614,7 @@ class TvScreenshotTest {
     /** Someone's schedule change: the question with Yes focused, No and Later beside it. */
     @Test fun scheduleAsk() = shoot("tv-schedule-ask", act = {
         compose.onNode(androidx.compose.ui.test.hasText("Yes") and androidx.compose.ui.test.hasClickAction()).assertIsFocusedOrHasFocusedChild()
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Sam asks to change the schedule of The Night Reel and Nitrate to Thursdays 7pm, together. Agree?")).fetchSemanticsNodes().isNotEmpty()) { "the question" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Sam asks to change the schedule of The Night Reel and Nitrate to Every Thursday, 7:00\u202FPM, together. Agree?")).fetchSemanticsNodes().isNotEmpty()) { "the question" }
     }) { c ->
         dev.nitrate.tv.ui.partners.ScheduleAskDialog((c.server as dev.nitrate.testing.FakeServer).sampleSchedulePrompt(), onLater = {}, onAnswer = {})
     }
@@ -4768,15 +4772,15 @@ class TvScreenshotTest {
 
     /** The last step with a paced schedule: "If someone plays ahead" under the switch, reached with ▼; Do not allow shows in the summary. */
     @Test fun groupSetupPlayAhead() = shoot("tv-group-setup-play-ahead", setup = { c -> c.refreshCompanionForTests() }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD)).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD.en())).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
         check(focusedHasText("Together: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Ask first") || focusedHasText("Do not allow")) { "▼ reaches the choice; focused: ${focusedNodes()}" }
         if (focusedHasText("Ask first")) press("right")
         check(focusedHasText("Do not allow")) { "Do not allow is reachable; focused: ${focusedNodes()}" }
         press("ok")
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Thursdays 7pm, locked", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the summary says locked" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule(dev.nitrate.core.partners.GroupSchedule.WEEKLY, locked = true).lockNote)).fetchSemanticsNodes().isNotEmpty()) { "what Do not allow means" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Every Thursday, 7:00\u202FPM, locked", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the summary says locked" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule(dev.nitrate.core.partners.GroupSchedule.WEEKLY, locked = true).lockNote.en())).fetchSemanticsNodes().isNotEmpty()) { "what Do not allow means" }
     }) { c ->
         val start = dev.nitrate.core.partners.GroupSetup(
             dev.nitrate.core.partners.GroupSetup.Step.TOGETHER,

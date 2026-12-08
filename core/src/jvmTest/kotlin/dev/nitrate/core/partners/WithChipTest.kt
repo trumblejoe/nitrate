@@ -1,5 +1,6 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.UserState
@@ -10,6 +11,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import dev.nitrate.core.words.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,13 +56,13 @@ class WithChipTest {
         assertTrue(TogetherRow.cardLine(eps[3].copy(watchGroupId = "k"), info(kim), st, inTogetherRow = true) != null)
         val invited = PartnersInfo(listOf(kim), listOf(IncomingRequest("r", "j", "Jessica", "bear", "The Bear", null, listOf("Jessica"), 0)), emptyList())
         assertNull(TogetherRow.cardLine(show, invited, st, inTogetherRow = false))
-        assertEquals("Invited", TogetherRow.cardLine(show, invited, st, inTogetherRow = true)?.word)
+        assertEquals("Invited", TogetherRow.cardLine(show, invited, st, inTogetherRow = true)?.word?.english())
     }
 
     @Test fun saysWhichSituationThePlaybackIsIn() {
         val st = standings(tommySuzy)
         // Started anywhere but a group's card: no group, even where it's the next part.
-        assertEquals("Individual", WithChip.of(eps[3], info(tommySuzy), st, null, "Me")!!.label)
+        assertEquals("Individual", WithChip.of(eps[3], info(tommySuzy), st, null, "Me")!!.label?.english())
         val on = WithChip.of(eps[3], info(tommySuzy), st, null, "Me", origin = PlayOrigin.GroupCard("ts"))!!
         assertEquals("Group · Tommy & Suzy", on.label)
         // It counts for the group while the user watches on their own.
@@ -70,7 +72,7 @@ class WithChipTest {
         // No group, chosen.
         assertEquals("Individual", WithChip.of(eps[3], info(tommySuzy), st, null, "Me", with = WatchingWith.JustMe)!!.label)
         // A Group Watch Session: the user left out.
-        assertEquals("In a Group Watch Session with Tommy, Suzy", WithChip.of(eps[3], info(tommySuzy), st, session("e4", "Me", "Tommy", "Suzy"), "Me")!!.label)
+        assertEquals("In a Group Watch Session with Tommy & Suzy", WithChip.of(eps[3], info(tommySuzy), st, session("e4", "Me", "Tommy", "Suzy"), "Me")!!.label)
         assertEquals("In a Group Watch Session · waiting for others", WithChip.of(eps[3], info(tommySuzy), st, session("e4", "Me"), "Me")!!.label)
         // A session on another part (this player isn't in it): counted as usual.
         assertEquals("Group · Tommy & Suzy", WithChip.of(eps[3], info(tommySuzy), st, session("e9", "Me", "Tommy"), "Me", origin = PlayOrigin.GroupCard("ts"))!!.label)
@@ -89,7 +91,7 @@ class WithChipTest {
         // Next in both groups and started elsewhere: it counts for neither until chosen.
         val st = standings(tommySuzy, kim)
         val neither = WithChip.of(eps[3], info(tommySuzy, kim), st, null, "Me")!!
-        assertEquals("Individual", neither.label)
+        assertEquals("Individual", neither.label?.english())
         val chosen = WithChip.of(eps[3], info(tommySuzy, kim), st, null, "Me", with = WatchingWith.Group("k"))!!
         assertEquals("Group · Kim", chosen.label)
     }
@@ -112,7 +114,7 @@ class WithChipTest {
         // The guard's "Watching in the same room" carries into the player.
         company.start(eps[3], st)
         advanceUntilIdle()
-        assertEquals("In the room with Tommy & Suzy", company.chip.value!!.label)
+        assertEquals("In the room with Tommy & Suzy", company.chip.value!!.label?.english())
         // Not to the end: nothing counted; to the end: counted once for those there.
         company.left("e4", 10_000, 60_000)
         company.left("e4", 55_000, 60_000)
@@ -189,7 +191,7 @@ class WithChipTest {
         )
         company.start(eps[3], st)
         advanceUntilIdle()
-        assertEquals("Group · Tommy & Suzy", company.chip.value!!.label)
+        assertEquals("Group · Tommy & Suzy", company.chip.value!!.label?.english())
         assertEquals(PlayOrigin.GroupCard("ts"), playing["bear"])
         // Not to the end: nothing; to the end: counted for the card's group, and asked about Kim's once.
         company.left("e4", 30_000, 60_000)
@@ -264,7 +266,7 @@ class WithChipTest {
         val company = WatchCompany(backgroundScope, MutableStateFlow(info(tommySuzy, kimAhead)), MutableStateFlow(st), MutableStateFlow(null), { "Me" }, mark = { g, i -> marked += "$g $i" })
         company.start(eps[3], st)
         advanceUntilIdle()
-        assertEquals("Individual", company.chip.value!!.label)
+        assertEquals("Individual", company.chip.value!!.label?.english())
         company.left("e4", 60_000, 60_000, ended = true)
         assertEquals(emptyList<String>(), marked)
         // "Watch individually": no group.

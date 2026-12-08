@@ -1,5 +1,7 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -18,9 +20,9 @@ import dev.nitrate.core.pages.QuerySort
  */
 object TitleBrowse {
     /** A place to browse: a library ([libraryId]), or every playlist or collection (no library). */
-    data class Place(val id: String, val name: String, val libraryId: String?, val kinds: List<ItemKind>)
+    data class Place(val id: String, val name: Words, val libraryId: String?, val kinds: List<ItemKind>)
 
-    enum class Order(val label: String) { NAME("A–Z"), ADDED("Recently added") }
+    enum class Order(val label: Words) { NAME(words("browse_order_name")), ADDED(words("browse_order_added")) }
 
     const val PLAYLISTS = "playlists"
     const val COLLECTIONS = "collections"
@@ -42,17 +44,17 @@ object TitleBrowse {
         val listed = libraries.mapNotNull { placeOf(it)?.id }.toSet()
         return shown +
             listOfNotNull(
-                Place(PLAYLISTS, "Playlists", null, listOf(ItemKind.PLAYLIST)).takeIf { PLAYLISTS !in listed },
-                Place(COLLECTIONS, "Collections", null, listOf(ItemKind.BOX_SET)).takeIf { COLLECTIONS !in listed },
+                Place(PLAYLISTS, words("browse_place_playlists"), null, listOf(ItemKind.PLAYLIST)).takeIf { PLAYLISTS !in listed },
+                Place(COLLECTIONS, words("browse_place_collections"), null, listOf(ItemKind.BOX_SET)).takeIf { COLLECTIONS !in listed },
             )
     }
 
     private fun placeOf(library: MediaItem): Place? = when (library.collection) {
-        CollectionKind.MOVIES -> Place(library.id, library.name, library.id, listOf(ItemKind.MOVIE))
-        CollectionKind.TV_SHOWS -> Place(library.id, library.name, library.id, listOf(ItemKind.SERIES))
-        CollectionKind.MIXED, null -> Place(library.id, library.name, library.id, listOf(ItemKind.SERIES, ItemKind.MOVIE))
-        CollectionKind.PLAYLISTS -> Place(PLAYLISTS, "Playlists", null, listOf(ItemKind.PLAYLIST))
-        CollectionKind.BOX_SETS -> Place(COLLECTIONS, "Collections", null, listOf(ItemKind.BOX_SET))
+        CollectionKind.MOVIES -> Place(library.id, Words.plain(library.name), library.id, listOf(ItemKind.MOVIE))
+        CollectionKind.TV_SHOWS -> Place(library.id, Words.plain(library.name), library.id, listOf(ItemKind.SERIES))
+        CollectionKind.MIXED, null -> Place(library.id, Words.plain(library.name), library.id, listOf(ItemKind.SERIES, ItemKind.MOVIE))
+        CollectionKind.PLAYLISTS -> Place(PLAYLISTS, words("browse_place_playlists"), null, listOf(ItemKind.PLAYLIST))
+        CollectionKind.BOX_SETS -> Place(COLLECTIONS, words("browse_place_collections"), null, listOf(ItemKind.BOX_SET))
         else -> null
     }
 

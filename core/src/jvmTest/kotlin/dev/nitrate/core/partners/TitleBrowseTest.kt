@@ -1,11 +1,13 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.pages.DisplayPrefs
 import dev.nitrate.core.pages.QuerySort
 import org.junit.Assert.assertEquals
+import dev.nitrate.core.words.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -36,7 +38,7 @@ class TitleBrowseTest {
         val places = TitleBrowse.places(all, listOf("lists", "shows"), hidden = setOf("films", "sets"))
         // Arranged ones first, the rest in the server's order; hidden ones (Collections too) left out and not added back.
         assertEquals(listOf(TitleBrowse.PLAYLISTS, "shows"), places.map { it.id })
-        assertEquals("Playlists", places[0].name)
+        assertEquals("Playlists", places[0].name?.english())
     }
 
     @Test fun theTvUsesTheMenusLibraryStopsAndThePhoneItsLibraryPage() {

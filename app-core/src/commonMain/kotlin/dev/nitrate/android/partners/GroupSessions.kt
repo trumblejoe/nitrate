@@ -1,5 +1,7 @@
 package dev.nitrate.android.partners
 
+import dev.nitrate.core.words.words
+import dev.nitrate.android.words.string
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.partners.GroupWatchSession
 import dev.nitrate.core.partners.SessionChoice
@@ -116,7 +118,7 @@ class GroupSessions(
             took(j)
             opens.tryEmit(SessionOpen(j.session.itemId, j.startMs))
             Unit
-        }.exceptionOrNull()?.let { it.message ?: "Could not join the Group Watch Session" }
+        }.exceptionOrNull()?.let { it.message ?: words("partners_error_join").string() }
     }
 
     /** Joins [sessionId] (a Group Watch Session's Join for one already going) and opens its player. */
@@ -124,7 +126,7 @@ class GroupSessions(
         val s = timed { server.watchSession(sessionId) }
         choose(s, SessionChoice.Join())?.let { error(it) }
         Unit
-    }.exceptionOrNull()?.let { it.message ?: "Could not join the Group Watch Session" }
+    }.exceptionOrNull()?.let { it.message ?: words("partners_error_join").string() }
 
     /** The starter's "Start now" (without waiting for the rest). */
     suspend fun startNow() {

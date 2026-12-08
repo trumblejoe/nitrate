@@ -600,6 +600,7 @@
     <string name="remote_session_title">Group Watch Session</string>
     <string name="remote_session_start">Start a Group Watch Session</string>
     <string name="remote_session_choose">Choose who to watch with</string>
+    <string name="remote_session_group">%1$s · %2$s</string>
     <string name="remote_session_end_question">End it for everyone?</string>
     <string name="remote_session_end_it">End it</string>
     <string name="remote_session_keep_going">Keep it going</string>

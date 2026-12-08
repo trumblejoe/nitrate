@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.playlist
 
+import dev.nitrate.android.words.text
 import dev.nitrate.tv.ui.partners.spoilerBlur
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -437,7 +438,7 @@ private fun PlaylistEntry(
                 // Group: the people mark (lit when watched in the group); Individual: the check. Never both.
                 val group = dev.nitrate.tv.ui.partners.groupMarkFor(item)
                 if (group != null) androidx.tv.material3.Icon(
-                    dev.nitrate.tv.ui.partners.GroupIcon, dev.nitrate.core.partners.GroupMarks.label(group, item),
+                    dev.nitrate.tv.ui.partners.GroupIcon, dev.nitrate.core.partners.GroupMarks.label(group, item).text(),
                     tint = if (dev.nitrate.core.partners.GroupMarks.watched(group, item)) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.5f),
                     modifier = Modifier.size(20.dp),
                 ) else if (item.user.played) Text("✓", color = MaterialTheme.colorScheme.primary)

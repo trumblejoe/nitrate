@@ -15,8 +15,9 @@ import kotlinx.serialization.json.Json
 interface NitratePlugin {
     /** Stable id; settings are stored under it, so never change it. */
     val id: String
-    val name: String
-    val description: String
+    /** The plugin's name and what it does, for Settings → Plugins. */
+    val name: dev.nitrate.core.words.Words
+    val description: dev.nitrate.core.words.Words
     val enabledByDefault: Boolean get() = false
 }
 
@@ -38,7 +39,7 @@ interface TogetherSession {
      * Starts watching [item] together: a Group Watch Session of group [groupId] on it (or the
      * group's live one), the members ([userIds], [names]) told at once. The item is then played as usual.
      */
-    suspend fun start(item: MediaItem, groupId: String, userIds: List<String>, names: String)
+    suspend fun start(item: MediaItem, groupId: String, userIds: List<String>, names: dev.nitrate.core.words.Words)
 }
 
 /** Runs before an item plays and may warn or suggest something else. */
@@ -66,10 +67,10 @@ sealed interface GuardDecision {
     data object Allow : GuardDecision
 
     /** Ask the user; [choices] are shown in order, the first focused. */
-    data class Ask(val title: String, val message: String, val choices: List<GuardChoice>) : GuardDecision
+    data class Ask(val title: dev.nitrate.core.words.Words, val message: dev.nitrate.core.words.Words, val choices: List<GuardChoice>) : GuardDecision
 }
 
-data class GuardChoice(val label: String, val action: GuardAction)
+data class GuardChoice(val label: dev.nitrate.core.words.Words, val action: GuardAction)
 
 sealed interface GuardAction {
     data object PlayAnyway : GuardAction

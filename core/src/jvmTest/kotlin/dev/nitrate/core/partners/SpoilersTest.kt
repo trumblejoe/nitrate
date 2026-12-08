@@ -6,6 +6,7 @@ import dev.nitrate.core.model.UserState
 import dev.nitrate.core.pages.DisplayPrefs
 import dev.nitrate.core.writing.UserRef
 import org.junit.Assert.assertEquals
+import dev.nitrate.core.words.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

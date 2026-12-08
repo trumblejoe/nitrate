@@ -1,5 +1,7 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 
@@ -43,10 +45,11 @@ object GroupMarks {
     }
 
     /** The mark's words: "Watched with Tommy & Suzy" / "Not watched with Tommy & Suzy" (said by screen readers too). */
-    fun label(group: WatchGroup, item: MediaItem): String = (if (watched(group, item)) "Watched · " else "Not watched · ") + Viewing.group(group)
+    fun label(group: WatchGroup, item: MediaItem): Words =
+        if (watched(group, item)) words("partners_mark_watched", Viewing.group(group)) else words("partners_mark_unwatched", Viewing.group(group))
 
     /** Its short caption under the button: "Tommy & Suzy". */
-    fun caption(group: WatchGroup): String = WithChip.nameOf(group)
+    fun caption(group: WatchGroup): Words = WithChip.nameOf(group)
 
     /**
      * Marking [item] watched for [group]: the other groups it's also the very next part in (then
@@ -57,5 +60,5 @@ object GroupMarks {
         if (!watched) emptyList() else WatchPartners.alsoNextIn(item, group.id, info, standings)
 
     /** "Also mark it watched in Group · Kim, where it's next too?" */
-    fun question(others: List<WatchGroup>): String = "Also mark it watched in " + WatchPartners.names(others.map { Viewing.group(it) }) + ", where it is also next?"
+    fun question(others: List<WatchGroup>): Words = words("partners_mark_question", WatchPartners.names(others.map { Viewing.group(it) }))
 }

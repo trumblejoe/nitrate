@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.rows
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
@@ -661,8 +662,8 @@ private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.n
             // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind").
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
-                    append(androidx.compose.ui.text.AnnotatedString(st.word, androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)))
-                    if (st.partners.isNotEmpty()) append("  ·  " + st.partners)
+                    append(androidx.compose.ui.text.AnnotatedString(st.word.text(), androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)))
+                    st.partners.text().takeIf { it.isNotEmpty() }?.let { append("  ·  " + it) }
                 },
                 style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (st.catchUp) Color(0xFFFFC94D) else Color(0xDDFFFFFF),

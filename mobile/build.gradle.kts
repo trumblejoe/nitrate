@@ -64,6 +64,8 @@ android {
 
     // Test fixtures shared with :tv (fake server, sample artwork).
     sourceSets["test"].kotlin.srcDir("../testing/src")
+    // Test helpers that need Android (Robolectric), for the two Android apps only.
+    sourceSets["test"].kotlin.srcDir("../testing/android")
     sourceSets["test"].resources.srcDir("../testing/resources")
 
     testOptions {

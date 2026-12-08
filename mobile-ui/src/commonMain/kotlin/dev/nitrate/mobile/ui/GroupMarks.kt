@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,10 +71,10 @@ fun GroupMarkQuestion(marker: GroupMarker) {
     }
     NitrateDialog(
         onDismissRequest = { answer(false) },
-        title = { Text(GroupMarks.question(others)) },
-        text = { Text(stringResource(Res.string.group_marks_marked_with, GroupMarks.caption(group))) },
-        confirmButton = { TextButton(onClick = { answer(true) }) { Text(dev.nitrate.core.partners.CountAsk.ALL) } },
-        dismissButton = { TextButton(onClick = { answer(false) }) { Text(dev.nitrate.core.partners.CountAsk.JUST_THIS) } },
+        title = { Text(GroupMarks.question(others).text()) },
+        text = { Text(stringResource(Res.string.group_marks_marked_with, GroupMarks.caption(group).text())) },
+        confirmButton = { TextButton(onClick = { answer(true) }) { Text(dev.nitrate.core.partners.CountAsk.ALL.text()) } },
+        dismissButton = { TextButton(onClick = { answer(false) }) { Text(dev.nitrate.core.partners.CountAsk.JUST_THIS.text()) } },
     )
 }
 
@@ -81,8 +82,8 @@ fun GroupMarkQuestion(marker: GroupMarker) {
 @Composable
 fun GroupMarkAction(actions: AppActions, item: MediaItem, marker: GroupMarker) {
     val group = groupMarkFor(actions, item) ?: return
-    RoundAction(NitrateIcons.Group, GroupMarks.caption(group), onClick = { marker.toggle(group, item) }, active = GroupMarks.watched(group, item)) {
-        Icon(NitrateIcons.Group, GroupMarks.label(group, item), tint = if (GroupMarks.watched(group, item)) accentColor() else Color.White)
+    RoundAction(NitrateIcons.Group, GroupMarks.caption(group).text(), onClick = { marker.toggle(group, item) }, active = GroupMarks.watched(group, item)) {
+        Icon(NitrateIcons.Group, GroupMarks.label(group, item).text(), tint = if (GroupMarks.watched(group, item)) accentColor() else Color.White)
     }
 }
 
@@ -91,11 +92,12 @@ fun GroupMarkAction(actions: AppActions, item: MediaItem, marker: GroupMarker) {
 fun GroupMarkToggle(actions: AppActions, item: MediaItem, marker: GroupMarker, modifier: Modifier = Modifier) {
     val group = groupMarkFor(actions, item) ?: return
     val on = GroupMarks.watched(group, item)
+    val label = GroupMarks.label(group, item).text()
     Icon(
         NitrateIcons.Group, null,
         tint = if (on) accentColor() else Color.White.copy(alpha = 0.55f),
         modifier = modifier.background(if (on) accentColor().copy(alpha = 0.22f) else Color(0x66000000), CircleShape)
-            .pressable({ marker.toggle(group, item) }).semantics { contentDescription = GroupMarks.label(group, item) }
+            .pressable({ marker.toggle(group, item) }).semantics { contentDescription = label }
             .padding(6.dp).size(18.dp),
     )
 }
@@ -120,23 +122,23 @@ fun ViewingPill(actions: AppActions, item: MediaItem) {
     if (groups.isEmpty()) return
     val current = groups.firstOrNull { it.id == viewing.groupId }
     var open by remember { mutableStateOf(false) }
-    val viewingLabel = stringResource(Res.string.group_marks_viewing, current?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL)
+    val viewingLabel = stringResource(Res.string.group_marks_viewing, (current?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text())
     androidx.compose.foundation.layout.Box {
         androidx.compose.material3.AssistChip(
             onClick = { if (groups.size == 1) viewing.switch(if (current == null) groups[0].id else null) else open = true },
-            label = { Text((current?.let { dev.nitrate.core.partners.Viewing.name(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL) + "  ▾") },
+            label = { Text((current?.let { dev.nitrate.core.partners.Viewing.name(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text() + "  ▾") },
             leadingIcon = { Icon(if (current != null) NitrateIcons.Group else androidx.compose.material.icons.Icons.Default.Check, null, Modifier.size(18.dp)) },
             modifier = Modifier.semantics { contentDescription = viewingLabel },
         )
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text(dev.nitrate.core.partners.Viewing.INDIVIDUAL) },
+                text = { Text(dev.nitrate.core.partners.Viewing.INDIVIDUAL.text()) },
                 leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Check, null) },
                 onClick = { open = false; if (current != null) viewing.switch(null) },
             )
             groups.forEach { g ->
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(dev.nitrate.core.partners.Viewing.name(g)) },
+                    text = { Text(dev.nitrate.core.partners.Viewing.name(g).text()) },
                     leadingIcon = { Icon(NitrateIcons.Group, null) },
                     onClick = { open = false; if (g.id != current?.id) viewing.switch(g.id) },
                 )

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +44,7 @@ import dev.nitrate.tv.R
  * The player's group button's words: the group's name ("Tommy & Suzy") or "Group Watch Session ·
  * Tommy". Null: no group here, no button (the chat has its own Chat button).
  */
-internal fun groupButtonLabel(chip: WithChip?): String? = chip?.button
+internal fun groupButtonLabel(chip: WithChip?): dev.nitrate.core.words.Words? = chip?.button
 
 /** The group panel wired to the app (see [GroupPanel]). */
 @Composable
@@ -161,16 +162,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainPage(
     var firstUsed = false
     fun firstOne(own: FocusRequester): Modifier = (if (firstUsed) Modifier else Modifier.focusRequester(first).also { firstUsed = true }).focusRequester(own)
     // What this play is for: chosen before it started (the page's pill, the card), so only said here.
-    Text(chip.label, style = MaterialTheme.typography.titleLarge)
+    Text(chip.label.text(), style = MaterialTheme.typography.titleLarge)
     // In a session the title already says who's in it ("In a Group Watch Session with Will").
-    if (!chip.inSession || chip.session.isEmpty()) Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    if (!chip.inSession || chip.session.isEmpty()) Text(chip.who.text(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     if (chip.inSession) {
         Action(stringResource(R.string.group_panel_leave_session), null, firstOne(remember { FocusRequester() }), onLeaveSession)
         if (chip.startedByMe) Action(stringResource(R.string.group_panel_end_for_everyone), null, Modifier, onEndSession)
     } else if (onStartSession != null && chip.group != null) {
         Action(
             stringResource(R.string.group_panel_start_session),
-            stringResource(R.string.group_panel_start_session_with, WithChip.nameOf(chip.group!!)),
+            stringResource(R.string.group_panel_start_session_with, WithChip.nameOf(chip.group!!).text()),
             firstOne(remember { FocusRequester() }), onStartSession,
         )
     }

@@ -1,5 +1,7 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.UserState
@@ -11,6 +13,7 @@ import dev.nitrate.core.plugins.TogetherSession
 import dev.nitrate.core.writing.UserRef
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import dev.nitrate.core.words.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -46,7 +49,7 @@ class GroupRecordTest {
         assertEquals(ids(1..3), k.mineIn("tommy"))
         assertEquals(ids(1..7), k.mineIn("suzy"))
         // Level with both: Tommy isn't 4 behind, he's where the user is with him.
-        assertEquals("Level · Tommy level · Suzy level", WatchPartners.standing(eps[3], k)!!.short)
+        assertEquals("Level · Tommy level · Suzy level", WatchPartners.standing(eps[3], k)!!.short?.english())
         assertEquals(Turn.YOURS, TogetherRow.turn(k))
         // Without the record (an older server) the user would be 4 ahead of Tommy.
         val old = KeepUp.of("bear", eps, progress)
@@ -75,7 +78,7 @@ class GroupRecordTest {
         val twice = TogetherRow.cards(emptyList(), listOf(SharedShow(null, eps, KeepUp.of("bear", eps, progress, listOf(tommy, kim)), listOf("tommy", "kim"))))
         assertEquals(listOf("tommy e4", "kim e4"), twice.cards.map { "${it.groupId} ${it.item.id}" })
         // Its line and choices are that group's (from Tommy's own card, his group's next asks nothing).
-        assertEquals("Level · Tommy level", TogetherRow.line(cards.cards[0].item, info, standings)!!.short)
+        assertEquals("Level · Tommy level", TogetherRow.line(cards.cards[0].item, info, standings)!!.short?.english())
         assertEquals("Level · Suzy level", TogetherRow.line(cards.cards[1].item, info, standings)!!.short)
         val choices = TogetherRow.choices(cards.cards[1].item, info, standings, eps, canWatchNow = true, ownSpoilers = emptySet())
         assertTrue(choices.filterIsInstance<TogetherChoice.Leave>().all { it.group.id == "suzy" })
@@ -122,7 +125,7 @@ class GroupRecordTest {
         // From a group's card: that group.
         assertEquals(listOf("tommy"), ctx(4, origin = PlayOrigin.GroupCard("tommy")).groups.map { it.id })
         assertEquals(PlayContext.Reason.CARD, ctx(4, origin = PlayOrigin.GroupCard("tommy")).reason)
-        assertEquals("With Tommy", ctx(4, origin = PlayOrigin.GroupCard("tommy")).label)
+        assertEquals("With Tommy", ctx(4, origin = PlayOrigin.GroupCard("tommy")).label?.english())
         // Next in no group: just the user.
         assertTrue(ctx(6).justMe)
         assertEquals(PlayContext.Reason.NONE, ctx(10).reason)
@@ -140,8 +143,8 @@ class GroupRecordTest {
         // On Suzy's card it's simply her group's next.
         assertNull(PartLock.of(eps[3].copy(watchGroupId = "suzy"), info, standings))
         // Episode 9 isn't out yet in Suzy's group (Together off): on her card, and elsewhere too (not out yet comes before Tommy's question).
-        assertEquals("Opens Thursday 7pm", PartLock.of(eps[8].copy(watchGroupId = "suzy"), info, standings)!!.word)
-        assertEquals("Opens Thursday 7pm", PartLock.of(eps[8], info, standings)!!.word)
+        assertEquals("Opens Thursday 7:00 PM", PartLock.of(eps[8].copy(watchGroupId = "suzy"), info, standings)!!.word?.english())
+        assertEquals("Opens Thursday 7:00 PM", PartLock.of(eps[8], info, standings)!!.word)
         // On Tommy's card only his group's schedule counts: nothing of Suzy's.
         assertNull(PartLock.of(eps[8].copy(watchGroupId = "tommy"), info, standings))
         // Spoilers go by the Together groups' progress only.
@@ -170,7 +173,7 @@ class GroupRecordTest {
     private class Session(var names: List<String>) : TogetherSession {
         val started = mutableListOf<String>()
         override fun participants() = names
-        override suspend fun start(item: MediaItem, groupId: String, userIds: List<String>, names: String) { started += "${item.id} $groupId" }
+        override suspend fun start(item: MediaItem, groupId: String, userIds: List<String>, names: Words) { started += "${item.id} $groupId" }
     }
 
     @Test fun togetherAsksFirstAndTheScheduleSaysWhenItOpens() = runBlocking {
@@ -179,9 +182,9 @@ class GroupRecordTest {
         val host = PluginHost(server(info), noStore, session)
         // Episode 8 from the library: Tommy's group (Together on) hasn't watched it, so it asks first.
         val ask = plugin.beforePlay(eps[7], host, PlayOrigin.Elsewhere) as GuardDecision.Ask
-        assertEquals("Tommy has not watched this yet", ask.title)
-        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch individually", "Not now"), ask.choices.map { it.label })
-        assertTrue(ask.message, ask.message.contains("Tommy"))
+        assertEquals("Tommy has not watched this yet", ask.title.english())
+        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch individually", "Not now"), ask.choices.map { it.label }?.english())
+        assertTrue(ask.message.english(), ask.message.english().contains("Tommy"))
         // "Start a Group Watch Session" starts the live session for Tommy's group, and the playback counts there.
         (ask.choices[0].action as GuardAction.RunThenPlay).run()
         assertEquals(listOf("e8 tommy"), session.started)
@@ -201,7 +204,7 @@ class GroupRecordTest {
         assertEquals(GuardDecision.Allow, plugin.beforePlay(eps[7], host, PlayOrigin.GroupCard("suzy")))
         // Episode 9 from Suzy's card isn't out yet: it says when, and offers it for oneself.
         val notYet = plugin.beforePlay(eps[8], host, PlayOrigin.GroupCard("suzy")) as GuardDecision.Ask
-        assertEquals("Opens Thursday 7pm", notYet.title)
+        assertEquals("Opens Thursday 7:00 PM", notYet.title.english())
         assertEquals(listOf("Watch individually", "Not now"), notYet.choices.map { it.label })
         // What Tommy's group has watched (a rewatch, catching up) is free; so is anything once played for oneself.
         assertEquals(GuardDecision.Allow, plugin.beforePlay(eps[1], host, PlayOrigin.Elsewhere))
@@ -213,7 +216,7 @@ class GroupRecordTest {
         session.names = emptyList()
         val off = PluginHost(server(PartnersInfo(listOf(tommy.copy(schedule = null), suzy), emptyList(), emptyList())), noStore, session)
         assertEquals(GuardDecision.Allow, plugin.beforePlay(eps[7], off, PlayOrigin.Elsewhere))
-        assertEquals("Opens Thursday 7pm", (plugin.beforePlay(eps[8], off, null) as GuardDecision.Ask).title)
+        assertEquals("Opens Thursday 7:00 PM", (plugin.beforePlay(eps[8], off, null) as GuardDecision.Ask).title.english())
         // Without a way to start a live session here: only for myself, or not now.
         val bare = plugin.beforePlay(eps[7], PluginHost(server(info), noStore), PlayOrigin.Elsewhere) as GuardDecision.Ask
         assertEquals(listOf("Watching in the same room", "Watch individually", "Not now"), bare.choices.map { it.label })

@@ -1,5 +1,8 @@
 package dev.nitrate.core.nights
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.english
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -14,6 +17,7 @@ import dev.nitrate.core.writing.UserRef
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -57,7 +61,7 @@ class NightCandidatesTest {
         val g = with.single { it.groupId == "g" }
         assertEquals("bear2", g.first.id, "the first part not everyone in the group has watched")
         assertEquals(listOf("bear2", "bear3", "bear4", "bear5"), g.parts.map { it.id })
-        assertEquals("Tommy", g.groupName)
+        assertEquals("Tommy", g.groupName?.english())
     }
 
     @Test fun ownCandidatesComeFromTheLibraryNextUpAndCollections() = runBlocking {
@@ -70,7 +74,7 @@ class NightCandidatesTest {
     }
 
     @Test fun aDealtShowIsFilledOutWithItsNextParts() = runBlocking {
-        val pick = Pick(listOf(loki[2]), "why")
+        val pick = Pick(listOf(loki[2]), Words.plain("why"))
         val filled = NightCandidates.filledOut(server, listOf(pick), NightTime.HOUR).single()
         assertEquals(listOf("loki3", "loki4"), filled.parts.map { it.id })
     }

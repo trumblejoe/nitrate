@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
@@ -98,7 +99,7 @@ internal fun PlayerChatStrip(
     }
     ChatStrip(
         chat = chat,
-        who = WithChip.chatWho(chip, chatTitle),
+        who = WithChip.chatWho(chip, chatTitle).text(),
         positionMs = positionMs,
         picks = picks,
         onTurn = onTurn,

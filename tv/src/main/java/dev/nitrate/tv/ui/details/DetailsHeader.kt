@@ -1,5 +1,8 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.ListItem
 import androidx.compose.material.icons.Icons
@@ -232,7 +235,7 @@ internal fun Header(
                 )
                 dev.nitrate.tv.ui.partners.groupMarkFor(item)?.let { g ->
                     RoundAction(
-                        dev.nitrate.tv.ui.partners.GroupIcon, dev.nitrate.core.partners.GroupMarks.label(g, item),
+                        dev.nitrate.tv.ui.partners.GroupIcon, dev.nitrate.core.partners.GroupMarks.label(g, item).text(),
                         active = dev.nitrate.core.partners.GroupMarks.watched(g, item), onHint = { hint = it }, onClick = { marks?.toggle(g, item) },
                     )
                 }
@@ -401,7 +404,7 @@ internal fun StartsWithLine(
                     if (groups == null) item { Text(stringResource(R.string.details_header_loading), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     groups.orEmpty().forEach { g ->
                         if (g.older.isNotEmpty() || g.canStart) item(key = "h-${g.groupId}") {
-                            ChatHeading(group = true, if (groups.orEmpty().size > 1) dev.nitrate.core.partners.Viewing.GROUP + " · " + g.title else dev.nitrate.core.partners.Viewing.GROUP)
+                            ChatHeading(group = true, (if (groups.orEmpty().size > 1) listOf(dev.nitrate.core.partners.Viewing.GROUP, Words.plain(g.title)).joined() else dev.nitrate.core.partners.Viewing.GROUP).text())
                         }
                         items(g.older.size, key = { g.older[it].id }) { i ->
                             val t = g.older[i]
@@ -424,7 +427,7 @@ internal fun StartsWithLine(
                     }
                     // The user's own Individual chats (the check): only they read them until they share one.
                     val mine = lists?.mine.orEmpty()
-                    if (mine.isNotEmpty()) item(key = "h-mine") { ChatHeading(group = false, dev.nitrate.core.partners.Viewing.INDIVIDUAL) }
+                    if (mine.isNotEmpty()) item(key = "h-mine") { ChatHeading(group = false, dev.nitrate.core.partners.Viewing.INDIVIDUAL.text()) }
                     items(mine.size, key = { "m-" + mine[it].id }) { i ->
                         val t = mine[i]
                         val p = dev.nitrate.core.companion.ChatPick.Replay(t.id)

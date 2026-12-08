@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -542,7 +543,7 @@ private fun DoneRow(r: DownloadRecord, actions: AppActions, why: String?, onPlay
     val group = r.watchGroupId?.let { id -> actions.container.partners.collectAsState().value?.groups?.firstOrNull { it.id == id } }
     val status = when {
         r.watchGroupId != null -> listOfNotNull(
-            group?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.GROUP,
+            (group?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.GROUP).text(),
             when {
                 r.groupPlayed -> stringResource(Res.string.downloads_row_watched)
                 r.groupPositionMs > 0 -> stringResource(Res.string.downloads_row_resume_at, formatClock(r.groupPositionMs))

@@ -1,10 +1,13 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.UserState
 import dev.nitrate.core.pages.DisplayPrefs
 import org.junit.Assert.assertEquals
+import dev.nitrate.core.words.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,7 +37,7 @@ class WatchPartnersTest {
 
     @Test fun whoIsBehindAndHowTheyAreNamed() {
         assertEquals(listOf("Kim"), WatchPartners.behind(ep(2), listOf(sam, kim)).map { it.userName })
-        assertEquals("Sam and Kim", WatchPartners.names(listOf("Sam", "Kim")))
+        assertEquals("Sam and Kim", WatchPartners.names(listOf("Sam", "Kim"))?.english())
         assertEquals("A, B and C", WatchPartners.names(listOf("A", "B", "C")))
     }
 
@@ -64,27 +67,27 @@ class WatchPartnersTest {
     @Test fun partnerAheadMeansCatchUp() {
         val k = KeepUp.of("bear", eps.mapIndexed { i, e -> if (i == 0) e.copy(user = UserState(played = true)) else e }, listOf(sam))
         val s = WatchPartners.standing(eps[1], k)!!
-        assertEquals("Behind · Sam 1 ahead", s.short)
+        assertEquals("Behind · Sam 1 ahead", s.short?.english())
         assertEquals("Behind", s.word)
         assertTrue(s.catchUp)
     }
 
     @Test fun nobodyHasSeenItMeansWatchTogether() {
         val k = KeepUp.of("bear", eps.map { if (it.id in setOf("e1-1", "e1-2")) it.copy(user = UserState(played = true)) else it }, listOf(sam))
-        assertEquals("Level · Sam level", WatchPartners.standing(eps[2], k)!!.short)
+        assertEquals("Level · Sam level", WatchPartners.standing(eps[2], k)!!.short?.english())
     }
 
     @Test fun aheadOfThePartner() {
         val k = KeepUp.of("bear", eps.map { if (it.id != "e1-4") it.copy(user = UserState(played = true)) else it }, listOf(kim))
         val s = WatchPartners.standing(eps[0].copy(kind = ItemKind.SERIES, id = "bear"), k)!!
-        assertEquals("Ahead · Kim 2 behind", s.short)
+        assertEquals("Ahead · Kim 2 behind", s.short?.english())
         assertEquals("Kim is on S1 E1, 2 episodes behind you", s.long)
         assertFalse(s.catchUp)
     }
 
     @Test fun inStep() {
         val k = KeepUp.of("bear", eps.map { if (it.id in setOf("e1-1", "e1-2")) it.copy(user = UserState(played = true)) else it }, listOf(sam))
-        assertEquals("Level · Sam level", WatchPartners.standing(eps[0].copy(kind = ItemKind.SERIES, id = "bear"), k)!!.short)
+        assertEquals("Level · Sam level", WatchPartners.standing(eps[0].copy(kind = ItemKind.SERIES, id = "bear"), k)!!.short?.english())
     }
 
     // ---- Home's "Watching together" row ----
@@ -145,7 +148,7 @@ class WatchPartnersTest {
                 "Mark S1:E3 watched · Group · Kim", "Start a Group Watch Session with Kim", "Watching in the same room", "Invite someone to watch with Kim",
                 "Change the schedule or Group Watch Session (Binge)", "Add a title to the group", "Open the show", "Watch something with someone", "Leave the group with Kim",
             ),
-            labels,
+            labels?.english(),
         )
         // Sam ahead by one: catch up first; without invites on the server, no "now".
         val samGroup = group.copy(id = "g1", others = listOf(dev.nitrate.core.writing.UserRef("sam", "Sam")), schedule = GroupSchedule(together = true))
@@ -158,7 +161,8 @@ class WatchPartnersTest {
         val upTo = ahead.filterIsInstance<TogetherChoice.Mark>().first { it.itemIds.size > 1 }
         assertEquals("Mark everything up to here watched (3 episodes)", upTo.label)
         val back = TogetherRow.choices(eps[0], PartnersInfo(listOf(samGroup), emptyList(), emptyList()), mapOf("bear" to keep(setOf("e1-1"), sam)), eps, canWatchNow = false, ownSpoilers = emptySet())
-        assertEquals(TogetherChoice.Mark("g1", listOf("e1-1"), watched = false, "Mark S1:E1 unwatched · Group · Sam"), back.first())
+        assertEquals("Mark S1:E1 unwatched · Group · Sam", back.first().label.english())
+        assertEquals(TogetherChoice.Mark("g1", listOf("e1-1"), watched = false, back.first().label), back.first())
         assertTrue(c.none { it is TogetherChoice.WatchNow })
         assertTrue(c.any { it is TogetherChoice.OwnSpoilers && !it.on })
     }
@@ -168,7 +172,7 @@ class WatchPartnersTest {
         val info = PartnersInfo(emptyList(), listOf(r), emptyList())
         val card = MediaItem("dune", "Dune", ItemKind.SERIES)
         assertEquals(r, TogetherRow.inviteFor(card, info))
-        assertEquals("Invited · by Jessica", TogetherRow.line(card, info, emptyMap())?.short)
+        assertEquals("Invited · by Jessica", TogetherRow.line(card, info, emptyMap())?.short?.english())
         assertEquals(listOf("Accept", "Decline", "Open it"), TogetherRow.choices(card, info, emptyMap(), emptyList(), true, emptySet()).map { it.label })
         assertEquals(listOf(TogetherChoice.Start), TogetherRow.choices(TogetherRow.start, info, emptyMap(), emptyList(), true, emptySet()))
         assertNull(TogetherRow.inviteFor(MediaItem("e", "E", ItemKind.EPISODE, seriesId = "dune"), info))
@@ -182,7 +186,7 @@ class WatchPartnersTest {
         val samSaw = PartnerProgress("g", "sam", "Sam", setOf("dune"), "Dune", null)
         val k = KeepUp.of("dune", listOf(film), listOf(samSaw))
         assertEquals("title", k.noun)
-        assertEquals("Not seen · Sam seen", WatchPartners.standing(film, k)!!.short)
+        assertEquals("Not seen · Sam seen", WatchPartners.standing(film, k)!!.short?.english())
         assertEquals(Turn.CATCH_UP, TogetherRow.turn(k))
         val notYet = PartnerProgress("g", "sam", "Sam", emptySet(), null, null)
         assertEquals("Not yet · Sam not yet", WatchPartners.standing(film, KeepUp.of("dune", listOf(film), listOf(notYet)))!!.short)
@@ -206,7 +210,7 @@ class WatchPartnersTest {
         val card = TogetherRow.card(SharedShow(MediaItem("list", "Marathon", ItemKind.PLAYLIST), items, k))
         assertEquals("m2", card?.id)
         assertEquals("list", TogetherRow.titleOf(card!!, standings))
-        assertEquals("Behind · Kim 2 ahead", TogetherRow.line(card, null, standings)?.short)
+        assertEquals("Behind · Kim 2 ahead", TogetherRow.line(card, null, standings)?.short?.english())
         // Only the part that's next carries the title's standing: the others in a list (a details page's) say nothing.
         assertNull(TogetherRow.line(items[2], null, standings))
         assertNull(TogetherRow.line(items[0], null, standings))
@@ -214,11 +218,11 @@ class WatchPartnersTest {
         val c = TogetherRow.choices(card, PartnersInfo(listOf(group), emptyList(), emptyList()), standings, items, canWatchNow = false, ownSpoilers = emptySet())
         assertEquals("Catch up to Kim (2 titles)", c.filterIsInstance<TogetherChoice.CatchUp>().first().label)
         assertTrue(c.none { it is TogetherChoice.OwnSpoilers })
-        assertTrue(c.any { it.label == "Open it" })
+        assertTrue(c.any { it.label.english() == "Open it" })
     }
 
     @Test fun findingWhatToWatchWith() {
-        assertEquals(listOf("Show", "Film", "Playlist", "Collection"), TogetherRow.KINDS.map { TogetherRow.kindLabel(MediaItem("x", "x", it)) })
+        assertEquals(listOf("Show", "Film", "Playlist", "Collection"), TogetherRow.KINDS.map { TogetherRow.kindLabel(MediaItem("x", "x", it))?.english() })
     }
 
     @Test fun betweenAndManyPartners() {
@@ -226,7 +230,7 @@ class WatchPartnersTest {
         val k = KeepUp.of("bear", eps.map { if (it.id in setOf("e1-1", "e1-2")) it.copy(user = UserState(played = true)) else it },
             listOf(p("Kim", 0), p("Kevin", 4), p("Jane", 2), p("Lee", 1)))
         val s = WatchPartners.standing(eps[2], k)!!
-        assertEquals("Between", s.word)
+        assertEquals("Between", s.word?.english())
         // Furthest ahead first, three shown, the rest counted.
         assertEquals("Kevin 2 ahead · Jane level · Lee 1 behind · and 1 more", s.partners)
         assertTrue(s.catchUp)
@@ -235,11 +239,11 @@ class WatchPartnersTest {
     // ---- Schedules ----
 
     @Test fun scheduleLabels() {
-        assertEquals("Binge", GroupSchedule().label)
-        assertEquals("Thursdays 7pm", GroupSchedule(GroupSchedule.WEEKLY, day = 4, hour = 19).label)
-        assertEquals("Every 2 days, 8pm", GroupSchedule(GroupSchedule.DAYS2, hour = 20, softLock = true).label)
-        assertEquals("12pm", GroupSchedule.clockOf(12, 0))
-        assertEquals("7:30pm", GroupSchedule.clockOf(19, 30))
+        assertEquals("Binge", GroupSchedule().label?.english())
+        assertEquals("Every Thursday, 7:00 PM", GroupSchedule(GroupSchedule.WEEKLY, day = 4, hour = 19).label)
+        assertEquals("Every 2 days, 8:00 PM", GroupSchedule(GroupSchedule.DAYS2, hour = 20, softLock = true).label)
+        assertEquals("12:00 PM", GroupSchedule.clockOf(12, 0))
+        assertEquals("7:30 PM", GroupSchedule.clockOf(19, 30))
     }
 
     private val weekly = GroupSchedule(GroupSchedule.WEEKLY, day = 4, hour = 19)
@@ -255,10 +259,10 @@ class WatchPartnersTest {
         assertFalse(group.locks("e1-2", k.order))
         // On the group's card it says when it opens; elsewhere too (in every group, Together on or off).
         val line = TogetherRow.line(eps[2].copy(watchGroupId = "g1"), info, standings)!!
-        assertEquals("Opens Thursday 7pm", line.word)
+        assertEquals("Opens Thursday 7:00 PM", line.word?.english())
         assertEquals("Sam level", line.partners)
-        assertEquals("Opens Thursday 7pm", TogetherRow.line(eps[2], info, standings)!!.word)
-        assertEquals("Opens Thursday 7pm", PartLock.of(eps[2], info, standings)!!.word)
+        assertEquals("Opens Thursday 7:00 PM", TogetherRow.line(eps[2], info, standings)!!.word)
+        assertEquals("Opens Thursday 7:00 PM", PartLock.of(eps[2], info, standings)!!.word)
         // Nothing is locked: watching it together now is offered; the schedule can be changed.
         val c = TogetherRow.choices(eps[2], info, standings, eps, canWatchNow = true, ownSpoilers = emptySet())
         assertTrue(c.any { it is TogetherChoice.WatchNow })
@@ -267,7 +271,7 @@ class WatchPartnersTest {
         // "Open the show" from a group's card carries the group into its details page.
         assertEquals("g1", TogetherRow.choices(eps[2].copy(watchGroupId = "g1"), info, standings, eps, true, emptySet()).filterIsInstance<TogetherChoice.OpenShow>().single().groupId)
         assertNull(c.filterIsInstance<TogetherChoice.OpenShow>().single().groupId)
-        assertTrue(c.any { it is TogetherChoice.ChangeSchedule && it.label == "Change the schedule or Group Watch Session (Thursdays 7pm)" })
+        assertTrue(c.any { it is TogetherChoice.ChangeSchedule && it.label.english() == "Change the schedule or Group Watch Session (Every Thursday, 7:00 PM)" })
     }
 
     @Test fun aChangeWaitingForYourVoteComesFirst() {
@@ -275,7 +279,7 @@ class WatchPartnersTest {
         val group = WatchGroup("g1", "bear", "Bear", listOf(dev.nitrate.core.writing.UserRef("sam", "Sam")), 0, weekly, pending = change)
         val info = PartnersInfo(listOf(group), emptyList(), emptyList())
         val c = TogetherRow.choices(eps[2], info, mapOf("bear" to keep(setOf("e1-1", "e1-2"), sam)), eps, canWatchNow = true, ownSpoilers = emptySet())
-        assertEquals(listOf("Agree to Sam's change: Binge", "Keep the schedule as it is"), c.take(2).map { it.label })
+        assertEquals(listOf("Agree to Sam's change: Binge", "Keep the schedule as it is"), c.take(2).map { it.label }?.english())
         // While one is waiting, nobody asks for another.
         assertTrue(c.none { it is TogetherChoice.ChangeSchedule })
     }
@@ -301,22 +305,22 @@ class WatchPartnersTest {
         // From the group's card: when it opens, never refused (the old Locked/Ask first makes no difference).
         for (soft in listOf(false, true)) {
             val ask = plugin.beforePlay(eps[2], dev.nitrate.core.plugins.PluginHost(server(soft), store), card) as dev.nitrate.core.plugins.GuardDecision.Ask
-            assertEquals("Opens Thursday 7pm", ask.title)
+            assertEquals("Opens Thursday 7:00 PM", ask.title.english())
             assertEquals(listOf("Watch individually", "Not now"), ask.choices.map { it.label })
         }
         // What's out plays; from anywhere else, not out yet asks too, even with Together off.
         assertEquals(dev.nitrate.core.plugins.GuardDecision.Allow, plugin.beforePlay(eps[1], dev.nitrate.core.plugins.PluginHost(server(false), store), card))
         assertEquals(dev.nitrate.core.plugins.GuardDecision.Allow, plugin.beforePlay(eps[1], dev.nitrate.core.plugins.PluginHost(server(false), store)))
         val elsewhere = plugin.beforePlay(eps[2], dev.nitrate.core.plugins.PluginHost(server(false), store)) as dev.nitrate.core.plugins.GuardDecision.Ask
-        assertEquals("Opens Thursday 7pm", elsewhere.title)
+        assertEquals("Opens Thursday 7:00 PM", elsewhere.title.english())
         assertEquals(listOf("Watch individually", "Not now"), elsewhere.choices.map { it.label })
     }
 
     // ---- Together ----
 
     @Test fun togetherIsPartOfTheLabel() {
-        assertEquals("Binge, together", GroupSchedule(together = true).label)
-        assertEquals("Thursdays 7pm, together", weekly.copy(together = true, softLock = true).label)
+        assertEquals("Binge, together", GroupSchedule(together = true).label?.english())
+        assertEquals("Every Thursday, 7:00 PM, together", weekly.copy(together = true, softLock = true).label)
         assertTrue(GroupSchedule(together = true).active)
         assertFalse(GroupSchedule().active)
         assertEquals("Together", GroupSchedule(together = true).how)
@@ -341,7 +345,7 @@ class WatchPartnersTest {
         val standings = mapOf("bear" to k)
         val lock = PartLock.of(eps[2], info, standings)!!
         assertTrue(lock.together)
-        assertEquals("Watch together", lock.word)
+        assertEquals("Watch together", lock.word?.english())
         assertNull(PartLock.of(eps[1], info, standings))
         val line = TogetherRow.line(eps[2], info, standings)!!
         assertEquals("Watch together", line.word)
@@ -352,7 +356,7 @@ class WatchPartnersTest {
         assertTrue(TogetherRow.choices(eps[2], info, standings, eps, canWatchNow = true, ownSpoilers = emptySet()).any { it is TogetherChoice.WatchNow })
         // Not out yet wins over together only.
         val both = g.copy(schedule = weekly.copy(together = true), lockedFromId = "e1-3", opensDay = 4)
-        assertEquals("Opens Thursday 7pm", PartLock.of(eps[2], PartnersInfo(listOf(both), emptyList(), emptyList()), standings)!!.word)
+        assertEquals("Opens Thursday 7:00 PM", PartLock.of(eps[2], PartnersInfo(listOf(both), emptyList(), emptyList()), standings)!!.word)
     }
 
     private val noStore = object : dev.nitrate.core.plugins.PluginStorage {
@@ -375,7 +379,7 @@ class WatchPartnersTest {
     private class Session(var names: List<String>) : dev.nitrate.core.plugins.TogetherSession {
         val started = mutableListOf<String>()
         override fun participants() = names
-        override suspend fun start(item: MediaItem, groupId: String, userIds: List<String>, names: String) { started += "${item.id} $groupId $userIds $names" }
+        override suspend fun start(item: MediaItem, groupId: String, userIds: List<String>, names: Words) { started += "${item.id} $groupId $userIds ${names.english()}" }
     }
 
     @Test fun togetherAsksBeforePlayingWhatTheGroupHasntWatched() = kotlinx.coroutines.runBlocking {
@@ -384,9 +388,9 @@ class WatchPartnersTest {
         fun host(g: WatchGroup) = dev.nitrate.core.plugins.PluginHost(serverWith(g), noStore, session)
         // From the library, alone: asked first, never refused.
         val ask = plugin.beforePlay(eps[2], host(togetherGroup())) as dev.nitrate.core.plugins.GuardDecision.Ask
-        assertEquals("Sam has not watched this yet", ask.title)
-        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch individually", "Not now"), ask.choices.map { it.label })
-        assertTrue(ask.message, ask.message.contains("Sam"))
+        assertEquals("Sam has not watched this yet", ask.title.english())
+        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch individually", "Not now"), ask.choices.map { it.label }?.english())
+        assertTrue(ask.message.english(), ask.message.english().contains("Sam"))
         // Watching now together starts the session with the group's members invited, then plays.
         (ask.choices.first().action as dev.nitrate.core.plugins.GuardAction.RunThenPlay).run()
         assertEquals(listOf("e1-3 g1 [sam] Sam"), session.started)
@@ -403,7 +407,7 @@ class WatchPartnersTest {
         // Not out yet is said first, even together.
         session.names = emptyList()
         val notYet = togetherGroup(schedule = weekly.copy(together = true)).copy(lockedFromId = "e1-3", opensDay = 4)
-        assertEquals("Opens Thursday 7pm", (plugin.beforePlay(eps[2], host(notYet)) as dev.nitrate.core.plugins.GuardDecision.Ask).title)
+        assertEquals("Opens Thursday 7:00 PM", (plugin.beforePlay(eps[2], host(notYet)) as dev.nitrate.core.plugins.GuardDecision.Ask).title.english())
         // In the same room with Sam (the player's chip): it plays, now and for the next part.
         val bareHost = dev.nitrate.core.plugins.PluginHost(serverWith(togetherGroup()), noStore)
         plugin.setRoom(bareHost, "bear", SameRoom("g1", listOf("sam")))

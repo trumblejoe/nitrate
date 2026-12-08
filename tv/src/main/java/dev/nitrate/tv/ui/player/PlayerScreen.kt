@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 import kotlinx.coroutines.flow.map
@@ -769,12 +770,12 @@ fun PlayerScreen(
                 buttons = listOfNotNull(
                     // The Group Watch Session: the starter's Start now while it gathers; the others' pause or jump offered ("Pause too", "Catch up").
                     PlayerAction(stringResource(R.string.player_screen_start_now), key = "session-start") { sessionPlayback?.startNow(); controlFocus.last = null; refocus() }.takeIf { sessionWaiting && groupSession?.startedByMe == true },
-                    sessionNotice?.action?.let { a -> PlayerAction(a, key = SESSION_KEY) { sessionPlayback?.act(); controlFocus.last = null; refocus() } },
+                    sessionNotice?.action?.let { a -> PlayerAction(a.text(), key = SESSION_KEY) { sessionPlayback?.act(); controlFocus.last = null; refocus() } },
                     PlayerAction(stringResource(R.string.player_screen_audio), ready) { panel = Panel.AUDIO },
                     PlayerAction(stringResource(R.string.player_screen_subtitles), ready) { panel = Panel.SUBTITLES },
                     // The group button (who it counts for, Group Watch Sessions); in easy mode only who it counts for, said beside the buttons.
                     // The viewing pill: the people mark and the group, or the check and Individual (one look on the page and here).
-                    groupLabel?.let { PlayerAction(it, key = WITH_KEY, icon = if (withChip?.isGroup == true) dev.nitrate.tv.ui.partners.GroupIcon else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
+                    groupLabel?.let { PlayerAction(it.text(), key = WITH_KEY, icon = if (withChip?.isGroup == true) dev.nitrate.tv.ui.partners.GroupIcon else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
                     // The chat: a strip across the bottom, the video above.
                     chatLabel?.let { PlayerAction(it, key = CHAT_KEY, mark = chatNew, markWords = stringResource(R.string.player_screen_new_messages)) { panel = Panel.CHAT } },
                     PlayerAction(stringResource(R.string.player_screen_info), ready) { panel = Panel.INFO }.takeIf { !easy },
@@ -806,7 +807,7 @@ fun PlayerScreen(
                     }),
                 // Down opens More (not in easy mode, which has no More).
                 onDown = { if (!easy && ready) panel = Panel.MORE },
-                note = withChip?.label?.takeIf { easy },
+                note = withChip?.label?.takeIf { easy }?.text(),
                 onButtonsPlaced = { buttonsRow = it },
             )
         }
@@ -829,7 +830,7 @@ fun PlayerScreen(
             }
             ChatOnPhones(
                 remote, repository.deviceId, item!!.id, groupChat,
-                who = dev.nitrate.core.partners.WithChip.chatWho(withChip, groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title),
+                who = dev.nitrate.core.partners.WithChip.chatWho(withChip, groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title).text(),
                 picks = chatPicks, positionMs = { player.currentPosition }, onTurn = ::turnGroupChat,
             )
         }
@@ -870,7 +871,7 @@ fun PlayerScreen(
         // The Group Watch Session: the countdown in the middle, the others' news top right; neither ever takes focus.
         SessionCountdown(
             sessionCountdown,
-            if (sessionWaiting) groupSession?.let { s -> dev.nitrate.core.partners.SessionPrompt.waiting(s, watchGroups?.partners?.value?.groups?.firstOrNull { it.id == s.groupId }) } else null,
+            if (sessionWaiting) groupSession?.let { s -> dev.nitrate.core.partners.SessionPrompt.waiting(s, watchGroups?.partners?.value?.groups?.firstOrNull { it.id == s.groupId }) }?.text() else null,
             starter = groupSession?.startedByMe == true,
             modifier = Modifier.align(Alignment.Center),
         )

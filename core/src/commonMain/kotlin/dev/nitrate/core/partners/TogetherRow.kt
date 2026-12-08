@@ -1,5 +1,8 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 
@@ -28,81 +31,81 @@ data class TogetherCard(val item: MediaItem, val groupId: String, val titleId: S
 
 /** What holding OK (or a long press) on a card of the row offers. */
 sealed interface TogetherChoice {
-    val label: String
+    val label: Words
 
     /** Accept an invite into a group ([IncomingRequest.willSee] is already on the card's prompt). */
-    data class Accept(val request: IncomingRequest) : TogetherChoice { override val label = "Accept" }
+    data class Accept(val request: IncomingRequest) : TogetherChoice { override val label = words("partners_choice_accept") }
 
-    data class Decline(val request: IncomingRequest) : TogetherChoice { override val label = "Decline" }
+    data class Decline(val request: IncomingRequest) : TogetherChoice { override val label = words("partners_choice_decline") }
 
     /**
      * Mark what [who] has seen and the user hasn't as watched for the user; [groupId]: the
      * group (by its own record) it's caught up in, where it's counted instead (older servers: null, Jellyfin's state).
      */
     data class CatchUp(val who: String, val episodeIds: List<String>, val noun: String = "episode", val groupId: String? = null) : TogetherChoice {
-        override val label = "Catch up to $who (${WatchPartners.count(episodeIds.size, noun)})"
+        override val label = words("partners_choice_catch_up", who, WatchPartners.count(episodeIds.size, noun))
     }
 
     /** The user watched [episodeId] in the same room as the group: count it for them too. */
-    data class WatchedWith(val groupId: String, val names: String, val episodeId: String, val episodeLabel: String) : TogetherChoice {
-        override val label = "$names watched $episodeLabel with me"
+    data class WatchedWith(val groupId: String, val names: Words, val episodeId: String, val episodeLabel: String) : TogetherChoice {
+        override val label = words("partners_choice_watched_with", names, episodeLabel)
     }
 
     /**
      * Mark [itemIds] watched ([watched]) or unwatched for the user in group [groupId]'s own record
      * only ("Mark S1:E3 watched for this group", "Mark everything up to here watched").
      */
-    data class Mark(val groupId: String, val itemIds: List<String>, val watched: Boolean, override val label: String) : TogetherChoice
+    data class Mark(val groupId: String, val itemIds: List<String>, val watched: Boolean, override val label: Words) : TogetherChoice
 
     /**
      * "Watching in the same room": [item] plays with the group's [present] members here, counting for
      * them too (who's here can be changed in the player).
      */
-    data class InTheRoom(val groupId: String, val titleId: String, val item: MediaItem, val present: List<String>, override val label: String = "Watching in the same room") : TogetherChoice
+    data class InTheRoom(val groupId: String, val titleId: String, val item: MediaItem, val present: List<String>, override val label: Words = words("partners_choice_in_room")) : TogetherChoice
 
     /** Add a title to group [group] (any member may). */
-    data class AddTitle(val group: WatchGroup, override val label: String = "Add a title to the group") : TogetherChoice
+    data class AddTitle(val group: WatchGroup, override val label: Words = words("partners_choice_add_title")) : TogetherChoice
 
     /** Remove title [titleId] from group [group] (any member may; a group keeps at least one; what was watched stays in the record). */
-    data class RemoveTitle(val group: WatchGroup, val titleId: String, val name: String, override val label: String = "Remove $name from the group") : TogetherChoice
+    data class RemoveTitle(val group: WatchGroup, val titleId: String, val name: String, override val label: Words = words("partners_choice_remove_title", name)) : TogetherChoice
 
     /** "Start a Group Watch Session": one for the group on [episode] (its members told at once, "Join"), then it plays (counting for the group). */
-    data class WatchNow(val episode: MediaItem, val groupId: String, val userIds: List<String>, val names: String) : TogetherChoice {
-        override val label = "Start a Group Watch Session with $names"
+    data class WatchNow(val episode: MediaItem, val groupId: String, val userIds: List<String>, val names: Words) : TogetherChoice {
+        override val label = words("partners_choice_watch_now", names)
     }
 
     /** "Ask to watch together": ask the group to start a Group Watch Session of [episode] (someone else hosts it), now or later. */
-    data class AskToWatch(val episode: MediaItem, val groupId: String, val names: String) : TogetherChoice {
-        override val label = "Ask $names to watch together"
+    data class AskToWatch(val episode: MediaItem, val groupId: String, val names: Words) : TogetherChoice {
+        override val label = words("partners_choice_ask", names)
 
         /** What it plays, spoiler-safe: "S1:E4 of The Bear" (never an episode's name), or a film's title. */
-        val what: String get() = if (episode.kind == ItemKind.EPISODE) listOfNotNull(TogetherRow.shortLabel(episode), episode.seriesName).joinToString(" of ") else episode.name
+        val what: Words get() = if (episode.kind == ItemKind.EPISODE) SessionWords.what(TogetherRow.shortLabel(episode), episode.seriesName.orEmpty()) else Words.plain(episode.name)
     }
 
     /** Invite someone else into group [groupId]. */
-    data class Invite(val groupId: String, val names: String) : TogetherChoice {
-        override val label = "Invite someone to watch with $names"
+    data class Invite(val groupId: String, val names: Words) : TogetherChoice {
+        override val label = words("partners_choice_invite", names)
     }
 
     /** Spoiler hiding for this show by the user's own progress only ([on]), or by the group's again (shows only). */
     data class OwnSpoilers(val seriesId: String, val on: Boolean) : TogetherChoice {
-        override val label = if (on) "Hide spoilers by my progress only" else "Hide spoilers by the group's progress again"
+        override val label = if (on) words("partners_choice_own_spoilers") else words("partners_choice_group_spoilers")
     }
 
     /** Opens the title's details; from a group's card, carrying that group ([groupId]) so plays there count for it. */
-    data class OpenShow(val seriesId: String, override val label: String = "Open the show", val groupId: String? = null) : TogetherChoice
+    data class OpenShow(val seriesId: String, override val label: Words = words("partners_choice_open_show"), val groupId: String? = null) : TogetherChoice
 
     /** Leave group [group] (asked to confirm first). */
-    data class Leave(val group: WatchGroup) : TogetherChoice { override val label = "Leave the group with ${group.label}" }
+    data class Leave(val group: WatchGroup) : TogetherChoice { override val label = words("partners_choice_leave", group.label) }
 
     /** Ask the group to change its schedule or Group Watch Session (opens the schedule picker; takes effect once most agree). */
-    data class ChangeSchedule(val group: WatchGroup, val suffix: String = "") : TogetherChoice {
-        override val label = "Change the schedule or Group Watch Session (${group.schedule?.label ?: "Binge"})$suffix"
+    data class ChangeSchedule(val group: WatchGroup, val tagged: Boolean = false) : TogetherChoice {
+        override val label = TogetherRow.tagged(words("partners_choice_change_schedule", group.schedule?.label ?: words("partners_choice_binge")), group.takeIf { tagged })
     }
 
     /** A yes or no to the group's waiting schedule change. */
     data class Vote(val groupId: String, val changeId: String, val yes: Boolean, val proposed: GroupSchedule, val from: String) : TogetherChoice {
-        override val label = if (yes) "Agree to $from's change: ${proposed.label}" else "Keep the schedule as it is"
+        override val label = if (yes) words("partners_choice_agree", from, proposed.label) else words("partners_choice_keep")
     }
 
     /**
@@ -111,11 +114,11 @@ sealed interface TogetherChoice {
      * so nothing depends on catching the reminder.
      */
     data class Party(val group: WatchGroup, val party: WatchParty, val nowMs: Long) : TogetherChoice {
-        override val label = party.line(nowMs) + if (party.skipped) "" else " · Postpone… · Not tonight"
+        override val label = if (party.skipped) party.line(nowMs) else words("partners_choice_party", party.line(nowMs))
     }
 
     /** Pick a title and people to start watching with ([TogetherRow.start]'s card). */
-    data object Start : TogetherChoice { override val label = "Watch something with someone" }
+    data object Start : TogetherChoice { override val label = words("partners_choice_start") }
 }
 
 /**
@@ -235,13 +238,13 @@ object TogetherRow {
         val series = titleOf(item, standings) ?: return emptyList()
         val keepUp = standings[series]
         inviteFor(item, info)?.let { r ->
-            return listOf(TogetherChoice.Accept(r), TogetherChoice.Decline(r), TogetherChoice.OpenShow(series, "Open it"))
+            return listOf(TogetherChoice.Accept(r), TogetherChoice.Decline(r), TogetherChoice.OpenShow(series, words("partners_choice_open_it")))
         }
         val groups = info?.on(series).orEmpty().filter { item.watchGroupId == null || it.id == item.watchGroupId }
         val ids = groups.map { it.id }.toSet()
         val several = groups.size > 1
         fun whose(g: WatchGroup) = Viewing.group(g)
-        fun tag(g: WatchGroup) = if (several) " (with ${g.label})" else ""
+        fun tag(w: Words, g: WatchGroup) = tagged(w, g.takeIf { several })
         val isShow = keepUp?.noun != "title" && (item.kind == ItemKind.EPISODE || item.kind == ItemKind.SERIES)
         val out = mutableListOf<TogetherChoice>()
         val ordered = real(episodes)
@@ -263,17 +266,17 @@ object TogetherRow {
         // Where the user stands isn't known yet: the part itself can still be marked for the group.
         if (keepUp == null) groups.forEach { g ->
             val part = partOf(g) ?: return@forEach
-            out += TogetherChoice.Mark(g.id, listOf(part.id), watched = true, "Mark ${shortLabel(part)} watched · ${whose(g)}")
+            out += TogetherChoice.Mark(g.id, listOf(part.id), watched = true, words("partners_choice_mark_watched", shortLabel(part), whose(g)))
         }
         if (keepUp != null) groups.forEach { g ->
             val part = partOf(g) ?: return@forEach
             val mine = keepUp.mineIn(g.id)
             val what = shortLabel(part)
-            if (part.id in mine) out += TogetherChoice.Mark(g.id, listOf(part.id), watched = false, "Mark $what unwatched · ${whose(g)}")
+            if (part.id in mine) out += TogetherChoice.Mark(g.id, listOf(part.id), watched = false, words("partners_choice_mark_unwatched", what, whose(g)))
             else {
-                out += TogetherChoice.Mark(g.id, listOf(part.id), watched = true, "Mark $what watched · ${whose(g)}")
+                out += TogetherChoice.Mark(g.id, listOf(part.id), watched = true, words("partners_choice_mark_watched", what, whose(g)))
                 val upTo = keepUp.order.indexOf(part.id).takeIf { it >= 0 }?.let { at -> keepUp.order.take(at + 1).filter { it !in mine } }.orEmpty()
-                if (upTo.size > 1) out += TogetherChoice.Mark(g.id, upTo, watched = true, "Mark everything up to here watched (${WatchPartners.count(upTo.size, keepUp.noun)})${tag(g)}")
+                if (upTo.size > 1) out += TogetherChoice.Mark(g.id, upTo, watched = true, tag(words("partners_choice_mark_up_to", WatchPartners.count(upTo.size, keepUp.noun)), g))
             }
         }
         if (keepUp != null) {
@@ -288,16 +291,16 @@ object TogetherRow {
             val part = partOf(g)?.takeIf { it.isPlayable } ?: return@forEach
             if (canWatchNow) out += TogetherChoice.WatchNow(part, g.id, g.others.map { it.id }, g.label)
             if (canWatchNow && canAsk) out += TogetherChoice.AskToWatch(part, g.id, g.label)
-            out += TogetherChoice.InTheRoom(g.id, series, part, g.others.map { it.id }, "Watching in the same room${tag(g)}")
+            out += TogetherChoice.InTheRoom(g.id, series, part, g.others.map { it.id }, tag(words("partners_choice_in_room"), g))
         }
         groups.forEach { g -> out += TogetherChoice.Invite(g.id, g.label) }
-        groups.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, tag(g)) }
+        groups.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, several) }
         groups.forEach { g ->
-            out += TogetherChoice.AddTitle(g, "Add a title to the group${tag(g)}")
-            if (g.titles.size > 1) g.titles.firstOrNull { it.id == series }?.let { t -> out += TogetherChoice.RemoveTitle(g, t.id, t.name, "Remove ${t.name} from the group${tag(g)}") }
+            out += TogetherChoice.AddTitle(g, tag(words("partners_choice_add_title"), g))
+            if (g.titles.size > 1) g.titles.firstOrNull { it.id == series }?.let { t -> out += TogetherChoice.RemoveTitle(g, t.id, t.name, tag(words("partners_choice_remove_title", t.name), g)) }
         }
         if (isShow && groups.any { it.together }) out += TogetherChoice.OwnSpoilers(series, on = series !in ownSpoilers)
-        out += TogetherChoice.OpenShow(series, if (isShow) "Open the show" else "Open it", item.watchGroupId)
+        out += TogetherChoice.OpenShow(series, if (isShow) words("partners_choice_open_show") else words("partners_choice_open_it"), item.watchGroupId)
         out += TogetherChoice.Start
         groups.forEach { g -> out += TogetherChoice.Leave(g) }
         return out
@@ -316,10 +319,12 @@ object TogetherRow {
      * user stands in the shared show ([WatchPartners.standing]).
      */
     fun line(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Standing? {
-        if (isStart(item)) return Standing("Start · Pick what and who", "Watch something with someone: pick what, then who to ask", catchUp = false, word = "Start", partners = "Pick what and who")
+        if (isStart(item)) return Standing(
+            words("partners_start_short"), words("partners_start_long"), catchUp = false, word = words("partners_start_word"), partners = words("partners_start_partners"),
+        )
         inviteFor(item, info)?.let { r ->
-            val on = r.schedule?.takeIf { it.active }?.let { " on a schedule: ${it.label}" }.orEmpty()
-            return Standing("Invited · by ${r.fromName}", "${r.fromName} asked you to watch this with them$on", catchUp = false, word = "Invited", partners = "by ${r.fromName}")
+            val long = r.schedule?.takeIf { it.active }?.let { words("partners_invited_long_schedule", r.fromName, it.label) } ?: words("partners_invited_long", r.fromName)
+            return Standing(words("partners_invited_short", r.fromName), long, catchUp = false, word = words("partners_invited_word"), partners = words("partners_invited_by", r.fromName))
         }
         val title = titleOf(item, standings) ?: return null
         val k = standings[title] ?: return null
@@ -328,15 +333,15 @@ object TogetherRow {
         val st = (if (context.isNotEmpty()) WatchPartners.standing(item, k, context) else null) ?: WatchPartners.standing(item, k) ?: return null
         // Held back by the group's schedule, or not watched by a Together group yet: that, in place of the user's word.
         PartLock.of(item, info, standings)?.let { l ->
-            val why = if (l.together) "Your group with ${l.group.label} has not watched it yet: you watch it together." else "${l.word}: the group's schedule is ${l.group.schedule?.label}."
-            return Standing("${l.word} · ${st.partners}", "$why ${st.long}", catchUp = false, word = l.word, partners = st.partners)
+            val why = if (l.together) words("partners_lock_together", l.group.label) else words("partners_lock_schedule", l.word, l.group.schedule?.label ?: Words.NONE)
+            return Standing(listOf(l.word, st.partners).joined(), listOf(why, st.long).joined(words("words_space")), catchUp = false, word = l.word, partners = st.partners)
         }
         // The standing is the whole title's: on one of its parts (a season's episodes on a details page)
         // it shows only on the part that's next with the group, else every episode read "Behind" alike.
         if (item.id != title && !k.single && item.id !in nextParts(k, context)) return null
         g@ for (g in info?.on(title).orEmpty().filter { item.watchGroupId == null || it.id == item.watchGroupId }) {
             val p = g.pending ?: continue@g
-            if (!p.voted) return st.copy(long = "${p.fromName} asks to change the schedule to ${p.proposed.label}. ${st.long}")
+            if (!p.voted) return st.copy(long = words("partners_pending_long", p.fromName, p.proposed.label, st.long))
         }
         return st
     }
@@ -350,13 +355,16 @@ object TogetherRow {
         PartLock.of(item, info, standings)?.takeIf { !it.together }?.group
 
     /** What kind of title it is, for the picker ("Show", "Film"...). */
-    fun kindLabel(item: MediaItem): String? = when (item.kind) {
-        ItemKind.SERIES -> "Show"
-        ItemKind.MOVIE -> "Film"
-        ItemKind.PLAYLIST -> "Playlist"
-        ItemKind.BOX_SET -> "Collection"
+    fun kindLabel(item: MediaItem): Words? = when (item.kind) {
+        ItemKind.SERIES -> words("partners_kind_show")
+        ItemKind.MOVIE -> words("partners_kind_film")
+        ItemKind.PLAYLIST -> words("partners_kind_playlist")
+        ItemKind.BOX_SET -> words("partners_kind_collection")
         else -> null
     }
+
+    /** [w], with "(with Tommy)" after it where the card belongs to several groups ([group] non-null). */
+    fun tagged(w: Words, group: WatchGroup?): Words = group?.let { words("partners_choice_tagged", w, it.label) } ?: w
 
     /** What can be watched together: shows, films, playlists and collections. */
     val KINDS = listOf(ItemKind.SERIES, ItemKind.MOVIE, ItemKind.PLAYLIST, ItemKind.BOX_SET)

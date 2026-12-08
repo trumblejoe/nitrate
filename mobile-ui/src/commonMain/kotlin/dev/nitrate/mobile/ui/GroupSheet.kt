@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import dev.nitrate.core.companion.Emojis
 import androidx.compose.ui.semantics.semantics
@@ -161,16 +162,16 @@ private fun GroupMain(
     go: (GroupPage) -> Unit,
 ) {
     // What this play is for: chosen before it started (the page's pill, the card), so only said here.
-    Text(chip.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Text(chip.label.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     // In a session the title already says who's in it ("In a Group Watch Session with Will").
-    if (!chip.inSession || chip.session.isEmpty()) Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (!chip.inSession || chip.session.isEmpty()) Text(chip.who.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (chip.inSession) {
         Action(stringResource(Res.string.group_sheet_leave_session), null, onClick = onLeaveSession)
         if (chip.startedByMe) Action(stringResource(Res.string.group_sheet_end_session), null, onClick = onEndSession)
     } else if (onStartSession != null && chip.group != null) {
         Action(
             stringResource(Res.string.group_sheet_start_session),
-            stringResource(Res.string.group_sheet_with, WithChip.nameOf(chip.group!!)),
+            stringResource(Res.string.group_sheet_with, WithChip.nameOf(chip.group!!).text()),
             onClick = onStartSession,
         )
     }
@@ -200,7 +201,7 @@ fun PlayerChatSheet(
     }
     ChatPanelSheet(
         chat = chat,
-        who = WithChip.chatWho(chip, chatTitle),
+        who = WithChip.chatWho(chip, chatTitle).text(),
         positionMs = positionMs,
         picks = picks,
         onTurn = { on -> turnGroupChat(actions, chat, on, positionMs()) },

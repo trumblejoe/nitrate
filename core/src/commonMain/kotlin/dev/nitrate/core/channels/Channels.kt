@@ -93,8 +93,8 @@ data class ChannelGuide(val channel: HouseChannel, val programs: List<ChannelPro
 /** The channels plugin: switched on per device in Settings → Plugins; needs the Companion plugin's "channels". */
 object ChannelsPlugin : NitratePlugin {
     override val id = "channels"
-    override val name = "Channels"
-    override val description = "TV channels from your library, with a guide the household shares. Requires the Nitrate Companion."
+    override val name = dev.nitrate.core.words.words("plugin_channels_name")
+    override val description = dev.nitrate.core.words.words("plugin_channels_description")
     override val enabledByDefault = true
 
     /** The Companion feature it needs. */

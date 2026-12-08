@@ -1,5 +1,7 @@
 package dev.nitrate.android.partners
 
+import dev.nitrate.core.words.words
+import dev.nitrate.android.words.string
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.partners.PartyChoice
 import dev.nitrate.core.partners.PartyNews
@@ -77,18 +79,18 @@ class WatchParties(
                     val p = server.partyLater(groupId, choice.minutes)
                     updated(groupId, p)
                     PartyOutcome.Done(
-                        if (choice.minutes == 15) "Postponed to ${p?.clock ?: "15 minutes later"}. Everyone has been told."
-                        else "Request sent to the group. It moves if most of the group agrees before it starts.",
+                        if (choice.minutes == 15) (p?.clock?.let { words("partners_done_postponed_to", it) } ?: words("partners_done_postponed")).string()
+                        else words("partners_done_later_asked").string(),
                     )
                 }
                 PartyChoice.NotTonight -> {
                     val p = server.partySkip(groupId)
                     updated(groupId, p)
-                    PartyOutcome.Done(if (p?.skipped == true) "Tonight's Group Watch Session is off." else "Request sent to the group. If most do not agree, the others go ahead without you.")
+                    PartyOutcome.Done((if (p?.skipped == true) words("partners_done_skipped") else words("partners_done_skip_asked")).string())
                 }
                 PartyChoice.CantMake -> {
                     updated(groupId, server.partyCantMake(groupId, true))
-                    PartyOutcome.Done("The others will be asked whether to start without you. You will fall behind.")
+                    PartyOutcome.Done(words("partners_done_cant_make").string())
                 }
                 is PartyChoice.Vote -> {
                     updated(groupId, server.partyVote(groupId, choice.requestId, choice.yes))
@@ -97,20 +99,20 @@ class WatchParties(
             }
         }
         if (result.isSuccess) dismiss()
-        return result.getOrElse { PartyOutcome.Failed(it.message ?: "That did not work") }
+        return result.getOrElse { PartyOutcome.Failed(it.message ?: words("partners_error_party").string()) }
     }
 
     private suspend fun join(news: PartyNews): PartyOutcome {
         val j = server.partyJoin(news.groupId)
         if (j.start) {
-            val partId = j.partId ?: news.party?.partId ?: return PartyOutcome.Failed("Everyone has seen all of ${news.seriesName}.")
+            val partId = j.partId ?: news.party?.partId ?: return PartyOutcome.Failed(words("partners_error_all_seen", news.seriesName).string())
             val item = server.getItem(partId)
             val group = groups().firstOrNull { it.id == news.groupId }
             val people = group?.others ?: emptyList()
             return PartyOutcome.Start(news.groupId, TogetherChoice.WatchNow(item, news.groupId, people.map { it.id }, PartyPrompt.names(people.map { it.name })))
         }
         val session = j.sessionId ?: return PartyOutcome.Done(
-            "${news.party?.startedBy ?: "Someone"} is starting the Group Watch Session. You will be asked to join in a moment.",
+            words("partners_done_starting", news.party?.startedBy ?: words("partners_party_someone")).string(),
         )
         joinSession(session)
         return PartyOutcome.Joined

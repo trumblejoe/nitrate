@@ -1,5 +1,7 @@
 package dev.nitrate.tv.plugins.core
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -101,8 +103,8 @@ class PlaybackGate(
                         // Said, not just closed: why it couldn't start.
                         turnedDown(item)
                         val ok = CompletableDeferred<GuardAction>()
-                        pending = GuardDecision.Ask(context?.getString(R.string.playback_gate_could_not_start).orEmpty(), failed.message ?: context?.getString(R.string.playback_gate_went_wrong).orEmpty(),
-                            listOf(dev.nitrate.core.plugins.GuardChoice(context?.getString(R.string.playback_gate_ok).orEmpty(), GuardAction.Cancel))) to ok
+                        pending = GuardDecision.Ask(Words.plain(context?.getString(R.string.playback_gate_could_not_start).orEmpty()), Words.plain(failed.message ?: context?.getString(R.string.playback_gate_went_wrong).orEmpty()),
+                            listOf(dev.nitrate.core.plugins.GuardChoice(Words.plain(context?.getString(R.string.playback_gate_ok).orEmpty()), GuardAction.Cancel))) to ok
                         ok.await().also { pending = null }
                     }
                 }
@@ -138,14 +140,14 @@ fun PlaybackGateDialog(gate: PlaybackGate) {
             Modifier.width(560.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(ask.title, style = MaterialTheme.typography.headlineSmall)
-            Text(ask.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(ask.title.text(), style = MaterialTheme.typography.headlineSmall)
+            Text(ask.message.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 10.dp))
             ask.choices.forEachIndexed { i, choice ->
                 ListItem(
                     selected = false,
                     onClick = { gate.answer(choice.action) },
-                    headlineContent = { Text(choice.label) },
+                    headlineContent = { Text(choice.label.text()) },
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                 )
             }

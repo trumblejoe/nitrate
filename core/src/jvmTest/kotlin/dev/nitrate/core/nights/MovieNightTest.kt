@@ -1,5 +1,8 @@
 package dev.nitrate.core.nights
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.english
 import dev.nitrate.core.diary.DiaryEntry
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -10,6 +13,7 @@ import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.writing.UserRef
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -66,7 +70,7 @@ class MovieNightTest {
         assertEquals(2, Deal.fitted(Candidate(parts), NightTime.HOUR)!!.parts.size)
         assertEquals(NightTime.MOST_PARTS, Deal.fitted(Candidate(parts), NightTime.ALL_NIGHT)!!.parts.size)
         assertNull(Deal.fitted(c(film("f", 100)), NightTime.HALF_HOUR))
-        val pick = Pick(Deal.fitted(Candidate(parts), NightTime.HOUR)!!.parts, "why")
+        val pick = Pick(Deal.fitted(Candidate(parts), NightTime.HOUR)!!.parts, Words.plain("why"))
         assertEquals("then S1:E2", pick.then)
     }
 
@@ -81,7 +85,7 @@ class MovieNightTest {
             queue = queue, queued = { q -> library[q.id]?.let { Candidate(listOf(it)) } })
         assertEquals("gbh", picks.first().id)
         assertTrue(picks.first().fromQueue)
-        assertEquals("From tonight's queue, added by Kim", picks.first().why)
+        assertEquals("From tonight's queue, added by Kim", picks.first().why?.english())
         assertEquals(1, picks.size, "the queue's title is not held to the mood; the others are")
     }
 
@@ -104,12 +108,12 @@ class MovieNightTest {
             NightTime.TWO_HOURS, Mood.ANYTHING, taste,
         )
         assertEquals(listOf("com", "b"), picks.take(2).map { it.id })
-        assertEquals("Because you watched Arrival", picks[1].why)
+        assertEquals("Because you watched Arrival", picks[1].why?.english())
         assertFalse("h" in picks.map { it.id })
     }
 
     @Test fun oneVoteEachTheLatestCounting() {
-        val picks = listOf(Pick(listOf(film("a", 90)), ""), Pick(listOf(film("b", 90)), ""), Pick(listOf(film("c", 90)), ""))
+        val picks = listOf(Pick(listOf(film("a", 90)), Words.NONE), Pick(listOf(film("b", 90)), Words.NONE), Pick(listOf(film("c", 90)), Words.NONE))
         val votes = mapOf("kim" to "b", "joe" to "a", "guest:priya" to "b", "tommy" to "gone")
         assertEquals(mapOf("a" to 1, "b" to 2, "c" to 0), Votes.tally(picks, votes))
         assertEquals("b", Votes.winner(picks, votes)!!.id)
@@ -137,9 +141,9 @@ class MovieNightTest {
     }
 
     @Test fun aGroupPickSaysWhoItsWith() {
-        val pick = Deal.deal(listOf(Candidate(listOf(ep("e3", "show", 1, 3)), groupId = "g", groupName = "Tommy")), NightTime.HOUR, Mood.ANYTHING).single()
+        val pick = Deal.deal(listOf(Candidate(listOf(ep("e3", "show", 1, 3)), groupId = "g", groupName = Words.plain("Tommy"))), NightTime.HOUR, Mood.ANYTHING).single()
         assertEquals("g", pick.groupId)
-        assertEquals("Next with Tommy, who is here", pick.why)
+        assertEquals("Next with Tommy, who is here", pick.why?.english())
     }
 
     @Test fun guestsVoteButHaveNoHistory() {

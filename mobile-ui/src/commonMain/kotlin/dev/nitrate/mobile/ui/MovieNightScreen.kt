@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -209,7 +210,7 @@ fun MovieNightScreen(actions: AppActions) {
             state.picks.forEachIndexed { i, pick ->
                 val shown = safe.getOrElse(i) { pick.item }.showPictured()
                 item(key = pick.id) {
-                    PickRow(actions, shown, pick, partners?.groups.orEmpty().let(pick::viewing), if (state.anyVotes) Votes.words(tally[pick.id] ?: 0) else null) {
+                    PickRow(actions, shown, pick, partners?.groups.orEmpty().let(pick::viewing).text(), if (state.anyVotes) Votes.words(tally[pick.id] ?: 0) else null) {
                         Button(onClick = { play(pick) }) { Text(stringResource(Res.string.movie_night_play)) }
                     }
                 }
@@ -257,8 +258,9 @@ fun MovieNightScreen(actions: AppActions) {
 /** One pick: its poster, title, facts, why, Group or Individual and the votes, then [action]. Read out as one. */
 @Composable
 private fun PickRow(actions: AppActions, shown: MediaItem, pick: Pick, viewing: String, votes: String?, action: @Composable () -> Unit) {
+    val why = pick.why.text()
     Row(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${shown.spokenTitle}. ${pick.why}. $viewing" },
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${shown.spokenTitle}. $why. $viewing" },
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -266,7 +268,7 @@ private fun PickRow(actions: AppActions, shown: MediaItem, pick: Pick, viewing: 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(pick.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(pick.facts, style = MaterialTheme.typography.bodySmall)
-            Text(pick.why, style = MaterialTheme.typography.bodySmall)
+            Text(pick.why.text(), style = MaterialTheme.typography.bodySmall)
             if (viewing.isNotBlank()) Text(viewing, style = MaterialTheme.typography.labelMedium, color = accentColor())
             votes?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
             action()
@@ -330,7 +332,7 @@ fun JoinedNightScreen(actions: AppActions) {
             val votes = j.night.tally[item.id] ?: 0
             val mine = j.night.myVote == item.id
             item(key = item.id) {
-                PickRow(actions, shown, Pick(listOf(item), stringResource(Res.string.movie_night_one_of_three)), "", Votes.words(votes)) {
+                PickRow(actions, shown, Pick(listOf(item), dev.nitrate.core.words.Words.plain(stringResource(Res.string.movie_night_one_of_three))), "", Votes.words(votes)) {
                     if (mine) Text(stringResource(Res.string.movie_night_your_vote), style = MaterialTheme.typography.labelLarge, color = accentColor()) else OutlinedButton(onClick = { nights.voteJoined(item.id) }) { Text(stringResource(Res.string.movie_night_vote)) }
                 }
             }

@@ -1,5 +1,6 @@
 package dev.nitrate.android.backup
 
+import dev.nitrate.android.words.string
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -131,7 +132,7 @@ class DeviceBackupManager(
         val names = (dev.nitrate.core.pages.DisplayProfiles.BUILT_IN + server.userId?.let { display.profiles(it).first() }.orEmpty()).associate { it.id to it.name }
         // A profile the backup used that this account no longer has stays as it is here.
         val usable = next.copy(displayProfile = next.displayProfile?.takeIf { it in names } ?: current.displayProfile)
-        val diffs = DeviceBackups.differences(current, usable, list.associate { it.id to it.name }, list.associate { it.id to it.enabledByDefault }, names)
+        val diffs = DeviceBackups.differences(current, usable, list.associate { it.id to it.name.string() }, list.associate { it.id to it.enabledByDefault }, names)
         return RestorePreview(backup.summary, current, usable, diffs, same)
     }
 
@@ -179,7 +180,7 @@ class DeviceBackupManager(
         val user = server.userId
         val now = user?.let { u -> currentProfile()?.first?.let { display.profileEntries(u, it) } }.orEmpty()
         val displayChanges = now != saved.display
-        val diffs = DeviceBackups.differences(base.current, next, pluginList().associate { it.id to it.name }, pluginList().associate { it.id to it.enabledByDefault },
+        val diffs = DeviceBackups.differences(base.current, next, pluginList().associate { it.id to it.name.string() }, pluginList().associate { it.id to it.enabledByDefault },
             (dev.nitrate.core.pages.DisplayProfiles.BUILT_IN + user?.let { display.profiles(it).first() }.orEmpty()).associate { it.id to it.name }) +
             listOfNotNull(Difference("Display", "Display settings", "This device's current settings", "${saved.profileName}'s, saved ${saved.name}").takeIf { displayChanges })
         return base.copy(next = next, differences = diffs, display = saved.display.takeIf { displayChanges })

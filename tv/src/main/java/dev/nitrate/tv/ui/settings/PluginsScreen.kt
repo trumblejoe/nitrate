@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,8 +54,8 @@ fun PluginsScreen(registry: PluginRegistry, ui: List<TvPluginUi>, context: Plugi
                 ListItem(
                     selected = false,
                     onClick = { scope.launch { registry.setEnabled(plugin.id, !on) } },
-                    headlineContent = { Text(plugin.name) },
-                    supportingContent = { Text(plugin.description) },
+                    headlineContent = { Text(plugin.name.text()) },
+                    supportingContent = { Text(plugin.description.text()) },
                     trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
                     modifier = if (plugin == registry.all.first()) Modifier.focusRequester(first) else Modifier,
                 )

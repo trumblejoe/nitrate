@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import dev.nitrate.core.partners.SessionStatus
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.remote_session_choose
+import dev.nitrate.mobile.ui.res.remote_session_group
 import dev.nitrate.mobile.ui.res.remote_session_end_for_everyone
 import dev.nitrate.mobile.ui.res.remote_session_end_it
 import dev.nitrate.mobile.ui.res.remote_session_end_question
@@ -88,18 +90,19 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
             } else {
                 Text(stringResource(Res.string.remote_session_choose), fontWeight = FontWeight.SemiBold)
                 groups.forEach { g ->
+                    val names = g.label.text()
                     OutlinedButton(onClick = {
                         picking = false
-                        ChooseForTv.start(sessionId, deviceName, g.id, g.label)
+                        ChooseForTv.start(sessionId, deviceName, g.id, names)
                         actions.nav.popBackStack()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("${g.label} · ${g.seriesName}") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.remote_session_group, names, g.seriesName)) }
                 }
                 TextButton(onClick = { picking = false }) { Text(stringResource(Res.string.cancel)) }
             }
         } else {
             val group = groups.firstOrNull { it.id == s.groupId }
-            Text(s.what, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(SessionStatus.line(s, group), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(s.what.text(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(SessionStatus.line(s, group).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (ending) {
                 Text(stringResource(Res.string.remote_session_end_question), fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

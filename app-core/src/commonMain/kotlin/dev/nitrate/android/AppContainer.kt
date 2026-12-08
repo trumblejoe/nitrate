@@ -1,5 +1,6 @@
 package dev.nitrate.android
 
+import dev.nitrate.android.words.string
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.serializer
@@ -249,7 +250,7 @@ class AppContainer(
                 if (parts.isEmpty()) continue
                 out += dev.nitrate.core.downloads.KeepSource(
                     keeping.groupKey(g.id, t.id), dev.nitrate.core.downloads.KeepKind.GROUP,
-                    "${t.name} · ${dev.nitrate.core.partners.Viewing.group(g)}", parts, quality, hevc, groupId = g.id,
+                    dev.nitrate.core.words.words("downloads_keep_group_title", t.name, dev.nitrate.core.partners.Viewing.group(g)).string(), parts, quality, hevc, groupId = g.id,
                 )
             }
         }
@@ -930,7 +931,7 @@ class AppContainer(
         if (!sessionsAvailable()) error("Group Watch Sessions require a newer Nitrate Companion on the server")
         if (choice.groupId.isEmpty()) error("Pick a watch group to watch with")
         // A part the group's schedule hasn't let out: said before anyone is asked to join.
-        watchPartners.refusedInSession(plugins.host, choice.groupId, choice.episode)?.let { error(it) }
+        watchPartners.refusedInSession(plugins.host, choice.groupId, choice.episode)?.let { error(it.string()) }
         val wasIn = groupSessions.current.value?.id
         val joined = groupSessions.start(choice.groupId, choice.episode.id, startMs, gatherMinutes)
         // The group's live session is on something else: that one's to join, not this part.
@@ -1085,7 +1086,7 @@ class AppContainer(
         override fun participants(): List<String> = groupSessions.current.value?.members.orEmpty().map { it.name }
         override fun sessionId(): String? = groupSessions.current.value?.id
         override fun available(): Boolean = sessionsAvailable()
-        override suspend fun start(item: dev.nitrate.core.model.MediaItem, groupId: String, userIds: List<String>, names: String) {
+        override suspend fun start(item: dev.nitrate.core.model.MediaItem, groupId: String, userIds: List<String>, names: dev.nitrate.core.words.Words) {
             startWatchingNow(dev.nitrate.core.partners.TogetherChoice.WatchNow(item, groupId, userIds, names))
         }
     }

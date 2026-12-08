@@ -1,5 +1,8 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.words
 import kotlin.math.abs
 
 /**
@@ -62,7 +65,7 @@ data class GroupWatchSession(
     val leader: SessionMember? get() = members.firstOrNull { it.leader }
 
     /** What it plays, for prompts: "S1:E4 of The Bear", or the title. */
-    val what: String get() = listOfNotNull(partLabel, title.takeIf { it.isNotBlank() }).joinToString(" of ").ifEmpty { "something" }
+    val what: Words get() = SessionWords.what(partLabel, title)
 
     companion object {
         const val WAITING = "waiting"
@@ -143,56 +146,56 @@ class SessionClock(offsetMs: Long = 0) {
  * because someone else did is the user's choice.
  */
 sealed interface SessionNotice {
-    val text: String
-    val action: String?
+    val text: Words
+    val action: Words?
 
     /** How long it shows. */
     val showMs: Long get() = 10_000
 
     /** "Sam paused · Pause too". */
     data class Paused(val by: String, val positionMs: Long) : SessionNotice {
-        override val text get() = "$by paused"
-        override val action get() = "Pause too"
+        override val text get() = words("partners_notice_paused", by)
+        override val action get() = words("partners_notice_pause_too")
     }
 
     /** "Sam is playing again · Play too". */
     data class Played(val by: String) : SessionNotice {
-        override val text get() = "$by is playing again"
-        override val action get() = "Play too"
+        override val text get() = words("partners_notice_played", by)
+        override val action get() = words("partners_notice_play_too")
     }
 
     /** "Sam jumped to 24:10 · Jump too". */
     data class Jumped(val by: String, val positionMs: Long) : SessionNotice {
-        override val text get() = "$by jumped to ${SessionSync.clock(positionMs)}"
-        override val action get() = "Jump too"
+        override val text get() = words("partners_notice_jumped", by, SessionSync.clock(positionMs))
+        override val action get() = words("partners_notice_jump_too")
     }
 
     /** "12 s behind Sam · Catch up" / "12 s ahead of Sam · Go back to Sam": [targetMs] is where they are. */
     data class Drift(val name: String, val apartMs: Long, val targetMs: Long) : SessionNotice {
         val behind: Boolean get() = apartMs > 0
-        override val text get() = SessionSync.apart(abs(apartMs)) + if (behind) " behind $name" else " ahead of $name"
-        override val action get() = if (behind) "Catch up" else "Go back to $name"
+        override val text get() = if (behind) words("partners_notice_behind", SessionSync.apart(abs(apartMs)), name) else words("partners_notice_ahead", SessionSync.apart(abs(apartMs)), name)
+        override val action get() = if (behind) words("partners_notice_catch_up") else words("partners_notice_go_back", name)
         override val showMs: Long get() = 15_000
     }
 
     /** "Suzy joined". */
     data class Joined(val name: String) : SessionNotice {
-        override val text get() = "$name joined"
-        override val action: String? get() = null
+        override val text get() = words("partners_notice_joined", name)
+        override val action: Words? get() = null
         override val showMs: Long get() = 5_000
     }
 
     /** "Suzy left". */
     data class Left(val name: String) : SessionNotice {
-        override val text get() = "$name left"
-        override val action: String? get() = null
+        override val text get() = words("partners_notice_left", name)
+        override val action: Words? get() = null
         override val showMs: Long get() = 5_000
     }
 
     /** "Tommy ended the Group Watch Session": the player carries on alone. */
     data class Ended(val by: String?) : SessionNotice {
-        override val text get() = (by?.let { "$it ended the Group Watch Session" } ?: "The Group Watch Session ended") + ". You continue on your own."
-        override val action: String? get() = null
+        override val text get() = by?.let { words("partners_notice_ended_by", it) } ?: words("partners_notice_ended")
+        override val action: Words? get() = null
     }
 }
 
@@ -293,30 +296,44 @@ object SessionSync {
     }
 
     /** "12 s", "3 min", "1 min 20 s". */
-    fun apart(ms: Long): String {
+    fun apart(ms: Long): Words {
         val s = ms / 1000
         return when {
-            s < 60 -> "$s s"
-            s % 60 == 0L -> "${s / 60} min"
-            else -> "${s / 60} min ${s % 60} s"
+            s < 60 -> words("partners_apart_seconds", s)
+            s % 60 == 0L -> words("partners_apart_minutes", s / 60)
+            else -> words("partners_apart_both", s / 60, s % 60)
         }
     }
 }
 
 /** A choice of [SessionPrompt]. */
 sealed interface SessionChoice {
-    val label: String
+    val label: Words
 
     /** Join: together at the countdown, or at where the group is now. */
-    data class Join(override val label: String = "Join") : SessionChoice
+    data class Join(override val label: Words = words("partners_party_join")) : SessionChoice
 
     /** "Start from the beginning" (a late joiner). */
-    data object FromStart : SessionChoice { override val label = "Start from the beginning" }
+    data object FromStart : SessionChoice { override val label = words("partners_session_from_start") }
 
-    data object NotNow : SessionChoice { override val label = "Not now" }
+    data object NotNow : SessionChoice { override val label = words("partners_session_not_now") }
 
     /** The starter: "Start now" without waiting for the rest. */
-    data object StartNow : SessionChoice { override val label = "Start now" }
+    data object StartNow : SessionChoice { override val label = words("partners_session_start_now") }
+}
+
+/** Words about sessions and asks. */
+object SessionWords {
+    /** What it plays: "S1:E4 of The Bear", or the title ("something" without either). */
+    fun what(partLabel: String?, title: String): Words {
+        val t = title.takeIf { it.isNotBlank() }
+        return when {
+            partLabel != null && t != null -> words("partners_part_of", partLabel, t)
+            partLabel != null -> Words.plain(partLabel)
+            t != null -> Words.plain(t)
+            else -> words("partners_something")
+        }
+    }
 }
 
 /**
@@ -324,38 +341,39 @@ sealed interface SessionChoice {
  * player a dialog/sheet, in another player a note that never takes focus). Late: "Join at 12:30"
  * and "Start from the beginning".
  */
-data class SessionPrompt(val sessionId: String, val title: String, val text: String, val choices: List<SessionChoice>) {
+data class SessionPrompt(val sessionId: String, val title: Words, val text: Words, val choices: List<SessionChoice>) {
     companion object {
-        const val TITLE = "Group Watch Session"
+        val TITLE = words("partners_setup_session")
 
         /** The prompt for [s] at the server's [serverNowMs]; null when the user is in it already or it's over. */
         fun of(s: GroupWatchSession, serverNowMs: Long, easy: Boolean = false): SessionPrompt? {
             if (!s.live || s.joined) return null
-            val who = if (s.startedByMe) "You" else s.startedBy
+            val started = if (s.startedByMe) words("partners_session_you_started", s.what) else words("partners_session_started", s.startedBy, s.what)
             return if (s.startsTogether) SessionPrompt(
-                s.id, TITLE, "$who started a Group Watch Session · ${s.what}" + with(s), listOf(SessionChoice.Join(), SessionChoice.NotNow),
+                s.id, TITLE, listOfNotNull(started, with(s)).joined(), listOf(SessionChoice.Join(), SessionChoice.NotNow),
             ) else {
                 val at = SessionSync.groupPosition(s, serverNowMs)
+                val join = SessionChoice.Join(words("partners_session_join_at", SessionSync.clock(at)))
                 SessionPrompt(
-                    s.id, TITLE, "$who started a Group Watch Session · ${s.what}. They are at ${SessionSync.clock(at)}.",
-                    if (easy) listOf(SessionChoice.Join("Join at ${SessionSync.clock(at)}"), SessionChoice.NotNow)
-                    else listOf(SessionChoice.Join("Join at ${SessionSync.clock(at)}"), SessionChoice.FromStart, SessionChoice.NotNow),
+                    s.id, TITLE, words("partners_session_they_are_at", started, SessionSync.clock(at)),
+                    if (easy) listOf(join, SessionChoice.NotNow)
+                    else listOf(join, SessionChoice.FromStart, SessionChoice.NotNow),
                 )
             }
         }
 
-        private fun with(s: GroupWatchSession): String =
-            s.others.filter { it.name != s.startedBy }.map { it.name }.takeIf { it.isNotEmpty() }?.let { " · with " + WatchPartners.names(it) }.orEmpty()
+        private fun with(s: GroupWatchSession): Words? =
+            s.others.filter { it.name != s.startedBy }.map { it.name }.takeIf { it.isNotEmpty() }?.let { words("partners_session_with", WatchPartners.names(it)) }
 
         /**
          * What the starter sees while it gathers: "Waiting for Tommy & Suzy · Start now"
          * (null once it's counting down or playing, or for anyone else).
          */
-        fun waiting(s: GroupWatchSession, group: WatchGroup?): String? {
+        fun waiting(s: GroupWatchSession, group: WatchGroup?): Words? {
             if (s.state != GroupWatchSession.WAITING) return null
             val inIt = s.members.map { it.id }.toSet()
             val missing = group?.others.orEmpty().filter { it.id !in inIt }.map { it.name }
-            return if (missing.isEmpty()) "Starting together…" else "Waiting for " + WatchPartners.names(missing) + " to join"
+            return if (missing.isEmpty()) words("partners_session_starting_together") else words("partners_session_waiting_join", WatchPartners.names(missing))
         }
     }
 }
@@ -372,21 +390,21 @@ object SessionStatus {
         return group?.others.orEmpty().filter { it.id !in inIt }.map { it.name }
     }
 
-    fun line(s: GroupWatchSession, group: WatchGroup?): String {
+    fun line(s: GroupWatchSession, group: WatchGroup?): Words {
         val others = s.others.map { it.name }
         return when (s.state) {
             GroupWatchSession.WAITING -> {
                 val waiting = waitingFor(s, group)
                 val left = ((s.gatherUntilMs - s.serverTimeMs) / 60_000).coerceAtLeast(0)
                 listOfNotNull(
-                    waiting.takeIf { it.isNotEmpty() }?.let { "Waiting for ${WatchPartners.names(it)}" } ?: "Everyone has joined",
-                    others.takeIf { it.isNotEmpty() && waiting.isNotEmpty() }?.let { "${WatchPartners.names(it)} ${if (it.size == 1) "is" else "are"} in" },
-                    if (left >= 1) "starts by itself in $left min" else "starts by itself in a moment",
-                ).joinToString(" · ")
+                    waiting.takeIf { it.isNotEmpty() }?.let { words("partners_status_waiting", WatchPartners.names(it)) } ?: words("partners_status_everyone"),
+                    others.takeIf { it.isNotEmpty() && waiting.isNotEmpty() }?.let { if (it.size == 1) words("partners_status_is_in", it[0]) else words("partners_status_are_in", WatchPartners.names(it)) },
+                    if (left >= 1) words("partners_status_starts_in", left) else words("partners_status_starts_soon"),
+                ).joined()
             }
-            GroupWatchSession.STARTING -> "Starting now"
-            GroupWatchSession.PLAYING -> if (others.isEmpty()) "Playing · nobody else has joined" else "Watching with ${WatchPartners.names(others)}"
-            else -> "Ended"
+            GroupWatchSession.STARTING -> words("partners_status_starting")
+            GroupWatchSession.PLAYING -> if (others.isEmpty()) words("partners_status_playing_alone") else words("partners_status_watching_with", WatchPartners.names(others))
+            else -> words("partners_status_ended")
         }
     }
 
@@ -423,7 +441,7 @@ data class WatchAsk(
     val serverTimeMs: Long,
 ) {
     /** What it plays: "S1:E4 of The Bear", or the title. */
-    val what: String get() = listOfNotNull(partLabel, title.takeIf { it.isNotBlank() }).joinToString(" of ").ifEmpty { "something" }
+    val what: Words get() = SessionWords.what(partLabel, title)
 
     /** Still to be answered. */
     val open: Boolean get() = state == OPEN
@@ -445,10 +463,10 @@ data class WatchAsk(
         val WHEN = listOf(0, 15, 30, 60)
 
         /** How each [WHEN] reads on its button. */
-        fun whenLabel(minutes: Int) = when (minutes) {
-            0 -> "Now"
-            60 -> "In an hour"
-            else -> "In $minutes minutes"
+        fun whenLabel(minutes: Int): Words = when (minutes) {
+            0 -> words("partners_ask_when_now")
+            60 -> words("partners_ask_when_hour")
+            else -> words("partners_ask_when_minutes", minutes)
         }
     }
 }
@@ -475,22 +493,25 @@ data class AskNews(val event: String, val ask: WatchAsk, val byName: String?) {
  */
 object AskPrompt {
     /** The question to someone in the group. */
-    fun question(a: WatchAsk, clock: (Long) -> String): Pair<String, String> =
-        "${a.fromName} would like to watch together" to
-            (a.what + if (a.later) " · at ${clock(a.atMs)}, in ${minutesUntil(a)} min. You would host it: your device starts it then." else " · now. You would host it: your device starts it and they join.")
+    fun question(a: WatchAsk, clock: (Long) -> Any): Pair<Words, Words> =
+        words("partners_ask_question_title", a.fromName) to
+            (if (a.later) words("partners_ask_question_later", a.what, clock(a.atMs), minutesUntil(a)) else words("partners_ask_question_now", a.what))
 
     /** "Start it" (now), or "Start it at 9:30". */
-    fun startLabel(a: WatchAsk, clock: (Long) -> String) = if (a.later) "Start it at ${clock(a.atMs)}" else "Start it"
+    fun startLabel(a: WatchAsk, clock: (Long) -> Any): Words = if (a.later) words("partners_ask_start_at", clock(a.atMs)) else words("partners_ask_start")
 
     /** For whoever took a later ask, when its time comes. */
-    fun due(a: WatchAsk): Pair<String, String> = "Time to watch together" to "${a.fromName} asked for ${a.what}. Start the Group Watch Session now?"
+    fun due(a: WatchAsk): Pair<Words, Words> = words("partners_ask_due_title") to words("partners_ask_due", a.fromName, a.what)
 
     /** What the asker hears ([news] about their own ask), or null when it needs no word. */
-    fun toAsker(news: AskNews): String? = when (news.event) {
-        AskNews.TAKEN -> "${news.byName ?: "Someone"} is starting ${news.ask.what}" + if (news.ask.later) " at the time you asked" else ": you will be asked to join"
-        AskNews.DECLINED -> if (news.ask.state == WatchAsk.DECLINED) "Nobody can watch ${news.ask.what} with you right now" else "${news.byName ?: "Someone"} cannot watch right now"
-        AskNews.EXPIRED -> "Nobody accepted your request to watch ${news.ask.what} together"
-        else -> null
+    fun toAsker(news: AskNews): Words? {
+        val by: Any = news.byName ?: words("partners_party_someone")
+        return when (news.event) {
+            AskNews.TAKEN -> if (news.ask.later) words("partners_ask_taken_later", by, news.ask.what) else words("partners_ask_taken_now", by, news.ask.what)
+            AskNews.DECLINED -> if (news.ask.state == WatchAsk.DECLINED) words("partners_ask_declined_all", news.ask.what) else words("partners_ask_declined", by)
+            AskNews.EXPIRED -> words("partners_ask_expired", news.ask.what)
+            else -> null
+        }
     }
 
     private fun minutesUntil(a: WatchAsk) = ((a.atMs - a.serverTimeMs + 59_999) / 60_000).coerceAtLeast(1)

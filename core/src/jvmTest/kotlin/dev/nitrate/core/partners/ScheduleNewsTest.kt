@@ -1,8 +1,10 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.writing.UserRef
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -49,17 +51,17 @@ class ScheduleNewsTest {
         val n = ScheduleNews.decode(ask)!!
         val p = assertNotNull(SchedulePrompt.of(n))
         assertTrue(p.asks)
-        assertEquals("sam asks to change the schedule of The Bear and Severance to Thursdays 7pm, together, Group Watch Session Fridays 9pm. Agree?", p.text)
+        assertEquals("sam asks to change the schedule of The Bear and Severance to Every Thursday, 7:00 PM, together, Group Watch Session Fridays at 9:00 PM. Agree?", p.text?.english())
         // Never the asker's own.
         assertNull(SchedulePrompt.of(n.copy(fromMe = true)))
 
         val passed = SchedulePrompt.of(n.copy(kind = ScheduleNews.DONE, outcome = ScheduleNews.PASSED, current = n.proposed))!!
         assertFalse(passed.asks)
-        assertEquals("The schedule of The Bear and Severance changed to Thursdays 7pm, together, Group Watch Session Fridays 9pm.", passed.text)
+        assertEquals("The schedule of The Bear and Severance changed to Every Thursday, 7:00 PM, together, Group Watch Session Fridays at 9:00 PM.", passed.text?.english())
         val failed = SchedulePrompt.of(n.copy(kind = ScheduleNews.DONE, outcome = ScheduleNews.FAILED))!!
-        assertEquals("Not enough of the group agreed to sam's change. The schedule of The Bear and Severance stays Binge.", failed.text)
+        assertEquals("Not enough of the group agreed to sam's change. The schedule of The Bear and Severance stays Binge.", failed.text?.english())
         val lapsed = SchedulePrompt.of(n.copy(kind = ScheduleNews.DONE, outcome = ScheduleNews.LAPSED, current = GroupSchedule(GroupSchedule.DAYS2, hour = 20)))!!
-        assertEquals("The change to Thursdays 7pm, together, Group Watch Session Fridays 9pm lapsed after 7 days. The schedule of The Bear and Severance stays Every 2 days, 8pm.", lapsed.text)
+        assertEquals("The change to Every Thursday, 7:00 PM, together, Group Watch Session Fridays at 9:00 PM lapsed after 7 days. The schedule of The Bear and Severance stays Every 2 days, 8:00 PM.", lapsed.text?.english())
     }
 
     @Test
@@ -69,7 +71,7 @@ class ScheduleNewsTest {
         val a = assertNotNull(ScheduleNews.askOf(group))
         assertEquals("c1", a.changeId)
         assertEquals(listOf("The Bear"), a.titles)
-        assertEquals("Sam asks to change the schedule of The Bear to Thursdays 7pm. Agree?", SchedulePrompt.of(a)!!.text)
+        assertEquals("Sam asks to change the schedule of The Bear to Every Thursday, 7:00 PM. Agree?", SchedulePrompt.of(a)!!.text?.english())
         // Answered already (the asker always has): nothing to ask.
         assertNull(ScheduleNews.askOf(group.copy(pending = change.copy(voted = true))))
         assertNull(ScheduleNews.askOf(group.copy(pending = null)))

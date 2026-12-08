@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.zIndex
 import dev.nitrate.core.pages.cardPicture
 import dev.nitrate.core.pages.yearOf
@@ -266,7 +267,7 @@ fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVec
  * screen) or one of the art styles, per the row's [display]. With [onDisplay], the header offers the choice.
  */
 /** The line saying where the user stands on a shared title, for whichever card style a row draws (null: none). */
-val LocalCardLine = androidx.compose.runtime.staticCompositionLocalOf<(MediaItem) -> String?> { { null } }
+val LocalCardLine = androidx.compose.runtime.staticCompositionLocalOf<(MediaItem) -> dev.nitrate.core.words.Words?> { { null } }
 
 @Composable
 fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onDisplay: ((RowDisplay) -> Unit)? = null) {
@@ -318,7 +319,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             shape = CardShape.WIDE,
                             width = 272.dp,
                             title = item.displayTitle.takeIf { display.showTitles },
-                            subtitle = line(item) ?: listOfNotNull(dev.nitrate.core.model.AirDates.status(item, dev.nitrate.android.nowMs()) ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles },
+                            subtitle = line(item)?.text() ?: listOfNotNull(dev.nitrate.core.model.AirDates.status(item, dev.nitrate.android.nowMs()) ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles },
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
@@ -335,7 +336,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             shape = CardShape.POSTER,
                             width = 128.dp,
                             title = item.name.takeIf { display.showTitles },
-                            subtitle = line(item) ?: LocalDisplayPrefs.current.yearOf(item).takeIf { display.showTitles },
+                            subtitle = line(item)?.text() ?: LocalDisplayPrefs.current.yearOf(item).takeIf { display.showTitles },
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
@@ -480,7 +481,7 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
                 Text(item.displayTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             item.episodeLabel?.let { Text(it, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleSmall) }
-            LocalCardLine.current(item)?.let { Text(it, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+            LocalCardLine.current(item)?.let { Text(it.text(), color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             if (options.showDetails) {
                 val facts = factsOf(item, ratings = options.showRatings)
                 if (facts.isNotEmpty()) Text(facts.take(5).joinToString("  ·  "), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

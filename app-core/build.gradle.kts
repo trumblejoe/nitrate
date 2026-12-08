@@ -15,6 +15,8 @@ kotlin {
         compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 24
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+        // The shared code's words (Compose resources) are packaged as Android assets: without this the apps can't read them.
+        androidResources { enable = true }
     }
     iosArm64()
     iosSimulatorArm64()
@@ -38,10 +40,20 @@ kotlin {
             implementation(libs.atomicfu)
             // Row art drawing (paths and DrawScope only), shared by both apps' decorative rows.
             implementation(compose.ui)
+            // The shared code's words (core `Words`): composeResources/values/strings_shared.xml, read with Words.text().
+            implementation(compose.runtime)
+            implementation(compose.components.resources)
         }
         // Dispatchers.Main on the desktop is Swing's event thread.
         getByName("desktopMain").dependencies {
             api(libs.kotlinx.coroutines.swing)
         }
     }
+}
+
+// The shared code's words: Res.string.* in dev.nitrate.app.words.res, looked up by code (core `Words`).
+compose.resources {
+    packageOfResClass = "dev.nitrate.app.words.res"
+    publicResClass = false
+    generateResClass = always
 }

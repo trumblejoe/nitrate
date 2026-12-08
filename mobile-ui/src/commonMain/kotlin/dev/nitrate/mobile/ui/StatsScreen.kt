@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,9 +111,10 @@ fun StatsScreen(actions: AppActions) {
     val list = remember(loaded) { loaded?.let { (record, diary) -> if (diary == null) record else dev.nitrate.core.diary.Diary.asHistory(diary, record) } }
     val years = remember(list) { list?.let { WatchStatsBuilder.years(it, offset) }.orEmpty() }
     var year by remember(years) { mutableStateOf(years.firstOrNull()) }
-    val split = remember(loaded, year, groupsInfo) {
+    val groupNames = groupsInfo?.groups.orEmpty().associate { it.id to dev.nitrate.core.partners.WithChip.nameOf(it).text() }
+    val split = remember(loaded, year, groupNames) {
         loaded?.let { (record, diary) ->
-            dev.nitrate.core.stats.SplitStatsBuilder.build(diary, record, year, offset) { id -> groupsInfo?.groups?.firstOrNull { it.id == id }?.let(dev.nitrate.core.partners.WithChip::nameOf) }
+            dev.nitrate.core.stats.SplitStatsBuilder.build(diary, record, year, offset) { id -> groupNames[id] }
         }
     }
     val stats = split?.own

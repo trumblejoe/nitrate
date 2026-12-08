@@ -1,5 +1,7 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,11 +46,11 @@ data class WithChip(
      * plays): "In a Group Watch Session with Tommy, Suzy", "In the room with Tommy", "Group · Tommy &
      * Suzy", "Individual".
      */
-    val label: String get() = when {
-        inSession -> if (session.isEmpty()) "In a Group Watch Session · waiting for others" else "In a Group Watch Session with " + session.joinToString(", ")
-        roomNames.isNotEmpty() -> "In the room with " + and(roomNames)
+    val label: Words get() = when {
+        inSession -> if (session.isEmpty()) words("partners_chip_session_waiting") else words("partners_chip_session_with", and(session))
+        roomNames.isNotEmpty() -> words("partners_chip_room_with", and(roomNames))
         context.justMe -> Viewing.INDIVIDUAL
-        else -> Viewing.GROUP + " · " + and(context.groups.flatMap { g -> g.others.map { it.name } }.distinct())
+        else -> words("partners_viewing_group_named", and(context.groups.flatMap { g -> g.others.map { it.name } }.distinct()))
     }
 
     /**
@@ -56,9 +58,9 @@ data class WithChip(
      * ("Tommy & Suzy", drawn with the people mark), "Individual" (with the check), "Tommy · in the
      * room", or "Group Watch Session · Tommy, Suzy".
      */
-    val button: String get() = when {
-        inSession -> if (session.isEmpty()) "Group Watch Session" else "Group Watch Session · " + and(session)
-        roomNames.isNotEmpty() -> and(roomNames) + " · in the room"
+    val button: Words get() = when {
+        inSession -> if (session.isEmpty()) words("partners_chip_session") else words("partners_chip_session_named", and(session))
+        roomNames.isNotEmpty() -> words("partners_chip_in_room", and(roomNames))
         else -> group?.let { nameOf(it) } ?: Viewing.INDIVIDUAL
     }
 
@@ -73,11 +75,11 @@ data class WithChip(
     }.take(3).map { it.trim().take(1).uppercase() }.filter { it.isNotEmpty() }
 
     /** Who's here, for the panel: "You, Tommy and Suzy, in a Group Watch Session", "You and Tommy, in the room", "Watching on your own". */
-    val who: String get() = when {
-        inSession && session.isNotEmpty() -> "You and " + WatchPartners.names(session) + ", in a Group Watch Session"
-        inSession -> "Just you so far: the group was asked to join"
-        roomNames.isNotEmpty() -> "You and " + WatchPartners.names(roomNames) + ", in the room"
-        else -> "Watching on your own"
+    val who: Words get() = when {
+        inSession && session.isNotEmpty() -> words("partners_who_session", WatchPartners.names(session))
+        inSession -> words("partners_who_session_alone")
+        roomNames.isNotEmpty() -> words("partners_who_room", WatchPartners.names(roomNames))
+        else -> words("partners_who_alone")
     }
 
     companion object {
@@ -86,25 +88,26 @@ data class WithChip(
          * ([chatTitle]), else "Individual" (the viewer's own thread; never a group's name when the
          * play is Individual).
          */
-        fun chatWho(chip: WithChip?, chatTitle: String?): String =
-            chip?.group?.let { nameOf(it) } ?: chatTitle?.takeIf { chip == null || chip.isGroup } ?: Viewing.INDIVIDUAL
+        fun chatWho(chip: WithChip?, chatTitle: String?): Words =
+            chip?.group?.let { nameOf(it) } ?: chatTitle?.takeIf { chip == null || chip.isGroup }?.let { Words.plain(it) } ?: Viewing.INDIVIDUAL
 
         /** A group's line in "Counts for": "Tommy & Suzy". */
-        fun nameOf(g: WatchGroup): String = and(g.others.map { it.name }).ifEmpty { g.seriesName }
+        fun nameOf(g: WatchGroup): Words = if (g.others.isEmpty()) Words.plain(g.seriesName) else and(g.others.map { it.name })
 
         /** "you and Tommy", "you, Tommy & Suzy", "you, Tommy, Suzy, Kim & 2 more" (who a playback counts for). */
-        fun youAnd(names: List<String>): String = when {
-            names.isEmpty() -> "you"
-            names.size == 1 -> "you and " + names[0]
-            else -> "you, " + and(names)
+        fun youAnd(names: List<String>): Words = when {
+            names.isEmpty() -> words("partners_you")
+            names.size == 1 -> words("partners_you_and_one", names[0])
+            else -> words("partners_you_and_many", and(names))
         }
 
         /** "Tommy", "Tommy & Suzy", "Tommy, Suzy & Kim", "Tommy, Suzy, Kim & 2 more". */
-        fun and(names: List<String>): String = when {
-            names.isEmpty() -> ""
-            names.size == 1 -> names[0]
-            names.size <= 3 -> names.dropLast(1).joinToString(", ") + " & " + names.last()
-            else -> names.take(3).joinToString(", ") + " & ${names.size - 3} more"
+        fun and(names: List<String>): Words = when {
+            names.isEmpty() -> Words.NONE
+            names.size == 1 -> Words.plain(names[0])
+            names.size == 2 -> words("partners_amp_two", names[0], names[1])
+            names.size == 3 -> words("partners_amp_three", names[0], names[1], names[2])
+            else -> words("partners_amp_more", names[0], names[1], names[2], names.size - 3)
         }
 
         /**
@@ -144,8 +147,8 @@ data class WithChip(
  * group; "All" adds it to [counting]'s [Counting.alsoNext] ([itemIds]: several parts asked about at once).
  */
 data class CountAsk(val itemIds: List<String>, val what: String, val counting: Counting) {
-    /** "Also count it for Suzy, where it's next too?" */
-    val question: String get() = "Also count it for " + WatchPartners.names(counting.alsoNext.map { WithChip.nameOf(it) }) + ", where it is also next?"
+    /** "Also count it for Suzy, where it is also next?" */
+    val question: Words get() = words("partners_count_ask", WatchPartners.names(counting.alsoNext.map { WithChip.nameOf(it) }))
 
     /** The groups "All groups where it's next" adds. */
     val others: List<String> get() = counting.alsoNext.map { it.id }
@@ -154,8 +157,8 @@ data class CountAsk(val itemIds: List<String>, val what: String, val counting: C
     fun sameAs(other: CountAsk): Boolean = counting.recordFor(true) == other.counting.recordFor(true)
 
     companion object {
-        const val JUST_THIS = "Just this group"
-        const val ALL = "All groups where it is next"
+        val JUST_THIS = words("partners_count_just_this")
+        val ALL = words("partners_count_all")
         val CHOICES = listOf(JUST_THIS, ALL)
     }
 }
@@ -166,17 +169,17 @@ data class CountAsk(val itemIds: List<String>, val what: String, val counting: C
  * is one or the other, said by its pill; the words are these.
  */
 object Viewing {
-    const val INDIVIDUAL = "Individual"
-    const val GROUP = "Group"
+    val INDIVIDUAL = words("partners_viewing_individual")
+    val GROUP = words("partners_viewing_group")
 
     /** "Will", "Tommy & Suzy": a group as its pill and choices name it. */
-    fun name(g: WatchGroup) = WithChip.nameOf(g)
+    fun name(g: WatchGroup): Words = WithChip.nameOf(g)
 
     /** "Group · Will", where a sentence names it. */
-    fun group(g: WatchGroup) = "$GROUP · ${name(g)}"
+    fun group(g: WatchGroup): Words = words("partners_viewing_group_named", name(g))
 
     /** Said once, where it's decided: setting up a group, and the invite. */
-    const val EXPLAINED = "Group viewing is kept apart from Individual."
+    val EXPLAINED = words("partners_viewing_explained")
 
     /** The groups [item]'s title is in (the pill's choices besides Individual), in the order they hold it. */
     fun groupsOn(item: dev.nitrate.core.model.MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): List<WatchGroup> {

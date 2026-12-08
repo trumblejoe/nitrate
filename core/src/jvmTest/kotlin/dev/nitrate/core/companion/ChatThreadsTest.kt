@@ -1,5 +1,7 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.partners.Viewing
 import kotlinx.coroutines.launch
@@ -7,6 +9,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import dev.nitrate.core.words.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -36,7 +39,7 @@ class ChatThreadsTest {
     @Test fun individualThreadsAreNamedAndSaidShared() {
         val wills = ChatThread("w", now - 4 * day, owner = "will", sharedBy = "Will")
         val mine = ChatThread("m", now - day, owner = "me", sharedWith = listOf(ThreadShare(groupId = "g1", name = "Tommy & Suzy"), ThreadShare(userId = "u", name = "Kim")))
-        assertEquals("Chat · Individual", Threads.line(null, emptyList(), Viewing.INDIVIDUAL) { 0 })
+        assertEquals("Chat · Individual", Threads.line(null, emptyList(), Viewing.INDIVIDUAL.english()) { 0 })
         assertEquals("Replaying Will's chat · 2026/11/20", Threads.line("w", emptyList(), null, listOf(wills)) { 0 })
         assertEquals("Replay Will's chat · 2026/11/20", ChatPick.label(ChatPick.Replay("w"), emptyList(), listOf(wills)) { 0 })
         assertEquals("Shared with Tommy & Suzy and Kim", Threads.sharing(mine))

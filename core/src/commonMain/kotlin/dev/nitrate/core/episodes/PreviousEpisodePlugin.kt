@@ -1,5 +1,9 @@
 package dev.nitrate.core.episodes
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.words
 import dev.nitrate.core.episodes.EpisodeOrder.Scope
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.plugins.GuardAction
@@ -22,8 +26,8 @@ data class PreviousEpisodeSettings(
 /** Warns before playing an episode when an earlier one is unwatched or missing from the library. */
 object PreviousEpisodePlugin : PlaybackGuard {
     override val id = "previous-episode"
-    override val name = "Unwatched previous episode"
-    override val description = "Before an episode plays, checks whether earlier episodes are unwatched or missing."
+    override val name = words("plugin_previous_episode_name")
+    override val description = words("plugin_previous_episode_description")
     override val enabledByDefault = true
 
     private const val MAX_LISTED = 3
@@ -40,23 +44,23 @@ object PreviousEpisodePlugin : PlaybackGuard {
         if (check.clear) return GuardDecision.Allow
 
         val lines = buildList {
-            check.unwatched.take(MAX_LISTED).forEach { add("• ${it.label} has not been watched") }
-            if (check.unwatched.size > MAX_LISTED) add("• …and ${check.unwatched.size - MAX_LISTED} more")
-            check.gaps.forEach { add("• ${it.describe()} not in your library") }
+            check.unwatched.take(MAX_LISTED).forEach { add(words("previous_episode_unwatched", it.label)) }
+            if (check.unwatched.size > MAX_LISTED) add(words("previous_episode_more", check.unwatched.size - MAX_LISTED))
+            check.gaps.forEach { add(it.describe()) }
         }
         val choices = buildList {
             check.unwatched.firstOrNull()?.let { first ->
-                byId[first.id]?.let { add(GuardChoice("Play ${first.label} instead", GuardAction.PlayInstead(it))) }
+                byId[first.id]?.let { add(GuardChoice(words("previous_episode_play_instead", first.label), GuardAction.PlayInstead(it))) }
             }
             if (check.unwatched.isNotEmpty()) {
-                val what = if (check.unwatched.size == 1) "it" else "all ${check.unwatched.size}"
-                add(GuardChoice("Mark $what as watched and play", GuardAction.MarkWatchedThenPlay(check.unwatched.map { it.id })))
+                val mark = plural("previous_episode_mark_and_play", check.unwatched.size, check.unwatched.size)
+                add(GuardChoice(mark, GuardAction.MarkWatchedThenPlay(check.unwatched.map { it.id })))
             }
-            add(GuardChoice("Play ${item.toRef().label} anyway", GuardAction.PlayAnyway))
-            add(GuardChoice("Cancel", GuardAction.Cancel))
+            add(GuardChoice(words("previous_episode_play_anyway", item.toRef().label), GuardAction.PlayAnyway))
+            add(GuardChoice(words("previous_episode_cancel"), GuardAction.Cancel))
         }
-        val title = if (check.unwatched.isNotEmpty()) "You may have missed something" else "Something seems to be missing"
-        return GuardDecision.Ask(title, lines.joinToString("\n"), choices)
+        val title = if (check.unwatched.isNotEmpty()) words("previous_episode_missed_title") else words("previous_episode_missing_title")
+        return GuardDecision.Ask(title, lines.joined(words("words_newline")), choices)
     }
 
     private fun MediaItem.toRef() = EpisodeRef(
@@ -72,8 +76,8 @@ object PreviousEpisodePlugin : PlaybackGuard {
         label = dev.nitrate.core.details.DetailsFacts.label(this),
     )
 
-    private fun Gap.describe() = when (this) {
-        is Gap.MissingEpisodes -> if (from == to) "S$season:E$from is" else "S$season:E$from–E$to are"
-        is Gap.MissingSeason -> "Season $season is"
+    private fun Gap.describe(): Words = when (this) {
+        is Gap.MissingEpisodes -> if (from == to) words("previous_episode_gap_one", season, from) else words("previous_episode_gap_range", season, from, to)
+        is Gap.MissingSeason -> words("previous_episode_gap_season", season)
     }
 }

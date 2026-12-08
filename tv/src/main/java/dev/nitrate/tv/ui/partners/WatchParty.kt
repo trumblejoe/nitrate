@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,16 +56,17 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(party == null, { onChange(schedule.copy(party = null)) }, first) { Text(stringResource(R.string.watch_party_none)) }
         GroupSchedule.DAYS.forEachIndexed { i, d ->
+            val short = Words("", listOf(d.copy(short = true))).text()
             val on = party?.days?.contains(i) == true
             FilterChip(on, {
                 val days = (party?.days.orEmpty() - i).let { if (on) it else it + i }.sorted()
                 onChange(schedule.copy(party = if (days.isEmpty()) null else (party ?: PartyTime(emptyList())).copy(days = days)))
-            }) { Text(d.take(3)) }
+            }) { Text(short) }
         }
     }
     if (party != null) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GroupSchedule.HOURS.forEach { h -> FilterChip(party.hour == h && party.minute == 0, { onChange(schedule.copy(party = party.copy(hour = h, minute = 0))) }) { Text(GroupSchedule.clockOf(h, 0)) } }
+            GroupSchedule.HOURS.forEach { h -> FilterChip(party.hour == h && party.minute == 0, { onChange(schedule.copy(party = party.copy(hour = h, minute = 0))) }) { Text(GroupSchedule.clockOf(h, 0).text()) } }
         }
         Text(
             stringResource(R.string.watch_party_reminder, party.label),
@@ -116,15 +119,15 @@ fun WatchPartyPrompt(container: AppContainer, inPlayer: Boolean, easy: Boolean, 
 fun WatchPartyDialog(prompt: PartyPrompt, onDismiss: () -> Unit, onChoose: (PartyChoice) -> Unit) {
     val first = remember(prompt) { FocusRequester() }
     TvDialog(onDismiss, width = 760) {
-        Text(prompt.title, style = MaterialTheme.typography.headlineSmall)
-        prompt.text.lines().forEachIndexed { i, line ->
+        Text(prompt.title.text(), style = MaterialTheme.typography.headlineSmall)
+        prompt.text.text().lines().forEachIndexed { i, line ->
             Text(line, color = if (i == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             prompt.choices.forEachIndexed { i, c ->
                 val m = if (i == 0) Modifier.focusRequester(first) else Modifier
-                if (i == 0) Button(onClick = { onChoose(c) }, modifier = m) { Text(c.label) }
-                else OutlinedButton(onClick = { onChoose(c) }, modifier = m) { Text(c.label) }
+                if (i == 0) Button(onClick = { onChoose(c) }, modifier = m) { Text(c.label.text()) }
+                else OutlinedButton(onClick = { onChoose(c) }, modifier = m) { Text(c.label.text()) }
             }
             if (prompt.choices.none { it == PartyChoice.Ok }) OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         }
@@ -160,8 +163,8 @@ fun ScheduleChangePrompt(container: AppContainer, inPlayer: Boolean) {
 fun ScheduleAskDialog(prompt: dev.nitrate.core.partners.SchedulePrompt, error: String? = null, onLater: () -> Unit, onAnswer: (Boolean) -> Unit) {
     val first = remember(prompt) { FocusRequester() }
     TvDialog(onLater, width = 640) {
-        Text(prompt.title, style = MaterialTheme.typography.headlineSmall)
-        Text(prompt.text)
+        Text(prompt.title.text(), style = MaterialTheme.typography.headlineSmall)
+        Text(prompt.text.text())
         if (prompt.asks) Text(
             stringResource(R.string.watch_party_majority_decides),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -204,14 +207,14 @@ fun SessionJoinPrompt(container: AppContainer, inPlayer: Boolean, easy: Boolean)
 fun SessionJoinDialog(prompt: dev.nitrate.core.partners.SessionPrompt, problem: String? = null, onDismiss: () -> Unit, onChoose: (dev.nitrate.core.partners.SessionChoice) -> Unit) {
     val first = remember(prompt) { FocusRequester() }
     TvDialog(onDismiss, width = 760) {
-        Text(prompt.title, style = MaterialTheme.typography.headlineSmall)
-        Text(prompt.text)
+        Text(prompt.title.text(), style = MaterialTheme.typography.headlineSmall)
+        Text(prompt.text.text())
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             prompt.choices.forEachIndexed { i, c ->
                 val m = if (i == 0) Modifier.focusRequester(first) else Modifier
-                if (i == 0) Button(onClick = { onChoose(c) }, modifier = m) { Text(c.label) }
-                else OutlinedButton(onClick = { onChoose(c) }, modifier = m) { Text(c.label) }
+                if (i == 0) Button(onClick = { onChoose(c) }, modifier = m) { Text(c.label.text()) }
+                else OutlinedButton(onClick = { onChoose(c) }, modifier = m) { Text(c.label.text()) }
             }
         }
     }
@@ -231,7 +234,7 @@ fun WatchAskPrompt(container: AppContainer, onPlay: (dev.nitrate.core.model.Medi
     val due by asks.due.collectAsState()
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
-    var said by remember { mutableStateOf<String?>(null) }
+    var said by remember { mutableStateOf<Words?>(null) }
     LaunchedEffect(asks) { asks.toAsker.collect { said = it } }
     LaunchedEffect(asks) {
         asks.starts.collect { a ->
@@ -242,7 +245,7 @@ fun WatchAskPrompt(container: AppContainer, onPlay: (dev.nitrate.core.model.Medi
     said?.let { text ->
         TvDialog({ said = null }, width = 640) {
             Text(stringResource(R.string.watch_party_watch_together), style = MaterialTheme.typography.headlineSmall)
-            Text(text)
+            Text(text.text())
             val ok = remember { FocusRequester() }
             Button(onClick = { said = null }, modifier = Modifier.focusRequester(ok)) { Text(stringResource(R.string.watch_party_ok)) }
             LaunchedEffect(text) { delay(60); runCatching { ok.requestFocus() } }
@@ -252,7 +255,7 @@ fun WatchAskPrompt(container: AppContainer, onPlay: (dev.nitrate.core.model.Medi
     }
     due?.let { a ->
         val (title, text) = dev.nitrate.core.partners.AskPrompt.due(a)
-        AskDialog(a.id + "due", title, text, problem, stringResource(R.string.watch_party_start_now), onYes = { asks.startDue(true) }, onNo = { asks.startDue(false) })
+        AskDialog(a.id + "due", title.text(), text.text(), problem, stringResource(R.string.watch_party_start_now), onYes = { asks.startDue(true) }, onNo = { asks.startDue(false) })
         return
     }
     val a = asking ?: run {
@@ -261,7 +264,7 @@ fun WatchAskPrompt(container: AppContainer, onPlay: (dev.nitrate.core.model.Medi
     }
     val clock = { ms: Long -> java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(ms)) }
     val (title, text) = dev.nitrate.core.partners.AskPrompt.question(a, clock)
-    AskDialog(a.id, title, text, problem, dev.nitrate.core.partners.AskPrompt.startLabel(a, clock), onYes = { scope.launch { problem = asks.take(a) } }, onNo = { asks.decline(a) })
+    AskDialog(a.id, title.text(), text.text(), problem, dev.nitrate.core.partners.AskPrompt.startLabel(a, clock).text(), onYes = { scope.launch { problem = asks.take(a) } }, onNo = { asks.decline(a) })
 }
 
 /** An ask's dialog: the question, its yes (focused at once), and Not now (Back too) when there's one. */

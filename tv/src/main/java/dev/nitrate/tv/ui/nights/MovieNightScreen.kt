@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.nights
 
+import dev.nitrate.android.words.text
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -178,7 +179,7 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             state.picks.forEachIndexed { i, pick ->
                 val shown = safe.getOrElse(i) { pick.item }.showPictured()
-                val pickDescription = stringResource(R.string.movie_night_pick_description, shown.spokenTitle, pick.why)
+                val pickDescription = stringResource(R.string.movie_night_pick_description, shown.spokenTitle, pick.why.text())
                 Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MediaCard(
                         item = shown,
@@ -192,8 +193,8 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
                     )
                     Text(pick.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                     Text(pick.facts, style = MaterialTheme.typography.bodySmall)
-                    Text(pick.why, style = MaterialTheme.typography.bodySmall)
-                    Text(pick.viewing(groups), style = MaterialTheme.typography.labelMedium)
+                    Text(pick.why.text(), style = MaterialTheme.typography.bodySmall)
+                    Text(pick.viewing(groups).text(), style = MaterialTheme.typography.labelMedium)
                     if (state.anyVotes) Text(Votes.words(tally[pick.id] ?: 0), style = MaterialTheme.typography.labelMedium)
                 }
             }

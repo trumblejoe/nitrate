@@ -1,7 +1,9 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -73,15 +75,15 @@ class GroupWatchSessionTest {
         // 12 s behind Tommy.
         val behind = assertNotNull(SessionSync.drift(s, 98_000, false, t0 + 110_000))
         assertTrue(behind.behind)
-        assertEquals("12 s behind Tommy", behind.text)
-        assertEquals("Catch up", behind.action)
+        assertEquals("12 s behind Tommy", behind.text?.english())
+        assertEquals("Catch up", behind.action?.english())
         assertEquals(110_000, behind.targetMs)
         // 15 s ahead.
         val ahead = assertNotNull(SessionSync.drift(s, 115_500, false, t0 + 100_000))
-        assertEquals("15 s ahead of Tommy", ahead.text)
-        assertEquals("Go back to Tommy", ahead.action)
+        assertEquals("15 s ahead of Tommy", ahead.text?.english())
+        assertEquals("Go back to Tommy", ahead.action?.english())
         // Paused here while the leader plays on: still behind (Catch up plays on too).
-        assertEquals("50 s behind Tommy", SessionSync.drift(s, 50_000, true, t0 + 100_000)!!.text)
+        assertEquals("50 s behind Tommy", SessionSync.drift(s, 50_000, true, t0 + 100_000)!!.text?.english())
         // The leader paused, or the leader being the user: nothing.
         val pausedLeader = s.copy(members = s.members.map { if (it.leader) it.copy(paused = true) else it })
         assertNull(SessionSync.drift(pausedLeader, 50_000, false, t0 + 100_000))
@@ -110,30 +112,30 @@ class GroupWatchSessionTest {
     fun othersPausesAndJumpsAreOfferedNeverDone() {
         fun news(event: String, byMe: Boolean = false, position: Long = 1_450_000) =
             SessionNews(event, "g1", "The Bear", listOf("Sam"), "Sam", byMe, position, session())
-        assertEquals("Sam paused", SessionSync.noticeOf(news(SessionNews.PAUSE))!!.text)
-        assertEquals("Pause too", SessionSync.noticeOf(news(SessionNews.PAUSE))!!.action)
+        assertEquals("Sam paused", SessionSync.noticeOf(news(SessionNews.PAUSE))!!.text?.english())
+        assertEquals("Pause too", SessionSync.noticeOf(news(SessionNews.PAUSE))!!.action?.english())
         val jumped = assertIs<SessionNotice.Jumped>(SessionSync.noticeOf(news(SessionNews.SEEK)))
-        assertEquals("Sam jumped to 24:10", jumped.text)
-        assertEquals("Jump too", jumped.action)
-        assertEquals("Play too", SessionSync.noticeOf(news(SessionNews.PLAY))!!.action)
-        assertEquals("Sam joined", SessionSync.noticeOf(news(SessionNews.JOINED))!!.text)
+        assertEquals("Sam jumped to 24:10", jumped.text?.english())
+        assertEquals("Jump too", jumped.action?.english())
+        assertEquals("Play too", SessionSync.noticeOf(news(SessionNews.PLAY))!!.action?.english())
+        assertEquals("Sam joined", SessionSync.noticeOf(news(SessionNews.JOINED))!!.text?.english())
         assertNull(SessionSync.noticeOf(news(SessionNews.PAUSE, byMe = true)))
         assertNull(SessionSync.noticeOf(news(SessionNews.COUNTDOWN)))
-        assertEquals("Sam ended the Group Watch Session. You continue on your own.", SessionSync.noticeOf(news(SessionNews.ENDED))!!.text)
+        assertEquals("Sam ended the Group Watch Session. You continue on your own.", SessionSync.noticeOf(news(SessionNews.ENDED))!!.text?.english())
     }
 
     @Test
     fun theJoinPromptSaysWhoStartedItAndOffersTheBeginningToLateJoiners() {
         val gathering = session(state = GroupWatchSession.WAITING, startAt = null, joined = false, members = listOf(SessionMember("tommy", "Tommy", false, 0, leader = true)))
         val p = assertNotNull(SessionPrompt.of(gathering, t0))
-        assertEquals("Group Watch Session", p.title)
-        assertEquals("Tommy started a Group Watch Session · S1:E4 of The Bear", p.text)
-        assertEquals(listOf("Join", "Not now"), p.choices.map { it.label })
+        assertEquals("Group Watch Session", p.title?.english())
+        assertEquals("Tommy started a Group Watch Session · S1:E4 of The Bear", p.text?.english())
+        assertEquals(listOf("Join", "Not now"), p.choices.map { it.label }?.english())
 
         val late = session(position = 750_000, serverTime = t0 + 750_000, joined = false)
         val q = assertNotNull(SessionPrompt.of(late, t0 + 750_000))
-        assertEquals(listOf("Join at 12:30", "Start from the beginning", "Not now"), q.choices.map { it.label })
-        assertEquals(listOf("Join at 12:30", "Not now"), SessionPrompt.of(late, t0 + 750_000, easy = true)!!.choices.map { it.label })
+        assertEquals(listOf("Join at 12:30", "Start from the beginning", "Not now"), q.choices.map { it.label }?.english())
+        assertEquals(listOf("Join at 12:30", "Not now"), SessionPrompt.of(late, t0 + 750_000, easy = true)!!.choices.map { it.label }?.english())
 
         // Nothing once in it, or once it's over.
         assertNull(SessionPrompt.of(late.copy(joined = true), t0))
@@ -144,7 +146,7 @@ class GroupWatchSessionTest {
     fun theStarterSeesWhoItWaitsFor() {
         val group = WatchGroup("g1", "show", "The Bear", listOf(dev.nitrate.core.writing.UserRef("tommy", "Tommy"), dev.nitrate.core.writing.UserRef("suzy", "Suzy")), 0L)
         val s = session(state = GroupWatchSession.WAITING, startAt = null, members = listOf(SessionMember("me", "Me", true, 0, leader = true), SessionMember("tommy", "Tommy", false, 0)))
-        assertEquals("Waiting for Suzy to join", SessionPrompt.waiting(s, group))
+        assertEquals("Waiting for Suzy to join", SessionPrompt.waiting(s, group)?.english())
         assertNull(SessionPrompt.waiting(s.copy(state = GroupWatchSession.PLAYING), group))
     }
 

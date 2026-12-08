@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,7 +77,8 @@ fun DiaryScreen(actions: AppActions) {
     val list = entries?.getOrNull()
     val rewatches = remember(list) { list?.let(Diary::rewatches).orEmpty() }
     val groupsInfo by actions.container.partners.collectAsState()
-    fun groupName(id: String) = groupsInfo?.groups?.firstOrNull { it.id == id }?.let(dev.nitrate.core.partners.WithChip::nameOf)
+    val groupNames = groupsInfo?.groups.orEmpty().associate { it.id to dev.nitrate.core.partners.WithChip.nameOf(it).text() }
+    fun groupName(id: String) = groupNames[id]
     // Playlist sittings say which playlist (asked only when the diary has some).
     val playlistNames by produceState(emptyMap<String, String>(), list) {
         if (list?.any { it.playlistId != null } == true) value = runCatching { actions.server.playlists().associate { it.id to it.name } }.getOrDefault(emptyMap())

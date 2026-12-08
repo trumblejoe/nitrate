@@ -1,5 +1,7 @@
 package dev.nitrate.core.nights
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.diary.DiaryEntry
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -110,7 +112,7 @@ data class NightPerson(val id: String, val name: String, val kind: Kind) {
 data class Candidate(
     val parts: List<MediaItem>,
     val groupId: String? = null,
-    val groupName: String? = null,
+    val groupName: Words? = null,
     /** The group's title holding [parts] (a show, playlist, collection or film), with [groupId]. */
     val groupTitleId: String? = null,
     /** "Because you watched …": the title it came from. */
@@ -139,7 +141,7 @@ data class QueuedTitle(val id: String, val name: String, val addedBy: String, va
 /** One of the three dealt. [parts] what it plays, in order, fitting the time. */
 data class Pick(
     val parts: List<MediaItem>,
-    val why: String,
+    val why: Words,
     val groupId: String? = null,
     val fromQueue: Boolean = false,
     /** The group's title it's part of, with [groupId] (for "Watching in the same room"). */
@@ -161,7 +163,7 @@ data class Pick(
     ).joinToString(" · ")
 
     /** "Group · Tommy" for a group's part ([groups]: the user's), else "Individual" (core `Viewing`). */
-    fun viewing(groups: List<WatchGroup>): String =
+    fun viewing(groups: List<WatchGroup>): Words =
         groups.firstOrNull { it.id == groupId }?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL
 
     /** "then S2:E2, S2:E3" for a show's further parts; null for one part. */
@@ -211,7 +213,7 @@ object Deal {
         Queue.ordered(queue).firstNotNullOfOrNull { q ->
             queued(q)?.let { fitted(it, time) }?.takeIf { it.first.id !in dealtBefore && age.fits(it.rating, scale) }?.let { q to it }
         }?.let { (q, c) ->
-            picks += Pick(c.parts, "From tonight's queue, added by ${q.addedBy}", c.groupId, fromQueue = true, groupTitleId = c.groupTitleId)
+            picks += Pick(c.parts, words("nights_why_queue", q.addedBy), c.groupId, fromQueue = true, groupTitleId = c.groupTitleId)
             titles += c.titleId
         }
         val fitting = candidates.mapNotNull { fitted(it, time) }.filter { mood.fits(it.first, it.showGenres) && age.fits(it.rating, scale) }
@@ -237,11 +239,11 @@ object Deal {
         return c.copy(parts = kept)
     }
 
-    fun why(c: Candidate): String = when {
-        c.groupId != null -> "Next with ${c.groupName ?: "your group"}, who is here"
-        c.collection != null -> "Next in ${c.collection}"
-        c.because != null -> "Because you watched ${c.because}"
-        else -> "Nobody here has seen it"
+    fun why(c: Candidate): Words = when {
+        c.groupId != null -> words("nights_why_group", c.groupName ?: words("partners_party_your_group"))
+        c.collection != null -> words("nights_why_collection", c.collection)
+        c.because != null -> words("nights_why_because", c.because)
+        else -> words("nights_why_unseen")
     }
 
     internal fun score(c: Candidate, taste: Taste, seed: Int): Double {

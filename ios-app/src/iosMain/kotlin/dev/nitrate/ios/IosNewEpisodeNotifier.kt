@@ -1,5 +1,7 @@
 package dev.nitrate.ios
 
+import dev.nitrate.android.words.string
+import dev.nitrate.core.words.joined
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -74,9 +76,13 @@ class IosNewEpisodeNotifier(private val server: MediaServer, private val store: 
             // This party's own reminder knows its time and part; the one after it only its time.
             val shown = if (at == party.reminderAtMs) party else party.copy(atMs = party.nextAtMs, startsAtMs = party.nextAtMs, delays = emptyList(), ask = null)
             val with = dev.nitrate.core.partners.PartyPrompt.names(g.others.map { it.name })
+            val body = listOfNotNull(
+                dev.nitrate.core.words.words("partners_party_with", with), shown.clock,
+                shown.partLabel.takeIf { at == party.reminderAtMs }?.let { dev.nitrate.core.words.Words.plain(it) },
+            ).joined().string()
             val content = UNMutableNotificationContent().apply {
                 setTitle(g.seriesName)
-                setBody(listOfNotNull("Group Watch Session with $with", shown.clock, shown.partLabel.takeIf { at == party.reminderAtMs }).joinToString(" · "))
+                setBody(body)
                 setUserInfo(mapOf<Any?, Any?>(PARTY to g.id))
             }
             val date = platform.Foundation.NSDate(timeIntervalSinceReferenceDate = at / 1000.0 - 978_307_200.0)

@@ -4,6 +4,7 @@ import dev.nitrate.core.jellyfin.JellyfinJson
 import dev.nitrate.core.jellyfin.NightDto
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.assertNull
 
 class ServerNightTest {

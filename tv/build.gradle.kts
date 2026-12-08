@@ -57,6 +57,8 @@ android {
 
     // Test fixtures shared with :mobile (fake server, sample artwork).
     sourceSets["test"].kotlin.srcDir("../testing/src")
+    // Test helpers that need Android (Robolectric), for the two Android apps only.
+    sourceSets["test"].kotlin.srcDir("../testing/android")
     sourceSets["test"].resources.srcDir("../testing/resources")
 
     testOptions {
@@ -121,6 +123,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
+    // The shared code's words (Compose resources) are read through an Android context, which the tests set.
+    testImplementation("org.jetbrains.compose.components:components-resources:${libs.versions.compose.multiplatform.get()}")
     testImplementation(libs.roborazzi.compose)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

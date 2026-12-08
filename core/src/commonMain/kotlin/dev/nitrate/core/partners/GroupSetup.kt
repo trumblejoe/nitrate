@@ -1,5 +1,8 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.words
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
 
@@ -23,19 +26,19 @@ data class GroupSetup(
     /** Whether the server invites several people into one group (feature `invitebatch`); else one person. */
     val several: Boolean = true,
 ) {
-    enum class Step(val title: String) {
-        WHAT("What to watch"),
-        WHO("Who with"),
-        PACE("Release schedule"),
-        SESSION("Group Watch Session"),
-        TOGETHER("Together"),
+    enum class Step(val title: Words) {
+        WHAT(words("partners_setup_what")),
+        WHO(words("partners_setup_who")),
+        PACE(words("partners_setup_pace")),
+        SESSION(words("partners_setup_session")),
+        TOGETHER(words("partners_setup_together")),
     }
 
     /** What the page says under its heading: the first, that Group viewing is kept apart ([Viewing.EXPLAINED]). */
-    val note: String? get() = if (step == Step.WHAT) Viewing.EXPLAINED else null
+    val note: Words? get() = if (step == Step.WHAT) Viewing.EXPLAINED else null
 
     /** "Step 2 of 5 · Who with". */
-    val heading: String get() = "Step ${step.ordinal + 1} of ${Step.entries.size} · ${step.title}"
+    val heading: Words get() = words("partners_setup_heading", step.ordinal + 1, Step.entries.size, step.title)
 
     /** Whether this page has what it needs to go on. */
     val canGoOn: Boolean get() = when (step) {
@@ -79,7 +82,7 @@ data class GroupSetup(
     fun type(name: String): GroupSetup = if (several) copy(typed = name) else copy(typed = name, people = if (name.isNotBlank()) emptyList() else people)
 
     /** What's chosen so far, for the last page: "Severance and The Bear · Thursdays 7pm, together". */
-    val summary: String get() = WatchPartners.names(titles.map { it.name }) + " · " + schedule.label
+    val summary: Words get() = listOf(WatchPartners.names(titles.map { it.name }), schedule.label).joined()
 
     /**
      * Sends the invites for a new group ([MediaServer.askPartner] with the titles and the schedule):
@@ -98,6 +101,6 @@ data class GroupSetup(
         fun newBatchId(): String = kotlin.uuid.Uuid.random().toString()
 
         /** What the invite says once sent (whether the account exists is never told). */
-        const val SENT = "Sent. If this person is on this server, they will see it the next time they open Nitrate."
+        val SENT = words("partners_setup_sent")
     }
 }

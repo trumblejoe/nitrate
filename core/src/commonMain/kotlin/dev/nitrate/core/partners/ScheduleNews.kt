@@ -1,5 +1,8 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+
 /**
  * What the Companion tells the open apps about a group's schedule change, as it happens (sent
  * with the watch parties' header, [PartyNews.HEADER], and told apart by [kind]): a change someone
@@ -24,7 +27,7 @@ data class ScheduleNews(
     val outcome: String? = null,
 ) {
     /** "Severance and The Bear". */
-    val titleNames: String get() = WatchPartners.names(titles)
+    val titleNames: Words get() = WatchPartners.names(titles)
 
     companion object {
         const val ASK = "schedule-ask"
@@ -52,32 +55,33 @@ data class ScheduleNews(
  * Bear to Thursdays 7pm. Agree?": Yes / No, voted with `voteSchedule`), or how one went ("The
  * schedule of The Bear changed to Thursdays 7pm." / "… stays Binge.") with OK.
  */
-data class SchedulePrompt(val groupId: String, val changeId: String, val title: String, val text: String, val asks: Boolean) {
+data class SchedulePrompt(val groupId: String, val changeId: String, val title: Words, val text: Words, val asks: Boolean) {
     companion object {
-        const val TITLE_ASK = "Change the schedule?"
-        const val TITLE_CHANGED = "Schedule changed"
-        const val TITLE_KEPT = "Schedule stays"
+        val TITLE_ASK = words("partners_schedule_title_ask")
+        val TITLE_CHANGED = words("partners_schedule_title_changed")
+        val TITLE_KEPT = words("partners_schedule_title_kept")
 
         /** The question for a change [from] asked for. */
-        fun askText(from: String, titles: String, proposed: GroupSchedule) =
-            "$from asks to change the schedule of $titles to ${proposed.label}. Agree?"
+        fun askText(from: Any, titles: Words, proposed: GroupSchedule): Words =
+            words("partners_schedule_ask_text", from, titles, proposed.label)
 
         /** The prompt for [news] (null: nothing to show, e.g. the user's own ask). */
         fun of(news: ScheduleNews): SchedulePrompt? = when (news.kind) {
             ScheduleNews.ASK -> if (news.fromMe) null else SchedulePrompt(
-                news.groupId, news.changeId, TITLE_ASK, askText(news.fromName.ifBlank { "Someone" }, news.titleNames, news.proposed), asks = true,
+                news.groupId, news.changeId, TITLE_ASK, askText(news.fromName.ifBlank { null } ?: words("partners_party_someone"), news.titleNames, news.proposed), asks = true,
             )
             ScheduleNews.DONE -> {
                 val kept = news.current?.label ?: GroupSchedule().label
                 when (news.outcome) {
-                    ScheduleNews.PASSED -> SchedulePrompt(news.groupId, news.changeId, TITLE_CHANGED, "The schedule of ${news.titleNames} changed to ${news.proposed.label}.", asks = false)
+                    ScheduleNews.PASSED -> SchedulePrompt(news.groupId, news.changeId, TITLE_CHANGED, words("partners_schedule_changed_to", news.titleNames, news.proposed.label), asks = false)
                     ScheduleNews.FAILED -> SchedulePrompt(
                         news.groupId, news.changeId, TITLE_KEPT,
-                        "Not enough of the group agreed${if (news.fromMe) "" else " to ${news.fromName}'s change"}. The schedule of ${news.titleNames} stays $kept.", asks = false,
+                        if (news.fromMe) words("partners_schedule_failed_mine", news.titleNames, kept)
+                        else words("partners_schedule_failed", news.fromName, news.titleNames, kept), asks = false,
                     )
                     ScheduleNews.LAPSED -> SchedulePrompt(
                         news.groupId, news.changeId, TITLE_KEPT,
-                        "The change to ${news.proposed.label} lapsed after 7 days. The schedule of ${news.titleNames} stays $kept.", asks = false,
+                        words("partners_schedule_lapsed", news.proposed.label, news.titleNames, kept), asks = false,
                     )
                     else -> null
                 }

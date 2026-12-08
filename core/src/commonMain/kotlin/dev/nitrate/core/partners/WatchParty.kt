@@ -1,5 +1,11 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Clock
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.words
+
 /**
  * A watch group's recurring Group Watch Session (Companion feature `party`; called "party" in code
  * and stored data, which keep their names): one or more weekdays
@@ -9,13 +15,13 @@ package dev.nitrate.core.partners
  */
 data class PartyTime(val days: List<Int>, val hour: Int = 20, val minute: Int = 0) {
     /** "Thursdays 8pm", "Mondays and Thursdays 8:30pm", "Every day 8pm". */
-    val label: String get() {
+    val label: Words get() {
         val d = days.distinct().sorted().filter { it in 0..6 }
         val when_ = when {
-            d.size == 7 -> "Every day"
-            else -> WatchPartners.names(d.map { GroupSchedule.DAYS[it] + "s" })
+            d.size == 7 -> words("partners_party_every_day")
+            else -> WatchPartners.names(d.map { EVERY[it] })
         }
-        return "$when_ ${GroupSchedule.clockOf(hour, minute)}"
+        return words("partners_party_days_at", when_, Clock(hour, minute))
     }
 
     /**
@@ -37,6 +43,12 @@ data class PartyTime(val days: List<Int>, val hour: Int = 20, val minute: Int = 
     }
 
     companion object {
+        /** "Sundays" … "Saturdays": a weekly day in a sentence. */
+        val EVERY = listOf(
+            words("partners_every_sunday"), words("partners_every_monday"), words("partners_every_tuesday"), words("partners_every_wednesday"),
+            words("partners_every_thursday"), words("partners_every_friday"), words("partners_every_saturday"),
+        )
+
         const val DAY_MS = 86_400_000L
 
         /** 0 = Sunday for a day count since 1 January 1970 (a Thursday). */
@@ -52,7 +64,7 @@ data class PartyAsk(val id: String, val fromName: String, val kind: String, val 
     val skip get() = kind == SKIP
 
     /** "Suzy asks to postpone by 30 minutes", "Suzy asks to skip tonight's Group Watch Session". */
-    val text: String get() = if (skip) "$fromName asks to skip tonight's Group Watch Session" else "$fromName asks to postpone by $minutes minutes"
+    val text: Words get() = if (skip) words("partners_party_ask_skip", fromName) else plural("partners_party_ask_later", minutes, fromName, minutes)
 
     companion object {
         const val LATER = "later"
@@ -87,7 +99,7 @@ data class WatchParty(
     val offsetMinutes: Int = 0,
 ) {
     /** "8:00", "8:15" (the group's time, as set). */
-    val clock: String get() = clockAt(startsAtMs, offsetMinutes)
+    val clock: Words get() = clockAt(startsAtMs, offsetMinutes)
 
     /** When this party's reminder is due: 15 minutes before it starts. */
     val reminderAtMs: Long get() = startsAtMs - LEAD_MS
@@ -109,11 +121,11 @@ data class WatchParty(
     fun joinable(nowMs: Long): Boolean = !skipped && nowMs >= startsAtMs - JOIN_EARLY_MS && nowMs < startsAtMs + GRACE_MS
 
     /** "Tonight's Group Watch Session: 8:15 · S1:E4", "Tonight's Group Watch Session is off", "Next Group Watch Session: Thursday 8:00". */
-    fun line(nowMs: Long): String {
+    fun line(nowMs: Long): Words {
         val tonight = startsAtMs - nowMs < 18 * 3_600_000L
-        if (skipped) return if (tonight) "Tonight's Group Watch Session is off" else "The next Group Watch Session is off"
-        val head = if (tonight) "Tonight's Group Watch Session: $clock" else "Next Group Watch Session: ${dayOf(startsAtMs, offsetMinutes)} $clock"
-        return listOfNotNull(head, partLabel).joinToString(" · ")
+        if (skipped) return if (tonight) words("partners_party_tonight_off") else words("partners_party_next_off")
+        val head = if (tonight) words("partners_party_tonight_at", clock) else words("partners_party_next_at", dayOf(startsAtMs, offsetMinutes), clock)
+        return listOfNotNull(head, partLabel?.let { Words.plain(it) }).joined()
     }
 
     companion object {
@@ -121,16 +133,15 @@ data class WatchParty(
         const val JOIN_EARLY_MS = 60 * 60_000L
         const val GRACE_MS = 3 * 3_600_000L
 
-        /** "8:00" at [ms] in a zone [offsetMinutes] from UTC. */
-        fun clockAt(ms: Long, offsetMinutes: Int): String {
+        /** "8:00 PM" at [ms] in a zone [offsetMinutes] from UTC. */
+        fun clockAt(ms: Long, offsetMinutes: Int): Words {
             val minutes = (ms + offsetMinutes * 60_000L).floorDiv(60_000L).mod(24 * 60L).toInt()
-            val h = (minutes / 60).let { if (it % 12 == 0) 12 else it % 12 }
-            return "$h:" + (minutes % 60).toString().padStart(2, '0')
+            return Words("", listOf(Clock(minutes / 60, minutes % 60)))
         }
 
         /** "Thursday" at [ms] in a zone [offsetMinutes] from UTC. */
-        fun dayOf(ms: Long, offsetMinutes: Int): String =
-            GroupSchedule.DAYS[PartyTime.weekday((ms + offsetMinutes * 60_000L).floorDiv(PartyTime.DAY_MS))]
+        fun dayOf(ms: Long, offsetMinutes: Int): Words =
+            Words("", listOf(GroupSchedule.DAYS[PartyTime.weekday((ms + offsetMinutes * 60_000L).floorDiv(PartyTime.DAY_MS))]))
     }
 }
 
@@ -173,14 +184,10 @@ data class PartyNews(
  * postponement to agree to, the start-without question, or news to acknowledge. Easy mode keeps
  * only Join and Not tonight.
  */
-data class PartyPrompt(val groupId: String, val title: String, val text: String, val choices: List<PartyChoice>, val party: WatchParty) {
+data class PartyPrompt(val groupId: String, val title: Words, val text: Words, val choices: List<PartyChoice>, val party: WatchParty) {
     companion object {
         /** "Tommy", "Tommy & Suzy", "Tommy, Suzy & Kim". */
-        fun names(others: List<String>): String = when (others.size) {
-            0 -> "your group"
-            1 -> others[0]
-            else -> others.dropLast(1).joinToString(", ") + " & " + others.last()
-        }
+        fun names(others: List<String>): Words = if (others.isEmpty()) words("partners_party_your_group") else WithChip.and(others)
 
         /**
          * The prompt for [news] (null: nothing to ask, e.g. the user did it themselves, or it's
@@ -189,35 +196,36 @@ data class PartyPrompt(val groupId: String, val title: String, val text: String,
         fun of(news: PartyNews, easy: Boolean = false): PartyPrompt? {
             val p = news.party ?: return null
             val with = names(news.others)
-            val by = news.byName ?: "Someone"
+            val by: Any = news.byName ?: words("partners_party_someone")
+            val series = Words.plain(news.seriesName)
             return when (news.kind) {
-                PartyNews.REMINDER -> if (!p.going) null else reminder(news.groupId, with, news.seriesName, p, easy)
+                PartyNews.REMINDER -> if (!p.going) null else reminder(news.groupId, with, series, p, easy)
                 PartyNews.OPEN -> if (p.skipped) PartyPrompt(
-                    news.groupId, news.seriesName, "The Group Watch Session with $with is off this time. ${news.seriesName} continues as the group's schedule says.",
+                    news.groupId, series, words("partners_party_off_this_time", with, news.seriesName),
                     listOf(PartyChoice.Ok), p,
-                ) else reminder(news.groupId, with, news.seriesName, p, easy)
+                ) else reminder(news.groupId, with, series, p, easy)
                 PartyNews.PUSHED -> if (news.byMe) null else PartyPrompt(
-                    news.groupId, "Group Watch Session moved", "$by postponed it by ${news.minutes} min (${p.clock})",
+                    news.groupId, words("partners_party_moved"), words("partners_party_moved_by", by, news.minutes, p.clock),
                     listOf(PartyChoice.Ok), p,
                 )
                 PartyNews.ASKED -> {
                     val ask = p.ask ?: return null
                     if (news.byMe || ask.voted) null
                     else PartyPrompt(
-                        news.groupId, "Group Watch Session with $with", "${ask.text}. Agree?",
+                        news.groupId, words("partners_party_with", with), words("partners_party_agree", ask.text),
                         listOf(PartyChoice.Vote(ask.id, true), PartyChoice.Vote(ask.id, false)), p,
                     )
                 }
                 PartyNews.SKIPPED -> if (news.byMe) null else PartyPrompt(
-                    news.groupId, "No Group Watch Session tonight", "Tonight's Group Watch Session with $with is off. ${news.seriesName} continues as the group's schedule says.",
+                    news.groupId, words("partners_party_none_tonight"), words("partners_party_tonight_off_with", with, news.seriesName),
                     listOf(PartyChoice.Ok), p,
                 )
                 PartyNews.WITHOUT -> {
                     if (p.iCantMake || p.cantMake.isEmpty() || p.started) return null
                     val missing = names(p.cantMake)
                     PartyPrompt(
-                        news.groupId, "Group Watch Session with $with",
-                        "$missing cannot make it tonight. Start the Group Watch Session without ${if (p.cantMake.size == 1) "them" else "them all"}? $missing will fall behind.",
+                        news.groupId, words("partners_party_with", with),
+                        if (p.cantMake.size == 1) words("partners_party_without_one", missing) else words("partners_party_without_all", missing),
                         listOf(PartyChoice.Join, PartyChoice.NotTonight), p,
                     )
                 }
@@ -226,8 +234,8 @@ data class PartyPrompt(val groupId: String, val title: String, val text: String,
         }
 
         /** The reminder (also what opening tonight's party from a card or Settings shows). */
-        fun reminder(groupId: String, with: String, title: String, p: WatchParty, easy: Boolean = false): PartyPrompt {
-            val text = listOfNotNull("Group Watch Session with $with", p.clock, p.partLabel).joinToString(" · ")
+        fun reminder(groupId: String, with: Words, title: Words, p: WatchParty, easy: Boolean = false): PartyPrompt {
+            val text = listOfNotNull(words("partners_party_with", with), p.clock, p.partLabel?.let { Words.plain(it) }).joined()
             val choices = buildList {
                 add(PartyChoice.Join)
                 if (!easy) {
@@ -241,32 +249,35 @@ data class PartyPrompt(val groupId: String, val title: String, val text: String,
                 if (!easy && !p.iCantMake) add(PartyChoice.CantMake)
                 p.ask?.takeIf { !it.voted && !it.mine && !easy }?.let { add(PartyChoice.Vote(it.id, true)); add(PartyChoice.Vote(it.id, false)) }
             }
-            val note = p.ask?.takeIf { !it.mine }?.let { "\n${it.text}." }.orEmpty() +
-                p.delays.lastOrNull()?.let { d -> "\n${if (d.mine) "You" else d.name} postponed it by ${d.minutes} min." }.orEmpty()
-            return PartyPrompt(groupId, title, text + note, choices, p)
+            val note = listOfNotNull(
+                text,
+                p.ask?.takeIf { !it.mine }?.let { words("partners_party_sentence", it.text) },
+                p.delays.lastOrNull()?.let { d -> if (d.mine) words("partners_party_you_postponed", d.minutes) else words("partners_party_they_postponed", d.name, d.minutes) },
+            ).joined(words("words_newline"))
+            return PartyPrompt(groupId, title, note, choices, p)
         }
     }
 }
 
 /** A button of a [PartyPrompt]. */
 sealed interface PartyChoice {
-    val label: String
+    val label: Words
 
     /** Join (the first to join starts the watch party). */
-    data object Join : PartyChoice { override val label = "Join" }
+    data object Join : PartyChoice { override val label = words("partners_party_join") }
 
     /** Push it back: 15 at once, 30 and 60 ask the group. */
-    data class Later(val minutes: Int) : PartyChoice { override val label = "+$minutes min" }
+    data class Later(val minutes: Int) : PartyChoice { override val label = words("partners_party_later", minutes) }
 
     /** Ask the group to skip tonight (if it doesn't pass, the user can't make it). */
-    data object NotTonight : PartyChoice { override val label = "Not tonight" }
+    data object NotTonight : PartyChoice { override val label = words("partners_party_not_tonight") }
 
     /** Just the user can't make it; the others go ahead without them. */
-    data object CantMake : PartyChoice { override val label = "Cannot make it" }
+    data object CantMake : PartyChoice { override val label = words("partners_party_cant_make") }
 
-    data class Vote(val requestId: String, val yes: Boolean) : PartyChoice { override val label = if (yes) "Yes" else "No" }
+    data class Vote(val requestId: String, val yes: Boolean) : PartyChoice { override val label = if (yes) words("partners_party_yes") else words("partners_party_no") }
 
-    data object Ok : PartyChoice { override val label = "OK" }
+    data object Ok : PartyChoice { override val label = words("partners_party_ok") }
 }
 
 /** What joining tonight's party means: start it (the user's first), or join the live session already going (null while its starter sets it up). */

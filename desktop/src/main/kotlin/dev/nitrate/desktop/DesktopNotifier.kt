@@ -1,5 +1,6 @@
 package dev.nitrate.desktop
 
+import dev.nitrate.android.words.string
 import dev.nitrate.android.notifications.NewEpisodeNotifier
 import dev.nitrate.android.notifications.NotificationChecks
 import dev.nitrate.android.notifications.NotificationMemory
@@ -75,12 +76,10 @@ class DesktopNotifier(
             override fun newEpisodes(seriesId: String, title: String, text: String, openItemId: String, seasons: Boolean) = tray.show(title, text, openItemId)
             override fun social(key: String, title: String, text: String, kind: SocialKind, openInvites: Boolean) =
                 tray.show(title, text, if (openInvites) dev.nitrate.mobile.ui.OPEN_INVITES else null)
-            override fun scheduleAsk(ask: ScheduleNews) {
-                val prompt = SchedulePrompt.of(ask) ?: return
-                tray.show(prompt.title, prompt.text, dev.nitrate.mobile.ui.SCHEDULE_PREFIX + ask.groupId)
-            }
-            override fun partyAsk(group: WatchGroup, ask: PartyAsk) =
-                tray.show("Group Watch Session with ${PartyPrompt.names(group.others.map { it.name })}", "${ask.text}. Agree?", dev.nitrate.mobile.ui.PARTY_PREFIX + group.id)
+            override fun scheduleAsk(ask: ScheduleNews, title: String, text: String) =
+                tray.show(title, text, dev.nitrate.mobile.ui.SCHEDULE_PREFIX + ask.groupId)
+            override fun partyAsk(group: WatchGroup, ask: PartyAsk, title: String, text: String) =
+                tray.show(title, text, dev.nitrate.mobile.ui.PARTY_PREFIX + group.id)
             override fun party(groupId: String, title: String, text: String, party: WatchParty) =
                 tray.show(title, text, dev.nitrate.mobile.ui.PARTY_PREFIX + groupId)
         },
@@ -155,7 +154,7 @@ class DesktopNotifier(
         if (!parties.value) return
         groups.forEach { g ->
             val at = g.party?.nextReminderAt(nowMs) ?: return@forEach
-            remindAt(g.id, g.seriesName, PartyPrompt.names(g.others.map { it.name }), at)
+            remindAt(g.id, g.seriesName, PartyPrompt.names(g.others.map { it.name }).string(), at)
         }
     }
 

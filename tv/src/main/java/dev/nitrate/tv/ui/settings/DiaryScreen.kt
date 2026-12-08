@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,8 @@ import java.util.Locale
  */
 @Composable
 fun DiaryScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersInfo? = null) {
-    fun groupName(id: String) = groups?.groups?.firstOrNull { it.id == id }?.let(dev.nitrate.core.partners.WithChip::nameOf)
+    val groupNames = groups?.groups.orEmpty().associate { it.id to dev.nitrate.core.partners.WithChip.nameOf(it).text() }
+    fun groupName(id: String) = groupNames[id]
     var reload by remember { mutableIntStateOf(0) }
     val entries by produceState<Result<List<DiaryEntry>>?>(null, reload) { value = runCatching { server.diary() } }
     var editing by remember { mutableStateOf<DiaryEntry?>(null) }

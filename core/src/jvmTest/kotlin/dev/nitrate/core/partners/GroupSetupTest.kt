@@ -1,8 +1,10 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import org.junit.Assert.assertEquals
+import dev.nitrate.core.words.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -15,7 +17,7 @@ class GroupSetupTest {
 
     @Test fun stepsOnlyGoOnWithWhatTheyNeedAndBackStepsBack() {
         var s = GroupSetup()
-        assertEquals("Step 1 of 5 · What to watch", s.heading)
+        assertEquals("Step 1 of 5 · What to watch", s.heading?.english())
         assertFalse(s.canGoOn)
         assertEquals(s, s.next())
         assertNull(s.back())

@@ -9,6 +9,7 @@ import dev.nitrate.android.notifications.NewEpisodeNotifier
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.testing.FakeServer
+import dev.nitrate.testing.en
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -62,7 +63,7 @@ class NewEpisodeNotifierTest {
         notifier.remindParty("g2", "The Night Reel", "Tommy & Suzy")
         val posted = manager.allNotifications.single()
         assertEquals("The Night Reel", posted.extras.getString("android.title"))
-        assertEquals("Group Watch Session with Tommy & Suzy · ${party.clock} · S1:E4", posted.extras.getCharSequence("android.text").toString())
+        assertEquals("Group Watch Session with Tommy & Suzy · ${party.clock.en()} · S1:E4", posted.extras.getCharSequence("android.text").toString())
         assertEquals(listOf("Join", "+15 min", "Not tonight"), posted.actions.map { it.title.toString() })
 
         // Pushed back an hour since the wake-up was set, or off tonight: nothing now.
@@ -101,7 +102,7 @@ class NewEpisodeNotifierTest {
         notifier.checkInvites()
         val posted = manager.allNotifications.single()
         assertEquals("Change the schedule?", posted.extras.getString("android.title"))
-        assertEquals("Sam asks to change the schedule of The Night Reel to Thursdays 7pm. Agree?", posted.extras.getCharSequence("android.text").toString())
+        assertEquals("Sam asks to change the schedule of The Night Reel to Every Thursday, 7:00\u202FPM. Agree?", posted.extras.getCharSequence("android.text").toString())
         assertEquals(listOf("Yes", "No"), posted.actions.map { it.title.toString() })
         assertEquals("partner_requests", posted.channelId)
 

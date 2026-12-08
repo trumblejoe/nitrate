@@ -1,11 +1,14 @@
 package dev.nitrate.core.plugins
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.english
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import dev.nitrate.core.words.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -27,15 +30,15 @@ class CheckBeforeSendingTest {
 
     private fun guard(decision: GuardDecision) = object : PlaybackGuard {
         override val id = "test"
-        override val name = "Test"
-        override val description = ""
+        override val name = Words.plain("Test")
+        override val description = Words.NONE
         override val enabledByDefault = true
         override suspend fun beforePlay(item: MediaItem, host: PluginHost) = decision
     }
 
     private fun registry(decision: GuardDecision) = PluginRegistry(listOf(guard(decision)), PluginHost(server, store))
 
-    private fun asking(vararg actions: GuardAction) = GuardDecision.Ask("Wait", "Really?", actions.map { GuardChoice(it.toString(), it) })
+    private fun asking(vararg actions: GuardAction) = GuardDecision.Ask(Words.plain("Wait"), Words.plain("Really?"), actions.map { GuardChoice(Words.plain(it.toString()), it) })
 
     @Test fun allowedSendsTheItemAndAsksNothing() = runTest {
         var asked = 0
@@ -64,8 +67,8 @@ class CheckBeforeSendingTest {
         val heard = mutableListOf<String>()
         val later = object : PlaybackGuard {
             override val id = "later"
-            override val name = "Later"
-            override val description = ""
+            override val name = Words.plain("Later")
+            override val description = Words.NONE
             override val enabledByDefault = true
             override suspend fun beforePlay(item: MediaItem, host: PluginHost) = GuardDecision.Allow
             override fun noteOrigin(item: MediaItem, host: PluginHost, origin: dev.nitrate.core.partners.PlayOrigin?) { heard += "${item.id} $origin" }

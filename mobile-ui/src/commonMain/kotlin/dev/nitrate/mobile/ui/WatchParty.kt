@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -50,17 +52,18 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit) 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FilterChip(party == null, { onChange(schedule.copy(party = null)) }, label = { Text(stringResource(Res.string.watch_party_none)) })
         GroupSchedule.DAYS.forEachIndexed { i, d ->
+            val short = Words("", listOf(d.copy(short = true))).text()
             val on = party?.days?.contains(i) == true
             FilterChip(on, {
                 val days = (party?.days.orEmpty() - i).let { if (on) it else it + i }.sorted()
                 onChange(schedule.copy(party = if (days.isEmpty()) null else (party ?: PartyTime(emptyList())).copy(days = days)))
-            }, label = { Text(d.take(3)) })
+            }, label = { Text(short) })
         }
     }
     if (party != null) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GroupSchedule.HOURS.forEach { h ->
-                FilterChip(party.hour == h && party.minute == 0, { onChange(schedule.copy(party = party.copy(hour = h, minute = 0))) }, label = { Text(GroupSchedule.clockOf(h, 0)) })
+                FilterChip(party.hour == h && party.minute == 0, { onChange(schedule.copy(party = party.copy(hour = h, minute = 0))) }, label = { Text(GroupSchedule.clockOf(h, 0).text()) })
             }
         }
         Text(
@@ -119,13 +122,13 @@ fun WatchPartySheet(prompt: PartyPrompt, onDismiss: () -> Unit, onChoose: (Party
 @Composable
 fun WatchPartyChoices(prompt: PartyPrompt, onDismiss: () -> Unit, onChoose: (PartyChoice) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(prompt.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        prompt.text.lines().forEachIndexed { i, line ->
+        Text(prompt.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        prompt.text.text().lines().forEachIndexed { i, line ->
             Text(line, style = if (i == 0) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium, color = if (i == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             prompt.choices.forEachIndexed { i, c ->
-                if (i == 0) Button(onClick = { onChoose(c) }) { Text(c.label) } else OutlinedButton(onClick = { onChoose(c) }) { Text(c.label) }
+                if (i == 0) Button(onClick = { onChoose(c) }) { Text(c.label.text()) } else OutlinedButton(onClick = { onChoose(c) }) { Text(c.label.text()) }
             }
         }
         if (prompt.choices.none { it == PartyChoice.Ok }) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
@@ -163,8 +166,8 @@ fun ScheduleChangePrompt(actions: AppActions, inPlayer: Boolean) {
 @Composable
 fun ScheduleChangeChoices(prompt: dev.nitrate.core.partners.SchedulePrompt, onLater: () -> Unit, onAnswer: (Boolean) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(prompt.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(prompt.text, style = MaterialTheme.typography.bodyLarge)
+        Text(prompt.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(prompt.text.text(), style = MaterialTheme.typography.bodyLarge)
         if (prompt.asks) Text(
             stringResource(Res.string.watch_party_decides),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

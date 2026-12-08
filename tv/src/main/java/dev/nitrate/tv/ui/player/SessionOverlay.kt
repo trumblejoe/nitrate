@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -98,7 +99,7 @@ fun SessionNoticeBanner(notice: SessionNotice?, controlsUp: Boolean, modifier: M
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(n.text, style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text(n.text.text(), style = MaterialTheme.typography.titleMedium, color = Color.White)
         n.action?.let { a ->
             Text(
                 if (controlsUp) stringResource(R.string.session_overlay_action_controls_up, a) else stringResource(R.string.session_overlay_action_press_ok, a),

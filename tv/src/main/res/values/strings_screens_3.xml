@@ -859,10 +859,8 @@
     </plurals>
     <string name="watch_partners_every_week">Every week</string>
     <string name="watch_partners_every_other_week">Every other week</string>
-    <string name="watch_partners_on_the">On the</string>
     <string name="watch_partners_day_earlier">A day earlier in the month</string>
     <string name="watch_partners_day_later">A day later in the month</string>
-    <string name="watch_partners_of_each_month">of each month</string>
     <string name="watch_partners_at">At</string>
     <string name="watch_partners_hour_earlier">An hour earlier, now %1$s</string>
     <string name="watch_partners_hour_later">An hour later, now %1$s</string>
@@ -899,6 +897,7 @@
     <string name="watch_partners_leave">Leave</string>
     <string name="watch_partners_waiting">Waiting for an answer (up to 14 days)</string>
     <string name="watch_partners_outgoing">%1$s with %2$s</string>
+    <string name="watch_partners_from_titles">%1$s: %2$s</string>
     <string name="watch_partners_leave_title">Leave %1$s with %2$s?</string>
     <string name="watch_partners_leave_pair">The group ends. Nothing you have watched changes.</string>
     <string name="watch_partners_leave_group">The others continue without you. Nothing you have watched changes.</string>

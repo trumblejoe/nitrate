@@ -1,5 +1,12 @@
 package dev.nitrate.core.partners
 
+import dev.nitrate.core.words.Clock
+import dev.nitrate.core.words.Weekday
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.listed
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.pages.DisplayPrefs
@@ -32,7 +39,7 @@ data class GroupTitle(
      * "Sam can't open The Bear on this server…" for each member short of it, or null: what the
      * group sees so a title nobody told them was off-limits doesn't just sit unwatched.
      */
-    val reachNote: String? get() = reach.takeIf { it.isNotEmpty() }?.joinToString(" ") { it.note(name) }
+    val reachNote: Words? get() = reach.takeIf { it.isNotEmpty() }?.map { it.note(name) }?.joined(words("words_space"))
 }
 
 /** Where the user stopped a part watching it for a group, and when ([atMs]). */
@@ -40,9 +47,9 @@ data class GroupResume(val positionMs: Long, val atMs: Long)
 
 /** A member who can open only [parts] of a title's [of] parts on this server (0: none of it). */
 data class MemberReach(val name: String, val parts: Int, val of: Int) {
-    fun note(title: String): String =
-        if (parts <= 0) "$name cannot open $title on this server: it is outside their account's libraries or parental rating. Your server's admin can change that."
-        else "$name can open $parts of $of parts of $title on this server; the rest are outside their account's libraries or parental rating."
+    fun note(title: String): Words =
+        if (parts <= 0) words("partners_reach_none", name, title)
+        else words("partners_reach_some", name, parts, of, title)
 }
 
 /**
@@ -89,10 +96,10 @@ data class WatchGroup(
     val titles: List<GroupTitle> get() = titleList.ifEmpty { listOf(GroupTitle(seriesId, seriesName, lockedFromId, opensAtMs, opensDay, togetherFromId)) }
 
     /** "Sam", "Frank, Tommy and Jane". */
-    val label get() = WatchPartners.names(others.map { it.name })
+    val label: Words get() = WatchPartners.names(others.map { it.name })
 
     /** "Severance and The Bear". */
-    val titleNames: String get() = WatchPartners.names(titles.map { it.name })
+    val titleNames: Words get() = WatchPartners.names(titles.map { it.name })
 
     /** The Together switch: spoilers by the group's progress, and playing what it hasn't watched from anywhere but its card asks first. */
     val together: Boolean get() = schedule?.together == true
@@ -113,13 +120,13 @@ data class WatchGroup(
     fun needsTogether(itemId: String, order: List<String>): Boolean = together && unwatchedByGroup(itemId, order)
 
     /** When the title holding [itemId] lets its next part out: "Thursday 7pm" (null: once someone watches the open one). */
-    fun opensLabelFor(itemId: String, order: List<String>): String? =
+    fun opensLabelFor(itemId: String, order: List<String>): Words? =
         titles.firstOrNull { from(it.lockedFromId, itemId, order) }?.let { t -> opens(t.opensDay) }
 
     /** When the first held-back part opens: "Thursday 7pm". */
-    val opensLabel: String? get() = opens(titles.firstOrNull { it.lockedFromId != null }?.opensDay ?: opensDay)
+    val opensLabel: Words? get() = opens(titles.firstOrNull { it.lockedFromId != null }?.opensDay ?: opensDay)
 
-    private fun opens(day: Int?): String? = schedule?.let { s -> day?.let { "${GroupSchedule.DAYS[it]} ${s.clock}" } }
+    private fun opens(day: Int?): Words? = schedule?.let { s -> day?.let { words("partners_opens_at", Weekday(it), Clock(s.hour, s.minute)) } }
 
     private fun from(fromId: String?, itemId: String, order: List<String>): Boolean {
         val from = fromId?.let(order::indexOf)?.takeIf { it >= 0 } ?: return false
@@ -178,62 +185,71 @@ data class GroupSchedule(
     val active get() = limits || together
 
     /** "Together" / "Together off". */
-    val how: String get() = howLabel(together)
+    val how: Words get() = howLabel(together)
 
-    /** "7pm", "7:30pm". */
-    val clock: String get() = clockOf(hour, minute)
+    /** "7:00 PM", "19:30", as the user's language writes it. */
+    val clock: Words get() = clockOf(hour, minute)
 
     /** The pace in a few words, for "ahead of your weekly schedule": "weekly", "every 2 days"... */
-    val pace: String get() = when (cadence) {
-        DAILY -> "daily"
-        DAYS2 -> "every 2 days"
-        DAYS3 -> "every 3 days"
-        EVERY_FEW_DAYS -> "every ${everyDays.coerceIn(2, 7)} days"
-        WEEKLY -> if (everyWeeks >= 2) "every other week" else "weekly"
-        MONTHLY -> "monthly"
-        else -> "binge"
+    val pace: Words get() = when (cadence) {
+        DAILY -> words("partners_pace_daily")
+        DAYS2 -> words("partners_pace_every_days", 2)
+        DAYS3 -> words("partners_pace_every_days", 3)
+        EVERY_FEW_DAYS -> words("partners_pace_every_days", everyDays.coerceIn(2, 7))
+        WEEKLY -> if (everyWeeks >= 2) words("partners_pace_every_other_week") else words("partners_pace_weekly")
+        MONTHLY -> words("partners_pace_monthly")
+        else -> words("partners_pace_binge")
     }
 
     /**
      * "Binge", "Every 2 days, 7pm", "Thursdays 7pm", with ", together" when Together is on,
      * ", locked" when playing ahead isn't allowed, and the Group Watch Session's time.
      */
-    val label: String get() = paceLabel + (if (together) ", together" else "") + (if (locked && active) ", locked" else "") + (party?.let { ", Group Watch Session ${it.label}" } ?: "")
+    val label: Words get() = listOfNotNull(
+        paceLabel,
+        words("partners_schedule_together").takeIf { together },
+        words("partners_schedule_locked").takeIf { locked && active },
+        party?.let { words("partners_schedule_session", it.label) },
+    ).joined(words("words_comma"))
 
     /**
      * The pace alone: "Daily, 7pm", "Every 4 days, 7pm", "Thursdays 7pm", "Mon, Wed and Fri 9pm",
      * "Every other Thursday 7pm", "Monthly on the 1st, 8pm", "Binge"; ", 2 at a time" when a release opens more than one.
      */
-    val paceLabel: String get() = when (cadence) {
-        DAILY -> "Daily, $clock"
-        DAYS2 -> "Every 2 days, $clock"
-        DAYS3 -> "Every 3 days, $clock"
-        EVERY_FEW_DAYS -> "Every ${everyDays.coerceIn(2, 7)} days, $clock"
-        WEEKLY -> {
-            val d = days
-            val which = if (d.size == 1) DAYS[d[0]] + (if (everyWeeks >= 2) "" else "s") else WatchPartners.names(d.map { DAYS[it].take(3) })
-            (if (everyWeeks >= 2) (if (d.size == 1) "Every other " else "Every other week: ") else "") + "$which $clock"
-        }
-        MONTHLY -> "Monthly on the ${ordinal(monthDay.coerceIn(1, 28))}, $clock"
-        else -> "Binge"
-    } + (if (limits && perRelease > 1) ", ${perRelease.coerceIn(1, 3)} at a time" else "")
+    val paceLabel: Words get() = listOfNotNull(
+        when (cadence) {
+            DAILY -> words("partners_pace_label_daily", clock)
+            DAYS2 -> words("partners_pace_label_every_days", 2, clock)
+            DAYS3 -> words("partners_pace_label_every_days", 3, clock)
+            EVERY_FEW_DAYS -> words("partners_pace_label_every_days", everyDays.coerceIn(2, 7), clock)
+            WEEKLY -> {
+                val d = days
+                when {
+                    d.size == 1 && everyWeeks >= 2 -> words("partners_pace_label_other_day", Weekday(d[0]), clock)
+                    d.size == 1 -> words("partners_pace_label_day", Weekday(d[0]), clock)
+                    everyWeeks >= 2 -> words("partners_pace_label_other_days", listed(d.map { Weekday(it, short = true) }), clock)
+                    else -> words("partners_pace_label_days", listed(d.map { Weekday(it, short = true) }), clock)
+                }
+            }
+            MONTHLY -> words("partners_pace_label_monthly", monthDay.coerceIn(1, 28), clock)
+            else -> words("partners_pace_label_binge")
+        },
+        words("partners_pace_at_a_time", perRelease.coerceIn(1, 3)).takeIf { limits && perRelease > 1 },
+    ).joined(words("words_comma"))
 
     /**
      * What accepting an invite agrees to, one short point each (the invite's prompt lists them):
      * the pace, playing ahead, Together, the Group Watch Session's time. Empty when nothing's kept.
      */
-    val termLines: List<String> get() = buildList {
+    val termLines: List<Words> get() = buildList {
         if (limits) {
-            add("Pace: $paceLabel")
-            if (firstLocked) add("The first part opens on the first release")
-            if (sequential) add("Titles: one after another")
-            add(if (locked) "Playing ahead: no · each part opens on the schedule" else "Playing ahead: yes · with a note saying when it opens")
+            add(words("partners_terms_pace", paceLabel))
+            if (firstLocked) add(words("partners_terms_first_locked"))
+            if (sequential) add(words("partners_terms_sequential"))
+            add(if (locked) words("partners_terms_ahead_no") else words("partners_terms_ahead_yes"))
         }
-        if (together) add(
-            "Together: spoilers hidden to the group's progress · " +
-                if (locked) "new parts play only together" else "new parts ask first",
-        )
-        party?.let { add("Group Watch Session: ${it.label}") }
+        if (together) add(if (locked) words("partners_terms_together_locked") else words("partners_terms_together_ask"))
+        party?.let { add(words("partners_terms_session", it.label)) }
     }
 
     /** The pace picked in a picker ([pickerCadence]: the older every 2/3 days read as every few days, keeping their count). */
@@ -268,46 +284,45 @@ data class GroupSchedule(
     }
 
     /** "Ask first" / "Don't allow". */
-    val playAhead: String get() = playAheadLabel(locked)
+    val playAhead: Words get() = playAheadLabel(locked)
 
     /** The play-ahead choice's one line, for the pickers. */
-    val lockNote: String get() = when {
+    val lockNote: Words get() = when {
         !locked -> LOCK_OFF
         together && limits -> LOCK_ON
-        together -> "Do not allow: what the group has not watched yet plays only together (in a Group Watch Session, or in the same room)."
-        else -> "Do not allow: a part that is not out yet cannot be played until it opens."
+        together -> words("partners_lock_on_together")
+        else -> words("partners_lock_on_paced")
     }
 
     /** "Group Watch Session Thursdays 8pm" (null without a time). */
-    val partyLabel: String? get() = party?.let { "Group Watch Session ${it.label}" }
+    val partyLabel: Words? get() = party?.let { words("partners_schedule_session", it.label) }
 
     /** Whether there's anything to keep: it holds something back, or the group has a party time. */
     val kept get() = active || party != null
 
     /** What accepting an invite agrees to, for the invite's text (empty when the schedule holds nothing back). */
-    val terms: String get() {
-        val meet = party?.let { " ${partyLabel}: the group meets then to watch its next part together." }.orEmpty()
-        if (!active) return if (meet.isEmpty()) "" else "$meet Accepting agrees to it."
-        val pace = if (limits) {
-            " The group goes at its own pace: $label." +
-                if (locked) " Playing ahead is not allowed: each part opens on the schedule." else " Nothing is locked: playing ahead says when it opens."
-        } else ""
-        val with = if (together) {
-            " Together is on: spoilers are hidden by the group's progress, and " +
-                if (locked) "what the group has not watched yet plays only when you watch it together." else "playing something the group has not watched yet asks first."
-        } else ""
-        return "$pace$with$meet Accepting agrees to it."
+    val terms: Words get() {
+        val meet = party?.let { words("partners_invite_terms_meet", it.label) }
+        if (!active) return if (meet == null) Words.NONE else listOf(meet, words("partners_invite_terms_agrees")).joined(words("words_space"))
+        return listOfNotNull(
+            words("partners_invite_terms_pace", label).takeIf { limits },
+            (if (locked) words("partners_invite_terms_ahead_no") else words("partners_invite_terms_ahead_yes")).takeIf { limits },
+            (if (locked) words("partners_invite_terms_together_locked") else words("partners_invite_terms_together_ask")).takeIf { together },
+            meet,
+            words("partners_invite_terms_agrees"),
+        ).joined(words("words_space"))
     }
 
     /** The Together switch's one line, on or off (the setup's last step and the schedule pickers). */
-    val togetherNote: String get() = if (together) TOGETHER_ON else TOGETHER_OFF
+    val togetherNote: Words get() = if (together) TOGETHER_ON else TOGETHER_OFF
 
     /** The schedule picker's note under its choices. */
-    val note: String get() =
-        "Anything someone in the group has watched with it stays open, so whoever is behind can catch up." +
-            (if (together) " Together: spoilers are hidden by the group's progress, and playing what the group has not watched yet from anywhere but the group's card asks first." else "") +
-            (if (locked && active) " Playing ahead is not allowed." else "") +
-            " Only Nitrate keeps to it: Jellyfin's own apps do not know about it."
+    val note: Words get() = listOfNotNull(
+        words("partners_schedule_note_open"),
+        words("partners_schedule_note_together").takeIf { together },
+        words("partners_schedule_note_locked").takeIf { locked && active },
+        words("partners_schedule_note_nitrate_only"),
+    ).joined(words("words_space"))
 
     companion object {
         const val BINGE = "binge"
@@ -322,61 +337,56 @@ data class GroupSchedule(
         val PACED = setOf(DAILY, DAYS2, DAYS3, EVERY_FEW_DAYS, WEEKLY, MONTHLY)
 
         /** The paces offered, in order (every 2 and 3 days are now Every few days). */
-        val CADENCES = listOf(BINGE to "Binge", DAILY to "Daily", EVERY_FEW_DAYS to "Every few days", WEEKLY to "Weekly", MONTHLY to "Monthly")
+        val CADENCES = listOf(BINGE to words("partners_cadence_binge"), DAILY to words("partners_cadence_daily"), EVERY_FEW_DAYS to words("partners_cadence_every_few_days"), WEEKLY to words("partners_cadence_weekly"), MONTHLY to words("partners_cadence_monthly"))
 
         /** The older every-2/3-days paces read as Every few days in the pickers. */
         fun pickerCadence(cadence: String) = if (cadence == DAYS2 || cadence == DAYS3) EVERY_FEW_DAYS else cadence
 
-        /** "1st", "2nd", "3rd", "4th"… */
-        fun ordinal(n: Int): String = "$n" + when {
-            n % 100 in 11..13 -> "th"
-            n % 10 == 1 -> "st"
-            n % 10 == 2 -> "nd"
-            n % 10 == 3 -> "rd"
-            else -> "th"
-        }
+        /** The monthly choice's line: "On day 3 of each month". */
+        fun monthDayLine(n: Int): Words = words("partners_month_day_line", n.coerceIn(1, 28))
 
         /** The minutes a release can fall on. */
         val MINUTES = listOf(0, 15, 30, 45)
 
         /** Parts each release opens, as offered. */
-        val PER_RELEASE = listOf(1 to "1 part", 2 to "2 parts", 3 to "3 parts")
+        val PER_RELEASE = (1..3).map { it to plural("partners_parts", it, it) }
 
         /** The first part: open at once (the default), or waiting for the first release. */
-        val FIRST_CHOICES = listOf(false to "Open now", true to "On the first release")
+        val FIRST_CHOICES = listOf(false to words("partners_first_open_now"), true to words("partners_first_on_release"))
 
         /** Separate (the default) or Sequential. */
-        val ORDER_CHOICES = listOf(false to "Separate", true to "Sequential")
+        val ORDER_CHOICES = listOf(false to words("partners_order_separate"), true to words("partners_order_sequential"))
 
         /** What Separate and Sequential mean, and when a playlist is better. */
-        const val ORDER_NOTE = "Separate: each title keeps its own pace. Sequential: the titles go one after another, " +
-            "each starting when the one before is done. For a mixed order, such as two shows interleaved, make a playlist and watch that."
-        val DAYS = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+        val ORDER_NOTE = words("partners_order_note")
+
+        /** The days of the week, Sunday first (0), for the weekly pickers. */
+        val DAYS = (0..6).map { Weekday(it) }
 
         /** What Together on means, in one line. */
-        const val TOGETHER_ON = "Together on: spoilers are hidden by the group's progress, and playing what the group has not watched yet asks first."
+        val TOGETHER_ON = words("partners_together_on")
 
         /** What Together off means, in one line. */
-        const val TOGETHER_OFF = "Together off: the group keeps track of progress and pace; everyone watches when they like."
+        val TOGETHER_OFF = words("partners_together_off")
 
         /** The Together switch, as offered: off (the default) or on. */
-        val HOW = listOf(false to "Together off", true to "Together")
+        val HOW = listOf(false to words("partners_how_off"), true to words("partners_how_on"))
 
         fun howLabel(together: Boolean) = HOW.first { it.first == together }.second
 
         /** The play-ahead choice's heading. */
-        const val PLAY_AHEAD = "If someone plays ahead"
+        val PLAY_AHEAD = words("partners_play_ahead")
 
         /** The play-ahead choice, as offered: Ask first (the default) or Don't allow. */
-        val LOCK_CHOICES = listOf(false to "Ask first", true to "Do not allow")
+        val LOCK_CHOICES = listOf(false to words("partners_lock_ask_first"), true to words("partners_lock_do_not_allow"))
 
         fun playAheadLabel(locked: Boolean) = LOCK_CHOICES.first { it.first == locked }.second
 
         /** What Ask first means, in one line. */
-        const val LOCK_OFF = "Ask first: playing ahead says when it opens and offers to watch it for yourself."
+        val LOCK_OFF = words("partners_lock_off_note")
 
         /** What Don't allow means (paced, Together on), in one line. */
-        const val LOCK_ON = "Do not allow: a part that is not out yet cannot be played, and what the group has not watched yet plays only together."
+        val LOCK_ON = words("partners_lock_on_note")
 
         /** The Companion feature that keeps [locked]; older plugins drop it, so the choice isn't offered there. */
         const val LOCK_FEATURE = "schedulelock"
@@ -384,11 +394,8 @@ data class GroupSchedule(
         /** The times offered. */
         val HOURS = listOf(12, 17, 18, 19, 20, 21, 22)
 
-        fun clockOf(hour: Int, minute: Int): String {
-            val h = if (hour % 12 == 0) 12 else hour % 12
-            val m = if (minute == 0) "" else ":" + minute.toString().padStart(2, '0')
-            return "$h$m${if (hour < 12) "am" else "pm"}"
-        }
+        /** [hour]:[minute] as the user's language writes a time of day. */
+        fun clockOf(hour: Int, minute: Int): Words = Words("", listOf(Clock(hour, minute)))
     }
 }
 
@@ -411,7 +418,7 @@ data class WatchInvite(
     val atMs: Long,
 ) {
     /** "Will invites you to watch with them: Nitrate" (or just "… to watch with them" when nothing's playing yet). */
-    val text: String get() = "$fromName invites you to watch with them" + (itemName?.let { ": $it" } ?: "")
+    val text: Words get() = itemName?.let { words("partners_watch_invite_item", fromName, it) } ?: words("partners_watch_invite", fromName)
 
     companion object {
         /**
@@ -441,27 +448,27 @@ data class IncomingRequest(
     val titles: List<GroupTitle> = listOf(GroupTitle(seriesId, seriesName)),
 ) {
     /** "Severance and The Bear". */
-    val titleNames: String get() = WatchPartners.names(titles.map { it.name })
+    val titleNames: Words get() = WatchPartners.names(titles.map { it.name })
 }
 
 /**
  * An invite laid out for its prompt (both apps): who and what as labelled lines, then what the
  * group's schedule asks as short points ([GroupSchedule.termLines]), and what accepting agrees to.
  */
-data class InviteSummary(val heading: String, val lines: List<Pair<String, String>>, val rules: List<String>, val agrees: String?) {
+data class InviteSummary(val heading: Words, val lines: List<Pair<Words, Words>>, val rules: List<Words>, val agrees: Words?) {
     companion object {
         fun of(r: IncomingRequest): InviteSummary {
             val others = r.willSee.filter { it != r.fromName }
             val lines = listOf(
-                "What" to r.titleNames,
-                "With" to WatchPartners.names(listOf(r.fromName) + others),
-                "Who will see you" to "${WatchPartners.names(r.willSee)}: your name, and how far you are in what the group watches",
-                "Viewing" to Viewing.EXPLAINED,
+                words("partners_invite_what") to r.titleNames,
+                words("partners_invite_with") to WatchPartners.names(listOf(r.fromName) + others),
+                words("partners_invite_who_sees") to words("partners_invite_who_sees_line", WatchPartners.names(r.willSee)),
+                words("partners_invite_viewing") to Viewing.EXPLAINED,
             )
             val rules = r.schedule?.termLines.orEmpty()
             return InviteSummary(
-                "Watch with ${r.fromName}?", lines, rules,
-                if (rules.isEmpty()) null else "Accepting agrees to this schedule · most of the group can change it later",
+                words("partners_invite_heading", r.fromName), lines, rules,
+                if (rules.isEmpty()) null else words("partners_invite_agrees"),
             )
         }
     }
@@ -478,7 +485,7 @@ data class OutgoingRequest(
     val titles: List<GroupTitle> = listOf(GroupTitle(seriesId, seriesName)),
 ) {
     /** "Severance and The Bear". */
-    val titleNames: String get() = WatchPartners.names(titles.map { it.name })
+    val titleNames: Words get() = WatchPartners.names(titles.map { it.name })
 }
 
 data class PartnersInfo(val groups: List<WatchGroup>, val incoming: List<IncomingRequest>, val outgoing: List<OutgoingRequest>) {
@@ -549,7 +556,7 @@ data class KeepUp(
  * behind"), both together on one line ([short]), the summary's sentence ([long]); [catchUp]:
  * someone is ahead of the user. Words rather than signs, which are too small to read.
  */
-data class Standing(val short: String, val long: String, val catchUp: Boolean, val word: String = short, val partners: String = "")
+data class Standing(val short: Words, val long: Words, val catchUp: Boolean, val word: Words = short, val partners: Words = Words.NONE)
 
 /** Whether the user is private (never listed, not findable by name), and whether an admin made it so. */
 data class Privacy(val isPrivate: Boolean, val byAdmin: Boolean)
@@ -593,9 +600,8 @@ object WatchPartners {
         titles.filter { t -> runCatching { server.getItem(t.id) }.exceptionOrNull() is dev.nitrate.core.ItemUnavailable }
 
     /** What the invite says when some of its titles won't open for the user, or null. */
-    fun unopenableNote(titles: List<GroupTitle>): String? = titles.takeIf { it.isNotEmpty() }?.let { t ->
-        "You cannot open ${names(t.map { it.name })} on this server: it is outside your account's libraries or parental rating. " +
-            "You can still accept, but you will not be able to watch it until your server's admin changes that."
+    fun unopenableNote(titles: List<GroupTitle>): Words? = titles.takeIf { it.isNotEmpty() }?.let { t ->
+        words("partners_unopenable", names(t.map { it.name }))
     }
 
     /** Partners who haven't seen [episode]. */
@@ -609,15 +615,11 @@ object WatchPartners {
      */
     fun countable(items: List<MediaItem>): List<MediaItem> = items.filter { !it.isMissing }
 
-    /** "1 episode", "3 titles". */
-    fun count(n: Int, noun: String) = if (n == 1) "1 $noun" else "$n ${noun}s"
+    /** "1 episode", "3 titles" ([noun]: [KeepUp.noun]'s "episode" or "title"). */
+    fun count(n: Int, noun: String): Words = if (noun == "episode") plural("partners_count_episodes", n, n) else plural("partners_count_titles", n, n)
 
     /** "Sam", "Sam and Kim", "Sam, Kim and Lee". */
-    fun names(names: List<String>): String = when (names.size) {
-        0 -> ""
-        1 -> names[0]
-        else -> names.dropLast(1).joinToString(", ") + " and " + names.last()
-    }
+    fun names(names: List<Any>): Words = listed(names)
 
     /**
      * Spoiler hiding goes by whoever is furthest behind: an episode's description stays hidden
@@ -667,30 +669,29 @@ object WatchPartners {
         val ahead = deltas.any { it.second > 0 }
         val behind = deltas.any { it.second < 0 }
         val word = when {
-            ahead && behind -> "Between"
-            ahead -> "Behind"
-            behind -> "Ahead"
-            else -> "Level"
+            ahead && behind -> words("partners_standing_between")
+            ahead -> words("partners_standing_behind")
+            behind -> words("partners_standing_ahead")
+            else -> words("partners_standing_level")
         }
         fun says(p: PartnerProgress, d: Int) = when {
-            k.single -> "${p.userName} ${if (k.order.first() in p.watched) "seen" else "not yet"}"
-            d > 0 -> "${p.userName} $d ahead"
-            d < 0 -> "${p.userName} ${-d} behind"
-            else -> "${p.userName} level"
+            k.single -> if (k.order.first() in p.watched) words("partners_says_seen", p.userName) else words("partners_says_not_yet", p.userName)
+            d > 0 -> words("partners_says_ahead", p.userName, d)
+            d < 0 -> words("partners_says_behind", p.userName, -d)
+            else -> words("partners_says_level", p.userName)
         }
-        val shown = deltas.take(SHOWN).map { (p, d) -> says(p, d) } + listOfNotNull((deltas.size - SHOWN).takeIf { it > 0 }?.let { "and $it more" })
-        val partners = shown.joinToString(" · ")
-        val myWord = if (k.single) (if (k.order.first() in myMine) "Seen" else if (ahead) "Not seen" else "Not yet") else word
-        val long = deltas.joinToString("; ") { (p, d) ->
-            val where = p.last?.let { "on $it" } ?: "not started"
+        val shown = deltas.take(SHOWN).map { (p, d) -> says(p, d) } + listOfNotNull((deltas.size - SHOWN).takeIf { it > 0 }?.let { words("partners_says_more", it) })
+        val partners = shown.joined()
+        val myWord = if (k.single) (if (k.order.first() in myMine) words("partners_standing_seen") else if (ahead) words("partners_standing_not_seen") else words("partners_standing_not_yet")) else word
+        val long = deltas.map { (p, d) ->
             when {
                 k.single -> says(p, d)
-                d > 0 -> "${p.userName} is $where, ${count(d, k.noun)} ahead of you"
-                d < 0 -> "${p.userName} is $where, ${count(-d, k.noun)} behind you"
-                else -> "${p.userName} is level with you"
+                d > 0 -> p.last?.let { words("partners_long_ahead_on", p.userName, it, count(d, k.noun)) } ?: words("partners_long_ahead_not_started", p.userName, count(d, k.noun))
+                d < 0 -> p.last?.let { words("partners_long_behind_on", p.userName, it, count(-d, k.noun)) } ?: words("partners_long_behind_not_started", p.userName, count(-d, k.noun))
+                else -> words("partners_long_level", p.userName)
             }
-        }
-        return Standing("$myWord · $partners", long, catchUp = ahead, word = myWord, partners = partners)
+        }.joined(words("words_semicolon"))
+        return Standing(listOf(myWord, partners).joined(), long, catchUp = ahead, word = myWord, partners = partners)
     }
 
     /**
@@ -838,19 +839,19 @@ data class PlayContext(val titleId: String?, val groups: List<WatchGroup>, val r
     val justMe get() = groups.isEmpty()
 
     /** "With Sam", "With Sam and Kim", "Just me". */
-    val label: String get() = if (groups.isEmpty()) "Just me" else "With " + WatchPartners.names(groups.flatMap { g -> g.others.map { it.name } }.distinct())
+    val label: Words get() = if (groups.isEmpty()) words("partners_just_me") else words("partners_with", WatchPartners.names(groups.flatMap { g -> g.others.map { it.name } }.distinct()))
 }
 
 /**
  * Why playing a part of a shared title asks first: it isn't out yet by [group]'s schedule, or
  * ([together]) [group] has Together on and hasn't watched it yet. Nothing is ever refused.
  */
-data class PartLock(val group: WatchGroup, val together: Boolean, val opens: String? = null) {
+data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Words? = null) {
     /** The card's word in place of the user's standing: "Opens Thursday 7pm", "Opens later", "Watch together". */
-    val word: String get() = if (together) WATCH_TOGETHER else opens?.let { "Opens $it" } ?: "Opens later"
+    val word: Words get() = if (together) WATCH_TOGETHER else opens?.let { words("partners_opens", it) } ?: words("partners_opens_later")
 
     companion object {
-        const val WATCH_TOGETHER = "Watch together"
+        val WATCH_TOGETHER = words("partners_watch_together")
 
         /**
          * What asks first about [itemId] (a part of the title in [order]) among [groups]: not out
@@ -888,8 +889,8 @@ data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Str
  */
 class WatchPartnersPlugin : PlaybackGuard {
     override val id = ID
-    override val name = "Watch groups"
-    override val description = "Watch with others: shared progress, schedules and a Home row. Requires the Nitrate Companion."
+    override val name = words("plugin_partners_name")
+    override val description = words("plugin_partners_description")
     override val enabledByDefault = true
 
     private fun key(host: PluginHost, titleId: String) = "${runCatching { host.server.userId }.getOrNull()}|$titleId"
@@ -988,7 +989,7 @@ class WatchPartnersPlugin : PlaybackGuard {
      * group doesn't allow playing ahead and its schedule hasn't let the part out yet, which no
      * session changes. Asked before a session starts, so nobody is left in one nobody can play.
      */
-    suspend fun refusedInSession(host: PluginHost, groupId: String, item: MediaItem): String? {
+    suspend fun refusedInSession(host: PluginHost, groupId: String, item: MediaItem): Words? {
         if (item.user.played) return null
         if (host.server.companion()?.features?.contains(WatchPartners.FEATURE) != true) return null
         val g = runCatching { host.server.partners() }.getOrNull()?.groups?.firstOrNull { it.id == groupId } ?: return null
@@ -1088,29 +1089,28 @@ class WatchPartnersPlugin : PlaybackGuard {
     }
 
     private fun forMyself(item: MediaItem, host: PluginHost) =
-        GuardChoice("Watch individually", GuardAction.RunThenPlay { answer(host, item, PlayOrigin.ForMyself) })
+        GuardChoice(words("partners_guard_individually"), GuardAction.RunThenPlay { answer(host, item, PlayOrigin.ForMyself) })
 
     private fun notOutYet(item: MediaItem, lock: PartLock, host: PluginHost): GuardDecision.Ask {
         val g = lock.group
         val s = g.schedule!!
-        val opens = lock.opens ?: "once the group has watched the one before"
+        val opens = lock.opens ?: words("partners_guard_opens_after")
         val what = item.copy(spoiler = true).episodeLabel ?: item.name
         return GuardDecision.Ask(
             title = lock.word,
-            message = "$what · group with ${g.label}\nOpens $opens on the schedule (${s.label}). Watching it now counts as Individual.",
-            choices = listOf(forMyself(item, host), GuardChoice("Not now", GuardAction.Cancel)),
+            message = words("partners_guard_not_out", what, g.label, opens, s.label),
+            choices = listOf(forMyself(item, host), GuardChoice(NOT_NOW, GuardAction.Cancel)),
         )
     }
 
     /** Don't allow, not out yet: "Opens Thursday 7pm", why, and only OK. */
     private fun refused(item: MediaItem, g: WatchGroup, order: List<String>): GuardDecision.Ask {
         val lock = PartLock(g, together = false, opens = g.opensLabelFor(item.id, order))
-        val opens = lock.opens ?: "once the group has watched the one before"
+        val opens = lock.opens ?: words("partners_guard_opens_after")
         val what = item.copy(spoiler = true).episodeLabel ?: item.name
         return GuardDecision.Ask(
             title = lock.word,
-            message = "$what · group with ${g.label}\nThe schedule (${g.schedule!!.label}) does not allow playing ahead: it opens $opens. " +
-                "Most of the group can agree to change it.",
+            message = words("partners_guard_refused", what, g.label, g.schedule!!.label, opens),
             choices = listOf(GuardChoice(OK, GuardAction.Cancel)),
         )
     }
@@ -1129,17 +1129,15 @@ class WatchPartnersPlugin : PlaybackGuard {
                 answer(host, item, PlayOrigin.GroupCard(g.id))
             })
         }
-        val room = GuardChoice("Watching in the same room", GuardAction.RunThenPlay {
+        val room = GuardChoice(words("partners_guard_same_room"), GuardAction.RunThenPlay {
             setRoom(host, titleId, SameRoom(g.id, g.others.map { it.id }))
             answer(host, item, PlayOrigin.GroupCard(g.id))
         })
         return GuardDecision.Ask(
             title = unwatchedTitle(g),
-            message = if (alone) "You watch $what together with ${g.label}. Start a Group Watch Session, watch here in the same room, " +
-                "or individually (it counts as Individual)."
-            else "You watch $what together with ${g.label}, and the group's schedule (${g.schedule!!.label}) keeps what it has not watched yet " +
-                "for watching together. Start a Group Watch Session, or watch here in the same room.",
-            choices = listOfNotNull(together, room, if (alone) forMyself(item, host) else null, GuardChoice("Not now", GuardAction.Cancel)),
+            message = if (alone) words("partners_guard_unwatched_alone", what, g.label)
+            else words("partners_guard_unwatched_locked", what, g.label, g.schedule!!.label),
+            choices = listOfNotNull(together, room, if (alone) forMyself(item, host) else null, GuardChoice(NOT_NOW, GuardAction.Cancel)),
         )
     }
 
@@ -1147,12 +1145,15 @@ class WatchPartnersPlugin : PlaybackGuard {
         const val ID = "watch-partners"
 
         /** The only choice when a group's schedule refuses a playback. */
-        const val OK = "OK"
+        val OK = words("partners_guard_ok")
+
+        /** Putting the question away. */
+        val NOT_NOW = words("partners_guard_not_now")
 
         /** The guard's choice that starts a Group Watch Session for the group. */
-        const val START_SESSION = "Start a Group Watch Session"
+        val START_SESSION = words("partners_guard_start_session")
 
-        /** "Tommy & Suzy haven't watched this yet", "Tommy hasn't watched this yet". */
-        fun unwatchedTitle(g: WatchGroup): String = WithChip.nameOf(g) + (if (g.others.size == 1) " has not" else " have not") + " watched this yet"
+        /** "Tommy & Suzy have not watched this yet", "Tommy has not watched this yet". */
+        fun unwatchedTitle(g: WatchGroup): Words = plural("partners_guard_unwatched_title", g.others.size, WithChip.nameOf(g))
     }
 }

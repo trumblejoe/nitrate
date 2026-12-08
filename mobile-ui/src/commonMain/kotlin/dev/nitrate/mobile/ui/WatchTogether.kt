@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,15 +74,15 @@ fun SessionJoinPrompt(actions: AppActions, inPlayer: Boolean) {
 fun SessionJoinDialog(prompt: SessionPrompt, problem: String? = null, onDismiss: () -> Unit, onChoose: (SessionChoice) -> Unit) {
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(prompt.title) },
+        title = { Text(prompt.title.text()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(prompt.text)
+                Text(prompt.text.text())
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         // Each choice its own button: side by side when they fit, else stacked (NitrateDialog).
-        confirmButton = { prompt.choices.reversed().forEach { c -> TextButton(onClick = { onChoose(c) }) { Text(c.label) } } },
+        confirmButton = { prompt.choices.reversed().forEach { c -> TextButton(onClick = { onChoose(c) }) { Text(c.label.text()) } } },
     )
 }
 
@@ -130,7 +132,7 @@ fun SessionOverlay(playback: SessionPlayback?, container: AppContainer, modifier
     androidx.compose.foundation.layout.Box(modifier) {
         SessionCountdown(
             countdown,
-            if (waiting) session?.let { s -> SessionPrompt.waiting(s, groups?.groups?.firstOrNull { it.id == s.groupId }) } else null,
+            if (waiting) session?.let { s -> SessionPrompt.waiting(s, groups?.groups?.firstOrNull { it.id == s.groupId }) }?.text() else null,
             onStartNow = if (waiting && session?.startedByMe == true) p::startNow else null,
             modifier = Modifier.align(Alignment.Center),
         )
@@ -168,8 +170,8 @@ fun SessionNoticeCard(notice: SessionNotice?, onAct: () -> Unit, onDismiss: () -
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(n.text, style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.padding(vertical = 10.dp))
-        n.action?.let { a -> TextButton(onClick = onAct) { Text(a) } }
+        Text(n.text.text(), style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.padding(vertical = 10.dp))
+        n.action?.let { a -> TextButton(onClick = onAct) { Text(a.text()) } }
         TextButton(onClick = onDismiss) { Text(if (n.action == null) stringResource(Res.string.watch_together_ok) else stringResource(Res.string.watch_together_not_now), color = Color.White.copy(alpha = 0.8f)) }
     }
 }
@@ -197,7 +199,7 @@ fun WatchInvitePrompt(actions: AppActions) {
     NitrateDialog(
         onDismissRequest = { scope.launch { container.dismissInvite(invite) } },
         title = { Text(stringResource(Res.string.watch_together_invite_title)) },
-        text = { Text(invite.text) },
+        text = { Text(invite.text.text()) },
         confirmButton = { TextButton(onClick = { scope.launch { runCatching { container.joinInvite(invite) } } }) { Text(stringResource(Res.string.watch_together_join)) } },
         dismissButton = { TextButton(onClick = { scope.launch { container.dismissInvite(invite) } }) { Text(stringResource(Res.string.watch_together_not_now)) } },
     )
@@ -218,7 +220,7 @@ fun WatchAskPrompt(actions: AppActions, inPlayer: Boolean) {
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
-    LaunchedEffect(asks) { asks.toAsker.collect { platform.toast(it) } }
+    LaunchedEffect(asks) { asks.toAsker.collect { platform.toast(it.string()) } }
     LaunchedEffect(asks) {
         asks.starts.collect { a ->
             val (item, error) = container.startAsked(a)
@@ -238,8 +240,8 @@ fun WatchAskPrompt(actions: AppActions, inPlayer: Boolean) {
         val (title, text) = dev.nitrate.core.partners.AskPrompt.due(a)
         NitrateDialog(
             onDismissRequest = { asks.startDue(false) },
-            title = { Text(title) },
-            text = { Text(text) },
+            title = { Text(title.text()) },
+            text = { Text(text.text()) },
             confirmButton = { TextButton(onClick = { asks.startDue(true) }) { Text(stringResource(Res.string.watch_together_start_it_now)) } },
             dismissButton = { TextButton(onClick = { asks.startDue(false) }) { Text(stringResource(Res.string.watch_together_not_now)) } },
         )
@@ -256,14 +258,14 @@ fun WatchAskDialog(ask: dev.nitrate.core.partners.WatchAsk, problem: String? = n
     val (title, text) = dev.nitrate.core.partners.AskPrompt.question(ask, clock)
     NitrateDialog(
         onDismissRequest = onNotNow,
-        title = { Text(title) },
+        title = { Text(title.text()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text)
+                Text(text.text())
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = onStart) { Text(dev.nitrate.core.partners.AskPrompt.startLabel(ask, clock)) } },
+        confirmButton = { TextButton(onClick = onStart) { Text(dev.nitrate.core.partners.AskPrompt.startLabel(ask, clock).text()) } },
         dismissButton = { TextButton(onClick = onNotNow) { Text(stringResource(Res.string.watch_together_not_now)) } },
     )
 }

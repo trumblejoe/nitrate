@@ -30,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.nitrate.android.AppContainer
 import dev.nitrate.testing.FakeServer
+import dev.nitrate.testing.en
 import dev.nitrate.mobile.ui.AppActions
 import dev.nitrate.mobile.ui.GestureFeedbackView
 import dev.nitrate.mobile.ui.ConnectScreen
@@ -303,7 +304,7 @@ class ScreenshotTest {
     @Test fun withRoom() = shoot("phone-with-room") { actions ->
         // The room page belongs to the group the playback counts for.
         val chip = withChip(actions, with = dev.nitrate.core.partners.WatchingWith.Group("g2"), room = dev.nitrate.core.partners.SameRoom("g2", listOf("user-5")))
-        check(chip.label == "In the room with Tommy") { chip.label }
+        check(chip.label.en() == "In the room with Tommy") { chip.label.en() }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             dev.nitrate.mobile.ui.GroupSheet(chip, initialPage = "ROOM", onDismiss = {})
         }
@@ -312,7 +313,7 @@ class ScreenshotTest {
     /** In a Group Watch Session the user started: the panel's top line says so; leaving it, ending it for everyone. */
     @Test fun withSession() = shoot("phone-with-session") { actions ->
         val chip = withChip(actions, inSession = true)
-        check(chip.label == "In a Group Watch Session with Will") { chip.label }
+        check(chip.label.en() == "In a Group Watch Session with Will") { chip.label.en() }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             dev.nitrate.mobile.ui.GroupSheet(chip, onDismiss = {})
         }
@@ -693,8 +694,8 @@ class ScreenshotTest {
         )
         dev.nitrate.mobile.ui.GroupSetupPages(actions, start) {}
     }.also {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD)).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Thursdays 7pm, together, locked", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the summary says locked" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD.en())).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Every Thursday, 7:00\u202FPM, together, locked", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the summary says locked" }
     }
 
     /** A group whose schedule doesn't allow playing ahead: "Opens Thursday 7pm", why, and only OK (no Watch individually). */
@@ -713,7 +714,7 @@ class ScreenshotTest {
             )
             ask = c.watchPartners.beforePlay(c.server.getItem("s2e1"), c.plugins.host, null) as dev.nitrate.core.plugins.GuardDecision.Ask
         }) { dev.nitrate.mobile.ui.GuardDialog(ask!!) {} }
-        check(ask!!.title == "Opens Thursday 7pm") { ask!!.title }
+        check(ask!!.title.en() == "Opens Thursday 7pm") { ask!!.title.en() }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("OK")).fetchSemanticsNodes().isNotEmpty()) { "OK" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
     }
@@ -1254,9 +1255,9 @@ class ScreenshotTest {
         val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L)
         val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG")
         c.movieNights.showForTests(nightState().copy(picks = listOf(
-            dev.nitrate.core.nights.Pick(listOf(film), "Because you watched Interstellar"),
-            dev.nitrate.core.nights.Pick(listOf(ep, ep.copy(id = "s1e5", indexNumber = 5)), "Next with Will, who's here", groupId = "g1", groupTitleId = "series-1"),
-            dev.nitrate.core.nights.Pick(listOf(queued), "From tonight's queue, added by Priya", fromQueue = true),
+            dev.nitrate.core.nights.Pick(listOf(film), dev.nitrate.core.words.words("nights_why_because", "Interstellar")),
+            dev.nitrate.core.nights.Pick(listOf(ep, ep.copy(id = "s1e5", indexNumber = 5)), dev.nitrate.core.words.words("nights_why_group", "Will"), groupId = "g1", groupTitleId = "series-1"),
+            dev.nitrate.core.nights.Pick(listOf(queued), dev.nitrate.core.words.words("nights_why_queue", "Priya"), fromQueue = true),
         )))
     }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
@@ -2151,7 +2152,7 @@ class ScreenshotTest {
     /** "Ask Will to watch together": when (now, or the postpone steps). */
     @Test fun watchAskWhen() = shoot("phone-watch-ask-when") {
         val episode = dev.nitrate.core.model.MediaItem("s1e2", "Episode 2", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 2)
-        dev.nitrate.mobile.ui.AskWhenList(dev.nitrate.core.partners.TogetherChoice.AskToWatch(episode, "g1", "Will"), onBack = {}, onWhen = {})
+        dev.nitrate.mobile.ui.AskWhenList(dev.nitrate.core.partners.TogetherChoice.AskToWatch(episode, "g1", dev.nitrate.core.words.Words.plain("Will")), onBack = {}, onWhen = {})
     }
 
     /** Type on the TV: what's typed here goes into the TV's box in use (else its search). */
