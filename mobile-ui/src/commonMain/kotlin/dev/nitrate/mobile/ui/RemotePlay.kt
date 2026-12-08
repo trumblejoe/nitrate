@@ -229,7 +229,7 @@ fun PlayingElsewhereBar(actions: AppActions, modifier: Modifier = Modifier, onSh
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             // A question waiting on the TV ("Still watching?"…) says so here; the remote answers it.
             val asking = actions.container.remote.prompts.collectAsState().value[s.deviceId]?.first
-            Text(asking?.let { stringResource(Res.string.remote_play_asks, RemoteDevices.name(s), it.title) } ?: stringResource(Res.string.remote_play_playing_on, RemoteDevices.name(s)), style = MaterialTheme.typography.labelMedium, color = accentColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(asking?.let { stringResource(Res.string.remote_play_asks, RemoteDevices.name(s), it.shownTitle()) } ?: stringResource(Res.string.remote_play_playing_on, RemoteDevices.name(s)), style = MaterialTheme.typography.labelMedium, color = accentColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.displayTitle + (item.episodeLabel?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = {

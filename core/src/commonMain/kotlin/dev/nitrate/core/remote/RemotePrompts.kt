@@ -51,9 +51,9 @@ data class RemotePrompt(
             header == RemoteChatState.STATE || header == RemoteChatState.GONE || header == RemoteChatDo.HEADER ||
             header == RemoteSync.HEADER
 
-        /** The TV's question while a locked title waits for the parent PIN there: its rating only, never its name. */
+        /** The TV's question while a locked title waits for the parent PIN there: its rating only, never its name (the phone words the rest). */
         fun lockedOnTv(id: String, deviceId: String, ratedLabel: String) =
-            RemotePrompt(id, Kind.LOCKED_ON_TV, deviceId, "Locked: $ratedLabel", "Enter the parent PIN on the TV.", emptyList())
+            RemotePrompt(id, Kind.LOCKED_ON_TV, deviceId, ratedLabel, null, emptyList())
 
         fun encode(p: RemotePrompt) = json.encodeToString(serializer(), p)
         fun decode(text: String): RemotePrompt? = runCatching { json.decodeFromString(serializer(), text) }.getOrNull()

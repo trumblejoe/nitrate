@@ -37,9 +37,9 @@ class SearchScopeTest {
             song("g", "Guest", "Late Shift", 5, albumArtist = "Night Owls"),
             song("u", null, null, null, albumArtist = null),
         ))
-        assertEquals(listOf("Night Owls", "Day Trippers", SearchScope.UNKNOWN_ARTIST), groups.map { it.name })
+        assertEquals(listOf("Night Owls", "Day Trippers", null), groups.map { it.name })
         val owls = groups.first()
-        assertEquals(listOf("Late Shift", SearchScope.NO_ALBUM), owls.albums.map { it.name })
+        assertEquals(listOf("Late Shift", null), owls.albums.map { it.name })
         assertEquals(listOf("1", "3", "g", "d2"), owls.albums.first().songs.map { it.id })
         assertEquals("a-Late Shift", owls.albums.first().albumId)
     }

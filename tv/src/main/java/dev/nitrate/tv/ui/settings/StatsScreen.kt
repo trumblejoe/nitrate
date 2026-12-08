@@ -125,7 +125,7 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                                     stringResource(R.string.stats_screen_with_groups_line, WatchStatsBuilder.duration(s.withGroups.watchMinutes).text(), s.withGroups.films + s.withGroups.episodes),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
-                                s.groups.forEach { g -> Text(stringResource(R.string.stats_screen_group_line, g.name, g.count, WatchStatsBuilder.duration(g.minutes).text()), style = MaterialTheme.typography.bodyMedium) }
+                                s.groups.forEach { g -> Text(stringResource(R.string.stats_screen_group_line, g.name ?: stringResource(R.string.stats_screen_past_group), g.count, WatchStatsBuilder.duration(g.minutes).text()), style = MaterialTheme.typography.bodyMedium) }
                             }
                         }
                     }
@@ -212,7 +212,7 @@ private fun Tallies(title: String, items: List<Tally>, modifier: Modifier, detai
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 14.dp))
                 Column {
-                    Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text(t.name ?: stringResource(R.string.stats_screen_unknown_show), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                     Text(detail(t), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

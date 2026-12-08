@@ -1,5 +1,8 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.search_screen_unknown_artist
+import dev.nitrate.mobile.ui.res.search_screen_singles
+import dev.nitrate.mobile.ui.res.search_screen_artist_album
 import dev.nitrate.core.pages.yearOf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.background
@@ -196,7 +199,7 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                                 item(key = "album-${artist.name}-${album.name}") {
                                     // "Artist · Album": tap the album's name for the album itself.
                                     Text(
-                                        "${artist.name} · ${album.name}", style = MaterialTheme.typography.titleSmall, color = accentColor(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        stringResource(Res.string.search_screen_artist_album, artist.name ?: stringResource(Res.string.search_screen_unknown_artist), album.name ?: stringResource(Res.string.search_screen_singles)), style = MaterialTheme.typography.titleSmall, color = accentColor(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.fillMaxWidth().then(album.albumId?.let { id -> Modifier.pressable({ scope.launch { history.add(query) }; actions.nav.navigate(DetailsRoute(id)) }) } ?: Modifier)
                                             .padding(horizontal = ScreenPadding, vertical = 6.dp),
                                     )

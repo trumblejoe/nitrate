@@ -56,7 +56,7 @@ import org.jetbrains.compose.resources.stringResource
 fun RowDisplay.inkColourLabel(): String = when (inkTint) {
     InkTint.SMART -> stringResource(Res.string.ink_colour_smart)
     InkTint.ACCENT -> stringResource(Res.string.ink_colour_accent)
-    InkTint.CUSTOM -> InkPalette.SWATCHES.firstOrNull { it.second == inkArgb }?.first ?: stringResource(Res.string.ink_colour_custom)
+    InkTint.CUSTOM -> InkPalette.SWATCHES.firstOrNull { it.second == inkArgb }?.first?.text() ?: stringResource(Res.string.ink_colour_custom)
 }
 
 /**
@@ -88,7 +88,7 @@ fun InkColourDialog(display: RowDisplay, onSave: (RowDisplay) -> Unit, onDismiss
                                     Modifier.size(34.dp).clip(CircleShape).background(Color(colour.toInt()))
                                         .border(if (argb == colour) 3.dp else 1.dp, if (argb == colour) Color.White else Color.White.copy(alpha = 0.25f), CircleShape)
                                         .pressable({ argb = colour; hue = InkPalette.hue(colour).toFloat() })
-                                        .labelled(name),
+                                        .labelled(name.text()),
                                 )
                             }
                         }

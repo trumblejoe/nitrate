@@ -166,7 +166,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                         val label = when (display.inkTint) {
                             dev.nitrate.core.rows.InkTint.SMART -> stringResource(R.string.row_settings_dialog_ink_smart)
                             dev.nitrate.core.rows.InkTint.ACCENT -> stringResource(R.string.row_settings_dialog_ink_accent)
-                            dev.nitrate.core.rows.InkTint.CUSTOM -> dev.nitrate.core.rows.InkPalette.SWATCHES.firstOrNull { it.second == display.inkArgb }?.first ?: stringResource(R.string.row_settings_dialog_ink_custom)
+                            dev.nitrate.core.rows.InkTint.CUSTOM -> dev.nitrate.core.rows.InkPalette.SWATCHES.firstOrNull { it.second == display.inkArgb }?.first?.text() ?: stringResource(R.string.row_settings_dialog_ink_custom)
                         }
                         ChoiceItem(stringResource(R.string.row_settings_dialog_ink_colour), label) {
                             val (t, c) = choices[(current + 1) % choices.size]

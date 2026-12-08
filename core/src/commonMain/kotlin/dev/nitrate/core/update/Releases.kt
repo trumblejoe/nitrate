@@ -31,12 +31,12 @@ data class AppRelease(
  * Both are built with the same key and app ids and version codes rise with every build, so turning
  * betas off waits for the next stable release newer than this build (none is ever installed backwards).
  */
-enum class UpdateChannel(val label: String) {
-    STABLE("Stable"),
-    BETA("Beta"),
+enum class UpdateChannel {
+    STABLE,
+    BETA,
 
     /** Local debug builds: never updated from releases. */
-    NONE("Local build");
+    NONE;
 
     companion object {
         /** The channel a build came from: its version name says (`0.1.153-beta`; the older `0.0.0-dev.147`); debug builds none. */

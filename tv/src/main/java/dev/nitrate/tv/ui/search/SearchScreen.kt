@@ -204,7 +204,7 @@ fun SearchScreen(
         // Songs, a row per artist and album (OK plays the song; the album is in Albums, or on the song's page).
         r.songsByArtist.forEach { artist ->
             artist.albums.forEach { album ->
-                row(context.getString(R.string.search_screen_songs_row, artist.name, album.name), album.songs, square = true, key = "songs-${artist.name}-${album.name}") { song ->
+                row(context.getString(R.string.search_screen_songs_row, artist.name ?: context.getString(R.string.search_screen_unknown_artist), album.name ?: context.getString(R.string.search_screen_singles)), album.songs, square = true, key = "songs-${artist.name}-${album.name}") { song ->
                     scope.launch { history.add(query) }
                     onPlay(song)
                 }

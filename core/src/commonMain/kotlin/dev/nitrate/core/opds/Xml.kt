@@ -1,5 +1,7 @@
 package dev.nitrate.core.opds
 
+import dev.nitrate.core.words.WordsException
+import dev.nitrate.core.words.words
 /** An element of a parsed XML document: its qualified name, attributes, children and text. */
 class XmlElement(val name: String, val attributes: Map<String, String>, val children: List<XmlElement>, val text: String) {
     /** The name without its namespace prefix ("atom:link" → "link"). */
@@ -76,7 +78,7 @@ object Xml {
                 if (i < s.length && s[i] == '<') return element()
                 i++
             }
-            throw IllegalArgumentException("No XML element found")
+            throw WordsException(words("opds_no_xml"))
         }
 
         /** Skips declarations, comments, processing instructions, DOCTYPE and whitespace. */

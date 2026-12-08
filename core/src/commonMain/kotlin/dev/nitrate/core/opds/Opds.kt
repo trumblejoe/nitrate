@@ -1,5 +1,7 @@
 package dev.nitrate.core.opds
 
+import dev.nitrate.core.words.WordsException
+import dev.nitrate.core.words.words
 /** A link in a catalog feed; [href] is already absolute. */
 data class OpdsLink(
     val rel: String?,
@@ -59,7 +61,7 @@ object Opds {
 
     fun parse(xml: String, baseUrl: String): OpdsFeed {
         val root = Xml.parse(xml)
-        if (root.localName != "feed") throw IllegalArgumentException("This is not an OPDS catalog (no Atom feed).")
+        if (root.localName != "feed") throw WordsException(words("opds_not_catalog"))
         val links = root.all("link").map { link(it, baseUrl) }
         val entries = root.all("entry").map { e ->
             OpdsEntry(

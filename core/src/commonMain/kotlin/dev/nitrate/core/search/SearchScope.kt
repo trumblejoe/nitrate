@@ -19,10 +19,10 @@ enum class SearchArea(
 }
 
 /** A song's artist in the results, with that artist's albums found. */
-data class SongArtist(val name: String, val albums: List<SongAlbum>)
+data class SongArtist(val name: String?, val albums: List<SongAlbum>)
 
 /** An album in the results, with its songs found (in album order). */
-data class SongAlbum(val name: String, val albumId: String?, val songs: List<MediaItem>)
+data class SongAlbum(val name: String?, val albumId: String?, val songs: List<MediaItem>)
 
 object SearchScope {
     /** The areas the user's [libraries] call for (mixed libraries can hold any kind of video). */
@@ -38,15 +38,15 @@ object SearchScope {
 
     /**
      * Songs grouped as they're shown: by artist (the album's artist, else the song's first, else
-     * "Unknown artist"), then album, artists and albums in the order their best match came, songs
+     * null: the apps say "Unknown artist"), then album (null: "Singles"), artists and albums in the order their best match came, songs
      * in album order (disc, then track).
      */
     fun groupSongs(songs: List<MediaItem>): List<SongArtist> {
-        val byArtist = LinkedHashMap<String, LinkedHashMap<String, MutableList<MediaItem>>>()
+        val byArtist = LinkedHashMap<String?, LinkedHashMap<String?, MutableList<MediaItem>>>()
         val albumIds = HashMap<String, String?>()
         for (s in songs) {
-            val artist = s.albumArtist?.takeIf { it.isNotBlank() } ?: s.artists.firstOrNull { it.isNotBlank() } ?: UNKNOWN_ARTIST
-            val album = s.album?.takeIf { it.isNotBlank() } ?: NO_ALBUM
+            val artist = s.albumArtist?.takeIf { it.isNotBlank() } ?: s.artists.firstOrNull { it.isNotBlank() }
+            val album = s.album?.takeIf { it.isNotBlank() }
             byArtist.getOrPut(artist) { LinkedHashMap() }.getOrPut(album) { mutableListOf() } += s
             albumIds.getOrPut("$artist\u0000$album") { s.albumId }
         }
@@ -57,6 +57,4 @@ object SearchScope {
         }
     }
 
-    const val UNKNOWN_ARTIST = "Unknown artist"
-    const val NO_ALBUM = "Singles"
 }

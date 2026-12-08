@@ -87,7 +87,7 @@ fun DiaryScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                     headlineContent = { Text(e.title + (e.year?.takeIf { e.episodeLabel == null }?.let { " ($it)" } ?: "")) },
                     supportingContent = {
                         // A group watch says who with: it's kept apart from the user's own watching.
-                        val sub = listOfNotNull(e.episodeLabel, Diary.withLabel(e, ::groupName), Diary.inLabel(e, playlistNames::get), stringResource(R.string.diary_screen_rewatch).takeIf { e.id in rewatches }, e.note)
+                        val sub = listOfNotNull(e.episodeLabel, Diary.withLabel(e, ::groupName)?.text(), Diary.inLabel(e, playlistNames::get)?.text(), stringResource(R.string.diary_screen_rewatch).takeIf { e.id in rewatches }, e.note)
                         if (sub.isNotEmpty()) Text(sub.joinToString(" · "), maxLines = 1)
                     },
                     trailingContent = { Text(Diary.stars(e.rating), style = MaterialTheme.typography.titleLarge, color = dev.nitrate.tv.ui.theme.accentText()) },

@@ -1,5 +1,7 @@
 package dev.nitrate.core.rows
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -13,17 +15,17 @@ object InkPalette {
     const val GOLD = 0xFFD9B26AL
 
     /** Swatches offered for a custom ink. */
-    val SWATCHES: List<Pair<String, Long>> = listOf(
-        "Gold" to GOLD,
-        "Silver" to 0xFFC9CED6L,
-        "White" to 0xFFF4F1EAL,
-        "Crimson" to 0xFFE0455AL,
-        "Ember" to 0xFFF08A3CL,
-        "Jade" to 0xFF3FC6A0L,
-        "Sapphire" to 0xFF4C8DF0L,
-        "Violet" to 0xFFA77BF3L,
-        "Rose" to 0xFFF27BB5L,
-        "Ink black" to 0xFF141414L,
+    val SWATCHES: List<Pair<Words, Long>> get() = listOf(
+        words("ink_gold") to GOLD,
+        words("ink_silver") to 0xFFC9CED6L,
+        words("ink_white") to 0xFFF4F1EAL,
+        words("ink_crimson") to 0xFFE0455AL,
+        words("ink_ember") to 0xFFF08A3CL,
+        words("ink_jade") to 0xFF3FC6A0L,
+        words("ink_sapphire") to 0xFF4C8DF0L,
+        words("ink_violet") to 0xFFA77BF3L,
+        words("ink_rose") to 0xFFF27BB5L,
+        words("ink_black") to 0xFF141414L,
     )
 
     /** A hue the artwork hardly uses, as far as possible from its main colours. */

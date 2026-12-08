@@ -3964,4 +3964,23 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     </plurals>
     <!-- SyncPlay failure (core syncplay) -->
     <string name="syncplay_unreachable">Could not reach the group.</string>
+    <!-- Diary and ink colours -->
+    <string name="diary_with">With %1$s</string>
+    <string name="diary_past_group">a past group</string>
+    <string name="diary_in">In %1$s</string>
+    <string name="diary_in_playlist">In a playlist</string>
+    <string name="ink_gold">Gold</string>
+    <string name="ink_silver">Silver</string>
+    <string name="ink_white">White</string>
+    <string name="ink_crimson">Crimson</string>
+    <string name="ink_ember">Ember</string>
+    <string name="ink_jade">Jade</string>
+    <string name="ink_sapphire">Sapphire</string>
+    <string name="ink_violet">Violet</string>
+    <string name="ink_rose">Rose</string>
+    <string name="ink_black">Ink black</string>
+    <!-- Movie nights and catalogs -->
+    <string name="night_a_guest">a guest</string>
+    <string name="opds_not_catalog">This is not an OPDS catalog (it has no Atom feed).</string>
+    <string name="opds_no_xml">The catalog sent no XML.</string>
 </resources>

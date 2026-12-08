@@ -199,4 +199,11 @@
     <string name="subtitle_font_condensed">Condensed (Roboto Condensed)</string>
     <string name="subtitle_font_typewriter">Typewriter (Courier Prime)</string>
     <string name="subtitle_settings_smart_note">Smart styling applies to plain text subtitles. Styled (ASS) files, such as fansubs, keep their own look unless their dialogue is hard to read. With Nitrate Companion, signs are typeset onto the sign in the picture, and subtitles move to the top while writing appears at the bottom of the picture.</string>
+    <string name="stats_screen_past_group">A past group</string>
+    <string name="stats_screen_unknown_show">Unknown show</string>
+    <string name="search_screen_unknown_artist">Unknown artist</string>
+    <string name="search_screen_singles">Singles</string>
+    <string name="search_screen_artist_album">%1$s · %2$s</string>
+    <string name="remote_prompt_locked">Locked: %1$s</string>
+    <string name="remote_prompt_locked_detail">Enter the parent PIN on the TV.</string>
 </resources>

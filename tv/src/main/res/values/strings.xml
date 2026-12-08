@@ -229,4 +229,8 @@
         <item>A Festivus for the rest of us!</item>
         <item>The airing of grievances</item>
     </string-array>
+    <string name="stats_screen_past_group">A past group</string>
+    <string name="stats_screen_unknown_show">Unknown show</string>
+    <string name="search_screen_unknown_artist">Unknown artist</string>
+    <string name="search_screen_singles">Singles</string>
 </resources>

@@ -7,7 +7,7 @@ import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 
 /** A name with how many things and how long ("The Night Reel: 24 episodes, 18 h"). */
-data class Tally(val name: String, val count: Int, val minutes: Long, val id: String? = null)
+data class Tally(val name: String?, val count: Int, val minutes: Long, val id: String? = null)
 
 /** What someone watched and listened to in a period ([year], or all time when null). */
 data class WatchStats(
@@ -48,7 +48,7 @@ object WatchStatsBuilder {
         fun minutes(i: MediaItem) = (i.runtimeMs ?: 0) / 60_000 * plays(i)
 
         val shows = watched.filter { it.kind == ItemKind.EPISODE }.groupBy { it.seriesId ?: it.seriesName ?: "?" }
-            .map { (id, eps) -> Tally(eps.first().seriesName ?: "Unknown show", eps.size, eps.sumOf(::minutes), id) }
+            .map { (id, eps) -> Tally(eps.first().seriesName, eps.size, eps.sumOf(::minutes), id) }
             .sortedWith(compareByDescending<Tally> { it.minutes }.thenByDescending { it.count })
         val genres = watched.flatMap { i -> i.genres.map { it to i } }.groupBy({ it.first }, { it.second })
             .map { (g, its) -> Tally(g, its.size, its.sumOf(::minutes)) }
@@ -111,7 +111,7 @@ object WatchStatsBuilder {
 }
 
 /** One watch group's share of the watching: how many films and episodes, and how long. */
-data class GroupTally(val groupId: String, val name: String, val count: Int, val minutes: Long)
+data class GroupTally(val groupId: String, val name: String?, val count: Int, val minutes: Long)
 
 /**
  * Watching split by who it was with: the user's own (their server record and diary entries of their
@@ -123,7 +123,7 @@ data class SplitStats(val own: WatchStats, val withGroups: WatchStats, val group
 object SplitStatsBuilder {
     /**
      * [diary] (with each entry's groups), [record] (the server's own record) for [year], [groupName]
-     * naming a group id ("Tommy & Suzy"; null: a group the user is no longer in, "A past group").
+     * naming a group id ("Tommy & Suzy"; null: a group the user is no longer in, which the apps call a past group).
      */
     fun build(
         diary: List<dev.nitrate.core.diary.DiaryEntry>?,
@@ -138,7 +138,7 @@ object SplitStatsBuilder {
         val groupHistory = if (withGroups.isEmpty()) emptyList() else dev.nitrate.core.diary.Diary.asHistory(withGroups, emptyList())
         fun inYear(e: dev.nitrate.core.diary.DiaryEntry) = year == null || WatchStatsBuilder.civil(e.watchedAtMs + utcOffsetMs).first == year
         val perGroup = withGroups.filter(::inYear).flatMap { e -> e.groupIds.map { it to e } }.groupBy({ it.first }, { it.second })
-            .map { (id, es) -> GroupTally(id, groupName(id) ?: "A past group", es.size, es.sumOf { (it.runtimeMs ?: 0) / 60_000 }) }
+            .map { (id, es) -> GroupTally(id, groupName(id), es.size, es.sumOf { (it.runtimeMs ?: 0) / 60_000 }) }
             .sortedByDescending { it.minutes }
         return SplitStats(
             WatchStatsBuilder.build(ownHistory, year, utcOffsetMs),

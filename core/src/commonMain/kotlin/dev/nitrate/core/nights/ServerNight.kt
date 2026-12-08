@@ -51,7 +51,7 @@ data class NightQueued(
     val upByMe: Boolean = false,
 ) {
     /** As the deal takes it ([QueuedTitle]: most ups first). */
-    fun asQueued(order: Int) = QueuedTitle(itemId, name, addedBy ?: "a guest", ups, order.toLong())
+    fun asQueued(order: Int) = QueuedTitle(itemId, name, addedBy, ups, order.toLong())
 
     /** "Film · 1h 43m · added by Priya · 4 up". */
     val line: Words get() = listOfNotNull(

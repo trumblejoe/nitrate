@@ -112,7 +112,7 @@ fun DiaryScreen(actions: AppActions) {
                         Column(Modifier.weight(1f)) {
                             Text(e.title + (e.year?.takeIf { e.episodeLabel == null }?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             // A group watch says who with: it's kept apart from the user's own watching.
-                            val sub = listOfNotNull(e.episodeLabel, Diary.withLabel(e, ::groupName), Diary.inLabel(e, playlistNames::get), stringResource(Res.string.diary_rewatch).takeIf { e.id in rewatches })
+                            val sub = listOfNotNull(e.episodeLabel, Diary.withLabel(e, ::groupName)?.text(), Diary.inLabel(e, playlistNames::get)?.text(), stringResource(Res.string.diary_rewatch).takeIf { e.id in rewatches })
                             if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             e.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                         }

@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.stats_screen_past_group
+import dev.nitrate.mobile.ui.res.stats_screen_unknown_show
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -184,7 +186,7 @@ private fun GroupsBody(s: dev.nitrate.core.stats.SplitStats) {
             BigNumber(WatchStatsBuilder.duration(s.withGroups.watchMinutes).text(), stringResource(Res.string.stats_screen_with_groups), Modifier.weight(1f))
             BigNumber("${s.withGroups.films + s.withGroups.episodes}", stringResource(Res.string.stats_screen_films_and_episodes), Modifier.weight(1f))
         }
-        Tallies(stringResource(Res.string.stats_screen_by_group), s.groups.map { Tally(it.name, it.count, it.minutes, it.groupId) }) { stringResource(Res.string.stats_screen_watched_time, it.count, WatchStatsBuilder.duration(it.minutes).text()) }
+        Tallies(stringResource(Res.string.stats_screen_by_group), s.groups.map { Tally(it.name ?: stringResource(Res.string.stats_screen_past_group), it.count, it.minutes, it.groupId) }) { stringResource(Res.string.stats_screen_watched_time, it.count, WatchStatsBuilder.duration(it.minutes).text()) }
     }
 }
 
@@ -224,7 +226,7 @@ private fun Tallies(title: String, items: List<Tally>, detail: @Composable (Tall
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = accentColor(), modifier = Modifier.padding(end = 14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(t.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(t.name ?: stringResource(Res.string.stats_screen_unknown_show), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(detail(t), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

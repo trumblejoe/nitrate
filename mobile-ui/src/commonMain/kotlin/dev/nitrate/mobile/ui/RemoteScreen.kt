@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.remote_prompt_locked
+import dev.nitrate.mobile.ui.res.remote_prompt_locked_detail
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -359,13 +361,22 @@ private fun PromptCard(prompt: RemotePrompt, onChoice: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(stringResource(Res.string.remote_screen_on_the_tv), style = MaterialTheme.typography.labelMedium, color = accentColor())
-        Text(prompt.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        prompt.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text(prompt.shownTitle(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        prompt.shownDetail()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             prompt.choices.forEachIndexed { i, c -> Chip(c.label, selected = i == 0) { onChoice(c.id) } }
         }
     }
 }
+
+/** The question's title as shown: the phone words a locked title's question itself (the TV sends only the rating). */
+@Composable
+internal fun RemotePrompt.shownTitle(): String =
+    if (kind == RemotePrompt.Kind.LOCKED_ON_TV) stringResource(Res.string.remote_prompt_locked, title) else title
+
+@Composable
+private fun RemotePrompt.shownDetail(): String? =
+    if (kind == RemotePrompt.Kind.LOCKED_ON_TV) stringResource(Res.string.remote_prompt_locked_detail) else detail
 
 /** Arrows, OK, Back and Home for the TV's menus. */
 @Composable

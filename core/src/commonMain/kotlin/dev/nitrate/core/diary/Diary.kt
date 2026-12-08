@@ -1,5 +1,8 @@
 package dev.nitrate.core.diary
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.UserState
@@ -82,12 +85,12 @@ object Diary {
      * ([history] items last played before the first entry) are added as before.
      */
     /** "With Tommy & Suzy" for an entry watched with groups ([groupName] names a group id; null: no longer in it), else null. */
-    fun withLabel(entry: DiaryEntry, groupName: (String) -> String?): String? =
-        if (!entry.withGroup) null else "With " + entry.groupIds.map { groupName(it) ?: "a past group" }.distinct().joinToString(", ")
+    fun withLabel(entry: DiaryEntry, groupName: (String) -> String?): Words? =
+        if (!entry.withGroup) null else words("diary_with", entry.groupIds.map { id -> groupName(id)?.let { Words.plain(it) } ?: words("diary_past_group") }.distinct().joined(words("words_comma")))
 
     /** "In Kids Bedtime" for an entry watched as a playlist sitting ([playlistName]: null when it's gone), else null. */
-    fun inLabel(entry: DiaryEntry, playlistName: (String) -> String?): String? =
-        entry.playlistId?.let { "In " + (playlistName(it) ?: "a playlist") }
+    fun inLabel(entry: DiaryEntry, playlistName: (String) -> String?): Words? =
+        entry.playlistId?.let { id -> playlistName(id)?.let { words("diary_in", it) } ?: words("diary_in_playlist") }
 
     fun asHistory(entries: List<DiaryEntry>, history: List<MediaItem>): List<MediaItem> {
         val start = entries.minOfOrNull { it.watchedAtMs } ?: return history

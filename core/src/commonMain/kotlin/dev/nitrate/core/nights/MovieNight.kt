@@ -138,7 +138,7 @@ data class Candidate(
 
 /** A title added to tonight's queue, by a guest or someone here. [ups] counts its votes. */
 @Serializable
-data class QueuedTitle(val id: String, val name: String, val addedBy: String, val ups: Int = 0, val addedAtMs: Long = 0)
+data class QueuedTitle(val id: String, val name: String, val addedBy: String?, val ups: Int = 0, val addedAtMs: Long = 0)
 
 /** One of the three dealt. [parts] what it plays, in order, fitting the time. */
 data class Pick(
@@ -215,7 +215,7 @@ object Deal {
         Queue.ordered(queue).firstNotNullOfOrNull { q ->
             queued(q)?.let { fitted(it, time) }?.takeIf { it.first.id !in dealtBefore && age.fits(it.rating, scale) }?.let { q to it }
         }?.let { (q, c) ->
-            picks += Pick(c.parts, words("nights_why_queue", q.addedBy), c.groupId, fromQueue = true, groupTitleId = c.groupTitleId)
+            picks += Pick(c.parts, words("nights_why_queue", q.addedBy ?: words("night_a_guest")), c.groupId, fromQueue = true, groupTitleId = c.groupTitleId)
             titles += c.titleId
         }
         val fitting = candidates.mapNotNull { fitted(it, time) }.filter { mood.fits(it.first, it.showGenres) && age.fits(it.rating, scale) }
