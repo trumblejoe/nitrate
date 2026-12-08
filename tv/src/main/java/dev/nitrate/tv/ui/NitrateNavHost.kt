@@ -179,9 +179,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     val menuSections = dev.nitrate.tv.ui.home.rememberMenuSections(container, libraries, customPages, storedPrefs.homePlaylists)
     // A section chosen in the menu for a page that isn't open: that page opens on it.
     val startSection = remember { dev.nitrate.tv.ui.home.StartSection() }
+    val resources = androidx.compose.ui.platform.LocalContext.current.resources
     val menuCatalog = remember(libraries, customPages, nav, channelsOn, menuPlaylists, menuSections) {
         dev.nitrate.tv.ui.home.menuCatalog(
-            libraries, customPages, playlists = menuPlaylists, sections = menuSections, actions =
+            resources, libraries, customPages, playlists = menuPlaylists, sections = menuSections, actions =
             dev.nitrate.tv.ui.home.MenuActions(
                 onSearch = { nav.navigate(SearchRoute(), fromHome) },
                 onHome = {

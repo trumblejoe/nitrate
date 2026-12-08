@@ -149,7 +149,7 @@ class TvScreenshotTest {
     @Composable
     private fun WithMenu(c: AppContainer, content: @Composable () -> Unit) {
         val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() }
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onSignOut = { signedOut = true }))
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onSignOut = { signedOut = true }))
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c, content = content)
     }
 
@@ -406,6 +406,7 @@ class TvScreenshotTest {
     private fun setupShot(name: String, step: dev.nitrate.core.setup.SetupStep, check: () -> Unit = {}) = shoot(name, act = { settle(500); check() }) { c ->
         val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() }
         val catalog = dev.nitrate.tv.ui.home.menuCatalog(
+            org.robolectric.RuntimeEnvironment.getApplication().resources,
             libraries + listOf(
                 dev.nitrate.core.model.MediaItem("anime-movies", "Anime Movies", dev.nitrate.core.model.ItemKind.LIBRARY),
                 dev.nitrate.core.model.MediaItem("anime-shows", "Anime TV Shows", dev.nitrate.core.model.ItemKind.LIBRARY),
@@ -611,7 +612,7 @@ class TvScreenshotTest {
             details = mapOf("recommended" to "4 rows"),
             previews = mapOf("recommended" to items.take(7), "all" to items.reversed().take(7)),
         )
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), sections = mapOf(dev.nitrate.core.pages.MenuStops.library("lib-movies") to info))
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), sections = mapOf(dev.nitrate.core.pages.MenuStops.library("lib-movies") to info))
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-movies"), overlay = false) { insets ->
                 dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}, insets = insets)
@@ -633,7 +634,7 @@ class TvScreenshotTest {
             val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() + boxSets }
             val sections = dev.nitrate.tv.ui.home.rememberMenuSections(c, libraries, emptyList(), emptyMap())
             val stop = dev.nitrate.core.pages.MenuStops.library("lib-boxsets")
-            val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = stop, sections = sections)
+            val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = stop, sections = sections)
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
                 dev.nitrate.tv.ui.home.MainMenu(stop, overlay = false) { _ ->
                     dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, boxSets, header = {}, onOpen = {}, onPlay = {})
@@ -663,7 +664,7 @@ class TvScreenshotTest {
         }) { c ->
             val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() + playlistsLib }
             val sections = dev.nitrate.tv.ui.home.rememberMenuSections(c, libraries, emptyList(), emptyMap())
-            val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = dev.nitrate.core.pages.MenuStops.library("lib-playlists"), sections = sections)
+            val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = dev.nitrate.core.pages.MenuStops.library("lib-playlists"), sections = sections)
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
                 dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-playlists"), overlay = false) { insets ->
                     dev.nitrate.tv.ui.library.PlaylistsLibrary(c.server, c.displaySettings, playlistsLib, onOpen = {}, onPlay = {})
@@ -693,7 +694,7 @@ class TvScreenshotTest {
     }) { c ->
         val sections = dev.nitrate.core.pages.PageSections.forLibrary(emptyList(), hasRecommended = true)
         val info = listOf("a1", "a2").associate { dev.nitrate.core.pages.MenuStops.library(it) to dev.nitrate.tv.ui.home.MenuStopInfo(sections) }
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "", sections = info)
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "", sections = info)
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("m"), overlay = false) {
                 val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -3204,7 +3205,7 @@ class TvScreenshotTest {
 
     private fun stopsEditor(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs) = shoot(name) { c ->
         val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() }
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, listOf(dev.nitrate.core.pages.CustomPage("pg1", "Friday night")), dev.nitrate.tv.ui.home.MenuActions(), current = "")
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, listOf(dev.nitrate.core.pages.CustomPage("pg1", "Friday night")), dev.nitrate.tv.ui.home.MenuActions(), current = "")
         dev.nitrate.tv.ui.settings.MenuStopsEditor(prefs, catalog) {}
     }
 
@@ -3232,7 +3233,7 @@ class TvScreenshotTest {
         press("left")
         check(focusedHasText("TV Shows")) { "the rail should open on the page's own stop inside its group" }
     }) { c ->
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("a2"), overlay = false) {
                 val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -3256,7 +3257,7 @@ class TvScreenshotTest {
         check(focusedHasText("Movies") && focused.first().boundsInRoot.top > anime.top) { "focus should be on the group's first stop, under it: ${focused.first().boundsInRoot} vs $anime" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("TV Shows", substring = true)).fetchSemanticsNodes().size >= 2) { "the group should still be open in the rail" }
     }) { c ->
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("m"), overlay = false) {
                 val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -3291,7 +3292,7 @@ class TvScreenshotTest {
         // Your pages is kept in More by default: the menu opens on More, marked as where you are.
         check(focusedHasText("More")) { "Left from Your pages should reach the menu at More" }
     }) { c ->
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onPages = {}), current = "")
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onPages = {}), current = "")
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.PAGES, overlay = false) {
                 dev.nitrate.tv.ui.pages.PagesScreen(c) { _, _ -> }
@@ -3303,7 +3304,7 @@ class TvScreenshotTest {
     @Test fun morePage() = shoot("tv-more-page", { c ->
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT, tvMenuGroups = listOf(animeGroup)))
     }) { c ->
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onChannels = {}), current = "")
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onChannels = {}), current = "")
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MoreScreen()
         }
@@ -3313,7 +3314,7 @@ class TvScreenshotTest {
     @Test fun menuStopsSuggestion() = shoot("tv-menu-stops-suggestion", act = {
         check(focusedHasText("Create group")) { "the first suggestion's button should have focus; focused: " + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.config.toString() } }
     }) { _ ->
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
         dev.nitrate.tv.ui.settings.MenuStopsEditor(dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT), catalog) {}
     }
 
@@ -5412,7 +5413,7 @@ class TvScreenshotTest {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle()
         check(focusedHasText("Your pages")) { "the pop-up opens on Your pages, in More; focused: ${focusedNodes()}" }
     }) { c ->
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onPages = {}), current = "")
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onPages = {}), current = "")
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.PAGES, overlay = false) {
                 dev.nitrate.tv.ui.pages.PagesScreen(c) { _, _ -> }
@@ -5443,7 +5444,7 @@ class TvScreenshotTest {
         check(!shows("Kids Movies")) { "Back again closes the pop-up" }
         check(focusedHasText("Movies page")) { "focus is back on the page; focused: ${focusedNodes()}" }
     }) { c ->
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("m"), overlay = false) {
                 val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -5463,7 +5464,7 @@ class TvScreenshotTest {
         check(at.top >= 0f && at.bottom <= 1080f) { "the focused tile is on screen: $at" }
     }) { c ->
         val many = (1..24).map { library("x$it", "Library $it", dev.nitrate.core.model.CollectionKind.MOVIES) }
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(many, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, many, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.HOME, overlay = false) {
                 val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }

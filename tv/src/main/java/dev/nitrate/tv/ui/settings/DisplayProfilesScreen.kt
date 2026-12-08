@@ -44,11 +44,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** What importing [from]'s radial menu would change, spot by spot. */
-internal fun dialDifferences(current: List<String?>, from: List<String?>, catalog: MenuCatalog, emptySpot: String, radialMenu: String): List<Difference> =
+internal fun dialDifferences(current: List<String?>, from: List<String?>, catalog: MenuCatalog, emptySpot: String, radialMenu: String, spot: (Int) -> String): List<Difference> =
     (0 until maxOf(current.size, from.size)).mapNotNull { i ->
         val a = current.getOrNull(i)?.let { catalog.entries[it]?.label } ?: emptySpot
         val b = from.getOrNull(i)?.let { catalog.entries[it]?.label } ?: emptySpot
-        if (a == b) null else Difference(radialMenu, spotName(i, dial = true), a, b)
+        if (a == b) null else Difference(radialMenu, spot(i), a, b)
     }
 
 /**
@@ -180,7 +180,8 @@ private fun DialImport(container: AppContainer, user: String, others: List<Displ
     val scope = rememberCoroutineScope()
     val libraries = dev.nitrate.tv.ui.home.rememberLibraries(container)
     val pages = rememberCustomPages(container)
-    val catalog = remember(libraries, pages) { menuCatalog(libraries, pages, MenuActions(), current = "") }
+    val resources = androidx.compose.ui.platform.LocalContext.current.resources
+    val catalog = remember(libraries, pages) { menuCatalog(resources, libraries, pages, MenuActions(), current = "") }
     var chosen by remember { mutableStateOf<Pair<DisplayProfile, List<String?>>?>(null) }
     val first = remember { FocusRequester() }
     val current by store.prefs(user).collectAsState(null)
@@ -192,7 +193,7 @@ private fun DialImport(container: AppContainer, user: String, others: List<Displ
         val mineDial = MenuStops.arrange(now.tvDialStops, catalog.entries.keys, catalog.defaults)
         DifferencesPanel(
             intro = stringResource(R.string.display_profiles_import_from, pick.first.name),
-            differences = dialDifferences(mineDial, pick.second, catalog, stringResource(R.string.display_profiles_empty_spot), stringResource(R.string.display_profiles_radial_menu)),
+            differences = dialDifferences(mineDial, pick.second, catalog, stringResource(R.string.display_profiles_empty_spot), stringResource(R.string.display_profiles_radial_menu)) { spotName(resources, it, dial = true) },
             onApply = {
                 scope.launch {
                     store.savePrefs(user, store.prefs(user).first().copy(tvDialStops = pick.second))

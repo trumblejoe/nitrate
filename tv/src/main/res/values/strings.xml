@@ -203,4 +203,20 @@
     <string name="subtitle_font_condensed">Condensed (Roboto Condensed)</string>
     <string name="subtitle_font_typewriter">Typewriter (Courier Prime)</string>
     <string name="subtitle_settings_smart_note">Smart styling applies to plain text subtitles. Styled (ASS) files, such as fansubs, keep their own look unless their dialogue is hard to read. With Nitrate Companion, signs are typeset onto the sign in the picture, and subtitles move to the top while writing appears at the bottom of the picture.</string>
+    <!-- The menu's stops (MenuCatalog) and where a spot is (MenuStopsScreen.spotName). -->
+    <string name="menu_stop_search">Search</string>
+    <string name="menu_stop_home">Home</string>
+    <string name="menu_stop_tonight">What should we watch?</string>
+    <string name="menu_stop_channels">Channels</string>
+    <string name="menu_stop_pages">Your pages</string>
+    <string name="menu_stop_comics">Comics</string>
+    <string name="menu_stop_more">More</string>
+    <string name="menu_stop_settings">Settings</string>
+    <string name="menu_stop_profiles">Switch user</string>
+    <string name="menu_stop_now_playing">Now playing</string>
+    <string name="menu_spot_ring_up">Ring %1$d, up</string>
+    <string name="menu_spot_ring_right">Ring %1$d, right</string>
+    <string name="menu_spot_ring_down">Ring %1$d, down</string>
+    <string name="menu_spot_ring_left">Ring %1$d, left</string>
+    <string name="menu_spot_stop">Stop %1$d</string>
 </resources>

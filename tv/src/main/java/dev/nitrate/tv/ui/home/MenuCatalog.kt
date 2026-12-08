@@ -222,6 +222,8 @@ class MenuCatalog(
  * id → name); [current] is underlined.
  */
 fun menuCatalog(
+    /** The menu's own words come from the strings file. */
+    res: android.content.res.Resources,
     libraries: List<MediaItem>,
     pages: List<CustomPage>,
     actions: MenuActions,
@@ -239,25 +241,25 @@ fun menuCatalog(
         )
     }
     val list = buildList {
-        add(NavEntry("Search", NavIcons.search, id = MenuStops.SEARCH, onClick = actions.onSearch))
-        add(NavEntry("Home", NavIcons.home, id = MenuStops.HOME, onClick = actions.onHome))
-        actions.onTonight?.let { add(NavEntry("What should we watch?", NavIcons.tonight, id = MenuStops.TONIGHT, onClick = it)) }
+        add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_search), NavIcons.search, id = MenuStops.SEARCH, onClick = actions.onSearch))
+        add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_home), NavIcons.home, id = MenuStops.HOME, onClick = actions.onHome))
+        actions.onTonight?.let { add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_tonight), NavIcons.tonight, id = MenuStops.TONIGHT, onClick = it)) }
         libraries.forEach { lib -> add(NavEntry(lib.name, NavIcons.library(lib), id = MenuStops.library(lib.id)) { actions.onLibrary(lib) }) }
         pages.forEach { p -> add(NavEntry(p.title, NavIcons.pages, id = MenuStops.page(p.id)) { actions.onPage(p.id) }) }
         playlists.forEach { (id, name) -> add(NavEntry(name, NavIcons.playlist, id = MenuStops.playlist(id)) { actions.onPlaylist(id) }) }
-        actions.onChannels?.let { add(NavEntry("Channels", NavIcons.channels, id = MenuStops.CHANNELS, onClick = it)) }
-        add(NavEntry("Your pages", NavIcons.pages, id = MenuStops.PAGES, onClick = actions.onPages))
-        add(NavEntry("Comics", NavIcons.comics, id = MenuStops.COMICS, onClick = actions.onComics))
-        add(NavEntry("More", NavIcons.more, id = MenuStops.MORE, onClick = actions.onMore))
-        add(NavEntry("Settings", NavIcons.settings, id = MenuStops.SETTINGS, onClick = actions.onSettings))
-        add(NavEntry("Switch user", NavIcons.profile, id = MenuStops.PROFILES, onLongClick = actions.onQuickSwitch, onClick = actions.onProfiles))
+        actions.onChannels?.let { add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_channels), NavIcons.channels, id = MenuStops.CHANNELS, onClick = it)) }
+        add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_pages), NavIcons.pages, id = MenuStops.PAGES, onClick = actions.onPages))
+        add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_comics), NavIcons.comics, id = MenuStops.COMICS, onClick = actions.onComics))
+        add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_more), NavIcons.more, id = MenuStops.MORE, onClick = actions.onMore))
+        add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_settings), NavIcons.settings, id = MenuStops.SETTINGS, onClick = actions.onSettings))
+        add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_profiles), NavIcons.profile, id = MenuStops.PROFILES, onLongClick = actions.onQuickSwitch, onClick = actions.onProfiles))
     }.map { if (it.id == current) it.copy(selected = true) else it }.map { it.withSections() }
     val listsLike = libraries.filter { it.collection == CollectionKind.BOX_SETS || it.collection == CollectionKind.PLAYLISTS }.map { it.id }.toSet()
     return MenuCatalog(
         list.associateBy { it.id },
         // Pinned pages are Home's sections, so they aren't stops by default (they can still be added in Menu stops).
         MenuStops.defaults(libraries.map { it.id }, emptyList()) + playlists.keys.map(MenuStops::playlist),
-        nowPlaying = NavEntry("Now playing", NavIcons.music, id = NOW_PLAYING_STOP, onClick = actions.onNowPlaying),
+        nowPlaying = NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_now_playing), NavIcons.music, id = NOW_PLAYING_STOP, onClick = actions.onNowPlaying),
         moreDefaults = MenuStops.defaultMore(list.map { it.id }) { it in listsLike },
         signOut = actions.onSignOut,
     )

@@ -57,11 +57,13 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 
-private val SpokeNames = listOf("up", "right", "down", "left")
-
 /** Where a slot is, in words: "Ring 2, left" on the dial, "Stop 3" otherwise. */
-internal fun spotName(index: Int, dial: Boolean) =
-    if (dial) "Ring ${index / MenuStops.SPOKES + 1}, ${SpokeNames[index % MenuStops.SPOKES]}" else "Stop ${index + 1}"
+internal fun spotName(res: android.content.res.Resources, index: Int, dial: Boolean): String =
+    if (dial) res.getString(SpokeNames[index % MenuStops.SPOKES], index / MenuStops.SPOKES + 1)
+    else res.getString(R.string.menu_spot_stop, index + 1)
+
+/** One whole sentence per spoke, so each language can order the ring and the direction its own way. */
+private val SpokeNames = listOf(R.string.menu_spot_ring_up, R.string.menu_spot_ring_right, R.string.menu_spot_ring_down, R.string.menu_spot_ring_left)
 
 /**
  * Arranging the menu: choose a spot, then what goes there. The dial is arranged on a picture of
@@ -75,7 +77,8 @@ fun MenuStopsScreen(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val libraries = dev.nitrate.tv.ui.home.rememberLibraries(container)
     val pages = rememberCustomPages(container)
-    val catalog = remember(libraries, pages, prefs.menuPlaylists) { menuCatalog(libraries, pages, MenuActions(), current = "", playlists = prefs.menuPlaylists) }
+    val resources = androidx.compose.ui.platform.LocalContext.current.resources
+    val catalog = remember(libraries, pages, prefs.menuPlaylists) { menuCatalog(resources, libraries, pages, MenuActions(), current = "", playlists = prefs.menuPlaylists) }
     MenuStopsEditor(prefs, catalog) { change ->
         val user = container.server.userId ?: return@MenuStopsEditor
         scope.launch { container.displaySettings.savePrefs(user, change(prefs)) }
@@ -130,7 +133,7 @@ internal fun MenuStopsEditor(prefs: DisplayPrefs, catalog: MenuCatalog, update: 
     }
     picking?.let { index ->
         StopPicker(
-            title = spotName(index, true),
+            title = spotName(androidx.compose.ui.platform.LocalContext.current.resources, index, true),
             current = slots.getOrNull(index),
             slots = slots,
             dial = true,
@@ -326,7 +329,7 @@ private fun DialEditor(slots: List<String?>, lookup: (String) -> dev.nitrate.tv.
         rings = rings,
         stop = { s, r -> idAt(s, r)?.let(lookup) },
         at = at.takeIf { focused },
-        centre = "${spotName(at.second * MenuStops.SPOKES + at.first, true)}\n${selected?.label ?: stringResource(R.string.menu_stops_empty)}",
+        centre = "${spotName(androidx.compose.ui.platform.LocalContext.current.resources, at.second * MenuStops.SPOKES + at.first, true)}\n${selected?.label ?: stringResource(R.string.menu_stops_empty)}",
         showEmpty = true,
         modifier = modifier
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
@@ -389,7 +392,7 @@ private fun StopPicker(
                             Text(
                                 when {
                                     entry.id == current -> stringResource(R.string.menu_stops_here_now)
-                                    where >= 0 -> stringResource(R.string.menu_stops_will_move, spotName(where, dial).lowercase())
+                                    where >= 0 -> stringResource(R.string.menu_stops_will_move, spotName(androidx.compose.ui.platform.LocalContext.current.resources, where, dial))
                                     entry.id == MenuStops.SETTINGS -> stringResource(R.string.menu_stops_always)
                                     else -> stringResource(R.string.menu_stops_not_in_menu)
                                 },
