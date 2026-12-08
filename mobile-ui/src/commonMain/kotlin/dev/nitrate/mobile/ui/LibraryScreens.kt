@@ -463,7 +463,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     fun fromStart() { if (video) playFrom(list.first()) else actions.playItems(list) }
                     when {
                         editing -> PillButton(stringResource(Res.string.library_screens_done_editing), Icons.Default.Check, primary = true, onClick = { editing = false }, modifier = Modifier.fillMaxWidth())
-                        canContinue -> PillButton(stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.Recaps.label(next!!)), Icons.Default.PlayArrow, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
+                        canContinue -> PillButton(stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.Recaps.label(next!!).text()), Icons.Default.PlayArrow, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
                             if (video) playFrom(next) else scope.launch {
                                 val recap = actions.container.recapBefore(next, playlist)
                                 if (recap != null) actions.nav.navigate(RecapRoute)

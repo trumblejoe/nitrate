@@ -1,5 +1,8 @@
 package dev.nitrate.core.recap
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.Chapter
 import dev.nitrate.core.model.ItemKind
@@ -17,11 +20,11 @@ data class RecapClip(val item: MediaItem, val startMs: Long, val endMs: Long)
  */
 data class Recap(
     /** "The Night Reel" or the playlist's name. */
-    val title: String,
+    val title: Words,
     /** "You're on S2 E5" or, for a playlist, "Next: Thor" (never how many are left). */
-    val where: String,
+    val where: Words,
     /** "3 weeks ago". */
-    val since: String,
+    val since: Words,
     /** The last few things watched, oldest first. */
     val cards: List<MediaItem>,
     /** The ending of the last one watched, if it has a known length. */
@@ -70,15 +73,15 @@ object Recaps {
     private val CREDIT_NAMES = listOf("credit", "end titles", "closing")
 
     /** "today", "yesterday", "5 days ago", "3 weeks ago", "2 months ago". */
-    fun since(lastMs: Long, nowMs: Long): String {
+    fun since(lastMs: Long, nowMs: Long): Words {
         val days = ((nowMs - lastMs) / DAY_MS).toInt()
         return when {
-            days <= 0 -> "today"
-            days == 1 -> "yesterday"
-            days < 14 -> "$days days ago"
-            days < 60 -> "${days / 7} weeks ago"
-            days < 730 -> "${days / 30} months ago"
-            else -> "${days / 365} years ago"
+            days <= 0 -> words("recap_today")
+            days == 1 -> words("recap_yesterday")
+            days < 14 -> plural("recap_days_ago", days, days)
+            days < 60 -> (days / 7).let { plural("recap_weeks_ago", it, it) }
+            days < 730 -> (days / 30).let { plural("recap_months_ago", it, it) }
+            else -> (days / 365).let { plural("recap_years_ago", it, it) }
         }
     }
 
@@ -94,8 +97,8 @@ object Recaps {
         val lastMs = watched.mapNotNull { it.user.lastPlayedMs }.maxOrNull()
         if (!due(prefs, lastMs, nowMs)) return null
         // Never how many are left in the season: that gives away the shape of the show's arcs.
-        val where = "You are on S${next.seasonNumber ?: 0} E${next.indexNumber ?: 0}"
-        return Recap(series.name, where, Recaps.since(lastMs!!, nowMs), watched.takeLast(CARDS), clip(last, segments), next)
+        val where = words("recap_you_are_on", next.seasonNumber ?: 0, next.indexNumber ?: 0)
+        return Recap(series.name.takeIf { it.isNotEmpty() }?.let(Words::plain) ?: words("recap_this_show"), where, Recaps.since(lastMs!!, nowMs), watched.takeLast(CARDS), clip(last, segments), next)
     }
 
     /**
@@ -110,12 +113,13 @@ object Recaps {
         val lastMs = watched.mapNotNull { it.user.lastPlayedMs }.maxOrNull()
         if (!due(prefs, lastMs, nowMs, playlist = true)) return null
         // Never how many are left (or watched out of how many): only what's next.
-        val where = "Next: ${label(next)}"
-        return Recap(playlist.name, where, Recaps.since(lastMs!!, nowMs), watched.takeLast(CARDS), clip(watched.last(), segments), next, items.drop(nextIndex + 1).map { it.id })
+        val where = words("recap_next", label(next))
+        return Recap(Words.plain(playlist.name), where, Recaps.since(lastMs!!, nowMs), watched.takeLast(CARDS), clip(watched.last(), segments), next, items.drop(nextIndex + 1).map { it.id })
     }
 
     /** "S2 E4 · Thaw" for an episode, else the title. */
-    fun label(item: MediaItem) = if (item.kind == ItemKind.EPISODE) "S${item.seasonNumber ?: 0} E${item.indexNumber ?: 0} · ${item.name}" else item.name
+    fun label(item: MediaItem): Words =
+        if (item.kind == ItemKind.EPISODE) words("recap_episode_label", item.seasonNumber ?: 0, item.indexNumber ?: 0, item.name) else Words.plain(item.name)
 
     /**
      * The recap for playing [item] now, if one is due: as the next episode of its show, or the
@@ -133,7 +137,7 @@ object Recaps {
         val seriesId = item.seriesId ?: return@runCatching null
         if (item.kind != ItemKind.EPISODE) return@runCatching null
         val episodes = server.allEpisodes(seriesId)
-        val series = MediaItem(seriesId, item.seriesName ?: "This show", ItemKind.SERIES)
+        val series = MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)
         val base = forSeries(series, episodes, item, prefs, nowMs) ?: return@runCatching null
         base.copy(clip = base.clip?.let { withSegments(server, it) })
     }.getOrNull()

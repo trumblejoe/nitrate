@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,15 +58,15 @@ fun RecapScreen(container: AppContainer, onPlayOn: (Recap) -> Unit, onClip: (Rec
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.recap_heading), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(recap.title, style = MaterialTheme.typography.displaySmall)
-                    Text(stringResource(R.string.recap_where_since, recap.where, recap.since), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(recap.title.text(), style = MaterialTheme.typography.displaySmall)
+                    Text(stringResource(R.string.recap_where_since, recap.where.text(), recap.since.text()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { onPlayOn(recap) }, modifier = Modifier.focusRequester(play)) { Text(stringResource(R.string.recap_play, Recaps.label(recap.next))) }
+                    Button(onClick = { onPlayOn(recap) }, modifier = Modifier.focusRequester(play)) { Text(stringResource(R.string.recap_play, Recaps.label(recap.next).text())) }
                     recap.clip?.let { clip ->
-                        OutlinedButton(onClick = { onClip(clip) }) { Text(stringResource(R.string.recap_watch_ending, Recaps.label(clip.item), (clip.endMs - clip.startMs) / 60_000)) }
+                        OutlinedButton(onClick = { onClip(clip) }) { Text(stringResource(R.string.recap_watch_ending, Recaps.label(clip.item).text(), (clip.endMs - clip.startMs) / 60_000)) }
                     }
                 }
             }
@@ -78,8 +79,8 @@ fun RecapScreen(container: AppContainer, onPlayOn: (Recap) -> Unit, onClip: (Rec
                             }
                         }
                         Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(Recaps.label(item), style = MaterialTheme.typography.titleMedium)
-                            item.user.lastPlayedMs?.let { Text(stringResource(R.string.recap_watched_since, Recaps.since(it, System.currentTimeMillis())), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            Text(Recaps.label(item).text(), style = MaterialTheme.typography.titleMedium)
+                            item.user.lastPlayedMs?.let { Text(stringResource(R.string.recap_watched_since, Recaps.since(it, System.currentTimeMillis()).text()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             item.overview?.takeIf { LocalDisplayPrefs.current.overview }?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }

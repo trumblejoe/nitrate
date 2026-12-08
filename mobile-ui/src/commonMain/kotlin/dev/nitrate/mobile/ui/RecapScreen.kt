@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,14 +59,14 @@ fun RecapScreen(actions: AppActions) {
     }
     Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(Res.string.recap_screen_last_time), style = MaterialTheme.typography.labelLarge, color = accentColor())
-        Text(recap.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-        Text(stringResource(Res.string.recap_screen_where_since, recap.where, recap.since), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(recap.title.text(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+        Text(stringResource(Res.string.recap_screen_where_since, recap.where.text(), recap.since.text()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton(stringResource(Res.string.recap_screen_play, Recaps.label(recap.next)), Icons.Default.PlayArrow, primary = true, onClick = ::playOn, modifier = Modifier.weight(1f))
+            PillButton(stringResource(Res.string.recap_screen_play, Recaps.label(recap.next).text()), Icons.Default.PlayArrow, primary = true, onClick = ::playOn, modifier = Modifier.weight(1f))
         }
         recap.clip?.let { clip ->
             PillButton(
-                stringResource(Res.string.recap_screen_watch_ending, Recaps.label(clip.item), (clip.endMs - clip.startMs) / 60_000), null, primary = false,
+                stringResource(Res.string.recap_screen_watch_ending, Recaps.label(clip.item).text(), (clip.endMs - clip.startMs) / 60_000), null, primary = false,
                 onClick = { actions.nav.navigate(PlayerRoute(clip.item.id, startMs = clip.startMs, clipEndMs = clip.endMs)) },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -76,8 +77,8 @@ fun RecapScreen(actions: AppActions) {
                     server.cardImage(item, CardShape.WIDE, 280)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(Recaps.label(item), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    item.user.lastPlayedMs?.let { Text(stringResource(Res.string.recap_screen_watched, Recaps.since(it, dev.nitrate.android.nowMs())), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text(Recaps.label(item).text(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    item.user.lastPlayedMs?.let { Text(stringResource(Res.string.recap_screen_watched, Recaps.since(it, dev.nitrate.android.nowMs()).text()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     // What happened, beside its picture (it used to sit under the picture, apart from its title).
                     item.overview?.takeIf { LocalDisplayPrefs.current.overview }?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis,

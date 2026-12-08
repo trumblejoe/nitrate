@@ -219,10 +219,10 @@ fun PlaylistScreen(
                 val storyNext = list.firstOrNull { !it.user.played }
                 val storyContinue = !video && inOrder && storyNext != null && storyNext != list.first() && onContinue != null
                 if (canContinue) {
-                    Button(onClick = { onPlayFrom!!(pl, next!!) }, modifier = Modifier.focusRequester(playFocus)) { Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(next!!))) }
+                    Button(onClick = { onPlayFrom!!(pl, next!!) }, modifier = Modifier.focusRequester(playFocus)) { Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(next!!).text())) }
                 } else if (storyContinue) {
                     Button(onClick = { onContinue!!(pl, storyNext!!, list.dropWhile { it.id != storyNext.id }) }, modifier = Modifier.focusRequester(playFocus)) {
-                        Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(storyNext!!)))
+                        Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(storyNext!!).text()))
                     }
                 }
                 val playAll: () -> Unit = { if (video) onPlayFrom!!(pl, list.first()) else onPlayQueue(list) }
