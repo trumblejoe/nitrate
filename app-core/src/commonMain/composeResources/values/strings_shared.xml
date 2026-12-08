@@ -3696,4 +3696,36 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="phone_check_tv_then_audio">TV &amp; receiver check, then audio sync</string>
     <string name="phone_check_tv_new_then_audio">TV &amp; receiver check (new ones only), then audio sync</string>
     <string name="phone_check_prompt_detail">%1$s · %2$s</string>
+    <!-- Pre-roll scenes (core preroll) -->
+    <string name="preroll_scene_ocean_floor">Ocean floor</string>
+    <string name="preroll_scene_ocean_floor_detail">Light shafts and drifting life on the sea bed</string>
+    <string name="preroll_scene_northern_lights">Northern lights</string>
+    <string name="preroll_scene_northern_lights_detail">Aurora curtains over a still night</string>
+    <string name="preroll_scene_starfield">Into the stars</string>
+    <string name="preroll_scene_starfield_detail">Flying through a field of stars</string>
+    <string name="preroll_scene_skydive">Skydive</string>
+    <string name="preroll_scene_skydive_detail">Free fall over the clouds, as the diver sees it</string>
+    <string name="preroll_scene_jungle">Through the jungle</string>
+    <string name="preroll_scene_jungle_detail">Moving through dense rainforest</string>
+    <string name="preroll_scene_river">Down the river</string>
+    <string name="preroll_scene_river_detail">A small boat on a wide jungle river</string>
+    <string name="preroll_scene_clouds">Above the clouds</string>
+    <string name="preroll_scene_clouds_detail">Gliding over a sea of cloud</string>
+    <string name="preroll_scene_animals">Wild animals</string>
+    <string name="preroll_scene_animals_detail">Tigers, a giraffe, a bear, a gorilla and more, one after another</string>
+    <string name="preroll_scene_jellyfish">Jellyfish</string>
+    <string name="preroll_scene_jellyfish_detail">Moon jellies glowing in the blue</string>
+    <!-- New episode and season notifications (core notifications) -->
+    <string name="notify_episode_code">S%1$dE%2$d</string>
+    <string name="notify_new_season">New season of %1$s</string>
+    <string name="notify_new_season_unnamed">New season of a show you watch</string>
+    <string name="notify_season_here">Season %1$d is here</string>
+    <plurals name="notify_new_episodes">
+        <item quantity="one">New episode of %2$s</item>
+        <item quantity="other">%1$d new episodes of %2$s</item>
+    </plurals>
+    <plurals name="notify_new_episodes_unnamed">
+        <item quantity="one">New episode of a show you watch</item>
+        <item quantity="other">%1$d new episodes of a show you watch</item>
+    </plurals>
 </resources>

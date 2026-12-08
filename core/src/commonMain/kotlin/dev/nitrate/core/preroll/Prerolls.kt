@@ -1,5 +1,7 @@
 package dev.nitrate.core.preroll
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.poetry.Poem
@@ -13,16 +15,16 @@ import kotlin.random.Random
  * others are only offered when their clip is there.
  */
 @Serializable
-enum class PrerollScene(val label: String, val detail: String, val clip: String, val drawn: Boolean, val photos: String? = null) {
-    OCEAN_FLOOR("Ocean floor", "Light shafts and drifting life on the sea bed", "preroll-ocean-floor", true),
-    NORTHERN_LIGHTS("Northern lights", "Aurora curtains over a still night", "preroll-northern-lights", true),
-    STARFIELD("Into the stars", "Flying through a field of stars", "preroll-starfield", true),
-    SKYDIVE("Skydive", "Free fall over the clouds, as the diver sees it", "preroll-skydive", false),
-    JUNGLE("Through the jungle", "Moving through dense rainforest", "preroll-jungle", false),
-    AMAZON_RIVER("Down the river", "A small boat on a wide jungle river", "preroll-river", false),
-    ABOVE_CLOUDS("Above the clouds", "Gliding over a sea of cloud", "preroll-clouds", false),
-    WILD_ANIMALS("Wild animals", "Tigers, a giraffe, a bear, a gorilla and more, one after another", "preroll-animals", false, photos = "animals"),
-    JELLYFISH("Jellyfish", "Moon jellies glowing in the blue", "preroll-jellyfish", false, photos = "jellyfish"),
+enum class PrerollScene(val label: Words, val detail: Words, val clip: String, val drawn: Boolean, val photos: String? = null) {
+    OCEAN_FLOOR(words("preroll_scene_ocean_floor"), words("preroll_scene_ocean_floor_detail"), "preroll-ocean-floor", true),
+    NORTHERN_LIGHTS(words("preroll_scene_northern_lights"), words("preroll_scene_northern_lights_detail"), "preroll-northern-lights", true),
+    STARFIELD(words("preroll_scene_starfield"), words("preroll_scene_starfield_detail"), "preroll-starfield", true),
+    SKYDIVE(words("preroll_scene_skydive"), words("preroll_scene_skydive_detail"), "preroll-skydive", false),
+    JUNGLE(words("preroll_scene_jungle"), words("preroll_scene_jungle_detail"), "preroll-jungle", false),
+    AMAZON_RIVER(words("preroll_scene_river"), words("preroll_scene_river_detail"), "preroll-river", false),
+    ABOVE_CLOUDS(words("preroll_scene_clouds"), words("preroll_scene_clouds_detail"), "preroll-clouds", false),
+    WILD_ANIMALS(words("preroll_scene_animals"), words("preroll_scene_animals_detail"), "preroll-animals", false, photos = "animals"),
+    JELLYFISH(words("preroll_scene_jellyfish"), words("preroll_scene_jellyfish_detail"), "preroll-jellyfish", false, photos = "jellyfish"),
     ;
 
     /** Whether this build can show it: drawn, or its film clip or photos are there (`photos/<set>` in [shipped]). */

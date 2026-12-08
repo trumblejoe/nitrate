@@ -1,5 +1,6 @@
 package dev.nitrate.core.notifications
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.UserState
@@ -22,10 +23,10 @@ class NewEpisodesTest {
         )
         val alerts = NewEpisodes.alerts(recent, following = setOf("a", "b"), sinceMs = 150)
         assertEquals(listOf("a", "b"), alerts.map { it.seriesId })
-        assertEquals("2 new episodes of A", alerts[0].title)
-        assertEquals("S1E1 · Episode 1, S1E2 · Episode 2", alerts[0].text)
+        assertEquals("2 new episodes of A", alerts[0].title.english())
+        assertEquals("S1E1 · Episode 1, S1E2 · Episode 2", alerts[0].text.english())
         assertEquals("a", alerts[0].openItemId)
-        assertEquals("New episode of B", alerts[1].title)
+        assertEquals("New episode of B", alerts[1].title.english())
         assertEquals("b1", alerts[1].openItemId)
         assertEquals(300L, NewEpisodes.newestAdded(recent, 150))
     }
@@ -45,9 +46,9 @@ class NewEpisodesTest {
         val alerts = NewSeasons.alerts(recent, shows = setOf("a", "b", "d", "e", "f", "g"), sinceMs = 150)
         assertEquals(listOf("a" to 3, "g" to 1), alerts.map { it.seriesId to it.seasonNumber })
         val a = alerts.first()
-        assertEquals("New season of A", a.title)
+        assertEquals("New season of A", a.title.english())
         // No episode names or counts: they can give the season away.
-        assertEquals("Season 3 is here", a.text)
+        assertEquals("Season 3 is here", a.text.english())
         assertEquals("a-s3", a.openItemId)
         assertEquals("g", alerts[1].openItemId)
     }

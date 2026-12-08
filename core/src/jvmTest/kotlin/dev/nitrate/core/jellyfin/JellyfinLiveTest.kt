@@ -660,7 +660,7 @@ class JellyfinLiveTest {
         try {
             assertTrue(series in client.followedSeries())
             val alerts = dev.nitrate.core.notifications.NewEpisodes.alerts(recent, client.followedSeries(), sinceMs = 0)
-            println("Alerts: ${alerts.map { it.title + ": " + it.text }}")
+            println("Alerts: ${alerts.map { it.title.english() + ": " + it.text.english() }}")
             assertTrue(alerts.any { it.seriesId == series })
         } finally {
             client.setFavorite(series, false)
@@ -672,7 +672,7 @@ class JellyfinLiveTest {
         try {
             assertTrue(series in client.watchedSeries())
             val seasons = dev.nitrate.core.notifications.NewSeasons.alerts(recent, client.watchedSeries(), sinceMs = 0)
-            println("Season alerts: ${seasons.map { it.title + ": " + it.text }}")
+            println("Season alerts: ${seasons.map { it.title.english() + ": " + it.text.english() }}")
         } finally {
             client.setPlayed(episode.id, false)
         }

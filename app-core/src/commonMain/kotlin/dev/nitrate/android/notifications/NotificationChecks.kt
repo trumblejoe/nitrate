@@ -66,12 +66,12 @@ class NotificationChecks(
         if (seen != null) {
             val followed = server.followedSeries()
             val seasons = if (seasonsOn) NewSeasons.alerts(recent, followed + server.watchedSeries(), seen) else emptyList()
-            seasons.forEach { show.newEpisodes(it.seriesId, it.title, it.text, it.openItemId, seasons = true) }
+            seasons.forEach { show.newEpisodes(it.seriesId, it.title.string(), it.text.string(), it.openItemId, seasons = true) }
             // A show that just started a season gets that notification, not one for its episodes.
             val announced = seasons.map { it.seriesId }.toSet()
             if (episodesOn) {
                 NewEpisodes.alerts(recent, followed, seen).filter { it.seriesId !in announced }
-                    .forEach { show.newEpisodes(it.seriesId, it.title, it.text, it.openItemId, seasons = false) }
+                    .forEach { show.newEpisodes(it.seriesId, it.title.string(), it.text.string(), it.openItemId, seasons = false) }
             }
         }
         memory.setSeen(account, newest)

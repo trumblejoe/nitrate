@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.preroll
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -135,8 +136,8 @@ fun PrerollSettingsScreen(container: AppContainer) {
                 ListItem(
                     selected = false, enabled = live && usable,
                     onClick = { update { it.copy(scenes = if (scene in it.scenes) it.scenes - scene else it.scenes + scene) } },
-                    headlineContent = { Text(scene.label) },
-                    supportingContent = { Text(when { hasClip -> stringResource(R.string.preroll_settings_scene_film, scene.detail); scene.drawn -> stringResource(R.string.preroll_settings_scene_drawn, scene.detail); else -> stringResource(R.string.preroll_settings_scene_needs_clip, scene.detail) }) },
+                    headlineContent = { Text(scene.label.text()) },
+                    supportingContent = { Text(when { hasClip -> stringResource(R.string.preroll_settings_scene_film, scene.detail.text()); scene.drawn -> stringResource(R.string.preroll_settings_scene_drawn, scene.detail.text()); else -> stringResource(R.string.preroll_settings_scene_needs_clip, scene.detail.text()) }) },
                     trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = scene in pre.scenes, onCheckedChange = null) },
                     modifier = Modifier.weight(1f),
                 )

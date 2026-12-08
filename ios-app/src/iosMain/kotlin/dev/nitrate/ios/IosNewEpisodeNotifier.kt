@@ -126,11 +126,11 @@ class IosNewEpisodeNotifier(private val server: MediaServer, private val store: 
         if (seen != null) {
             val followed = server.followedSeries()
             val seasons = if (seasonsOn) NewSeasons.alerts(recent, followed + server.watchedSeries(), seen) else emptyList()
-            seasons.forEach { post(it.seriesId, it.title, it.text, it.openItemId) }
+            seasons.forEach { post(it.seriesId, it.title.string(), it.text.string(), it.openItemId) }
             val announced = seasons.map { it.seriesId }.toSet()
             if (episodesOn) {
                 NewEpisodes.alerts(recent, followed, seen).filter { it.seriesId !in announced }
-                    .forEach { post(it.seriesId, it.title, it.text, it.openItemId) }
+                    .forEach { post(it.seriesId, it.title.string(), it.text.string(), it.openItemId) }
             }
         }
         store.edit { it[seenKey(account)] = newest }
