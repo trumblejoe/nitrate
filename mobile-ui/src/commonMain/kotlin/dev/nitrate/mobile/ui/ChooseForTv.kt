@@ -41,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * "Choose for <TV>", started from the remote: the phone's own pages are browsed for a TV running
  * Nitrate. While it's on, Play anywhere sends the title to that TV (after the guards, asked here)
- * and returns to its remote, and a details page offers Show on TV (the TV opens that title's page
+ * and returns to its remote, and a details page offers Show on <device> (the TV or PC opens that title's page
  * for the room to see).
  */
 object ChooseForTv {
@@ -95,7 +95,7 @@ suspend fun sendToChosenTv(
 }
 
 /**
- * Over every page while choosing for a TV: who for, Show on TV on a title's page ([itemId]), and
+ * Over every page while choosing for a TV: who for, Show on <device> on a title's page ([itemId]), and
  * Done. Hidden on the remote and the player.
  */
 @Composable

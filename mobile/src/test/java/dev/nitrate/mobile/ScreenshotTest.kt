@@ -2169,13 +2169,13 @@ class ScreenshotTest {
         check(typed == "arrival") { typed.toString() }
     }
 
-    /** Choosing for a TV: over every page, whom for, Show on TV on a title's page, and Done. */
+    /** Choosing for a TV: over every page, whom for, Show on <device> on a title's page, and Done. */
     @Test
     fun choosingBanner() {
         dev.nitrate.mobile.ui.ChooseForTv.start("s1", "Living room TV")
         try {
             shoot("phone-choosing-banner") { a -> androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { dev.nitrate.mobile.ui.ChoosingBanner(a, "m1") } }
-            compose.onNodeWithText("Show on TV").assertExists()
+            compose.onNodeWithText("Show on Living room TV").assertExists()
             compose.onNodeWithText("Done").performClick()
             compose.waitForIdle()
             check(dev.nitrate.mobile.ui.ChooseForTv.target.value == null)

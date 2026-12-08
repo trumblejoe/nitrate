@@ -782,7 +782,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             LaunchedEffect(header, text) { kotlinx.coroutines.delay(10_000); message = null }
         }
 
-        // Choosing for a TV from its remote: whom for, Show on TV on a title's page, Done (not over the remote or a player).
+        // Choosing for a TV from its remote: whom for, Show on <device> on a title's page, Done (not over the remote or a player).
         run {
             val dest = currentEntry?.destination
             if (dest != null && !dest.hasRoute(RemoteRoute::class) && !dest.hasRoute(PlayerRoute::class)) {
