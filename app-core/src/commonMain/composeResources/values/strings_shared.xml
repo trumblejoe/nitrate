@@ -3676,4 +3676,24 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">%1$d year ago</item>
         <item quantity="other">%1$d years ago</item>
     </plurals>
+    <!-- First-run setup and Check with your phone (core setup) -->
+    <string name="setup_step_profile">Who's watching?</string>
+    <string name="setup_step_copy">Copy settings from another device?</string>
+    <string name="setup_step_wiring">How is it connected?</string>
+    <string name="setup_step_sound">Your sound</string>
+    <string name="setup_step_sound_timing">Check sound timing</string>
+    <string name="setup_step_menu">Tidy the menu</string>
+    <string name="setup_step_done">All set</string>
+    <string name="setup_progress">Step %1$d of %2$d</string>
+    <string name="phone_part_tv_check">TV &amp; receiver check</string>
+    <string name="phone_part_audio_sync">Audio sync</string>
+    <string name="phone_check_title">Check with your phone</string>
+    <string name="phone_check_line_fewer">With your phone: fewer questions</string>
+    <string name="phone_check_line_times">With your phone: it times the audio</string>
+    <string name="phone_check_step">%1$d of %2$d · %3$s</string>
+    <string name="phone_check_tv">TV &amp; receiver check</string>
+    <string name="phone_check_tv_new">TV &amp; receiver check (new ones only)</string>
+    <string name="phone_check_tv_then_audio">TV &amp; receiver check, then audio sync</string>
+    <string name="phone_check_tv_new_then_audio">TV &amp; receiver check (new ones only), then audio sync</string>
+    <string name="phone_check_prompt_detail">%1$s · %2$s</string>
 </resources>

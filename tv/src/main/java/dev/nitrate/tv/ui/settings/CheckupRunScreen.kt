@@ -101,7 +101,7 @@ fun CheckupRunScreen(
                     val ask = remember { FocusRequester() }
                     var waiting by remember { mutableStateOf(false) }
                     Text(stringResource(R.string.checkup_run_screen_audio_sync_title), style = MaterialTheme.typography.headlineMedium)
-                    Text(stringResource(R.string.checkup_run_screen_on_phone, dev.nitrate.core.setup.PhoneCheck.TITLE), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.checkup_run_screen_on_phone, dev.nitrate.core.setup.PhoneCheck.TITLE.text()), style = MaterialTheme.typography.titleLarge)
                     Text(stringResource(R.string.checkup_run_screen_keep_open, CheckupPart.AUDIO_SYNC.takes.text()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.checkup_run_screen_arrives), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = { waiting = true }, modifier = Modifier.focusRequester(ask)) { Text(stringResource(R.string.checkup_run_screen_ask_phone)) }

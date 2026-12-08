@@ -1,5 +1,7 @@
 package dev.nitrate.core.setup
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.playback.PhoneWatch
 import dev.nitrate.core.remote.RemotePrompt
 import kotlinx.serialization.Serializable
@@ -23,9 +25,9 @@ data class PhoneCheckPlan(
 }
 
 /** A part of the phone's sitting, as its page names it. */
-enum class PhonePart(val title: String, val checkup: CheckupPart) {
-    TV_CHECK("TV & receiver check", CheckupPart.TV_CHECK),
-    AUDIO_SYNC("Audio sync", CheckupPart.AUDIO_SYNC),
+enum class PhonePart(val title: Words, val checkup: CheckupPart) {
+    TV_CHECK(words("phone_part_tv_check"), CheckupPart.TV_CHECK),
+    AUDIO_SYNC(words("phone_part_audio_sync"), CheckupPart.AUDIO_SYNC),
 }
 
 /**
@@ -35,7 +37,7 @@ enum class PhonePart(val title: String, val checkup: CheckupPart) {
  * the sitting is. Nothing here runs a check or changes a setting.
  */
 object PhoneCheck {
-    const val TITLE = "Check with your phone"
+    val TITLE: Words = words("phone_check_title")
 
     /** The TV's question's choices ([RemotePrompt.Kind.CHECK_WITH_PHONE]). */
     const val CHOICE_OPEN = "open"
@@ -61,10 +63,10 @@ object PhoneCheck {
      * What the Checkup says beside a due part a phone can do: the TV & receiver check asks fewer
      * questions with the phone answering; audio sync is only ever timed by one.
      */
-    fun line(item: CheckupItem): String? = when {
+    fun line(item: CheckupItem): Words? = when {
         !item.due -> null
-        item.part == CheckupPart.TV_CHECK -> "With your phone: fewer questions"
-        item.part == CheckupPart.AUDIO_SYNC -> "With your phone: it times the audio"
+        item.part == CheckupPart.TV_CHECK -> words("phone_check_line_fewer")
+        item.part == CheckupPart.AUDIO_SYNC -> words("phone_check_line_times")
         else -> null
     }
 
@@ -88,30 +90,33 @@ object PhoneCheck {
     }
 
     /** Where the sitting is: "1 of 2 · TV & receiver check", or the part's name alone when it's the only one. */
-    fun step(plan: PhoneCheckPlan, part: PhonePart): String {
+    fun step(plan: PhoneCheckPlan, part: PhonePart): Words {
         val parts = plan.parts
         val at = parts.indexOf(part)
-        return if (parts.size < 2 || at < 0) part.title else "${at + 1} of ${parts.size} · ${part.title}"
+        return if (parts.size < 2 || at < 0) part.title else words("phone_check_step", at + 1, parts.size, part.title)
     }
 
     /** The sitting in a few words: "TV & receiver check (new ones only), then audio sync". */
-    fun words(plan: PhoneCheckPlan): String = plan.parts.mapIndexed { i, p ->
-        val name = if (i == 0) p.title else p.title.replaceFirstChar { it.lowercase() }
-        name + if (p == PhonePart.TV_CHECK && plan.onlyNew) " (new ones only)" else ""
-    }.joinToString(", then ")
+    fun words(plan: PhoneCheckPlan): Words = when {
+        plan.tvCheck && plan.audioSync && plan.onlyNew -> words("phone_check_tv_new_then_audio")
+        plan.tvCheck && plan.audioSync -> words("phone_check_tv_then_audio")
+        plan.tvCheck && plan.onlyNew -> words("phone_check_tv_new")
+        plan.tvCheck -> words("phone_check_tv")
+        else -> PhonePart.AUDIO_SYNC.title
+    }
 
     /**
      * The TV's question to the household's phones: open "Check with your phone" for this TV
-     * ([deviceId], named [tvName]) and run [plan]. Answered [CHOICE_OPEN] (the page opened, with this
+     * ([deviceId], named [tvName], sent as the prompt's title; each phone words the question itself
+     * from [RemotePrompt.check]) and run [plan]. Answered [CHOICE_OPEN] (the page opened, with this
      * TV chosen) or [CHOICE_LATER].
      */
     fun prompt(id: String, deviceId: String, tvName: String, plan: PhoneCheckPlan): RemotePrompt = RemotePrompt(
         id = id,
         kind = RemotePrompt.Kind.CHECK_WITH_PHONE,
         deviceId = deviceId,
-        title = TITLE,
-        detail = "$tvName · ${words(plan)}",
-        choices = listOf(RemotePrompt.Choice(CHOICE_OPEN, "Open it"), RemotePrompt.Choice(CHOICE_LATER, "Not now")),
+        title = tvName,
+        choices = listOf(RemotePrompt.Choice(CHOICE_OPEN), RemotePrompt.Choice(CHOICE_LATER)),
         check = plan,
     )
 }

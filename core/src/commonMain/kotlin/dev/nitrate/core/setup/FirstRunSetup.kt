@@ -1,24 +1,26 @@
 package dev.nitrate.core.setup
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /**
  * One calm setup after the first sign-in on a device, in place of separate prompts: each step is
  * skippable, one screen at a time, and only the ones that apply are shown.
  */
-enum class SetupStep(val title: String) {
+enum class SetupStep(val title: Words) {
     /** Who's watching: only with other saved accounts or PINs on this device. */
-    PROFILE("Who's watching?"),
+    PROFILE(words("setup_step_profile")),
     /** Copy another device's settings (the backup offer), or start fresh. */
-    COPY_SETTINGS("Copy settings from another device?"),
+    COPY_SETTINGS(words("setup_step_copy")),
     /** TV: how the box is wired to the TV and receiver ([dev.nitrate.core.playback.Wiring]), found or chosen. */
-    WIRING("How is it connected?"),
+    WIRING(words("setup_step_wiring")),
     /** The speakers on the sound output in use (not for stereo-only outputs). */
-    SOUND("Your sound"),
+    SOUND(words("setup_step_sound")),
     /** TV: the sound timing check ([dev.nitrate.core.playback.SoundTiming]), now or later. */
-    SOUND_TIMING("Check sound timing"),
+    SOUND_TIMING(words("setup_step_sound_timing")),
     /** TV: menu group suggestions and what goes in More. */
-    MENU("Tidy the menu"),
+    MENU(words("setup_step_menu")),
     /** Where to change all of this later. */
-    DONE("All set"),
+    DONE(words("setup_step_done")),
 }
 
 /** What the device and account offer when the setup starts. */
@@ -56,11 +58,11 @@ object FirstRunSetup {
     }
 
     /** "Step 2 of 3" for [step] among [steps] ("All set" isn't counted); null for "All set". */
-    fun progress(steps: List<SetupStep>, step: SetupStep): String? {
+    fun progress(steps: List<SetupStep>, step: SetupStep): Words? {
         if (step == SetupStep.DONE) return null
         val counted = steps.filter { it != SetupStep.DONE }
         val at = counted.indexOf(step)
-        return if (at < 0) null else "Step ${at + 1} of ${counted.size}"
+        return if (at < 0) null else words("setup_progress", at + 1, counted.size)
     }
 
     /**

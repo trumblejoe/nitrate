@@ -170,8 +170,8 @@ internal fun SetupSteps(
     BackHandler(enabled = index > 0) { index-- }
     val primary = remember(step) { FocusRequester() }
 
-    FirstRunSetup.progress(data.steps, step)?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    Text(step.title, style = MaterialTheme.typography.displaySmall)
+    FirstRunSetup.progress(data.steps, step)?.let { Text(it.text(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    Text(step.title.text(), style = MaterialTheme.typography.displaySmall)
     when (step) {
         SetupStep.PROFILE -> ProfileStep(container, data, primary, onSignInAgain) { next() }
         SetupStep.COPY_SETTINGS -> CopyStep(container, data, primary) { next() }
@@ -362,7 +362,7 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
     val checks = due.orEmpty()
     // The parts a phone can do: said beside the offer (the Checkup's Check with your phone asks it).
     if (checks.any { it.part in dev.nitrate.core.setup.PhoneCheck.PARTS }) Text(
-        stringResource(R.string.first_run_with_phone, dev.nitrate.core.setup.PhoneCheck.TITLE),
+        stringResource(R.string.first_run_with_phone, dev.nitrate.core.setup.PhoneCheck.TITLE.text()),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 12.dp)) {

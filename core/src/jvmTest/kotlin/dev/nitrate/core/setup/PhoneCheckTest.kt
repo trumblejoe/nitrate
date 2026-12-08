@@ -1,6 +1,7 @@
 package dev.nitrate.core.setup
 
 import dev.nitrate.core.words.english
+import dev.nitrate.core.words.english
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.playback.Answer
 import dev.nitrate.core.playback.AvSync
@@ -68,8 +69,8 @@ class PhoneCheckTest {
 
     @Test fun `the Checkup says which due parts the phone can do`() {
         val items = Checkup.items(facts(PlaybackSettings()))
-        assertEquals("With your phone: fewer questions", PhoneCheck.line(items.first { it.part == CheckupPart.TV_CHECK }))
-        assertEquals("With your phone: it times the audio", PhoneCheck.line(items.first { it.part == CheckupPart.AUDIO_SYNC }))
+        assertEquals("With your phone: fewer questions", PhoneCheck.line(items.first { it.part == CheckupPart.TV_CHECK })?.english())
+        assertEquals("With your phone: it times the audio", PhoneCheck.line(items.first { it.part == CheckupPart.AUDIO_SYNC })?.english())
         assertNull(PhoneCheck.line(items.first { it.part == CheckupPart.PLAYBACK_TEST }))
         val done = Checkup.items(facts(PlaybackSettings(deviceCheck = DeviceCheck(10, "Box", seen = seen("hdr10", "dts")))))
         assertNull(PhoneCheck.line(done.first { it.part == CheckupPart.TV_CHECK }))
@@ -77,11 +78,11 @@ class PhoneCheckTest {
 
     @Test fun `where the sitting is, in words`() {
         val both = PhoneCheckPlan()
-        assertEquals("1 of 2 · TV & receiver check", PhoneCheck.step(both, PhonePart.TV_CHECK))
-        assertEquals("2 of 2 · Audio sync", PhoneCheck.step(both, PhonePart.AUDIO_SYNC))
-        assertEquals("Audio sync", PhoneCheck.step(PhoneCheckPlan(tvCheck = false), PhonePart.AUDIO_SYNC))
-        assertEquals("TV & receiver check, then audio sync", PhoneCheck.words(both))
-        assertEquals("TV & receiver check (new ones only)", PhoneCheck.words(PhoneCheckPlan(onlyNew = true, audioSync = false)))
+        assertEquals("1 of 2 · TV & receiver check", PhoneCheck.step(both, PhonePart.TV_CHECK).english())
+        assertEquals("2 of 2 · Audio sync", PhoneCheck.step(both, PhonePart.AUDIO_SYNC).english())
+        assertEquals("Audio sync", PhoneCheck.step(PhoneCheckPlan(tvCheck = false), PhonePart.AUDIO_SYNC).english())
+        assertEquals("TV & receiver check, then audio sync", PhoneCheck.words(both).english())
+        assertEquals("TV & receiver check (new ones only)", PhoneCheck.words(PhoneCheckPlan(onlyNew = true, audioSync = false)).english())
         assertTrue(PhoneCheckPlan(tvCheck = false, audioSync = false).isEmpty)
     }
 
@@ -100,8 +101,8 @@ class PhoneCheckTest {
         val plan = PhoneCheckPlan(tvCheck = true, onlyNew = true, audioSync = true)
         val p = PhoneCheck.prompt("phonecheck-1", "tv-1", "Living room TV", plan)
         assertEquals(RemotePrompt.Kind.CHECK_WITH_PHONE, p.kind)
-        assertEquals("Check with your phone", p.title)
-        assertEquals("Living room TV · TV & receiver check (new ones only), then audio sync", p.detail)
+        assertEquals("Living room TV", p.title)
+        assertEquals("TV & receiver check (new ones only), then audio sync", PhoneCheck.words(assertNotNull(p.check)).english())
         val back = assertNotNull(RemotePrompt.decode(RemotePrompt.encode(p)))
         assertEquals(p, back)
         assertEquals(plan, back.check)

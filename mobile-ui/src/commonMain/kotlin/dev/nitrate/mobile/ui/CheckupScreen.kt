@@ -128,7 +128,7 @@ fun CheckupScreen(actions: AppActions) {
             item {
                 ListItem(
                     modifier = Modifier.clickable { actions.nav.navigate(PhoneCheckRoute()) },
-                    headlineContent = { Text(dev.nitrate.core.setup.PhoneCheck.TITLE) },
+                    headlineContent = { Text(dev.nitrate.core.setup.PhoneCheck.TITLE.text()) },
                     supportingContent = { Text(stringResource(Res.string.checkup_screen_phone_check_detail)) },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )
@@ -146,7 +146,7 @@ fun CheckupScreen(actions: AppActions) {
             item {
                 ListItem(
                     modifier = Modifier.clickable { c.setup.runOnly(newSteps.toSet()) },
-                    headlineContent = { Text(newSteps.joinToString(" · ") { it.title }) },
+                    headlineContent = { Text(newSteps.map { it.title.text() }.joinToString(" · ")) },
                     supportingContent = { Text(stringResource(Res.string.checkup_screen_only_these)) },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )

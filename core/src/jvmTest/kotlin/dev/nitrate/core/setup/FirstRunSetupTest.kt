@@ -1,5 +1,6 @@
 package dev.nitrate.core.setup
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,8 +25,8 @@ class FirstRunSetupTest {
 
     @Test fun `progress counts the steps before all set`() {
         val steps = FirstRunSetup.steps(none.copy(backupsOffered = true, askSound = true))
-        assertEquals("Step 1 of 2", FirstRunSetup.progress(steps, SetupStep.COPY_SETTINGS))
-        assertEquals("Step 2 of 2", FirstRunSetup.progress(steps, SetupStep.SOUND))
+        assertEquals("Step 1 of 2", FirstRunSetup.progress(steps, SetupStep.COPY_SETTINGS)?.english())
+        assertEquals("Step 2 of 2", FirstRunSetup.progress(steps, SetupStep.SOUND)?.english())
         assertNull(FirstRunSetup.progress(steps, SetupStep.DONE))
     }
 

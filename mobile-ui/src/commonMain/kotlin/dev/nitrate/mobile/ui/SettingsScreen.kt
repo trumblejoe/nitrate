@@ -268,7 +268,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link(stringResource(Res.string.settings_screen_advanced), stringResource(Res.string.settings_screen_advanced_detail)) { open(SettingsPage.ADVANCED) } }
         item { Link(stringResource(Res.string.settings_screen_overview), null) { actions.nav.navigate(PlaybackOverviewRoute) } }
         // Check with your phone: the TV & receiver check answered, and the TV's sound timed, by the phone's camera and microphone (Android phones and iPhones).
-        if (syncMeter != null || checkWatcher != null) item { Link(dev.nitrate.core.setup.PhoneCheck.TITLE, stringResource(Res.string.settings_screen_phone_check_detail)) { actions.nav.navigate(PhoneCheckRoute()) } }
+        if (syncMeter != null || checkWatcher != null) item { Link(dev.nitrate.core.setup.PhoneCheck.TITLE.text(), stringResource(Res.string.settings_screen_phone_check_detail)) { actions.nav.navigate(PhoneCheckRoute()) } }
         item { SpeedCheckRow(actions) }
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
         item { Link(stringResource(Res.string.settings_screen_query_analyzer), stringResource(Res.string.settings_screen_query_analyzer_detail)) { actions.nav.navigate(QueryAnalyzerRoute) } }

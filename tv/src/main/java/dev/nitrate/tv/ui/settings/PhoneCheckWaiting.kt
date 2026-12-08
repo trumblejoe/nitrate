@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -70,7 +71,7 @@ fun PhoneCheckWaiting(container: AppContainer, plan: PhoneCheckPlan, onWithout: 
             val primary = remember { FocusRequester() }
             val again = remember { FocusRequester() }
             needs?.let { Text(stringResource(R.string.phone_check_waiting_requires, it), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Text(PhoneCheck.TITLE, style = MaterialTheme.typography.headlineSmall)
+            Text(PhoneCheck.TITLE.text(), style = MaterialTheme.typography.headlineSmall)
             Text(
                 when (answer) {
                     null -> stringResource(R.string.phone_check_waiting_waiting)
@@ -79,8 +80,8 @@ fun PhoneCheckWaiting(container: AppContainer, plan: PhoneCheckPlan, onWithout: 
                 },
                 style = MaterialTheme.typography.titleLarge,
             )
-            Text(PhoneCheck.words(plan), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.phone_check_waiting_on_phone, PhoneCheck.TITLE), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(PhoneCheck.words(plan).text(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.phone_check_waiting_on_phone, PhoneCheck.TITLE.text()), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.phone_check_waiting_keep_open), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
                 if (answer != null && answer != PhoneCheck.CHOICE_OPEN) {

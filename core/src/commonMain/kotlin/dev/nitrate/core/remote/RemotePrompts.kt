@@ -29,7 +29,8 @@ data class RemotePrompt(
     /** LOCKED_ON_TV: a locked title waits for the parent PIN on the TV (no choices: the PIN never leaves the TV). */
     enum class Kind { STILL_WATCHING, UP_NEXT, CREDIT_SCENE, CHECK_WITH_PHONE, LOCKED_ON_TV }
 
-    @Serializable data class Choice(val id: String, val label: String)
+    /** [label]: empty where the phone words the choice itself (CHECK_WITH_PHONE). */
+    @Serializable data class Choice(val id: String, val label: String = "")
 
     companion object {
         const val PROMPT = "Nitrate.Prompt"

@@ -112,9 +112,9 @@ fun CheckupScreen(
                 if (phonePlan != null) OutlinedButton(
                     onClick = { phoneFrom = phoneButton; phoneWait = phonePlan },
                     modifier = Modifier.focusRequester(phoneButton).then(if (due.isEmpty()) Modifier.focusRequester(first) else Modifier),
-                ) { Text(dev.nitrate.core.setup.PhoneCheck.TITLE) }
+                ) { Text(dev.nitrate.core.setup.PhoneCheck.TITLE.text()) }
             }
-            phonePlan?.let { Text(if (it.tvCheck) stringResource(R.string.checkup_screen_phone_fewer, dev.nitrate.core.setup.PhoneCheck.words(it)) else stringResource(R.string.checkup_screen_phone_timed, dev.nitrate.core.setup.PhoneCheck.words(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp)) }
+            phonePlan?.let { Text(if (it.tvCheck) stringResource(R.string.checkup_screen_phone_fewer, dev.nitrate.core.setup.PhoneCheck.words(it).text()) else stringResource(R.string.checkup_screen_phone_timed, dev.nitrate.core.setup.PhoneCheck.words(it).text()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp)) }
         }
         // Your setup first: what the box reads and the checks found, one line each; the checks below confirm it.
         if (onYourSetup != null && s != null) item(key = "your-setup") {
@@ -217,7 +217,7 @@ fun CheckupScreen(
                 Heading(stringResource(R.string.checkup_screen_new_since_setup))
                 ListItem(
                     selected = false, onClick = { container.setup.runOnly(newSteps.toSet()) },
-                    headlineContent = { Text(newSteps.joinToString(" · ") { it.title }) },
+                    headlineContent = { Text(newSteps.map { it.title.text() }.joinToString(" · ")) },
                     supportingContent = { Text(stringResource(R.string.checkup_screen_only_these)) },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
@@ -300,7 +300,7 @@ private fun CheckupLine(item: CheckupItem, modifier: Modifier, onClick: () -> Un
         lastRun?.let { add(Words.plain(it)) }
         if (item.due) add(item.part.takes)
         // A part the phone can do says so ("With your phone: fewer questions").
-        dev.nitrate.core.setup.PhoneCheck.line(item)?.let { add(Words.plain(it)) }
+        dev.nitrate.core.setup.PhoneCheck.line(item)?.let { add(it) }
     }.joined().text()
     ListItem(
         selected = false, onClick = onClick, enabled = item.state != CheckupState.NOT_HERE,

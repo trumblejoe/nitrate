@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import dev.nitrate.core.words.code
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -237,7 +238,7 @@ fun PhoneCheckScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ScreenPadding, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(PhoneCheck.TITLE, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(PhoneCheck.TITLE.text(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         val list = tvs
         when {
             watcher == null && meter == null -> {
@@ -258,18 +259,18 @@ fun PhoneCheckScreen(
                 @Composable
                 fun Results(s: PhoneCheckPlan) {
                     if (PhonePart.TV_CHECK in ran && (watch.results.isNotEmpty() || watch.ended != null)) {
-                        Text(PhonePart.TV_CHECK.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        Text(PhonePart.TV_CHECK.title.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                         WatchResults(watch)
                     }
                     if (PhonePart.AUDIO_SYNC in ran && sync != null && !sync.results.isNullOrEmpty()) {
-                        Text(PhonePart.AUDIO_SYNC.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        Text(PhonePart.AUDIO_SYNC.title.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                         SyncResults(sync, chosen, library, container, scope)
                     } else if (!running && PhonePart.AUDIO_SYNC in ran && sync?.results != null) {
                         // Stopped part way (or nothing timed): said, as part 1 says how it ended.
-                        Text(PhonePart.AUDIO_SYNC.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        Text(PhonePart.AUDIO_SYNC.title.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                         Text(if (sync.stopped) stringResource(Res.string.phone_check_sync_stopped) else stringResource(Res.string.phone_check_sync_nothing_timed), style = MaterialTheme.typography.titleSmall)
                     } else if (!running && s.audioSync && PhonePart.AUDIO_SYNC !in ran) {
-                        Text(PhonePart.AUDIO_SYNC.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        Text(PhonePart.AUDIO_SYNC.title.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                         Text(stringResource(Res.string.phone_check_sync_not_run), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -277,7 +278,7 @@ fun PhoneCheckScreen(
                 if (running && s != null && part != null) {
                     // Where the sitting is, what to point at, and the part's own progress.
                     Text(stringResource(Res.string.phone_check_on, name), style = MaterialTheme.typography.titleMedium)
-                    Text(PhoneCheck.step(s, part), style = MaterialTheme.typography.labelLarge, color = accentTextColor())
+                    Text(PhoneCheck.step(s, part).text(), style = MaterialTheme.typography.labelLarge, color = accentTextColor())
                     when (part) {
                         PhonePart.TV_CHECK -> WatchRunning(watch, name)
                         PhonePart.AUDIO_SYNC -> {
@@ -285,7 +286,7 @@ fun PhoneCheckScreen(
                             sync?.let { SyncRunning(it) }
                         }
                     }
-                    if (s.parts.lastOrNull() != part) Text(stringResource(Res.string.phone_check_next_part, s.parts.last().title), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (s.parts.lastOrNull() != part) Text(stringResource(Res.string.phone_check_next_part, s.parts.last().title.text()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { job?.cancel() }) { Text(stringResource(Res.string.phone_check_stop)) }
                     Results(s)
                 } else {
@@ -323,7 +324,7 @@ fun PhoneCheckScreen(
                     }
                     plan.parts.forEach { p ->
                         Column {
-                            Text(if (p == PhonePart.TV_CHECK && plan.onlyNew) stringResource(Res.string.phone_check_step_new_only, PhoneCheck.step(plan, p)) else PhoneCheck.step(plan, p), style = MaterialTheme.typography.titleSmall)
+                            Text(if (p == PhonePart.TV_CHECK && plan.onlyNew) stringResource(Res.string.phone_check_step_new_only, PhoneCheck.step(plan, p).text()) else PhoneCheck.step(plan, p).text(), style = MaterialTheme.typography.titleSmall)
                             Text(
                                 when (p) {
                                     PhonePart.TV_CHECK -> stringResource(Res.string.phone_check_tv_check_how)
@@ -379,17 +380,17 @@ fun PhoneCheckPrompt(actions: AppActions, hidden: Boolean, shown: RemotePrompt? 
     }
     NitrateDialog(
         onDismissRequest = { answered = answered + p.id },
-        title = { Text(p.title) },
-        text = { p.detail?.let { Text(it) } },
+        title = { Text(PhoneCheck.TITLE.text()) },
+        text = { Text(dev.nitrate.core.words.words("phone_check_prompt_detail", p.title, PhoneCheck.words(p.check ?: PhoneCheckPlan())).text()) },
         confirmButton = {
             TextButton(onClick = {
                 answer(PhoneCheck.CHOICE_OPEN)
                 val plan = p.check ?: PhoneCheckPlan()
                 actions.nav.navigate(PhoneCheckRoute(tv = p.deviceId, asked = true, tvCheck = plan.tvCheck, onlyNew = plan.onlyNew, audioSync = plan.audioSync))
-            }) { Text(p.choices.firstOrNull { it.id == PhoneCheck.CHOICE_OPEN }?.label ?: stringResource(Res.string.phone_check_offer_open)) }
+            }) { Text(stringResource(Res.string.phone_check_offer_open)) }
         },
         dismissButton = {
-            TextButton(onClick = { answer(PhoneCheck.CHOICE_LATER) }) { Text(p.choices.firstOrNull { it.id == PhoneCheck.CHOICE_LATER }?.label ?: stringResource(Res.string.phone_check_offer_not_now)) }
+            TextButton(onClick = { answer(PhoneCheck.CHOICE_LATER) }) { Text(stringResource(Res.string.phone_check_offer_not_now)) }
         },
     )
 }

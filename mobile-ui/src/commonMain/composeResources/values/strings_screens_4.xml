@@ -397,7 +397,7 @@
     <string name="phone_check_open_settings">Open settings</string>
     <string name="phone_check_start_on">Start on %1$s</string>
     <string name="phone_check_run_again_on">Run again on %1$s</string>
-    <string name="phone_check_offer_open">Open</string>
+    <string name="phone_check_offer_open">Open it</string>
     <string name="phone_check_offer_not_now">Not now</string>
 
     <!-- Player overlays -->

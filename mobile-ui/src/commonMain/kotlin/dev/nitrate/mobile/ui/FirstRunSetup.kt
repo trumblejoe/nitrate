@@ -149,8 +149,8 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
     dev.nitrate.mobile.platform.PlatformBackHandler(enabled = index > 0) { index-- }
 
     Spacer(Modifier.height(24.dp))
-    FirstRunSetup.progress(data.steps, step)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = accentColor()) }
-    Text(step.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    FirstRunSetup.progress(data.steps, step)?.let { Text(it.text(), style = MaterialTheme.typography.labelLarge, color = accentColor()) }
+    Text(step.title.text(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
     when (step) {
         SetupStep.PROFILE -> PhoneProfileStep(container, data) { next() }
         SetupStep.COPY_SETTINGS -> PhoneCopyStep(container, data) { next() }
