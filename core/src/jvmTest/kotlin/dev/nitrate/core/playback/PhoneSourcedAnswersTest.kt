@@ -361,7 +361,7 @@ class PhoneSourcedAnswersTest {
     @Test fun everyLineSaysWhereItCameFrom() {
         val output = SoundOutput(OutputKind.HDMI, "AVR", 8, claims = listOf("ac3", "eac3"))
         val s = settings(blackLevel(Answer.YES, null), base = PlaybackSettings(
-            measuredSync = mapOf(output.key to MeasuredSync("AVR (HDMI)", atMs = 5)),
+            measuredSync = mapOf(output.key to MeasuredSync(Words.plain("AVR (HDMI)"), atMs = 5)),
             speakerLayouts = mapOf(output.key to SpeakerLayout.FIVE_ONE),
         ))
         val v = YourSetup.verdicts(DisplaySeen(3840, 2160, 60f, hdr = setOf("HDR10"), filmRate = true), output, s, EdidFacts(speakers = listOf("FL/FR", "LFE1", "FC", "BL/BR")))

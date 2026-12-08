@@ -1,6 +1,7 @@
 package dev.nitrate.core.playback
 
 import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.isBlank
 import dev.nitrate.core.words.words
 import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.joined
@@ -189,7 +190,7 @@ object YourSetup {
         val latency = report?.let { r -> listOfNotNull(r.videoLatencyMs?.let { words("setup_latency_picture", it) }, r.audioLatencyMs?.let { words("setup_latency_audio", it) }).takeIf { it.isNotEmpty() }?.joined(words("words_comma")) }
         return when {
             m?.byPhone == true -> Verdict(Area.LIP_SYNC, State.GOOD, date?.let { words("setup_timed_by_phone_on", it) } ?: words("setup_timed_by_phone"),
-                m.label.takeIf { it.isNotBlank() }?.let { words("setup_kept_together_for", it) } ?: words("setup_kept_together"), source = CheckSource.PHONE_TIMED)
+                m.label.takeUnless { it.isBlank }?.let { words("setup_kept_together_for", it) } ?: words("setup_kept_together"), source = CheckSource.PHONE_TIMED)
             m != null || latency != null -> Verdict(Area.LIP_SYNC, State.NOT_SURE, words("setup_starting_point"), listOf(latency ?: words("setup_hdmi_delays"), words("setup_sync_check_times_this")).joined(), source = CheckSource.TV)
             else -> Verdict(Area.LIP_SYNC, State.NOT_SURE, words("setup_not_timed"), words("setup_sync_check_times"))
         }

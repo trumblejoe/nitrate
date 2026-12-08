@@ -449,7 +449,7 @@ class PhoneWatchTest {
         assertEquals(RemoteSync.Kind.SEEN, message.kind)
         assertEquals(seen, message.phoneSeen)
         for (kind in listOf(RemoteSync.Kind.WATCH, RemoteSync.Kind.UNWATCH)) {
-            val m = RemoteSync(kind, "run-9", deviceId = "phone-1", deviceLabel = "Pixel 8", error = "Stopped on the phone".takeIf { kind == RemoteSync.Kind.UNWATCH })
+            val m = RemoteSync(kind, "run-9", deviceId = "phone-1", deviceLabel = Words.plain("Pixel 8"), error = "Stopped on the phone".takeIf { kind == RemoteSync.Kind.UNWATCH })
             assertEquals(m, RemoteSync.decode(RemoteSync.encode(m)))
         }
         // Where each goes: asks to the TV, answers to the phone, leaving either way.

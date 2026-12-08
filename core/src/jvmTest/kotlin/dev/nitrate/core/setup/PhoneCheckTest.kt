@@ -29,7 +29,7 @@ class PhoneCheckTest {
         CheckClip("dts", "DTS", "Sound", "dts", "DTS on the receiver"),
         cadence,
     )
-    private val timed = mapOf(AvSync.deviceKey(denon.key, tunneled = false) to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 100))
+    private val timed = mapOf(AvSync.deviceKey(denon.key, tunneled = false) to MeasuredSync(Words.plain("Denon"), mapOf("ac3" to 40), atMs = 100))
 
     private fun seen(vararg ids: String) = ids.associateWith { SeenClip(Answer.YES, it, it, 10) }
     private fun facts(s: PlaybackSettings, clips: List<CheckClip>? = this.clips) =
@@ -112,7 +112,7 @@ class PhoneCheckTest {
     }
 
     @Test fun `a phone's New ones only reaches the TV with its watching`() {
-        val watch = RemoteSync(RemoteSync.Kind.WATCH, "watch-1", deviceLabel = "Pixel 8", onlyNew = true)
+        val watch = RemoteSync(RemoteSync.Kind.WATCH, "watch-1", deviceLabel = Words.plain("Pixel 8"), onlyNew = true)
         assertEquals(watch, RemoteSync.decode(RemoteSync.encode(watch)))
         assertFalse(RemoteSync.decode(RemoteSync.encode(watch.copy(onlyNew = false)))!!.onlyNew)
     }

@@ -61,7 +61,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = settings.upmixStereo, onCheckedChange = null) },
         )
         if (output != null) {
-            Text(stringResource(R.string.speakers_ui_audio_going_to, output.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+            Text(stringResource(R.string.speakers_ui_audio_going_to, output.label.text()), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
             if (output.stereoOnly) {
                 Text(stringResource(R.string.speakers_ui_stereo_only), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
             } else {
@@ -100,7 +100,7 @@ fun SpeakersQuestionDialog(
                 Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = onLater) { Text(laterLabel) }
             }
-            Text(stringResource(R.string.speakers_ui_what_connected, output.label), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.speakers_ui_what_connected, output.label.text()), color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Two columns, so every answer fits on screen.
             SpeakerLayout.entries.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -131,7 +131,7 @@ fun SpeakersBanner(output: SoundOutput, onDone: () -> Unit, modifier: Modifier =
         onDone()
     }
     Text(
-        stringResource(R.string.speakers_ui_new_output, output.label),
+        stringResource(R.string.speakers_ui_new_output, output.label.text()),
         style = MaterialTheme.typography.bodyMedium,
         color = androidx.compose.ui.graphics.Color.White,
         modifier = modifier.width(520.dp)

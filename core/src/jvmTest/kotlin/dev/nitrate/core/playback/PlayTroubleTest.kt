@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class PlayTroubleTest {
     private fun play(output: String = "dtshd", minutes: Long = 30, drifted: Boolean = false, dropouts: Boolean = false, jerky: Boolean = false) =
-        PlayOutcome("HDMI:DENON-AVR", "DENON-AVR (HDMI)", output, minutes * 60_000, drifted, dropouts, jerky)
+        PlayOutcome("HDMI:DENON-AVR", Words.plain("DENON-AVR (HDMI)"), output, minutes * 60_000, drifted, dropouts, jerky)
 
     @Test
     fun shortPlaysCountForNothing() {

@@ -118,7 +118,7 @@ fun CheckupScreen(actions: AppActions) {
             group(groupOutputs)
             items(outputs, key = { "out/${it.key}" }) { o ->
                 ListItem(
-                    headlineContent = { Text(o.label + if (o.inUse) " · " + stringResource(Res.string.checkup_screen_in_use) else "") },
+                    headlineContent = { Text(o.label.text() + if (o.inUse) " · " + stringResource(Res.string.checkup_screen_in_use) else "") },
                     supportingContent = { Text(Checkup.outputDetail(o) { ms -> dev.nitrate.mobile.platform.formatDate(ms) }.text()) },
                 )
             }

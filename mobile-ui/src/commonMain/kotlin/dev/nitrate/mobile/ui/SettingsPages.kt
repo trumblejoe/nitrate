@@ -1163,7 +1163,7 @@ fun ReceiverModelLine(
 ) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val chosen = playback.receiverModels[output.key]
-    Choice(stringResource(Res.string.settings_pages_receiver_model), chosen ?: stringResource(Res.string.settings_pages_receiver_model_not_set), output.label) { open = true }
+    Choice(stringResource(Res.string.settings_pages_receiver_model), chosen ?: stringResource(Res.string.settings_pages_receiver_model_not_set), output.label.text()) { open = true }
     if (open) NitrateSheet(onDismissRequest = { open = false }) {
         val brands = androidx.compose.runtime.remember(output.name) { models(output.name) }
         // Receivers and soundbars announced on the home network, with their full model numbers.

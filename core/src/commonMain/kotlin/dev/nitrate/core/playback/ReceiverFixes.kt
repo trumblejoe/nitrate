@@ -40,7 +40,7 @@ object ReceiverFixes {
      * The HDMI device's own lip-sync report ([EdidFacts], where the box lets Nitrate read it) as a
      * starting point for an output never timed here, when its picture and sound latencies differ.
      */
-    fun reportedOffer(own: PlaybackSettings, device: String, label: String, report: EdidFacts?): ReceiverOffer? {
+    fun reportedOffer(own: PlaybackSettings, device: String, label: Words, report: EdidFacts?): ReceiverOffer? {
         val r = report ?: return null
         val delay = r.suggestedDelayMs ?: return null
         if (device in own.measuredSync) return null

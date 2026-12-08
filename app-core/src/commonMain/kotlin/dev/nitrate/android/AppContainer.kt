@@ -1749,7 +1749,7 @@ class AppContainer(
             output != null -> dev.nitrate.core.playback.ReceiverFixes.reportedOffer(
                 own, dev.nitrate.core.playback.AvSync.deviceKey(output.key, tunneled = false), dev.nitrate.core.playback.AvSync.deviceLabel(output.label, tunneled = false), report,
             )
-            report != null && report.name.isNotBlank() -> dev.nitrate.core.playback.ReceiverFixes.reportedOffer(own, dev.nitrate.core.playback.AvSync.displayKey(report.name), report.name, report)
+            report != null && report.name.isNotBlank() -> dev.nitrate.core.playback.ReceiverFixes.reportedOffer(own, dev.nitrate.core.playback.AvSync.displayKey(report.name), dev.nitrate.core.words.Words.plain(report.name), report)
             else -> null
         }
         // The speakers the receiver lists, for an output whose speakers were never set.

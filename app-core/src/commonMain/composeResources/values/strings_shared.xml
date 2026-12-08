@@ -1924,4 +1924,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="tonemap_done_here">%1$s: done here</string>
     <string name="tonemap_not_done_here">%1$s: not done here</string>
     <string name="tonemap_off_for">Off for %1$s: %2$s</string>
+    <!-- Audio outputs -->
+    <string name="output_named">%1$s (%2$s)</string>
+    <string name="output_speaker">built-in speakers</string>
+    <string name="output_headphones">headphones</string>
+    <string name="output_other">audio output</string>
+    <string name="avsync_tunnelled">%1$s · tunnelled</string>
 </resources>

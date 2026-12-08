@@ -3772,7 +3772,7 @@ class TvScreenshotTest {
             )
         }
     }, act = {
-        repeat(40) { if (!shows("Your TV doesn't take HDR from devices")) { Thread.sleep(25); settle(100) } }
+        repeat(40) { if (!shows("Your TV does not take HDR from devices")) { Thread.sleep(25); settle(100) } }
         check(shows("Your TV does not take HDR from devices · nothing to fix")) { "the HDR verdict from the straight-in test" }
         check(shows("Straight into the TV it offered no HDR")) { "its evidence beside it" }
         check(shows("Take a closer look")) { "the details stay one press away" }

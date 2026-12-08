@@ -97,7 +97,7 @@ sealed interface SettingsChange {
     }
 
     /** The HDMI device's own lip-sync report as this output's starting audio sync ([MeasuredSync.base]). */
-    data class UseReportedDelay(val device: String, val label: String, val delayMs: Int, val interlacedMs: Int? = null) : SettingsChange {
+    data class UseReportedDelay(val device: String, val label: Words, val delayMs: Int, val interlacedMs: Int? = null) : SettingsChange {
         override fun apply(s: PlaybackSettings) =
             if (device in s.measuredSync) s
             else s.copy(measuredSync = s.measuredSync + (device to MeasuredSync(

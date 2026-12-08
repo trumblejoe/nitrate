@@ -119,7 +119,7 @@ class WatchPart(
         // Still watching: said again and again, or the TV forgets the phone.
         val repeating = launch {
             while (true) {
-                runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.WATCH, run, deviceLabel = container.platform.identity.deviceName, onlyNew = onlyNew)) }
+                runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.WATCH, run, deviceLabel = Words.plain(container.platform.identity.deviceName), onlyNew = onlyNew)) }
                 delay(PhoneWatch.REPEAT_MS)
             }
         }

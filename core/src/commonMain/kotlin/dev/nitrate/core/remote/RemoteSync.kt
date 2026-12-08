@@ -29,7 +29,7 @@ data class RemoteSync(
     val rate: String? = null,
     /** PLAYING, SAVE: the sound output measured ([dev.nitrate.core.playback.AvSync.deviceKey]) and in words. */
     val device: String? = null,
-    val deviceLabel: String? = null,
+    val deviceLabel: dev.nitrate.core.words.Words? = null,
     /** PLAYING: the HDR kinds the screen takes ("hdr10", "hlg", "dovi", "hdr10plus"); null: not said. HDR clips it can't show aren't timed. */
     val screenHdr: List<String>? = null,
     /** PLAYING: ways out this TV sends untouched that no clip can time ([dev.nitrate.core.playback.AvSync.UNTIMED]). */

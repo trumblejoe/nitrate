@@ -41,7 +41,7 @@ fun sampleTrail(): PlaybackTrail {
             caps = caps, settings = settings,
             prediction = dev.nitrate.core.jellyfin.ProfileCheck.predict(caps, settings, source),
             video = VideoPath(inCodec = "hevc", inWidth = 3840, inHeight = 2160, inFps = 23.976f, inRange = "Dolby Vision", displayWidth = 3840, displayHeight = 2160, displayHz = 23.976f, displayHdr = emptySet()),
-            audio = AudioPath(inCodec = "truehd", inChannels = 8, inRateHz = 48_000, delivery = AudioDelivery.BITSTREAM, outFormat = "Dolby TrueHD", outChannels = 8, output = AudioPath.outputWords("DENON-AVR (HDMI)", dev.nitrate.core.playback.SpeakerLayout.SEVEN_ONE)),
+            audio = AudioPath(inCodec = "truehd", inChannels = 8, inRateHz = 48_000, delivery = AudioDelivery.BITSTREAM, outFormat = "Dolby TrueHD", outChannels = 8, output = AudioPath.outputWords(dev.nitrate.core.words.Words.plain("DENON-AVR (HDMI)"), dev.nitrate.core.playback.SpeakerLayout.SEVEN_ONE)),
             arrivedVideoCodec = "video/dolby-vision", arrivedAudioCodec = "audio/true-hd",
             videoDecoder = "OMX.MTK.VIDEO.DECODER.HEVC", displayHzBefore = 59.94f,
         ),

@@ -1,6 +1,8 @@
 package dev.nitrate.tv.ui.settings
 
 import dev.nitrate.android.words.text
+import dev.nitrate.core.words.code
+import dev.nitrate.core.words.isBlank
 import dev.nitrate.core.playback.SubtitleEdge
 import dev.nitrate.core.playback.SubtitleBackground
 import dev.nitrate.core.playback.SubtitleStyle
@@ -263,11 +265,11 @@ private fun LazyListScope.mainPage(
     }
     // Audio sync measured by the phone's check, per way the sound goes out; cleared in one go.
     // One line per sound output measured (tunneled playback apart), each cleared on its own.
-    settings.measuredSync.entries.sortedBy { it.value.label }.forEach { (device, m) ->
+    settings.measuredSync.entries.sortedBy { it.value.label.code() }.forEach { (device, m) ->
         item {
             val from = if (m.base != 0) R.string.playback_settings_sync_from_hdmi else R.string.playback_settings_sync_from_phone
             val values = listOfNotNull(m.base.takeIf { it != 0 }?.let { stringResource(R.string.playback_settings_sync_all, dev.nitrate.core.playback.AvSync.signed(it)) }, dev.nitrate.core.playback.AvSync.summary(m.sound, m.picture)?.text())
-            ChoiceRow(stringResource(from, m.label.ifBlank { device }), stringResource(R.string.playback_settings_clear), values.joinToString(" · ")) {
+            ChoiceRow(stringResource(from, if (m.label.isBlank) device else m.label.text()), stringResource(R.string.playback_settings_clear), values.joinToString(" · ")) {
                 update { it.copy(measuredSync = it.measuredSync - device) }
             }
         }

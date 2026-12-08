@@ -32,7 +32,7 @@ data class HeardSpeaker(val name: Words, val db: Int?) {
 @kotlinx.serialization.Serializable
 data class MeasuredSync(
     /** The output in words, e.g. "DENON-AVR (HDMI)", "· tunneled" added for tunneled playback. */
-    val label: String = "",
+    val label: Words = Words.NONE,
     val sound: Map<String, Int> = emptyMap(),
     val picture: Map<String, Int> = emptyMap(),
     val atMs: Long = 0,
@@ -423,13 +423,13 @@ object AvSync {
     fun displayKey(name: String): String = "DISPLAY:" + name.trim()
 
     /** The output in words for [MeasuredSync.label]. */
-    fun deviceLabel(output: String, tunneled: Boolean): String = output + if (tunneled) " · tunnelled" else ""
+    fun deviceLabel(output: Words, tunneled: Boolean): Words = if (tunneled) words("avsync_tunnelled", output) else output
 
     /**
      * [settings] with a check's corrections for the output [device] in place of any earlier ones for
      * it (zeros left out; none at all removes the output's entry). Other outputs keep theirs.
      */
-    fun saved(settings: PlaybackSettings, device: String, label: String, sound: Map<String, Int>, picture: Map<String, Int>, atMs: Long = 0, meter: String = "", uncalibrated: Boolean = false): PlaybackSettings {
+    fun saved(settings: PlaybackSettings, device: String, label: Words, sound: Map<String, Int>, picture: Map<String, Int>, atMs: Long = 0, meter: String = "", uncalibrated: Boolean = false): PlaybackSettings {
         val m = MeasuredSync(
             label = label,
             sound = sound.filterValues { it != 0 }.mapValues { AudioSync.clamp(it.value) },
@@ -553,7 +553,7 @@ object AvSync {
      * What the TV says as a clip starts: how its sound goes out ([outputLabel] key), the display's
      * rate ([rateKey]), and the sound output it's measuring ([deviceKey], in words [deviceLabel]).
      */
-    data class Playing(val output: String, val rate: String?, val device: String? = null, val deviceLabel: String? = null, val screenHdr: Set<String>? = null)
+    data class Playing(val output: String, val rate: String?, val device: String? = null, val deviceLabel: Words? = null, val screenHdr: Set<String>? = null)
 
     /** Whether a screen taking [screenHdr] ("hdr10", "hlg", "dovi", "hdr10plus") shows [range] as it is: profile 7 needs Dolby Vision or HDR10 (its base layer). */
     fun screenShows(range: String, screenHdr: Set<String>): Boolean = when (range) {

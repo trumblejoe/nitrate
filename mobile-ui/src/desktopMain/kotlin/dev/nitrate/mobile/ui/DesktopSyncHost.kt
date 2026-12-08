@@ -46,7 +46,7 @@ fun DesktopSyncHost(container: AppContainer) {
                     if (ask.delays.isNotEmpty() || ask.pictures.isNotEmpty()) {
                         container.beforeCheck(dev.nitrate.core.setup.CheckupPart.AUDIO_SYNC.id)
                         container.playbackSettings.update { s ->
-                            MeterCalibration.onSave(s, ask.device ?: "unknown", ask.deviceLabel.orEmpty(), ask.delays, ask.pictures, ask.meter, ask.corrected, dev.nitrate.android.nowMs())
+                            MeterCalibration.onSave(s, ask.device ?: "unknown", ask.deviceLabel ?: dev.nitrate.core.words.Words.NONE, ask.delays, ask.pictures, ask.meter, ask.corrected, dev.nitrate.android.nowMs())
                                 .also { calibration = it.calibration }.settings
                         }
                     }
@@ -95,7 +95,7 @@ fun DesktopSyncHost(container: AppContainer) {
         val report = runCatching { container.platform.hdmiReport() }.getOrNull()
         val key = container.soundOutputOrHdmi(report)?.let { AvSync.deviceKey(it.key, tunneled = false) }
             ?: report?.name?.takeIf { it.isNotBlank() }?.let(AvSync::displayKey)
-        val label = container.soundOutputOrHdmi(report)?.label ?: report?.name?.ifBlank { null } ?: getString(Res.string.desktop_sync_host_this_computer)
+        val label = container.soundOutputOrHdmi(report)?.label ?: dev.nitrate.core.words.Words.plain(report?.name?.ifBlank { null } ?: getString(Res.string.desktop_sync_host_this_computer))
         tell(RemoteSync(
             RemoteSync.Kind.PLAYING, ask.run, clipId = ask.clipId, itemId = ask.itemId,
             output = decoding.syncOutput, rate = displayRate(), device = key, deviceLabel = label,

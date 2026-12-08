@@ -98,7 +98,7 @@ class SyncPart(
         private set
 
     /** The TV's sound output measured (key, and in words), from its first answer. */
-    var device by mutableStateOf(shownDevice?.let { "test" to it })
+    var device by mutableStateOf(shownDevice?.let { "test" to dev.nitrate.core.words.Words.plain(it) })
         private set
     var step by mutableStateOf<AvSync.Step?>(null)
         private set
@@ -156,7 +156,7 @@ class SyncPart(
                             if (m.kind == RemoteSync.Kind.PLAYING && mine) {
                                 untimedTv = m.untimed
                                 val d = m.device
-                                if (device == null && d != null) device = d to (m.deviceLabel ?: d)
+                                if (device == null && d != null) device = d to (m.deviceLabel ?: dev.nitrate.core.words.Words.plain(d))
                                 out = AvSync.Playing(m.output ?: AvSync.pcm(2), m.rate, m.device, m.deviceLabel, m.screenHdr?.toSet())
                             }
                         }
@@ -245,7 +245,7 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
     val done = part.results?.takeIf { it.isNotEmpty() } ?: return
     val c = AvSync.corrections(done)
     // What these numbers are for: the sound output measured (they're kept for it alone).
-    part.device?.let { Text(stringResource(Res.string.av_sync_part_on, it.second.toString()), style = MaterialTheme.typography.titleMedium) }
+    part.device?.let { Text(stringResource(Res.string.av_sync_part_on, it.second.text()), style = MaterialTheme.typography.titleMedium) }
     if (c.sound.isNotEmpty()) {
         Text(stringResource(Res.string.av_sync_part_sound), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         c.sound.entries.sortedBy { AvSync.FORMATS.indexOf(it.key) }.forEach { (k, v) -> Line(AvSync.outputLabel(k).text(), v) }

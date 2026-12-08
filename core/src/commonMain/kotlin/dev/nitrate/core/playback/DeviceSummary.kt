@@ -1,6 +1,7 @@
 package dev.nitrate.core.playback
 
 import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.code
 import dev.nitrate.core.words.words
 import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.joined
@@ -35,7 +36,7 @@ data class OutputFacts(
 ) {
     companion object {
         fun of(o: SoundOutput, model: String = "", reported: EdidFacts? = null, firmware: String = "", wiring: Wiring? = null) =
-            OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims, model.trim(), reported, firmware.trim().take(40), wiring?.key.orEmpty())
+            OutputFacts(o.name.trim(), o.kind.name, o.maxChannels, o.claims, model.trim(), reported, firmware.trim().take(40), wiring?.key.orEmpty())
     }
 }
 
@@ -236,8 +237,8 @@ data class DeviceSummary(
                     settings.wiringNow?.wiring)
             },
             sound = SoundChoices.of(settings),
-            measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(
-                    if (it.base != 0) words("devsum_hdmi_report", it.label) else Words.plain(it.label),
+            measured = settings.measuredSync.values.sortedBy { it.label.code() }.map { SummaryLine(
+                    if (it.base != 0) words("devsum_hdmi_report", it.label) else it.label,
                     listOfNotNull(it.base.takeIf { b -> b != 0 }?.let { b -> words("devsum_all", AvSync.signed(b)) }, AvSync.summary(it.sound, it.picture)).joinedAll(),
                 ) },
             picture = PictureFacts.of(caps, settings, display),

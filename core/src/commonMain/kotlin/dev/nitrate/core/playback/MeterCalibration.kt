@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+
 /**
  * Calibrating an iPhone's audio sync check against an Android phone's. The Android meter places
  * the microphone's sound by the recorder's own timestamps; the iPhone's goes by Apple's reported
@@ -44,7 +46,7 @@ object MeterCalibration {
      * other way round. Anything else is saved as it comes.
      */
     fun onSave(
-        settings: PlaybackSettings, device: String, label: String, sound: Map<String, Int>, picture: Map<String, Int>,
+        settings: PlaybackSettings, device: String, label: Words, sound: Map<String, Int>, picture: Map<String, Int>,
         meter: String?, corrected: Boolean, nowMs: Long,
     ): Saved {
         val old = settings.measuredSync[device]

@@ -32,7 +32,7 @@ data class TroubleTally(
 data class PlayOutcome(
     /** [AvSync.deviceKey] of the sound output it played on. */
     val device: String,
-    val deviceLabel: String,
+    val deviceLabel: Words,
     /** How the sound went out ([AvSync.outputLabel]'s keys: "pcm6", "dtshd", "truehd"…); null: not known. */
     val output: String?,
     /** How long it played smoothly enough to judge (at normal speed, not buffering). */

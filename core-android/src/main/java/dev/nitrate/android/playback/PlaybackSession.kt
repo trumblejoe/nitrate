@@ -337,7 +337,7 @@ class PlaybackSession(
         val output = SoundOutputs.current(appContext).value
         val outcome = dev.nitrate.core.playback.PlayOutcome(
             device = dev.nitrate.core.playback.AvSync.deviceKey(output?.key, soundTunneled),
-            deviceLabel = dev.nitrate.core.playback.AvSync.deviceLabel(output?.label ?: deviceNoun, soundTunneled),
+            deviceLabel = dev.nitrate.core.playback.AvSync.deviceLabel(output?.label ?: dev.nitrate.core.words.Words.plain(deviceNoun), soundTunneled),
             output = out,
             playedMs = played,
             drifted = dev.nitrate.core.playback.SyncTrouble.DRIFT in seen || syncWatch.driftFixes > 0 || syncWatch.wobbles >= WOBBLES_FOR_TROUBLE,
@@ -1215,7 +1215,7 @@ class PlaybackSession(
                 applyMeasured()
                 syncWatch.soundPath(passedThrough?.let { "${dev.nitrate.core.playback.codecLabel(it)} passed through to the receiver" } ?: "")
                 log("Audio out: ${encodingName(config.encoding)} ${Integer.bitCount(config.channelConfig)}ch ${config.sampleRate}Hz${if (config.tunneling) " tunneled" else ""}${if (config.offload) " offloaded" else ""}; mixer ${mixer ?: "?"}Hz")
-                output?.let { o -> log("Sound output ${o.label}: up to ${o.maxChannels ?: "?"} channels, says it takes ${o.claims.joinToString(", ").ifEmpty { "PCM only" }} untouched") }
+                output?.let { o -> log("Sound output ${o.key}: up to ${o.maxChannels ?: "?"} channels, says it takes ${o.claims.joinToString(", ").ifEmpty { "PCM only" }} untouched") }
             }
 
             override fun onBandwidthEstimate(e: AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) {

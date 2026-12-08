@@ -81,8 +81,8 @@ data class AudioPath(
 
     companion object {
         /** Where the audio goes in words: the output's [name], and its [speakers] where they're set. */
-        fun outputWords(name: String, speakers: SpeakerLayout?): Words =
-            speakers?.let { words("audiopath_output_speakers", name, it.label) } ?: Words.plain(name)
+        fun outputWords(name: Words, speakers: SpeakerLayout?): Words =
+            speakers?.let { words("audiopath_output_speakers", name, it.label) } ?: name
 
         /** Formats a TV or receiver can take untouched (bitstream), by the server's codec names. */
         val BITSTREAM_CODECS = setOf("ac3", "eac3", "dts", "truehd", "mlp")

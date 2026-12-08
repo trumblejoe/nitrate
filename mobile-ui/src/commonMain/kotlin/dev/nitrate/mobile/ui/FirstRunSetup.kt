@@ -235,7 +235,7 @@ private fun PhoneCopyStep(container: AppContainer, data: PhoneSetupData, onNext:
 private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
     if (output == null) { SetupIntro(stringResource(Res.string.first_run_setup_no_audio)); PillButton(stringResource(Res.string.first_run_setup_next), null, primary = true, onClick = onNext); return }
-    SetupIntro(stringResource(Res.string.first_run_setup_connected_to, output.label))
+    SetupIntro(stringResource(Res.string.first_run_setup_connected_to, output.label.text()))
     SpeakerLayout.entries.forEach { l ->
         ListItem(
             headlineContent = { Text(l.label.text(), style = MaterialTheme.typography.titleMedium) },

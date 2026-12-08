@@ -74,7 +74,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             Switch(checked = settings.upmixStereo, onCheckedChange = { v -> update { it.copy(upmixStereo = v) } }, modifier = Modifier.labelled(stringResource(Res.string.speakers_ui_upmix_label)))
         }
         if (output != null) {
-            Text(stringResource(Res.string.speakers_ui_going_to, output.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+            Text(stringResource(Res.string.speakers_ui_going_to, output.label.text()), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
             if (output.stereoOnly) {
                 Text(stringResource(Res.string.speakers_ui_stereo_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -110,7 +110,7 @@ fun SpeakersQuestion(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(Res.string.speakers_ui_connected_to, output.label), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(Res.string.speakers_ui_connected_to, output.label.text()), style = MaterialTheme.typography.bodySmall)
                 SpeakerLayout.entries.forEach { l ->
                     Row(Modifier.fillMaxWidth().clickable { onAnswer(l) }.padding(vertical = 8.dp)) {
                         Text(l.label.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 14.dp))
@@ -138,7 +138,7 @@ fun androidx.compose.foundation.layout.BoxScope.SpeakersBanner(output: SoundOutp
             .background(androidx.compose.ui.graphics.Color(0xE6101216)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(Res.string.speakers_ui_new_output, output.label), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(Res.string.speakers_ui_new_output, output.label.text()), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
         TextButton(onClick = { onSetUp(); onDone() }) { Text(stringResource(Res.string.speakers_ui_set_up)) }
     }
 }

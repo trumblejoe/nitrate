@@ -237,7 +237,7 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
 internal fun SoundStep(container: AppContainer, output: SoundOutput?, primary: FocusRequester, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
     val o = output ?: return run { Intro(stringResource(R.string.first_run_no_output)); Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text(stringResource(R.string.first_run_next)) } }
-    Intro(stringResource(R.string.first_run_what_connected, o.label))
+    Intro(stringResource(R.string.first_run_what_connected, o.label.text()))
     SpeakerLayout.entries.chunked(3).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             pair.forEach { l ->

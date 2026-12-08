@@ -1,6 +1,7 @@
 package dev.nitrate.core.setup
 
 import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.isBlank
 import dev.nitrate.core.words.words
 import dev.nitrate.core.words.code
 import dev.nitrate.core.words.joined
@@ -96,7 +97,7 @@ data class HdmiIdentity(val signature: String, val label: String, val confirmed:
  */
 data class OutputStatus(
     val key: String,
-    val label: String,
+    val label: Words,
     val inUse: Boolean,
     val speakers: dev.nitrate.core.playback.SpeakerLayout? = null,
     /** Audio sync: when it was timed (ms), and whether by the phone or only a starting point. */
@@ -176,13 +177,13 @@ object Checkup {
     ).joined()
 
     /** "DENON-AVR (HDMI)" from a stored output key ("HDMI:DENON-AVR"). */
-    fun outputLabel(key: String): String {
+    fun outputLabel(key: String): Words {
         val kind = dev.nitrate.core.playback.OutputKind.entries.firstOrNull { it.name == key.substringBefore(':') }
         val name = key.substringAfter(':', "").trim()
         return when {
-            kind == null -> key
+            kind == null -> Words.plain(key)
             name.isBlank() -> kind.label
-            else -> "$name (${kind.label})"
+            else -> words("output_named", name, kind.label)
         }
     }
 
@@ -334,7 +335,7 @@ object Checkup {
             return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.RUN_AGAIN, listOf(words("checkup_starting_point")), m.atMs.takeIf { it > 0 })
         }
         changedSince(f, m.atMs)?.let { return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.RUN_AGAIN, listOf(it), m.atMs) }
-        return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.UP_TO_DATE, listOfNotNull(m.label.takeIf { it.isNotBlank() }?.let { Words.plain(it) }), m.atMs)
+        return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.UP_TO_DATE, listOfNotNull(m.label.takeUnless { it.isBlank }), m.atMs)
     }
 
     /** "TV or receiver changed" when the HDMI device changed after [lastMs]. */
@@ -493,7 +494,8 @@ object SettingsUndo {
             fun line(setting: Words, from: Words, to: Words) { if (from != to) add(Difference(words("backup_section_playback"), setting, from, to)) }
             fun onOff(b: Boolean) = if (b) words("backup_on") else words("backup_off")
             fun list(s: Collection<String>) = if (s.isEmpty()) words("backup_none") else Words.plain(s.sorted().joinToString(", "))
-            line(words("checkup_undo_measured_sync"), list(current.measuredSync.values.map { it.label.ifBlank { "?" } }), list(back.measuredSync.values.map { it.label.ifBlank { "?" } }))
+            fun names(s: Collection<Words>) = if (s.isEmpty()) words("backup_none") else s.sortedBy { it.code() }.joined(words("words_comma"))
+            line(words("checkup_undo_measured_sync"), names(current.measuredSync.values.map { it.label.takeUnless { l -> l.isBlank } ?: Words.plain("?") }), names(back.measuredSync.values.map { it.label.takeUnless { l -> l.isBlank } ?: Words.plain("?") }))
             if (current.measuredSync != back.measuredSync && current.measuredSync.keys == back.measuredSync.keys) line(words("checkup_undo_measured_sync"), words("checkup_undo_changed"), words("checkup_undo_as_before"))
             line(words("checkup_undo_decoded_here"), list(current.decodeHere), list(back.decodeHere))
             line(words("checkup_undo_dts"), current.dtsOutput.label, back.dtsOutput.label)

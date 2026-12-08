@@ -1,5 +1,7 @@
 package dev.nitrate.core.setup
 
+import dev.nitrate.core.words.Words
+
 import dev.nitrate.core.playback.Answer
 import dev.nitrate.core.playback.AvSync
 import dev.nitrate.core.playback.CheckClip
@@ -92,11 +94,11 @@ class CheckupTest {
 
     @Test fun `audio sync measured here is up to date, a starting point asks to be timed`() {
         val key = AvSync.deviceKey(denon.key, tunneled = false)
-        val measured = PlaybackSettings(measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 100)))
+        val measured = PlaybackSettings(measuredSync = mapOf(key to MeasuredSync(Words.plain("Denon"), mapOf("ac3" to 40), atMs = 100)))
         assertEquals(CheckupState.UP_TO_DATE, item(measured, CheckupPart.AUDIO_SYNC).state)
-        val reported = PlaybackSettings(measuredSync = mapOf(key to MeasuredSync("Denon", base = 30, atMs = 100)))
+        val reported = PlaybackSettings(measuredSync = mapOf(key to MeasuredSync(Words.plain("Denon"), base = 30, atMs = 100)))
         assertEquals(CheckupState.RUN_AGAIN, item(reported, CheckupPart.AUDIO_SYNC).state)
-        val elsewhere = PlaybackSettings(measuredSync = mapOf("HDMI:Other" to MeasuredSync("Other", mapOf("ac3" to 40), atMs = 100)))
+        val elsewhere = PlaybackSettings(measuredSync = mapOf("HDMI:Other" to MeasuredSync(Words.plain("Other"), mapOf("ac3" to 40), atMs = 100)))
         assertEquals(listOf("Not timed for DENON-AVR (HDMI)"), item(elsewhere, CheckupPart.AUDIO_SYNC).reasons)
     }
 
@@ -201,7 +203,7 @@ class CheckupTest {
         val key = AvSync.deviceKey(denon.key, tunneled = false)
         val s = PlaybackSettings(
             speakerLayouts = mapOf(denon.key to SpeakerLayout.FIVE_ONE),
-            measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 100)),
+            measuredSync = mapOf(key to MeasuredSync(Words.plain("Denon"), mapOf("ac3" to 40), atMs = 100)),
             receiverModels = mapOf("HDMI:SONOS" to "Beam"),
         )
         val outputs = Checkup.outputs(s, headphones)
@@ -225,7 +227,7 @@ class CheckupTest {
 
     @Test fun `a software update after a timing check brings it round again`() {
         val key = AvSync.deviceKey(denon.key, tunneled = false)
-        val timed = PlaybackSettings(measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 100)))
+        val timed = PlaybackSettings(measuredSync = mapOf(key to MeasuredSync(Words.plain("Denon"), mapOf("ac3" to 40), atMs = 100)))
         // The first reading is no change.
         val first = Checkup.noteVersion(timed, Checkup.VERSION_RECEIVER, "1.20", "Denon AVR-X3800H", 50)
         assertEquals(0, first.versions[Checkup.VERSION_RECEIVER]?.sinceMs)
@@ -239,7 +241,7 @@ class CheckupTest {
         assertEquals(listOf("This device's software was updated"), item(system, CheckupPart.AUDIO_SYNC).reasons)
         assertEquals(listOf("TV or receiver was updated"), item(Checkup.saidUpdated(timed, 400), CheckupPart.AUDIO_SYNC).reasons)
         // Timed again afterwards: up to date.
-        val again = Checkup.saidUpdated(timed, 400).let { it.copy(measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 500))) }
+        val again = Checkup.saidUpdated(timed, 400).let { it.copy(measuredSync = mapOf(key to MeasuredSync(Words.plain("Denon"), mapOf("ac3" to 40), atMs = 500))) }
         assertEquals(CheckupState.UP_TO_DATE, item(again, CheckupPart.AUDIO_SYNC).state)
         // Undo keeps what was noted.
         assertEquals(updated.versions, SettingsUndo.restore(updated, SettingsSnapshot("run", 0, timed)).versions)
@@ -249,7 +251,7 @@ class CheckupTest {
         val key = AvSync.deviceKey(denon.key, tunneled = false)
         val done = PlaybackSettings(
             deviceCheck = DeviceCheck(100, "Box", clips = allPlayed),
-            measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 100)),
+            measuredSync = mapOf(key to MeasuredSync(Words.plain("Denon"), mapOf("ac3" to 40), atMs = 100)),
         )
         assertEquals(CheckupState.UP_TO_DATE, item(done, CheckupPart.PLAYBACK_TEST).state)
         val asked = Checkup.noteAsked(done, 500)

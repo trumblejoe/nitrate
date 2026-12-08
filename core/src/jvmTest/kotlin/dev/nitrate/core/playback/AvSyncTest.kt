@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+
 import dev.nitrate.core.words.assertTrue
 import dev.nitrate.core.words.english
 import dev.nitrate.core.remote.RemoteSync
@@ -84,8 +86,8 @@ class AvSyncTest {
         val receiver = AvSync.deviceKey("HDMI:DENON-AVR", tunneled = false)
         val headphones = AvSync.deviceKey("BLUETOOTH:Buds", tunneled = false)
         var s = PlaybackSettings(audioDelayMs = 25)
-        s = AvSync.saved(s, receiver, "DENON-AVR (HDMI)", mapOf("dts" to -60, "pcm2" to 0), mapOf("60" to 20, "dovi" to -40))
-        assertEquals(MeasuredSync("DENON-AVR (HDMI)", mapOf("dts" to -60), mapOf("60" to 20, "dovi" to -40)), s.measuredSync[receiver])
+        s = AvSync.saved(s, receiver, Words.plain("DENON-AVR (HDMI)"), mapOf("dts" to -60, "pcm2" to 0), mapOf("60" to 20, "dovi" to -40))
+        assertEquals(MeasuredSync(Words.plain("DENON-AVR (HDMI)"), mapOf("dts" to -60), mapOf("60" to 20, "dovi" to -40)), s.measuredSync[receiver])
         assertEquals(-35, AvSync.delayFor(s, receiver, "dts"))
         assertEquals(-15, AvSync.delayFor(s, receiver, "dts", rate = "60"))
         assertEquals(-75, AvSync.delayFor(s, receiver, "dts", rate = "24", range = "dovi"))
@@ -95,12 +97,12 @@ class AvSyncTest {
         assertEquals(25, AvSync.delayFor(s, headphones, "pcm2"))
         assertEquals(25, AvSync.delayFor(s, AvSync.deviceKey("HDMI:DENON-AVR", tunneled = true), "dts"))
         // Each output keeps its own; nothing to correct removes the output's entry.
-        s = AvSync.saved(s, headphones, "Buds (Bluetooth)", mapOf("pcm2" to -180), emptyMap())
+        s = AvSync.saved(s, headphones, Words.plain("Buds (Bluetooth)"), mapOf("pcm2" to -180), emptyMap())
         assertEquals(setOf(receiver, headphones), s.measuredSync.keys)
-        s = AvSync.saved(s, headphones, "Buds (Bluetooth)", mapOf("pcm2" to 0), emptyMap())
+        s = AvSync.saved(s, headphones, Words.plain("Buds (Bluetooth)"), mapOf("pcm2" to 0), emptyMap())
         assertEquals(setOf(receiver), s.measuredSync.keys)
         assertEquals("DTS untouched −60 ms · 60 Hz +20 ms · Dolby Vision −40 ms", s.measuredSync.getValue(receiver).let { AvSync.summary(it.sound, it.picture)?.english() })
-        assertEquals("DENON-AVR (HDMI) · tunnelled", AvSync.deviceLabel("DENON-AVR (HDMI)", tunneled = true))
+        assertEquals("DENON-AVR (HDMI) · tunnelled", AvSync.deviceLabel(Words.plain("DENON-AVR (HDMI)"), tunneled = true).english())
         assertEquals("Decoded here · 5.1", AvSync.outputLabel(AvSync.pcm(6)).english())
         assertEquals("24", AvSync.rateKey(23.976f))
         assertEquals("50", AvSync.rateKey(50f))
@@ -154,7 +156,7 @@ class AvSyncTest {
         assertEquals("2160", AvSync.sizeKey(2160))
         assertNull(AvSync.sizeKey(1080))
         // A 4K profile 7 play: the stereo way, 4K and profile 7, once each.
-        val s = AvSync.saved(PlaybackSettings(), "HDMI:AVR", "AVR (HDMI)", c.sound, c.picture)
+        val s = AvSync.saved(PlaybackSettings(), "HDMI:AVR", Words.plain("AVR (HDMI)"), c.sound, c.picture)
         assertEquals(-40 - 30 - 35, AvSync.delayFor(s, "HDMI:AVR", "pcm2", "24", "dovi7", "2160"))
         // A 1080p HDR10 play: no 4K part.
         assertEquals(-40 - 20, AvSync.delayFor(s, "HDMI:AVR", "pcm2", "24", "hdr10", AvSync.sizeKey(1080)))

@@ -80,7 +80,7 @@ class YourSetupTest {
         assertEquals(YourSetup.State.GOOD, YourSetup.speakers(report, denon, throughReceiver.copy(speakerLayouts = mapOf(denon.key to SpeakerLayout.FIVE_ONE)))!!.state)
         // Lip sync: not timed yet, a starting point, or timed by the phone.
         assertEquals("Not timed yet", YourSetup.lipSync(denon, throughReceiver)!!.headline)
-        val timed = throughReceiver.copy(measuredSync = mapOf(denon.key to MeasuredSync("AFTKRT (HDMI)", atMs = 5)))
+        val timed = throughReceiver.copy(measuredSync = mapOf(denon.key to MeasuredSync(Words.plain("AFTKRT (HDMI)"), atMs = 5)))
         assertEquals(YourSetup.State.GOOD, YourSetup.lipSync(denon, timed)!!.state)
     }
 

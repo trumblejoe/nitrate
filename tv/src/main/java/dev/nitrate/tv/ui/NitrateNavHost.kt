@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui
 
+import dev.nitrate.android.words.string
 import androidx.compose.foundation.layout.fillMaxWidth
 import dev.nitrate.android.sendPlaybackReport
 import dev.nitrate.android.playbackReport
@@ -966,7 +967,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             when (ask.kind) {
                 dev.nitrate.core.remote.RemoteSync.Kind.WATCH -> if (watchedRuns.add(ask.run)) {
                     if (nav.currentBackStackEntry?.destination?.hasRoute(TvCheckRoute::class) == true) nav.popBackStack()
-                    nav.navigate(TvCheckRoute(ask.deviceId, ask.run, ask.deviceLabel, ask.onlyNew))
+                    nav.navigate(TvCheckRoute(ask.deviceId, ask.run, ask.deviceLabel?.string(), ask.onlyNew))
                 }
                 dev.nitrate.core.remote.RemoteSync.Kind.PLAY -> if (ask.clipId != null || ask.itemId != null) {
                     if (nav.currentBackStackEntry?.destination?.hasRoute(SyncClipRoute::class) == true) nav.popBackStack()
@@ -981,7 +982,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                         // an iPhone's calibrated against an Android phone's on the same setup (MeterCalibration).
                         val timed = if (ask.delays.isEmpty() && ask.pictures.isEmpty()) s
                         else dev.nitrate.core.playback.MeterCalibration.onSave(
-                            s, ask.device ?: "unknown", ask.deviceLabel.orEmpty(), ask.delays, ask.pictures, ask.meter, ask.corrected, System.currentTimeMillis(),
+                            s, ask.device ?: "unknown", ask.deviceLabel ?: dev.nitrate.core.words.Words.NONE, ask.delays, ask.pictures, ask.meter, ask.corrected, System.currentTimeMillis(),
                         ).also { calibration = it.calibration }.settings
                         // Ways out the phone heard nothing (or noise) from, decoded here from now on, as the user chose there.
                         ask.decode.fold(timed) { acc, codec ->

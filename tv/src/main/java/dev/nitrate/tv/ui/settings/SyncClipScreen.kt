@@ -83,7 +83,7 @@ private fun SyncClipPlayer(container: AppContainer, settings: dev.nitrate.core.p
                     output = ClipPlayers.outputOf(config.encoding, Integer.bitCount(config.channelConfig)),
                     rate = ClipPlayers.displayRate(context),
                     device = dev.nitrate.core.playback.AvSync.deviceKey(output?.key, config.tunneling),
-                    deviceLabel = dev.nitrate.core.playback.AvSync.deviceLabel(output?.label ?: context.getString(R.string.sync_clip_this_tv), config.tunneling),
+                    deviceLabel = dev.nitrate.core.playback.AvSync.deviceLabel(output?.label ?: dev.nitrate.core.words.Words.plain(context.getString(R.string.sync_clip_this_tv)), config.tunneling),
                     untimed = dev.nitrate.core.playback.AvSync.untimedOf(container.capabilities.passthroughExtras),
                     // What the screen takes: HDR clips it can't show are skipped rather than timed as ordinary picture.
                     screenHdr = dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr?.let { dev.nitrate.core.playback.AvSync.rangesOf(it).toList() },

@@ -159,7 +159,7 @@ fun CheckupScreen(
             items(outputs, key = { "out/${it.key}" }) { o ->
                 ListItem(
                     selected = false, onClick = { if (o.inUse) onOpen(CheckupPart.SPEAKERS) },
-                    headlineContent = { Text(if (o.inUse) stringResource(R.string.checkup_screen_output_in_use, o.label) else o.label) },
+                    headlineContent = { Text(if (o.inUse) stringResource(R.string.checkup_screen_output_in_use, o.label.text()) else o.label.text()) },
                     supportingContent = { Text(Checkup.outputDetail(o, ::dateOf).text()) },
                     modifier = Modifier.widthIn(max = 860.dp),
                 )

@@ -48,18 +48,18 @@ data class SoundOutput(
     val stereoOnly: Boolean get() = kind.stereoOnly || (maxChannels != null && maxChannels <= 2)
 
     /** "DENON-AVR (HDMI)". */
-    val label: String get() = if (name.isBlank()) kind.label else "${name.trim()} (${kind.label})"
+    val label: Words get() = if (name.isBlank()) kind.label else words("output_named", name.trim(), kind.label)
 }
 
-enum class OutputKind(val label: String, val stereoOnly: Boolean) {
-    HDMI("HDMI", false),
-    HDMI_ARC("HDMI ARC", false),
-    HDMI_EARC("HDMI eARC", false),
-    USB("USB", false),
-    SPEAKER("built-in speakers", true),
-    HEADPHONES("headphones", true),
-    BLUETOOTH("Bluetooth", true),
-    OTHER("sound output", false),
+enum class OutputKind(val label: Words, val stereoOnly: Boolean) {
+    HDMI(Words.plain("HDMI"), false),
+    HDMI_ARC(Words.plain("HDMI ARC"), false),
+    HDMI_EARC(Words.plain("HDMI eARC"), false),
+    USB(Words.plain("USB"), false),
+    SPEAKER(words("output_speaker"), true),
+    HEADPHONES(words("output_headphones"), true),
+    BLUETOOTH(Words.plain("Bluetooth"), true),
+    OTHER(words("output_other"), false),
 }
 
 /** Speaker layouts per output, and whether (and how) stereo is upmixed. */

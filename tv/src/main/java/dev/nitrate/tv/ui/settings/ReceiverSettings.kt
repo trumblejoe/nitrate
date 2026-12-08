@@ -116,11 +116,11 @@ internal fun ReceiverModelRow(
         selected = false,
         onClick = { open = true },
         headlineContent = { Text(stringResource(R.string.receiver_settings_receiver_model)) },
-        supportingContent = { Text(output.label) },
+        supportingContent = { Text(output.label.text()) },
         trailingContent = { Text("${chosen ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) ModelPicker(
-        stringResource(R.string.receiver_settings_receiver_model), output.label, chosen, { models(output.name) },
+        stringResource(R.string.receiver_settings_receiver_model), output.label.text(), chosen, { models(output.name) },
         found = { found().filter { it.kind != dev.nitrate.core.receiver.DeviceKind.TV } }, onDismiss = { open = false },
     ) { model ->
         update { dev.nitrate.core.playback.ReceiverModels.withModel(it, output.key, model) }

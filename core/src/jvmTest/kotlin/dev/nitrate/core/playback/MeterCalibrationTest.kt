@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -16,33 +18,33 @@ class MeterCalibrationTest {
     }
 
     @Test fun `an iPhone after an Android phone is calibrated and the Android values stay`() {
-        val android = MeterCalibration.onSave(PlaybackSettings(), dev, "Denon", mapOf("ac3" to 40, "pcm2" to 30), emptyMap(), pixel, false, 1_000).settings
+        val android = MeterCalibration.onSave(PlaybackSettings(), dev, Words.plain("Denon"), mapOf("ac3" to 40, "pcm2" to 30), emptyMap(), pixel, false, 1_000).settings
         assertEquals(40, android.measuredSync[dev]?.sound?.get("ac3"))
-        val after = MeterCalibration.onSave(android, dev, "Denon", mapOf("ac3" to 75, "pcm2" to 65), emptyMap(), iphone, false, 2_000)
+        val after = MeterCalibration.onSave(android, dev, Words.plain("Denon"), mapOf("ac3" to 75, "pcm2" to 65), emptyMap(), iphone, false, 2_000)
         assertEquals(35, after.calibration)
         assertEquals(35, after.settings.meterCorrections[iphone])
         assertEquals(40, after.settings.measuredSync[dev]?.sound?.get("ac3"))
         // Later, the same model's results come in corrected here.
-        val later = MeterCalibration.onSave(after.settings, dev, "Denon", mapOf("ac3" to 95), emptyMap(), iphone, false, 3_000)
+        val later = MeterCalibration.onSave(after.settings, dev, Words.plain("Denon"), mapOf("ac3" to 95), emptyMap(), iphone, false, 3_000)
         assertEquals(60, later.settings.measuredSync[dev]?.sound?.get("ac3"))
         assertEquals(35, later.calibration)
     }
 
     @Test fun `an Android phone after an uncalibrated iPhone calibrates it too`() {
-        val ios = MeterCalibration.onSave(PlaybackSettings(), dev, "Denon", mapOf("ac3" to 75), emptyMap(), iphone, false, 1_000)
+        val ios = MeterCalibration.onSave(PlaybackSettings(), dev, Words.plain("Denon"), mapOf("ac3" to 75), emptyMap(), iphone, false, 1_000)
         assertNull(ios.calibration)
         assertTrue(ios.settings.measuredSync[dev]!!.uncalibrated)
-        val android = MeterCalibration.onSave(ios.settings, dev, "Denon", mapOf("ac3" to 40), emptyMap(), pixel, false, 2_000).settings
+        val android = MeterCalibration.onSave(ios.settings, dev, Words.plain("Denon"), mapOf("ac3" to 40), emptyMap(), pixel, false, 2_000).settings
         assertEquals(35, android.meterCorrections[iphone])
         assertEquals(40, android.measuredSync[dev]?.sound?.get("ac3"))
     }
 
     @Test fun `too far apart, or already corrected, it's saved as it comes`() {
-        val android = MeterCalibration.onSave(PlaybackSettings(), dev, "Denon", mapOf("ac3" to 40), emptyMap(), pixel, false, 0).settings
-        val late = MeterCalibration.onSave(android, dev, "Denon", mapOf("ac3" to 75), emptyMap(), iphone, false, MeterCalibration.WINDOW_MS + 1)
+        val android = MeterCalibration.onSave(PlaybackSettings(), dev, Words.plain("Denon"), mapOf("ac3" to 40), emptyMap(), pixel, false, 0).settings
+        val late = MeterCalibration.onSave(android, dev, Words.plain("Denon"), mapOf("ac3" to 75), emptyMap(), iphone, false, MeterCalibration.WINDOW_MS + 1)
         assertNull(late.calibration)
         assertEquals(75, late.settings.measuredSync[dev]?.sound?.get("ac3"))
-        val corrected = MeterCalibration.onSave(android, dev, "Denon", mapOf("ac3" to 42), emptyMap(), iphone, true, 10)
+        val corrected = MeterCalibration.onSave(android, dev, Words.plain("Denon"), mapOf("ac3" to 42), emptyMap(), iphone, true, 10)
         assertEquals(42, corrected.settings.measuredSync[dev]?.sound?.get("ac3"))
         assertTrue(corrected.settings.meterCorrections.isEmpty())
     }

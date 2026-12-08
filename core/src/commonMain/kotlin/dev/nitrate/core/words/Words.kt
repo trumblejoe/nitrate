@@ -69,3 +69,6 @@ fun listed(items: List<Any>): Words = when (items.size) {
     2 -> words("words_list_pair", items[0], items[1])
     else -> words("words_list_more", items[0], listed(items.drop(1)))
 }
+
+/** Whether these words say nothing (no key, and only blank text inside). */
+val Words.isBlank: Boolean get() = key.isEmpty() && args.all { if (it is Words) it.isBlank else it.toString().isBlank() }
