@@ -652,6 +652,7 @@
     <string name="server_settings_failed">Could not contact your server: %1$s</string>
     <string name="server_settings_copied">Copied</string>
     <string name="server_settings_change_in">Change in: %1$s</string>
+    <string name="server_settings_reach_note">%1$s · %2$s</string>
 
     <!-- Group notes and earlier chat (Moments.kt) -->
     <string name="moments_notes_title">Group notes</string>

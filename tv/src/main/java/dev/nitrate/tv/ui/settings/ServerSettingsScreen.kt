@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,14 +61,14 @@ fun ServerSettingsScreen(container: AppContainer) {
                         settings ?: return@OutlinedButton
                         message = context.getString(R.string.server_settings_saving)
                         scope.launch {
-                            message = runCatching { container.server.sendClientLog("Nitrate server-side settings\n\n" + settings.render()) }
+                            message = runCatching { container.server.sendClientLog("Nitrate server-side settings\n\n" + settings.render { it.string() }) }
                                 .fold({ context.getString(R.string.server_settings_saved_as, it) }, { context.getString(R.string.save_failed, it.message.toString()) })
                         }
                     }, enabled = settings != null, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.server_settings_save_to_logs)) }
                     OutlinedButton(onClick = {
                         settings ?: return@OutlinedButton
                         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Nitrate server-side settings", settings.render()))
+                        scope.launch { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Nitrate server-side settings", settings.render { it.string() })) }
                         message = if (clipboard != null) context.getString(R.string.server_settings_copied) else context.getString(R.string.server_settings_no_clipboard)
                     }, enabled = settings != null) { Text(stringResource(R.string.server_settings_copy)) }
                 }
@@ -76,26 +78,26 @@ fun ServerSettingsScreen(container: AppContainer) {
             }
         }
         result?.getOrNull()?.groups?.forEach { g ->
-            item(key = g.title) {
+            item(key = g.title.toString()) {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp)) {
-                    Text(g.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    g.where?.let { Text(stringResource(R.string.server_settings_change_in, it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text(g.title.text(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    g.where?.let { Text(stringResource(R.string.server_settings_change_in, it.text()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
             g.settings.forEach { s ->
-                item(key = g.title + s.label) {
+                item(key = g.title.toString() + s.label) {
                     // Focusable, so the list scrolls with the D-pad.
                     ListItem(
                         selected = false,
                         onClick = {},
-                        headlineContent = { Text(s.label) },
+                        headlineContent = { Text(s.label.text()) },
                         supportingContent = {
                             Text(
-                                s.reach.label + (s.note?.let { " · $it" } ?: ""),
+                                s.note?.let { stringResource(R.string.server_settings_reach_note, s.reach.label.text(), it.text()) } ?: s.reach.label.text(),
                                 color = if (s.reach == SettingReach.JELLYFIN_APPS) Color(0xFF9AA0A6) else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         },
-                        trailingContent = { Text(s.value, style = MaterialTheme.typography.titleMedium) },
+                        trailingContent = { Text(s.value.text(), style = MaterialTheme.typography.titleMedium) },
                         modifier = Modifier.widthIn(max = 900.dp),
                     )
                 }

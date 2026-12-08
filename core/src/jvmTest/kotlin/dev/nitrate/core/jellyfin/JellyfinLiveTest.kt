@@ -683,7 +683,7 @@ class JellyfinLiveTest {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-settings", "Settings"), MemorySessionStorage(), { caps() }, settings)
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
-        val text = client.serverSettings().render()
+        val text = client.serverSettings().render { it.english() }
         println(text)
         assertTrue(text.contains("Preferred audio language: "))
         assertTrue(text.contains("Subtitle mode: "))
@@ -1302,8 +1302,8 @@ class JellyfinLiveTest {
         println("Companion ${info.version}: ${info.features.sorted()}")
         val expected = setOf("chat", "partners", "scripts", "metadata", "home", "changes", "formats", "watchedqueue", "playlistrecords", "diary", "lines", "comics")
         assertTrue("Missing: ${expected - info.features}", info.features.containsAll(expected))
-        val group = client.serverSettings().groups.first { it.title == "Nitrate Companion" }
-        assertEquals("Installed and answering", group.settings.first { it.label == "Plugin" }.value)
+        val group = client.serverSettings().groups.first { it.title.english() == "Nitrate Companion" }
+        assertEquals("Installed and answering", group.settings.first { it.label.english() == "Plugin" }.value.english())
     }
 
     /**
@@ -1364,9 +1364,9 @@ class JellyfinLiveTest {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
-        val group = client.serverSettings().groups.first { it.title == "Nitrate Companion" }
-        println(dev.nitrate.core.account.ServerSettings(listOf(group)).render())
-        assertTrue(group.settings.first { it.label == "Plugin" }.value in setOf("Installed and answering", "Not installed"))
+        val group = client.serverSettings().groups.first { it.title.english() == "Nitrate Companion" }
+        println(dev.nitrate.core.account.ServerSettings(listOf(group)).render { it.english() })
+        assertTrue(group.settings.first { it.label.english() == "Plugin" }.value.english() in setOf("Installed and answering", "Not installed"))
     }
 
     /**

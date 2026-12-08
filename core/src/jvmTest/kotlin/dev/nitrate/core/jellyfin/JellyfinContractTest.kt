@@ -344,8 +344,8 @@ class JellyfinContractTest {
         assertEquals("Picture converted to HEVC 3840×2160 on Intel Quick Sync (the server's setting) at 41 fps (the film is 23.976 fps: keeps up); audio copied untouched", conversion.describe(23.976f).english())
         client.watchedSeries()
         // An admin also gets how the server converts, with tone mapping off flagged.
-        val converting = client.serverSettings().groups.single { it.title == "Converting on the server" }
-        kotlin.test.assertTrue(converting.settings.single { it.label == "Tone mapping" }.note!!.startsWith("Check: off means HDR films"))
+        val converting = client.serverSettings().groups.single { it.title.english() == "Converting on the server" }
+        kotlin.test.assertTrue(converting.settings.single { it.label.english() == "Tone mapping" }.note!!.english().startsWith("Check: off means HDR films"))
         assertEquals("upload_nitrate.log", client.sendClientLog("Nitrate playback report"))
         client.searchHints("nitr")
         client.additionalParts(DASHED)

@@ -152,6 +152,7 @@
     <string name="server_settings_unreachable">Could not reach your server: %1$s</string>
     <string name="server_settings_contacting">Contacting your server…</string>
     <string name="server_settings_change_in">Change in: %1$s</string>
+    <string name="server_settings_reach_note">%1$s · %2$s</string>
 
     <!-- UpdateDialog -->
     <string name="update_dialog_available">Update available</string>

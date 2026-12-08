@@ -1085,16 +1085,16 @@ class FakeServer : MediaServer {
     override suspend fun serverSettings() = dev.nitrate.core.account.ServerSettings(
         listOf(
             dev.nitrate.core.account.ServerSettingsGroup(
-                "Languages and subtitles", "Jellyfin → your profile → Playback and Subtitles",
+                dev.nitrate.core.words.Words.plain("Languages and subtitles"), dev.nitrate.core.words.Words.plain("Jellyfin → your profile → Playback and Subtitles"),
                 listOf(
-                    dev.nitrate.core.account.ServerSetting("Preferred audio language", "Japanese (jpn)", dev.nitrate.core.account.SettingReach.APPLIES, "The audio a title starts with when you have not picked one for that show or film."),
-                    dev.nitrate.core.account.ServerSetting("Subtitle mode", "Smart", dev.nitrate.core.account.SettingReach.APPLIES, "Subtitles in your preferred language start when the audio isn't in your preferred audio language."),
-                    dev.nitrate.core.account.ServerSetting("Play the next episode automatically", "On", dev.nitrate.core.account.SettingReach.JELLYFIN_APPS, "Nitrate's Up Next card works either way."),
+                    dev.nitrate.core.account.ServerSetting(dev.nitrate.core.words.Words.plain("Preferred audio language"), dev.nitrate.core.words.Words.plain("Japanese (jpn)"), dev.nitrate.core.account.SettingReach.APPLIES, dev.nitrate.core.words.Words.plain("The audio a title starts with when you have not picked one for that show or film.")),
+                    dev.nitrate.core.account.ServerSetting(dev.nitrate.core.words.Words.plain("Subtitle mode"), dev.nitrate.core.words.Words.plain("Smart"), dev.nitrate.core.account.SettingReach.APPLIES, dev.nitrate.core.words.Words.plain("Subtitles in your preferred language start when the audio isn't in your preferred audio language.")),
+                    dev.nitrate.core.account.ServerSetting(dev.nitrate.core.words.Words.plain("Play the next episode automatically"), dev.nitrate.core.words.Words.plain("On"), dev.nitrate.core.account.SettingReach.JELLYFIN_APPS, dev.nitrate.core.words.Words.plain("Nitrate's Up Next card works either way.")),
                 ),
             ),
             dev.nitrate.core.account.ServerSettingsGroup(
-                "Playback permissions", "Jellyfin dashboard → Users → you → Profile (your server's admin)",
-                listOf(dev.nitrate.core.account.ServerSetting("Bitrate limit away from home", "8 Mbps", dev.nitrate.core.account.SettingReach.APPLIES, "On top of this device's own limit in Playback settings.")),
+                dev.nitrate.core.words.Words.plain("Playback permissions"), dev.nitrate.core.words.Words.plain("Jellyfin dashboard → Users → you → Profile (your server's admin)"),
+                listOf(dev.nitrate.core.account.ServerSetting(dev.nitrate.core.words.Words.plain("Bitrate limit away from home"), dev.nitrate.core.words.Words.plain("8 Mbps"), dev.nitrate.core.account.SettingReach.APPLIES, dev.nitrate.core.words.Words.plain("On top of this device's own limit in Playback settings."))),
             ),
         ),
     )

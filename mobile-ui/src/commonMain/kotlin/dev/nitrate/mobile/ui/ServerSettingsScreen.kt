@@ -1,5 +1,8 @@
 package dev.nitrate.mobile.ui
 
+import kotlinx.coroutines.launch
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +31,7 @@ import dev.nitrate.core.account.SettingReach
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.server_settings_change_in
+import dev.nitrate.mobile.ui.res.server_settings_reach_note
 import dev.nitrate.mobile.ui.res.server_settings_contacting
 import dev.nitrate.mobile.ui.res.server_settings_copied
 import dev.nitrate.mobile.ui.res.server_settings_copy
@@ -58,13 +62,14 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
     val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
     val result by produceState<Result<ServerSettings>?>(null) { value = runCatching { actions.server.serverSettings() } }
     var copied by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.server_settings_title), modifier = Modifier.weight(1f))
                 val settings = result?.getOrNull()
-                IconButton(onClick = { settings?.let { platformActions.copy(it.render(), "Nitrate server-side settings"); copied = true } }, enabled = settings != null) {
+                IconButton(onClick = { settings?.let { s -> scope.launch { platformActions.copy(s.render { it.string() }, "Nitrate server-side settings"); copied = true } } }, enabled = settings != null) {
                     Icon(CopyIcon, stringResource(Res.string.server_settings_copy))
                 }
             }
@@ -79,21 +84,21 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
                         Text(stringResource(Res.string.server_settings_copied), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     r.getOrThrow().groups.forEach { g ->
-                        item(key = g.title) {
+                        item(key = g.title.toString()) {
                             Column(Modifier.padding(top = 14.dp)) {
-                                Text(g.title, style = MaterialTheme.typography.titleSmall, color = accentColor())
-                                g.where?.let { Text(stringResource(Res.string.server_settings_change_in, it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                Text(g.title.text(), style = MaterialTheme.typography.titleSmall, color = accentColor())
+                                g.where?.let { Text(stringResource(Res.string.server_settings_change_in, it.text()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         }
                         g.settings.forEach { s ->
-                            item(key = g.title + s.label) {
+                            item(key = g.title.toString() + s.label) {
                                 Column(Modifier.padding(top = 6.dp)) {
                                     Row(verticalAlignment = Alignment.Top) {
-                                        Text(s.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                        Text(s.value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+                                        Text(s.label.text(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                        Text(s.value.text(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
                                     }
                                     Text(
-                                        s.reach.label + (s.note?.let { " · $it" } ?: ""),
+                                        s.note?.let { stringResource(Res.string.server_settings_reach_note, s.reach.label.text(), it.text()) } ?: s.reach.label.text(),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (s.reach == SettingReach.JELLYFIN_APPS) Color(0xFF9AA0A6) else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
