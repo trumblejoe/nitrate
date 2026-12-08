@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
@@ -130,6 +131,15 @@ internal fun LazyListScope.heading(title: String, scope: dev.nitrate.core.settin
         Column(Modifier.padding(top = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             scope?.let { ScopeTag(it, profile) }
+        }
+    }
+}
+
+internal fun LazyListScope.heading(title: dev.nitrate.core.words.Words, scope: dev.nitrate.core.settings.SettingScope? = null) {
+    item(key = "h-${title.code()}") {
+        Column(Modifier.padding(top = 12.dp)) {
+            Text(title.text(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            scope?.let { ScopeTag(it) }
         }
     }
 }

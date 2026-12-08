@@ -515,7 +515,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         selected = false,
                         onClick = onDetails,
                         headlineContent = { Text(stringResource(R.string.pages_details_pages)) },
-                        supportingContent = { Text(dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label ?: stringResource(R.string.pages_your_own)) },
+                        supportingContent = { Text(dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label?.text() ?: stringResource(R.string.pages_your_own)) },
                         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
@@ -568,16 +568,16 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                                 selected = matching == preset,
                                 onClick = { update { it.copy(detailsOff = preset.off) } },
                                 modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                            ) { Text(preset.label) }
+                            ) { Text(preset.label.text()) }
                         }
                     }
                 }
                 dev.nitrate.core.details.DetailsPageKind.entries.forEach { kind ->
                     val parts = dev.nitrate.core.details.DetailsPart.entries.filter { it.page == kind }
-                    item(key = "heading-${kind.name}") { Heading(kind.label) }
+                    item(key = "heading-${kind.name}") { Heading(kind.label.text()) }
                     parts.forEach { part ->
                         item(key = "part-${part.name}") {
-                            Toggle(part.label, part.detail, prefs.shows(part)) {
+                            Toggle(part.label.text(), part.detail.text(), prefs.shows(part)) {
                                 update { p -> p.copy(detailsOff = if (p.shows(part)) p.detailsOff + part else p.detailsOff - part) }
                             }
                         }

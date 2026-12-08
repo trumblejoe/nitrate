@@ -11,7 +11,7 @@ data class EpisodeRef(
     val airsBeforeEpisode: Int? = null,
     val airsAfterSeason: Int? = null,
     val played: Boolean = false,
-    val label: String = "",
+    val label: dev.nitrate.core.words.Words = dev.nitrate.core.words.Words.NONE,
 ) {
     val isSpecial get() = season == 0
 }

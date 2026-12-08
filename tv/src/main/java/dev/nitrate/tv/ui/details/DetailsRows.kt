@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.android.words.text
 import dev.nitrate.tv.ui.components.onPlayKey
 import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.background
@@ -234,7 +235,7 @@ internal fun EpisodeLine(
                 val now = System.currentTimeMillis()
                 listOfNotNull(
                     dev.nitrate.core.model.AirDates.status(episode, now) ?: episode.runtimeMs?.let(::formatRuntime),
-                    dev.nitrate.core.details.DetailsFacts.airDate(episode, now).takeIf { !episode.isMissing && prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
+                    dev.nitrate.core.details.DetailsFacts.airDate(episode, now)?.text().takeIf { !episode.isMissing && prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
                     dev.nitrate.core.details.DetailsFacts.rating(episode).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.EPISODE_RATINGS) && prefs.communityRating },
                 ).joinToString("  ·  ").ifBlank { null }?.let {
                     Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

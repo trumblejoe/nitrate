@@ -530,7 +530,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { DisplayProfileRow(actions) }
                 displayLook(prefs, updatePrefs)
                 item { Link(stringResource(Res.string.settings_pages_whats_shown), null) { pane?.invoke(SettingsPage.SHOWN) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) } }
-                item { Link(stringResource(Res.string.settings_pages_details_pages), dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label ?: stringResource(Res.string.settings_pages_details_pages_own)) { pane?.invoke(SettingsPage.DETAILS) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.DETAILS.name)) } }
+                item { Link(stringResource(Res.string.settings_pages_details_pages), dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label?.text() ?: stringResource(Res.string.settings_pages_details_pages_own)) { pane?.invoke(SettingsPage.DETAILS) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.DETAILS.name)) } }
                 heading(headingServerAccount, dev.nitrate.core.settings.SettingScope.EVERYWHERE)
                 item { MissingEpisodesToggle(actions) }
             }
@@ -741,7 +741,7 @@ internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((Displa
                 androidx.compose.material3.FilterChip(
                     selected = matching == preset,
                     onClick = { update { it.copy(detailsOff = preset.off) } },
-                    label = { Text(preset.label) },
+                    label = { Text(preset.label.text()) },
                 )
             }
         }
@@ -750,7 +750,7 @@ internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((Displa
         heading(kind.label)
         dev.nitrate.core.details.DetailsPart.entries.filter { it.page == kind }.forEach { part ->
             item(key = "part-${part.name}") {
-                Toggle(part.label, part.detail, prefs.shows(part)) { on ->
+                Toggle(part.label.text(), part.detail.text(), prefs.shows(part)) { on ->
                     update { p -> p.copy(detailsOff = if (on) p.detailsOff - part else p.detailsOff + part) }
                 }
             }

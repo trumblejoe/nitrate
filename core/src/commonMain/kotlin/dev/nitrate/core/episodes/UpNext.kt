@@ -49,6 +49,6 @@ object UpNext {
         airsBeforeEpisode = airsBeforeEpisode,
         airsAfterSeason = airsAfterSeason,
         played = user.played,
-        label = episodeLabel.orEmpty(),
+        label = dev.nitrate.core.words.Words.plain(episodeLabel.orEmpty()),
     )
 }

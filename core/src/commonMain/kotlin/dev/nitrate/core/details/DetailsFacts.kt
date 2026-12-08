@@ -1,5 +1,12 @@
 package dev.nitrate.core.details
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.joinedAll
+import dev.nitrate.core.words.listed
+import dev.nitrate.core.words.Weekday
 import dev.nitrate.core.episodes.EpisodeOrder
 import dev.nitrate.core.episodes.UpNext
 import dev.nitrate.core.episodes.UpNext.toRef
@@ -23,32 +30,45 @@ object DetailsFacts {
     // ---- Airing (show) ----
 
     /** "Continuing · Sundays 21:00", "Ended · 5 seasons", or just when it airs; null when the server says nothing. */
-    fun airingLine(show: MediaItem, seasons: List<MediaItem>): String? {
+    fun airingLine(show: MediaItem, seasons: List<MediaItem>): Words? {
         val a = show.airing ?: return null
         val count = seasons.count { (it.seasonNumber ?: it.indexNumber ?: 0) > 0 }
-        val whenAirs = listOfNotNull(days(a.days), a.time).joinToString(" ").ifBlank { null }
+        val day = days(a.days)
+        val time = a.time?.takeIf { it.isNotBlank() }
+        val whenAirs = when {
+            day != null && time != null -> words("df_airs_day_time", day, time)
+            else -> day ?: time?.let(Words::plain)
+        }
         return when {
-            a.ended -> listOfNotNull("Ended", count.takeIf { it > 0 }?.let { if (it == 1) "1 season" else "$it seasons" }).joinToString(" · ")
-            a.continuing -> listOfNotNull("Continuing", whenAirs).joinToString(" · ")
+            a.ended -> listOfNotNull(words("df_ended"), count.takeIf { it > 0 }?.let { plural("df_seasons", it, it) }).joined()
+            a.continuing -> listOfNotNull(words("df_continuing"), whenAirs).joined()
             else -> whenAirs
         }
     }
 
     /** "Sundays", "Mon, Wed and Fri", "Every day". */
-    internal fun days(days: List<String>): String? {
+    internal fun days(days: List<String>): Words? {
         val known = days.filter { it.isNotBlank() }
+        val numbers = known.map { d -> DAY_NAMES.indexOfFirst { it.equals(d.take(3), ignoreCase = true) } }
         return when {
             known.isEmpty() -> null
-            known.size == 7 -> "Every day"
-            known.size == 1 -> known[0].replaceFirstChar { it.uppercase() } + "s"
-            else -> known.map { it.take(3) }.let { d -> d.dropLast(1).joinToString(", ") + " and " + d.last() }
+            known.size == 7 -> words("df_every_day")
+            numbers.any { it < 0 } -> Words.plain(known.joinToString(", "))
+            known.size == 1 -> WEEKLY[numbers[0]]
+            else -> listed(numbers.map { Weekday(it, short = true) })
         }
     }
 
+    private val DAY_NAMES = listOf("sun", "mon", "tue", "wed", "thu", "fri", "sat")
+    private val WEEKLY = listOf(
+        words("df_sundays"), words("df_mondays"), words("df_tuesdays"), words("df_wednesdays"),
+        words("df_thursdays"), words("df_fridays"), words("df_saturdays"),
+    )
+
     /** "Next: S3:E5 · Fri 12 Dec" for the next episode still to air; null without one. */
-    fun nextAiringLine(next: MediaItem?): String? {
+    fun nextAiringLine(next: MediaItem?): Words? {
         val at = next?.premiereDateMs ?: return null
-        return "Next: ${label(next)} · ${AirDates.short(at)}"
+        return words("df_next_airing", label(next), AirDates.short(at))
     }
 
     // ---- Where the user is (show) ----
@@ -67,28 +87,24 @@ object DetailsFacts {
     }
 
     /** "34 of 62 watched", "All 62 watched", "62 episodes" (none yet). */
-    fun progressLine(p: Progress): String = when {
-        p.all -> "All ${p.total} watched"
-        p.watched == 0 -> if (p.total == 1) "1 episode" else "${p.total} episodes"
-        else -> "${p.watched} of ${p.total} watched"
+    fun progressLine(p: Progress): Words = when {
+        p.all -> words("df_all_watched", p.total)
+        p.watched == 0 -> plural("df_episodes", p.total, p.total)
+        else -> words("df_some_watched", p.watched, p.total)
     }
 
     /** "18h 20m left"; null when nothing is left. */
-    fun leftLine(ms: Long): String? = ms.takeIf { it >= 60_000L }?.let { formatRuntime(it) + " left" }
+    fun leftLine(ms: Long): Words? = ms.takeIf { it >= 60_000L }?.let { words("df_left", formatRuntime(it)) }
 
     // ---- Network and creators (show) ----
 
     /** "HBO · Created by Ana Bell and Sam Reel"; null with neither. */
-    fun networkLine(show: MediaItem): String? {
+    fun networkLine(show: MediaItem): Words? {
         val creators = show.people.filter { it.type.equals("Creator", ignoreCase = true) }.map { it.name }.filter { it.isNotBlank() }.distinct()
-        val parts = listOfNotNull(
-            show.studios.take(2).joinToString(" · ").ifBlank { null },
-            creators.takeIf { it.isNotEmpty() }?.let { "Created by " + names(it.take(3)) },
-        )
-        return parts.joinToString(" · ").ifBlank { null }
+        val parts = show.studios.take(2).filter { it.isNotBlank() }.map(Words::plain) +
+            listOfNotNull(creators.takeIf { it.isNotEmpty() }?.let { words("df_created_by", listed(it.take(3))) })
+        return parts.takeIf { it.isNotEmpty() }?.joined()
     }
-
-    private fun names(n: List<String>) = if (n.size == 1) n[0] else n.dropLast(1).joinToString(", ") + " and " + n.last()
 
     // ---- Cast so far (show, spoilers hidden) ----
 
@@ -114,19 +130,19 @@ object DetailsFacts {
     // ---- Season ----
 
     /** "2018–2019 · 10 episodes · 7h 30m", with "· 4h 12m left" when [withLeft]; null for an empty season. */
-    fun seasonFacts(episodes: List<MediaItem>, withLeft: Boolean): String? {
+    fun seasonFacts(episodes: List<MediaItem>, withLeft: Boolean): Words? {
         val here = episodes.filterNot { it.isMissing }
         if (here.isEmpty()) return null
         val years = here.mapNotNull { it.premiereDateMs }.map { AirDates.year(it) }
-        val span = if (years.isEmpty()) null else years.min().let { a -> years.max().let { b -> if (a == b) "$a" else "$a–$b" } }
+        val span = if (years.isEmpty()) null else years.min().let { a -> years.max().let { b -> if (a == b) Words.plain("$a") else words("df_years", a, b) } }
         val total = here.sumOf { it.runtimeMs ?: 0L }
         val left = here.filterNot { it.user.played }.sumOf { ((it.runtimeMs ?: 0L) - it.user.positionMs).coerceAtLeast(0L) }
         return listOfNotNull(
             span,
-            if (here.size == 1) "1 episode" else "${here.size} episodes",
-            total.takeIf { it >= 60_000L }?.let(::formatRuntime),
+            plural("df_episodes", here.size, here.size),
+            total.takeIf { it >= 60_000L }?.let { Words.plain(formatRuntime(it)) },
             leftLine(left)?.takeIf { withLeft && left < total },
-        ).joinToString(" · ")
+        ).joined()
     }
 
     /** Whether [e] is a special (season 0). */
@@ -150,9 +166,9 @@ object DetailsFacts {
     }
 
     /** "Aired 4 Mar 2018" (or "Airs …" ahead); null without a date. */
-    fun airDate(e: MediaItem, nowMs: Long): String? {
+    fun airDate(e: MediaItem, nowMs: Long): Words? {
         val at = e.premiereDateMs ?: return null
-        return (if (at > nowMs) "Airs " else "Aired ") + AirDates.full(at)
+        return if (at > nowMs) words("df_airs_on", AirDates.full(at)) else words("df_aired_on", AirDates.full(at))
     }
 
     /** "★ 8.4" for an episode's own rating; null without one. Spoilers hide it (callers pass the safe item). */
@@ -161,9 +177,9 @@ object DetailsFacts {
     // ---- Episode ----
 
     /** "S2:E5", or "Special 3" for season 0. */
-    fun label(e: MediaItem): String = when {
-        isSpecial(e) -> "Special ${e.indexNumber ?: ""}".trim()
-        else -> "S${e.seasonNumber ?: "?"}:E${e.indexNumber ?: "?"}"
+    fun label(e: MediaItem): Words = when {
+        isSpecial(e) -> e.indexNumber?.let { words("df_special_number", it) } ?: words("df_special")
+        else -> Words.plain("S${e.seasonNumber ?: "?"}:E${e.indexNumber ?: "?"}")
     }
 
     /** The episodes before and after [item] in its show's viewing order ([UpNext.inOrder]). */
@@ -184,10 +200,10 @@ object DetailsFacts {
     }
 
     /** "Directed by A · Written by B and C"; null with neither. */
-    fun creditLine(c: Credits): String? = listOfNotNull(
-        c.directors.takeIf { it.isNotEmpty() }?.let { "Directed by " + names(it.take(3)) },
-        c.writers.takeIf { it.isNotEmpty() }?.let { "Written by " + names(it.take(3)) },
-    ).joinToString(" · ").ifBlank { null }
+    fun creditLine(c: Credits): Words? = listOfNotNull(
+        c.directors.takeIf { it.isNotEmpty() }?.let { words("df_directed_by", listed(it.take(3))) },
+        c.writers.takeIf { it.isNotEmpty() }?.let { words("df_written_by", listed(it.take(3))) },
+    ).takeIf { it.isNotEmpty() }?.joined()
 
     // ---- Technical ----
 
@@ -196,29 +212,32 @@ object DetailsFacts {
      * ("English · TrueHD Atmos 7.1", three at most, then "+2 more"), "Subtitles: English, Spanish +3",
      * "MKV · 12.4 GB · 18 Mbps".
      */
-    fun technical(f: MediaFacts): List<String> = buildList {
+    fun technical(f: MediaFacts): List<Words> = buildList<Any> {
         f.video?.let { v ->
             listOfNotNull(
                 resolution(v.width, v.height),
                 range(v.range, v.dvProfile),
                 listOfNotNull(videoCodec(v.codec), v.bitDepth?.takeIf { it > 8 }?.let { "$it-bit" }).joinToString(" ").ifBlank { null },
-                v.fps?.takeIf { it > 0f }?.let { fps(it) + if (v.interlaced) " interlaced" else "" },
-            ).joinToString(" · ").ifBlank { null }?.let(::add)
+                v.fps?.takeIf { it > 0f }?.let { if (v.interlaced) words("df_fps_interlaced", fps(it)) else words("df_fps", fps(it)) },
+            ).takeIf { it.isNotEmpty() }?.joinedAll()?.let(::add)
         }
         val tracks = f.audio.sortedByDescending { it.isDefault }
         tracks.take(3).forEach { a ->
             listOfNotNull(a.language?.takeIf { it.isNotBlank() && it != "und" }?.let(::languageName), audioCodec(a.codec, a.profile, a.title), channels(a.channels))
-                .joinToString(" · ").ifBlank { null }?.let(::add)
+                .takeIf { it.isNotEmpty() }?.joinedAll()?.let(::add)
         }
-        if (tracks.size > 3) add("+${tracks.size - 3} more audio tracks")
+        if (tracks.size > 3) add(plural("df_more_audio", tracks.size - 3, tracks.size - 3))
         val subs = f.subtitles.map(::languageName).distinct()
-        if (subs.isNotEmpty()) add("Subtitles: " + subs.take(4).joinToString(", ") + (if (subs.size > 4) " +${subs.size - 4}" else ""))
+        if (subs.isNotEmpty()) {
+            val shown = subs.take(4).joinToString(", ")
+            add(if (subs.size > 4) words("df_subtitles_more", shown, subs.size - 4) else words("df_subtitles", shown))
+        }
         listOfNotNull(
             f.container?.uppercase(),
             f.sizeBytes?.takeIf { it > 0 }?.let(::size),
-            f.bitrate?.takeIf { it > 0 }?.let { "${(it / 1_000_000.0).roundToLong().coerceAtLeast(1)} Mbps" },
-        ).joinToString(" · ").ifBlank { null }?.let(::add)
-    }
+            f.bitrate?.takeIf { it > 0 }?.let { words("df_mbps", (it / 1_000_000.0).roundToLong().coerceAtLeast(1)) },
+        ).takeIf { it.isNotEmpty() }?.joinedAll()?.let(::add)
+    }.map { Words.of(it) }
 
     private fun resolution(w: Int?, h: Int?): String? {
         val width = w ?: 0
@@ -274,49 +293,49 @@ object DetailsFacts {
         }
     }
 
-    private fun channels(n: Int?): String? = when (n) {
+    private fun channels(n: Int?): Any? = when (n) {
         null, 0 -> null
-        1 -> "Mono"
-        2 -> "Stereo"
+        1 -> words("df_mono")
+        2 -> words("df_stereo")
         6 -> "5.1"
         8 -> "7.1"
-        else -> "$n ch"
+        else -> words("df_channels", n)
     }
 
     private fun fps(f: Float): String {
         val thousandths = (f * 1000).roundToLong()
         val whole = thousandths / 1000
         val rest = (thousandths % 1000).toString().padStart(3, '0').trimEnd('0')
-        return (if (rest.isEmpty()) "$whole" else "$whole.$rest") + " fps"
+        return if (rest.isEmpty()) "$whole" else "$whole.$rest"
     }
 
-    private fun size(bytes: Long): String {
+    private fun size(bytes: Long): Words {
         val gb = bytes / 1_000_000_000.0
-        return if (gb >= 1) formatOneDecimal(gb) + " GB" else "${(bytes / 1_000_000.0).roundToLong()} MB"
+        return if (gb >= 1) words("df_gb", formatOneDecimal(gb)) else words("df_mb", (bytes / 1_000_000.0).roundToLong())
     }
 
     // ---- History ----
 
     /** "Watched twice · last 12 Mar 2025", "Watched · last yesterday"; null when never watched. */
-    fun historyLine(user: UserState, nowMs: Long, offsetMs: Long = 0): String? {
+    fun historyLine(user: UserState, nowMs: Long, offsetMs: Long = 0): Words? {
         if (!user.played && user.playCount == 0) return null
         val times = when (user.playCount) {
-            0, 1 -> "Watched"
-            2 -> "Watched twice"
-            else -> "Watched ${user.playCount} times"
+            0, 1 -> words("df_watched")
+            2 -> words("df_watched_twice")
+            else -> words("df_watched_times", user.playCount)
         }
-        return listOfNotNull(times, user.lastPlayedMs?.let { "last " + whenWas(it, nowMs, offsetMs) }).joinToString(" · ")
+        return listOfNotNull(times, user.lastPlayedMs?.let { words("df_last", whenWas(it, nowMs, offsetMs)) }).joined()
     }
 
     /** "Last watched 3 days ago" for a show; null when nothing in it has been. */
-    fun lastWatchedLine(lastMs: Long?, nowMs: Long, offsetMs: Long = 0): String? = lastMs?.let { "Last watched " + whenWas(it, nowMs, offsetMs) }
+    fun lastWatchedLine(lastMs: Long?, nowMs: Long, offsetMs: Long = 0): Words? = lastMs?.let { words("df_last_watched", whenWas(it, nowMs, offsetMs)) }
 
     /** "today", "yesterday", "3 days ago", else "12 Mar 2025". */
-    fun whenWas(ms: Long, nowMs: Long, offsetMs: Long = 0): String = when (val days = AirDates.dayNumber(nowMs, offsetMs) - AirDates.dayNumber(ms, offsetMs)) {
-        0L -> "today"
-        1L -> "yesterday"
-        in 2L..6L -> "$days days ago"
-        else -> AirDates.full(ms + offsetMs)
+    fun whenWas(ms: Long, nowMs: Long, offsetMs: Long = 0): Words = when (val days = AirDates.dayNumber(nowMs, offsetMs) - AirDates.dayNumber(ms, offsetMs)) {
+        0L -> words("df_today")
+        1L -> words("df_yesterday")
+        in 2L..6L -> words("df_days_ago", days)
+        else -> Words.plain(AirDates.full(ms + offsetMs))
     }
 
     // ---- Finish time ----

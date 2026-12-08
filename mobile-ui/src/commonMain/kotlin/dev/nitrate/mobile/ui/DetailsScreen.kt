@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toArgb
 import dev.nitrate.mobile.ui.res.make_track_entry
@@ -707,7 +708,7 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
                     val prefs = LocalDisplayPrefs.current
                     listOfNotNull(
                         episode.runtimeMs?.let(::formatRuntime),
-                        dev.nitrate.core.details.DetailsFacts.airDate(episode, now).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
+                        dev.nitrate.core.details.DetailsFacts.airDate(episode, now)?.text().takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
                         dev.nitrate.core.details.DetailsFacts.rating(safe).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.EPISODE_RATINGS) },
                     ).joinToString("  ·  ").ifBlank { null }?.let {
                         Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))

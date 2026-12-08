@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -60,17 +61,17 @@ internal fun ShowFacts(show: MediaItem, state: DetailsState) {
     val prefs = LocalDisplayPrefs.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (prefs.shows(DetailsPart.AIRING)) {
-            DetailsFacts.airingLine(show, state.seasons)?.let { Quiet(it) }
-            DetailsFacts.nextAiringLine(state.nextAiring)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = accentTextColor(), fontWeight = FontWeight.SemiBold) }
+            DetailsFacts.airingLine(show, state.seasons)?.let { Quiet(it.text()) }
+            DetailsFacts.nextAiringLine(state.nextAiring)?.let { Text(it.text(), style = MaterialTheme.typography.labelLarge, color = accentTextColor(), fontWeight = FontWeight.SemiBold) }
         }
-        if (prefs.shows(DetailsPart.NETWORK)) DetailsFacts.networkLine(show)?.let { Quiet(it) }
+        if (prefs.shows(DetailsPart.NETWORK)) DetailsFacts.networkLine(show)?.let { Quiet(it.text()) }
         val progress = DetailsFacts.progress(state.allEpisodes) ?: return@Column
         val line = listOfNotNull(
             DetailsFacts.progressLine(progress).takeIf { prefs.shows(DetailsPart.PROGRESS) },
             DetailsFacts.leftLine(progress.leftMs).takeIf { prefs.shows(DetailsPart.TIME_LEFT) && progress.watched > 0 },
             DetailsFacts.lastWatchedLine(progress.lastWatchedMs, dev.nitrate.android.nowMs(), offset()).takeIf { prefs.shows(DetailsPart.HISTORY) },
         )
-        if (line.isNotEmpty()) Quiet(line.joinToString("  ·  "))
+        if (line.isNotEmpty()) Quiet(line.map { it.text() }.joinToString("  ·  "))
         if (prefs.shows(DetailsPart.PROGRESS) && progress.watched in 1 until progress.total) {
             Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))) {
                 Box(Modifier.fillMaxWidth(progress.share).height(4.dp).background(accentColor()))
@@ -86,21 +87,21 @@ internal fun SeasonFactsLine(episodes: List<MediaItem>) {
     if (!prefs.shows(DetailsPart.SEASON_FACTS)) return
     val facts = DetailsFacts.seasonFacts(episodes, withLeft = prefs.shows(DetailsPart.TIME_LEFT)) ?: return
     val watched = episodes.count { !it.isMissing && it.user.played }
-    Quiet(listOfNotNull(facts, stringResource(Res.string.details_parts_watched, watched).takeIf { watched > 0 }).joinToString(" · "))
+    Quiet(listOfNotNull(facts.text(), stringResource(Res.string.details_parts_watched, watched).takeIf { watched > 0 }).joinToString(" · "))
 }
 
 /** "Directed by … · Written by …" for a film or episode (nothing for an episode still a spoiler). */
 @Composable
 internal fun CreditsLine(item: MediaItem) {
     if (!LocalDisplayPrefs.current.shows(DetailsPart.CREDITS) || spoilerSafe(item).spoiler) return
-    DetailsFacts.creditLine(DetailsFacts.credits(item))?.let { Quiet(it) }
+    DetailsFacts.creditLine(DetailsFacts.credits(item))?.let { Quiet(it.text()) }
 }
 
 /** "Watched twice · last 12 Mar 2025" for a film or episode. */
 @Composable
 internal fun HistoryLine(item: MediaItem) {
     if (!LocalDisplayPrefs.current.shows(DetailsPart.HISTORY)) return
-    DetailsFacts.historyLine(item.user, dev.nitrate.android.nowMs(), offset())?.let { Quiet(it) }
+    DetailsFacts.historyLine(item.user, dev.nitrate.android.nowMs(), offset())?.let { Quiet(it.text()) }
 }
 
 /** "Ends 22:42" for what Play starts, from where it was left. */
@@ -120,7 +121,7 @@ internal fun TechnicalLines(item: MediaItem) {
     val lines = item.facts?.let(DetailsFacts::technical).orEmpty()
     if (lines.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -131,8 +132,8 @@ internal fun EpisodeNeighbours(actions: AppActions, item: MediaItem, state: Deta
     val (before, after) = DetailsFacts.neighbours(item, state.allEpisodes)
     if (before == null && after == null) return
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        before?.let { b -> NeighbourButton("◀  " + DetailsFacts.label(b)) { actions.open(b) } }
-        after?.let { a -> NeighbourButton(DetailsFacts.label(a) + "  ▶") { actions.open(a) } }
+        before?.let { b -> NeighbourButton("◀  " + DetailsFacts.label(b).text()) { actions.open(b) } }
+        after?.let { a -> NeighbourButton(DetailsFacts.label(a).text() + "  ▶") { actions.open(a) } }
     }
 }
 
