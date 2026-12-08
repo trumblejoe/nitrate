@@ -55,7 +55,7 @@ data class VideoPath(
     /** HDR on a screen without it: true when this device's decoder turned it into SDR, false when it was asked and didn't ([ToneMapping]); null when not asked. */
     val toneMapped: Boolean? = null,
     /** HDR on a screen Android says can't show it, not asked for as SDR on purpose: why ("your TV showed it in the TV check"; [ToneMapping.notAskedBecause]). */
-    val sentAsHdr: String? = null,
+    val sentAsHdr: Words? = null,
     /** The file's level and reference frames, and the decoder's rating ("4.1 · 16 ref frames (need 5.1) · decoder up to 5.1"). */
     val level: String? = null,
     /** Why the decoder is the one it is when it isn't this device's hardware ([Decoders.pictureWhy]). */
@@ -67,7 +67,7 @@ data class VideoPath(
     /** What the server makes of the picture when it converts or repackages: what it sends, and how it's doing it. */
     fun serverRows(): List<Pair<Words, Words>> = buildList {
         convertingTo?.let { add(words("videopath_converts_to") to it) }
-        serverReport?.let { add(words("videopath_working") to Words.of(it.describe(inFps))) }
+        serverReport?.let { add(words("videopath_working") to it.describe(inFps)) }
     }
 
     /** What this device receives and how it's handled here (who decodes it is [Decoders], beside these). */

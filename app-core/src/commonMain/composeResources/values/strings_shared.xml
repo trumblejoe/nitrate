@@ -1893,4 +1893,35 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="split_stacked">Video on top</string>
     <!-- Chapters -->
     <string name="chapter_number">Chapter %1$d</string>
+    <!-- How the server converts this stream -->
+    <string name="conv_processor">the processor</string>
+    <string name="conv_graphics">graphics hardware</string>
+    <string name="conv_graphics_with">graphics hardware (%1$s)</string>
+    <string name="conv_picture_copied">Picture copied untouched</string>
+    <string name="conv_picture">Picture converted</string>
+    <string name="conv_picture_to">Picture converted to %1$s</string>
+    <string name="conv_size">%1$s %2$d×%3$d</string>
+    <string name="conv_on">%1$s on %2$s</string>
+    <string name="conv_on_setting">%1$s on %2$s (the server's setting)</string>
+    <string name="conv_at_fps">%1$s at %2$d fps</string>
+    <string name="conv_decoded_encoded_on">decoded and encoded on %1$s</string>
+    <string name="conv_decoded_on">decoded on %1$s</string>
+    <string name="conv_encoded_on">encoded on %1$s</string>
+    <string name="conv_tone_mapped_on">HDR turned into SDR on %1$s</string>
+    <string name="conv_subtitles_burned">subtitles burned in</string>
+    <string name="conv_running_at">running at %1$d fps</string>
+    <string name="conv_film_keeps_up">%1$s (the film is %2$s fps: keeps up)</string>
+    <string name="conv_film_behind">%1$s (the film is %2$s fps: cannot keep up; expect pauses)</string>
+    <string name="conv_audio_copied">audio copied untouched</string>
+    <string name="conv_audio_converted">audio converted</string>
+    <string name="conv_audio_converted_to">audio converted to %1$s</string>
+    <string name="conv_line">%1$s; %2$s</string>
+    <!-- HDR to SDR on this device -->
+    <string name="tonemap_ev_tv_check">your TV showed it in the TV check</string>
+    <string name="tonemap_ev_phone">your phone measured it on the TV in the TV check</string>
+    <string name="tonemap_ev_hdmi">the TV's HDMI report lists it</string>
+    <string name="tonemap_set_server">HDR to SDR is set to Server converts</string>
+    <string name="tonemap_done_here">%1$s: done here</string>
+    <string name="tonemap_not_done_here">%1$s: not done here</string>
+    <string name="tonemap_off_for">Off for %1$s: %2$s</string>
 </resources>

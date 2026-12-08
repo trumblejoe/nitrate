@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.listed
 /**
  * HDR video on a screen without HDR, turned into SDR by this device's own decoder instead of by the
  * server. Android 12 and later can ask a decoder for SDR pictures from HDR video
@@ -42,11 +46,11 @@ object ToneMapping {
     }
 
     /** Why Automatic leaves HDR as it is: what says the TV takes it. */
-    enum class Evidence(val words: String) {
-        TV_CHECK("your TV showed it in the TV check"),
+    enum class Evidence(val words: Words) {
+        TV_CHECK(words("tonemap_ev_tv_check")),
         /** The TV check's answer came from the phone's camera ([SeenClip.phone]). */
-        PHONE("your phone measured it on the TV in the TV check"),
-        HDMI_REPORT("the TV's HDMI report lists it"),
+        PHONE(words("tonemap_ev_phone")),
+        HDMI_REPORT(words("tonemap_ev_hdmi")),
     }
 
     /**
@@ -82,9 +86,9 @@ object ToneMapping {
         }
 
     /** Why HDR of [t] isn't asked for as SDR on a screen Android says can't show it, in words for Info; null when it is asked (or the screen shows it). */
-    fun notAskedBecause(caps: DeviceCapabilities, settings: PlaybackSettings, t: Transfer): String? = when {
+    fun notAskedBecause(caps: DeviceCapabilities, settings: PlaybackSettings, t: Transfer): Words? = when {
         screenShows(caps, settings, t) || wantSdr(caps, settings, t) -> null
-        settings.overrides[ID] == Override.NEVER -> "HDR to SDR is set to Server converts"
+        settings.overrides[ID] == Override.NEVER -> words("tonemap_set_server")
         else -> evidence(settings, t)?.words
     }
 
@@ -126,18 +130,18 @@ object ToneMapping {
     }
 
     /** What the playback test found, for the Formats line: "HDR10: done here · HLG: not done here", or null when untried. */
-    fun found(check: DeviceCheck?): String? {
+    fun found(check: DeviceCheck?): Words? {
         val each = Transfer.entries.mapNotNull { t -> proven(check, t)?.let { t to it } }
         if (each.isEmpty()) return null
-        return each.joinToString(" · ") { (t, ok) -> "${name(t)}: " + if (ok) "done here" else "not done here" }
+        return each.map { (t, ok) -> if (ok) words("tonemap_done_here", name(t)) else words("tonemap_not_done_here", name(t)) }.joined()
     }
 
     /** On Automatic, the kinds left as HDR because the TV takes them, for the Formats line: "Off for HDR10: your TV showed it in the TV check"; null when none. */
-    fun leftAsHdr(caps: DeviceCapabilities, settings: PlaybackSettings): String? {
+    fun leftAsHdr(caps: DeviceCapabilities, settings: PlaybackSettings): Words? {
         if (settings.overrides[ID] != null) return null
         val off = Transfer.entries.filter { !screenShows(caps, settings, it) }.mapNotNull { t -> evidence(settings, t)?.let { t to it } }
         if (off.isEmpty()) return null
-        return off.groupBy({ it.second }, { it.first }).entries.joinToString(" · ") { (e, ts) -> "Off for ${ts.joinToString(" and ", transform = ::name)}: ${e.words}" }
+        return off.groupBy({ it.second }, { it.first }).entries.map { (e, ts) -> words("tonemap_off_for", listed(ts.map(::name)), e.words) }.joined()
     }
 
     private fun name(t: Transfer) = if (t == Transfer.PQ) "HDR10" else "HLG"

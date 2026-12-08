@@ -265,7 +265,7 @@ object DevicePlays {
             Row(
                 ToneMapping.ID, Words.of(capabilityLabel(ToneMapping.ID)), Group.HDR,
                 words("devplays_asks_decoder"), null,
-                listOfNotNull(ToneMapping.found(settings.deviceCheck)?.let { words("devplays_test", it) }, ToneMapping.leftAsHdr(caps, settings)?.let { Words.of(it) }).takeIf { it.isNotEmpty() }?.joined(),
+                listOfNotNull(ToneMapping.found(settings.deviceCheck)?.let { words("devplays_test", it) }, ToneMapping.leftAsHdr(caps, settings)).takeIf { it.isNotEmpty() }?.joined(),
                 settings.overrides[ToneMapping.ID],
                 if (cap.allowed) Decoders.playsHere(ToneMapping.ID) else Decoders.serverConverts(ToneMapping.ID),
             )

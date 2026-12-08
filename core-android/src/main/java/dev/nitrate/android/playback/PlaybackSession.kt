@@ -1715,7 +1715,7 @@ class PlaybackSession(
                         }
                     }
                     // In the log when it first arrives and whenever what it does changes (not every speed reading).
-                    val doing = r.copy(fps = null).describe(null)
+                    val doing = r.copy(fps = null).describe(null).code()
                     if (doing != serverReportLogged) {
                         serverReportLogged = doing
                         log("Server doing: $doing" + (r.fps?.takeIf { it > 0 }?.let { " · ${it.toInt()} fps" } ?: ""))

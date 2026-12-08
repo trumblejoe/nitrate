@@ -827,7 +827,7 @@ internal fun Capability(
         headlineContent = { Text(capabilityLabel(cap.id)) },
         supportingContent = {
             Text(
-                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) stringResource(Res.string.settings_pages_tone_mapping) + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · $it" } ?: "") else if (cap.claimed) stringResource(Res.string.settings_pages_device_supports) else stringResource(Res.string.settings_pages_device_does_not_report)) +
+                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) stringResource(Res.string.settings_pages_tone_mapping) + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · " + it.text() } ?: "") else if (cap.claimed) stringResource(Res.string.settings_pages_device_supports) else stringResource(Res.string.settings_pages_device_does_not_report)) +
                     (decodedBy?.let { " · " + stringResource(Res.string.settings_pages_decoded_by, it) } ?: "") +
                     (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · ${it.text()}" } ?: ""),
             )

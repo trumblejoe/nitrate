@@ -1,5 +1,8 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
 import kotlinx.serialization.Serializable
 
 /**
@@ -31,28 +34,28 @@ data class ServerConversion(
     val parts: ConversionParts? = null,
 ) {
     /** The hardware in words. */
-    val hardwareLabel: String?
+    val hardwareLabel: Words?
         get() = hardware?.let(::accelerationLabel)
 
     companion object {
         /** Jellyfin's acceleration in words ("qsv" → "Intel Quick Sync", "none" → "the processor"). */
-        fun accelerationLabel(id: String): String = when (id.lowercase()) {
-            "none" -> "the processor"
-            "qsv" -> "Intel Quick Sync"
-            "nvenc" -> "NVIDIA"
-            "vaapi" -> "VA-API"
-            "amf" -> "AMD"
-            "videotoolbox" -> "Apple VideoToolbox"
-            "v4l2m2m" -> "V4L2"
-            "rkmpp" -> "Rockchip"
-            else -> id
+        fun accelerationLabel(id: String): Words = when (id.lowercase()) {
+            "none" -> words("conv_processor")
+            "qsv" -> Words.plain("Intel Quick Sync")
+            "nvenc" -> Words.plain("NVIDIA")
+            "vaapi" -> Words.plain("VA-API")
+            "amf" -> Words.plain("AMD")
+            "videotoolbox" -> Words.plain("Apple VideoToolbox")
+            "v4l2m2m" -> Words.plain("V4L2")
+            "rkmpp" -> Words.plain("Rockchip")
+            else -> Words.plain(id)
         }
     }
 
     /** "Intel Quick Sync" for a part done on the server's graphics hardware, "the processor" for one done in software. */
-    private fun where(kind: String?, with: String?): String? = when (kind) {
-        "hardware" -> hardwareLabel?.takeIf { hardware?.lowercase() != "none" } ?: with?.let { "graphics hardware ($it)" } ?: "graphics hardware"
-        "software" -> "the processor"
+    private fun where(kind: String?, with: String?): Words? = when (kind) {
+        "hardware" -> hardwareLabel?.takeIf { hardware?.lowercase() != "none" } ?: with?.let { words("conv_graphics_with", it) } ?: words("conv_graphics")
+        "software" -> words("conv_processor")
         else -> null
     }
 
@@ -67,37 +70,39 @@ data class ServerConversion(
         return speed >= film * 1.05f
     }
 
-    /** "Converted to HEVC 3840×2160 on Intel Quick Sync at 41 fps (the film is 23.976 fps: keeps up)". */
-    fun describe(filmFps: Float?): String = buildString {
-        if (videoDirect == true) append("Picture copied untouched")
-        else {
-            append("Picture converted")
-            videoCodec?.let { append(" to ${codecLabel(it)}") }
-            if (width != null && height != null && width > 0) append(" ${width}×$height")
+    /** "Picture converted to HEVC 3840×2160 on Intel Quick Sync at 41 fps (the film is 23.976 fps: keeps up); audio copied untouched". */
+    fun describe(filmFps: Float?): Words {
+        val picture: Words = if (videoDirect == true) words("conv_picture_copied") else {
+            var head = videoCodec?.let { words("conv_picture_to", codecLabel(it)) } ?: words("conv_picture")
+            if (width != null && height != null && width > 0) head = words("conv_size", head, width, height)
             val p = parts
+            val speed = fps?.takeIf { it > 0 }?.toInt()
             // Without the Companion only the server's setting is known: no hardware means the processor does it all.
-            if (p == null) hardwareLabel?.let { append(if (hardware?.lowercase() == "none") " on $it" else " on $it (the server's setting)") }
-            else {
+            var line = if (p == null) {
+                val on = hardwareLabel?.let { if (hardware?.lowercase() == "none") words("conv_on", head, it) else words("conv_on_setting", head, it) } ?: head
+                speed?.let { words("conv_at_fps", on, it) } ?: on
+            } else {
                 val decode = where(p.decode, p.decodeWith)
                 val encode = where(p.encode, p.encoder)
-                when {
-                    decode != null && decode == encode -> append(", decoded and encoded on $decode")
-                    else -> {
-                        decode?.let { append(", decoded on $it") }
-                        encode?.let { append(", encoded on $it") }
-                    }
-                }
-                where(p.toneMap, p.toneMapWith)?.let { append(", HDR turned into SDR on $it") }
-                if (p.subtitlesBurnedIn) append(", subtitles burned in")
+                listOfNotNull(
+                    head,
+                    if (decode != null && decode == encode) words("conv_decoded_encoded_on", decode) else decode?.let { words("conv_decoded_on", it) },
+                    if (decode != null && decode == encode) null else encode?.let { words("conv_encoded_on", it) },
+                    where(p.toneMap, p.toneMapWith)?.let { words("conv_tone_mapped_on", it) },
+                    if (p.subtitlesBurnedIn) words("conv_subtitles_burned") else null,
+                    speed?.let { words("conv_running_at", it) },
+                ).joined(words("words_comma"))
             }
-            fps?.takeIf { it > 0 }?.let { append(if (parts != null) ", running at ${it.toInt()} fps" else " at ${it.toInt()} fps") }
             filmFps?.takeIf { it > 0 && fps != null }?.let { f ->
-                append(" (the film is ${PlaybackPredictor.hz(f)} fps: ")
-                append(if (keepsUp(f) == true) "keeps up)" else "cannot keep up; expect pauses)")
+                line = if (keepsUp(f) == true) words("conv_film_keeps_up", line, PlaybackPredictor.hz(f)) else words("conv_film_behind", line, PlaybackPredictor.hz(f))
             }
+            line
         }
-        append("; audio ")
-        append(if (audioDirect == true) "copied untouched" else "converted" + (audioCodec?.let { " to ${codecLabel(it)}" } ?: "") + (PlaybackPredictor.channels(audioChannels)?.let { " $it" } ?: ""))
+        val audio = if (audioDirect == true) words("conv_audio_copied") else {
+            val to = listOfNotNull(audioCodec?.let { codecLabel(it) }, PlaybackPredictor.channels(audioChannels)).joinToString(" ")
+            if (to.isEmpty()) words("conv_audio_converted") else words("conv_audio_converted_to", to)
+        }
+        return words("conv_line", picture, audio)
     }
 }
 

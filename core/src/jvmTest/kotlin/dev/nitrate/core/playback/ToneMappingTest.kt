@@ -39,7 +39,7 @@ class ToneMappingTest {
         assertFalse("HLG" in ranges)
         // Dolby Vision alone (profile 5) has no HDR10 layer to tone-map.
         assertFalse("DOVI" in ranges)
-        assertEquals("HDR10: done here · HLG: not done here", ToneMapping.found(s.deviceCheck))
+        assertEquals("HDR10: done here · HLG: not done here", ToneMapping.found(s.deviceCheck)?.english())
     }
 
     @Test fun choicesWinOverTheTest() {
@@ -97,8 +97,8 @@ class ToneMappingEvidenceTest {
         assertFalse(ToneMapping.wantSdr(sdrScreen, s, ToneMapping.Transfer.PQ))
         // Not tone-mapped here, so the server isn't told to send it for that (HDR10 on This device does).
         assertFalse("HDR10" in CapabilityRules.allowedRangeTypes(sdrScreen, s))
-        assertEquals("your TV showed it in the TV check", ToneMapping.notAskedBecause(sdrScreen, s, ToneMapping.Transfer.PQ))
-        assertEquals("Off for HDR10: your TV showed it in the TV check", ToneMapping.leftAsHdr(sdrScreen, s))
+        assertEquals("your TV showed it in the TV check", ToneMapping.notAskedBecause(sdrScreen, s, ToneMapping.Transfer.PQ)?.english())
+        assertEquals("Off for HDR10: your TV showed it in the TV check", ToneMapping.leftAsHdr(sdrScreen, s)?.english())
         // HDR10+ shown is HDR10 shown.
         assertEquals(ToneMapping.Evidence.TV_CHECK, ToneMapping.evidence(withSeen(proven, "HDR10Plus" to Answer.YES), ToneMapping.Transfer.PQ))
     }
@@ -106,7 +106,7 @@ class ToneMappingEvidenceTest {
     @Test fun theHdmiReportCountsWithoutATvCheckAnswer() {
         val s = withReport(proven, "HDR10", "HLG")
         assertEquals(ToneMapping.Evidence.HDMI_REPORT, ToneMapping.evidence(s, ToneMapping.Transfer.PQ))
-        assertEquals("Off for HDR10 and HLG: the TV's HDMI report lists it", ToneMapping.leftAsHdr(sdrScreen, s))
+        assertEquals("Off for HDR10 and HLG: the TV's HDMI report lists it", ToneMapping.leftAsHdr(sdrScreen, s)?.english())
         // Not sure in the TV check leaves the report to decide.
         assertEquals(ToneMapping.Evidence.HDMI_REPORT, ToneMapping.evidence(withSeen(s, "HDR10" to Answer.UNSURE), ToneMapping.Transfer.PQ))
     }
@@ -126,11 +126,11 @@ class ToneMappingEvidenceTest {
         val off = proven.copy(overrides = mapOf(ToneMapping.ID to Override.NEVER))
         assertFalse(ToneMapping.wantSdr(sdrScreen, off, ToneMapping.Transfer.PQ))
         assertFalse("HDR10" in CapabilityRules.allowedRangeTypes(sdrScreen, off))
-        assertEquals("HDR to SDR is set to Server converts", ToneMapping.notAskedBecause(sdrScreen, off, ToneMapping.Transfer.PQ))
+        assertEquals("HDR to SDR is set to Server converts", ToneMapping.notAskedBecause(sdrScreen, off, ToneMapping.Transfer.PQ)?.english())
         // HDR10 on This device: the screen shows it, nothing to ask.
         val shown = proven.copy(overrides = mapOf(PlaybackSettings.hdrId("HDR10") to Override.ALWAYS))
         assertFalse(ToneMapping.wantSdr(sdrScreen, shown, ToneMapping.Transfer.PQ))
-        assertNull(ToneMapping.notAskedBecause(sdrScreen, shown, ToneMapping.Transfer.PQ))
+        assertNull(ToneMapping.notAskedBecause(sdrScreen, shown, ToneMapping.Transfer.PQ)?.english())
     }
 
     @Test fun theHdmiReportsHdrIsKeptWithItsDevice() {
@@ -141,7 +141,7 @@ class ToneMappingEvidenceTest {
     }
 
     @Test fun infoSaysWhyItWasLeftAsHdr() {
-        val path = VideoPath(inRange = "HDR10", displayHdr = emptySet(), sentAsHdr = "your TV showed it in the TV check")
+        val path = VideoPath(inRange = "HDR10", displayHdr = emptySet(), sentAsHdr = ToneMapping.Evidence.TV_CHECK.words)
         assertEquals("HDR10, sent as HDR (your TV showed it in the TV check)", path.hdrPath())
     }
 

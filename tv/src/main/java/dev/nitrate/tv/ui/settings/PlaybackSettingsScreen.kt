@@ -417,8 +417,8 @@ private fun LazyListScope.advancedPage(
         dev.nitrate.core.playback.ToneMapping.capability(capabilities, settings)?.let { cap ->
             item(key = cap.id) {
                 CapabilityRow(
-                    cap, dev.nitrate.core.playback.ToneMapping.found(settings.deviceCheck) ?: stringResource(R.string.playback_settings_not_run_yet),
-                    listOfNotNull(dev.nitrate.core.playback.ToneMapping.leftAsHdr(capabilities, settings)), settings, update, prefix = stringResource(R.string.playback_settings_prefix_test),
+                    cap, dev.nitrate.core.playback.ToneMapping.found(settings.deviceCheck)?.text() ?: stringResource(R.string.playback_settings_not_run_yet),
+                    listOfNotNull(dev.nitrate.core.playback.ToneMapping.leftAsHdr(capabilities, settings)?.text()), settings, update, prefix = stringResource(R.string.playback_settings_prefix_test),
                 )
             }
         }

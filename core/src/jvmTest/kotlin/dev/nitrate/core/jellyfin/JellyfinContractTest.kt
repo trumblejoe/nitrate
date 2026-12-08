@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.LibrarySort
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.ImageKind
@@ -340,7 +341,7 @@ class JellyfinContractTest {
         client.followedSeries()
         // What the server reports doing with this device's stream.
         val conversion = client.serverConversion()!!
-        assertEquals("Picture converted to HEVC 3840×2160 on Intel Quick Sync (the server's setting) at 41 fps (the film is 23.976 fps: keeps up); audio copied untouched", conversion.describe(23.976f))
+        assertEquals("Picture converted to HEVC 3840×2160 on Intel Quick Sync (the server's setting) at 41 fps (the film is 23.976 fps: keeps up); audio copied untouched", conversion.describe(23.976f).english())
         client.watchedSeries()
         // An admin also gets how the server converts, with tone mapping off flagged.
         val converting = client.serverSettings().groups.single { it.title == "Converting on the server" }

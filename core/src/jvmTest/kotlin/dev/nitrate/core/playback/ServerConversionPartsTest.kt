@@ -17,9 +17,9 @@ class ServerConversionPartsTest {
     fun withoutTheCompanionTheHardwareIsTheServersSetting() {
         assertEquals(
             "Picture converted to H.264 on Intel Quick Sync (the server's setting) at 96 fps (the film is 23.976 fps: keeps up); audio converted to Dolby Digital 5.1",
-            converting.describe(23.976f),
+            converting.describe(23.976f).english(),
         )
-        assertEquals("Picture converted to H.264 on the processor; audio converted to Dolby Digital 5.1", converting.copy(hardware = "none", fps = null).describe(null))
+        assertEquals("Picture converted to H.264 on the processor; audio converted to Dolby Digital 5.1", converting.copy(hardware = "none", fps = null).describe(null).english())
     }
 
     @Test
@@ -27,13 +27,13 @@ class ServerConversionPartsTest {
         val allOnIntel = converting.copy(parts = ConversionParts(decode = "hardware", decodeWith = "vaapi", encode = "hardware", encoder = "h264_qsv", toneMap = "hardware", toneMapWith = "vpp_qsv"))
         assertEquals(
             "Picture converted to H.264, decoded and encoded on Intel Quick Sync, HDR turned into SDR on Intel Quick Sync, running at 96 fps; audio converted to Dolby Digital 5.1",
-            allOnIntel.describe(null),
+            allOnIntel.describe(null).english(),
         )
         // An AV1 file the graphics card can't decode, with subtitles drawn in.
         val split = converting.copy(fps = 18f, parts = ConversionParts(decode = "software", encode = "hardware", encoder = "h264_qsv", subtitlesBurnedIn = true))
         assertEquals(
             "Picture converted to H.264, decoded on the processor, encoded on Intel Quick Sync, subtitles burned in, running at 18 fps (the film is 23.976 fps: cannot keep up; expect pauses); audio converted to Dolby Digital 5.1",
-            split.describe(23.976f),
+            split.describe(23.976f).english(),
         )
     }
 
