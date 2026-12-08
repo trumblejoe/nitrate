@@ -57,7 +57,23 @@ object OpenSource {
         ),
         OpenSourceComponent(
             "Nunito", "SIL Open Font License 1.1", "OFL-nunito.txt", "https://github.com/googlefonts/nunito",
-            note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
+            note = "Typeface for smart subtitle styling (regular and italic) and the Soft theme (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Inter", "SIL Open Font License 1.1", "OFL-inter.txt", "https://github.com/rsms/inter",
+            note = "Typeface of the Glass and Marquee themes (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Fraunces", "SIL Open Font License 1.1", "OFL-fraunces.txt", "https://github.com/undercasetype/Fraunces",
+            note = "Title typeface of the Marquee theme (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "IBM Plex Sans", "SIL Open Font License 1.1", "OFL-plexsans.txt", "https://github.com/IBM/plex",
+            note = "Typeface of the Archive theme (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "IBM Plex Mono", "SIL Open Font License 1.1", "OFL-plexmono.txt", "https://github.com/IBM/plex",
+            note = "Label typeface of the Archive theme (regular, medium and semibold), unchanged.",
         ),
         OpenSourceComponent(
             "Roboto Condensed", "SIL Open Font License 1.1", "OFL-robotocondensed.txt", "https://github.com/googlefonts/roboto-classic",

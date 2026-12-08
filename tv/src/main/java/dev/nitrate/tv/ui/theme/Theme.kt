@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Shapes
@@ -71,11 +73,33 @@ private fun schemeOf(t: ThemeTokens, fixedAccent: Color?, trueBlack: Boolean): a
     )
 }
 
-/** A theme typeface: the bundled family once it ships, else the nearest system face. */
-private fun ThemeFont.family(): FontFamily = when (fallback) {
-    ThemeFont.Fallback.SERIF -> FontFamily.Serif
-    ThemeFont.Fallback.MONO -> FontFamily.Monospace
-    ThemeFont.Fallback.SANS -> FontFamily.SansSerif
+/** A variable font file as a family: one face per weight, each set on the file's weight axis. */
+private fun variable(res: Int) = FontFamily(
+    listOf(300, 400, 500, 600, 700, 800, 900).map { w ->
+        androidx.compose.ui.text.font.Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    },
+)
+
+private val Inter by lazy { variable(dev.nitrate.tv.R.font.inter) }
+private val Fraunces by lazy { variable(dev.nitrate.tv.R.font.fraunces) }
+private val PlexSans by lazy { variable(dev.nitrate.tv.R.font.plex_sans) }
+private val Nunito by lazy { variable(dev.nitrate.tv.R.font.nunito) }
+private val PlexMono by lazy {
+    FontFamily(
+        androidx.compose.ui.text.font.Font(dev.nitrate.tv.R.font.plex_mono_regular, FontWeight.Normal),
+        androidx.compose.ui.text.font.Font(dev.nitrate.tv.R.font.plex_mono_medium, FontWeight.Medium),
+        androidx.compose.ui.text.font.Font(dev.nitrate.tv.R.font.plex_mono_semibold, FontWeight.SemiBold),
+        androidx.compose.ui.text.font.Font(dev.nitrate.tv.R.font.plex_mono_semibold, FontWeight.Bold),
+    )
+}
+
+/** A theme typeface, from the fonts bundled with the app. */
+private fun ThemeFont.family(): FontFamily = when (this) {
+    ThemeFont.INTER -> Inter
+    ThemeFont.FRAUNCES -> Fraunces
+    ThemeFont.PLEX_SANS -> PlexSans
+    ThemeFont.PLEX_MONO -> PlexMono
+    ThemeFont.NUNITO -> Nunito
 }
 
 private fun typographyOf(t: ThemeTokens): Typography {

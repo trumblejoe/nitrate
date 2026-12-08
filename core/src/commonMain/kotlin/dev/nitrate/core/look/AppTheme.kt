@@ -89,15 +89,7 @@ data class ThemeTokens(
 )
 
 /**
- * The typefaces themes use (all under the SIL Open Font Licence). Each app maps them to its bundled
- * files, and until a family ships, to the nearest system face ([fallback]).
+ * The typefaces themes use, all under the SIL Open Font Licence and bundled with each app (TV
+ * `res/font`, mobile-ui `composeResources/font`; licences in core-android's `assets/licenses`).
  */
-enum class ThemeFont(val fallback: Fallback) {
-    INTER(Fallback.SANS),
-    FRAUNCES(Fallback.SERIF),
-    PLEX_SANS(Fallback.SANS),
-    PLEX_MONO(Fallback.MONO),
-    NUNITO(Fallback.SANS);
-
-    enum class Fallback { SANS, SERIF, MONO }
-}
+enum class ThemeFont { INTER, FRAUNCES, PLEX_SANS, PLEX_MONO, NUNITO }

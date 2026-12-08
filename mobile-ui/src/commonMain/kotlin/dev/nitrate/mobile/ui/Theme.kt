@@ -8,6 +8,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.fraunces
+import dev.nitrate.mobile.ui.res.inter
+import dev.nitrate.mobile.ui.res.nunito
+import dev.nitrate.mobile.ui.res.plex_mono_medium
+import dev.nitrate.mobile.ui.res.plex_mono_regular
+import dev.nitrate.mobile.ui.res.plex_mono_semibold
+import dev.nitrate.mobile.ui.res.plex_sans
 
 /** The base dark and light colours; the chosen theme (core `look/AppTheme`) replaces most of them. */
 private val Dark = darkColorScheme(
@@ -115,13 +123,33 @@ private fun darkSchemeOf(t: dev.nitrate.core.look.ThemeTokens) = Dark.copy(
 
 private fun lightSchemeOf(t: dev.nitrate.core.look.ThemeTokens) = Light.copy(primary = Color(t.lightAccent), inversePrimary = Color(t.accent))
 
-/** A theme typeface: the bundled family once it ships, else the nearest system face. */
-private fun dev.nitrate.core.look.ThemeFont.family(): androidx.compose.ui.text.font.FontFamily = when (fallback) {
-    dev.nitrate.core.look.ThemeFont.Fallback.SERIF -> androidx.compose.ui.text.font.FontFamily.Serif
-    dev.nitrate.core.look.ThemeFont.Fallback.MONO -> androidx.compose.ui.text.font.FontFamily.Monospace
-    dev.nitrate.core.look.ThemeFont.Fallback.SANS -> androidx.compose.ui.text.font.FontFamily.SansSerif
+/** A variable font file as a family: one face per weight, each set on the file's weight axis. */
+@Composable
+private fun variable(res: org.jetbrains.compose.resources.FontResource) = androidx.compose.ui.text.font.FontFamily(
+    listOf(300, 400, 500, 600, 700, 800, 900).map { w ->
+        org.jetbrains.compose.resources.Font(
+            res, androidx.compose.ui.text.font.FontWeight(w),
+            variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(w)),
+        )
+    },
+)
+
+/** A theme typeface, from the fonts bundled with the app. */
+@Composable
+private fun dev.nitrate.core.look.ThemeFont.family(): androidx.compose.ui.text.font.FontFamily = when (this) {
+    dev.nitrate.core.look.ThemeFont.INTER -> variable(Res.font.inter)
+    dev.nitrate.core.look.ThemeFont.FRAUNCES -> variable(Res.font.fraunces)
+    dev.nitrate.core.look.ThemeFont.PLEX_SANS -> variable(Res.font.plex_sans)
+    dev.nitrate.core.look.ThemeFont.NUNITO -> variable(Res.font.nunito)
+    dev.nitrate.core.look.ThemeFont.PLEX_MONO -> androidx.compose.ui.text.font.FontFamily(
+        org.jetbrains.compose.resources.Font(Res.font.plex_mono_regular, androidx.compose.ui.text.font.FontWeight.Normal),
+        org.jetbrains.compose.resources.Font(Res.font.plex_mono_medium, androidx.compose.ui.text.font.FontWeight.Medium),
+        org.jetbrains.compose.resources.Font(Res.font.plex_mono_semibold, androidx.compose.ui.text.font.FontWeight.SemiBold),
+        org.jetbrains.compose.resources.Font(Res.font.plex_mono_semibold, androidx.compose.ui.text.font.FontWeight.Bold),
+    )
 }
 
+@Composable
 private fun typographyOf(t: dev.nitrate.core.look.ThemeTokens): androidx.compose.material3.Typography {
     val b = androidx.compose.material3.Typography()
     val title = t.titleFont.family(); val body = t.bodyFont.family(); val label = t.labelFont.family()
