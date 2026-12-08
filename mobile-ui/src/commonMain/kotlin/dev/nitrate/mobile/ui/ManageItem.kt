@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -233,7 +235,7 @@ private fun LockButton(meta: ItemMetadata, field: dev.nitrate.core.admin.Lockabl
     }) {
         Icon(
             androidx.compose.material.icons.Icons.Default.Lock,
-            if (locked) stringResource(Res.string.manage_item_field_locked, field.label) else stringResource(Res.string.manage_item_field_lock, field.label),
+            if (locked) stringResource(Res.string.manage_item_field_locked, field.label.text()) else stringResource(Res.string.manage_item_field_lock, field.label.text()),
             tint = if (locked) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
         )
     }
@@ -333,7 +335,7 @@ fun ManageItemScreen(actions: AppActions, itemId: String, images: Boolean = fals
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (step == null) pluralStringResource(Res.plurals.manage_item_fix_run_finished, fixRun.size, fixRun.size) else stringResource(Res.string.manage_item_fixing, at + 1, fixRun.size, step.title, step.type.label.lowercase()),
+                    if (step == null) pluralStringResource(Res.plurals.manage_item_fix_run_finished, fixRun.size, fixRun.size) else stringResource(Res.string.manage_item_fixing, at + 1, fixRun.size, step.title.text(), step.type.lower.text()),
                     style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 if (step != null) TextButton(onClick = { at++ }) { Text(stringResource(Res.string.manage_item_skip)) } else TextButton(onClick = { actions.nav.popBackStack() }) { Text(stringResource(Res.string.manage_item_done)) }
@@ -441,7 +443,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
                     dev.nitrate.core.admin.LockableField.entries.forEach { f ->
                         FilterChip(selected = f in locked, onClick = {
                             m = meta.copy(lockedFields = (if (f in locked) locked - f else locked + f).sortedBy { it.ordinal }.map { it.wire })
-                        }, label = { Text(f.label) })
+                        }, label = { Text(f.label.text()) })
                     }
                 }
             }
@@ -454,7 +456,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
                 scope.launch {
                     runCatching { server.saveMetadata(meta) }
                         .onSuccess { notify(getString(Res.string.manage_item_saved)) }
-                        .onFailure { notify(getString(Res.string.save_failed, it.message.toString())) }
+                        .onFailure { notify(getString(Res.string.save_failed, it.said().toString())) }
                     saving = false
                 }
             })
@@ -635,7 +637,7 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
                     scope.launch {
                         runCatching { server.applyMatch(item.id, match, replaceImages) }
                             .onSuccess { notify(getString(Res.string.manage_item_identified_as, match.name)) }
-                            .onFailure { notify(getString(Res.string.manage_item_apply_failed, it.message.toString())) }
+                            .onFailure { notify(getString(Res.string.manage_item_apply_failed, it.said().toString())) }
                     }
                 }) { Text(stringResource(Res.string.manage_item_apply)) }
             },
@@ -666,8 +668,8 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
     fun place(type: ImageType, placement: dev.nitrate.core.admin.ImagePlacement, add: suspend () -> Unit) {
         scope.launch {
             runCatching { dev.nitrate.core.admin.ImagePlacing.place(server, item.id, type, placement, add) }
-                .onSuccess { notify(if (dev.nitrate.core.admin.ImagePlacing.holdsSeveral(type)) getString(Res.string.manage_item_placement_done, placement.label) else getString(Res.string.manage_item_image_set)); reload++; onPlaced() }
-                .onFailure { notify(getString(Res.string.manage_item_set_image_failed, it.message.toString())) }
+                .onSuccess { notify(if (dev.nitrate.core.admin.ImagePlacing.holdsSeveral(type)) getString(Res.string.manage_item_placement_done, placement.label.string()) else getString(Res.string.manage_item_image_set)); reload++; onPlaced() }
+                .onFailure { notify(getString(Res.string.manage_item_set_image_failed, it.said().toString())) }
         }
     }
     val picker = dev.nitrate.mobile.platform.rememberImagePicker { bytes, mime ->
@@ -691,7 +693,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
             val episode = item.kind == ItemKind.EPISODE
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(type.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(type.label.text(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     TextButton(onClick = { browsing = type }) { Text(if (several) stringResource(Res.string.manage_item_add_found) else stringResource(Res.string.manage_item_find)) }
                     TextButton(onClick = { linking = type }) { Text(stringResource(Res.string.manage_item_link)) }
                     TextButton(onClick = {
@@ -717,7 +719,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
                                     )
                                     IconButton(onClick = {
                                         scope.launch {
-                                            runCatching { server.deleteImage(item.id, img.type, img.index) }.onSuccess { reload++ }.onFailure { notify(getString(Res.string.manage_item_delete_failed, it.message.toString())) }
+                                            runCatching { server.deleteImage(item.id, img.type, img.index) }.onSuccess { reload++ }.onFailure { notify(getString(Res.string.manage_item_delete_failed, it.said().toString())) }
                                         }
                                     }, modifier = Modifier.align(Alignment.TopEnd)) {
                                         Icon(Icons.Default.Delete, stringResource(Res.string.manage_item_delete), tint = Color.White, modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(4.dp))
@@ -726,7 +728,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
                                 val index = img.index
                                 if (several && index != null && index > 0) TextButton(onClick = {
                                     scope.launch {
-                                        runCatching { server.moveImage(item.id, type, index, 0) }.onSuccess { notify(getString(Res.string.manage_item_main_backdrop_set)); reload++ }.onFailure { notify(getString(Res.string.manage_item_move_failed, it.message.toString())) }
+                                        runCatching { server.moveImage(item.id, type, index, 0) }.onSuccess { notify(getString(Res.string.manage_item_main_backdrop_set)); reload++ }.onFailure { notify(getString(Res.string.manage_item_move_failed, it.said().toString())) }
                                     }
                                 }) { Text(stringResource(Res.string.manage_item_make_main)) }
                             }
@@ -755,13 +757,13 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
     placing?.let { (type, add) ->
         NitrateDialog(
             onDismissRequest = { placing = null },
-            title = { Text(stringResource(Res.string.manage_item_new_image, type.label.lowercase().removeSuffix("s"))) },
+            title = { Text(stringResource(Res.string.manage_item_new_image, type.lower.text())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     dev.nitrate.core.admin.ImagePlacement.entries.forEach { p ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { placing = null; place(type, p, add) }.padding(vertical = 10.dp, horizontal = 8.dp)) {
-                            Text(p.label, style = MaterialTheme.typography.titleSmall)
-                            Text(p.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(p.label.text(), style = MaterialTheme.typography.titleSmall)
+                            Text(p.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -801,7 +803,7 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(Res.string.close)) }
                 // The title keeps the line's width; the note goes under it rather than squeezing it onto two lines.
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.manage_item_from_providers, type.label), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(stringResource(Res.string.manage_item_from_providers, type.label.text()), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
                     if (type != ImageType.BACKDROP) Text(stringResource(Res.string.manage_item_replaces_current), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (type == ImageType.BACKDROP) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.manage_item_done)) }
@@ -823,7 +825,7 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
                 list == null -> ErrorMessage(stringResource(Res.string.manage_item_search_images_failed, found?.exceptionOrNull()?.message.toString()))
                 list.isEmpty() -> Text(
                     if (textlessOnly || hideSmall) stringResource(Res.string.manage_item_none_filtered)
-                    else if (allLanguages) stringResource(Res.string.manage_item_none_found, type.label.lowercase())
+                    else if (allLanguages) stringResource(Res.string.manage_item_none_found, type.lower.text())
                     else stringResource(Res.string.manage_item_none_in_language),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding),
                 )
@@ -838,7 +840,7 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
                                 AsyncImage(img.thumbnailUrl ?: img.url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 if (img.url in picked) Text(stringResource(Res.string.manage_item_picked), style = MaterialTheme.typography.labelMedium, color = Color.White,
                                     modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
-                                Text(dev.nitrate.core.admin.RemoteImages.band(type, img, episode), style = MaterialTheme.typography.labelSmall,
+                                Text(dev.nitrate.core.admin.RemoteImages.band(type, img, episode).text(), style = MaterialTheme.typography.labelSmall,
                                     color = if (small) Color(0xFFFFC266) else Color.White, maxLines = 2,
                                     modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xCC000000)).padding(horizontal = 6.dp, vertical = 4.dp))
                             }
@@ -869,16 +871,16 @@ private fun FromLink(actions: AppActions, item: MediaItem, type: ImageType, onUs
     val shown = dev.nitrate.core.admin.RemoteImages.sized(RemoteImage(url, null, "Link", null, null, null, null), facts)
     NitrateDialog(
         onDismissRequest = onCancel,
-        title = { Text(stringResource(Res.string.manage_item_from_link, type.label)) },
+        title = { Text(stringResource(Res.string.manage_item_from_link, type.label.text())) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(stringResource(Res.string.manage_item_image_address)) }, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth())
-                if (url.isNotEmpty() && problem != null) Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (url.isNotEmpty() && problem != null) Text(problem.text(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (problem == null) {
                     Box(Modifier.fillMaxWidth().aspectRatio(shown.width?.let { w -> shown.height?.let { h -> (w.toFloat() / h).coerceIn(0.5f, 3f) } } ?: 1.5f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                        AsyncImage(url, stringResource(Res.string.manage_item_image_at_address, type.label.lowercase()), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                        AsyncImage(url, stringResource(Res.string.manage_item_image_at_address, type.lower.text()), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                     }
-                    Text(if (facts == null) stringResource(Res.string.manage_item_reading_it) else dev.nitrate.core.admin.RemoteImages.band(type, shown, episode).removePrefix("Link · Textless · "), style = MaterialTheme.typography.bodySmall)
+                    Text(if (facts == null) stringResource(Res.string.manage_item_reading_it) else dev.nitrate.core.admin.RemoteImages.band(type, shown, episode, source = false).text(), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(Res.string.manage_item_best_size, dev.nitrate.core.admin.RemoteImages.spec(type, episode).line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -901,12 +903,12 @@ fun LogoPreview(actions: AppActions, item: MediaItem, type: ImageType, img: Remo
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.Close, stringResource(Res.string.manage_item_back)) }
-                Text(stringResource(Res.string.manage_item_how_it_looks, type.label.lowercase()), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.manage_item_how_it_looks, type.lower.text()), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
                 AsyncImage(actions.server.backdropUrl(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x99000000), Color.Transparent))))
-                AsyncImage(img.url, stringResource(Res.string.manage_item_the_image, type.label.lowercase()), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                AsyncImage(img.url, stringResource(Res.string.manage_item_the_image, type.lower.text()), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                     modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).fillMaxWidth(0.5f).aspectRatio(2.6f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -919,9 +921,9 @@ fun LogoPreview(actions: AppActions, item: MediaItem, type: ImageType, img: Remo
                     }
                 }
             }
-            Text(dev.nitrate.core.admin.RemoteImages.band(type, img, episode), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(dev.nitrate.core.admin.RemoteImages.band(type, img, episode).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                androidx.compose.material3.Button(onClick = onUse) { Text(stringResource(Res.string.manage_item_use_this, type.label.lowercase())) }
+                androidx.compose.material3.Button(onClick = onUse) { Text(stringResource(Res.string.manage_item_use_this, type.lower.text())) }
                 androidx.compose.material3.OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.manage_item_back)) }
             }
         }
@@ -938,7 +940,7 @@ private fun RefreshPane(actions: AppActions, item: MediaItem, notify: (String) -
         RefreshMode.entries.forEach { r ->
             Row(Modifier.fillMaxWidth().selectable(mode == r) { mode = r }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = mode == r, onClick = null)
-                Text(r.label, modifier = Modifier.padding(start = 12.dp))
+                Text(r.label.text(), modifier = Modifier.padding(start = 12.dp))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -953,7 +955,7 @@ private fun RefreshPane(actions: AppActions, item: MediaItem, notify: (String) -
             scope.launch {
                 runCatching { actions.server.refreshItem(item.id, mode, replaceImages, trickplay) }
                     .onSuccess { notify(getString(Res.string.manage_item_refresh_started)) }
-                    .onFailure { notify(getString(Res.string.manage_item_refresh_failed, it.message.toString())) }
+                    .onFailure { notify(getString(Res.string.manage_item_refresh_failed, it.said().toString())) }
             }
         })
         val account by actions.container.account.collectAsState()
@@ -981,7 +983,7 @@ private fun CreditsCheck(actions: AppActions, item: MediaItem) {
         scope.launch {
             runCatching { actions.server.creditsReport(item.id) }
                 .onSuccess { report = it; error = null }
-                .onFailure { error = getString(Res.string.manage_item_credits_check_failed, it.message.toString()) }
+                .onFailure { error = getString(Res.string.manage_item_credits_check_failed, it.said().toString()) }
             asking = false
         }
     }

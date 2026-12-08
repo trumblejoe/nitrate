@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -140,7 +141,7 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
                 }
                 "review" -> {
                     Text(pluralStringResource(Res.plurals.bulk_edit_for_each, items.size, items.size), style = MaterialTheme.typography.bodyMedium)
-                    edit.describe().forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                    edit.describe().forEach { Text("• " + it.text(), style = MaterialTheme.typography.bodyMedium) }
                     Text(if (items.size > 8) stringResource(Res.string.bulk_edit_names_and_more, items.take(8).joinToString { it.name }, items.size - 8) else items.take(8).joinToString { it.name }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { step = "edit" }) { Text(stringResource(Res.string.bulk_edit_back)) }

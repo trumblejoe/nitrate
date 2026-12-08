@@ -1,5 +1,6 @@
 package dev.nitrate.core.admin
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -35,8 +36,8 @@ class BulkEditTest {
 
     @Test fun saysWhatItWillDo() {
         assertEquals(
-            listOf("Add genre “Noir”", "Remove tag “4K”", "Clear the age rating", "Lock genres, age rating", "Lock the whole item against refreshes"),
-            BulkEdit(addGenres = setOf("Noir"), removeTags = setOf("4K"), officialRating = "", lock = setOf(LockableField.GENRES, LockableField.OFFICIAL_RATING), lockItem = true).describe(),
+            listOf("Add genre “Noir”", "Remove tag “4K”", "Clear the age rating", "Lock these fields: Genres, Age rating", "Lock the whole item against refreshes"),
+            BulkEdit(addGenres = setOf("Noir"), removeTags = setOf("4K"), officialRating = "", lock = setOf(LockableField.GENRES, LockableField.OFFICIAL_RATING), lockItem = true).describe().map { it.english() },
         )
     }
 

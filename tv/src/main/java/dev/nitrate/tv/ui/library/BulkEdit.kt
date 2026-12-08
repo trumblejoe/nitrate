@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.library
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -96,7 +97,7 @@ fun BulkEditDialog(server: MediaServer, items: List<MediaItem>, libraryGenres: L
                     LockableField.entries.forEach { f ->
                         val state = locks[f]
                         FilterChip(state != null, { locks = when (state) { null -> locks + (f to true); true -> locks + (f to false); false -> locks - f } }) {
-                            Text(when (state) { true -> stringResource(R.string.bulk_edit_lock_field, f.label); false -> stringResource(R.string.bulk_edit_unlock_field, f.label); null -> f.label })
+                            Text(when (state) { true -> stringResource(R.string.bulk_edit_lock_field, f.label.text()); false -> stringResource(R.string.bulk_edit_unlock_field, f.label.text()); null -> f.label.text() })
                         }
                     }
                 }
@@ -108,7 +109,7 @@ fun BulkEditDialog(server: MediaServer, items: List<MediaItem>, libraryGenres: L
             }
             "review" -> {
                 Text(pluralStringResource(R.plurals.bulk_edit_review_intro, items.size, items.size))
-                edit.describe().forEach { Text("• $it") }
+                edit.describe().forEach { Text("• " + it.text()) }
                 Text(if (items.size > 10) stringResource(R.string.bulk_edit_names_and_more, items.take(10).joinToString { it.name }, items.size - 10) else items.take(10).joinToString { it.name }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = { step = "edit" }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.bulk_edit_back)) }

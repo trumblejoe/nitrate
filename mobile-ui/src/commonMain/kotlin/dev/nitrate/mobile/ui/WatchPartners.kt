@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.Words
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
@@ -281,7 +282,7 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
                     result = sentText
                     actions.container.refreshPartners()
                 }
-                .onFailure { error = it.message }
+                .onFailure { error = it.said() }
         }
     }
     NitrateDialog(
@@ -514,7 +515,7 @@ fun WatchPartnersScreen(actions: AppActions) {
     }
     fun act(block: suspend () -> Unit) = scope.launch {
         error = null
-        runCatching { block() }.onFailure { error = it.message }
+        runCatching { block() }.onFailure { error = it.said() }
         container.refreshPartners()
     }
     Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1006,7 +1007,7 @@ fun GroupSetupPages(actions: AppActions, start: dev.nitrate.core.partners.GroupS
         scope.launch {
             runCatching { setup.send(container.server) }
                 .onSuccess { sent = true; container.refreshPartners() }
-                .onFailure { error = it.message ?: getString(Res.string.watch_partners_send_failed) }
+                .onFailure { error = it.said() ?: getString(Res.string.watch_partners_send_failed) }
             sending = false
         }
     }

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.partners
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.Words
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
@@ -169,7 +170,7 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
             val titles = groups.firstOrNull { it.id == target }?.titles ?: listOf(dev.nitrate.core.partners.GroupTitle(series.id, series.name))
             runCatching { container.server.askPartner(chosen, typed.takeIf { chosen == null }, series.id, series.name, target, schedule.takeIf { target == null }, titles) }
                 .onSuccess { result = sentText; container.refreshPartners() }
-                .onFailure { error = it.message }
+                .onFailure { error = it.said() }
         }
     }
     TvDialog(onDismiss, width = 900) {
@@ -414,7 +415,7 @@ fun WatchPartnersScreen(container: AppContainer, onOpenShow: (id: String, groupI
     }
     fun act(block: suspend () -> Unit) = scope.launch {
         error = null
-        runCatching { block() }.onFailure { error = it.message }
+        runCatching { block() }.onFailure { error = it.said() }
         container.refreshPartners()
     }
     answeringInvite?.let { r -> InviteAnswerDialog(container, r) { answeringInvite = null; act { } } }
@@ -958,7 +959,7 @@ fun GroupSetupDialog(container: AppContainer, start: dev.nitrate.core.partners.G
         scope.launch {
             runCatching { setup.send(container.server) }
                 .onSuccess { sent = true; container.refreshPartners() }
-                .onFailure { error = it.message ?: sendFailed }
+                .onFailure { error = it.said() ?: sendFailed }
             sending = false
         }
     }

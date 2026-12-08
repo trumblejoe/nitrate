@@ -1,14 +1,18 @@
 package dev.nitrate.core.admin
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.ItemKind
 
 /** What's wrong with an image (or that one is missing), as the overview lists it. */
-enum class ImageFlawKind(val wire: String, val label: String) {
-    MISSING("missing", "Missing"),
-    SMALL("small", "Small"),
-    SHAPE("shape", "Wrong shape"),
-    GONE("gone", "File missing"),
-    OPAQUE("opaque", "No transparency"),
+enum class ImageFlawKind(val wire: String, val label: Words) {
+    MISSING("missing", words("img_flaw_kind_missing")),
+    SMALL("small", words("img_flaw_kind_small")),
+    SHAPE("shape", words("img_flaw_kind_shape")),
+    GONE("gone", words("img_flaw_kind_gone")),
+    OPAQUE("opaque", words("img_flaw_kind_opaque")),
     ;
 
     companion object {
@@ -30,43 +34,47 @@ data class ImageTypeTotals(
     /** Should be see-through (logos, clear art, discs) but isn't. */
     val opaque: Int = 0,
 ) {
-    val label: String get() = type?.label ?: typeName
+    val label: Words get() = type?.label ?: Words.plain(typeName)
 
     /** "404 images · 760 MB · 1 small · 1 file gone". */
-    val detail: String get() = listOfNotNull(
-        "$count image" + if (count == 1) "" else "s",
-        bytesLabel(bytes),
-        "$small small".takeIf { small > 0 },
-        "$misshapen wrong shape".takeIf { misshapen > 0 },
-        "$gone with the file missing".takeIf { gone > 0 },
-        "$opaque with no transparency".takeIf { opaque > 0 },
-        "$notSaved not saved on the server".takeIf { notSaved > 0 },
-        "$unknownSize of unknown size".takeIf { unknownSize > 0 },
-    ).joinToString(" · ")
+    val detail: Words get() = listOfNotNull(
+        plural("img_count", count, count),
+        Words.plain(bytesLabel(bytes)),
+        words("img_detail_small", small).takeIf { small > 0 },
+        words("img_detail_shape", misshapen).takeIf { misshapen > 0 },
+        words("img_detail_gone", gone).takeIf { gone > 0 },
+        words("img_detail_opaque", opaque).takeIf { opaque > 0 },
+        words("img_detail_not_saved", notSaved).takeIf { notSaved > 0 },
+        words("img_detail_unknown", unknownSize).takeIf { unknownSize > 0 },
+    ).joined()
 }
 
 /** One kind of item's totals: how many, how many have every expected image and nothing wrong, and how many lack each. */
 data class ImageKindTotals(val kind: ItemKind, val kindName: String, val items: Int, val complete: Int, val bytes: Long, val missing: Map<ImageType, Int>) {
-    val label: String get() = ImageGuide.kindLabel(kind, kindName)
+    val label: Words get() = ImageGuide.kindLabel(kind, kindName)
 
     /** "62 · 59 complete · 1.6 GB". */
-    val detail: String get() = "$items · $complete complete · ${bytesLabel(bytes)}"
+    val detail: Words get() = words("img_kind_detail", items, complete, bytesLabel(bytes))
 
-    /** "No logo: 2 · no backdrops: 1", or null when nothing's missing. */
-    val missingLine: String? get() = missing.filterValues { it > 0 }.entries.joinToString(" · ") { (t, n) -> "no ${ImageGuide.label(t, t.wire, kind).lowercase()}: $n" }
-        .ifEmpty { null }?.replaceFirstChar { it.uppercase() }
+    /** "Logo missing: 2 · Backdrop missing: 1", or null when nothing's missing. */
+    val missingLine: Words? get() = missing.filterValues { it > 0 }.entries
+        .map { (t, n) -> words("img_kind_missing", ImageGuide.label(t, t.wire, kind), n) }
+        .takeIf { it.isNotEmpty() }?.joined()
 }
 
 /** Something wrong with one of an item's images. */
 data class ImageFlaw(val type: ImageType?, val typeName: String, val index: Int, val width: Int?, val height: Int?, val kind: ImageFlawKind) {
     /** "Poster small: 600×900", "Backdrop 2 wrong shape: 2000×2000", "Still: file gone" (an episode's, [of]). */
-    fun line(of: ItemKind? = null): String {
-        val name = ImageGuide.label(type, typeName, of) + if (index > 0) " ${index + 1}" else ""
+    fun line(of: ItemKind? = null): Words {
+        val label = ImageGuide.label(type, typeName, of)
+        val name = if (index > 0) words("img_numbered", label, index + 1) else label
         val size = RemoteImages.size(width, height)
         return when (kind) {
-            ImageFlawKind.GONE -> "$name: file missing"
-            ImageFlawKind.OPAQUE -> "$name: no transparency"
-            else -> "$name ${kind.label.lowercase()}" + (size?.let { ": $it" } ?: "")
+            ImageFlawKind.GONE -> words("img_flaw_gone", name)
+            ImageFlawKind.OPAQUE -> words("img_flaw_opaque", name)
+            ImageFlawKind.MISSING -> words("img_flaw_missing", name)
+            ImageFlawKind.SMALL -> if (size == null) words("img_flaw_small", name) else words("img_flaw_small_size", name, size)
+            ImageFlawKind.SHAPE -> if (size == null) words("img_flaw_shape", name) else words("img_flaw_shape_size", name, size)
         }
     }
 }
@@ -83,16 +91,23 @@ data class ImageProblem(
     val flaws: List<ImageFlaw>,
 ) {
     /** What to call it: [ImageGuide.title]. */
-    val title: String get() = ImageGuide.title(name, kind, seriesName, season, episode)
+    val title: Words get() = ImageGuide.title(name, kind, seriesName, season, episode)
 
-    /** "Missing logo · Poster small: 600×900". */
-    val line: String get() = (listOfNotNull(missing.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Missing ") { ImageGuide.label(it, it.wire, kind).lowercase() }) + flaws.map { it.line(kind) }).joinToString(" · ")
+    /** "Missing: Logo · Poster small: 600×900". */
+    val line: Words get() = (
+        listOfNotNull(missing.takeIf { it.isNotEmpty() }?.let { m -> words("img_missing_list", m.map { ImageGuide.label(it, it.wire, kind) }.joined(words("words_comma"))) }) +
+            flaws.map { it.line(kind) }
+        ).joined()
 }
 
 /** One of the biggest image files; [title] as [ImageGuide.title] gives it. */
-data class BigImageFile(val itemId: String, val title: String, val kind: ItemKind, val type: ImageType?, val typeName: String, val index: Int, val bytes: Long, val width: Int?, val height: Int?) {
+data class BigImageFile(val itemId: String, val title: Words, val kind: ItemKind, val type: ImageType?, val typeName: String, val index: Int, val bytes: Long, val width: Int?, val height: Int?) {
     /** "Backdrop 3 · 3840×2160 · 12 MB". */
-    val detail: String get() = listOfNotNull(ImageGuide.label(type, typeName, kind) + if (index > 0) " ${index + 1}" else "", RemoteImages.size(width, height), bytesLabel(bytes)).joinToString(" · ")
+    val detail: Words get() = listOfNotNull(
+        ImageGuide.label(type, typeName, kind).let { if (index > 0) words("img_numbered", it, index + 1) else it },
+        RemoteImages.size(width, height)?.let(Words::plain),
+        Words.plain(bytesLabel(bytes)),
+    ).joined()
 }
 
 /** The Library images overview (Companion feature `imagesurvey`). */
@@ -114,7 +129,7 @@ data class ImageOverview(
     val opaque: Int get() = types.sumOf { it.opaque }
 
     /** "412 items · 1,186 images · 2.5 GB in all". */
-    val summary: String get() = "$items items · $images images · ${bytesLabel(bytes)} in all"
+    val summary: Words get() = words("img_overview_summary", plural("img_items", items, items), plural("img_count", images, images), bytesLabel(bytes))
 }
 
 /** "2.5 GB", "760 MB", "820 KB". */
@@ -156,28 +171,29 @@ object ImageGuide {
      * An item as the overview names it: an episode by its show and number only ("Show · S1E2", never
      * its name: no spoilers), a season with its show ("Show · Season 1"), anything else by its name.
      */
-    fun title(name: String, kind: ItemKind, seriesName: String?, season: Int?, episode: Int?): String = when {
-        kind == ItemKind.EPISODE && seriesName != null -> if (season != null && episode != null) "$seriesName · S${season}E$episode" else "$seriesName · an episode"
-        kind == ItemKind.SEASON && seriesName != null -> "$seriesName · $name"
-        else -> name
+    fun title(name: String, kind: ItemKind, seriesName: String?, season: Int?, episode: Int?): Words = when {
+        kind == ItemKind.EPISODE && seriesName != null ->
+            if (season != null && episode != null) words("img_title_episode", seriesName, season, episode) else words("img_title_an_episode", seriesName)
+        kind == ItemKind.SEASON && seriesName != null -> words("img_title_season", seriesName, name)
+        else -> Words.plain(name)
     }
 
     /** One picture of a kind: "Poster", "Backdrop", an episode's main picture "Still". */
-    fun label(type: ImageType?, wire: String, of: ItemKind? = null): String = when {
-        type == ImageType.PRIMARY && of == ItemKind.EPISODE -> "Still"
-        type == ImageType.BACKDROP -> "Backdrop"
-        else -> type?.label ?: wire
+    fun label(type: ImageType?, wire: String, of: ItemKind? = null): Words = when {
+        type == ImageType.PRIMARY && of == ItemKind.EPISODE -> words("img_still")
+        type == ImageType.BACKDROP -> words("img_backdrop")
+        else -> type?.label ?: Words.plain(wire)
     }
 
-    fun kindLabel(kind: ItemKind, wire: String): String = when (kind) {
-        ItemKind.MOVIE -> "Films"
-        ItemKind.SERIES -> "Shows"
-        ItemKind.SEASON -> "Seasons"
-        ItemKind.EPISODE -> "Episodes"
-        ItemKind.BOX_SET -> "Collections"
-        ItemKind.MUSIC_VIDEO -> "Music videos"
-        ItemKind.VIDEO -> "Other videos"
-        else -> wire
+    fun kindLabel(kind: ItemKind, wire: String): Words = when (kind) {
+        ItemKind.MOVIE -> words("img_kind_films")
+        ItemKind.SERIES -> words("img_kind_shows")
+        ItemKind.SEASON -> words("img_kind_seasons")
+        ItemKind.EPISODE -> words("img_kind_episodes")
+        ItemKind.BOX_SET -> words("img_kind_collections")
+        ItemKind.MUSIC_VIDEO -> words("img_kind_music_videos")
+        ItemKind.VIDEO -> words("img_kind_other_videos")
+        else -> Words.plain(wire)
     }
 
     /** The size guide as rules: each type for any kind, and an episode's main image as a 16:9 still. */
@@ -188,7 +204,7 @@ object ImageGuide {
 }
 
 /** One title in a fix run: which picture to find for it. */
-data class FixStep(val itemId: String, val type: ImageType, val title: String)
+data class FixStep(val itemId: String, val type: ImageType, val title: dev.nitrate.core.words.Words)
 
 /**
  * The overview's "Fix these": the titles listed, one after another, each opened on Images with the

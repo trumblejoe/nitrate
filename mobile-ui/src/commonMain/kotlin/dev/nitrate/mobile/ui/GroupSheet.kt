@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
@@ -274,7 +275,7 @@ private fun Conversation(
         scope.launch {
             chat.send(text, kind, positionMs())
                 .onSuccess { if (kind == ChatKind.TEXT) draft = ""; sendProblem = null }
-                .onFailure { sendProblem = it.message ?: getString(Res.string.group_sheet_send_failed) }
+                .onFailure { sendProblem = it.said() ?: getString(Res.string.group_sheet_send_failed) }
         }
     }
     // Which conversation this is (chosen before playing), and Turn off for this playback.

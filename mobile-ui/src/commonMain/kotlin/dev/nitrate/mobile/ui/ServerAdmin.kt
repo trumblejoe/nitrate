@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -242,7 +243,7 @@ private fun Overview(actions: AppActions, notify: (String) -> Unit, go: (AdminTa
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             PillButton(stringResource(Res.string.server_admin_scan_all), Icons.Default.Refresh, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
-                scope.launch { runCatching { actions.server.scanAllLibraries() }.onSuccess { notify(getString(Res.string.server_admin_scan_started)) }.onFailure { notify(getString(Res.string.server_admin_scan_failed, it.message.toString())) } }
+                scope.launch { runCatching { actions.server.scanAllLibraries() }.onSuccess { notify(getString(Res.string.server_admin_scan_started)) }.onFailure { notify(getString(Res.string.server_admin_scan_failed, it.said().toString())) } }
             })
         }
         item {
@@ -304,9 +305,9 @@ private fun TasksPane(actions: AppActions, notify: (String) -> Unit) {
                             )
                         }
                         if (t.state == TaskState.IDLE) {
-                            TextButton(onClick = { scope.launch { runCatching { actions.server.startTask(t.id) }.onFailure { notify(getString(Res.string.server_admin_task_start_failed, it.message.toString())) }; tick++ } }) { Text(stringResource(Res.string.server_admin_task_run)) }
+                            TextButton(onClick = { scope.launch { runCatching { actions.server.startTask(t.id) }.onFailure { notify(getString(Res.string.server_admin_task_start_failed, it.said().toString())) }; tick++ } }) { Text(stringResource(Res.string.server_admin_task_run)) }
                         } else {
-                            TextButton(onClick = { scope.launch { runCatching { actions.server.stopTask(t.id) }.onFailure { notify(getString(Res.string.server_admin_task_stop_failed, it.message.toString())) }; tick++ } }) { Text(stringResource(Res.string.server_admin_stop)) }
+                            TextButton(onClick = { scope.launch { runCatching { actions.server.stopTask(t.id) }.onFailure { notify(getString(Res.string.server_admin_task_stop_failed, it.said().toString())) }; tick++ } }) { Text(stringResource(Res.string.server_admin_stop)) }
                         }
                     }
                     if (t.state == TaskState.RUNNING) TaskProgress(t)
@@ -381,8 +382,8 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
                     if (s.supportsRemoteControl) TextButton(onClick = { messaging = s }) { Text(stringResource(Res.string.server_admin_devices_message)) }
                     if (s.nowPlaying != null && s.supportsMediaControl) {
                         val cmd = if (s.isPaused) SessionCommand.UNPAUSE else SessionCommand.PAUSE
-                        TextButton(onClick = { scope.launch { runCatching { actions.server.sessionCommand(s.id, cmd) }.onFailure { notify("${it.message}") }; tick++ } }) { Text(cmd.label) }
-                        TextButton(onClick = { scope.launch { runCatching { actions.server.sessionCommand(s.id, SessionCommand.STOP) }.onFailure { notify("${it.message}") }; tick++ } }) { Text(stringResource(Res.string.server_admin_stop)) }
+                        TextButton(onClick = { scope.launch { runCatching { actions.server.sessionCommand(s.id, cmd) }.onFailure { notify("${it.said()}") }; tick++ } }) { Text(cmd.label) }
+                        TextButton(onClick = { scope.launch { runCatching { actions.server.sessionCommand(s.id, SessionCommand.STOP) }.onFailure { notify("${it.said()}") }; tick++ } }) { Text(stringResource(Res.string.server_admin_stop)) }
                     }
                 }
             }
@@ -397,7 +398,7 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
             confirmButton = {
                 TextButton(enabled = text.isNotBlank(), onClick = {
                     messaging = null
-                    scope.launch { runCatching { actions.server.sendMessage(s.id, getString(Res.string.server_admin_message_header), text) }.onSuccess { notify(getString(Res.string.server_admin_message_sent)) }.onFailure { notify(getString(Res.string.server_admin_message_failed, it.message.toString())) } }
+                    scope.launch { runCatching { actions.server.sendMessage(s.id, getString(Res.string.server_admin_message_header), text) }.onSuccess { notify(getString(Res.string.server_admin_message_sent)) }.onFailure { notify(getString(Res.string.server_admin_message_failed, it.said().toString())) } }
                 }) { Text(stringResource(Res.string.server_admin_message_send)) }
             },
             dismissButton = { TextButton(onClick = { messaging = null }) { Text(stringResource(Res.string.cancel)) } },
@@ -471,7 +472,7 @@ private fun UsersPane(actions: AppActions, metadataEditors: Boolean, notify: (St
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     adding = false
-                    scope.launch { runCatching { actions.server.createUser(name.trim(), pw) }.onSuccess { notify(getString(Res.string.server_admin_add_done, it.name)); tick++ }.onFailure { notify(getString(Res.string.server_admin_add_failed, it.message.toString())) } }
+                    scope.launch { runCatching { actions.server.createUser(name.trim(), pw) }.onSuccess { notify(getString(Res.string.server_admin_add_done, it.name)); tick++ }.onFailure { notify(getString(Res.string.server_admin_add_failed, it.said().toString())) } }
                 }) { Text(stringResource(Res.string.server_admin_add)) }
             },
             dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(Res.string.cancel)) } },
@@ -561,7 +562,7 @@ private fun UserDialog(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                         OutlinedTextField(password, { password = it }, label = { Text(stringResource(Res.string.server_admin_new_password)) }, singleLine = true, modifier = Modifier.weight(1f))
                         TextButton(enabled = password.isNotEmpty(), onClick = {
-                            scope.launch { runCatching { actions.server.setPassword(user.id, password) }.onSuccess { onDone(getString(Res.string.server_admin_password_changed)) }.onFailure { onDone(getString(Res.string.server_admin_password_failed, it.message.toString())) } }
+                            scope.launch { runCatching { actions.server.setPassword(user.id, password) }.onSuccess { onDone(getString(Res.string.server_admin_password_changed)) }.onFailure { onDone(getString(Res.string.server_admin_password_failed, it.said().toString())) } }
                         }) { Text(stringResource(Res.string.server_admin_password_set)) }
                     }
                 }
@@ -574,7 +575,7 @@ private fun UserDialog(
                     runCatching {
                         actions.server.setPermissions(user.id, perms)
                         editorScope?.takeIf { it != editor }?.let { actions.server.setMetadataEditor(user.id, it) }
-                    }.onSuccess { onDone(getString(Res.string.server_admin_saved)) }.onFailure { onDone(getString(Res.string.save_failed, it.message.toString())) }
+                    }.onSuccess { onDone(getString(Res.string.server_admin_saved)) }.onFailure { onDone(getString(Res.string.save_failed, it.said().toString())) }
                 }
             }) { Text(stringResource(Res.string.server_admin_save)) }
         },
@@ -587,7 +588,7 @@ private fun UserDialog(
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
-                scope.launch { runCatching { actions.server.deleteUser(user.id) }.onSuccess { onDone(getString(Res.string.server_admin_deleted, user.name)) }.onFailure { onDone(getString(Res.string.server_admin_delete_failed, it.message.toString())) } }
+                scope.launch { runCatching { actions.server.deleteUser(user.id) }.onSuccess { onDone(getString(Res.string.server_admin_deleted, user.name)) }.onFailure { onDone(getString(Res.string.server_admin_delete_failed, it.said().toString())) } }
             }) { Text(stringResource(Res.string.server_admin_delete), color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.cancel)) } },
@@ -624,7 +625,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(e.itemName.ifBlank { stringResource(Res.string.server_admin_edits_a_title) }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            listOf(e.kind.label, e.summary).filter { it.isNotBlank() }.joinToString(": "),
+                            listOf(e.kind.label.text(), e.summary).filter { it.isNotBlank() }.joinToString(": "),
                             style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
@@ -648,7 +649,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
                     scope.launch {
                         runCatching { actions.server.undoMetadataEdit(e.id) }
                             .onSuccess { notify(getString(Res.string.server_admin_undone, e.itemName)); tick++ }
-                            .onFailure { notify(getString(Res.string.server_admin_undo_failed, it.message.toString())) }
+                            .onFailure { notify(getString(Res.string.server_admin_undo_failed, it.said().toString())) }
                     }
                 }) { Text(stringResource(Res.string.server_admin_undo)) }
             },

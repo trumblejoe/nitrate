@@ -1,5 +1,8 @@
 package dev.nitrate.core.admin
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.WordsException
+import dev.nitrate.core.words.words
 /**
  * Metadata editors (Companion feature [FEATURE]): accounts that aren't server admins but may edit
  * titles' metadata (details, field locks, external IDs, Identify, refresh, images) in some or all
@@ -51,11 +54,11 @@ data class MetadataEditor(
 }
 
 /** What a logged change was. */
-enum class MetadataEditKind(val wire: String, val label: String) {
-    DETAILS("details", "Details"),
-    MATCH("match", "Identify"),
-    REFRESH("refresh", "Refresh"),
-    IMAGE("image", "Image"),
+enum class MetadataEditKind(val wire: String, val label: Words) {
+    DETAILS("details", words("meta_edit_details")),
+    MATCH("match", words("meta_edit_match")),
+    REFRESH("refresh", words("meta_edit_refresh")),
+    IMAGE("image", words("meta_edit_image")),
     ;
 
     companion object {
@@ -82,17 +85,17 @@ data class MetadataEdit(
  * The Companion turned a metadata change down; [message] is the server's own reason ("You can't
  * edit this title", "Too many changes: wait a minute"), shown as it is.
  */
-class MetadataEditRefused(message: String, val status: Int) : Exception(message) {
+class MetadataEditRefused(why: Words, val status: Int) : WordsException(why) {
     companion object {
         /** The words shown when the server gave none. */
-        fun defaultMessage(status: Int): String = when (status) {
-            401 -> "Sign in again to edit this title"
-            403 -> "You cannot edit this title"
-            404 -> "This title is no longer on the server"
-            413 -> "That image is too large (20 MB at most)"
-            415 -> "Only JPEG, PNG or WebP images can be added"
-            429 -> "Too many changes. Wait a minute, then try again."
-            else -> "The server did not accept that change"
+        fun defaultMessage(status: Int): Words = when (status) {
+            401 -> words("meta_refused_401")
+            403 -> words("meta_refused_403")
+            404 -> words("meta_refused_404")
+            413 -> words("meta_refused_413")
+            415 -> words("meta_refused_415")
+            429 -> words("meta_refused_429")
+            else -> words("meta_refused_other")
         }
     }
 }

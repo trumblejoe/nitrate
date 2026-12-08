@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -165,7 +166,7 @@ fun ChatContent(chat: GroupChat, positionMs: () -> Long?, modifier: Modifier = M
         scope.launch {
             chat.send(text, kind, positionMs())
                 .onSuccess { if (kind == ChatKind.TEXT) draft = ""; problem = null }
-                .onFailure { problem = it.message ?: getString(Res.string.chat_send_failed) }
+                .onFailure { problem = it.said() ?: getString(Res.string.chat_send_failed) }
         }
     }
     Column(modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

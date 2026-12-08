@@ -1,5 +1,6 @@
 package dev.nitrate.core.admin
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -31,11 +32,11 @@ class ExternalIdsTest {
         assertEquals(true, RemoteImages.isSmall(ImageType.PRIMARY, 680, 1000))
         assertEquals(false, RemoteImages.isSmall(ImageType.PRIMARY, 1000, 1500))
         assertEquals(true, RemoteImages.isSmall(ImageType.PRIMARY, 1000, 563, episode = true))
-        assertEquals("under 1000×1500", RemoteImages.shortfall(ImageType.PRIMARY, 680, 1000))
+        assertEquals("under 1000×1500", RemoteImages.shortfall(ImageType.PRIMARY, 680, 1000)?.english())
         assertEquals("2:3 · good 1000×1500, best 2000×3000", RemoteImages.spec(ImageType.PRIMARY).line)
         val textless = RemoteImage("u", null, "TheMovieDb", 2000, 3000, null, 5.0)
-        assertEquals("TheMovieDb · Textless · 2000×3000", RemoteImages.band(ImageType.PRIMARY, textless))
-        assertEquals("TheMovieDb · EN · 680×1000 · small: under 1000×1500", RemoteImages.band(ImageType.PRIMARY, textless.copy(language = "en", width = 680, height = 1000)))
+        assertEquals("TheMovieDb · Textless · 2000×3000", RemoteImages.band(ImageType.PRIMARY, textless).english())
+        assertEquals("TheMovieDb · EN · 680×1000 · small: under 1000×1500", RemoteImages.band(ImageType.PRIMARY, textless.copy(language = "en", width = 680, height = 1000)).english())
     }
 }
 

@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.admin.ImageFacts
 import dev.nitrate.core.admin.ImageType
 import dev.nitrate.core.admin.RemoteImage
@@ -95,7 +96,7 @@ class RemoteImageSizeTest {
         assertEquals(listOf("a", "b"), out.map { it.url })
         assertEquals(1600, out[0].width)
         assertEquals(true, RemoteImages.isOpaque(type, out[0]))
-        assertEquals("Fanart · Textless · 1600×620 · no transparency", RemoteImages.band(type, out[0]))
+        assertEquals("Fanart · Textless · 1600×620 · no transparency", RemoteImages.band(type, out[0]).english())
         assertEquals(false, RemoteImages.isOpaque(type, out[1]))
         // Posters needn't be see-through: a sized one isn't read.
         assertFalse(RemoteImages.needsReading(ImageType.PRIMARY, b))
@@ -104,10 +105,10 @@ class RemoteImageSizeTest {
     @Test fun linksMustBeWebAddressesOnTheInternet() {
         assertNull(RemoteImages.linkProblem("https://mediux.pro/assets/abc.jpg"))
         assertNull(RemoteImages.linkProblem("  http://theposterdb.com/api/assets/1  "))
-        assertEquals("Paste an image's address", RemoteImages.linkProblem(""))
-        assertEquals("The address needs to start with https://", RemoteImages.linkProblem("ftp://x.org/a.png"))
-        assertEquals("Only internet addresses can be used", RemoteImages.linkProblem("http://192.168.1.5/a.png"))
-        assertEquals("Only internet addresses can be used", RemoteImages.linkProblem("https://localhost/a.png"))
-        assertEquals("That is not a web address", RemoteImages.linkProblem("https://nohost/a.png"))
+        assertEquals("Paste an image's address.", RemoteImages.linkProblem("")?.english())
+        assertEquals("The address needs to start with https://", RemoteImages.linkProblem("ftp://x.org/a.png")?.english())
+        assertEquals("Only internet addresses can be used.", RemoteImages.linkProblem("http://192.168.1.5/a.png")?.english())
+        assertEquals("Only internet addresses can be used.", RemoteImages.linkProblem("https://localhost/a.png")?.english())
+        assertEquals("That is not a web address.", RemoteImages.linkProblem("https://nohost/a.png")?.english())
     }
 }

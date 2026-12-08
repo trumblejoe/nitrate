@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.admin
 
+import dev.nitrate.android.words.said
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -114,7 +115,7 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
                     scope.launch {
                         runCatching { repository.saveLibraryMetadataSettings(s) }
                             .onSuccess { onDone(true) }
-                            .onFailure { notify(context.getString(R.string.save_failed, it.message.toString())); saving = false }
+                            .onFailure { notify(context.getString(R.string.save_failed, it.said().toString())); saving = false }
                     }
                 }) { Text(if (saving) stringResource(R.string.library_settings_saving) else stringResource(R.string.library_settings_save)) }
                 OutlinedButton(onClick = { onDone(false) }) { Text(stringResource(R.string.cancel)) }

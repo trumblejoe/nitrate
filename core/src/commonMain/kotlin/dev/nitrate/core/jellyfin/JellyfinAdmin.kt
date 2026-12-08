@@ -181,7 +181,7 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
                 else -> null
             }
         }.getOrNull() ?: text.takeIf { it.isNotEmpty() && it.length < 200 && !it.startsWith("<") && !it.startsWith("{") }
-        return MetadataEditRefused(said?.takeIf { it.isNotBlank() } ?: MetadataEditRefused.defaultMessage(status), status)
+        return MetadataEditRefused(said?.takeIf { it.isNotBlank() }?.let { dev.nitrate.core.words.Words.plain(it) } ?: MetadataEditRefused.defaultMessage(status), status)
     }
 
     private fun jsonBody(e: JsonElement) = TextContent(e.toString(), ContentType.Application.Json)

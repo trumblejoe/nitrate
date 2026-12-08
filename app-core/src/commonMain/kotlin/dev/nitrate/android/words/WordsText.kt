@@ -83,3 +83,7 @@ private fun Words.fill(templates: Map<String, String>): String {
 
 /** What a failure says to the user: its words when it carries them ([dev.nitrate.core.words.WordsException]), else its message. */
 suspend fun Throwable.said(): String? = (this as? dev.nitrate.core.words.WordsException)?.words?.string() ?: message
+
+/** [said] where a composable shows it. */
+@androidx.compose.runtime.Composable
+fun Throwable.saidText(): String? = (this as? dev.nitrate.core.words.WordsException)?.words?.text() ?: message

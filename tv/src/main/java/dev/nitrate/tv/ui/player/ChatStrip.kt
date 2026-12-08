@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
@@ -157,7 +158,7 @@ fun ChatStrip(
     fun send(text: String, kind: ChatKind) {
         scope.launch {
             chat.send(text, kind, positionMs()).onSuccess { if (kind == ChatKind.TEXT) draft = ""; sendProblem = null }
-                .onFailure { sendProblem = it.message ?: couldNotSend }
+                .onFailure { sendProblem = it.said() ?: couldNotSend }
         }
     }
     Box(

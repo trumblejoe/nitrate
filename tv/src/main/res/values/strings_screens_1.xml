@@ -1007,6 +1007,7 @@
     <string name="admin_edits_load_failed">Could not load the edits: %1$s</string>
     <string name="admin_no_changes">No changes yet</string>
     <string name="admin_a_title">A title</string>
+    <string name="admin_edit_headline">%1$s · %2$s</string>
     <string name="admin_undo">Undo</string>
     <string name="admin_undo_title">Undo this change?</string>
     <string name="admin_undone">Undone: %1$s</string>

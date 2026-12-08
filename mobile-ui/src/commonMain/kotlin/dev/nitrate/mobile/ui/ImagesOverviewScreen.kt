@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -148,22 +149,22 @@ fun ImagesOverviewScreen(actions: AppActions) {
         item { Summary(o) { load() } }
         item { Heading(stringResource(Res.string.images_overview_by_image_type)) }
         items(o.types, key = { "t-${it.typeName}" }) { t ->
-            Line(t.label, t.detail, warn = t.small + t.misshapen + t.gone + t.opaque > 0)
+            Line(t.label.text(), t.detail.text(), warn = t.small + t.misshapen + t.gone + t.opaque > 0)
         }
         item { Heading(stringResource(Res.string.images_overview_by_title_type)) }
         items(o.kinds, key = { "k-${it.kindName}" }) { k ->
-            Line(k.label, listOfNotNull(k.detail, k.missingLine).joinToString("\n"), warn = k.missingLine != null)
+            Line(k.label.text(), listOfNotNull(k.detail.text(), k.missingLine?.text()).joinToString("\n"), warn = k.missingLine != null)
         }
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(Res.string.images_overview_to_review), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(only == null, { only = null }, label = { Text(stringResource(Res.string.images_overview_anything)) })
-                    ImageFlawKind.entries.forEach { f -> FilterChip(only == f, { only = f }, label = { Text(f.label) }) }
+                    ImageFlawKind.entries.forEach { f -> FilterChip(only == f, { only = f }, label = { Text(f.label.text()) }) }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(onlyType == null, { onlyType = null }, label = { Text(stringResource(Res.string.images_overview_every_kind)) })
-                    ImageType.entries.forEach { t -> FilterChip(onlyType == t, { onlyType = t }, label = { Text(t.label) }) }
+                    ImageType.entries.forEach { t -> FilterChip(onlyType == t, { onlyType = t }, label = { Text(t.label.text()) }) }
                 }
                 if (o.problems.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // One title after another on Manage → Images, the found pictures it needs open; picking one moves on.
@@ -190,8 +191,8 @@ fun ImagesOverviewScreen(actions: AppActions) {
         }
         items(o.problems, key = { "p-${it.itemId}" }) { p ->
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp)) {
-                Text(p.title, style = MaterialTheme.typography.titleSmall)
-                Text(p.line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(p.title.text(), style = MaterialTheme.typography.titleSmall)
+                Text(p.line.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { actions.nav.navigate(ManageItemRoute(p.itemId, images = true)) }) { Text(stringResource(Res.string.images_overview_images)) }
                     if (p.missing.isNotEmpty()) {
@@ -211,8 +212,8 @@ fun ImagesOverviewScreen(actions: AppActions) {
             item { Heading(stringResource(Res.string.images_overview_biggest_files)) }
             items(o.largest, key = { "b-${it.itemId}-${it.typeName}-${it.index}" }) { b ->
                 Column(Modifier.pressable({ actions.nav.navigate(ManageItemRoute(b.itemId, images = true)) }).padding(horizontal = ScreenPadding, vertical = 6.dp)) {
-                    Text(b.title, style = MaterialTheme.typography.titleSmall)
-                    Text(b.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(b.title.text(), style = MaterialTheme.typography.titleSmall)
+                    Text(b.detail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -223,7 +224,7 @@ fun ImagesOverviewScreen(actions: AppActions) {
 private fun Summary(o: ImageOverview, onReadAgain: () -> Unit) {
     Column(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(dev.nitrate.core.admin.bytesLabel(o.bytes), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Text(o.summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(o.summary.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             if (o.opaque > 0) stringResource(Res.string.images_overview_summary_opaque, o.complete, o.items, o.missing, o.small, o.misshapen, o.gone, o.opaque) else stringResource(Res.string.images_overview_summary, o.complete, o.items, o.missing, o.small, o.misshapen, o.gone),
             style = MaterialTheme.typography.bodySmall, color = accentColor(),

@@ -1,5 +1,8 @@
 package dev.nitrate.core.admin
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -141,20 +144,20 @@ object RemoteImages {
     }
 
     /** Why it's small: "under 1000×1500"; null when it isn't (or its size isn't known). */
-    fun shortfall(type: ImageType, width: Int?, height: Int?, episode: Boolean = false): String? =
-        if (!isSmall(type, width, height, episode)) null else spec(type, episode).let { "under ${it.goodWidth}×${it.goodHeight}" }
+    fun shortfall(type: ImageType, width: Int?, height: Int?, episode: Boolean = false): Words? =
+        if (!isSmall(type, width, height, episode)) null else spec(type, episode).let { words("img_under", it.goodWidth, it.goodHeight) }
 
     /** No language: on TMDb (and the others) an image with no words on it. */
     fun isTextless(image: RemoteImage): Boolean = image.language.isNullOrBlank()
 
     /** A found image's band: "TheMovieDb · Textless · 2000×3000", "Fanart · EN · 600×900 · small: under 1000×1500". */
-    fun band(type: ImageType, image: RemoteImage, episode: Boolean = false): String = listOfNotNull(
-        image.providerName,
-        if (isTextless(image)) "Textless" else image.language?.uppercase(),
-        size(image.width, image.height),
-        shortfall(type, image.width, image.height, episode)?.let { "small: $it" },
-        "no transparency".takeIf { isOpaque(type, image) },
-    ).joinToString(" · ")
+    fun band(type: ImageType, image: RemoteImage, episode: Boolean = false, source: Boolean = true): Words = listOfNotNull(
+        image.providerName?.takeIf { source }?.let(Words::plain),
+        (if (isTextless(image)) words("img_textless") else image.language?.uppercase()?.let(Words::plain))?.takeIf { source },
+        size(image.width, image.height)?.let(Words::plain),
+        shortfall(type, image.width, image.height, episode)?.let { words("img_small_under", it) },
+        words("img_no_transparency_lower").takeIf { isOpaque(type, image) },
+    ).joined()
 
     /** [image] with what was read from its file ([facts]): its size where the provider gave none, and whether it's see-through. */
     fun sized(image: RemoteImage, facts: ImageFacts?): RemoteImage {
@@ -174,13 +177,13 @@ object RemoteImages {
      * provider, such as MediUX or ThePosterDB), or null when it can. The server downloads it, and
      * the Companion refuses addresses inside the network for metadata editors.
      */
-    fun linkProblem(text: String): String? {
+    fun linkProblem(text: String): Words? {
         val t = text.trim()
-        if (t.isEmpty()) return "Paste an image's address"
-        if (!t.startsWith("https://") && !t.startsWith("http://")) return "The address needs to start with https://"
+        if (t.isEmpty()) return words("img_link_empty")
+        if (!t.startsWith("https://") && !t.startsWith("http://")) return words("img_link_https")
         val host = t.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore(':').lowercase()
-        if (host == "localhost" || host.endsWith(".local") || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.")) return "Only internet addresses can be used"
-        if (host.isBlank() || '.' !in host) return "That is not a web address"
+        if (host == "localhost" || host.endsWith(".local") || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.")) return words("img_link_local")
+        if (host.isBlank() || '.' !in host) return words("img_link_not_web")
         return null
     }
 
@@ -210,10 +213,10 @@ object RemoteImages {
 }
 
 /** Where a new image goes among a kind that holds several (backdrops). */
-enum class ImagePlacement(val label: String, val note: String) {
-    REPLACE_MAIN("Replace main image", "Becomes the main image; the old main image is deleted"),
-    ADD_AS_MAIN("Add as main image", "Becomes the main image; the old main image stays in the rotation"),
-    ADD("Add", "Joins the rotation; the main image stays"),
+enum class ImagePlacement(val label: Words, val note: Words) {
+    REPLACE_MAIN(words("img_place_replace_main"), words("img_place_replace_main_note")),
+    ADD_AS_MAIN(words("img_place_add_as_main"), words("img_place_add_as_main_note")),
+    ADD(words("img_place_add"), words("img_place_add_note")),
 }
 
 /** Adding an image where it was asked to go (Jellyfin always adds a backdrop at the end). */
@@ -238,15 +241,15 @@ object ImagePlacing {
     }
 }
 
-/** Image types an item can have. */
-enum class ImageType(val wire: String, val label: String) {
-    PRIMARY("Primary", "Poster"),
-    BACKDROP("Backdrop", "Backdrops"),
-    LOGO("Logo", "Logo"),
-    THUMB("Thumb", "Thumbnail"),
-    BANNER("Banner", "Banner"),
-    ART("Art", "Clear art"),
-    DISC("Disc", "Disc"),
+/** Image types an item can have: [label] as a heading ("Backdrops"), [one] for one image ("Backdrop"), [lower] inside a sentence ("backdrop"). */
+enum class ImageType(val wire: String, val label: Words, val one: Words, val lower: Words) {
+    PRIMARY("Primary", words("img_type_primary"), words("img_type_primary"), words("img_type_primary_lower")),
+    BACKDROP("Backdrop", words("img_type_backdrop"), words("img_type_backdrop_one"), words("img_type_backdrop_lower")),
+    LOGO("Logo", words("img_type_logo"), words("img_type_logo"), words("img_type_logo_lower")),
+    THUMB("Thumb", words("img_type_thumb"), words("img_type_thumb"), words("img_type_thumb_lower")),
+    BANNER("Banner", words("img_type_banner"), words("img_type_banner"), words("img_type_banner_lower")),
+    ART("Art", words("img_type_art"), words("img_type_art"), words("img_type_art_lower")),
+    DISC("Disc", words("img_type_disc"), words("img_type_disc"), words("img_type_disc_lower")),
 }
 
 /** An image the item has now. */
@@ -356,26 +359,26 @@ data class UserPermissions(
 )
 
 /** How much a refresh redoes: new files only, missing metadata, or everything. */
-enum class RefreshMode(val label: String) {
-    NEW_FILES("Scan for new and changed files"),
-    MISSING("Search for missing metadata"),
-    REPLACE_ALL("Replace all metadata"),
+enum class RefreshMode(val label: Words) {
+    NEW_FILES(words("refresh_new_files")),
+    MISSING(words("refresh_missing")),
+    REPLACE_ALL(words("refresh_replace_all")),
 }
 
 /**
  * The fields Jellyfin can lock one by one against refreshes (its MetadataField names in [wire]).
  * Other fields can only be kept by locking the whole item.
  */
-enum class LockableField(val wire: String, val label: String) {
-    NAME("Name", "Title"),
-    OVERVIEW("Overview", "Description"),
-    GENRES("Genres", "Genres"),
-    TAGS("Tags", "Tags"),
-    STUDIOS("Studios", "Studios"),
-    CAST("Cast", "Cast & crew"),
-    OFFICIAL_RATING("OfficialRating", "Age rating"),
-    RUNTIME("Runtime", "Runtime"),
-    PRODUCTION_LOCATIONS("ProductionLocations", "Production locations"),
+enum class LockableField(val wire: String, val label: Words) {
+    NAME("Name", words("lockable_name")),
+    OVERVIEW("Overview", words("lockable_overview")),
+    GENRES("Genres", words("lockable_genres")),
+    TAGS("Tags", words("lockable_tags")),
+    STUDIOS("Studios", words("lockable_studios")),
+    CAST("Cast", words("lockable_cast")),
+    OFFICIAL_RATING("OfficialRating", words("lockable_official_rating")),
+    RUNTIME("Runtime", words("lockable_runtime")),
+    PRODUCTION_LOCATIONS("ProductionLocations", words("lockable_production_locations")),
     ;
 
     companion object {

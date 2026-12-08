@@ -3446,4 +3446,137 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="skip_scene_after_spoken">Scene after the credits at %1$s · spoken</string>
     <string name="skip_scene_during">Scene during the credits at %1$s</string>
     <string name="skip_scene_during_spoken">Scene during the credits at %1$s · spoken</string>
+    <!-- Admin: images and metadata -->
+    <string name="img_under">under %1$d×%2$d</string>
+    <string name="img_textless">Textless</string>
+    <string name="img_small_under">small: %1$s</string>
+    <string name="img_no_transparency_lower">no transparency</string>
+    <string name="img_link_empty">Paste an image's address.</string>
+    <string name="img_link_https">The address needs to start with https://</string>
+    <string name="img_link_local">Only internet addresses can be used.</string>
+    <string name="img_link_not_web">That is not a web address.</string>
+    <string name="img_place_replace_main">Replace main image</string>
+    <string name="img_place_replace_main_note">Becomes the main image; the old main image is deleted.</string>
+    <string name="img_place_add_as_main">Add as main image</string>
+    <string name="img_place_add_as_main_note">Becomes the main image; the old main image stays in the rotation.</string>
+    <string name="img_place_add">Add</string>
+    <string name="img_place_add_note">Joins the rotation; the main image stays.</string>
+    <string name="img_type_primary">Poster</string>
+    <string name="img_type_backdrop">Backdrops</string>
+    <string name="img_type_logo">Logo</string>
+    <string name="img_type_thumb">Thumbnail</string>
+    <string name="img_type_banner">Banner</string>
+    <string name="img_type_art">Clear art</string>
+    <string name="img_type_disc">Disc</string>
+    <string name="refresh_new_files">Scan for new and changed files</string>
+    <string name="refresh_missing">Search for missing metadata</string>
+    <string name="refresh_replace_all">Replace all metadata</string>
+    <string name="lockable_name">Title</string>
+    <string name="lockable_overview">Description</string>
+    <string name="lockable_genres">Genres</string>
+    <string name="lockable_tags">Tags</string>
+    <string name="lockable_studios">Studios</string>
+    <string name="lockable_cast">Cast &amp; crew</string>
+    <string name="lockable_official_rating">Age rating</string>
+    <string name="lockable_runtime">Runtime</string>
+    <string name="lockable_production_locations">Production locations</string>
+    <!-- Admin: bulk edit -->
+    <string name="bulk_quoted">“%1$s”</string>
+    <string name="bulk_clear_rating">Clear the age rating</string>
+    <string name="bulk_set_rating">Set the age rating to %1$s</string>
+    <string name="bulk_lock">Lock these fields: %1$s</string>
+    <string name="bulk_unlock">Unlock these fields: %1$s</string>
+    <string name="bulk_lock_item">Lock the whole item against refreshes</string>
+    <string name="bulk_unlock_item">Unlock the whole item</string>
+    <plurals name="bulk_add_genre">
+        <item quantity="one">Add genre %1$s</item>
+        <item quantity="other">Add genres %1$s</item>
+    </plurals>
+    <plurals name="bulk_remove_genre">
+        <item quantity="one">Remove genre %1$s</item>
+        <item quantity="other">Remove genres %1$s</item>
+    </plurals>
+    <plurals name="bulk_add_tag">
+        <item quantity="one">Add tag %1$s</item>
+        <item quantity="other">Add tags %1$s</item>
+    </plurals>
+    <plurals name="bulk_remove_tag">
+        <item quantity="one">Remove tag %1$s</item>
+        <item quantity="other">Remove tags %1$s</item>
+    </plurals>
+    <plurals name="bulk_add_studio">
+        <item quantity="one">Add studio %1$s</item>
+        <item quantity="other">Add studios %1$s</item>
+    </plurals>
+    <plurals name="bulk_remove_studio">
+        <item quantity="one">Remove studio %1$s</item>
+        <item quantity="other">Remove studios %1$s</item>
+    </plurals>
+    <!-- Admin: metadata refusals -->
+    <string name="meta_refused_401">Sign in again to edit this title.</string>
+    <string name="meta_refused_403">You cannot edit this title.</string>
+    <string name="meta_refused_404">This title is no longer on the server.</string>
+    <string name="meta_refused_413">That image is too large (20 MB at most).</string>
+    <string name="meta_refused_415">Only JPEG, PNG or WebP images can be added.</string>
+    <string name="meta_refused_429">Too many changes. Wait a minute, then try again.</string>
+    <string name="meta_refused_other">The server did not accept that change.</string>
+    <!-- Admin: image overview -->
+    <string name="img_flaw_kind_missing">Missing</string>
+    <string name="img_flaw_kind_small">Small</string>
+    <string name="img_flaw_kind_shape">Wrong shape</string>
+    <string name="img_flaw_kind_gone">File missing</string>
+    <string name="img_flaw_kind_opaque">No transparency</string>
+    <string name="img_detail_small">%1$d small</string>
+    <string name="img_detail_shape">%1$d wrong shape</string>
+    <string name="img_detail_gone">%1$d with the file missing</string>
+    <string name="img_detail_opaque">%1$d with no transparency</string>
+    <string name="img_detail_not_saved">%1$d not saved on the server</string>
+    <string name="img_detail_unknown">%1$d of unknown size</string>
+    <string name="img_kind_detail">%1$d · %2$d complete · %3$s</string>
+    <string name="img_kind_missing">%1$s missing: %2$d</string>
+    <string name="img_numbered">%1$s %2$d</string>
+    <string name="img_flaw_gone">%1$s: file missing</string>
+    <string name="img_flaw_opaque">%1$s: no transparency</string>
+    <string name="img_flaw_missing">%1$s missing</string>
+    <string name="img_flaw_small">%1$s small</string>
+    <string name="img_flaw_small_size">%1$s small: %2$s</string>
+    <string name="img_flaw_shape">%1$s wrong shape</string>
+    <string name="img_flaw_shape_size">%1$s wrong shape: %2$s</string>
+    <string name="img_overview_summary">%1$s · %2$s · %3$s in all</string>
+    <string name="img_title_episode">%1$s · S%2$dE%3$d</string>
+    <string name="img_title_an_episode">%1$s · an episode</string>
+    <string name="img_title_season">%1$s · %2$s</string>
+    <string name="img_still">Still</string>
+    <string name="img_backdrop">Backdrop</string>
+    <string name="img_kind_films">Films</string>
+    <string name="img_kind_shows">Shows</string>
+    <string name="img_kind_seasons">Seasons</string>
+    <string name="img_kind_episodes">Episodes</string>
+    <string name="img_kind_collections">Collections</string>
+    <string name="img_kind_music_videos">Music videos</string>
+    <string name="img_kind_other_videos">Other videos</string>
+    <plurals name="img_count">
+        <item quantity="one">%1$d image</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <plurals name="img_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <!-- Admin: image overview -->
+    <string name="img_missing_list">Missing: %1$s</string>
+    <!-- Admin: images and metadata -->
+    <string name="img_type_backdrop_one">Backdrop</string>
+    <string name="img_type_primary_lower">poster</string>
+    <string name="img_type_backdrop_lower">backdrop</string>
+    <string name="img_type_logo_lower">logo</string>
+    <string name="img_type_thumb_lower">thumbnail</string>
+    <string name="img_type_banner_lower">banner</string>
+    <string name="img_type_art_lower">clear art</string>
+    <string name="img_type_disc_lower">disc</string>
+    <!-- Admin: metadata refusals -->
+    <string name="meta_edit_details">Details</string>
+    <string name="meta_edit_match">Identify</string>
+    <string name="meta_edit_refresh">Refresh</string>
+    <string name="meta_edit_image">Image</string>
 </resources>

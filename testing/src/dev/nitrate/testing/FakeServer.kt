@@ -373,7 +373,7 @@ class FakeServer : MediaServer {
     var metadataRefusal: String? = null
     val savedMetadata = mutableListOf<dev.nitrate.core.admin.ItemMetadata>()
     override suspend fun saveMetadata(metadata: dev.nitrate.core.admin.ItemMetadata) {
-        metadataRefusal?.let { throw dev.nitrate.core.admin.MetadataEditRefused(it, 403) }
+        metadataRefusal?.let { throw dev.nitrate.core.admin.MetadataEditRefused(dev.nitrate.core.words.Words.plain(it), 403) }
         savedMetadata += metadata
     }
 
@@ -400,7 +400,7 @@ class FakeServer : MediaServer {
     /** Set: undoing is refused with this reason. */
     var undoRefusal: String? = null
     override suspend fun undoMetadataEdit(editId: String) {
-        undoRefusal?.let { throw dev.nitrate.core.admin.MetadataEditRefused(it, 409) }
+        undoRefusal?.let { throw dev.nitrate.core.admin.MetadataEditRefused(dev.nitrate.core.words.Words.plain(it), 409) }
         metadataEditLog.removeAll { it.id == editId }
     }
     override suspend fun metadata(itemId: String) = getItem(itemId).let { i ->
@@ -743,9 +743,9 @@ class FakeServer : MediaServer {
             ),
             problems = problems, problemsTotal = problems.size,
             largest = listOf(
-                dev.nitrate.core.admin.BigImageFile("m1", "Nitrate", dev.nitrate.core.model.ItemKind.MOVIE, b, b.wire, 0, 14_200_000, 3840, 2160),
-                dev.nitrate.core.admin.BigImageFile("series-1", "The Night Reel", dev.nitrate.core.model.ItemKind.SERIES, b, b.wire, 2, 11_800_000, 3840, 2160),
-                dev.nitrate.core.admin.BigImageFile("m1", "Nitrate", dev.nitrate.core.model.ItemKind.MOVIE, p, p.wire, 0, 6_100_000, 2000, 3000),
+                dev.nitrate.core.admin.BigImageFile("m1", dev.nitrate.core.words.Words.plain("Nitrate"), dev.nitrate.core.model.ItemKind.MOVIE, b, b.wire, 0, 14_200_000, 3840, 2160),
+                dev.nitrate.core.admin.BigImageFile("series-1", dev.nitrate.core.words.Words.plain("The Night Reel"), dev.nitrate.core.model.ItemKind.SERIES, b, b.wire, 2, 11_800_000, 3840, 2160),
+                dev.nitrate.core.admin.BigImageFile("m1", dev.nitrate.core.words.Words.plain("Nitrate"), dev.nitrate.core.model.ItemKind.MOVIE, p, p.wire, 0, 6_100_000, 2000, 3000),
             ),
         )
     }

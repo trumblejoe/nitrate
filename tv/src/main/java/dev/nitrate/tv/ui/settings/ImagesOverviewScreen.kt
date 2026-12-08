@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -125,7 +126,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                 Text(bytesLabel(o.bytes), style = MaterialTheme.typography.displaySmall)
                 Column(Modifier.weight(1f)) {
-                    Text(o.summary)
+                    Text(o.summary.text())
                     Text(
                         if (o.opaque > 0) stringResource(R.string.images_overview_totals_opaque, o.complete, o.items, o.missing, o.small, o.misshapen, o.gone, o.opaque) else stringResource(R.string.images_overview_totals, o.complete, o.items, o.missing, o.small, o.misshapen, o.gone),
                         color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall,
@@ -139,8 +140,8 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
             ListItem(
                 selected = onlyType != null && onlyType == t.type,
                 onClick = { t.type?.let { onlyType = if (onlyType == it) null else it } },
-                headlineContent = { Text(t.label) },
-                supportingContent = { Text(t.detail, color = if (t.small + t.misshapen + t.gone + t.opaque > 0) Amber else Color.Unspecified) },
+                headlineContent = { Text(t.label.text()) },
+                supportingContent = { Text(t.detail.text(), color = if (t.small + t.misshapen + t.gone + t.opaque > 0) Amber else Color.Unspecified) },
             )
         }
         item { Heading(stringResource(R.string.images_overview_by_title)) }
@@ -148,11 +149,11 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
             ListItem(
                 selected = false,
                 onClick = { only = ImageFlawKind.MISSING; onlyType = null },
-                headlineContent = { Text(k.label) },
+                headlineContent = { Text(k.label.text()) },
                 supportingContent = {
                     Column {
-                        Text(k.detail)
-                        k.missingLine?.let { Text(it, color = Amber) }
+                        Text(k.detail.text())
+                        k.missingLine?.let { Text(it.text(), color = Amber) }
                     }
                 },
             )
@@ -162,11 +163,11 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                 Text(stringResource(R.string.images_overview_to_look_at), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { FilterChip(only == null, { only = null }) { Text(stringResource(R.string.images_overview_anything)) } }
-                    items(ImageFlawKind.entries) { f -> FilterChip(only == f, { only = f }) { Text(f.label) } }
+                    items(ImageFlawKind.entries) { f -> FilterChip(only == f, { only = f }) { Text(f.label.text()) } }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { FilterChip(onlyType == null, { onlyType = null }) { Text(stringResource(R.string.images_overview_every_kind)) } }
-                    items(ImageType.entries) { t -> FilterChip(onlyType == t, { onlyType = t }) { Text(t.label) } }
+                    items(ImageType.entries) { t -> FilterChip(onlyType == t, { onlyType = t }) { Text(t.label.text()) } }
                 }
                 if (o.problems.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // One title after another on Manage → Images, the found pictures it needs open; picking one moves on.
@@ -193,8 +194,8 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                 ListItem(
                     selected = false,
                     onClick = { onManage(p.itemId) },
-                    headlineContent = { Text(p.title) },
-                    supportingContent = { Text(p.line) },
+                    headlineContent = { Text(p.title.text()) },
+                    supportingContent = { Text(p.line.text()) },
                     trailingContent = { Text(stringResource(R.string.images_overview_images_link), color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.weight(1f),
                 )
@@ -216,8 +217,8 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                 ListItem(
                     selected = false,
                     onClick = { onManage(b.itemId) },
-                    headlineContent = { Text(b.title) },
-                    supportingContent = { Text(b.detail) },
+                    headlineContent = { Text(b.title.text()) },
+                    supportingContent = { Text(b.detail.text()) },
                 )
             }
         }

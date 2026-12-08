@@ -1,5 +1,9 @@
 package dev.nitrate.core.admin
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
 
@@ -42,18 +46,18 @@ data class BulkEdit(
     }
 
     /** What it will do, in words, for the review before applying. */
-    fun describe(): List<String> = buildList {
-        fun words(s: Set<String>) = s.joinToString { "“$it”" }
-        if (addGenres.isNotEmpty()) add("Add genre ${words(addGenres)}")
-        if (removeGenres.isNotEmpty()) add("Remove genre ${words(removeGenres)}")
-        if (addTags.isNotEmpty()) add("Add tag ${words(addTags)}")
-        if (removeTags.isNotEmpty()) add("Remove tag ${words(removeTags)}")
-        if (addStudios.isNotEmpty()) add("Add studio ${words(addStudios)}")
-        if (removeStudios.isNotEmpty()) add("Remove studio ${words(removeStudios)}")
-        officialRating?.let { add(if (it.isEmpty()) "Clear the age rating" else "Set the age rating to $it") }
-        if (lock.isNotEmpty()) add("Lock " + lock.joinToString { it.label.lowercase() })
-        if (unlock.isNotEmpty()) add("Unlock " + unlock.joinToString { it.label.lowercase() })
-        lockItem?.let { add(if (it) "Lock the whole item against refreshes" else "Unlock the whole item") }
+    fun describe(): List<Words> = buildList {
+        fun quoted(s: Set<String>) = s.map { words("bulk_quoted", it) }.joined(words("words_comma"))
+        if (addGenres.isNotEmpty()) add(plural("bulk_add_genre", addGenres.size, quoted(addGenres)))
+        if (removeGenres.isNotEmpty()) add(plural("bulk_remove_genre", removeGenres.size, quoted(removeGenres)))
+        if (addTags.isNotEmpty()) add(plural("bulk_add_tag", addTags.size, quoted(addTags)))
+        if (removeTags.isNotEmpty()) add(plural("bulk_remove_tag", removeTags.size, quoted(removeTags)))
+        if (addStudios.isNotEmpty()) add(plural("bulk_add_studio", addStudios.size, quoted(addStudios)))
+        if (removeStudios.isNotEmpty()) add(plural("bulk_remove_studio", removeStudios.size, quoted(removeStudios)))
+        officialRating?.let { add(if (it.isEmpty()) words("bulk_clear_rating") else words("bulk_set_rating", it)) }
+        if (lock.isNotEmpty()) add(words("bulk_lock", lock.map { it.label }.joined(words("words_comma"))))
+        if (unlock.isNotEmpty()) add(words("bulk_unlock", unlock.map { it.label }.joined(words("words_comma"))))
+        lockItem?.let { add(if (it) words("bulk_lock_item") else words("bulk_unlock_item")) }
     }
 
     data class Failure(val item: MediaItem, val reason: String)

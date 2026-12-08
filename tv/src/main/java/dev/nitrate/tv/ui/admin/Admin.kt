@@ -1,5 +1,8 @@
 package dev.nitrate.tv.ui.admin
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -166,7 +169,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    LaunchedEffect(item.id) { runCatching { repository.metadata(item.id) }.onSuccess { m = it }.onFailure { error = it.message } }
+    LaunchedEffect(item.id) { runCatching { repository.metadata(item.id) }.onSuccess { m = it }.onFailure { error = it.said() } }
     val meta = m ?: run { Text(error?.let { stringResource(R.string.admin_load_failed, it) } ?: stringResource(R.string.admin_loading)); return }
     var newGenre by remember { mutableStateOf("") }
     val theme by produceState<Result<dev.nitrate.core.model.ThemeMusicInfo>?>(null, item.id) { value = runCatching { repository.themeMusicInfo(item.id) } }
@@ -278,14 +281,14 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
                 Text(stringResource(R.string.admin_locked_fields), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     dev.nitrate.core.admin.LockableField.entries.forEach { f ->
-                        FilterChip(selected = f in locked, onClick = { toggleLock(f) }) { Text(if (f in locked) stringResource(R.string.admin_locked_field, f.label) else f.label) }
+                        FilterChip(selected = f in locked, onClick = { toggleLock(f) }) { Text(if (f in locked) stringResource(R.string.admin_locked_field, f.label.text()) else f.label.text()) }
                     }
                 }
             }
         }
         item {
             Button(onClick = {
-                scope.launch { runCatching { repository.saveMetadata(meta) }.onSuccess { notify(context.getString(R.string.admin_saved)) }.onFailure { notify(context.getString(R.string.save_failed, it.message.toString())) } }
+                scope.launch { runCatching { repository.saveMetadata(meta) }.onSuccess { notify(context.getString(R.string.admin_saved)) }.onFailure { notify(context.getString(R.string.save_failed, it.said().toString())) } }
             }) { Text(stringResource(R.string.admin_save_changes)) }
         }
     }
@@ -328,7 +331,7 @@ private fun IdentifyTab(repository: MediaServer, item: MediaItem, notify: (Strin
             else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 items(list) { r ->
                     Card(onClick = {
-                        scope.launch { runCatching { repository.applyMatch(item.id, r, replaceImages) }.onSuccess { notify(context.getString(R.string.admin_identified_as, r.name)) }.onFailure { notify(context.getString(R.string.admin_apply_failed, it.message.toString())) } }
+                        scope.launch { runCatching { repository.applyMatch(item.id, r, replaceImages) }.onSuccess { notify(context.getString(R.string.admin_identified_as, r.name)) }.onFailure { notify(context.getString(R.string.admin_apply_failed, it.said().toString())) } }
                     }, modifier = Modifier.width(200.dp)) {
                         Column {
                             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -366,8 +369,8 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
     fun place(type: ImageType, url: String, placement: dev.nitrate.core.admin.ImagePlacement) {
         scope.launch {
             runCatching { dev.nitrate.core.admin.ImagePlacing.place(repository, item.id, type, placement) { repository.downloadRemoteImage(item.id, type, url) } }
-                .onSuccess { notify(if (dev.nitrate.core.admin.ImagePlacing.holdsSeveral(type)) context.getString(R.string.admin_placement_done, placement.label) else context.getString(R.string.admin_image_set)); reload++; onPlaced() }
-                .onFailure { notify("${it.message}") }
+                .onSuccess { notify(if (dev.nitrate.core.admin.ImagePlacing.holdsSeveral(type)) context.getString(R.string.admin_placement_done, placement.label.string()) else context.getString(R.string.admin_image_set)); reload++; onPlaced() }
+                .onFailure { notify("${it.said()}") }
         }
     }
     val offered = providers.flatMap { it.types }.toSet()
@@ -378,8 +381,8 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
             val several = type == ImageType.BACKDROP
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(type.label, style = MaterialTheme.typography.titleMedium)
-                    OutlinedButton(onClick = { browsing = type }) { Text(if (several) stringResource(R.string.admin_add_backdrops) else stringResource(R.string.admin_find_image, type.label.lowercase())) }
+                    Text(type.label.text(), style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = { browsing = type }) { Text(if (several) stringResource(R.string.admin_add_backdrops) else stringResource(R.string.admin_find_image, type.lower.text())) }
                     OutlinedButton(onClick = { linking = type }) { Text(stringResource(R.string.admin_from_link)) }
                 }
                 // The size guide for this kind.
@@ -414,17 +417,17 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
     choosing?.let { img ->
         val keep = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ choosing = null }, width = 520) {
-            Text("${img.type.label.removeSuffix("s")}${listOfNotNull(img.width, img.height).joinToString("×").ifBlank { null }?.let { " · $it" } ?: ""}", style = MaterialTheme.typography.headlineSmall)
+            Text("${img.type.one.text()}${listOfNotNull(img.width, img.height).joinToString("×").ifBlank { null }?.let { " · $it" } ?: ""}", style = MaterialTheme.typography.headlineSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { choosing = null }, modifier = Modifier.focusRequester(keep)) { Text(stringResource(R.string.admin_keep)) }
                 val index = img.index
                 if (img.type == ImageType.BACKDROP && index != null && index > 0) Button(onClick = {
                     choosing = null
-                    scope.launch { runCatching { repository.moveImage(item.id, img.type, index, 0) }.onSuccess { notify(context.getString(R.string.admin_main_backdrop_set)); reload++ }.onFailure { notify("${it.message}") } }
+                    scope.launch { runCatching { repository.moveImage(item.id, img.type, index, 0) }.onSuccess { notify(context.getString(R.string.admin_main_backdrop_set)); reload++ }.onFailure { notify("${it.said()}") } }
                 }) { Text(stringResource(R.string.admin_set_as_main)) }
                 OutlinedButton(onClick = {
                     choosing = null
-                    scope.launch { runCatching { repository.deleteImage(item.id, img.type, img.index) }.onSuccess { notify(context.getString(R.string.admin_deleted)); reload++ }.onFailure { notify("${it.message}") } }
+                    scope.launch { runCatching { repository.deleteImage(item.id, img.type, img.index) }.onSuccess { notify(context.getString(R.string.admin_deleted)); reload++ }.onFailure { notify("${it.said()}") } }
                 }) { Text(stringResource(R.string.admin_delete)) }
             }
             LaunchedEffect(Unit) { kotlinx.coroutines.delay(80); runCatching { keep.requestFocus() } }
@@ -456,7 +459,7 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
         Dialog(onDismissRequest = { browsing = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.width(1000.dp).height(600.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.admin_from_providers, type.label), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.admin_from_providers, type.label.text()), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                     OutlinedButton(onClick = { browsing = null }, modifier = Modifier.focusRequester(first)) { Text(if (type == ImageType.BACKDROP) stringResource(R.string.admin_done) else stringResource(R.string.close)) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -492,7 +495,7 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                                         if (img.url in added) Text(stringResource(R.string.admin_picked), Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp), color = Color.White)
                                         // Its source, language (or Textless) and size on a band inside the picture: it grows with it, never covered.
                                         Text(
-                                            dev.nitrate.core.admin.RemoteImages.band(type, img, episode),
+                                            dev.nitrate.core.admin.RemoteImages.band(type, img, episode).text(),
                                             Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xCC000000)).padding(horizontal = 8.dp, vertical = 6.dp),
                                             style = MaterialTheme.typography.labelMedium, color = if (small) Color(0xFFFFC266) else Color.White, maxLines = 2,
                                         )
@@ -514,7 +517,7 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                 Text(stringResource(R.string.admin_new_backdrop), style = MaterialTheme.typography.headlineSmall)
                 dev.nitrate.core.admin.ImagePlacement.entries.forEach { p ->
                     ListItem(selected = false, onClick = { placing = null; added += url; place(t, url, p) },
-                        headlineContent = { Text(p.label) }, supportingContent = { Text(p.note) })
+                        headlineContent = { Text(p.label.text()) }, supportingContent = { Text(p.note.text()) })
                 }
                 OutlinedButton(onClick = { placing = null }, modifier = Modifier.focusRequester(cancel)) { Text(stringResource(R.string.cancel)) }
                 LaunchedEffect(Unit) { kotlinx.coroutines.delay(80); runCatching { cancel.requestFocus() } }
@@ -532,12 +535,12 @@ private fun RefreshTab(repository: MediaServer, item: MediaItem, creditsCheck: B
     val context = LocalContext.current
     Column(Modifier.width(640.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         RefreshMode.entries.forEach { r ->
-            ListItem(selected = mode == r, onClick = { mode = r }, headlineContent = { Text(r.label) }, trailingContent = { if (mode == r) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) })
+            ListItem(selected = mode == r, onClick = { mode = r }, headlineContent = { Text(r.label.text()) }, trailingContent = { if (mode == r) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) })
         }
         ListItem(selected = false, onClick = { images = !images }, headlineContent = { Text(stringResource(R.string.admin_replace_existing_images)) }, trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = images, onCheckedChange = null) })
         ListItem(selected = false, onClick = { trickplay = !trickplay }, headlineContent = { Text(stringResource(R.string.admin_regenerate_trickplay)) }, trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = trickplay, onCheckedChange = null) })
         Button(onClick = {
-            scope.launch { runCatching { repository.refreshItem(item.id, mode, images, trickplay) }.onSuccess { notify(context.getString(R.string.admin_refresh_started)) }.onFailure { notify(context.getString(R.string.admin_refresh_failed, it.message.toString())) } }
+            scope.launch { runCatching { repository.refreshItem(item.id, mode, images, trickplay) }.onSuccess { notify(context.getString(R.string.admin_refresh_started)) }.onFailure { notify(context.getString(R.string.admin_refresh_failed, it.said().toString())) } }
         }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.admin_refresh)) }
         if (creditsCheck) CreditsCheck(repository, item)
     }
@@ -558,7 +561,7 @@ private fun CreditsCheck(repository: MediaServer, item: MediaItem) {
     fun ask() {
         asking = true
         scope.launch {
-            runCatching { repository.creditsReport(item.id) }.onSuccess { report = it; error = null }.onFailure { error = context.getString(R.string.admin_credits_failed, it.message.toString()) }
+            runCatching { repository.creditsReport(item.id) }.onSuccess { report = it; error = null }.onFailure { error = context.getString(R.string.admin_credits_failed, it.said().toString()) }
             asking = false
         }
     }
@@ -605,7 +608,7 @@ fun ServerAdminScreen(repository: MediaServer, metadataEditors: Boolean = false,
             }
             // The tabs take the room left and scroll when it's short (focus brings each into view).
             Box(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp)) { Tabs(tabs, tab, { tab = it; status = null }, first) }
-            Button(onClick = { scope.launch { runCatching { repository.scanAllLibraries() }.onSuccess { status = context.getString(R.string.admin_scan_started) }.onFailure { status = "${it.message}" } } }) { Text(stringResource(R.string.admin_scan_libraries)) }
+            Button(onClick = { scope.launch { runCatching { repository.scanAllLibraries() }.onSuccess { status = context.getString(R.string.admin_scan_started) }.onFailure { status = "${it.said()}" } } }) { Text(stringResource(R.string.admin_scan_libraries)) }
         }
         Status(status)
         when (tab) {
@@ -631,7 +634,7 @@ private fun TasksTab(repository: MediaServer, notify: (String) -> Unit) {
                 selected = false,
                 onClick = {
                     scope.launch {
-                        runCatching { if (t.state == TaskState.IDLE) repository.startTask(t.id) else repository.stopTask(t.id) }.onFailure { notify("${it.message}") }
+                        runCatching { if (t.state == TaskState.IDLE) repository.startTask(t.id) else repository.stopTask(t.id) }.onFailure { notify("${it.said()}") }
                         tick++
                     }
                 },
@@ -693,8 +696,8 @@ private fun DevicesTab(repository: MediaServer, notify: (String) -> Unit) {
                 if (s.supportsRemoteControl) OutlinedButton(onClick = { messaging = s }) { Text(stringResource(R.string.admin_message)) }
                 if (s.nowPlaying != null && s.supportsMediaControl) {
                     val cmd = if (s.isPaused) SessionCommand.UNPAUSE else SessionCommand.PAUSE
-                    OutlinedButton(onClick = { scope.launch { runCatching { repository.sessionCommand(s.id, cmd) }.onFailure { notify("${it.message}") }; tick++ } }) { Text(cmd.label) }
-                    OutlinedButton(onClick = { scope.launch { runCatching { repository.sessionCommand(s.id, SessionCommand.STOP) }.onFailure { notify("${it.message}") }; tick++ } }) { Text(stringResource(R.string.admin_stop)) }
+                    OutlinedButton(onClick = { scope.launch { runCatching { repository.sessionCommand(s.id, cmd) }.onFailure { notify("${it.said()}") }; tick++ } }) { Text(cmd.label) }
+                    OutlinedButton(onClick = { scope.launch { runCatching { repository.sessionCommand(s.id, SessionCommand.STOP) }.onFailure { notify("${it.said()}") }; tick++ } }) { Text(stringResource(R.string.admin_stop)) }
                 }
             }
         }
@@ -710,7 +713,7 @@ private fun DevicesTab(repository: MediaServer, notify: (String) -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = {
                         messaging = null
-                        scope.launch { runCatching { repository.sendMessage(s.id, context.getString(R.string.admin_message_header), text) }.onSuccess { notify(context.getString(R.string.admin_sent)) }.onFailure { notify("${it.message}") } }
+                        scope.launch { runCatching { repository.sendMessage(s.id, context.getString(R.string.admin_message_header), text) }.onSuccess { notify(context.getString(R.string.admin_sent)) }.onFailure { notify("${it.said()}") } }
                     }) { Text(stringResource(R.string.admin_send)) }
                     OutlinedButton(onClick = { messaging = null }) { Text(stringResource(R.string.cancel)) }
                 }
@@ -774,7 +777,7 @@ private fun UsersTab(repository: MediaServer, metadataEditors: Boolean, notify: 
                     ListItem(
                         selected = false,
                         enabled = !locked,
-                        onClick = { scope.launch { runCatching { repository.setPermissions(u.id, set(u.permissions, !get(u.permissions))) }.onFailure { notify("${it.message}") }; tick++ } },
+                        onClick = { scope.launch { runCatching { repository.setPermissions(u.id, set(u.permissions, !get(u.permissions))) }.onFailure { notify("${it.said()}") }; tick++ } },
                         headlineContent = { Text(stringResource(label)) },
                         trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = get(u.permissions), onCheckedChange = null) },
                     )
@@ -783,7 +786,7 @@ private fun UsersTab(repository: MediaServer, metadataEditors: Boolean, notify: 
                 if (metadataEditors && !u.permissions.isAdministrator) {
                     val scope0 = editors.firstOrNull { it.userId == u.id }?.scope ?: dev.nitrate.core.admin.MetadataEditorScope.NONE
                     fun set(next: dev.nitrate.core.admin.MetadataEditorScope) {
-                        scope.launch { runCatching { repository.setMetadataEditor(u.id, next) }.onFailure { notify("${it.message}") }; tick++ }
+                        scope.launch { runCatching { repository.setMetadataEditor(u.id, next) }.onFailure { notify("${it.said()}") }; tick++ }
                     }
                     item(key = "editor") {
                         ListItem(
@@ -826,7 +829,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val list = result?.getOrNull() ?: run {
-        Text(result?.exceptionOrNull()?.let { stringResource(R.string.admin_edits_load_failed, it.message.toString()) } ?: stringResource(R.string.admin_loading))
+        Text(result?.exceptionOrNull()?.let { stringResource(R.string.admin_edits_load_failed, it.saidText().toString()) } ?: stringResource(R.string.admin_loading))
         return
     }
     if (list.isEmpty()) {
@@ -839,7 +842,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
             ListItem(
                 selected = false,
                 onClick = { if (e.canUndo) undoing = e },
-                headlineContent = { Text("${e.itemName.ifBlank { stringResource(R.string.admin_a_title) }} · ${e.kind.label}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                headlineContent = { Text(stringResource(R.string.admin_edit_headline, e.itemName.ifBlank { stringResource(R.string.admin_a_title) }, e.kind.label.text()), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = {
                     Text(listOf(dev.nitrate.core.playback.agoLabel(e.atMs, now).text(), e.userName, e.summary).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
@@ -859,7 +862,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
                         scope.launch {
                             runCatching { repository.undoMetadataEdit(e.id) }
                                 .onSuccess { notify(context.getString(R.string.admin_undone, e.itemName)); tick++ }
-                                .onFailure { notify(context.getString(R.string.admin_undo_failed, it.message.toString())) }
+                                .onFailure { notify(context.getString(R.string.admin_undo_failed, it.said().toString())) }
                         }
                     }, modifier = Modifier.focusRequester(confirm)) { Text(stringResource(R.string.admin_undo)) }
                     OutlinedButton(onClick = { undoing = null }) { Text(stringResource(R.string.cancel)) }
@@ -879,12 +882,12 @@ internal fun LogoPreview(repository: MediaServer, item: MediaItem, type: ImageTy
     val use = remember { FocusRequester() }
     Dialog(onDismissRequest = onBack, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.width(940.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.admin_logo_preview_title, type.label.lowercase()), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.admin_logo_preview_title, type.lower.text()), style = MaterialTheme.typography.headlineSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.width(600.dp).height(338.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black)) {
                     AsyncImage(repository.backdropUrl(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x99000000), Color.Transparent))))
-                    AsyncImage(img.url, stringResource(R.string.admin_image_description, type.label.lowercase()), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                    AsyncImage(img.url, stringResource(R.string.admin_image_description, type.lower.text()), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                         modifier = Modifier.align(Alignment.BottomStart).padding(24.dp).width(270.dp).height(110.dp))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -896,9 +899,9 @@ internal fun LogoPreview(repository: MediaServer, item: MediaItem, type: ImageTy
                     }
                 }
             }
-            Text(dev.nitrate.core.admin.RemoteImages.band(type, img, episode), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(dev.nitrate.core.admin.RemoteImages.band(type, img, episode).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onUse, modifier = Modifier.focusRequester(use)) { Text(stringResource(R.string.admin_use_this, type.label.lowercase())) }
+                Button(onClick = onUse, modifier = Modifier.focusRequester(use)) { Text(stringResource(R.string.admin_use_this, type.lower.text())) }
                 OutlinedButton(onClick = onBack) { Text(stringResource(R.string.admin_back)) }
             }
         }
@@ -925,16 +928,16 @@ private fun FromLink(repository: MediaServer, item: MediaItem, type: ImageType, 
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.width(900.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.admin_from_link_title, type.label), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.admin_from_link_title, type.label.text()), style = MaterialTheme.typography.headlineSmall)
             Text(".jpg · .png · .webp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             dev.nitrate.tv.ui.components.TvTextField(text, { text = it }, "https://…", Modifier.fillMaxWidth().focusRequester(first))
-            if (url.isNotEmpty() && problem != null) Text(problem, color = MaterialTheme.colorScheme.error)
+            if (url.isNotEmpty() && problem != null) Text(problem.text(), color = MaterialTheme.colorScheme.error)
             if (problem == null) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.height(220.dp).aspectRatio(shown.width?.let { w -> shown.height?.let { h -> w.toFloat() / h } } ?: 1f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF202330))) {
-                    AsyncImage(url, stringResource(R.string.admin_image_at_address, type.label.lowercase()), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    AsyncImage(url, stringResource(R.string.admin_image_at_address, type.lower.text()), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (facts == null) stringResource(R.string.admin_loading_image) else dev.nitrate.core.admin.RemoteImages.band(type, shown, episode).removePrefix("Link · Textless · "), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (facts == null) stringResource(R.string.admin_loading_image) else dev.nitrate.core.admin.RemoteImages.band(type, shown, episode, source = false).text(), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.admin_best_size, dev.nitrate.core.admin.RemoteImages.spec(type, episode).line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -956,7 +959,7 @@ private fun FixRunBar(at: Int, run: List<dev.nitrate.core.admin.FixStep>, onSkip
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            if (step == null) stringResource(R.string.admin_fix_run_finished) else stringResource(R.string.admin_fixing, at + 1, run.size, step.title, step.type.label.lowercase()),
+            if (step == null) stringResource(R.string.admin_fix_run_finished) else stringResource(R.string.admin_fixing, at + 1, run.size, step.title.text(), step.type.lower.text()),
             style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         if (step != null) OutlinedButton(onClick = onSkip) { Text(stringResource(R.string.admin_skip)) }

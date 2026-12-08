@@ -2447,7 +2447,7 @@ class TvScreenshotTest {
 
     /** The overview's "Fix these": Manage on the first title with its bar, the found pictures of the kind it needs already open. */
     @Test fun manageFixRun() = shoot("tv-manage-fix-run") { c ->
-        val run = listOf(dev.nitrate.core.admin.FixStep("m1", dev.nitrate.core.admin.ImageType.LOGO, "Nitrate"), dev.nitrate.core.admin.FixStep("m2", dev.nitrate.core.admin.ImageType.PRIMARY, "Silver Screen"))
+        val run = listOf(dev.nitrate.core.admin.FixStep("m1", dev.nitrate.core.admin.ImageType.LOGO, dev.nitrate.core.words.Words.plain("Nitrate")), dev.nitrate.core.admin.FixStep("m2", dev.nitrate.core.admin.ImageType.PRIMARY, dev.nitrate.core.words.Words.plain("Silver Screen")))
         dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1", images = true, fixRun = run)
     }
 

@@ -541,7 +541,7 @@ class ScreenshotTest {
 
     /** The overview's "Fix these" on the phone: Manage's bar over the first title, its found pictures open. */
     @Test fun manageFixRun() = shoot("phone-manage-fix-run") { actions ->
-        val run = listOf(dev.nitrate.core.admin.FixStep("m1", dev.nitrate.core.admin.ImageType.LOGO, "Nitrate"), dev.nitrate.core.admin.FixStep("m2", dev.nitrate.core.admin.ImageType.PRIMARY, "Silver Screen"))
+        val run = listOf(dev.nitrate.core.admin.FixStep("m1", dev.nitrate.core.admin.ImageType.LOGO, dev.nitrate.core.words.Words.plain("Nitrate")), dev.nitrate.core.admin.FixStep("m2", dev.nitrate.core.admin.ImageType.PRIMARY, dev.nitrate.core.words.Words.plain("Silver Screen")))
         dev.nitrate.mobile.ui.ManageItemScreen(actions, "m1", images = true, fixRun = run)
     }
 

@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.admin.ImageType
 import dev.nitrate.core.admin.ItemMetadata
 import dev.nitrate.core.admin.MetadataEditKind
@@ -164,21 +165,21 @@ class MetadataEditorsTest {
         c.account()
         refuse = HttpStatusCode.Forbidden to """{"message":"You cannot edit this title"}"""
         try { c.saveMetadata(metadata()); fail("refused") } catch (e: MetadataEditRefused) {
-            assertEquals("You cannot edit this title", e.message)
+            assertEquals("You cannot edit this title", e.words.english())
             assertEquals(403, e.status)
         }
         refuse = HttpStatusCode.TooManyRequests to """{"message":"Too many changes. Wait a minute, then try again."}"""
         try { c.refreshItem(item, RefreshMode.NEW_FILES, false, false); fail("refused") } catch (e: MetadataEditRefused) {
-            assertEquals("Too many changes. Wait a minute, then try again.", e.message)
+            assertEquals("Too many changes. Wait a minute, then try again.", e.words.english())
         }
         // No words from the server: Nitrate's own.
         refuse = HttpStatusCode.PayloadTooLarge to ""
         try { c.uploadImage(item, ImageType.PRIMARY, byteArrayOf(1), "image/jpeg"); fail("refused") } catch (e: MetadataEditRefused) {
-            assertEquals("That image is too large (20 MB at most)", e.message)
+            assertEquals("That image is too large (20 MB at most).", e.words.english())
         }
         refuse = HttpStatusCode.UnsupportedMediaType to ""
         try { c.uploadImage(item, ImageType.PRIMARY, byteArrayOf(1), "image/gif"); fail("refused") } catch (e: MetadataEditRefused) {
-            assertEquals("Only JPEG, PNG or WebP images can be added", e.message)
+            assertEquals("Only JPEG, PNG or WebP images can be added.", e.words.english())
         }
     }
 
@@ -201,12 +202,12 @@ class MetadataEditorsTest {
         assertTrue("POST /Nitrate/Metadata/Edits/e2/Undo" in calls)
         refuse = HttpStatusCode.BadRequest to """{"message":"This change was undone already"}"""
         try { c.undoMetadataEdit("e2"); fail("refused") } catch (e: MetadataEditRefused) {
-            assertEquals("This change was undone already", e.message)
+            assertEquals("This change was undone already", e.words.english())
         }
         // Jellyfin's ProblemDetails (404): its detail.
         refuse = HttpStatusCode.NotFound to """{"type":"x","title":"Not Found","status":404,"detail":"User not found"}"""
         try { c.setMetadataEditor("0123", MetadataEditorScope.NONE); fail("refused") } catch (e: MetadataEditRefused) {
-            assertEquals("User not found", e.message)
+            assertEquals("User not found", e.words.english())
         }
     }
 }

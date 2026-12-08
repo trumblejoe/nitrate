@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.together
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -186,7 +187,7 @@ fun ChatPanel(chat: GroupChat, groupName: String?, positionMs: () -> Long?, modi
     fun send(text: String, kind: ChatKind) {
         scope.launch {
             chat.send(text, kind, positionMs()).onSuccess { if (kind == ChatKind.TEXT) draft = ""; problem = null }
-                .onFailure { problem = it.message ?: couldNotSend }
+                .onFailure { problem = it.said() ?: couldNotSend }
         }
     }
     Column(

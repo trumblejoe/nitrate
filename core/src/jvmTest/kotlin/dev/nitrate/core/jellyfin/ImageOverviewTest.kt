@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.admin.ImageFlawKind
 import dev.nitrate.core.admin.ImageOverviewAsk
 import dev.nitrate.core.admin.ImageType
@@ -73,18 +74,18 @@ class ImageOverviewTest {
 
         assertEquals(5_200_000L, o.bytes)
         assertEquals(7, o.problemsTotal)
-        assertEquals("Poster", o.types[0].label)
-        assertEquals("Chapter", o.types[1].label)
+        assertEquals("Poster", o.types[0].label.english())
+        assertEquals("Chapter", o.types[1].label.english())
         assertEquals(1, o.gone)
         assertEquals(3, o.missing)
-        assertEquals("Films", o.kinds[0].label)
+        assertEquals("Films", o.kinds[0].label.english())
         assertEquals(2, o.kinds[0].missing[ImageType.LOGO])
         val pilot = o.problems[0]
         assertEquals("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", pilot.itemId)
         assertEquals(ItemKind.EPISODE, pilot.kind)
-        assertEquals("Show · S1E1", pilot.title)
-        assertEquals("Still: file missing", pilot.line)
-        assertEquals("Missing logo, backdrop · Poster small: 600×900", o.problems[1].line)
+        assertEquals("Show · S1E1", pilot.title.english())
+        assertEquals("Still: file missing", pilot.line.english())
+        assertEquals("Missing: Logo, Backdrop · Poster small: 600×900", o.problems[1].line.english())
         assertEquals(4_000_000L, o.largest.single().bytes)
     }
 
@@ -97,7 +98,7 @@ class ImageOverviewTest {
         )
         val run = dev.nitrate.core.admin.ImageFixRun.steps(problems)
         assertEquals(listOf("a" to ImageType.LOGO, "b" to ImageType.PRIMARY, "e" to ImageType.PRIMARY), run.map { it.itemId to it.type })
-        assertEquals("Show · S1E1", run[2].title)
+        assertEquals("Show · S1E1", run[2].title.english())
         // Filtered by a kind: that kind where the title has a problem with it.
         assertEquals(ImageType.PRIMARY, dev.nitrate.core.admin.ImageFixRun.steps(problems, ImageType.PRIMARY)[0].type)
         assertEquals(listOf("a", "e"), dev.nitrate.core.admin.ImageFixRun.missingIds(problems))
