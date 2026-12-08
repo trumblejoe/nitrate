@@ -368,9 +368,12 @@ fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: S
         Wordmark(Modifier.padding(start = 12.dp, bottom = 16.dp))
         tabs.forEachIndexed { i, tab ->
             val on = i == selected
+            val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (on) accent.copy(alpha = 0.22f) else Color.Transparent)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) }).padding(horizontal = 14.dp, vertical = 11.dp),
+                    .focusRing(source, 24.dp)
+                    .selectable(selected = on, interactionSource = source, indication = androidx.compose.material3.ripple(), role = Role.Tab, onClick = { onSelect(i) })
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(tab.icon, null, tint = if (on) chosen else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
@@ -379,11 +382,14 @@ fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: S
             }
             if (on && host.sections.size > 1) host.sections.forEach { s ->
                 val here = s.id == host.current
+                val sectionSource = remember(s.id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Row(Modifier.padding(start = 30.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(2.dp).fillMaxHeight().background(accent.copy(alpha = 0.5f)))
                     Row(
                         Modifier.padding(start = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .selectable(selected = here, role = Role.Tab, onClick = { host.onSelect(s.id) }).padding(horizontal = 12.dp, vertical = 8.dp),
+                            .focusRing(sectionSource, 16.dp)
+                            .selectable(selected = here, interactionSource = sectionSource, indication = androidx.compose.material3.ripple(), role = Role.Tab, onClick = { host.onSelect(s.id) })
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(s.label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (here) FontWeight.Bold else FontWeight.Normal, color = if (here) chosen else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

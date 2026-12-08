@@ -19,6 +19,8 @@ class RetainedValues : ViewModel() {
 @Suppress("UNCHECKED_CAST")
 @Composable
 fun <T> retained(key: String, initial: () -> T): MutableState<T> {
-    val holder: RetainedValues = viewModel(key = "retained-values")
+    // Built by the lambda, not by reflection: only Android can make a ViewModel from its class alone
+    // (the desktop and iOS throw "Factory.create(String, CreationExtras) is not implemented").
+    val holder: RetainedValues = viewModel(key = "retained-values") { RetainedValues() }
     return remember(key) { holder.values.getOrPut(key) { mutableStateOf(initial()) } } as MutableState<T>
 }

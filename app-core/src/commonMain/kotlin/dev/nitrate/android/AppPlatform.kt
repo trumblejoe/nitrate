@@ -31,6 +31,12 @@ interface AppPlatform {
     val deviceKind: DeviceKind
     val identity: ClientIdentity
 
+    /**
+     * Whether the phone's remote can steer this app round its pages (arrows, OK, Back, Home) and
+     * choose for it (Search, a library or title's page, typing): Nitrate on a TV, and on a PC.
+     */
+    val steerable: Boolean get() = deviceKind == DeviceKind.TV
+
     /** Which app this is in device backups and updates: "tv", "mobile" or "ios". */
     val appKind: String
     val stores: AppStores

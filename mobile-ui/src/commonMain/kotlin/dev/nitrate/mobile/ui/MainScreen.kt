@@ -44,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,6 +104,17 @@ fun bottomInset(extra: Dp): Dp = extra + WindowInsets.navigationBars.asPaddingVa
 @Composable
 fun screenListPadding() = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = ScreenPadding, bottom = bottomInset(ScreenPadding))
 
+/**
+ * Home, or Search with words, that the phone's remote asked an app it steers for (GoHome,
+ * GoToSearch, SendString: `MobileApp` comes back to the main screen first). Kept until
+ * [MainScreen] shows and switches to it, since the main screen isn't composed under another page.
+ */
+object RemoteTabs {
+    data class Ask(val search: Boolean, val query: String = "")
+
+    val ask = kotlinx.coroutines.flow.MutableStateFlow<Ask?>(null)
+}
+
 /** Every tab full-bleed, with a floating glass navigation pill over it. */
 @Composable
 fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut: () -> Unit) {
@@ -125,6 +137,15 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     if (pickingRemote) RemotePicker(actions) { pickingRemote = false }
     // Back from another tab returns Home rather than leaving the app.
     BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
+    // The phone's remote: Home, or Search with its words (in place of a search already open, so they change).
+    val remoteAsk by RemoteTabs.ask.collectAsState()
+    var remoteSearch by remember { mutableStateOf(RemoteTabs.Ask(search = true)) }
+    LaunchedEffect(remoteAsk) {
+        val ask = remoteAsk ?: return@LaunchedEffect
+        if (ask.search) remoteSearch = ask
+        tab = if (ask.search) Tab.SEARCH else Tab.HOME
+        RemoteTabs.ask.value = null
+    }
 
     var playingElsewhere by remember { mutableStateOf(false) }
     var listening by remember { mutableStateOf(false) }
@@ -143,7 +164,7 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
         val padded = Modifier.fillMaxSize().padding(bottom = NavBarClearance)
         when (tab) {
             Tab.HOME -> HomeTab(actions, Modifier.fillMaxSize(), onSearch = { tab = Tab.SEARCH })
-            Tab.SEARCH -> SearchScreen(actions, Modifier.fillMaxSize())
+            Tab.SEARCH -> androidx.compose.runtime.key(remoteSearch) { SearchScreen(actions, Modifier.fillMaxSize(), initialQuery = remoteSearch.query) }
             Tab.LIBRARIES -> LibrariesTab(actions, padded)
             Tab.DOWNLOADS -> DownloadsScreen(actions, padded)
             Tab.WRITING -> WritingScreen(actions, onBack = null, modifier = padded)

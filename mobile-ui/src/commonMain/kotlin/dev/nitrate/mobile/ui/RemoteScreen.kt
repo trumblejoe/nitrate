@@ -183,7 +183,7 @@ fun RemoteScreen(actions: AppActions, sessionId: String, target: RemoteTarget? =
                     }
                 }
             }
-            // Nitrate on a TV: choose on the phone, type, and go straight to a page (not over something playing).
+            // Nitrate on a TV or PC: choose on the phone, type, and go straight to a page (not over something playing).
             if (view?.choosable == true) {
                 val name = view?.deviceName ?: stringResource(Res.string.remote_screen_the_tv)
                 ChooseActions(

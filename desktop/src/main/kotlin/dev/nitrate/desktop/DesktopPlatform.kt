@@ -101,6 +101,9 @@ class DesktopPlatform(
     private val settings = FileKeyValues(File(folders.data, "device.properties"))
 
     override val deviceKind: DeviceKind = DeviceKind.TABLET
+
+    // The phone's remote steers the PC as it does a TV (mobile-ui `MobileApp`, `DesktopWindow.press`).
+    override val steerable: Boolean = true
     override val identity: ClientIdentity = ClientIdentity(
         clientName = "Nitrate",
         version = version.name,

@@ -8,6 +8,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.click
@@ -35,13 +38,13 @@ import kotlin.test.assertEquals
  */
 @OptIn(ExperimentalTestApi::class)
 class DesktopWindowTest {
-    private fun container(): AppContainer {
+    private fun container(server: FakeServer = FakeServer()): AppContainer {
         val home = kotlin.io.path.createTempDirectory("nitrate-desktop-test").toFile()
         val platform = DesktopPlatform(
             DesktopVersion("0.1.0", 1, UpdateChannel.NONE),
             DesktopFolders(File(home, "data"), File(home, "cache"), File(home, "downloads")),
         )
-        return AppContainer(platform, "test", "0", serverOverride = FakeServer(), downloadStoreOverride = MemoryDownloadStore())
+        return AppContainer(platform, "test", "0", serverOverride = server, downloadStoreOverride = MemoryDownloadStore())
     }
 
     private fun SemanticsNodeInteractionsProvider.save(name: String) {
@@ -66,6 +69,65 @@ class DesktopWindowTest {
         save("desktop-home")
         assertTrue(onAllNodes(settingsTab).fetchSemanticsNodes().isNotEmpty(), "the Settings tab is there")
         assertSpeaks("desktop-home")
+    }
+
+    /**
+     * The phone's remote steers the PC as it does a TV: the PC says it takes the arrow pad and the
+     * choosing commands, Show on opens the title's page, and Type searches for the words.
+     */
+    @Test
+    fun thePhoneRemoteSteersIt() = runDesktopComposeUiTest(1280, 800) {
+        val server = FakeServer()
+        val c = container(server)
+        setContent { DesktopContent(c, MutableStateFlow(null), c.platform.cacheDir) }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(settingsTab).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        for (command in listOf("MoveUp", "Select", "Back", "GoHome", "GoToSearch", "DisplayContent", "SendString")) {
+            assertTrue(command in server.acceptedCommands, "the PC reports $command")
+        }
+        // Show on SG2: the show's page.
+        server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General("DisplayContent", mapOf("ItemId" to server.series.id, "ItemType" to "Series")))
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Seasons", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        save("desktop-remote-details")
+        // Type on SG2: back to the main screen, searching for the words.
+        server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General("SendString", mapOf("String" to "Night Reel")))
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Night Reel")).fetchSemanticsNodes().any { n -> n.config.contains(androidx.compose.ui.semantics.SemanticsProperties.EditableText) } }
+        waitForIdle()
+        save("desktop-remote-search")
+        // Go to Home.
+        server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General("GoHome", emptyMap()))
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Night Reel")).fetchSemanticsNodes().none { n -> n.config.contains(androidx.compose.ui.semantics.SemanticsProperties.EditableText) } }
+    }
+
+    /**
+     * The phone remote's arrows move focus round the page on the PC (a desktop's own arrow keys
+     * don't; only Tab does): down the rail, right into a row, along it, left back to the rail, with
+     * the focus ring showing where it is.
+     */
+    @Test
+    fun thePhoneRemotesArrowsMoveFocus() = runDesktopComposeUiTest(1280, 800) {
+        val server = FakeServer()
+        val c = container(server)
+        setContent { DesktopContent(c, MutableStateFlow(null), c.platform.cacheDir) }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(settingsTab).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        fun focused(): String = onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { n ->
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString().orEmpty()
+        }
+        fun press(command: String): String {
+            server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General(command, emptyMap()))
+            waitForIdle()
+            return focused()
+        }
+        assertEquals("Home", press("MoveDown"), "the first arrow focuses the first thing on the page")
+        assertEquals("Remote", press("MoveDown"))
+        val card = press("MoveRight")
+        assertTrue(card.startsWith("Nitrate"), "right from the rail reaches the first card ($card)")
+        assertTrue(press("MoveRight").startsWith("The Night Reel"), "along the row")
+        save("desktop-remote-focus")
+        assertTrue(press("MoveDown").contains("S2:E5"), "down to the next row")
+        assertEquals("Settings", press("MoveLeft"), "left back to the rail")
     }
 
     /**

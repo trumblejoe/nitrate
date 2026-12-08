@@ -468,6 +468,8 @@
     <string name="mobile_app_start_failed">Could not start</string>
     <string name="mobile_app_start_failed_hint">Something went wrong. Try again in a moment.</string>
     <string name="mobile_app_message">Message</string>
+    <string name="mobile_app_title_missing">That title is not on the server</string>
+    <string name="mobile_app_session_failed">Could not start the Group Watch Session</string>
 
     <!-- Who is watching (profiles) and the PIN pad -->
     <string name="profiles_unreachable">Cannot reach %1$s right now.</string>
@@ -610,7 +612,7 @@
     <string name="choose_for_tv_choosing">Choosing for %1$s</string>
     <string name="choose_for_tv_showing">Showing it on %1$s</string>
     <string name="choose_for_tv_unreachable">Could not reach %1$s</string>
-    <string name="choose_for_tv_show">Show on TV</string>
+    <string name="choose_for_tv_show">Show on %1$s</string>
     <string name="choose_for_tv_done">Done</string>
 
     <!-- Shared components -->

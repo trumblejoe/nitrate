@@ -769,6 +769,10 @@ class FakeServer : MediaServer {
 
     /** The server's live connection, for tests to say what arrives (messages between the user's devices); nothing otherwise. */
     val serverEvents = kotlinx.coroutines.flow.MutableSharedFlow<dev.nitrate.core.events.ServerEvent>(extraBufferCapacity = 32)
+
+    /** The remote commands this client said it takes (`acceptCommands`): what a phone's remote may send it. */
+    val acceptedCommands = mutableListOf<String>()
+    override fun acceptCommands(commands: List<String>) { acceptedCommands += commands }
     override fun events(): kotlinx.coroutines.flow.Flow<dev.nitrate.core.events.ServerEvent> = serverEvents
 
     /** Messages sent to other sessions, as (session, header, text). */

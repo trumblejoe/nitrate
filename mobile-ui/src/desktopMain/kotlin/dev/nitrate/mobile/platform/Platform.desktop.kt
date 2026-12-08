@@ -84,6 +84,8 @@ actual fun rememberPlatformActions(): PlatformActions {
             toast = DesktopToasts::show,
             // The PC's own volume is the user's; Nitrate's player has its own (mpv's volume).
             adjustVolume = { command -> DesktopVolume.handler?.invoke(command) },
+            pressKey = DesktopWindow::press,
+            showApp = DesktopWindow::show,
         )
     }
 }
@@ -132,6 +134,42 @@ object DesktopWindow {
             event.key == androidx.compose.ui.input.key.Key.Escape && fullscreen.value -> { fullscreen.value = false; true }
             // [ ] over a row of a page: that row's look.
             else -> dev.nitrate.mobile.ui.RowStyleKeys.key(event)
+        }
+    }
+
+    /**
+     * The phone remote's arrow pad (`PlatformActions.pressKey`): the key pressed in Nitrate's own
+     * window, as the mouse's back button presses Esc. The player's overlay window (or another window
+     * of Nitrate's over the main one) takes it while it shows, since the player's keys are there.
+     * Only Nitrate sees these keys: nothing goes to other apps or to Windows.
+     */
+    fun press(command: String) {
+        val code = when (command) {
+            "MoveUp" -> java.awt.event.KeyEvent.VK_UP
+            "MoveDown" -> java.awt.event.KeyEvent.VK_DOWN
+            "MoveLeft" -> java.awt.event.KeyEvent.VK_LEFT
+            "MoveRight" -> java.awt.event.KeyEvent.VK_RIGHT
+            "Select" -> java.awt.event.KeyEvent.VK_ENTER
+            "Back" -> java.awt.event.KeyEvent.VK_ESCAPE
+            else -> return
+        }
+        java.awt.EventQueue.invokeLater {
+            val main = frame ?: return@invokeLater
+            val window = main.ownedWindows.lastOrNull { it.isShowing } ?: main
+            val target = window.mostRecentFocusOwner ?: window
+            val now = System.currentTimeMillis()
+            for (id in listOf(java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.KEY_RELEASED)) {
+                target.dispatchEvent(java.awt.event.KeyEvent(target, id, now, 0, code, java.awt.event.KeyEvent.CHAR_UNDEFINED))
+            }
+        }
+    }
+
+    /** Out of the taskbar and in front (`PlatformActions.showApp`), for a page the phone's remote chose. */
+    fun show() {
+        java.awt.EventQueue.invokeLater {
+            val main = frame ?: return@invokeLater
+            if (main.extendedState and java.awt.Frame.ICONIFIED != 0) main.extendedState = main.extendedState and java.awt.Frame.ICONIFIED.inv()
+            main.toFront()
         }
     }
 

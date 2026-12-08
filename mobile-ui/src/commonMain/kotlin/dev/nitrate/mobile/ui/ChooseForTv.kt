@@ -133,7 +133,7 @@ fun ChoosingBanner(actions: AppActions, itemId: String?, modifier: Modifier = Mo
                     }.isSuccess
                     platform.toast(if (ok) getString(Res.string.choose_for_tv_showing, t.deviceName) else getString(Res.string.choose_for_tv_unreachable, t.deviceName))
                 }
-            }) { Text(stringResource(Res.string.choose_for_tv_show), color = MaterialTheme.colorScheme.inversePrimary) }
+            }) { Text(stringResource(Res.string.choose_for_tv_show, t.deviceName), color = MaterialTheme.colorScheme.inversePrimary) }
         }
         TextButton(onClick = { ChooseForTv.done() }) { Text(stringResource(Res.string.choose_for_tv_done), color = MaterialTheme.colorScheme.inversePrimary) }
     }

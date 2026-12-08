@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -150,14 +151,38 @@ fun Modifier.sharedArtwork(key: String?): Modifier {
 fun Modifier.pressable(onClick: () -> Unit, role: Role = Role.Button, onLongClick: (() -> Unit)? = null): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "press")
+    val focused by source.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.95f else if (focused) 1.03f else 1f, label = "press")
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val scaled = this.graphicsLayer { scaleX = scale; scaleY = scale }
+    val scaled = this.graphicsLayer { scaleX = scale; scaleY = scale }.focusRing(source)
     if (onLongClick == null) return scaled.clickable(source, indication = null, role = role, onClick = onClick)
     return scaled.combinedClickable(
         interactionSource = source, indication = null, role = role, onClick = onClick,
         onLongClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onLongClick() },
     ).secondaryClick(onLongClick)
+}
+
+/**
+ * A ring just inside what has focus from a keyboard or the phone's remote (the PC; a tablet's
+ * keyboard), so it's clear where the arrows are. Touch never focuses these and a mouse click
+ * doesn't either, so they never show it. Inside the edge, since many callers clip first.
+ */
+@Composable
+fun Modifier.focusRing(source: androidx.compose.foundation.interaction.InteractionSource, corner: androidx.compose.ui.unit.Dp = 16.dp): Modifier {
+    val focused by source.collectIsFocusedAsState()
+    val ring = MaterialTheme.colorScheme.onBackground
+    return drawWithContent {
+        drawContent()
+        if (focused) {
+            val w = 3.dp.toPx()
+            drawRoundRect(
+                ring, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx()),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+            )
+        }
+    }
 }
 
 /**

@@ -4,6 +4,8 @@ package dev.nitrate.mobile.ui
 
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.mobile_app_message
+import dev.nitrate.mobile.ui.res.mobile_app_session_failed
+import dev.nitrate.mobile.ui.res.mobile_app_title_missing
 import dev.nitrate.mobile.ui.res.mobile_app_ok
 import dev.nitrate.mobile.ui.res.mobile_app_play_on_failed
 import dev.nitrate.mobile.ui.res.mobile_app_play_on_failed_hint
@@ -646,6 +648,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         // What other apps ask of this one: play something here, show a message, change volume.
         var message by remember { mutableStateOf<Pair<String, String>?>(null) }
         val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
+        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
         // In a watch group, or invited into one: ask once whether Nitrate may notify (Android 13+ notifies
         // nothing until allowed, and the switches for these are on from the start).
         val partnersNow by container.partners.collectAsState()
@@ -723,9 +726,53 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     is dev.nitrate.core.events.ServerEvent.General -> when (e.name) {
                         "DisplayMessage" -> message = (e.arguments["Header"] ?: getString(Res.string.mobile_app_message)) to e.arguments["Text"].orEmpty()
                         "VolumeUp", "VolumeDown", "ToggleMute", "Mute", "Unmute" -> platformActions.adjustVolume(e.name)
+                        // The phone's remote steering this app (only those that report it take these: the PC,
+                        // `AppPlatform.steerable`): its arrow pad pressed as keys here, and its Go to, Show on and Type.
+                        "MoveUp", "MoveDown", "MoveLeft", "MoveRight" ->
+                            // The player's own keys there (seek, volume); on pages the arrows move focus
+                            // themselves, since a desktop's arrow keys don't (only Tab does). Nothing focused
+                            // yet: the first thing on the page takes it.
+                            if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) == true) platformActions.pressKey(e.name)
+                            else if (!focusManager.moveFocus(remoteDirection(e.name))) focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Enter)
+                        "Select", "Back" -> platformActions.pressKey(e.name)
+                        "GoHome", "GoToSearch", "SendString" -> {
+                            val text = e.arguments["String"]
+                            if (e.name != "SendString" || text != null) {
+                                platformActions.showApp()
+                                // Back to the main screen, which switches to Home or Search (with the words typed).
+                                RemoteTabs.ask.value = RemoteTabs.Ask(search = e.name != "GoHome", query = text.orEmpty())
+                                nav.popBackStack(MainRoute, inclusive = false)
+                            }
+                        }
+                        "DisplayContent" -> e.arguments["ItemId"]?.let { id ->
+                            platformActions.showApp()
+                            when (e.arguments["ItemType"]) {
+                                "CollectionFolder", "UserView" -> nav.navigate(LibraryRoute(id))
+                                "Playlist" -> nav.navigate(PlaylistRoute(id))
+                                else -> nav.navigate(DetailsRoute(id))
+                            }
+                        }
                         else -> Unit
                     }
                     else -> Unit
+                }
+            }
+        }
+        // A phone's remote: "Start a Group Watch Session" hosted here (an app it steers: the PC, as the TV does). It
+        // gathers longer than the usual minute (the phone's Start now says when) and plays here, counting for the
+        // group, through the guards, in place of a player already open.
+        LaunchedEffect(Unit) {
+            container.remote.sessionStarts.collect { ask ->
+                val group = container.partners.value?.groups?.firstOrNull { it.id == ask.groupId }
+                val item = runCatching { container.server.getItem(ask.itemId) }.getOrNull()
+                val error = if (item == null) getString(Res.string.mobile_app_title_missing) else
+                    container.startWatchingNow(item, group, gatherMinutes = dev.nitrate.core.partners.GroupWatchSession.REMOTE_GATHER_MINUTES)
+                if (error != null || item == null) {
+                    message = getString(Res.string.mobile_app_session_failed) to error.orEmpty()
+                } else {
+                    platformActions.showApp()
+                    if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) == true) nav.popBackStack()
+                    guarded(item.copy(watchGroupId = ask.groupId), false, null, dev.nitrate.core.partners.PlayOrigin.GroupCard(ask.groupId))
                 }
             }
         }
@@ -801,3 +848,11 @@ fun GuardDialog(ask: GuardDecision.Ask, onAnswer: (GuardAction) -> Unit) {
 
 /** Asked once whether Nitrate may notify about watch groups (kept on the device). */
 private const val ASKED_NOTIFY_KEY = "notify.asked.watchgroups"
+
+/** The phone remote's arrow ("MoveUp"…) as the way focus moves. */
+private fun remoteDirection(command: String) = when (command) {
+    "MoveUp" -> androidx.compose.ui.focus.FocusDirection.Up
+    "MoveDown" -> androidx.compose.ui.focus.FocusDirection.Down
+    "MoveLeft" -> androidx.compose.ui.focus.FocusDirection.Left
+    else -> androidx.compose.ui.focus.FocusDirection.Right
+}

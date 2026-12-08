@@ -48,6 +48,13 @@ class PlatformActions(
     val adjustVolume: (command: String) -> Unit,
     /** Opens what the platform handed over to open (an Android Intent, such as a settings page). */
     val launch: (Any) -> Unit = {},
+    /**
+     * The phone remote's arrow pad on an app it steers (`AppPlatform.steerable`: the PC): "MoveUp",
+     * "MoveDown", "MoveLeft", "MoveRight", "Select" or "Back", pressed as keys in the app's own window.
+     */
+    val pressKey: (command: String) -> Unit = {},
+    /** Brings the app's window forward (out of the taskbar) for a page the phone's remote chose. */
+    val showApp: () -> Unit = {},
 )
 
 @Composable
