@@ -554,7 +554,7 @@ private fun LazyListScope.subtitlesPage(
 @Composable
 fun ScopeTag(scope: dev.nitrate.core.settings.SettingScope, profile: String? = null) {
     Text(
-        scope.label(stringResource(R.string.playback_settings_scope_tv), profile),
+        scope.label(tv = true, profile).text(),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier

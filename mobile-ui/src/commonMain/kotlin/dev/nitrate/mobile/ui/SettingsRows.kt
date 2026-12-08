@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.selection.toggleable
@@ -114,7 +115,7 @@ internal fun Link(title: String, detail: String?, onClick: () -> Unit) {
 @Composable
 internal fun ScopeTag(scope: dev.nitrate.core.settings.SettingScope, profile: String? = null) {
     Text(
-        scope.label("phone", profile),
+        scope.label(tv = false, profile).text(),
         style = MaterialTheme.typography.labelMedium,
         color = accentColor(),
         modifier = Modifier

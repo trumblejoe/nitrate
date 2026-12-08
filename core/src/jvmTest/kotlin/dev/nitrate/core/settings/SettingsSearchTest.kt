@@ -1,37 +1,40 @@
 package dev.nitrate.core.settings
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SettingsSearchTest {
+    private fun find(query: String, tv: Boolean, admin: Boolean = false) = SettingsSearch.find(query, tv, admin) { it.english() }
+
     @Test fun `names come first`() {
-        assertEquals("Subtitle size", SettingsSearch.find("subtitle size", tv = true).first().title)
-        assertEquals("Audio sync", SettingsSearch.find("audio sync", tv = false).first().title)
+        assertEquals("Subtitle size", find("subtitle size", tv = true).first().title.english())
+        assertEquals("Audio sync", find("audio sync", tv = false).first().title.english())
     }
 
     @Test fun `other words find it too`() {
-        assertTrue(SettingsSearch.find("night mode", tv = true).any { it.place == SettingsPlace.SOUND })
-        assertTrue(SettingsSearch.find("christmas", tv = true).any { it.place == SettingsPlace.DISPLAY_EFFECTS })
-        assertTrue(SettingsSearch.find("atmos", tv = true).any { it.title == "Lossless and object audio" })
-        assertTrue(SettingsSearch.find("pip", tv = false).any { it.title == "Picture-in-picture" })
+        assertTrue(find("night mode", tv = true).any { it.place == SettingsPlace.SOUND })
+        assertTrue(find("christmas", tv = true).any { it.place == SettingsPlace.DISPLAY_EFFECTS })
+        assertTrue(find("atmos", tv = true).any { it.title.english() == "Lossless and object audio" })
+        assertTrue(find("pip", tv = false).any { it.title.english() == "Picture-in-picture" })
     }
 
     @Test fun `only what this app has`() {
-        assertTrue(SettingsSearch.find("refresh rate", tv = false).none { it.on == SettingsOn.TV })
-        assertTrue(SettingsSearch.find("new episodes", tv = true).isEmpty())
-        assertTrue(SettingsSearch.find("library health", tv = true).isEmpty())
-        assertEquals("Library health", SettingsSearch.find("library health", tv = true, admin = true).first().title)
+        assertTrue(find("refresh rate", tv = false).none { it.on == SettingsOn.TV })
+        assertTrue(find("new episodes", tv = true).isEmpty())
+        assertTrue(find("library health", tv = true).isEmpty())
+        assertEquals("Library health", find("library health", tv = true, admin = true).first().title.english())
         // One page for both phone checks, found by its name and by the two old pages' names.
-        assertEquals("Check with your phone", SettingsSearch.find("phone watches", tv = false).first().title)
-        assertEquals("Check with your phone", SettingsSearch.find("audio sync check", tv = false).first().title)
-        assertTrue(SettingsSearch.find("judder camera", tv = false).any { it.place == SettingsPlace.PHONE_CHECK })
-        assertTrue(SettingsSearch.find("check with your phone", tv = true).isEmpty())
-        assertTrue(SettingsSearch.find("phone watches", tv = true).isEmpty())
+        assertEquals("Check with your phone", find("phone watches", tv = false).first().title.english())
+        assertEquals("Check with your phone", find("audio sync check", tv = false).first().title.english())
+        assertTrue(find("judder camera", tv = false).any { it.place == SettingsPlace.PHONE_CHECK })
+        assertTrue(find("check with your phone", tv = true).isEmpty())
+        assertTrue(find("phone watches", tv = true).isEmpty())
     }
 
     @Test fun `every word typed must match`() {
-        assertTrue(SettingsSearch.find("subtitle banana", tv = true).isEmpty())
-        assertTrue(SettingsSearch.find("   ", tv = true).isEmpty())
+        assertTrue(find("subtitle banana", tv = true).isEmpty())
+        assertTrue(find("   ", tv = true).isEmpty())
     }
 }

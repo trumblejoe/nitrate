@@ -1,6 +1,9 @@
 package dev.nitrate.android.words
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import dev.nitrate.app.words.res.Res
 import dev.nitrate.app.words.res.allPluralStringResources
 import dev.nitrate.app.words.res.allStringResources
@@ -43,3 +46,13 @@ expect fun clockText(hour: Int, minute: Int): String
 
 /** A day of the week (0 = Sunday) in the user's language, in full or short. */
 expect fun weekdayText(day: Int, short: Boolean): String
+
+/**
+ * A lookup of [all] in the app's language, for matching what someone types (settings search): read
+ * once, off the main thread; words not read yet (the first moments) give nothing.
+ */
+@Composable
+fun rememberWritten(all: List<Words>): (Words) -> String {
+    val said by produceState(emptyMap<Words, String>(), all) { value = all.associateWith { it.string() } }
+    return remember(said) { { w: Words -> said[w].orEmpty() } }
+}

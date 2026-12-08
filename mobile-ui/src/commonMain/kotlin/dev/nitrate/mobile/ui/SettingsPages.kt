@@ -303,6 +303,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
     val headingFormats = stringResource(Res.string.settings_pages_heading_formats)
     val headingBurnIn = stringResource(Res.string.settings_pages_heading_burn_in)
     val headingServerAccount = stringResource(Res.string.settings_pages_heading_server_account)
+    val headingProfile = dev.nitrate.core.settings.SettingScope.PROFILE.label(tv = false, profile).text()
     val headingAllDevices = stringResource(Res.string.settings_pages_heading_all_devices)
     val headingThisDevice = stringResource(Res.string.settings_pages_heading_this_device)
 
@@ -543,7 +544,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
             }
             SettingsPage.WATCHING -> {
                 // Each heading names where its settings apply, so no tag repeating it underneath.
-                heading(dev.nitrate.core.settings.SettingScope.PROFILE.label("phone", profile))
+                heading(headingProfile)
                 watchingSettings(prefs, updatePrefs)
                 heading(headingAllDevices)
                 item { Toggle(stringResource(Res.string.settings_pages_hide_spoilers), null, prefs.hideSpoilers) { v -> updatePrefs { it.copy(hideSpoilers = v) } } }

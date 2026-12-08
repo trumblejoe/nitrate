@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,7 +45,8 @@ fun SettingsHubScreen(
     val first = remember { FocusRequester() }
     val shown = sections.filter { it.links.isNotEmpty() }
     var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initialQuery) }
-    val found = remember(query, admin) { dev.nitrate.core.settings.SettingsSearch.find(query, tv = true, admin = admin) }
+    val say = dev.nitrate.android.words.rememberWritten(dev.nitrate.core.settings.SettingsSearch.allWords)
+    val found = remember(query, admin, say) { dev.nitrate.core.settings.SettingsSearch.find(query, tv = true, admin = admin, say = say) }
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 58.dp, vertical = 36.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -62,12 +64,12 @@ fun SettingsHubScreen(
             if (found.isEmpty()) item(key = "none") {
                 Text(stringResource(R.string.settings_hub_screen_no_match, query), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
             }
-            itemsIndexed(found, key = { _, e -> "found/${e.place}/${e.title}" }) { i, e ->
+            itemsIndexed(found, key = { _, e -> "found/${e.place}/${e.title.key}" }) { i, e ->
                 ListItem(
                     selected = false,
                     onClick = { onFound(e.place) },
-                    headlineContent = { Text(e.title) },
-                    supportingContent = { Text(e.place.path) },
+                    headlineContent = { Text(e.title.text()) },
+                    supportingContent = { Text(e.place.path.text()) },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )

@@ -865,7 +865,6 @@
     <string name="playback_settings_sub_styled">Styled subtitles (ASS/SSA)</string>
     <string name="playback_settings_burn_in">Server burns it in</string>
     <string name="playback_settings_burn_in_detail">For a kind this TV does not draw · the playback test checks each</string>
-    <string name="playback_settings_scope_tv">TV</string>
     <string name="playback_settings_updates">Updates</string>
     <string name="playback_settings_checking">Checking…</string>
     <string name="playback_settings_restarting">Restarting the server…</string>

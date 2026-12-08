@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.selection.toggleable
@@ -192,6 +193,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
     val groupTools = stringResource(Res.string.settings_screen_group_tools)
     val groupAbout = stringResource(Res.string.settings_screen_group_about)
 
+    val say = dev.nitrate.android.words.rememberWritten(dev.nitrate.core.settings.SettingsSearch.allWords)
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) }
         item { Text(stringResource(Res.string.settings_screen_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
@@ -209,9 +211,9 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
             )
         }
         if (query.isNotBlank()) {
-            val found = dev.nitrate.core.settings.SettingsSearch.find(query, tv = false, admin = account?.isAdmin == true)
+            val found = dev.nitrate.core.settings.SettingsSearch.find(query, tv = false, admin = account?.isAdmin == true, say = say)
             if (found.isEmpty()) item { Text(stringResource(Res.string.settings_screen_no_match, query), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
-            found.forEach { e -> item(key = "found/${e.place}/${e.title}") { Link(e.title, e.place.path) { openPlace(actions, e.place, ::open) } } }
+            found.forEach { e -> item(key = "found/${e.place}/${e.title.key}") { Link(e.title.text(), e.place.path.text()) { openPlace(actions, e.place, ::open) } } }
             return@LazyColumn
         }
         companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
