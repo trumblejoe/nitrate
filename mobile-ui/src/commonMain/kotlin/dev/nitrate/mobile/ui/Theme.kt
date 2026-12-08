@@ -7,8 +7,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 
-/** Warm amber accent, like light through nitrate film. Follows the system's light/dark setting. */
+/** The base dark and light colours; the chosen theme (core `look/AppTheme`) replaces most of them. */
 private val Dark = darkColorScheme(
     primary = Color(0xFFE8A33D),
     onPrimary = Color(0xFF1E1404),
@@ -83,10 +84,70 @@ fun NitrateTheme(content: @Composable () -> Unit) = NitrateTheme(dark = LocalFor
 @Composable
 fun AlwaysDark(content: @Composable () -> Unit) = NitrateTheme(dark = true, content = content)
 
+/**
+ * The chosen theme's dark colours (Display → Theme). Phones in light mode keep the light page and
+ * take only the theme's accent (its light shade) and shapes.
+ */
+private fun darkSchemeOf(t: dev.nitrate.core.look.ThemeTokens) = Dark.copy(
+    primary = Color(t.accent),
+    onPrimary = Color(t.onAccent),
+    primaryContainer = androidx.compose.ui.graphics.lerp(Color(t.ground), Color(t.accent), 0.3f),
+    onPrimaryContainer = Color(t.ink),
+    secondaryContainer = androidx.compose.ui.graphics.lerp(Color(t.ground), Color(t.accent), 0.28f),
+    onSecondaryContainer = Color(t.ink),
+    inversePrimary = Color(t.accent),
+    background = Color(t.ground),
+    onBackground = Color(t.ink),
+    surface = Color(t.ground),
+    onSurface = Color(t.ink),
+    surfaceVariant = Color(t.raisedHigh),
+    onSurfaceVariant = Color(t.inkMuted),
+    surfaceContainerLowest = androidx.compose.ui.graphics.lerp(Color(t.ground), Color.Black, 0.3f),
+    surfaceContainerLow = androidx.compose.ui.graphics.lerp(Color(t.ground), Color(t.raised), 0.5f),
+    surfaceContainer = Color(t.raised),
+    surfaceContainerHigh = androidx.compose.ui.graphics.lerp(Color(t.raised), Color(t.raisedHigh), 0.6f),
+    surfaceContainerHighest = Color(t.raisedHigh),
+    outline = androidx.compose.ui.graphics.lerp(Color(t.line), Color(t.inkMuted), 0.5f),
+    outlineVariant = Color(t.line),
+    inverseSurface = Color(t.raisedHigh),
+    inverseOnSurface = Color(t.ink),
+)
+
+private fun lightSchemeOf(t: dev.nitrate.core.look.ThemeTokens) = Light.copy(primary = Color(t.lightAccent), inversePrimary = Color(t.accent))
+
+/** A theme typeface: the bundled family once it ships, else the nearest system face. */
+private fun dev.nitrate.core.look.ThemeFont.family(): androidx.compose.ui.text.font.FontFamily = when (fallback) {
+    dev.nitrate.core.look.ThemeFont.Fallback.SERIF -> androidx.compose.ui.text.font.FontFamily.Serif
+    dev.nitrate.core.look.ThemeFont.Fallback.MONO -> androidx.compose.ui.text.font.FontFamily.Monospace
+    dev.nitrate.core.look.ThemeFont.Fallback.SANS -> androidx.compose.ui.text.font.FontFamily.SansSerif
+}
+
+private fun typographyOf(t: dev.nitrate.core.look.ThemeTokens): androidx.compose.material3.Typography {
+    val b = androidx.compose.material3.Typography()
+    val title = t.titleFont.family(); val body = t.bodyFont.family(); val label = t.labelFont.family()
+    fun androidx.compose.ui.text.TextStyle.with(f: androidx.compose.ui.text.font.FontFamily) = copy(fontFamily = f)
+    return b.copy(
+        displayLarge = b.displayLarge.with(title), displayMedium = b.displayMedium.with(title), displaySmall = b.displaySmall.with(title),
+        headlineLarge = b.headlineLarge.with(title), headlineMedium = b.headlineMedium.with(title), headlineSmall = b.headlineSmall.with(title),
+        titleLarge = b.titleLarge.with(body), titleMedium = b.titleMedium.with(body), titleSmall = b.titleSmall.with(body),
+        bodyLarge = b.bodyLarge.with(body), bodyMedium = b.bodyMedium.with(body), bodySmall = b.bodySmall.with(body),
+        labelLarge = b.labelLarge.with(label), labelMedium = b.labelMedium.with(label), labelSmall = b.labelSmall.with(label),
+    )
+}
+
+private fun shapesOf(t: dev.nitrate.core.look.ThemeTokens) = androidx.compose.material3.Shapes(
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(t.cornerSmall.dp / 2),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(t.cornerSmall.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(t.cornerMedium.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(t.cornerLarge.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(t.cornerLarge.dp * 4 / 3),
+)
+
 @Composable
 private fun NitrateTheme(dark: Boolean, content: @Composable () -> Unit) {
     val prefs = LocalDisplayPrefs.current
-    var scheme = if (dark) Dark else Light
+    val tokens = prefs.appTheme.tokens
+    var scheme = if (dark) darkSchemeOf(tokens) else lightSchemeOf(tokens)
     prefs.fixedAccent?.let {
         // Selected chips and similar highlights take a muted version of the accent.
         val container = androidx.compose.ui.graphics.lerp(scheme.background, it, 0.28f)
@@ -96,7 +157,9 @@ private fun NitrateTheme(dark: Boolean, content: @Composable () -> Unit) {
         scheme = scheme.copy(background = Color.Black, surface = Color.Black, surfaceContainer = Color(0xFF0E0E10), surfaceContainerHigh = Color(0xFF17171A))
     }
     // Words with no colour of their own follow the scheme too (dark pages inside a light app, and back).
-    MaterialTheme(colorScheme = scheme) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onSurface, content = content) }
+    MaterialTheme(colorScheme = scheme, typography = typographyOf(tokens), shapes = shapesOf(tokens)) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onSurface, content = content)
+    }
 }
 
 /**

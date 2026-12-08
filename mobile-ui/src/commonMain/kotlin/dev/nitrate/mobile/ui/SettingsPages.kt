@@ -1,5 +1,11 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.settings_pages_theme
+import dev.nitrate.mobile.ui.res.settings_pages_theme_detail
+import dev.nitrate.mobile.ui.res.settings_theme_glass
+import dev.nitrate.mobile.ui.res.settings_theme_marquee
+import dev.nitrate.mobile.ui.res.settings_theme_archive
+import dev.nitrate.mobile.ui.res.settings_theme_soft
 import dev.nitrate.mobile.ui.res.subtitle_settings_smart_note
 import dev.nitrate.mobile.ui.res.subtitle_speakers_hide
 import dev.nitrate.mobile.ui.res.subtitle_speakers_show
@@ -649,6 +655,26 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
             prefs.easyMode,
         ) { v -> update { it.withEasyMode(v) } }
     }
+    item(key = "theme") {
+        ListItem(
+            headlineContent = { Text(stringResource(Res.string.settings_pages_theme)) },
+            supportingContent = {
+                Column {
+                    Text(stringResource(Res.string.settings_pages_theme_detail))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                        dev.nitrate.core.look.AppTheme.entries.forEach { t ->
+                            FilterChip(
+                                selected = prefs.appTheme == t,
+                                onClick = { update { it.copy(appTheme = t) } },
+                                label = { Text(stringResource(themeName(t))) },
+                                leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(t.tokens.accent))) },
+                            )
+                        }
+                    }
+                }
+            },
+        )
+    }
     item(key = "accent") {
         ListItem(
             headlineContent = { Text(stringResource(Res.string.settings_pages_accent_colour)) },
@@ -1198,4 +1224,12 @@ internal fun rememberOutputOrHdmi(c: dev.nitrate.android.AppContainer): dev.nitr
         if (own == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { c.soundOutputOrHdmi() }.getOrNull() }
     }
     return own ?: hdmi
+}
+
+/** A theme's name on screen. */
+internal fun themeName(theme: dev.nitrate.core.look.AppTheme): org.jetbrains.compose.resources.StringResource = when (theme) {
+    dev.nitrate.core.look.AppTheme.GLASS -> Res.string.settings_theme_glass
+    dev.nitrate.core.look.AppTheme.MARQUEE -> Res.string.settings_theme_marquee
+    dev.nitrate.core.look.AppTheme.ARCHIVE -> Res.string.settings_theme_archive
+    dev.nitrate.core.look.AppTheme.SOFT -> Res.string.settings_theme_soft
 }

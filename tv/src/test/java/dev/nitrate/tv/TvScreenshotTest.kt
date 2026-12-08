@@ -192,6 +192,30 @@ class TvScreenshotTest {
         }
     }
 
+    /** Home in each app theme (Display → Theme): the same rows and cards, drawn in the theme's colours, fonts, corners and focus. */
+    private fun themedHome(theme: dev.nitrate.core.look.AppTheme, arrangement: dev.nitrate.core.pages.PageArrangement) =
+        shoot("tv-home-${theme.name.lowercase()}-${arrangement.name.lowercase()}", { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(appTheme = theme, tvArrangement = arrangement))
+        }) { c ->
+            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        }
+
+    @Test fun homeGlassRows() = themedHome(dev.nitrate.core.look.AppTheme.GLASS, dev.nitrate.core.pages.PageArrangement.STACKED)
+    @Test fun homeMarqueeRows() = themedHome(dev.nitrate.core.look.AppTheme.MARQUEE, dev.nitrate.core.pages.PageArrangement.STACKED)
+    @Test fun homeArchiveRows() = themedHome(dev.nitrate.core.look.AppTheme.ARCHIVE, dev.nitrate.core.pages.PageArrangement.STACKED)
+    @Test fun homeSoftRows() = themedHome(dev.nitrate.core.look.AppTheme.SOFT, dev.nitrate.core.pages.PageArrangement.STACKED)
+    @Test fun homeMarqueeFullArt() = themedHome(dev.nitrate.core.look.AppTheme.MARQUEE, dev.nitrate.core.pages.PageArrangement.FULL_ART)
+
+    /** The Theme choice in Display settings: reached from Easy mode, ◀ to another theme, OK, and the page redraws in it. */
+    @Test fun themeSetting() = shoot("tv-display-theme-marquee", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.SOFT)) }, act = {
+        repeat(6) { if (!focusedHasText("Soft")) press("down") }
+        check(focusedHasText("Soft")) { "▼ from Easy mode should reach the theme in use; focused: ${focusedNodes()}" }
+        press("left", "left")
+        check(focusedHasText("Marquee")) { "◀ should step through the themes; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(400)
+    }) { c -> DisplaySettingsScreen(c) }
+
     /** A drawn page theme shows over Home itself, not only in the picker's preview. */
     @Test fun homeDrawnTheme() = shoot("tv-home-theme-roses", { c ->
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(pageThemes = mapOf(PageKeys.HOME to dev.nitrate.core.effects.PageTheme.ROSES)))

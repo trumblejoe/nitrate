@@ -274,6 +274,22 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         update { it.withEasyMode(!it.easyMode) }
                     }
                 }
+                item(key = "theme") {
+                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.pages_theme), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.pages_theme_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            dev.nitrate.core.look.AppTheme.entries.forEach { t ->
+                                FilterChip(selected = prefs.appTheme == t, onClick = { update { it.copy(appTheme = t) } }) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.width(12.dp).height(12.dp).background(Color(t.tokens.accent), RoundedCornerShape(6.dp)))
+                                        Text(stringResource(dev.nitrate.tv.ui.theme.themeName(t)), Modifier.padding(start = 8.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
         item {
             // Every page's layout; a page can have its own (Customize → Layout, or Pages below).
             Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
@@ -464,7 +480,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 Text(stringResource(R.string.pages_accent), style = MaterialTheme.typography.titleMedium, )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     AccentMode.entries.forEachIndexed { i, m ->
-                        FilterChip(selected = prefs.accent == m, onClick = { update { it.copy(accent = m) } }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                        FilterChip(selected = prefs.accent == m, onClick = { update { it.copy(accent = m) } }) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 m.argb?.let { Box(Modifier.width(12.dp).height(12.dp).background(Color(it), RoundedCornerShape(6.dp))) }
                                 Text(m.label, Modifier.padding(start = if (m.argb != null) 8.dp else 0.dp))

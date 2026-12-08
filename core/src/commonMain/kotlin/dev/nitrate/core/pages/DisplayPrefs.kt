@@ -74,7 +74,10 @@ data class DisplayPrefs(
     /** Group chat in the player (the group's conversation popping up, writing), on unless turned off; one setting for every group. */
     val chatOn: Boolean = true,
     val recapPlaylists: Set<String> = emptySet(),
-    val accent: AccentMode = AccentMode.ARTWORK,
+    /** The look of every screen (core `look/AppTheme`): colours, fonts, corners and the focus frame. */
+    val appTheme: dev.nitrate.core.look.AppTheme = dev.nitrate.core.look.AppTheme.DEFAULT,
+    /** The accent: the theme's own, taken from each title's artwork, or one fixed colour. */
+    val accent: AccentMode = AccentMode.THEME,
     /** Pure black backgrounds (OLED). */
     val trueBlack: Boolean = false,
     /**
@@ -353,6 +356,7 @@ fun DisplayPrefs.cardPicture(item: MediaItem): MediaItem =
 /** Where the accent colour comes from. */
 @Serializable
 enum class AccentMode(val label: String, val argb: Long?) {
+    THEME("The theme's own", null),
     ARTWORK("From artwork", null),
     AMBER("Amber", 0xFFE8A33D),
     CRIMSON("Crimson", 0xFFE5484D),

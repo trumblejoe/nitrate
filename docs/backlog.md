@@ -63,3 +63,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Smart subtitle styling in mpv on iPhone (`MpvSubtitleOptions` and `sub-add` as on Windows) and bundled typefaces for the iPhone overlay.
 - Fansub practice on real shows: the cut threshold (0.32) on dark or fast scenes, how long the cut reading takes on the household server, the perspective turn on real signs (calibrated only on libass's own drawing), and tracking through camera shake.
 - Typesetting, limits found: tilting up or down (`\frx`) can't be read from the lettering (under 5% change at 25 degrees); a curved sign split by a wide word gap is read as its longest word, so the translation sits under that word; script and handwritten lettering is read as sans or serif; the clip is upright, not turned with a slanted sign.
+- Themes: bundle the typefaces (Inter, Fraunces, IBM Plex Sans and Mono, Nunito; OFL) in the TV res/font and mobile-ui composeResources/font, map `ThemeFont` to them, and add them to `core/OpenSource`.
+- Themes: move the TV's hard-coded colours (about 880, switches' tracks, badges, scrims) onto the theme's roles screen by screen, Home first, then Details, Library, Player; the phone's the same.
+- Themes: check Glass, Marquee, Archive and Soft on the real TV and Windows; then offer Paper (light) for phones and Windows.
+- Themes: layout ideas from the design directions as Customize choices for any theme (centred title, a technical-details panel, a side rail that stays open).

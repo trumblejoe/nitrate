@@ -1,64 +1,136 @@
 package dev.nitrate.tv.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.darkColorScheme
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Shapes
+import androidx.tv.material3.Typography
+import androidx.tv.material3.darkColorScheme
+import dev.nitrate.core.look.AppTheme
+import dev.nitrate.core.look.ThemeFont
+import dev.nitrate.core.look.ThemeTokens
 
-/** Warm amber accent, like light through nitrate film, on near-black. */
-val NitrateAmber = Color(0xFFE8A33D)
-val NitrateBackground = Color(0xFF0B0D12)
-val NitrateSurface = Color(0xFF161A22)
+/** The chosen theme's values, for what Material's roles don't cover (the focus frame's colour). */
+val LocalThemeTokens = staticCompositionLocalOf { AppTheme.DEFAULT.tokens }
 
-// Every role set (none left at the library's lavender defaults): chips and other selectable parts
-// read them, chosen in amber tones, focused in cream, so chosen and focused never look alike.
-private val NitrateColors = darkColorScheme(
-    primary = NitrateAmber,
-    onPrimary = Color(0xFF1E1404),
-    primaryContainer = Color(0xFF5C3B0B),
-    onPrimaryContainer = Color(0xFFFFDDB0),
-    // A chosen chip's edge and its pressed fill.
-    secondary = Color(0xFFF2C77E),
-    onSecondary = Color(0xFF2A1A04),
-    // A chosen chip's fill (the library shows it at 40%) and its words.
-    secondaryContainer = Color(0xFF8A5A14),
-    onSecondaryContainer = Color(0xFFFFDDB0),
-    tertiary = Color(0xFF8FA6C8),
-    onTertiary = Color(0xFF0E1726),
-    inverseSurface = Color(0xFFECE6DC),
-    inverseOnSurface = Color(0xFF161A22),
-    inversePrimary = Color(0xFF7A4F12),
-    borderVariant = Color(0xFF2A3040),
-    surfaceTint = NitrateAmber,
-    background = NitrateBackground,
-    onBackground = Color(0xFFECE6DC),
-    surface = NitrateSurface,
-    onSurface = Color(0xFFECE6DC),
-    surfaceVariant = Color(0xFF232836),
-    onSurfaceVariant = Color(0xFFB9B2A6),
-    border = Color(0xFF3A4152),
+/** The colour of the frame or glow round whatever has focus. */
+val ThemeTokens.focusColor: Color get() = Color(focus)
+
+/**
+ * The TV's Material colours from a theme. Every role is set (none left at the library's lavender
+ * defaults): chosen parts take muted accent tones, focused ones the theme's ink, so chosen and
+ * focused never look alike.
+ */
+private fun schemeOf(t: ThemeTokens, fixedAccent: Color?, trueBlack: Boolean): androidx.tv.material3.ColorScheme {
+    val ground = if (trueBlack) Color.Black else Color(t.ground)
+    val raised = if (trueBlack) Color(0xFF0E0E10) else Color(t.raised)
+    val raisedHigh = if (trueBlack) Color(0xFF1A1A1E) else Color(t.raisedHigh)
+    val ink = Color(t.ink)
+    val accent = fixedAccent ?: Color(t.accent)
+    // Words on the accent: the theme's own pairing, or dark or white on a colour the user fixed.
+    val onAccent = when {
+        fixedAccent == null -> Color(t.onAccent)
+        fixedAccent.luminance() > 0.4f -> Color(0xFF111111)
+        else -> Color.White
+    }
+    return darkColorScheme(
+        primary = accent,
+        onPrimary = onAccent,
+        primaryContainer = lerp(ground, accent, 0.35f),
+        onPrimaryContainer = lerp(ink, accent, 0.25f),
+        // A chosen chip's edge and its pressed fill.
+        secondary = lerp(accent, ink, 0.35f),
+        onSecondary = onAccent,
+        // A chosen chip's fill (the library shows it at 40%) and its words.
+        secondaryContainer = lerp(ground, accent, 0.55f),
+        onSecondaryContainer = lerp(ink, accent, 0.2f),
+        tertiary = Color(t.inkMuted),
+        onTertiary = ground,
+        // Focused surfaces turn to the theme's ink, words on them to its ground.
+        inverseSurface = ink,
+        inverseOnSurface = raised,
+        // The accent where it sits on ink (a focused list item's value).
+        inversePrimary = lerp(accent, Color.Black, 0.55f),
+        borderVariant = lerp(raised, Color(t.line), 0.6f),
+        surfaceTint = accent,
+        background = ground,
+        onBackground = ink,
+        surface = raised,
+        onSurface = ink,
+        surfaceVariant = raisedHigh,
+        onSurfaceVariant = Color(t.inkMuted),
+        border = Color(t.line),
+    )
+}
+
+/** A theme typeface: the bundled family once it ships, else the nearest system face. */
+private fun ThemeFont.family(): FontFamily = when (fallback) {
+    ThemeFont.Fallback.SERIF -> FontFamily.Serif
+    ThemeFont.Fallback.MONO -> FontFamily.Monospace
+    ThemeFont.Fallback.SANS -> FontFamily.SansSerif
+}
+
+private fun typographyOf(t: ThemeTokens): Typography {
+    val base = Typography()
+    val title = t.titleFont.family()
+    val body = t.bodyFont.family()
+    val label = t.labelFont.family()
+    fun TextStyle.with(f: FontFamily) = copy(fontFamily = f)
+    return base.copy(
+        displayLarge = base.displayLarge.with(title), displayMedium = base.displayMedium.with(title), displaySmall = base.displaySmall.with(title),
+        headlineLarge = base.headlineLarge.with(title), headlineMedium = base.headlineMedium.with(title), headlineSmall = base.headlineSmall.with(title),
+        titleLarge = base.titleLarge.with(body), titleMedium = base.titleMedium.with(body), titleSmall = base.titleSmall.with(body),
+        bodyLarge = base.bodyLarge.with(body), bodyMedium = base.bodyMedium.with(body), bodySmall = base.bodySmall.with(body),
+        labelLarge = base.labelLarge.with(label), labelMedium = base.labelMedium.with(label), labelSmall = base.labelSmall.with(label),
+    )
+}
+
+private fun shapesOf(t: ThemeTokens) = Shapes(
+    extraSmall = RoundedCornerShape(t.cornerSmall.dp / 2),
+    small = RoundedCornerShape(t.cornerSmall.dp),
+    medium = RoundedCornerShape(t.cornerMedium.dp),
+    large = RoundedCornerShape(t.cornerLarge.dp),
+    extraLarge = RoundedCornerShape(t.cornerLarge.dp * 4 / 3),
 )
 
-/** Amber on near-black, or the user's accent and true-black choices. */
+/** The chosen theme (Display → Theme), with the user's accent and true-black choices over it. */
 @Composable
 fun NitrateTheme(content: @Composable () -> Unit) {
     val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
-    var scheme = NitrateColors
-    prefs.accent.argb?.let { scheme = scheme.copy(primary = Color(it)) }
-    if (prefs.trueBlack) scheme = scheme.copy(background = Color.Black, surface = Color(0xFF0E0E10), surfaceVariant = Color(0xFF1A1A1E))
-    MaterialTheme(colorScheme = scheme) {
+    val tokens = prefs.appTheme.tokens
+    val scheme = schemeOf(tokens, prefs.accent.argb?.let { Color(it) }, prefs.trueBlack)
+    MaterialTheme(colorScheme = scheme, shapes = shapesOf(tokens), typography = typographyOf(tokens)) {
         // Text outside a tv Surface (most screens, and dialogs) would otherwise default to black.
-        androidx.compose.runtime.CompositionLocalProvider(androidx.tv.material3.LocalContentColor provides scheme.onSurface, content = content)
+        CompositionLocalProvider(
+            androidx.tv.material3.LocalContentColor provides scheme.onSurface,
+            LocalThemeTokens provides tokens,
+            content = content,
+        )
     }
 }
 
 /**
- * The accent for words inside something focusable (a list item's value, a ✓): amber on the dark page,
- * dark amber once the item is focused and turns cream (amber on cream could hardly be read). It
- * follows the item's own content colour, which a focused TV surface makes dark.
+ * The accent for words inside something focusable (a list item's value, a ✓): the accent on the dark
+ * page, its dark shade once the item is focused and turns to the theme's ink (accent on ink could
+ * hardly be read). It follows the item's own content colour, which a focused TV surface makes dark.
  */
 @Composable
 fun accentText(): Color =
-    if (androidx.tv.material3.LocalContentColor.current.luminance() < 0.4f) androidx.tv.material3.MaterialTheme.colorScheme.inversePrimary
-    else androidx.tv.material3.MaterialTheme.colorScheme.primary
+    if (androidx.tv.material3.LocalContentColor.current.luminance() < 0.4f) MaterialTheme.colorScheme.inversePrimary
+    else MaterialTheme.colorScheme.primary
+
+/** A theme's name on screen. */
+fun themeName(theme: AppTheme): Int = when (theme) {
+    AppTheme.GLASS -> dev.nitrate.tv.R.string.theme_glass
+    AppTheme.MARQUEE -> dev.nitrate.tv.R.string.theme_marquee
+    AppTheme.ARCHIVE -> dev.nitrate.tv.R.string.theme_archive
+    AppTheme.SOFT -> dev.nitrate.tv.R.string.theme_soft
+}

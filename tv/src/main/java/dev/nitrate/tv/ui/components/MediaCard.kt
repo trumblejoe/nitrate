@@ -252,20 +252,22 @@ class CardFocusLook(
 @Composable
 fun cardFocusLook(style: dev.nitrate.core.pages.FocusStyle, square: Boolean = false): CardFocusLook {
     val accent = MaterialTheme.colorScheme.primary
+    // The theme's focus colour (white for Glass, amber for Marquee...).
+    val focus = Color(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.focus)
     val corners: androidx.compose.ui.graphics.Shape = if (square) androidx.compose.ui.graphics.RectangleShape else MaterialTheme.shapes.medium
     val frame = { width: Dp, color: Color -> androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(width, color), shape = corners) }
     val shape = androidx.tv.material3.CardDefaults.shape(shape = corners)
     return when (style) {
-        // The TV's own: grows a little with a white frame (the theme's slate border was lost on artwork).
+        // The TV's own: grows a little with a frame in the theme's focus colour (the theme's slate border was lost on artwork).
         dev.nitrate.core.pages.FocusStyle.GROW -> CardFocusLook(
             shape, androidx.tv.material3.CardDefaults.scale(),
-            androidx.tv.material3.CardDefaults.border(focusedBorder = frame(3.dp, Color.White)),
+            androidx.tv.material3.CardDefaults.border(focusedBorder = frame(3.dp, focus)),
             androidx.tv.material3.CardDefaults.glow(),
         )
         dev.nitrate.core.pages.FocusStyle.OUTLINE -> CardFocusLook(
             shape,
             androidx.tv.material3.CardDefaults.scale(focusedScale = 1f),
-            androidx.tv.material3.CardDefaults.border(focusedBorder = frame(4.dp, Color.White)),
+            androidx.tv.material3.CardDefaults.border(focusedBorder = frame(4.dp, focus)),
             androidx.tv.material3.CardDefaults.glow(),
         )
         dev.nitrate.core.pages.FocusStyle.GLOW -> CardFocusLook(
@@ -277,7 +279,7 @@ fun cardFocusLook(style: dev.nitrate.core.pages.FocusStyle, square: Boolean = fa
         dev.nitrate.core.pages.FocusStyle.LIFT -> CardFocusLook(
             shape,
             androidx.tv.material3.CardDefaults.scale(focusedScale = 1.04f),
-            androidx.tv.material3.CardDefaults.border(focusedBorder = frame(2.dp, Color.White.copy(alpha = 0.8f))),
+            androidx.tv.material3.CardDefaults.border(focusedBorder = frame(2.dp, focus.copy(alpha = 0.8f))),
             androidx.tv.material3.CardDefaults.glow(focusedGlow = androidx.tv.material3.Glow(Color.Black, 24.dp)),
         )
     }

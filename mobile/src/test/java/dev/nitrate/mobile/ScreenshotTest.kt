@@ -2244,6 +2244,11 @@ class ScreenshotTest {
 
     @Test fun rowBuilder() = shoot("phone-row-builder") { RowBuilderDialog(it, null, initial = null, initialTitle = null, onSave = { _, _ -> }, onDismiss = {}) }
 
+    /** Display settings in the Archive theme: the Theme choice at the top, the page in the theme's colours and type. */
+    @Test fun displaySettingsArchive() = shoot("phone-display-settings-archive", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.ARCHIVE))
+    }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
+
     @Test fun displaySettings() = shoot("phone-display-settings", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(accent = AccentMode.TEAL, hideSpoilers = true, criticRating = false))
     }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
