@@ -436,7 +436,7 @@ class DesktopPlayerSession(
                 if (download == null && _plan.value != null) {
                     if (kotlin.math.abs(_positionMs.value - before) > 3_000) travel.seeked()
                     travel.look(s.buffering, playing = !s.paused && !s.buffering, streamBps = _plan.value?.let(dev.nitrate.core.playback.TravelQuality::streamBps))
-                        ?.let { to -> restartLower(to); showNotice(getString(Res.string.desktop_player_session_lowered, dev.nitrate.core.playback.formatBitrate(to))) }
+                        ?.let { to -> restartLower(to); showNotice(getString(Res.string.desktop_player_session_lowered, dev.nitrate.core.playback.formatBitrate(to).string())) }
                 }
                 if (s.ended && !_ended.value) {
                     _ended.value = true

@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -16,8 +17,8 @@ class NetworkFitTest {
         val s = NetworkFit.shortfall(remux, null, NetworkFit.usable(100, wired = true), 32 * mb)!!
         assertEquals(130_000_000, s.rateBps)
         assertEquals(10, s.windowSeconds)
-        assertEquals("Peaks at 130 Mbps · network about 94", s.headline)
-        assertEquals("Peaks above this network", s.short)
+        assertEquals("Peaks at 130 Mbps · network about 94", s.headline.english())
+        assertEquals("Peaks above this network", s.short.english())
         // Offered under the file's average, so the server evens it out (66 Mbps would play it as it is again).
         assertEquals(54_000_000, NetworkFit.lowerTo(s.usableBps, remux.averageBps))
     }
@@ -26,7 +27,7 @@ class NetworkFitTest {
         // Weak Wi-Fi: a 72 Mbps link carries about 43.
         val s = NetworkFit.shortfall(null, 60_000_000, NetworkFit.usable(72, wired = false), 256 * mb)!!
         assertEquals(null, s.windowSeconds)
-        assertEquals("Averages 60 Mbps · network about 43", s.headline)
+        assertEquals("Averages 60 Mbps · network about 43", s.headline.english())
         assertEquals(TravelQuality.autoLimit(43_200_000), NetworkFit.lowerTo(s.usableBps, 60_000_000))
     }
 

@@ -510,7 +510,7 @@ fun DesktopPlayer(
                 val skipNow = PlaybackMoments.skippable(segments, positionMs).takeIf { !showUpNext && clipEndMs == null }
                 val lowerOffer by session.travel.offer.collectAsState()
                 val lowerWhy by session.travel.why.collectAsState()
-                LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short ?: stringResource(Res.string.player_overlays_buffering))
+                LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_overlays_buffering))
                 val skipOffer by session.skipOffer.collectAsState()
                 RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
                 session.notice.collectAsState().value?.let {

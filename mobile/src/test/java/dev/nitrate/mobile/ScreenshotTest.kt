@@ -1,5 +1,6 @@
 package dev.nitrate.mobile
 
+import dev.nitrate.android.words.text
 import dev.nitrate.core.playback.TrackPill as P
 import dev.nitrate.core.playback.TrackMark as M
 import androidx.compose.ui.test.performScrollToKey
@@ -1165,7 +1166,7 @@ class ScreenshotTest {
     fun playerLowerQualityNetwork() = shoot("phone-player-lower-quality-network") { actions ->
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             AsyncImage(actions.server.backdropUrl(MediaItem("series-1", "", ItemKind.SERIES)), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            LowerQualityPrompt(54_000_000, onLower = {}, onDismiss = {}, headline = dev.nitrate.core.playback.NetworkShortfall(130_000_000, 10, 94_000_000).short)
+            LowerQualityPrompt(54_000_000, onLower = {}, onDismiss = {}, headline = dev.nitrate.core.playback.NetworkShortfall(130_000_000, 10, 94_000_000).short.text())
         }
     }
 

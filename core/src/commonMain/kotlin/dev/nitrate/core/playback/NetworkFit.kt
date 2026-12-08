@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlin.math.roundToLong
 import kotlinx.serialization.Serializable
 
@@ -17,15 +19,18 @@ data class BitratePeaks(val averageBps: Long, val peaks: List<Peak> = emptyList(
 /** A file this device's network can't keep up with: the rate ([rateBps]) over [windowSeconds] (null: on average) against the [usableBps] it carries. */
 data class NetworkShortfall(val rateBps: Long, val windowSeconds: Int?, val usableBps: Long) : LowerReason {
     /** "Peaks at 120 Mbps · network about 94", for the player's offer. */
-    override val headline: String get() =
-        (if (windowSeconds == null) "Averages " else "Peaks at ") + formatBitrate(rateBps.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) +
-            " · network about " + formatBitrate(usableBps.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()).removeSuffix(" Mbps")
+    override val headline: Words get() {
+        val rate = formatBitrate(rateBps.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        val usable = mbpsNumber(usableBps.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        return if (windowSeconds == null) words("netfit_averages", rate, usable) else words("netfit_peaks", rate, usable)
+    }
 
     /** "Peaks above this network", where there's little room (the phone's prompt). */
-    override val short: String get() = (if (windowSeconds == null) "Averages" else "Peaks") + " above this network"
+    override val short: Words get() = if (windowSeconds == null) words("netfit_averages_short") else words("netfit_peaks_short")
 
     /** For the playback log. */
-    fun describe(): String = "Network check: " + headline + (windowSeconds?.let { " (over $it s, more than the read-ahead covers)" } ?: "")
+    fun describe(): String = "Network check: ${if (windowSeconds == null) "averages" else "peaks at"} ${rateBps / 1_000_000} Mbps, network about ${usableBps / 1_000_000} Mbps" +
+        (windowSeconds?.let { " (over $it s, more than the read-ahead covers)" } ?: "")
 }
 
 /**

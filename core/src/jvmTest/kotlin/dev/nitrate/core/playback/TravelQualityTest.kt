@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,7 +32,7 @@ class TravelQualityTest {
         assertTrue(TravelQuality.needsMeasuring(defaults, NetworkPlace.AWAY))
         val d = TravelQuality.decide(defaults, NetworkPlace.AWAY, measuredBps = 18_000_000)
         assertEquals(12_600_000, d.limitBps)
-        assertEquals("Away · measured 18 Mbps · limit Auto → 12 Mbps", d.describe())
+        assertEquals("Away · measured 18 Mbps · limit Auto → 12 Mbps", d.describe().english())
     }
 
     @Test
@@ -46,7 +47,7 @@ class TravelQualityTest {
         val s = defaults.copy(awayMaxBitrate = 20_000_000, mobileMaxBitrate = 4_000_000)
         assertFalse(TravelQuality.needsMeasuring(s, NetworkPlace.AWAY))
         assertEquals(20_000_000, TravelQuality.decide(s, NetworkPlace.AWAY, null).limitBps)
-        assertEquals("On mobile data · limit 4 Mbps", TravelQuality.decide(s, NetworkPlace.MOBILE_DATA, null).describe())
+        assertEquals("On mobile data · limit 4 Mbps", TravelQuality.decide(s, NetworkPlace.MOBILE_DATA, null).describe().english())
     }
 
     @Test
@@ -57,7 +58,7 @@ class TravelQualityTest {
         assertEquals(TravelQuality.MIN, TravelQuality.stepDown(2_000_000, null))
         assertNull(TravelQuality.stepDown(TravelQuality.MIN, null))
         val lowered = QualityDecision(NetworkPlace.AWAY, 6_000_000, lowered = true)
-        assertEquals("Away · limit 6 Mbps (lowered: it kept buffering)", lowered.describe())
+        assertEquals("Away · limit 6 Mbps (lowered: it kept buffering)", lowered.describe().english())
     }
 
     @Test
@@ -71,10 +72,10 @@ class TravelQualityTest {
 
     @Test
     fun bitratesReadPlainly() {
-        assertEquals("Auto", formatBitrate(PlaybackSettings.AUTO_BITRATE))
-        assertEquals("No limit", formatBitrate(PlaybackSettings.NO_LIMIT))
-        assertEquals("1.5 Mbps", formatBitrate(1_500_000))
-        assertEquals("12 Mbps", formatBitrate(12_600_000))
+        assertEquals("Auto", formatBitrate(PlaybackSettings.AUTO_BITRATE).english())
+        assertEquals("No limit", formatBitrate(PlaybackSettings.NO_LIMIT).english())
+        assertEquals("1.5 Mbps", formatBitrate(1_500_000).english())
+        assertEquals("12 Mbps", formatBitrate(12_600_000).english())
     }
 }
 

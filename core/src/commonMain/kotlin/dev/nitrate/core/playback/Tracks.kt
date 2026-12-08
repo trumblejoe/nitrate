@@ -258,7 +258,7 @@ fun PlaybackPlan.infoSections(
     val server = buildList {
         add(words("info_sends") to Decoders.sends(this@infoSections, video?.serverReport ?: serverReport))
         if (transcodeReasons.isNotEmpty()) add(words("info_why") to transcodeReasons.map { Words.plain(it.toReadableReason()) }.joined(words("words_comma")))
-        quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered || it.limitBps < PlaybackSettings.NO_LIMIT }?.let { add(words("info_quality") to Words.of(it.describe())) }
+        quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered || it.limitBps < PlaybackSettings.NO_LIMIT }?.let { add(words("info_quality") to it.describe()) }
         addAll(
             (video ?: serverReport?.let { r ->
                 VideoPath(convertingTo = VideoPath.convertingTo(url).takeIf { method == PlayMethod.TRANSCODE }, serverReport = r)

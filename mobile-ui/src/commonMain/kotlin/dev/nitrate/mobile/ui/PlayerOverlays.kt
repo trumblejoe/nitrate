@@ -184,7 +184,7 @@ fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: 
             Text(headline, color = Color.White, style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.width(12.dp))
             Text(
-                stringResource(Res.string.player_overlays_lower_to, dev.nitrate.core.playback.formatBitrate(to)),
+                stringResource(Res.string.player_overlays_lower_to, dev.nitrate.core.playback.formatBitrate(to).text()),
                 color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).pressable({ onLower(to) }).padding(horizontal = 16.dp, vertical = 10.dp),
             )

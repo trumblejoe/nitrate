@@ -1,5 +1,6 @@
 package dev.nitrate.android.playback
 
+import dev.nitrate.core.words.code
 import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
@@ -172,10 +173,10 @@ class PlaybackSession(
     val plan: StateFlow<PlaybackPlan?> = _plan
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
-    private val _notice = MutableStateFlow<String?>(null)
+    private val _notice = MutableStateFlow<dev.nitrate.core.words.Words?>(null)
 
     /** A one-off message, e.g. "switched to transcoding"; cleared after a few seconds. */
-    val notice: StateFlow<String?> = _notice
+    val notice: StateFlow<dev.nitrate.core.words.Words?> = _notice
 
     private val _quality = MutableStateFlow<dev.nitrate.core.playback.QualityDecision?>(null)
 
@@ -567,7 +568,7 @@ class PlaybackSession(
     fun note(message: String) = log(message)
 
     /** Shows a short message over the video (cleared after a few seconds). */
-    fun tell(message: String) = showNotice(message)
+    fun tell(message: String) = showNotice(dev.nitrate.core.words.Words.plain(message))
 
     /** A log line with [words] in it, added once they are read in the app's language. */
     private fun log(words: Words, line: (String) -> String) { appScope.launch { log(line(words.string())) } }
@@ -867,7 +868,7 @@ class PlaybackSession(
      */
     fun followGroup(syncPlay: SyncPlayController) {
         groupWatch?.cancel()
-        scope.launch { syncPlay.notices.collect { showNotice(it) } }
+        scope.launch { syncPlay.notices.collect { showNotice(dev.nitrate.core.words.Words.plain(it)) } }
         groupWatch = scope.launch {
             syncPlay.group.map { it != null }.distinctUntilChanged().collect { joined ->
                 if (joined && group == null) {
@@ -921,7 +922,7 @@ class PlaybackSession(
                 if (subtitle != null) {
                     // A subtitle file gone (removed or renamed since the last library scan): the play goes on without it.
                     log("The subtitle file for track ${subtitle.streamIndex} is missing on the server (404): playing on without subtitles")
-                    showNotice("The subtitle file for this track is missing on the server, so this plays without subtitles. Scanning the library in Jellyfin brings the list of subtitles up to date.")
+                    showNotice(dev.nitrate.core.playback.PlayerNotice.subtitleMissing())
                     server.reportStopped(failed, at)
                     _plan.value = null
                     restart(at, forceTranscode = false, audioIndex = failed.audioIndex, subtitleIndex = -1)
@@ -950,7 +951,7 @@ class PlaybackSession(
                     nitrateTried = nitrateTried + part
                     updateNitrateMimes()
                     val name = dev.nitrate.core.playback.codecLabel(part)
-                    showNotice("$deviceNoun couldn't decode this ${if (videoFailed) "picture" else "sound"} ($name, ${e.errorCodeName}). Nitrate's decoder takes it this time; nothing is converted.")
+                    showNotice(dev.nitrate.core.playback.PlayerNotice.nitrateDecodes(deviceNoun, videoFailed, name, e.errorCodeName))
                     log("${if (videoFailed) "Picture" else "Sound"} failed in the device's decoder at ${at}ms: Nitrate's decoder takes it ($part), this play only")
                     server.reportStopped(failed, at)
                     _plan.value = null
@@ -960,18 +961,14 @@ class PlaybackSession(
                 if (part != null && part !in converted) {
                     val sound = part in dev.nitrate.core.playback.DeviceCapabilities.AUDIO_CODECS
                     val name = dev.nitrate.core.playback.codecLabel(part)
-                    showNotice(
-                        "$deviceNoun couldn't decode this ${if (sound) "sound" else "picture"} ($name, ${e.errorCodeName}). The server converts " +
-                            (if (sound) "just the sound this time; the picture still plays as it is." else "just the picture this time; the sound still plays as it is.") +
-                            " To always convert $name here: Why converting? in the player, or Settings → Picture & Sound → Advanced → Formats.",
-                    )
+                    showNotice(dev.nitrate.core.playback.PlayerNotice.serverConvertsPart(deviceNoun, sound, name, e.errorCodeName))
                     log("${if (sound) "Sound" else "Picture"} ${failed.method} failed at ${at}ms: the server converts just that ($part), this play only")
                     server.reportStopped(failed, at)
                     _plan.value = null
                     restart(at, forceTranscode = false, audioIndex = failed.audioIndex, subtitleIndex = failed.subtitleIndex, convert = converted + part)
                     return
                 }
-                showNotice("$deviceNoun couldn't play this file as it is (${e.errorCodeName}). The server converts it this time; other files still play as they are.")
+                showNotice(dev.nitrate.core.playback.PlayerNotice.serverConvertsFile(deviceNoun, e.errorCodeName))
             }
             log("Direct ${failed.method} failed at ${at}ms: retrying as a transcode")
             server.reportStopped(failed, at)
@@ -1494,7 +1491,7 @@ class PlaybackSession(
                 _plan.value?.let(::updateAss)
             }.onFailure {
                 if (it is kotlinx.coroutines.CancellationException) throw it
-                showNotice("Couldn't load the second subtitle: ${it.message}")
+                showNotice(dev.nitrate.core.playback.PlayerNotice.secondSubtitleFailed(it.message.orEmpty()))
             }
         }
     }
@@ -1705,7 +1702,7 @@ class PlaybackSession(
                     if (behind != null && !offeredBehind && _lowerQualityOffer.value == null && _plan.value?.playSessionId == p.playSessionId) {
                         nextLowerQuality(p)?.let { to ->
                             offeredBehind = true
-                            log("Server can't keep up: ${behind.headline}; offering ${dev.nitrate.core.playback.formatBitrate(to)}")
+                            log("Server can't keep up: ${behind.headline.code()}; offering $to bps")
                             _lowerQualityWhy.value = behind
                             _lowerQualityOffer.value = to
                             scope.launch {
@@ -1836,9 +1833,9 @@ class PlaybackSession(
         scope.launch {
             if (runCatching { settings.current().autoLowerQuality }.getOrDefault(false)) {
                 lowerQuality(next)
-                showNotice("Lowered the quality to ${dev.nitrate.core.playback.formatBitrate(next)} — it kept buffering")
+                showNotice(dev.nitrate.core.playback.PlayerNotice.loweredQuality(next))
             } else {
-                log("Kept buffering: offering to lower the quality to ${dev.nitrate.core.playback.formatBitrate(next)}")
+                log("Kept buffering: offering to lower the quality to $next bps")
                 _lowerQualityWhy.value = null
                 _lowerQualityOffer.value = next
                 // Not answered in a while: put aside (it comes back if the buffering does).
@@ -1905,7 +1902,7 @@ class PlaybackSession(
         stallCounter.reset()
         val before = _quality.value ?: dev.nitrate.core.playback.QualityDecision(dev.nitrate.core.playback.NetworkPlace.HOME, dev.nitrate.core.playback.PlaybackSettings.NO_LIMIT)
         _quality.value = before.copy(limitBps = to, lowered = true)
-        log("Lowered the quality to ${dev.nitrate.core.playback.formatBitrate(to)}: " + (_lowerQualityWhy.value?.headline ?: "it kept buffering"))
+        log("Lowered the quality to $to bps: " + (_lowerQualityWhy.value?.headline?.code() ?: "it kept buffering"))
         _lowerQualityWhy.value = null
         restart(exo.currentPosition, forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
     }
@@ -1971,7 +1968,7 @@ class PlaybackSession(
             _skipOffer.value = false
             stallCounter.reset()
             _quality.value = runCatching { qualityFor() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
-            _quality.value?.let { log("Quality: ${it.describe()}") }
+            _quality.value?.let { log("Quality: ${it.describe().code()}") }
         }
         // At home (not lowered) the settings' own limit, so a change made while playing counts.
         val maxBitrate = _quality.value?.takeIf { it.place != dev.nitrate.core.playback.NetworkPlace.HOME || it.lowered }?.limitBps
@@ -2126,7 +2123,7 @@ class PlaybackSession(
 
     fun setSpeed(speed: Float) {
         if (inGroup) {
-            showNotice("Speed stays at normal while watching together")
+            showNotice(dev.nitrate.core.playback.PlayerNotice.speedTogether())
             return
         }
         _speed.value = speed
@@ -2202,7 +2199,7 @@ class PlaybackSession(
      */
     fun setSubtitleOffset(offsetMs: Long) {
         val p = _plan.value ?: return
-        val index = p.subtitleIndex.takeIf { it >= 0 } ?: run { showNotice("Turn on a subtitle first"); return }
+        val index = p.subtitleIndex.takeIf { it >= 0 } ?: run { showNotice(dev.nitrate.core.playback.PlayerNotice.subtitleFirst()); return }
         val stream = p.source.streams.firstOrNull { it.index == index } ?: return
         // libass (or the picture-subtitle layer) draws it: its layer just shows each moment that much later or earlier.
         if (drawsWithLibass(p) || pictureFile(p) != null) {
@@ -2212,7 +2209,7 @@ class PlaybackSession(
         }
         val codec = stream.codec?.lowercase()
         if (codec !in setOf("srt", "subrip", "vtt", "webvtt")) {
-            showNotice("Timing can be changed for SRT, WebVTT and (drawn by libass) ASS subtitles")
+            showNotice(dev.nitrate.core.playback.PlayerNotice.timingFormats())
             return
         }
         val itemId = _item.value?.id ?: return
@@ -2241,7 +2238,7 @@ class PlaybackSession(
                 if (it is kotlinx.coroutines.CancellationException) throw it
                 subtitleOffsets[index] = previous
                 if (_plan.value?.subtitleIndex == index) _subtitleOffsetMs.value = previous
-                showNotice("Couldn't retime subtitles: ${it.message}")
+                showNotice(dev.nitrate.core.playback.PlayerNotice.retimeFailed(it.message.orEmpty()))
             }
         }
     }
@@ -2573,7 +2570,7 @@ class PlaybackSession(
         }
     }
 
-    private fun showNotice(message: String) {
+    private fun showNotice(message: dev.nitrate.core.words.Words) {
         _notice.value = message
         scope.launch {
             delay(NOTICE_MS)

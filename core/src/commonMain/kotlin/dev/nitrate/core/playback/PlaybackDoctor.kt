@@ -603,7 +603,7 @@ object PlaybackDoctor {
         // Away, on mobile data or lowered: that limit, not the home one, made the server send less.
         quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered }?.let { q ->
             val why = if (q.lowered) words("doctor_kept_buffering_quality_was", formatBitrate(q.limitBps))
-            else if (q.auto) words("doctor_device_s_limit_auto", q.place.label.lowercase(), formatBitrate(q.limitBps)) else words("doctor_device_s_limit", q.place.label.lowercase(), formatBitrate(q.limitBps))
+            else if (q.auto) words("doctor_device_s_limit_auto", q.place.lower, formatBitrate(q.limitBps)) else words("doctor_device_s_limit", q.place.lower, formatBitrate(q.limitBps))
             val setting = if (q.place == NetworkPlace.MOBILE_DATA) words("doctor_quality_mobile_data") else words("doctor_quality_away_from_home")
             return PlaybackFinding(
                 words("doctor_file_bigger_than_limit"),

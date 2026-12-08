@@ -1805,4 +1805,39 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="placement_from">%1$s from %2$s</string>
     <string name="placement_channel">channel %1$d</string>
     <string name="placement_also_in">%1$s: also in %2$s</string>
+    <!-- Lower the quality: why it is offered -->
+    <string name="bitrate_auto">Auto</string>
+    <string name="bitrate_no_limit">No limit</string>
+    <string name="bitrate_kbps">%1$d kbps</string>
+    <string name="bitrate_mbps">%1$s Mbps</string>
+    <string name="netfit_averages">Averages %1$s · network about %2$s</string>
+    <string name="netfit_peaks">Peaks at %1$s · network about %2$s</string>
+    <string name="netfit_averages_short">Averages above this network</string>
+    <string name="netfit_peaks_short">Peaks above this network</string>
+    <string name="behind_headline">The server converts at %1$d fps · the film is %2$s</string>
+    <string name="behind_short">The server cannot keep up</string>
+    <string name="place_home">At home</string>
+    <string name="place_away">Away</string>
+    <string name="place_mobile">On mobile data</string>
+    <string name="place_home_lower">at home</string>
+    <string name="place_away_lower">away</string>
+    <string name="place_mobile_lower">on mobile data</string>
+    <string name="quality_measured">measured %1$s</string>
+    <string name="quality_limit">limit %1$s</string>
+    <string name="quality_limit_auto">limit Auto → %1$s</string>
+    <string name="quality_limit_lowered">limit %1$s (lowered: it kept buffering)</string>
+    <string name="quality_limit_auto_lowered">limit Auto → %1$s (lowered: it kept buffering)</string>
+    <!-- The Android player: notices over the picture -->
+    <string name="notice_subtitle_missing">The subtitle file for this track is missing on the server, so this plays without subtitles. Scanning the library in Jellyfin brings the list of subtitles up to date.</string>
+    <string name="notice_nitrate_decodes_picture">%1$s could not decode this picture (%2$s, %3$s). Nitrate's decoder takes it this time; nothing is converted.</string>
+    <string name="notice_nitrate_decodes_audio">%1$s could not decode this audio (%2$s, %3$s). Nitrate's decoder takes it this time; nothing is converted.</string>
+    <string name="notice_server_converts_audio">%1$s could not decode this audio (%2$s, %3$s). The server converts just the audio this time; the picture still plays as it is. To always convert %2$s here: Why converting? in the player, or Settings → Picture &amp; Sound → Advanced → Formats.</string>
+    <string name="notice_server_converts_picture">%1$s could not decode this picture (%2$s, %3$s). The server converts just the picture this time; the audio still plays as it is. To always convert %2$s here: Why converting? in the player, or Settings → Picture &amp; Sound → Advanced → Formats.</string>
+    <string name="notice_server_converts_file">%1$s could not play this file as it is (%2$s). The server converts it this time; other files still play as they are.</string>
+    <string name="notice_second_subtitle_failed">Could not load the second subtitle: %1$s</string>
+    <string name="notice_lowered_quality">Lowered the quality to %1$s: it kept buffering</string>
+    <string name="notice_speed_together">Speed stays at normal while watching together</string>
+    <string name="notice_subtitle_first">Turn on a subtitle first</string>
+    <string name="notice_timing_formats">Timing can be changed for SRT, WebVTT and (drawn by libass) ASS subtitles</string>
+    <string name="notice_retime_failed">Could not retime subtitles: %1$s</string>
 </resources>

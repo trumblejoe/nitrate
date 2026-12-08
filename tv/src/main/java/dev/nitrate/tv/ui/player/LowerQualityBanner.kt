@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +40,7 @@ fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modi
         Text(headline, style = MaterialTheme.typography.titleMedium, color = Color.White)
         Spacer(Modifier.width(18.dp))
         Button(onClick = onLower, modifier = focus.modifier) {
-            Text(stringResource(R.string.lower_quality_banner_lower, dev.nitrate.core.playback.formatBitrate(toBps)))
+            Text(stringResource(R.string.lower_quality_banner_lower, dev.nitrate.core.playback.formatBitrate(toBps).text()))
         }
     }
 }

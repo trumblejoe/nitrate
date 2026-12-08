@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.string
 import dev.nitrate.android.AppContainer
 import dev.nitrate.android.remote.RemotePlayer
 import dev.nitrate.core.model.MediaItem
@@ -477,7 +478,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                     val buffering = if (usingMpv) mpv?.property("paused-for-cache") == "yes"
                     else player.timeControlStatus == platform.AVFoundation.AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
                     travel.look(buffering, playing = !pausedNow && !buffering, streamBps = _plan.value?.let(dev.nitrate.core.playback.TravelQuality::streamBps))
-                        ?.let { to -> restartLower(); showNotice(getString(Res.string.apple_player_session_lowered_quality, dev.nitrate.core.playback.formatBitrate(to))) }
+                        ?.let { to -> restartLower(); showNotice(getString(Res.string.apple_player_session_lowered_quality, dev.nitrate.core.playback.formatBitrate(to).string())) }
                 }
                 if (usingMpv) {
                     mpv?.let { m ->

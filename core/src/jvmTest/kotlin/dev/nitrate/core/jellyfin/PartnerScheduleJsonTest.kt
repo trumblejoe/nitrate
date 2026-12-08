@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.partners.GroupSchedule
 import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.core.playback.PlaybackSettingsRepository
@@ -60,14 +61,14 @@ class PartnerScheduleJsonTest {
         val old = groups.first { it.id == normalizeId(g1) }
         assertFalse(old.schedule!!.together)
         assertNull(old.togetherFromId)
-        assertEquals("Together off", old.schedule!!.how)
+        assertEquals("Together off", old.schedule!!.how.english())
         val together = groups.first { it.id == normalizeId(g2) }
         assertTrue(together.schedule!!.together)
         assertTrue(together.schedule!!.softLock)
         // "If someone plays ahead": stored as Locked; groups from before it ask first.
         assertTrue(together.schedule!!.locked)
         assertFalse(old.schedule!!.locked)
-        assertEquals("Binge, together, locked", together.schedule!!.label)
+        assertEquals("Binge, together, locked", together.schedule!!.label.english())
         assertEquals(normalizeId(ep3), together.togetherFromId)
         // A together-only group's own record: what the user watched with it. Separately: none.
         assertEquals(setOf(normalizeId("b".repeat(32))), together.ownRecord)

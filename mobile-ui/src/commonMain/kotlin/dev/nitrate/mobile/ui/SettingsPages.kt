@@ -458,19 +458,19 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { Toggle(stringResource(Res.string.settings_pages_swipe_controls), stringResource(Res.string.settings_pages_swipe_controls_detail), playback.swipeControls) { v -> updatePlayback { it.copy(swipeControls = v) } } }
                 heading(headingStreaming)
                 item {
-                    Choice(stringResource(Res.string.settings_pages_quality_home), formatBitrate(playback.maxBitrate)) {
+                    Choice(stringResource(Res.string.settings_pages_quality_home), formatBitrate(playback.maxBitrate).text()) {
                         val list = PlaybackSettings.BITRATES
                         updatePlayback { it.copy(maxBitrate = list[(list.indexOf(it.maxBitrate) + 1).mod(list.size)]) }
                     }
                 }
                 item {
-                    Choice(stringResource(Res.string.settings_pages_quality_away), formatBitrate(playback.awayMaxBitrate), stringResource(Res.string.settings_pages_quality_away_detail)) {
+                    Choice(stringResource(Res.string.settings_pages_quality_away), formatBitrate(playback.awayMaxBitrate).text(), stringResource(Res.string.settings_pages_quality_away_detail)) {
                         val list = PlaybackSettings.AWAY_BITRATES
                         updatePlayback { it.copy(awayMaxBitrate = list[(list.indexOf(it.awayMaxBitrate) + 1).mod(list.size)]) }
                     }
                 }
                 if (dev.nitrate.mobile.platform.hasMobileData) item {
-                    Choice(stringResource(Res.string.settings_pages_quality_mobile), formatBitrate(playback.mobileMaxBitrate)) {
+                    Choice(stringResource(Res.string.settings_pages_quality_mobile), formatBitrate(playback.mobileMaxBitrate).text()) {
                         val list = PlaybackSettings.MOBILE_BITRATES
                         updatePlayback { it.copy(mobileMaxBitrate = list[(list.indexOf(it.mobileMaxBitrate) + 1).mod(list.size)]) }
                     }

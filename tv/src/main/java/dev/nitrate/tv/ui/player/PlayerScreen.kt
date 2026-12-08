@@ -966,7 +966,7 @@ fun PlayerScreen(
 
         if (showLower) lowerOffer?.let { to ->
             ActionCorner(actionBottom, onSize = { actionSize = it }) {
-                LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() }, headline = lowerWhy?.headline ?: stringResource(R.string.player_screen_keeps_buffering))
+                LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() }, headline = lowerWhy?.headline?.text() ?: stringResource(R.string.player_screen_keeps_buffering))
             }
         }
 
@@ -1060,7 +1060,7 @@ fun PlayerScreen(
                 }.value)
         }
 
-        (logMessage ?: notice)?.let {
+        (logMessage ?: notice?.text())?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodyMedium,

@@ -155,7 +155,7 @@ object ProfileCheck {
     }
 
     private fun list(s: String?) = s.orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-    private fun mbps(bps: Int?) = bps?.let { dev.nitrate.core.playback.formatBitrate(it) } ?: "?"
+    private fun mbps(bps: Int?) = bps?.let { "${dev.nitrate.core.playback.mbpsNumber(it)} Mbps" } ?: "?"
     /**
      * Why an HDR picture is tone-mapped, naming the real cause for each format that could have
      * shown it (the file's own, then the base layer it falls back to): set to Never, turned off

@@ -1,12 +1,14 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /** Why "Lower the quality" is offered, in the player's words: the network ([NetworkShortfall]) or the server ([ServerBehind.Reason]). */
 interface LowerReason {
     /** "Peaks at 120 Mbps · network about 94", for the TV's banner. */
-    val headline: String
+    val headline: dev.nitrate.core.words.Words
 
     /** A few words, where there's little room (the phone's prompt). */
-    val short: String
+    val short: dev.nitrate.core.words.Words
 }
 
 /**
@@ -25,8 +27,8 @@ object ServerBehind {
     const val AHEAD_MS = 20_000L
 
     data class Reason(val fps: Float, val filmFps: Float) : LowerReason {
-        override val headline: String get() = "The server converts at ${fps.toInt()} fps · the film is ${formatFps(filmFps)}"
-        override val short: String get() = "The server cannot keep up"
+        override val headline: Words get() = words("behind_headline", fps.toInt(), formatFps(filmFps))
+        override val short: Words get() = words("behind_short")
     }
 
     /** Why it's behind, from the latest readings (oldest first); null while it keeps up or can't be told. */

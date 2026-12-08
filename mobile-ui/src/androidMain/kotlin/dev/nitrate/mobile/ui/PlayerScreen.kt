@@ -494,7 +494,7 @@ actual fun PlayerScreen(
         val lowerOffer by session.lowerQualityOffer.collectAsState()
         val lowerWhy by session.lowerQualityWhy.collectAsState()
         val skipNow = PlaybackMoments.skippable(segments, progress.positionMs).takeIf { !showUpNext && scrub == null }
-        if (!inPip) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality, headline = lowerWhy?.short ?: stringResource(Res.string.player_screen_keeps_buffering))
+        if (!inPip) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_screen_keeps_buffering))
         val skipOffer by session.skipOffer.collectAsState()
         if (!inPip) RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
         SkipButton(skipNow) {
@@ -575,7 +575,7 @@ actual fun PlayerScreen(
 
         notice?.let {
             Text(
-                it,
+                it.text(),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.align(Alignment.Center).padding(24.dp).width(420.dp)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(16.dp),

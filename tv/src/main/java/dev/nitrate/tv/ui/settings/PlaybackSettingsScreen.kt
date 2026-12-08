@@ -311,13 +311,13 @@ private fun LazyListScope.mainPage(
         if (open) RefreshRateInfo { open = false }
     }
     item {
-        ChoiceRow(stringResource(R.string.playback_settings_quality_home), formatBitrate(settings.maxBitrate), null) {
+        ChoiceRow(stringResource(R.string.playback_settings_quality_home), formatBitrate(settings.maxBitrate).text(), null) {
             val list = PlaybackSettings.BITRATES
             update { it.copy(maxBitrate = list[(list.indexOf(it.maxBitrate) + 1).mod(list.size)]) }
         }
     }
     item {
-        ChoiceRow(stringResource(R.string.playback_settings_quality_away), formatBitrate(settings.awayMaxBitrate), stringResource(R.string.playback_settings_quality_away_detail)) {
+        ChoiceRow(stringResource(R.string.playback_settings_quality_away), formatBitrate(settings.awayMaxBitrate).text(), stringResource(R.string.playback_settings_quality_away_detail)) {
             val list = PlaybackSettings.AWAY_BITRATES
             update { it.copy(awayMaxBitrate = list[(list.indexOf(it.awayMaxBitrate) + 1).mod(list.size)]) }
         }

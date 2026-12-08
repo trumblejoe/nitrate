@@ -1,10 +1,13 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
 /** Where this device is, for the quality limit: at home (on the server's network), away, or on mobile data. */
-enum class NetworkPlace(val label: String) {
-    HOME("At home"),
-    AWAY("Away"),
-    MOBILE_DATA("On mobile data"),
+enum class NetworkPlace(val label: Words, val lower: Words) {
+    HOME(words("place_home"), words("place_home_lower")),
+    AWAY(words("place_away"), words("place_away_lower")),
+    MOBILE_DATA(words("place_mobile"), words("place_mobile_lower")),
 }
 
 /**
@@ -19,11 +22,18 @@ data class QualityDecision(
     val lowered: Boolean = false,
 ) {
     /** "Away · measured 18 Mbps · limit Auto → 12 Mbps", for the player's Info and reports. */
-    fun describe(): String = listOfNotNull(
+    fun describe(): Words = listOfNotNull(
         place.label,
-        measuredBps?.let { "measured ${formatBitrate(it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())}" },
-        "limit " + (if (auto) "Auto → " else "") + formatBitrate(limitBps) + (if (lowered) " (lowered: it kept buffering)" else ""),
-    ).joinToString(" · ")
+        measuredBps?.let { words("quality_measured", formatBitrate(it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())) },
+        formatBitrate(limitBps).let { l ->
+            when {
+                auto && lowered -> words("quality_limit_auto_lowered", l)
+                auto -> words("quality_limit_auto", l)
+                lowered -> words("quality_limit_lowered", l)
+                else -> words("quality_limit", l)
+            }
+        },
+    ).joined()
 }
 
 /**
