@@ -4070,4 +4070,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="livetv_will_not_record">Will not record %1$s</string>
     <string name="livetv_record_failed">Could not change the recording: %1$s</string>
     <string name="rows_failed_to_load">Failed to load.</string>
+    <!-- How the wiring was found -->
+    <string name="wiring_why_receiver_tv_input">receiver on its TV input</string>
+    <string name="wiring_why_receiver_on">receiver on %1$s</string>
+    <string name="wiring_why_in_front">%1$s in front</string>
+    <string name="wiring_why_receiver_in_front">a receiver in front</string>
+    <string name="wiring_why_behind_another">behind another device</string>
+    <string name="wiring_why_into_tv">straight into the TV</string>
 </resources>

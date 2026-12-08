@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.code
+import dev.nitrate.core.words.isBlank
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.PlaybackPlan
 import dev.nitrate.core.model.StreamKind
@@ -96,7 +98,7 @@ data class PlaybackReport(
         line("Audio: ${CapabilityRules.audioCodecs(caps, settings).filter { it.allowed }.joinToString(", ") { it.id }}")
         line("Ranges shown as they are: ${CapabilityRules.allowedRangeTypes(caps, settings).joinToString(", ")}")
         line("Max bitrate ${settings.maxBitrate / 1_000_000} Mbps, max resolution ${settings.maxResolution.name}, direct play ${settings.allowDirectPlay}, direct stream ${settings.allowDirectStream}")
-        settings.wiringNow?.let { w -> line("Connected: ${w.wiring.name}${if (w.earc == true) " eARC" else if (w.earc == false) " ARC" else ""} (${w.source.name}${w.why.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""})") }
+        settings.wiringNow?.let { w -> line("Connected: ${w.wiring.name}${if (w.earc == true) " eARC" else if (w.earc == false) " ARC" else ""} (${w.source.name}${w.why.takeIf { !it.isBlank }?.let { ", " + it.code() } ?: ""})") }
         line("Match frame rate: ${settings.frameRateMatch.name}. Tunneled playback ${if (settings.tunneling) "on" else "off"}, server deinterlaces ${if (settings.deinterlaceOnServer) "on" else "off"}, server converts at ${settings.convertSize.name}, audio sync ${settings.audioDelayMs} ms, sound ${SoundMode.of(settings).name}, 3D: ${settings.threeD.name}")
         line("Dolby Vision profile 7 plays ${CapabilityRules.profile7(caps, settings).name}")
         if (settings.overrides.isNotEmpty()) line("Format choices: ${settings.overrides.entries.joinToString(", ") { "${it.key}=${it.value.name}" }}")

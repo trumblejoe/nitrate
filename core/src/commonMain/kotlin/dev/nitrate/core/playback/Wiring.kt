@@ -40,7 +40,8 @@ enum class WiringSource(val label: Words) {
  * DTS-HD (eARC); false: plain ARC; null: not known.
  */
 @Serializable
-data class WiringFound(val wiring: Wiring, val source: WiringSource, val why: String = "", val earc: Boolean? = null) {
+/** [why]: how it was found ("DENON-AVR in front"); [name]: the device named in front, for telling the TV's maker. */
+data class WiringFound(val wiring: Wiring, val source: WiringSource, val why: Words = Words.NONE, val earc: Boolean? = null, val name: String? = null) {
     /** "Box → TV → receiver (eARC)". */
     val label: Words get() = when {
         earc == true -> words("wiring_earc", wiring.label)
@@ -102,26 +103,26 @@ object WiringDetect {
         val formats = (report?.formats.orEmpty() + hdmiOutput?.claims.orEmpty()).map { it.lowercase() }.toSet()
         val earc = formats.any { it in EARC_ONLY }
         receiverInput?.let { input ->
-            return if (input.tv) WiringFound(Wiring.TV_THEN_RECEIVER, WiringSource.RECEIVER, "receiver on its TV input", earc.takeIf { it })
-            else WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.RECEIVER, "receiver on ${input.raw.trim()}")
+            return if (input.tv) WiringFound(Wiring.TV_THEN_RECEIVER, WiringSource.RECEIVER, words("wiring_why_receiver_tv_input"), earc.takeIf { it })
+            else WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.RECEIVER, words("wiring_why_receiver_on", input.raw.trim()))
         }
         if (report != null) {
             val depth = depth(report.address)
             if (receiverName(report.name) || report.maker.uppercase() in RECEIVER_MAKERS) {
-                return WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.HDMI, report.name.ifBlank { "a receiver" } + " in front")
+                return WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.HDMI, report.name.takeIf { it.isNotBlank() }?.let { words("wiring_why_in_front", it) } ?: words("wiring_why_receiver_in_front"), name = report.name.takeIf { it.isNotBlank() })
             }
-            if (depth != null && depth >= 2) return WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.HDMI, "behind another device")
+            if (depth != null && depth >= 2) return WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.HDMI, words("wiring_why_behind_another"))
             if (depth == 1) {
-                return if (receiverKnown || earc) WiringFound(Wiring.TV_THEN_RECEIVER, WiringSource.HDMI, "straight into the TV", earc)
-                else WiringFound(Wiring.TV, WiringSource.HDMI, "straight into the TV")
+                return if (receiverKnown || earc) WiringFound(Wiring.TV_THEN_RECEIVER, WiringSource.HDMI, words("wiring_why_into_tv"), earc)
+                else WiringFound(Wiring.TV, WiringSource.HDMI, words("wiring_why_into_tv"))
             }
         }
         val name = hdmiOutput?.name?.trim().orEmpty().takeUnless { boxModel.isNotBlank() && it.equals(boxModel.trim(), ignoreCase = true) }.orEmpty()
         // Nothing named in front: lossless formats could be a receiver in front or eARC back from a TV, so it's asked, never guessed.
         if (name.isEmpty()) return null
-        if (receiverName(name)) return WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.HDMI, "$name in front")
-        return if (receiverKnown || earc) WiringFound(Wiring.TV_THEN_RECEIVER, WiringSource.HDMI, "$name in front", earc)
-        else WiringFound(Wiring.TV, WiringSource.HDMI, "$name in front")
+        if (receiverName(name)) return WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.HDMI, words("wiring_why_in_front", name), name = name)
+        return if (receiverKnown || earc) WiringFound(Wiring.TV_THEN_RECEIVER, WiringSource.HDMI, words("wiring_why_in_front", name), earc, name)
+        else WiringFound(Wiring.TV, WiringSource.HDMI, words("wiring_why_in_front", name), name = name)
     }
 
     /**

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.core.words.isBlank
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
@@ -236,7 +237,7 @@ internal fun WiringChoices(found: dev.nitrate.core.playback.WiringFound?, chosen
                 Text(
                     listOfNotNull(
                         wiringDetail(w),
-                        found?.takeIf { it.wiring == w }?.let { listOfNotNull(stringResource(R.string.receiver_settings_found, it.source.label.text()), it.why.takeIf { y -> y.isNotBlank() }).joinToString(" · ") },
+                        found?.takeIf { it.wiring == w }?.let { listOfNotNull(stringResource(R.string.receiver_settings_found, it.source.label.text()), it.why.takeIf { y -> !y.isBlank }?.text()).joinToString(" · ") },
                     ).joinToString(" · "),
                 )
             },
@@ -282,7 +283,7 @@ internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, 
         val steps = guide.steps(
             wiring.wiring,
             receiver = guide.receiverMaker(*settings.receiverModels.values.toTypedArray(), outputName, settings.receiver?.model, settings.receiver?.name, settings.receiver?.brand?.label),
-            tv = guide.tvMaker(settings.tvModel, settings.hdmi?.label, settings.wiringFound?.why),
+            tv = guide.tvMaker(settings.tvModel, settings.hdmi?.label, settings.wiringFound?.name),
             earc = wiring.earc,
         )
         val first = remember { FocusRequester() }
@@ -323,7 +324,7 @@ internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -
         selected = false,
         onClick = { open = true },
         headlineContent = { Text(stringResource(R.string.receiver_settings_connected)) },
-        supportingContent = now?.let { n -> { Text(n.source.label.text() + (n.why.takeIf { it.isNotBlank() && n.source != dev.nitrate.core.playback.WiringSource.CHOSEN }?.let { " · $it" } ?: "")) } },
+        supportingContent = now?.let { n -> { Text(n.source.label.text() + (n.why.takeIf { !it.isBlank && n.source != dev.nitrate.core.playback.WiringSource.CHOSEN }?.let { " · " + it.text() } ?: "")) } },
         trailingContent = { Text("${now?.label?.text() ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 720) {

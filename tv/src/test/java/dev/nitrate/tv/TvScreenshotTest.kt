@@ -444,7 +444,7 @@ class TvScreenshotTest {
             if (step == dev.nitrate.core.setup.SetupStep.WIRING) androidx.compose.runtime.remember {
                 kotlinx.coroutines.runBlocking {
                     c.playbackSettings.update {
-                        it.copy(wiringFound = dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.TV_THEN_RECEIVER, dev.nitrate.core.playback.WiringSource.HDMI, "LG TV SSCR2 in front", earc = false))
+                        it.copy(wiringFound = dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.TV_THEN_RECEIVER, dev.nitrate.core.playback.WiringSource.HDMI, dev.nitrate.core.words.words("wiring_why_in_front", "LG TV SSCR2"), earc = false, name = "LG TV SSCR2"))
                     }
                 }
             }
@@ -3702,7 +3702,7 @@ class TvScreenshotTest {
     @Test fun wiringGuide() = shoot("tv-wiring-guide", setup = { c ->
         c.playbackSettings.update {
             it.copy(
-                wiringFound = dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV, dev.nitrate.core.playback.WiringSource.HDMI, "DENON-AVR in front"),
+                wiringFound = dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV, dev.nitrate.core.playback.WiringSource.HDMI, dev.nitrate.core.words.words("wiring_why_in_front", "DENON-AVR"), name = "DENON-AVR"),
                 receiverModels = mapOf("HDMI:DENON-AVR" to "AVR-S540BT"),
             )
         }
@@ -3728,7 +3728,7 @@ class TvScreenshotTest {
     @Test fun screenSheet() = shoot("tv-screen-sheet", setup = { c ->
         c.playbackSettings.update {
             it.copy(
-                wiringFound = dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV, dev.nitrate.core.playback.WiringSource.HDMI, "DENON-AVR in front"),
+                wiringFound = dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV, dev.nitrate.core.playback.WiringSource.HDMI, dev.nitrate.core.words.words("wiring_why_in_front", "DENON-AVR"), name = "DENON-AVR"),
                 sheetKept = dev.nitrate.core.playback.ScreenSheet.of(
                     "Box → TV", 1,
                     dev.nitrate.core.playback.DisplaySeen(3840, 2160, 60f, hdr = setOf("HDR10", "HLG")),

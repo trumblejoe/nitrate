@@ -16,7 +16,7 @@ class WiringTest {
         assertEquals(WiringSource.RECEIVER, tv.source)
         val through = WiringDetect.detect(null, hdmi("DENON-AVR"), ReceiverInput("MPLAY", tv = false))!!
         assertEquals(Wiring.RECEIVER_THEN_TV, through.wiring)
-        assertEquals("receiver on MPLAY", through.why)
+        assertEquals("receiver on MPLAY", through.why.english())
     }
 
     @Test fun theHdmiReportsChainAddressAndName() {
