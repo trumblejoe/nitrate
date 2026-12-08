@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +75,7 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
     var ending by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     fun act(block: suspend () -> Unit) = scope.launch {
-        problem = runCatching { block() }.exceptionOrNull()?.let { it.message ?: getString(Res.string.remote_session_failed) }
+        problem = runCatching { block() }.exceptionOrNull()?.let { it.said() ?: getString(Res.string.remote_session_failed) }
         tick++
     }
 

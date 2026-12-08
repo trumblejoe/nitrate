@@ -1,5 +1,6 @@
 package dev.nitrate.desktop
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.update.AppUpdater
 import dev.nitrate.android.update.UpdateState
 import dev.nitrate.core.update.AppRelease
@@ -145,7 +146,7 @@ class DesktopUpdater(
                     else -> UpdateState.Available(newest)
                 }
             }.onFailure { e ->
-                _state.value = if (quiet) UpdateState.Idle else UpdateState.Failed("Could not check for updates: ${e.message ?: "no connection"}")
+                _state.value = if (quiet) UpdateState.Idle else UpdateState.Failed("Could not check for updates: ${e.said() ?: "no connection"}")
             }
         }
     }
@@ -180,7 +181,7 @@ class DesktopUpdater(
                 withContext(Dispatchers.IO) { runInstaller(msi, reopen = true) }
                 kotlinx.coroutines.delay(500)
                 kotlin.system.exitProcess(0)
-            }.onFailure { e -> _state.value = UpdateState.Failed("Update failed: ${e.message ?: e.javaClass.simpleName}", release) }
+            }.onFailure { e -> _state.value = UpdateState.Failed("Update failed: ${e.said() ?: e.javaClass.simpleName}", release) }
         }
     }
 

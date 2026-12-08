@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.android.words.said
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
@@ -226,7 +227,7 @@ private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            WatchCapture(error = e.message ?: e::class.simpleName)
+            WatchCapture(error = e.said() ?: e::class.simpleName)
         } finally {
             w?.listening = false
             // Stopped first (a blocked read returns), its thread let go of it, then released: a watch

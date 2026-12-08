@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -122,7 +123,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                     if (r != null) OutlinedButton(onClick = { everything = !everything }) { Text(if (everything) stringResource(Res.string.query_analyzer_show_visit) else stringResource(Res.string.query_analyzer_show_everything)) }
                     OutlinedButton(onClick = {
                         message = savingMessage
-                        scope.launch { message = container.sendQueryReport(title, shown).fold({ getString(Res.string.query_analyzer_saved_as, it) }, { getString(Res.string.save_failed, it.message.toString()) }) }
+                        scope.launch { message = container.sendQueryReport(title, shown).fold({ getString(Res.string.query_analyzer_saved_as, it) }, { getString(Res.string.save_failed, it.said().toString()) }) }
                     }) { Text(stringResource(Res.string.query_analyzer_save_to_logs)) }
                     OutlinedButton(onClick = { platformActions.copy(summary.render(title), "Nitrate query analyzer"); message = copiedMessage }) { Text(stringResource(Res.string.query_analyzer_copy)) }
                     if (container.serverTimesQueries()) OutlinedButton(onClick = {

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -129,14 +130,14 @@ fun DiaryScreen(actions: AppActions) {
             onSave = { rating, note ->
                 editing = null
                 scope.launch {
-                    runCatching { actions.server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = getString(Res.string.save_failed, it.message.toString()) }
+                    runCatching { actions.server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = getString(Res.string.save_failed, it.said().toString()) }
                     reload++
                 }
             },
             onDelete = {
                 editing = null
                 scope.launch {
-                    runCatching { actions.server.deleteDiary(e.id) }.onFailure { message = getString(Res.string.diary_remove_failed, it.message.toString()) }
+                    runCatching { actions.server.deleteDiary(e.id) }.onFailure { message = getString(Res.string.diary_remove_failed, it.said().toString()) }
                     reload++
                 }
             },

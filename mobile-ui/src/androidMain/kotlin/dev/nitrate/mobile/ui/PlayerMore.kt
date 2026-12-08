@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.subtitle_look_save_note
 import dev.nitrate.mobile.ui.res.subtitle_look_save
@@ -152,7 +153,7 @@ fun PlayerMoreSheet(
                                 val p = plan
                                 actions.scope.launch {
                                     saved = if (title == null || p == null) null
-                                    else runCatching { actions.container.saveStyledTrack(title, p.source, p.subtitleIndex, look) }.fold({ savedText }, { it.message ?: "" })
+                                    else runCatching { actions.container.saveStyledTrack(title, p.source, p.subtitleIndex, look) }.fold({ savedText }, { it.said() ?: "" })
                                 }
                             }) { Text(stringResource(Res.string.subtitle_look_save)) }
                             Text(saved ?: stringResource(Res.string.subtitle_look_save_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

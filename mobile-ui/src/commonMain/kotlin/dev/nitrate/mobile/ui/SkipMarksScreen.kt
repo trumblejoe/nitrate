@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
@@ -102,12 +103,12 @@ fun SkipMarksScreen(actions: AppActions) {
     var gaps by rememberSaveable { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(available) {
-        if (available) runCatching { actions.server.skipOverview() }.onSuccess { overview = it }.onFailure { error = getString(Res.string.server_unreachable, it.message.toString()) }
+        if (available) runCatching { actions.server.skipOverview() }.onSuccess { overview = it }.onFailure { error = getString(Res.string.server_unreachable, it.said().toString()) }
     }
     LaunchedEffect(available, libraryId, query, gaps) {
         if (!available) return@LaunchedEffect
         delay(300) // typing settles first
-        runCatching { actions.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = getString(Res.string.server_unreachable, it.message.toString()) }
+        runCatching { actions.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = getString(Res.string.server_unreachable, it.said().toString()) }
     }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
@@ -202,7 +203,7 @@ fun SkipDetailScreen(actions: AppActions, itemId: String) {
     var hints by remember { mutableStateOf(mapOf<String, SkipHint>()) }
     var hinting by remember { mutableStateOf<Int?>(null) }
     suspend fun load() {
-        runCatching { actions.server.skipDetail(itemId) }.onSuccess { detail = it; error = null }.onFailure { error = getString(Res.string.server_unreachable, it.message.toString()) }
+        runCatching { actions.server.skipDetail(itemId) }.onSuccess { detail = it; error = null }.onFailure { error = getString(Res.string.server_unreachable, it.said().toString()) }
     }
     LaunchedEffect(itemId) { load() }
     // While the server checks, look again now and then.

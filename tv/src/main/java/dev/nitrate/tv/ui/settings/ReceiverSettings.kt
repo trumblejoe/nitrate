@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
 import androidx.compose.foundation.layout.Column
@@ -436,7 +437,7 @@ internal fun ScreenSheetRow(
                     sent = context.getString(R.string.receiver_settings_sending)
                     scope.launch {
                         sent = runCatching { sendLog(s.log(kept, dev.nitrate.tv.BuildConfig.VERSION_NAME, android.os.Build.MODEL) { it.string() }) }
-                            .fold({ context.getString(R.string.receiver_settings_sent, it) }, { context.getString(R.string.receiver_settings_not_sent, it.message ?: context.getString(R.string.receiver_settings_not_accepted)) })
+                            .fold({ context.getString(R.string.receiver_settings_sent, it) }, { context.getString(R.string.receiver_settings_not_sent, it.said() ?: context.getString(R.string.receiver_settings_not_accepted)) })
                     }
                 }) { Text(sent ?: stringResource(R.string.receiver_settings_send)) }
             }

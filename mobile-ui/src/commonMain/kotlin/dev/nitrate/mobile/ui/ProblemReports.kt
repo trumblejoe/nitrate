@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.saidText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -109,7 +110,7 @@ fun SendReportDialog(
         },
         text = {
             if (done != null) {
-                Text(done.fold({ stringResource(Res.string.problem_reports_sent_where, it.where) }, { e -> e.message ?: stringResource(Res.string.problem_reports_not_accepted) }))
+                Text(done.fold({ stringResource(Res.string.problem_reports_sent_where, it.where) }, { e -> e.saidText() ?: stringResource(Res.string.problem_reports_not_accepted) }))
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(Res.string.problem_reports_send_note))
                 OutlinedTextField(

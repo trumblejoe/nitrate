@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import dev.nitrate.android.AppContainer
 import dev.nitrate.android.remote.RemotePlayer
@@ -307,7 +308,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
                     updateCredits()
                 }
-            }.onFailure { _error.value = getString(Res.string.apple_player_session_start_failed, it.message.toString()) }
+            }.onFailure { _error.value = getString(Res.string.apple_player_session_start_failed, it.said().toString()) }
         }
     }
 
@@ -362,7 +363,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 _segments.value = kotlinx.coroutines.withTimeoutOrNull(3_000) { runCatching { server.mediaSegments(itemId) }.getOrNull() }.orEmpty()
                 updateCredits()
                 followProgress()
-            }.onFailure { _error.value = getString(Res.string.apple_player_session_download_failed, it.message.toString()) }
+            }.onFailure { _error.value = getString(Res.string.apple_player_session_download_failed, it.said().toString()) }
         }
     }
 
@@ -521,7 +522,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         val p = _plan.value ?: return
         val item = _item.value ?: return
         runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex) }
-            .onFailure { _error.value = getString(Res.string.apple_player_session_lower_failed, it.message.toString()) }
+            .onFailure { _error.value = getString(Res.string.apple_player_session_lower_failed, it.said().toString()) }
     }
 
     private fun showNotice(message: String) {
@@ -578,7 +579,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             }
             // A download in Apple's player has the tracks it was saved with.
             if (download != null) return@launch
-            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = getString(Res.string.apple_player_session_track_failed, it.message.toString()) }
+            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = getString(Res.string.apple_player_session_track_failed, it.said().toString()) }
         }
     }
 

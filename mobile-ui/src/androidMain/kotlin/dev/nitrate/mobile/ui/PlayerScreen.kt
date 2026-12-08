@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.core.playback.forLook
 import dev.nitrate.android.sendPlaybackReport
@@ -699,7 +700,7 @@ actual fun PlayerScreen(
                         logScope.launch {
                             logMessage = actions.container.sendPlaybackReport(session).fold(
                                 { name -> getString(Res.string.player_screen_log_saved, name) },
-                                { e -> getString(Res.string.player_screen_log_failed, (e.message ?: e::class.simpleName).toString()) },
+                                { e -> getString(Res.string.player_screen_log_failed, (e.said() ?: e::class.simpleName).toString()) },
                             )
                         }
                     }) { Text(stringResource(Res.string.player_screen_send_log)) }

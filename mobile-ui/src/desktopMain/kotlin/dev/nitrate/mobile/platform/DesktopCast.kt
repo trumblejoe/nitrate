@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.cast.Cast
 import dev.nitrate.core.cast.CastChannel
 import dev.nitrate.core.cast.CastFrame
@@ -179,7 +180,7 @@ class DesktopCast(private val scope: CoroutineScope = CoroutineScope(SupervisorJ
             val next = Line(target)
             line = next
             runCatching { next.open() }.onFailure {
-                println("Nitrate: couldn't cast to ${target.device.name}: ${it.message}")
+                println("Nitrate: couldn't cast to ${target.device.name}: ${it.said()}")
                 ended(next)
             }
         }

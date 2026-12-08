@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.core.model.ItemKind
 import androidx.compose.runtime.rememberCoroutineScope
@@ -393,7 +394,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
     var error by remember { mutableStateOf<String?>(null) }
     fun change(block: suspend () -> Unit) {
         scope.launch {
-            runCatching { block() }.onFailure { error = it.message ?: getString(Res.string.library_screens_change_failed) }
+            runCatching { block() }.onFailure { error = it.said() ?: getString(Res.string.library_screens_change_failed) }
             refresh++
         }
     }
@@ -574,7 +575,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     scope.launch {
                         runCatching { server.deleteList(playlistId) }
                             .onSuccess { actions.nav.popBackStack() }
-                            .onFailure { error = it.message ?: getString(Res.string.library_screens_delete_failed) }
+                            .onFailure { error = it.said() ?: getString(Res.string.library_screens_delete_failed) }
                     }
                 }) { Text(stringResource(Res.string.library_screens_delete), color = MaterialTheme.colorScheme.error) }
             },

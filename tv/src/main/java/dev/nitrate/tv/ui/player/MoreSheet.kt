@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
@@ -458,7 +459,7 @@ internal fun SubtitleLookPage(
     if (onSave != null) {
         androidx.tv.material3.OutlinedButton(enabled = saving == null || saving == savedText, onClick = {
             saving = savingText
-            scope.launch { saving = runCatching { onSave() }.fold({ savedText }, { it.message ?: "" }) }
+            scope.launch { saving = runCatching { onSave() }.fold({ savedText }, { it.said() ?: "" }) }
         }) { Text(stringResource(R.string.subtitle_look_save)) }
         Text(saving ?: stringResource(R.string.subtitle_look_save_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

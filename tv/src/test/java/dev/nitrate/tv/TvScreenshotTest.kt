@@ -4810,11 +4810,11 @@ class TvScreenshotTest {
     }, act = {
         // The guard reads the groups and the title's parts first.
         repeat(40) {
-            if (compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday 7pm")).fetchSemanticsNodes().isEmpty()) {
+            if (compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday " + dev.nitrate.android.words.clockText(19, 0))).fetchSemanticsNodes().isEmpty()) {
                 Thread.sleep(50); settle(200)
             }
         }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday 7pm")).fetchSemanticsNodes().isNotEmpty()) { "says when it opens" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday " + dev.nitrate.android.words.clockText(19, 0))).fetchSemanticsNodes().isNotEmpty()) { "says when it opens" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("does not allow playing ahead", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "says why" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
         // Focus is asked for over the dialog's first frames.

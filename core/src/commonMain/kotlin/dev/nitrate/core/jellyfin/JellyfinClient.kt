@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.WordsException
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import dev.nitrate.core.words.plural
@@ -633,15 +634,15 @@ class JellyfinClient(
         return when (poll.state) {
             "Waiting" -> dev.nitrate.core.model.SsoStatus.Waiting
             "Done" -> {
-                val token = requireNotNull(poll.accessToken) { "The server returned no access token" }
+                val token = (poll.accessToken ?: throw WordsException(words("signin_no_token")))
                 // Read the account with its new token, as a password sign-in returns it.
                 token(token)
                 val me = get("Users", "Me").decode<UserDto>()
                 finishLogin(AuthenticationResultDto(me, token))
                 dev.nitrate.core.model.SsoStatus.Done
             }
-            "Expired" -> dev.nitrate.core.model.SsoStatus.Failed(poll.message ?: "This sign-in has expired. Start again.", expired = true)
-            else -> dev.nitrate.core.model.SsoStatus.Failed(poll.message ?: "The sign-in was refused.")
+            "Expired" -> dev.nitrate.core.model.SsoStatus.Failed(poll.message?.let { Words.plain(it) } ?: words("sso_expired"), expired = true)
+            else -> dev.nitrate.core.model.SsoStatus.Failed(poll.message?.let { Words.plain(it) } ?: words("sso_refused"))
         }
     }
 
@@ -841,8 +842,8 @@ class JellyfinClient(
     }
 
     private suspend fun finishLogin(result: AuthenticationResultDto) {
-        val accessToken = requireNotNull(result.accessToken) { "The server returned no access token" }
-        val user = requireNotNull(result.user) { "The server returned no user" }
+        val accessToken = (result.accessToken ?: throw WordsException(words("signin_no_token")))
+        val user = (result.user ?: throw WordsException(words("signin_no_user")))
         val serverName = runCatching { get("System", "Info", "Public").decode<PublicSystemInfoDto>().serverName }.getOrNull().orEmpty()
         val session = StoredSession(base(), accessToken, normalizeId(user.id), user.name.orEmpty(), serverName, user.primaryImageTag)
         use(session)
@@ -1058,7 +1059,7 @@ class JellyfinClient(
         ).toNote()
 
     override suspend fun bringNotes(sessionId: String, groupId: String?) {
-        if (!companionHas("livenotes")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("livenotes")) throw WordsException(words("server_unsupported"))
         try {
             http.put(url("Nitrate", "Notes", "Brought", sessionId)) {
                 auth()
@@ -1097,19 +1098,19 @@ class JellyfinClient(
     )
 
     override suspend fun pinSoloNote(itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String): dev.nitrate.core.companion.TimelineNote {
-        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("solothreads")) throw WordsException(words("server_unsupported"))
         return companionApi.pinNote(
             NotePostDto(dashless(listOf(itemId)), positionMs, text, if (kind == dev.nitrate.core.companion.ChatKind.REACTION) "Reaction" else "Text", solo = true),
         ).toNote()
     }
 
     override suspend fun startSoloThread(itemId: String) {
-        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("solothreads")) throw WordsException(words("server_unsupported"))
         soloCall { http.post(url("Nitrate", "Threads", "Solo", dashless(listOf(itemId)))) { auth() } }
     }
 
     override suspend fun shareChoices(threadId: String): dev.nitrate.core.companion.ShareChoices {
-        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("solothreads")) throw WordsException(words("server_unsupported"))
         val c = soloCall { get("Nitrate", "Threads", dashless(listOf(threadId)), "ShareChoices").decode<ShareChoicesDto>() }
         return dev.nitrate.core.companion.ShareChoices(
             c.groups.map { dev.nitrate.core.companion.NoteGroup(normalizeId(it.id), it.title) },
@@ -1118,7 +1119,7 @@ class JellyfinClient(
     }
 
     override suspend fun shareThread(threadId: String, groupIds: List<String>, userIds: List<String>, userNames: List<String>) {
-        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("solothreads")) throw WordsException(words("server_unsupported"))
         soloCall {
             http.put(url("Nitrate", "Threads", dashless(listOf(threadId)), "Share")) {
                 auth()
@@ -1129,7 +1130,7 @@ class JellyfinClient(
     }
 
     override suspend fun unshareThread(threadId: String, groupIds: List<String>?, userIds: List<String>?) {
-        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("solothreads")) throw WordsException(words("server_unsupported"))
         val all = groupIds == null && userIds == null
         soloCall {
             http.delete(url("Nitrate", "Threads", dashless(listOf(threadId)), "Share")) {
@@ -1141,7 +1142,7 @@ class JellyfinClient(
     }
 
     override suspend fun deleteThread(threadId: String) {
-        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("solothreads")) throw WordsException(words("server_unsupported"))
         soloCall { http.delete(url("Nitrate", "Threads", dashless(listOf(threadId)))) { auth() } }
     }
 
@@ -1162,7 +1163,7 @@ class JellyfinClient(
         }
 
     override suspend fun startThread(itemId: String, groupId: String) {
-        if (!companionHas("threads")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("threads")) throw WordsException(words("server_unsupported"))
         try {
             http.post(url("Nitrate", "Threads", "New")) {
                 auth()
@@ -1176,7 +1177,7 @@ class JellyfinClient(
     }
 
     override suspend fun favouriteThread(itemId: String, threadId: String, favourite: Boolean) {
-        if (!companionHas("threads")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("threads")) throw WordsException(words("server_unsupported"))
         try {
             http.put(url("Nitrate", "Threads", dashless(listOf(threadId)), "Favourite")) {
                 auth()
@@ -1190,7 +1191,7 @@ class JellyfinClient(
     }
 
     override suspend fun playAlong(sessionId: String, itemId: String, chatId: String?) {
-        if (!companionHas("threads")) throw UnsupportedOperationException("Not supported by this server")
+        if (!companionHas("threads")) throw WordsException(words("server_unsupported"))
         try {
             http.put(url("Nitrate", "Chats", "Session", sessionId)) {
                 auth()
@@ -1603,7 +1604,7 @@ class JellyfinClient(
                     return false
                 }
                 watchStateFromServer(listOf(itemId))
-                throw IllegalStateException("the server said 404 Not Found")
+                throw WordsException(words("server_said", 404, "Not Found"))
             }
         }
         val answer = try {
@@ -1647,7 +1648,7 @@ class JellyfinClient(
             return block()
         } catch (e: io.ktor.client.plugins.ResponseException) {
             val why = runCatching { e.response.bodyAsText().trim().trim('"') }.getOrNull()?.takeIf { it.isNotBlank() && it.length < 300 }
-            throw IllegalStateException("the server said ${e.response.status.value} ${e.response.status.description}" + (why?.let { ": $it" } ?: ""), e)
+            throw WordsException(why?.let { words("server_said_why", e.response.status.value, e.response.status.description, it) } ?: words("server_said", e.response.status.value, e.response.status.description))
         }
     }
 

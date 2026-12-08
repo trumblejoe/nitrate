@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,7 +57,7 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
         scope.launch {
             runCatching { container.server.householdDevices() }
                 .onSuccess { devices = it; error = null }
-                .onFailure { error = context.getString(R.string.household_devices_read_failed, (it.message ?: it::class.simpleName).toString()) }
+                .onFailure { error = context.getString(R.string.household_devices_read_failed, (it.said() ?: it::class.simpleName).toString()) }
         }
     }
     LaunchedEffect(Unit) { load() }

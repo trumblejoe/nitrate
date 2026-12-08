@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -115,7 +116,7 @@ fun ImagesOverviewScreen(actions: AppActions) {
         scope.launch {
             runCatching { container.imageOverview(ask) }
                 .onSuccess { overview = it }
-                .onFailure { error = getString(Res.string.images_overview_read_failed, (it.message ?: it::class.simpleName).toString()) }
+                .onFailure { error = getString(Res.string.images_overview_read_failed, (it.said() ?: it::class.simpleName).toString()) }
             reading = false
         }
     }
@@ -201,7 +202,7 @@ fun ImagesOverviewScreen(actions: AppActions) {
                             scope.launch {
                                 runCatching { actions.server.refreshItem(p.itemId, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }
                                     .onSuccess { asked = asked + p.itemId }
-                                    .onFailure { error = getString(Res.string.images_overview_request_failed, it.message.toString()) }
+                                    .onFailure { error = getString(Res.string.images_overview_request_failed, it.said().toString()) }
                             }
                         }) { Text(if (done) stringResource(Res.string.images_overview_request_sent) else stringResource(Res.string.images_overview_find_missing)) }
                     }

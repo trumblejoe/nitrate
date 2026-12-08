@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.android.words.said
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -240,7 +241,7 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
         } catch (e: SecurityException) {
             SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_not_allowed))
         } catch (e: Exception) {
-            SyncRecording(emptyList(), emptyList(), e.message ?: e::class.simpleName)
+            SyncRecording(emptyList(), emptyList(), e.said() ?: e::class.simpleName)
         } finally {
             now.listening = false
             runCatching { audio?.stop(); audio?.release() }

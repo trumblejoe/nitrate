@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -128,7 +129,7 @@ fun ConnectScreen(actions: AppActions, onConnected: (serverUrl: String, serverNa
         scope.launch {
             runCatching { actions.server.findServer(input.trim()) }
                 .onSuccess { onConnected(it.address, it.name) }
-                .onFailure { error = it.message ?: getString(Res.string.auth_screens_unreachable) }
+                .onFailure { error = it.said() ?: getString(Res.string.auth_screens_unreachable) }
             busy = false
         }
     }
@@ -188,7 +189,7 @@ fun LoginScreen(actions: AppActions, serverUrl: String, serverName: String, onLo
         scope.launch {
             runCatching { actions.server.login(serverUrl, username.trim(), password) }
                 .onSuccess { onLoggedIn() }
-                .onFailure { error = if (it is InvalidCredentialsException) getString(Res.string.auth_screens_incorrect) else it.message ?: getString(Res.string.auth_screens_sign_in_failed) }
+                .onFailure { error = if (it is InvalidCredentialsException) getString(Res.string.auth_screens_incorrect) else it.said() ?: getString(Res.string.auth_screens_sign_in_failed) }
             busy = false
         }
     }
@@ -258,7 +259,7 @@ private fun QuickConnect(actions: AppActions, serverUrl: String, onLoggedIn: () 
             code = request.code
             while (!actions.server.quickConnectApproved(request.secret)) delay(3_000)
             actions.server.finishQuickConnect(serverUrl, request.secret)
-        }.onSuccess { onLoggedIn() }.onFailure { error = it.message ?: getString(Res.string.auth_screens_quick_connect_failed) }
+        }.onSuccess { onLoggedIn() }.onFailure { error = it.said() ?: getString(Res.string.auth_screens_quick_connect_failed) }
     }
     FormPage {
         Text(stringResource(Res.string.auth_screens_quick_connect), style = MaterialTheme.typography.headlineMedium)
@@ -302,10 +303,10 @@ private fun SingleSignOn(actions: AppActions, serverUrl: String, provider: dev.n
                 when (val status = runCatching { actions.server.pollSso(serverUrl, started) }.getOrElse { dev.nitrate.core.model.SsoStatus.Waiting }) {
                     dev.nitrate.core.model.SsoStatus.Waiting -> Unit
                     dev.nitrate.core.model.SsoStatus.Done -> return@runCatching
-                    is dev.nitrate.core.model.SsoStatus.Failed -> error(status.message)
+                    is dev.nitrate.core.model.SsoStatus.Failed -> throw dev.nitrate.core.words.WordsException(status.why)
                 }
             }
-        }.onSuccess { onLoggedIn() }.onFailure { error = it.message ?: getString(Res.string.auth_screens_sign_in_failed) }
+        }.onSuccess { onLoggedIn() }.onFailure { error = it.said() ?: getString(Res.string.auth_screens_sign_in_failed) }
     }
     FormPage {
         Text(stringResource(Res.string.auth_screens_sign_in_with, provider.name), style = MaterialTheme.typography.headlineMedium)

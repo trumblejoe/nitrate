@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.make_track_found
 import dev.nitrate.mobile.ui.res.make_track_finding
@@ -212,7 +213,7 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                     scope.launch {
                         result = runCatching {
                             actions.container.makeTrack(item, TrackFixes.FORCED, source!!, found.id, audio.takeIf { !picture }, TrackFixes.leftOut(found, kept))
-                        }.fold({ getPluralString(Res.plurals.make_track_done, it.lines, it.lines) }, { it.message ?: "" })
+                        }.fold({ getPluralString(Res.plurals.make_track_done, it.lines, it.lines) }, { it.said() ?: "" })
                         working = false
                     }
                 }) { Text(stringResource(Res.string.make_track_go)) }
@@ -221,7 +222,7 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                     scope.launch {
                         runCatching { actions.container.previewTrack(item, TrackFixes.FORCED, source!!, audio.takeIf { !picture }) }
                             .onSuccess { preview = it; kept = it.lines.indices.toSet(); showWords = false }
-                            .onFailure { result = it.message ?: "" }
+                            .onFailure { result = it.said() ?: "" }
                         finding = false
                     }
                 }) { Text(stringResource(Res.string.make_track_find)) }
@@ -299,7 +300,7 @@ fun MakeTracksDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit
                 scope.launch {
                     runCatching { container.startTrackBatch(list, TrackFixes.FORCED, language) }
                         .onSuccess { batch = it }
-                        .onFailure { error = it.message }
+                        .onFailure { error = it.said() }
                 }
             }) { Text(stringResource(Res.string.make_tracks_start)) }
             else TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }

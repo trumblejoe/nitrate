@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -114,7 +116,7 @@ fun PlaybackFixDialog(
                                 logScope.launch {
                                     logMessage = sendLog().fold(
                                         { name -> getString(Res.string.playback_fix_sent, name) },
-                                        { e -> getString(Res.string.playback_fix_send_failed, (e.message ?: e::class.simpleName).toString()) },
+                                        { e -> getString(Res.string.playback_fix_send_failed, (e.said() ?: e::class.simpleName).toString()) },
                                     )
                                 }
                             }) { Text(stringResource(Res.string.playback_fix_send_log)) }
@@ -146,7 +148,7 @@ fun CheckPlaybackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> U
     }
     PlaybackFixDialog(
         diagnosis = result?.getOrNull(),
-        error = result?.exceptionOrNull()?.let { it.message ?: it::class.simpleName },
+        error = result?.exceptionOrNull()?.let { it.saidText() ?: it::class.simpleName },
         onFix = { fix -> scope.launch { actions.container.applyPlaybackFix(item.id, fix); round++ } },
         onDismiss = onDismiss,
         canApply = { it is PlaybackFix.Change || it is PlaybackFix.UseVersion },

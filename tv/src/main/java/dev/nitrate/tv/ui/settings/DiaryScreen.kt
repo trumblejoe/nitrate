@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
@@ -103,14 +104,14 @@ fun DiaryScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
             onSave = { rating, note ->
                 editing = null
                 scope.launch {
-                    runCatching { server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = context.getString(R.string.diary_screen_save_failed, it.message.toString()) }
+                    runCatching { server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = context.getString(R.string.diary_screen_save_failed, it.said().toString()) }
                     reload++
                 }
             },
             onDelete = {
                 editing = null
                 scope.launch {
-                    runCatching { server.deleteDiary(e.id) }.onFailure { message = context.getString(R.string.diary_screen_remove_failed, it.message.toString()) }
+                    runCatching { server.deleteDiary(e.id) }.onFailure { message = context.getString(R.string.diary_screen_remove_failed, it.said().toString()) }
                     reload++
                 }
             },

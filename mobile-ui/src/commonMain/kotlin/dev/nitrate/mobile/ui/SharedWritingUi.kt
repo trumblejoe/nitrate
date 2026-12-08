@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,14 +76,14 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
             info = shared.info(localId)
             people = shared.people()
             chosen = info?.members?.map { it.id }?.toSet().orEmpty()
-        }.onFailure { error = it.message ?: getString(Res.string.shared_writing_unreachable) }
+        }.onFailure { error = it.said() ?: getString(Res.string.shared_writing_unreachable) }
         loading = false
     }
     fun act(block: suspend () -> Unit) {
         busy = true
         error = null
         scope.launch {
-            runCatching { block() }.onFailure { error = it.message ?: getString(Res.string.shared_writing_unreachable) }
+            runCatching { block() }.onFailure { error = it.said() ?: getString(Res.string.shared_writing_unreachable) }
             busy = false
         }
     }

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.fillMaxWidth
 import dev.nitrate.android.sendPlaybackReport
@@ -154,7 +155,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                         scope.launch {
                             reportMessage = container.sendPlaybackReport().fold(
                                 { name -> context.getString(R.string.settings_hub_report_saved, name) },
-                                { e -> context.getString(R.string.settings_hub_report_failed, (e.message ?: e::class.simpleName).toString()) },
+                                { e -> context.getString(R.string.settings_hub_report_failed, (e.said() ?: e::class.simpleName).toString()) },
                             )
                         }
                     },

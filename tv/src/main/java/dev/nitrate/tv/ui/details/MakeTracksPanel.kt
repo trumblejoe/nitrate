@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -102,7 +103,7 @@ internal fun MakeTracksPanel(container: AppContainer, item: MediaItem, onDismiss
                             scope.launch {
                                 runCatching { container.startTrackBatch(list, TrackFixes.FORCED, language) }
                                     .onSuccess { batch = it }
-                                    .onFailure { error = it.message }
+                                    .onFailure { error = it.said() }
                             }
                         }) { Text(stringResource(R.string.make_tracks_start)) }
                         OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }

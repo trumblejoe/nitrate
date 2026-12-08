@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui.family
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -291,7 +292,7 @@ private fun OtherChildren(container: dev.nitrate.android.AppContainer) {
             open = null
             scope.launch {
                 said = runCatching { container.server.giveFamilyTime(c.userId, c.profileId, dayOf(c), minutes) }
-                    .fold({ getString(Res.string.family_section_given, c.name) }, { it.message ?: getString(Res.string.family_section_give_failed) })
+                    .fold({ getString(Res.string.family_section_given, c.name) }, { it.said() ?: getString(Res.string.family_section_give_failed) })
                 refresh++
             }
         }
@@ -312,7 +313,7 @@ private fun OtherChildren(container: dev.nitrate.android.AppContainer) {
     editing?.let { c ->
         ChildLimitsDialog(c.name, c.limits, onChange = { limits ->
             scope.launch {
-                runCatching { container.server.saveFamilyLimits(c.userId, c.profileId, c.name, limits) }.onFailure { said = it.message }
+                runCatching { container.server.saveFamilyLimits(c.userId, c.profileId, c.name, limits) }.onFailure { said = it.said() }
                 editing = if (limits == null) null else c.copy(limits = limits)
                 refresh++
             }
@@ -321,7 +322,7 @@ private fun OtherChildren(container: dev.nitrate.android.AppContainer) {
     if (adding) AddChild(container, onPicked = { user, profile ->
         adding = false
         scope.launch {
-            runCatching { container.server.saveFamilyLimits(user, profile.id, profile.name, dev.nitrate.core.family.ChildLimits()) }.onFailure { said = it.message }
+            runCatching { container.server.saveFamilyLimits(user, profile.id, profile.name, dev.nitrate.core.family.ChildLimits()) }.onFailure { said = it.said() }
             refresh++
         }
     }, onDismiss = { adding = false })

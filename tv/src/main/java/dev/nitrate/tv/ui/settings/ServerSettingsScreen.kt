@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +64,7 @@ fun ServerSettingsScreen(container: AppContainer) {
                         message = context.getString(R.string.server_settings_saving)
                         scope.launch {
                             message = runCatching { container.server.sendClientLog("Nitrate server-side settings\n\n" + settings.render { it.string() }) }
-                                .fold({ context.getString(R.string.server_settings_saved_as, it) }, { context.getString(R.string.save_failed, it.message.toString()) })
+                                .fold({ context.getString(R.string.server_settings_saved_as, it) }, { context.getString(R.string.save_failed, it.said().toString()) })
                         }
                     }, enabled = settings != null, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.server_settings_save_to_logs)) }
                     OutlinedButton(onClick = {
@@ -73,7 +75,7 @@ fun ServerSettingsScreen(container: AppContainer) {
                     }, enabled = settings != null) { Text(stringResource(R.string.server_settings_copy)) }
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                result?.exceptionOrNull()?.let { Text(stringResource(R.string.server_settings_unreachable, it.message.toString()), color = MaterialTheme.colorScheme.error) }
+                result?.exceptionOrNull()?.let { Text(stringResource(R.string.server_settings_unreachable, it.saidText().toString()), color = MaterialTheme.colorScheme.error) }
                 if (result == null) Text(stringResource(R.string.server_settings_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

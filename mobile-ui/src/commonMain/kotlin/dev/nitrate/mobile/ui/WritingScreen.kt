@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.DisposableEffect
@@ -317,7 +318,7 @@ fun WritingScreen(
     }
 
     val pickers = rememberFilePickers(
-        onOpened = { bytes -> scope.launch { runCatching { open(store.create(Scripts.importText(bytes))) }.onFailure { status = getString(Res.string.writing_screen_import_failed, it.message.toString()) } } },
+        onOpened = { bytes -> scope.launch { runCatching { open(store.create(Scripts.importText(bytes))) }.onFailure { status = getString(Res.string.writing_screen_import_failed, it.said().toString()) } } },
         onResult = { status = it },
     )
 
@@ -414,7 +415,7 @@ fun WritingScreen(
             LazyColumn(Modifier.weight(1f)) {
                 if (sharedOn) item(key = "shared-with-you") {
                     SharedWithYou(shared, docs.mapNotNull { it.sharedId }.toSet()) { s ->
-                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = getString(Res.string.writing_screen_open_failed, it.message.toString()) } }
+                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = getString(Res.string.writing_screen_open_failed, it.said().toString()) } }
                     }
                 }
                 items(docs, key = { it.id }) { doc ->
@@ -530,7 +531,7 @@ private fun ScriptActionsMenu(
                 scope.launch {
                     runCatching { shared.move(doc.id, null) }
                         .onSuccess { onMessage(getString(Res.string.writing_screen_kept_on_device)) }
-                        .onFailure { onMessage(getString(Res.string.writing_screen_failed, it.message.toString())) }
+                        .onFailure { onMessage(getString(Res.string.writing_screen_failed, it.said().toString())) }
                 }
             })
         }
@@ -556,7 +557,7 @@ private fun ScriptActionsMenu(
                     scope.launch {
                         runCatching { shared.move(doc.id, o.account.key) }
                             .onSuccess { onMessage(getString(Res.string.writing_screen_moved_to, o.account.serverName)); onMoved(true) }
-                            .onFailure { onMessage(getString(Res.string.writing_screen_move_failed, it.message.toString())) }
+                            .onFailure { onMessage(getString(Res.string.writing_screen_move_failed, it.said().toString())) }
                     }
                 }) { Text(stringResource(Res.string.writing_screen_move)) }
             },

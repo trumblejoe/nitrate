@@ -211,7 +211,7 @@ class DeviceBackupManager(
 
     /** Backs up now, for the Settings button. */
     suspend fun backUpNow(): Result<Unit> {
-        val key = server.currentAccountKey ?: return Result.failure(IllegalStateException("Not signed in"))
+        val key = server.currentAccountKey ?: return Result.failure(dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("backup_not_signed_in")))
         settle(key)
         _offer.value = null
         return runCatching { cloud.save(backupOfThisDevice()) }.onSuccess { markSaved(key) }

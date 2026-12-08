@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -109,7 +110,7 @@ internal fun SubtitleSearch(server: MediaServer, itemId: String?, onDone: (Strin
                             scope.launch {
                                 runCatching { server.downloadSubtitle(itemId!!, sub.id) }
                                     .onSuccess { onDone(language) }
-                                    .onFailure { error = it.message; downloading = null }
+                                    .onFailure { error = it.said(); downloading = null }
                             }
                         }.padding(vertical = 8.dp),
                     ) {

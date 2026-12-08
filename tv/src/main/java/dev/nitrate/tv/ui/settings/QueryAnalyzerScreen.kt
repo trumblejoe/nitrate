@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -94,7 +95,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
                     OutlinedButton(onClick = {
                         message = context.getString(R.string.query_analyzer_saving)
                         scope.launch {
-                            message = container.sendQueryReport(title, shown).fold({ context.getString(R.string.query_analyzer_saved_as, it) }, { context.getString(R.string.query_analyzer_could_not_save, it.message) })
+                            message = container.sendQueryReport(title, shown).fold({ context.getString(R.string.query_analyzer_saved_as, it) }, { context.getString(R.string.query_analyzer_could_not_save, it.said()) })
                         }
                     }) { Text(stringResource(R.string.query_analyzer_save_logs)) }
                     if (container.serverTimesQueries()) OutlinedButton(onClick = {

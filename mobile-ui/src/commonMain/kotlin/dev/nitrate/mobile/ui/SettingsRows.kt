@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.material.icons.filled.Search
@@ -188,7 +189,7 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
                         busy = true
                         scope.launch {
                             status = runCatching { actions.server.authorizeQuickConnect(code) }
-                                .fold({ true to getString(Res.string.settings_rows_approved) }, { false to (it.message ?: getString(Res.string.settings_rows_approve_failed)) })
+                                .fold({ true to getString(Res.string.settings_rows_approved) }, { false to (it.said() ?: getString(Res.string.settings_rows_approve_failed)) })
                             busy = false
                         }
                     },
@@ -211,7 +212,7 @@ internal fun DeviceReportRow(actions: AppActions) {
             scope.launch {
                 message = actions.container.sendPlaybackReport().fold(
                     { name -> getString(Res.string.settings_rows_report_saved, name) },
-                    { e -> getString(Res.string.settings_rows_report_failed, (e.message ?: e::class.simpleName).toString()) },
+                    { e -> getString(Res.string.settings_rows_report_failed, (e.said() ?: e::class.simpleName).toString()) },
                 )
             }
         },

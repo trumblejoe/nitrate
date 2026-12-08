@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -114,7 +115,7 @@ fun PlaybackFixDialog(
                                     logScope.launch {
                                         logMessage = sendLog().fold(
                                             { name -> context.getString(R.string.playback_fix_log_saved, name) },
-                                            { e -> context.getString(R.string.playback_fix_log_failed, (e.message ?: e::class.simpleName).toString()) },
+                                            { e -> context.getString(R.string.playback_fix_log_failed, (e.said() ?: e::class.simpleName).toString()) },
                                         )
                                     }
                                 },

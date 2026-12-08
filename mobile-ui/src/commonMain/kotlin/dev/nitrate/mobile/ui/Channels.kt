@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -232,7 +233,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
     LaunchedEffect(channelId) {
         runCatching { server.houseChannels() }
             .onSuccess { all -> channel = all.firstOrNull { it.id == channelId } ?: HouseChannel(number = Channels.nextNumber(all)) }
-            .onFailure { error = it.message ?: getString(Res.string.channels_load_failed) }
+            .onFailure { error = it.said() ?: getString(Res.string.channels_load_failed) }
     }
     fun save(startOver: Boolean) {
         val c = channel ?: return
@@ -240,7 +241,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         busy = true
         error = null
         scope.launch {
-            runCatching { server.saveChannel(c, startOver) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.message ?: getString(Res.string.channels_save_failed) }
+            runCatching { server.saveChannel(c, startOver) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.said() ?: getString(Res.string.channels_save_failed) }
             busy = false
         }
     }
@@ -306,7 +307,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
-                scope.launch { runCatching { server.deleteChannel(c.id) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.message } }
+                scope.launch { runCatching { server.deleteChannel(c.id) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.said() } }
             }) { Text(stringResource(Res.string.channels_delete)) }
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.channels_keep_it)) } },

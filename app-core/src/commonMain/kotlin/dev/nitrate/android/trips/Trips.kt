@@ -1,5 +1,8 @@
 package dev.nitrate.android.trips
 
+import dev.nitrate.android.words.string
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
 import dev.nitrate.android.notifications.NewEpisodeNotifier
 import dev.nitrate.android.storage.DisplaySettingsStore
 import dev.nitrate.android.storage.KeyValues
@@ -261,10 +264,17 @@ class Trips(
         PickKind.COLLECTION -> server.collectionItems(pick.id)
     }.filter { it.isPlayable && it.kind != ItemKind.AUDIO }
 
+    /** "phone", "tablet" or "computer" ([Packer.kind]) as words. */
+    private fun kindWords(kind: String) = when (kind) {
+        "tablet" -> words("trip_kind_tablet")
+        "computer" -> words("trip_kind_computer")
+        else -> words("trip_kind_phone")
+    }
+
     /** After downloads ran (also in the background): says once when a trip is ready, or won't be in time. */
     suspend fun afterDownloads() = say(runCatching { carried() }.getOrDefault(emptyList()))
 
-    private fun say(trips: List<Trip>) {
+    private suspend fun say(trips: List<Trip>) {
         val mine = me() ?: return
         val at = now()
         for (trip in trips) {
@@ -273,11 +283,11 @@ class Trips(
             val said = local.get(SAID + trip.id)
             when {
                 r.ready && said != READY -> {
-                    notifier().tripNews(trip.id, "Packed for ${trip.name}", "All ${r.titles} on this ${mine.kind}: ready to go.")
+                    notifier().tripNews(trip.id, words("trip_news_ready", trip.name).string(), plural("trip_news_ready_detail", r.titles, r.titles, kindWords(mine.kind)).string())
                     local.put(SAID + trip.id, READY)
                 }
                 r.late && said == null -> {
-                    notifier().tripNews(trip.id, "${trip.name} will not be packed in time", "${r.done} of ${r.titles} so far. Pick a smaller quality or fewer titles, or keep this ${mine.kind} on Wi-Fi.")
+                    notifier().tripNews(trip.id, words("trip_news_late", trip.name).string(), words("trip_news_late_detail", r.done, r.titles, kindWords(mine.kind)).string())
                     local.put(SAID + trip.id, LATE)
                 }
             }

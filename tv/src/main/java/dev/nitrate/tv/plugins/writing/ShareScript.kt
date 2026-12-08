@@ -1,5 +1,6 @@
 package dev.nitrate.tv.plugins.writing
 
+import dev.nitrate.android.words.said
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,7 +56,7 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
             info = shared.info(localId)
             people = shared.people()
             chosen = info?.members?.map { it.id }?.toSet().orEmpty()
-        }.onFailure { error = it.message ?: context.getString(R.string.share_script_unreachable) }
+        }.onFailure { error = it.said() ?: context.getString(R.string.share_script_unreachable) }
         loading = false
         runCatching { first.requestFocus() }
     }
@@ -63,7 +64,7 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
         busy = true
         error = null
         scope.launch {
-            runCatching { block() }.onFailure { error = it.message ?: context.getString(R.string.share_script_unreachable) }
+            runCatching { block() }.onFailure { error = it.said() ?: context.getString(R.string.share_script_unreachable) }
             busy = false
         }
     }

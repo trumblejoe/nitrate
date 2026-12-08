@@ -1,5 +1,8 @@
 package dev.nitrate.core.writing
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.WordsException
+import dev.nitrate.core.words.words
 /** Someone a script can be shared with. */
 data class UserRef(val id: String, val name: String)
 
@@ -47,10 +50,10 @@ data class ScriptEditsPage(val edits: List<ScriptEdit>, val version: Long, val p
 data class ScriptEditResult(val accepted: Boolean, val version: Long)
 
 /** The script is gone for this user: deleted by its owner, or they were removed from it. */
-class ScriptUnavailable : Exception("This script is no longer shared with you")
+class ScriptUnavailable : WordsException(words("script_unavailable"))
 
 /** The changes asked for are no longer kept on the server: load the script again. */
-class ScriptTooFarBehind : Exception("Too far behind the shared script")
+class ScriptTooFarBehind : WordsException(words("script_too_far_behind"))
 
 /** Only the owner may do that. */
-class NotScriptOwner(message: String) : Exception(message)
+class NotScriptOwner(why: Words) : WordsException(why)

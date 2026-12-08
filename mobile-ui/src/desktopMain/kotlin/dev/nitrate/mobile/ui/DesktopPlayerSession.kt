@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import dev.nitrate.android.AppContainer
 import dev.nitrate.android.remote.RemotePlayer
@@ -338,7 +339,7 @@ class DesktopPlayerSession(
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
                     updateCredits()
                 }
-            }.onFailure { _error.value = getString(Res.string.desktop_player_session_start_failed, it.message.toString()) }
+            }.onFailure { _error.value = getString(Res.string.desktop_player_session_start_failed, it.said().toString()) }
         }
     }
 
@@ -366,7 +367,7 @@ class DesktopPlayerSession(
                 _segments.value = kotlinx.coroutines.withTimeoutOrNull(3_000) { runCatching { server.mediaSegments(itemId) }.getOrNull() }.orEmpty()
                 updateCredits()
                 followProgress()
-            }.onFailure { _error.value = getString(Res.string.desktop_player_session_download_failed, it.message.toString()) }
+            }.onFailure { _error.value = getString(Res.string.desktop_player_session_download_failed, it.said().toString()) }
         }
     }
 
@@ -498,7 +499,7 @@ class DesktopPlayerSession(
         val p = _plan.value ?: return
         val item = _item.value ?: return
         runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure) }
-            .onFailure { _error.value = getString(Res.string.desktop_player_session_lower_failed, it.message.toString()) }
+            .onFailure { _error.value = getString(Res.string.desktop_player_session_lower_failed, it.said().toString()) }
     }
 
     /** Refresh-rate matching: the display switched to suit the film before it starts, put back on leaving ([DesktopRefresh]). */
@@ -550,7 +551,7 @@ class DesktopPlayerSession(
         repackaged = true
         scope.launch {
             runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure) }
-                .onFailure { _error.value = getString(Res.string.desktop_player_session_repackage_failed, it.message.toString()) }
+                .onFailure { _error.value = getString(Res.string.desktop_player_session_repackage_failed, it.said().toString()) }
         }
     }
 
@@ -644,7 +645,7 @@ class DesktopPlayerSession(
             val added = source?.streams?.filter { it.kind == StreamKind.SUBTITLE && it.index !in before }
                 ?.let { list -> list.firstOrNull { it.language.equals(language, ignoreCase = true) } ?: list.firstOrNull() }
             runCatching { play(p.itemId, at, p.audioIndex, added?.index ?: p.subtitleIndex) }
-                .onFailure { showNotice(getString(Res.string.desktop_player_session_subtitles_failed, it.message ?: getString(Res.string.desktop_player_session_no_response))) }
+                .onFailure { showNotice(getString(Res.string.desktop_player_session_subtitles_failed, it.said() ?: getString(Res.string.desktop_player_session_no_response))) }
         }
     }
 
@@ -758,7 +759,7 @@ class DesktopPlayerSession(
                         // Retry, Resync and anything new: the same way again from here.
                         else -> play(item.id, at, p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure)
                     }
-                }.onFailure { showNotice(getString(Res.string.desktop_player_session_fix_failed, it.message ?: getString(Res.string.desktop_player_session_no_response))) }
+                }.onFailure { showNotice(getString(Res.string.desktop_player_session_fix_failed, it.said() ?: getString(Res.string.desktop_player_session_no_response))) }
             }
         }
     }
@@ -780,7 +781,7 @@ class DesktopPlayerSession(
                 if (reported && download == null) runCatching { server.reportProgress(_plan.value!!, currentMs(), isPaused = isPaused) }
                 return@launch
             }
-            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = getString(Res.string.desktop_player_session_track_failed, it.message.toString()) }
+            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = getString(Res.string.desktop_player_session_track_failed, it.said().toString()) }
         }
     }
 

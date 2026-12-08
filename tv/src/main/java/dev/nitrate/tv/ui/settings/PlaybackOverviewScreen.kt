@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.border
@@ -101,7 +102,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
             val name = libraries.firstOrNull { it.id == libraryId }?.name ?: context.getString(R.string.playback_overview_all_libraries)
             runCatching { container.playbackOverview(libraryId, name, { done, total -> reading = done to total }, serverLetter(letter)) }
                 .onSuccess { overview = it }
-                .onFailure { error = it.message ?: context.getString(R.string.playback_overview_read_failed) }
+                .onFailure { error = it.said() ?: context.getString(R.string.playback_overview_read_failed) }
             reading = null
         }
     }
@@ -140,7 +141,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
                             scope.launch {
                                 sent = container.sendPlaybackOverview(o).fold(
                                     { name -> context.getString(R.string.playback_overview_saved, name) },
-                                    { e -> context.getString(R.string.playback_overview_send_failed, (e.message ?: e::class.simpleName).toString()) },
+                                    { e -> context.getString(R.string.playback_overview_send_failed, (e.said() ?: e::class.simpleName).toString()) },
                                 )
                             }
                         }) { Text(stringResource(R.string.playback_overview_send_to_log)) }

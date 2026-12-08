@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.connect
 
+import dev.nitrate.android.words.said
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,7 +75,7 @@ fun ConnectScreen(
                     val name = server.name
                     onConnected(server.address, name)
                 }
-                .onFailure { error = it.message ?: unreachable }
+                .onFailure { error = it.said() ?: unreachable }
             busy = false
         }
     }

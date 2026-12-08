@@ -2,6 +2,7 @@
 
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.android.words.said
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -273,7 +274,7 @@ private class IosSyncMeter : SyncMeter {
             }
             return shared.locked { SyncRecording(light.toList(), tone.toList()) }
         } catch (e: Exception) {
-            return SyncRecording(emptyList(), emptyList(), e.message ?: getString(Res.string.sync_meter_capture_failed))
+            return SyncRecording(emptyList(), emptyList(), e.said() ?: getString(Res.string.sync_meter_capture_failed))
         } finally {
             runCatching { engine.inputNode.removeTapOnBus(0u) }
             runCatching { engine.stop() }

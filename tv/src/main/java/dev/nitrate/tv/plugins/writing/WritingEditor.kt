@@ -1,5 +1,6 @@
 package dev.nitrate.tv.plugins.writing
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.android.writing.asTransferDocs
@@ -373,7 +374,7 @@ fun WritingEditor(
                     scope.launch {
                         runCatching { shared?.move(id, to) }
                             .onSuccess { status = if (to == null) context.getString(R.string.writing_editor_kept_here) else context.getString(R.string.writing_editor_moved); if (to != null && id == docId) open(store.docs.value.firstOrNull()?.id ?: store.create()) }
-                            .onFailure { status = context.getString(R.string.writing_editor_failed, it.message.toString()) }
+                            .onFailure { status = context.getString(R.string.writing_editor_failed, it.said().toString()) }
                     }
                 },
                 moveTargets = { runCatching { shared?.syncOptions() }.getOrNull().orEmpty().filter { it.account.key != shared?.accountKey } },
@@ -384,7 +385,7 @@ fun WritingEditor(
                 modifier = Modifier.weight(1f),
                 sharedWithYou = if (shared != null && sharedOn) ({
                     SharedWithYouItems(shared, docs.mapNotNull { it.sharedId }.toSet()) { s ->
-                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = context.getString(R.string.writing_editor_could_not_open, it.message.toString()) } }
+                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = context.getString(R.string.writing_editor_could_not_open, it.said().toString()) } }
                     }
                 }) else null,
             )

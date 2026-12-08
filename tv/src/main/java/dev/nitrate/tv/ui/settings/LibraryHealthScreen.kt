@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +102,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         scope.launch {
             runCatching { container.checkLibraryHealth(libraryId, serverLetter(letter)) }
                 .onSuccess { found = it; open = it.keys.firstOrNull(); done = emptySet() }
-                .onFailure { error = it.message ?: readFailed }
+                .onFailure { error = it.said() ?: readFailed }
             checking = false
         }
     }
@@ -119,7 +120,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
             confirmMerge = null
             runCatching { container.applyHealthFix(f, x) }
                 .onSuccess { done = done + key }
-                .onFailure { error = it.message }
+                .onFailure { error = it.said() }
         }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -257,7 +258,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                                 enabled = !fix.undone,
                                 onClick = {
                                     scope.launch {
-                                        runCatching { container.undoTrackFix(fix.id) }.onFailure { e -> error = e.message }
+                                        runCatching { container.undoTrackFix(fix.id) }.onFailure { e -> error = e.said() }
                                         changes = runCatching { container.trackFixes() }.getOrDefault(emptyList())
                                     }
                                 },

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.login
 
+import dev.nitrate.android.words.said
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,7 +83,7 @@ fun LoginScreen(
             runCatching { repository.login(serverUrl, username.trim(), password) }
                 .onSuccess { onLoggedIn() }
                 .onFailure {
-                    error = if (it is InvalidCredentialsException) wrongCredentials else it.message ?: signInFailed
+                    error = if (it is InvalidCredentialsException) wrongCredentials else it.said() ?: signInFailed
                 }
             busy = false
         }
@@ -185,7 +186,7 @@ private fun QuickConnectPanel(
             while (!repository.quickConnectApproved(request.secret)) delay(QUICK_CONNECT_POLL_MS)
             repository.finishQuickConnect(serverUrl, request.secret)
         }.onSuccess { onLoggedIn() }
-            .onFailure { error = it.message ?: quickConnectFailed }
+            .onFailure { error = it.said() ?: quickConnectFailed }
     }
     LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
 
@@ -243,11 +244,11 @@ internal fun SsoPanel(
                 when (val status = runCatching { repository.pollSso(serverUrl, started) }.getOrElse { SsoStatus.Waiting }) {
                     SsoStatus.Waiting -> Unit
                     SsoStatus.Done -> return@runCatching
-                    is SsoStatus.Failed -> error(status.message)
+                    is SsoStatus.Failed -> throw dev.nitrate.core.words.WordsException(status.why)
                 }
             }
         }.onSuccess { onLoggedIn() }
-            .onFailure { error = it.message ?: signInFailed }
+            .onFailure { error = it.said() ?: signInFailed }
     }
     LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
 

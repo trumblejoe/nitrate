@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +102,7 @@ fun SpeedCheckScreen(container: AppContainer, startNow: Boolean = false) {
                     report?.let { r ->
                         OutlinedButton(onClick = {
                             saved = context.getString(R.string.speed_check_saving)
-                            scope.launch { saved = container.sendSpeedReport(r).fold({ context.getString(R.string.speed_check_saved_as, it) }, { context.getString(R.string.speed_check_could_not_save, it.message) }) }
+                            scope.launch { saved = container.sendSpeedReport(r).fold({ context.getString(R.string.speed_check_saved_as, it) }, { context.getString(R.string.speed_check_could_not_save, it.said()) }) }
                         }) { Text(stringResource(R.string.speed_check_save_logs)) }
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)

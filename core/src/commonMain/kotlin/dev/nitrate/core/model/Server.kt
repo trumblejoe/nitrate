@@ -44,7 +44,7 @@ sealed interface SsoStatus {
     data object Done : SsoStatus
 
     /** Refused or lapsed; [message] says why. */
-    data class Failed(val message: String, val expired: Boolean = false) : SsoStatus
+    data class Failed(val why: dev.nitrate.core.words.Words, val expired: Boolean = false) : SsoStatus
 }
 
 /** The server rejected a username/password. */

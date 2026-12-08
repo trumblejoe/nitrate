@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
@@ -121,7 +122,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
             val name = libraries.firstOrNull { it.id == libraryId }?.name ?: getString(Res.string.playback_overview_all_libraries)
             runCatching { container.playbackOverview(libraryId, name, { done, total -> reading = done to total }, serverLetter(letter)) }
                 .onSuccess { overview = it }
-                .onFailure { error = it.message ?: getString(Res.string.playback_overview_read_failed) }
+                .onFailure { error = it.said() ?: getString(Res.string.playback_overview_read_failed) }
             reading = null
         }
     }
@@ -163,7 +164,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                             scope.launch {
                                 sent = container.sendPlaybackOverview(o).fold(
                                     { name -> getString(Res.string.playback_overview_sent, name) },
-                                    { e -> getString(Res.string.playback_overview_send_failed, (e.message ?: e::class.simpleName).toString()) },
+                                    { e -> getString(Res.string.playback_overview_send_failed, (e.said() ?: e::class.simpleName).toString()) },
                                 )
                             }
                         }) { Text(stringResource(Res.string.playback_overview_send)) }

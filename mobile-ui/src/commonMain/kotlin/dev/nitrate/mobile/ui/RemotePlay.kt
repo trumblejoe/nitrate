@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -128,7 +129,7 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                                         onSent()
                                         onDismiss()
                                         actions.nav.navigate(RemoteRoute(d.id))
-                                    }.onFailure { failed = getString(Res.string.remote_play_play_failed, name, it.message.toString()) }
+                                    }.onFailure { failed = getString(Res.string.remote_play_play_failed, name, it.said().toString()) }
                                     sending = null
                                 }
                             }.padding(vertical = 12.dp, horizontal = 4.dp),

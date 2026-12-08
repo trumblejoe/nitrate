@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
@@ -800,7 +801,7 @@ fun PlayerScreen(
                             logScope.launch {
                                 logMessage = send(session).fold(
                                     { name -> context.getString(R.string.player_screen_log_saved, name) },
-                                    { e -> context.getString(R.string.player_screen_log_failed, (e.message ?: e::class.simpleName).toString()) },
+                                    { e -> context.getString(R.string.player_screen_log_failed, (e.said() ?: e::class.simpleName).toString()) },
                                 )
                             }
                         }

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
@@ -64,12 +65,12 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     val first = remember { FocusRequester() }
     val context = LocalContext.current
     LaunchedEffect(available) {
-        if (available) runCatching { container.server.skipOverview() }.onSuccess { overview = it }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.message.toString()) }
+        if (available) runCatching { container.server.skipOverview() }.onSuccess { overview = it }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.said().toString()) }
     }
     LaunchedEffect(available, libraryId, query, gaps) {
         if (!available) return@LaunchedEffect
         delay(300)
-        runCatching { container.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.message.toString()) }
+        runCatching { container.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.said().toString()) }
     }
     LaunchedEffect(overview != null) { repeat(5) { runCatching { first.requestFocus() }; delay(60) } }
     LazyColumn(
@@ -175,7 +176,7 @@ fun SkipDetailScreen(container: AppContainer, itemId: String) {
     val first = remember { FocusRequester() }
     val context = LocalContext.current
     suspend fun load() {
-        runCatching { container.server.skipDetail(itemId) }.onSuccess { detail = it; error = null }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.message.toString()) }
+        runCatching { container.server.skipDetail(itemId) }.onSuccess { detail = it; error = null }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.said().toString()) }
     }
     LaunchedEffect(itemId) { load() }
     LaunchedEffect(detail?.checking, asked) {

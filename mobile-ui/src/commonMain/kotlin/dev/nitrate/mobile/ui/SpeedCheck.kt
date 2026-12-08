@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
@@ -149,7 +150,7 @@ fun SpeedCheckDialog(actions: AppActions, startNow: Boolean = true, onDismiss: (
                     TextButton(onClick = { scope.launch { platformActions.copy(r.render { it.string() }, "Nitrate speed check") }; saved = copiedMessage }) { Text(stringResource(Res.string.speed_check_copy)) }
                     TextButton(onClick = {
                         saved = savingMessage
-                        scope.launch { saved = actions.container.sendSpeedReport(r).fold({ getString(Res.string.speed_check_saved_as, it) }, { getString(Res.string.save_failed, it.message.toString()) }) }
+                        scope.launch { saved = actions.container.sendSpeedReport(r).fold({ getString(Res.string.speed_check_saved_as, it) }, { getString(Res.string.save_failed, it.said().toString()) }) }
                     }) { Text(stringResource(Res.string.speed_check_save_to_logs)) }
                 }
                 TextButton(onClick = { run() }, enabled = !running) { Text(stringResource(Res.string.speed_check_run_again)) }
@@ -225,7 +226,7 @@ fun WatchTimingDialog(actions: AppActions, onDismiss: () -> Unit) {
                 if (report?.running == true) TextButton(onClick = { scope.launch { runCatching { actions.server.stopWatchTiming() }; report = runCatching { actions.server.watchTimingReport() }.getOrNull() } }) { Text(stringResource(Res.string.speed_check_stop)) }
                 else TextButton(onClick = {
                     problem = null
-                    scope.launch { runCatching { actions.server.startWatchTiming(3) }.onSuccess { report = it }.onFailure { problem = getString(Res.string.speed_check_start_failed, it.message.toString()) } }
+                    scope.launch { runCatching { actions.server.startWatchTiming(3) }.onSuccess { report = it }.onFailure { problem = getString(Res.string.speed_check_start_failed, it.said().toString()) } }
                 }) { Text(if (report == null) stringResource(Res.string.speed_check_start) else stringResource(Res.string.speed_check_start_again)) }
             }
         },

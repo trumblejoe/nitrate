@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.channels
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
 import dev.nitrate.tv.ui.components.fadingEdges
@@ -74,7 +75,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
     LaunchedEffect(channelId) {
         runCatching { server.houseChannels() }
             .onSuccess { all -> channel = all.firstOrNull { it.id == channelId } ?: HouseChannel(name = "", number = Channels.nextNumber(all)) }
-            .onFailure { error = it.message ?: couldNotLoad }
+            .onFailure { error = it.said() ?: couldNotLoad }
     }
     fun save(startOver: Boolean) {
         val c = channel ?: return
@@ -82,7 +83,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
         busy = true
         error = null
         scope.launch {
-            runCatching { server.saveChannel(c, startOver) }.onSuccess { onDone() }.onFailure { error = it.message ?: couldNotSave }
+            runCatching { server.saveChannel(c, startOver) }.onSuccess { onDone() }.onFailure { error = it.said() ?: couldNotSave }
             busy = false
         }
     }
@@ -172,7 +173,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
                 OutlinedButton(onClick = { confirmDelete = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channel_editor_keep_it)) }
                 Button(onClick = {
                     confirmDelete = false
-                    scope.launch { runCatching { server.deleteChannel(c.id) }.onSuccess { onDone() }.onFailure { error = it.message } }
+                    scope.launch { runCatching { server.deleteChannel(c.id) }.onSuccess { onDone() }.onFailure { error = it.said() } }
                 }) { Text(stringResource(R.string.channel_editor_delete)) }
             }
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

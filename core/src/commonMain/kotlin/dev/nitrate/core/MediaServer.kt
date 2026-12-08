@@ -1415,7 +1415,7 @@ interface MediaServer {
     }
 }
 
-private fun unsupported(): Nothing = throw UnsupportedOperationException("Not supported by this server")
+private fun unsupported(): Nothing = throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("server_unsupported"))
 
 /**
  * The user's account can't open the item on this server: the server doesn't show it to them

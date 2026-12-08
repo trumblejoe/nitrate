@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
@@ -142,7 +143,7 @@ fun LibraryHealthScreen(actions: AppActions) {
         scope.launch {
             runCatching { container.checkLibraryHealth(libraryId, serverLetter(letter)) }
                 .onSuccess { found = it; open = it.keys.firstOrNull(); done.value = emptySet() }
-                .onFailure { error = it.message ?: getString(Res.string.library_health_read_failed) }
+                .onFailure { error = it.said() ?: getString(Res.string.library_health_read_failed) }
             checking = false
         }
     }
@@ -156,7 +157,7 @@ fun LibraryHealthScreen(actions: AppActions) {
             else -> scope.launch {
                 runCatching { container.applyHealthFix(f, x) }
                     .onSuccess { done.value = done.value + "${f.check}:${f.item.id}" }
-                    .onFailure { error = it.message }
+                    .onFailure { error = it.said() }
             }
         }
     }
@@ -298,7 +299,7 @@ fun LibraryHealthScreen(actions: AppActions) {
                             if (!fix.undone) TextButton(onClick = {
                                 scope.launch {
                                     runCatching { container.undoTrackFix(fix.id) }
-                                        .onFailure { e -> error = e.message }
+                                        .onFailure { e -> error = e.said() }
                                     changes = runCatching { container.trackFixes() }.getOrDefault(emptyList())
                                 }
                             }) { Text(stringResource(Res.string.track_change_undo)) }
@@ -320,7 +321,7 @@ fun LibraryHealthScreen(actions: AppActions) {
                     scope.launch {
                         runCatching { container.applyHealthFix(f, HealthFix.MERGE) }
                             .onSuccess { done.value = done.value + "${f.check}:${f.item.id}" }
-                            .onFailure { e -> error = e.message }
+                            .onFailure { e -> error = e.said() }
                     }
                 }) { Text(stringResource(Res.string.library_health_merge)) }
             },

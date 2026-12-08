@@ -160,7 +160,7 @@ enum class TrackProblem(val code: String) {
 }
 
 /** The Companion refused a fix; [message] says why, in words for the admin. */
-class TrackFixRefused(message: String) : Exception(message)
+class TrackFixRefused(why: dev.nitrate.core.words.Words) : dev.nitrate.core.words.WordsException(why)
 
 /** What a fix run over a finding's files did: the changes made, and each file refused with the reason ("Show · S2 E5" to the message). */
 data class TrackFixOutcome(val done: List<TrackFix>, val refused: List<Pair<Words, Words>>)

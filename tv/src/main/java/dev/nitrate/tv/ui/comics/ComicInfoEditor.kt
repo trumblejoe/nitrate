@@ -75,7 +75,7 @@ fun ComicInfoDialog(server: MediaServer, item: MediaItem, onDone: () -> Unit) {
                         scope.launch {
                             runCatching { server.saveComicInfo(item.id, changes) }
                                 .onSuccess { onDone() }
-                                .onFailure { message = it.message ?: couldNotSave; saving = false }
+                                .onFailure { message = it.said() ?: couldNotSave; saving = false }
                         }
                     }) { Text(if (saving) stringResource(R.string.comic_info_editor_saving) else stringResource(R.string.comic_info_editor_save)) }
                     OutlinedButton(onClick = onDone) { Text(stringResource(R.string.comic_info_editor_cancel)) }

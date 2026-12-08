@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.material3.OutlinedButton
 import dev.nitrate.mobile.ui.res.subtitle_look_save_note
@@ -202,7 +203,7 @@ fun DesktopPlayerMore(
                             val title = session.item.value
                             scope.launch {
                                 saved = if (title == null) null
-                                else runCatching { session.container.saveStyledTrack(title, plan.source, plan.subtitleIndex, look) }.fold({ savedText }, { it.message ?: "" })
+                                else runCatching { session.container.saveStyledTrack(title, plan.source, plan.subtitleIndex, look) }.fold({ savedText }, { it.said() ?: "" })
                             }
                         }) { Text(stringResource(Res.string.subtitle_look_save)) }
                         Text(saved ?: stringResource(Res.string.subtitle_look_save_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

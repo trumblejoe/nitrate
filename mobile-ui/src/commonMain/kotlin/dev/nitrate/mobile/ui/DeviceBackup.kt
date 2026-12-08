@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
@@ -246,7 +247,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
             trailingContent = {
                 OutlinedButton(onClick = {
                     status = savingText
-                    scope.launch { status = manager.backUpNow().fold({ getString(Res.string.device_backup_saved) }, { getString(Res.string.save_failed, it.message ?: getString(Res.string.device_backup_server_unreachable)) }) }
+                    scope.launch { status = manager.backUpNow().fold({ getString(Res.string.device_backup_saved) }, { getString(Res.string.save_failed, it.said() ?: getString(Res.string.device_backup_server_unreachable)) }) }
                 }) { Text(stringResource(Res.string.device_backup_back_up_now)) }
             },
         )
@@ -311,7 +312,7 @@ private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?
             trailingContent = {
                 OutlinedButton(enabled = profile != null && mine < max, onClick = {
                     onStatus(savingText)
-                    scope.launch { onStatus(manager.saveBackup().fold({ getString(Res.string.device_backup_saved_name, it.name) }, { getString(Res.string.save_failed, it.message ?: getString(Res.string.device_backup_server_unreachable)) })); refresh++ }
+                    scope.launch { onStatus(manager.saveBackup().fold({ getString(Res.string.device_backup_saved_name, it.name) }, { getString(Res.string.save_failed, it.said() ?: getString(Res.string.device_backup_server_unreachable)) })); refresh++ }
                 }) { Text(stringResource(Res.string.device_backup_save)) }
             },
         )
@@ -345,7 +346,7 @@ private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?
             onDismissRequest = { deleting = null },
             title = { Text(stringResource(Res.string.device_backup_delete_title, b.name)) },
             text = { Text(stringResource(Res.string.device_backup_delete_text, b.profileName, b.device.deviceName)) },
-            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { onStatus(manager.deleteSaved(b).fold({ getString(Res.string.device_backup_deleted, b.name) }, { getString(Res.string.device_backup_delete_failed, it.message ?: getString(Res.string.device_backup_server_unreachable)) })); refresh++ } }) { Text(stringResource(Res.string.device_backup_delete)) } },
+            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { onStatus(manager.deleteSaved(b).fold({ getString(Res.string.device_backup_deleted, b.name) }, { getString(Res.string.device_backup_delete_failed, it.said() ?: getString(Res.string.device_backup_server_unreachable)) })); refresh++ } }) { Text(stringResource(Res.string.device_backup_delete)) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }

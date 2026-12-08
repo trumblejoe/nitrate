@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.android.words.saidText
 import androidx.tv.material3.ListItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -195,7 +196,7 @@ internal fun CheckPlaybackDialog(
     val scope = rememberCoroutineScope()
     dev.nitrate.tv.ui.player.PlaybackFixDialog(
         diagnosis = result?.getOrNull(),
-        error = result?.exceptionOrNull()?.let { it.message ?: it::class.simpleName },
+        error = result?.exceptionOrNull()?.let { it.saidText() ?: it::class.simpleName },
         onFix = { fix -> scope.launch { apply(item, fix); round++ } },
         onDismiss = onDismiss,
         canApply = { it is dev.nitrate.core.playback.PlaybackFix.Change || it is dev.nitrate.core.playback.PlaybackFix.UseVersion },

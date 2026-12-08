@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -924,7 +925,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                     scope.launch {
                         logMessage = session.container.sendPlaybackReport(session.report()).fold(
                             { name -> getString(Res.string.player_desktop_sent, name) },
-                            { e -> getString(Res.string.player_desktop_send_failed, (e.message ?: e::class.simpleName).toString()) },
+                            { e -> getString(Res.string.player_desktop_send_failed, (e.said() ?: e::class.simpleName).toString()) },
                         )
                     }
                 }) { Text(stringResource(Res.string.player_desktop_send_log)) }

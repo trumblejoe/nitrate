@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.core.words.code
 import androidx.compose.foundation.layout.Arrangement
@@ -137,7 +138,7 @@ fun PhoneCheckScreen(
         value = null
         lookError = null
         value = runCatching { AvSync.tvCandidates(server.controllableSessions(), server.deviceId, server.userId) }
-            .onFailure { lookError = it.message ?: getString(Res.string.phone_check_server_unreachable) }
+            .onFailure { lookError = it.said() ?: getString(Res.string.phone_check_server_unreachable) }
             .getOrDefault(emptyList())
     }
     // The Companion's clips (none: no Companion), the sync clips by format, and which lossless and

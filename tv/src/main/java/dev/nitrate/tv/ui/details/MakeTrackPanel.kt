@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
@@ -131,7 +132,7 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                             scope.launch {
                                 result = runCatching {
                                     container.makeTrack(item, TrackFixes.FORCED, source!!, found.id, audio.takeIf { !picture }, TrackFixes.leftOut(found, kept))
-                                }.fold({ context.resources.getQuantityString(R.plurals.make_track_done, it.lines, it.lines) }, { it.message ?: "" })
+                                }.fold({ context.resources.getQuantityString(R.plurals.make_track_done, it.lines, it.lines) }, { it.said() ?: "" })
                                 working = false
                             }
                         }) { Text(stringResource(R.string.make_track_go)) }
@@ -191,7 +192,7 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                             scope.launch {
                                 runCatching { container.previewTrack(item, TrackFixes.FORCED, source!!, audio.takeIf { !picture }) }
                                     .onSuccess { preview = it; kept = it.lines.indices.toSet(); showWords = false }
-                                    .onFailure { result = it.message ?: "" }
+                                    .onFailure { result = it.said() ?: "" }
                                 finding = false
                             }
                         }) { Text(stringResource(R.string.make_track_find)) }

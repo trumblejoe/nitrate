@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -150,7 +151,7 @@ private fun LibraryEditor(actions: AppActions, start: LibraryMetadataSettings, o
                     scope.launch {
                         runCatching { actions.server.saveLibraryMetadataSettings(s) }
                             .onSuccess { onDone(true) }
-                            .onFailure { notify(getString(Res.string.save_failed, it.message.toString())); saving = false }
+                            .onFailure { notify(getString(Res.string.save_failed, it.said().toString())); saving = false }
                     }
                 }) { Text(if (saving) stringResource(Res.string.library_settings_saving) else stringResource(Res.string.library_settings_save)) }
             }

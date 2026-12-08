@@ -3983,4 +3983,31 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="night_a_guest">a guest</string>
     <string name="opds_not_catalog">This is not an OPDS catalog (it has no Atom feed).</string>
     <string name="opds_no_xml">The catalog sent no XML.</string>
+    <!-- Trips and backups -->
+    <string name="trip_news_ready">Packed for %1$s</string>
+    <string name="trip_news_late">%1$s will not be packed in time</string>
+    <string name="trip_news_late_detail">%1$d of %2$d so far. Choose a smaller quality or fewer titles, or keep this %3$s on Wi-Fi.</string>
+    <string name="trip_kind_phone">phone</string>
+    <string name="trip_kind_tablet">tablet</string>
+    <string name="trip_kind_computer">computer</string>
+    <string name="backup_not_signed_in">Not signed in.</string>
+    <plurals name="trip_news_ready_detail">
+        <item quantity="one">The title is on this %2$s: ready to go.</item>
+        <item quantity="other">All %1$d titles are on this %2$s: ready to go.</item>
+    </plurals>
+    <!-- Shared scripts -->
+    <string name="script_unavailable">This script is no longer shared with you.</string>
+    <string name="script_too_far_behind">This copy is too far behind the shared script. Open it again.</string>
+    <string name="script_owner_only">Only the script's owner can do that.</string>
+    <string name="script_change_refused">The server refused that change.</string>
+    <!-- Server answers -->
+    <string name="signin_no_token">The server returned no access token.</string>
+    <string name="signin_no_user">The server returned no user.</string>
+    <string name="sso_expired">This sign-in has expired. Start again.</string>
+    <string name="sso_refused">The sign-in was refused.</string>
+    <string name="server_unsupported">This server does not support that.</string>
+    <string name="server_said">The server said %1$d %2$s.</string>
+    <string name="server_said_why">The server said %1$d %2$s: %3$s</string>
+    <string name="trackfix_refused">The server could not make this change.</string>
+    <string name="server_change_refused">The server did not accept the change (%1$d).</string>
 </resources>

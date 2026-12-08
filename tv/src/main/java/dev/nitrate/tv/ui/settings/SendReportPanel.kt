@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.saidText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,7 +49,7 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
             Text(if (done.isSuccess) stringResource(R.string.send_report_panel_sent, done.getOrNull()?.number.toString()) else stringResource(R.string.send_report_panel_not_sent), style = MaterialTheme.typography.headlineSmall)
             val sentWhere = stringResource(R.string.send_report_panel_sent_where)
             val notAccepted = stringResource(R.string.send_report_panel_not_accepted)
-            Text(done.fold({ String.format(sentWhere, it.where) }, { e -> e.message ?: notAccepted }))
+            Text(done.fold({ String.format(sentWhere, it.where) }, { e -> e.saidText() ?: notAccepted }))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.send_report_panel_ok)) }
                 if (done.isFailure) OutlinedButton(onClick = { sent = null }) { Text(stringResource(R.string.send_report_panel_try_again)) }

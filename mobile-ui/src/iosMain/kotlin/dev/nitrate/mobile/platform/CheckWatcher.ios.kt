@@ -2,6 +2,7 @@
 
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.android.words.said
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.nitrate.core.playback.LightFrame
@@ -247,7 +248,7 @@ private class IosCheckWatcher : CheckWatcher {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            return WatchCapture(error = e.message ?: getString(Res.string.check_watcher_capture_failed))
+            return WatchCapture(error = e.said() ?: getString(Res.string.check_watcher_capture_failed))
         } finally {
             // Only a sound clip's watch opened the microphone (asking a picture clip's engine for its input would make one).
             if (kind.listens) {

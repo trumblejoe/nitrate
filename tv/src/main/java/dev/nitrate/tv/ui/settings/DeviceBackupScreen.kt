@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -191,7 +192,7 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
                 selected = false,
                 onClick = {
                     status = context.getString(R.string.device_backup_saving)
-                    scope.launch { status = manager.backUpNow().fold({ context.getString(R.string.device_backup_saved) }, { context.getString(R.string.save_failed, it.message ?: context.getString(R.string.device_backup_server_unreachable)) }) }
+                    scope.launch { status = manager.backUpNow().fold({ context.getString(R.string.device_backup_saved) }, { context.getString(R.string.save_failed, it.said() ?: context.getString(R.string.device_backup_server_unreachable)) }) }
                 },
                 headlineContent = { Text(stringResource(R.string.device_backup_back_up_now)) },
                 supportingContent = { Text(status ?: saved?.let { stringResource(R.string.device_backup_last_saved, age(it)) } ?: stringResource(R.string.device_backup_not_saved_yet)) },
@@ -230,7 +231,7 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
                 onClick = {
                     if (full) { status = context.getString(R.string.device_backup_profile_full, profile?.second.toString(), dev.nitrate.core.backup.SavedBackups.MAX); return@ListItem }
                     status = context.getString(R.string.device_backup_saving)
-                    scope.launch { status = manager.saveBackup().fold({ context.getString(R.string.device_backup_saved_named, it.name) }, { context.getString(R.string.save_failed, it.message ?: context.getString(R.string.device_backup_server_unreachable)) }); refresh++ }
+                    scope.launch { status = manager.saveBackup().fold({ context.getString(R.string.device_backup_saved_named, it.name) }, { context.getString(R.string.save_failed, it.said() ?: context.getString(R.string.device_backup_server_unreachable)) }); refresh++ }
                 },
                 headlineContent = { Text(stringResource(R.string.device_backup_save)) },
                 supportingContent = { Text(if (full) stringResource(R.string.device_backup_save_full) else stringResource(R.string.device_backup_save_detail)) },
@@ -294,7 +295,7 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
             stringResource(R.string.device_backup_delete_title, b.name),
             listOf(stringResource(R.string.device_backup_delete_body, b.profileName, b.device.deviceName)),
             action = stringResource(R.string.device_backup_delete),
-            onConfirm = { scope.launch { status = manager.deleteSaved(b).fold({ context.getString(R.string.device_backup_deleted, b.name) }, { context.getString(R.string.device_backup_delete_failed, it.message ?: context.getString(R.string.device_backup_server_unreachable)) }); refresh++; refocus = true } },
+            onConfirm = { scope.launch { status = manager.deleteSaved(b).fold({ context.getString(R.string.device_backup_deleted, b.name) }, { context.getString(R.string.device_backup_delete_failed, it.said() ?: context.getString(R.string.device_backup_server_unreachable)) }); refresh++; refocus = true } },
             onDismiss = { deleting = null },
         )
     }

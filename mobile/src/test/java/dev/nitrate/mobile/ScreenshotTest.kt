@@ -720,7 +720,7 @@ class ScreenshotTest {
             )
             ask = c.watchPartners.beforePlay(c.server.getItem("s2e1"), c.plugins.host, null) as dev.nitrate.core.plugins.GuardDecision.Ask
         }) { dev.nitrate.mobile.ui.GuardDialog(ask!!) {} }
-        check(ask!!.title.en() == "Opens Thursday 7pm") { ask!!.title.en() }
+        check(ask!!.title.en() == "Opens Thursday " + dev.nitrate.android.words.clockText(19, 0)) { ask!!.title.en() }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("OK")).fetchSemanticsNodes().isNotEmpty()) { "OK" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
     }

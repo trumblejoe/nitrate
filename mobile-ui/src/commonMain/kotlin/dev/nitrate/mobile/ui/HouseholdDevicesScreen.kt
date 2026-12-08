@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +83,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
         scope.launch {
             runCatching { actions.server.householdDevices() }
                 .onSuccess { devices = it; error = null }
-                .onFailure { error = getString(Res.string.household_devices_read_failed, (it.message ?: it::class.simpleName).toString()) }
+                .onFailure { error = getString(Res.string.household_devices_read_failed, (it.said() ?: it::class.simpleName).toString()) }
         }
     }
     LaunchedEffect(Unit) { load() }

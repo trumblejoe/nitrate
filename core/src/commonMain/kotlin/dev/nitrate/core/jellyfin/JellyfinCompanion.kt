@@ -231,7 +231,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         } catch (e: ClientRequestException) {
             if (e.response.status == HttpStatusCode.Conflict) {
                 val why = runCatching { JellyfinJson.decodeFromString<TrackFixProblemDto>(e.response.bodyAsText()).message }.getOrNull()
-                throw dev.nitrate.core.diagnostics.TrackFixRefused(why ?: "The server could not make this change.")
+                throw dev.nitrate.core.diagnostics.TrackFixRefused(why?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("trackfix_refused"))
             }
             throw e
         }
@@ -488,7 +488,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             }
         } catch (e: ClientRequestException) {
             val why = runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull()
-            throw IllegalStateException(why ?: "The server did not accept the change (${e.response.status.value}).")
+            throw dev.nitrate.core.words.WordsException(why?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("server_change_refused", e.response.status.value))
         }
         return JellyfinJson.decodeFromString<ComicInfoOutDto>(response.bodyAsText()).comicInfo
     }
@@ -643,9 +643,9 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         val why = runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull()
         throw when (e.response.status) {
             HttpStatusCode.NotFound -> ScriptUnavailable()
-            HttpStatusCode.Forbidden -> NotScriptOwner(why ?: "Only the script's owner can do that.")
+            HttpStatusCode.Forbidden -> NotScriptOwner(why?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("script_owner_only"))
             HttpStatusCode.Gone -> ScriptTooFarBehind()
-            HttpStatusCode.BadRequest -> IllegalArgumentException(why ?: "The server refused that change.")
+            HttpStatusCode.BadRequest -> dev.nitrate.core.words.WordsException(why?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("script_change_refused"))
             else -> e
         }
     }
