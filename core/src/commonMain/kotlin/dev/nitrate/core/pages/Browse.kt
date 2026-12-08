@@ -1,5 +1,7 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -13,38 +15,38 @@ import kotlinx.serialization.Serializable
  * show views ([isShow]): one title chosen at a time, not a grid. New entries go at the end (saved by name;
  * an older app reads one it doesn't know as Posters).
  */
-enum class BrowseView(val label: String, val tvOnly: Boolean = false, val columnChoices: IntRange = IntRange.EMPTY, val shared: Boolean = false) {
-    GRID("Posters", columnChoices = 4..10), ARTWORK("Artwork", columnChoices = 2..6), LIST("List", columnChoices = 1..3),
+enum class BrowseView(val label: Words, val tvOnly: Boolean = false, val columnChoices: IntRange = IntRange.EMPTY, val shared: Boolean = false) {
+    GRID(words("bv_posters"), columnChoices = 4..10), ARTWORK(words("bv_artwork"), columnChoices = 2..6), LIST(words("bv_list"), columnChoices = 1..3),
     /** Posters flying round a box, bouncing off its walls and each other; the one focused stops still. */
-    BOUNCE("Bouncing box", tvOnly = true),
+    BOUNCE(words("bv_bouncing_box"), tvOnly = true),
     /** One big cover in the middle, its neighbours tilted away either side. */
-    COVERFLOW("Cover flow", tvOnly = true),
+    COVERFLOW(words("bv_cover_flow"), tvOnly = true),
     /** Book spines on wooden shelves; the chosen one slides out to show its cover. */
-    SHELF("Bookshelf", tvOnly = true),
+    SHELF(words("bv_bookshelf"), tvOnly = true),
     /** A line through the years, each title by its release year. */
-    TIMELINE("Timeline", tvOnly = true),
+    TIMELINE(words("bv_timeline"), tvOnly = true),
     /** A gallery wall of backdrops, panning slowly; the chosen one lifts out. */
-    WALL("Wall of art", tvOnly = true),
+    WALL(words("bv_wall_art"), tvOnly = true),
     /** Cards flipping over a drum, one title at a time with its details. */
-    ROLODEX("Rolodex", tvOnly = true),
+    ROLODEX(words("bv_rolodex"), tvOnly = true),
     /** Posters drifting towards you out of deep space; the chosen one parked up front. */
-    STARFIELD("Starfield", tvOnly = true),
+    STARFIELD(words("bv_starfield"), tvOnly = true),
     /** A deck of cards: each one dealt off the top with a flick. */
-    DECK("Shuffle deck", tvOnly = true),
+    DECK(words("bv_shuffle_deck"), tvOnly = true),
     /** Curved cards on a spiral into a point of light: fly down the tunnel, OK peels one out. */
-    VORTEX("Vortex", shared = true),
+    VORTEX(words("bv_vortex"), shared = true),
     /** Each title a book drifting through window light; the chosen one opens, ▲▼ turn its pages. */
-    VOLUMES("Volumes", shared = true),
+    VOLUMES(words("bv_volumes"), shared = true),
     /** An endless board of posters and artwork tied by hairlines (what they share), with a lightbox. */
-    COLLAGE("Collage", shared = true),
+    COLLAGE(words("bv_collage"), shared = true),
     /** A dark wireframe gallery corridor bending ahead, posters hung on its walls lighting the grid; OK peels one off. */
-    CORRIDOR("Corridor", shared = true),
+    CORRIDOR(words("bv_corridor"), shared = true),
     /** A row of glass panes, each a title's artwork; fly through them one by one. */
-    PANES("Panes", shared = true),
+    PANES(words("bv_panes"), shared = true),
     /** Posters lying in a street in low sun; each peels up as you reach it and blows away as you pass. */
-    PAVEMENT("Pavement", shared = true),
+    PAVEMENT(words("bv_pavement"), shared = true),
     /** A page of titles laid out on a composition ([BrowseOptions.composition], per list), sizes following the sort. */
-    COMPOSITION("Composition", shared = true);
+    COMPOSITION(words("bv_composition"), shared = true);
 
     /** One title chosen at a time (not a grid): a TV-only or a shared view. */
     val isShow: Boolean get() = tvOnly || shared

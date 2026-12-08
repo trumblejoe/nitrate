@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -286,7 +287,7 @@ private fun StopChoices(
             ListItem(
                 selected = p == place,
                 onClick = { update { prefs2 -> dev.nitrate.core.pages.MenuLayout.setPlace(prefs2, id, p, arranged, more) }; onDismiss() },
-                headlineContent = { Text(p.label) },
+                headlineContent = { Text(p.label.text()) },
                 supportingContent = {
                     Text(
                         when (p) {

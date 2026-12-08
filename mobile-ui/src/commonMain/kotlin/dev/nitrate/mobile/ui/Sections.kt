@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -137,7 +138,7 @@ fun SectionSheet(name: String, sections: List<PageSection>, current: String?, on
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        s.label, style = MaterialTheme.typography.titleMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        s.label.text(), style = MaterialTheme.typography.titleMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                         color = if (on) accentTextColor() else Color.White, modifier = Modifier.weight(1f),
                     )
                     if (on) Icon(Icons.Default.Check, null, tint = accentTextColor())
@@ -167,7 +168,7 @@ fun SectionColumn(sections: List<PageSection>, current: String?, onChoose: (Stri
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(s.label, style = MaterialTheme.typography.titleSmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) accentTextColor() else onPage(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(s.label.text(), style = MaterialTheme.typography.titleSmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) accentTextColor() else onPage(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (on) Box(Modifier.size(6.dp).background(accent, CircleShape))
             }
         }
@@ -272,16 +273,16 @@ fun EditSectionsSheet(actions: AppActions, library: MediaItem, saved: List<Libra
                 val shownCount = tabs.count { !it.hidden }
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tab.label, style = MaterialTheme.typography.titleMedium, color = if (tab.hidden) Color.White.copy(alpha = 0.55f) else Color.White)
-                        Text(tab.kind.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tab.label.text(), style = MaterialTheme.typography.titleMedium, color = if (tab.hidden) Color.White.copy(alpha = 0.55f) else Color.White)
+                        Text(tab.kind.detail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton(onClick = { save(LibraryTabs.move(tabs, tab.id, -1)) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.sections_move_up, tab.label)) }
-                    IconButton(onClick = { save(LibraryTabs.move(tabs, tab.id, 1)) }, enabled = i < tabs.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.sections_move_down, tab.label)) }
+                    IconButton(onClick = { save(LibraryTabs.move(tabs, tab.id, -1)) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.sections_move_up, tab.label.text())) }
+                    IconButton(onClick = { save(LibraryTabs.move(tabs, tab.id, 1)) }, enabled = i < tabs.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.sections_move_down, tab.label.text())) }
                     Switch(
                         checked = !tab.hidden,
                         // The last one shown stays.
                         onCheckedChange = { on -> if (on || shownCount > 1) save(tabs.map { if (it.id == tab.id) it.copy(hidden = !on) else it }) },
-                        modifier = Modifier.labelled(stringResource(Res.string.sections_show, tab.label)),
+                        modifier = Modifier.labelled(stringResource(Res.string.sections_show, tab.label.text())),
                     )
                 }
                 Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -297,9 +298,10 @@ fun EditSectionsSheet(actions: AppActions, library: MediaItem, saved: List<Libra
             }
         }
     }
+    val kindNames = dev.nitrate.core.pages.LibraryTabKind.entries.associateWith { it.label.text() }
     renaming?.let { tab ->
-        SectionNameDialog(stringResource(Res.string.sections_rename_title), tab.label, onDismiss = { renaming = null }) { name ->
-            save(tabs.map { if (it.id == tab.id) it.copy(title = name.trim().takeIf { n -> n.isNotEmpty() && n != it.kind.label }) else it })
+        SectionNameDialog(stringResource(Res.string.sections_rename_title), tab.label.text(), onDismiss = { renaming = null }) { name ->
+            save(tabs.map { if (it.id == tab.id) it.copy(title = name.trim().takeIf { n -> n.isNotEmpty() && n != kindNames[it.kind] }) else it })
             renaming = null
         }
     }
@@ -312,7 +314,7 @@ fun EditSectionsSheet(actions: AppActions, library: MediaItem, saved: List<Libra
         val c = actions.container
         val pageKey = LibraryTabs.pageKey(library.id, tab)
         val vm = viewModel(key = "section-setup-${library.id}-${tab.id}") { RowsViewModel(pageKey, { emptyList() }, c.displaySettings, c.server, c.serverChanges, cache = c.dataCache) }
-        PageEditor("${library.name} · ${tab.label}", vm, actions, libraryId = library.id, onDone = { editingRows = null })
+        PageEditor("${library.name} · ${tab.label.text()}", vm, actions, libraryId = library.id, onDone = { editingRows = null })
     }
 }
 
@@ -392,7 +394,7 @@ fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: S
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(s.label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (here) FontWeight.Bold else FontWeight.Normal, color = if (here) chosen else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(s.label.text(), style = MaterialTheme.typography.bodyMedium, fontWeight = if (here) FontWeight.Bold else FontWeight.Normal, color = if (here) chosen else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (here) Box(Modifier.size(6.dp).background(accent, CircleShape))
                     }
                 }

@@ -128,12 +128,12 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     ReportSections(sections, section.id, chooseSection)
     val railShown = LocalNavRail.current
     val homeTitle: @Composable () -> Unit = {
-        SectionTitle(homeName, section.label.takeIf { !section.isHome }, onClick = if (railShown) null else ({ choosing = true }), modifier = Modifier.padding(horizontal = ScreenPadding - 4.dp), large = true)
+        SectionTitle(homeName, section.label.text().takeIf { !section.isHome }, onClick = if (railShown) null else ({ choosing = true }), modifier = Modifier.padding(horizontal = ScreenPadding - 4.dp), large = true)
     }
     // A pinned page: its rows in Home's place, Back to Home itself.
     section.customPageId?.let { pageId ->
         dev.nitrate.mobile.platform.PlatformBackHandler(enabled = true) { sectionId = null }
-        androidx.compose.runtime.key(pageId) { HomePinnedPage(actions, pageId, section.label, modifier, onSearch, homeTitle) }
+        androidx.compose.runtime.key(pageId) { HomePinnedPage(actions, pageId, section.label.text(), modifier, onSearch, homeTitle) }
         return
     }
     // Artwork first: rows the user hasn't styled show as showcases or artwork, not posters.

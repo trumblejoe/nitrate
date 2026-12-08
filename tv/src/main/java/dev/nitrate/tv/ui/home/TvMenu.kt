@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.home
 
+import dev.nitrate.android.words.rememberSay
+import dev.nitrate.android.words.text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -509,10 +511,11 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     val sectionHost = remember { SectionHost() }
     val liveSections = sectionHost.sections
     val liveCurrent = sectionHost.current
+    val say = rememberSay(*dev.nitrate.core.pages.PageSections.labelKeys)
     fun NavEntry.live(): NavEntry = when {
         id == current && liveSections.size > 1 -> copy(sections = liveSections.map { s ->
             sections.firstOrNull { it.id == s.id }.let { stored ->
-                NavSection(s.id, s.label, selected = s.id == liveCurrent, detail = stored?.detail, preview = stored?.preview.orEmpty()) { sectionHost.onSelect(s.id) }
+                NavSection(s.id, say(s.label), selected = s.id == liveCurrent, detail = stored?.detail, preview = stored?.preview.orEmpty()) { sectionHost.onSelect(s.id) }
             }
         })
         id == current -> copy(sections = emptyList())

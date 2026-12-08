@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.home
 
+import dev.nitrate.android.words.text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -229,6 +230,8 @@ fun menuCatalog(
     actions: MenuActions,
     current: String = MenuStops.HOME,
     playlists: Map<String, String> = emptyMap(),
+    /** Writes the sections' names (core `PageSections`), outside composition: `rememberSay(*PageSections.labelKeys)`. */
+    say: (dev.nitrate.core.words.Words) -> String = { "" },
     /** Each page's sections by stop id (Home, each library), as stored: [MenuStopInfo]. */
     sections: Map<String, MenuStopInfo> = emptyMap(),
 ): MenuCatalog {
@@ -236,7 +239,7 @@ fun menuCatalog(
         val info = sections[id] ?: return this
         // One section is just the page: nothing to choose between.
         return copy(
-            sections = info.sections.takeIf { it.size > 1 }.orEmpty().map { s -> NavSection(s.id, s.label, detail = info.details[s.id], preview = info.previews[s.id].orEmpty()) { actions.onSection(id, s.id) } },
+            sections = info.sections.takeIf { it.size > 1 }.orEmpty().map { s -> NavSection(s.id, say(s.label), detail = info.details[s.id], preview = info.previews[s.id].orEmpty()) { actions.onSection(id, s.id) } },
             art = info.art, readout = info.readout, preview = info.previews[MenuStopInfo.PAGE_PREVIEW].orEmpty(),
         )
     }

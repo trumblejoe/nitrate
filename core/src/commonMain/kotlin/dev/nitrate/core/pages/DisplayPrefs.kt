@@ -1,5 +1,7 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatOneDecimal
@@ -205,13 +207,13 @@ data class DisplayPrefs(
 
 /** Where the A–Z bar goes on TV library pages. */
 @Serializable
-enum class LetterBarPlace(val label: String) {
+enum class LetterBarPlace(val label: Words) {
     /** The side away from the menu rail (the right, unless the menu is on the right). */
-    AUTO("Automatic"),
-    LEFT("Left side"),
-    RIGHT("Right side"),
-    TOP("Above the titles"),
-    OFF("Off"),
+    AUTO(words("dp_automatic")),
+    LEFT(words("dp_left_side")),
+    RIGHT(words("dp_right_side")),
+    TOP(words("dp_above_titles")),
+    OFF(words("dp_off")),
     ;
 
     /** Where it actually goes with the menu at [menu]: AUTO resolved, OFF as null. */
@@ -224,8 +226,8 @@ enum class LetterBarPlace(val label: String) {
 
 /** The corner of a title's caption on TV; [ALTERNATE] moves it side to side, row by row (or title by title). */
 @Serializable
-enum class CaptionCorner(val label: String) {
-    ALTERNATE("Alternate sides"), TOP_LEFT("Top left"), TOP_RIGHT("Top right"), BOTTOM_LEFT("Bottom left"), BOTTOM_RIGHT("Bottom right");
+enum class CaptionCorner(val label: Words) {
+    ALTERNATE(words("dp_alternate_sides")), TOP_LEFT(words("dp_top_left")), TOP_RIGHT(words("dp_top_right")), BOTTOM_LEFT(words("dp_bottom_left")), BOTTOM_RIGHT(words("dp_bottom_right"));
 
     /** Where it lands for a row (or title) at [place] in the page, with the row at [rowPlace]: (top, right side). */
     fun resolve(place: Int, rowPlace: RowPlace = RowPlace.BOTTOM): Pair<Boolean, Boolean> = when (this) {
@@ -239,27 +241,27 @@ enum class CaptionCorner(val label: String) {
 
 /** A title's caption on TV: [COMPACT] is the label, a smaller title and its facts, no description. */
 @Serializable
-enum class CaptionSize(val label: String, val detail: String) {
-    NORMAL("Normal", "The title, its facts and a two-line description"),
-    COMPACT("Compact", "A smaller title and its facts, no description: more of the picture"),
+enum class CaptionSize(val label: Words, val detail: Words) {
+    NORMAL(words("dp_normal"), words("dp_title_facts_two_line")),
+    COMPACT(words("dp_compact"), words("dp_smaller_title_facts_no")),
     /** The title's logo in place of its name (when it has one), its facts, no description. */
-    MINIMAL("Minimal", "The title's logo, its facts and no description: the least over the picture"),
+    MINIMAL(words("dp_minimal"), words("dp_title_s_logo_facts")),
 }
 
 /** Where the row in use sits, one row at a time: along the top or bottom, or as a column down the left or right. */
 @Serializable
-enum class RowPlace(val label: String) {
-    BOTTOM("Along the bottom"), TOP("Along the top"), LEFT("Down the left"), RIGHT("Down the right");
+enum class RowPlace(val label: Words) {
+    BOTTOM(words("dp_along_bottom")), TOP(words("dp_along_top")), LEFT(words("dp_down_left")), RIGHT(words("dp_down_right"));
     val horizontal get() = this == BOTTOM || this == TOP
 }
 
 /** How far the row in use runs: the page's full width (or height), or part of it. */
 @Serializable
-enum class RowExtent(val label: String) { FULL("Full length"), PARTIAL("Part way") }
+enum class RowExtent(val label: Words) { FULL(words("dp_full_length")), PARTIAL(words("dp_part_way")) }
 
 /** Card corners on TV: rounded (the TV's own) or square, for poster walls with clean edges. */
 @Serializable
-enum class CardCorners(val label: String) { ROUNDED("Rounded"), SQUARE("Square") }
+enum class CardCorners(val label: Words) { ROUNDED(words("dp_rounded")), SQUARE(words("dp_square")) }
 
 /**
  * How a library's full list is laid out on phones, tablets, iPhone, iPad and desktop: [FIXED] pins
@@ -269,39 +271,39 @@ enum class CardCorners(val label: String) { ROUNDED("Rounded"), SQUARE("Square")
  * layout, when there is one, is chosen here.)
  */
 @Serializable
-enum class GridLayout(val label: String, val phoneDetail: String) {
-    FIXED("Fixed grid", "The tabs and the Sort and Filters bar stay at the top"),
-    SCROLLING("Scrolling grid", "The tabs and the bar scroll away with the posters"),
+enum class GridLayout(val label: Words, val phoneDetail: Words) {
+    FIXED(words("dp_fixed_grid"), words("dp_tabs_sort_filters_bar")),
+    SCROLLING(words("dp_scrolling_grid"), words("dp_tabs_bar_scroll_away")),
 }
 
 /** The gap between cards in a row on TV, in dp. */
 @Serializable
-enum class CardSpacing(val label: String, val dp: Int) { TIGHT("Tight", 8), NORMAL("Normal", 18), ROOMY("Roomy", 30) }
+enum class CardSpacing(val label: Words, val dp: Int) { TIGHT(words("dp_tight"), 8), NORMAL(words("dp_normal"), 18), ROOMY(words("dp_roomy"), 30) }
 
 /** How far into something you are, on cards. */
 @Serializable
-enum class ProgressStyle(val label: String) { BAR("Bar"), CIRCLE("Circle"), NONE("None") }
+enum class ProgressStyle(val label: Words) { BAR(words("dp_bar")), CIRCLE(words("dp_circle")), NONE(words("dp_none")) }
 
 /** How the focused card shows on TV. Grow is the TV's own way; the others keep rows still. */
 @Serializable
-enum class FocusStyle(val label: String, val note: String) {
-    GROW("Grow", "The focused card grows a little"),
-    OUTLINE("Outline", "A white frame, nothing moves"),
-    GLOW("Glow", "A soft glow in the accent colour, nothing moves"),
-    LIFT("Lift", "Rises slightly with a shadow under it"),
+enum class FocusStyle(val label: Words, val note: Words) {
+    GROW(words("dp_grow"), words("dp_focused_card_grows_little")),
+    OUTLINE(words("dp_outline"), words("dp_white_frame_nothing_moves")),
+    GLOW(words("dp_glow"), words("dp_soft_glow_accent_colour")),
+    LIFT(words("dp_lift"), words("dp_rises_slightly_shadow_under")),
 }
 
 /** How a TV page lays out its rows. */
 @Serializable
-enum class PageArrangement(val label: String, val note: String) {
+enum class PageArrangement(val label: Words, val note: Words) {
     /** The focused title fills the screen; Left/Right step through a row, Up/Down change rows. */
-    FULL_ART("Full art", "One title at a time across the screen: ◀ ▶ through a row, ▲ ▼ between rows"),
+    FULL_ART(words("dp_full_art"), words("dp_one_title_time_across")),
 
     /** The row in use as a strip of cards, the focused title's picture around it, the caption in a corner. */
-    ROWS("Rows one at a time", "The row in use with the picture around it; the others show as you reach them"),
+    ROWS(words("dp_rows_one_time"), words("dp_row_use_picture_around")),
 
     /** Every row down the page, the focused title's summary at the top. */
-    STACKED("Stacked rows", "Every row down the page, the focused title's summary above them"),
+    STACKED(words("dp_stacked_rows"), words("dp_every_row_down_page")),
     ;
 
     val fullArt get() = this == FULL_ART
@@ -311,16 +313,16 @@ enum class PageArrangement(val label: String, val note: String) {
 }
 
 @Serializable
-enum class TvMenuStyle(val label: String, val detail: String) {
+enum class TvMenuStyle(val label: Words, val detail: Words) {
     /** Nothing on screen until called: a pop-up card of big tiles in the middle of the dimmed page (the default). */
-    OVERLAY("Overlay", "Nothing on screen while you browse; Menu, or the arrow you choose at the page's edge, opens a pop-up of big tiles in the middle"),
+    OVERLAY(words("dp_overlay"), words("dp_nothing_screen_while_you")),
     /** The side rail: hidden until called, then a column of icons and words at the edge, over the page. */
-    LEFT("Side rail", "Hidden until you move off the page's left edge or press Menu; then icons and words down the left"),
-    RIGHT("Side rail", "Hidden until you move off the page's right edge or press Menu; then icons and words down the right"),
-    TOP("Top bar", "A bar at the top while you are on the first row, and at the bottom on the last row"),
+    LEFT(words("dp_side_rail"), words("dp_hidden_until_you_move")),
+    RIGHT(words("dp_side_rail"), words("dp_hidden_until_you_move_2")),
+    TOP(words("dp_top_bar"), words("dp_bar_top_while_you")),
     /** Kept so older saved settings still read; shown as Top/Bottom with "Fade in" on. */
-    FADE("Fade in", "Top/Bottom, hidden until you reach it"),
-    RADIAL("Dial", "Rings of destinations straight up, right, down and left; move up past the top or press Menu"),
+    FADE(words("dp_fade"), words("dp_top_bottom_hidden_until")),
+    RADIAL(words("dp_dial"), words("dp_rings_destinations_straight_up")),
     ;
 
     /** The side rail, on either side. */
@@ -340,14 +342,14 @@ enum class TvMenuStyle(val label: String, val detail: String) {
  * settings still read.
  */
 @Serializable
-enum class PopupKey(val label: String) { LEFT("Left"), RIGHT("Right"), UP("Up") }
+enum class PopupKey(val label: Words) { LEFT(words("dp_left")), RIGHT(words("dp_right")), UP(words("dp_up")) }
 
 @Serializable
-enum class CardTitles(val label: String) { BY_ROW("As each row is set"), ALWAYS("Always"), NEVER("Never") }
+enum class CardTitles(val label: Words) { BY_ROW(words("dp_each_row_set")), ALWAYS(words("dp_always")), NEVER(words("dp_never")) }
 
 /** What an episode's card shows. Saved by name: never rename one. */
 @Serializable
-enum class EpisodePictures(val label: String) { SHOW("The show's poster"), OWN("The episode's own picture") }
+enum class EpisodePictures(val label: Words) { SHOW(words("dp_show_s_poster")), OWN(words("dp_episode_s_own_picture")) }
 
 /** [item] as its card pictures it: an episode by its show unless the episode's own picture is chosen. */
 fun DisplayPrefs.cardPicture(item: MediaItem): MediaItem =
@@ -355,14 +357,14 @@ fun DisplayPrefs.cardPicture(item: MediaItem): MediaItem =
 
 /** Where the accent colour comes from. */
 @Serializable
-enum class AccentMode(val label: String, val argb: Long?) {
-    THEME("The theme's own", null),
-    ARTWORK("From artwork", null),
-    AMBER("Amber", 0xFFE8A33D),
-    CRIMSON("Crimson", 0xFFE5484D),
-    TEAL("Teal", 0xFF2EC4B6),
-    VIOLET("Violet", 0xFF9B7BFF),
-    SKY("Sky", 0xFF5AB0FF),
+enum class AccentMode(val label: Words, val argb: Long?) {
+    THEME(words("dp_theme_s_own"), null),
+    ARTWORK(words("dp_from_artwork"), null),
+    AMBER(words("dp_amber"), 0xFFE8A33D),
+    CRIMSON(words("dp_crimson"), 0xFFE5484D),
+    TEAL(words("dp_teal"), 0xFF2EC4B6),
+    VIOLET(words("dp_violet"), 0xFF9B7BFF),
+    SKY(words("dp_sky"), 0xFF5AB0FF),
 }
 
 /**
@@ -372,14 +374,14 @@ enum class AccentMode(val label: String, val argb: Long?) {
  * the clock time something started now would end, given how long is left (the app's clock and
  * format), null leaving the end time out.
  */
-fun DisplayPrefs.facts(item: MediaItem, ratings: Boolean = true, endsAt: ((remainingMs: Long) -> String)? = null): List<String> = buildList {
-    yearOf(item)?.let { add(it) }
-    if (officialRating) item.officialRating?.let { add(it) }
+fun DisplayPrefs.facts(item: MediaItem, ratings: Boolean = true, endsAt: ((remainingMs: Long) -> String)? = null): List<Words> = buildList {
+    yearOf(item)?.let { add(Words.plain(it)) }
+    if (officialRating) item.officialRating?.let { add(Words.plain(it)) }
     val length = item.runtimeMs?.takeIf { item.kind != ItemKind.SERIES }
-    if (runtime) length?.let { add(formatRuntime(it)) }
-    if (endTime && endsAt != null) length?.let { add("Ends at " + endsAt((it - item.user.positionMs).coerceAtLeast(0))) }
+    if (runtime) length?.let { add(Words.plain(formatRuntime(it))) }
+    if (endTime && endsAt != null) length?.let { add(words("dp_ends_at", endsAt((it - item.user.positionMs).coerceAtLeast(0)))) }
     if (ratings) ratingsOf(item).forEach { add(it) }
-    if (qualityBadges) addAll(item.badges)
+    if (qualityBadges) item.badges.forEach { add(Words.plain(it)) }
 }
 
 /** [item]'s year as What's shown has it: a show's run ("2021–2024"), else its year; null when years are off or unknown. */
@@ -390,9 +392,9 @@ fun DisplayPrefs.yearOf(item: MediaItem): String? {
 }
 
 /** [item]'s ratings as What's shown has them: "★ 7.8" and "91% critics". */
-fun DisplayPrefs.ratingsOf(item: MediaItem): List<String> = listOfNotNull(
-    item.communityRating?.takeIf { communityRating }?.let { "★ ${formatOneDecimal(it.toDouble())}" },
-    item.criticRating?.takeIf { criticRating }?.let { "${it.toInt()}% critics" },
+fun DisplayPrefs.ratingsOf(item: MediaItem): List<Words> = listOfNotNull(
+    item.communityRating?.takeIf { communityRating }?.let { Words.plain("★ ${formatOneDecimal(it.toDouble())}") },
+    item.criticRating?.takeIf { criticRating }?.let { words("dp_critics", it.toInt()) },
 )
 
 /** A label shown on artwork or a details page for picture and sound quality. */

@@ -1,5 +1,7 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
@@ -9,23 +11,23 @@ import kotlinx.serialization.Serializable
 
 /** The kinds of tab a library page can have. [OWN] is a page of rows the user builds. */
 @Serializable
-enum class LibraryTabKind(val label: String, val detail: String) {
-    RECOMMENDED("Recommended", "The library's suggested rows (latest, next up, by genre…)"),
-    ALL("All", "Every title, with sort, filters and A–Z"),
-    GENRES("Genres", "A row for each genre"),
-    COLLECTIONS("Collections", "Box sets, as a grid"),
-    UNWATCHED("Unwatched", "Every title you have not watched, with sort and filters"),
-    STUDIOS("Studios", "A row for each studio"),
-    DECADES("Decades", "A row for each decade"),
-    OWN("Your tab", "A page of rows you build"),
+enum class LibraryTabKind(val label: Words, val detail: Words) {
+    RECOMMENDED(words("ltab_recommended"), words("ltab_library_s_suggested_rows")),
+    ALL(words("ltab_all"), words("ltab_every_title_sort_filters")),
+    GENRES(words("ltab_genres"), words("ltab_row_each_genre")),
+    COLLECTIONS(words("ltab_collections"), words("ltab_box_sets_grid")),
+    UNWATCHED(words("ltab_unwatched"), words("ltab_every_title_you_have")),
+    STUDIOS(words("ltab_studios"), words("ltab_row_each_studio")),
+    DECADES(words("ltab_decades"), words("ltab_row_each_decade")),
+    OWN(words("ltab_your_tab"), words("ltab_page_rows_you_build")),
     /** Music libraries only: the user's music playlists, as a grid. */
-    PLAYLISTS("Playlists", "Your music playlists, as a grid"),
+    PLAYLISTS(words("ltab_playlists"), words("ltab_your_music_playlists_grid")),
 }
 
 /** One tab on a library page: a built-in kind, or the user's own (with its own rows). */
 @Serializable
 data class LibraryTab(val id: String, val kind: LibraryTabKind, val title: String? = null, val hidden: Boolean = false) {
-    val label: String get() = title?.takeIf { it.isNotBlank() } ?: kind.label
+    val label: Words get() = title?.takeIf { it.isNotBlank() }?.let { Words.plain(it) } ?: kind.label
 }
 
 object LibraryTabs {

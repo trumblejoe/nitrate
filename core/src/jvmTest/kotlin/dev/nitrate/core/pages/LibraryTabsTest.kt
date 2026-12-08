@@ -1,5 +1,6 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -7,7 +8,7 @@ import kotlin.test.assertTrue
 class LibraryTabsTest {
     @Test fun `never arranged, Recommended and All shown and the rest there to switch on`() {
         val tabs = LibraryTabs.resolve(emptyList(), hasRecommended = true)
-        assertEquals(listOf("Recommended", "All"), LibraryTabs.shown(tabs).map { it.label })
+        assertEquals(listOf("Recommended", "All"), LibraryTabs.shown(tabs).map { it.label.english() })
         assertTrue(tabs.any { it.kind == LibraryTabKind.GENRES && it.hidden })
         // Music has no Recommended.
         assertTrue(LibraryTabs.resolve(emptyList(), hasRecommended = false).none { it.kind == LibraryTabKind.RECOMMENDED })
@@ -18,7 +19,7 @@ class LibraryTabsTest {
         val saved = listOf(LibraryTab("genres", LibraryTabKind.GENRES), own, LibraryTab("all", LibraryTabKind.ALL, title = "Everything"))
         val tabs = LibraryTabs.resolve(saved, hasRecommended = true)
         // A kind the saved list never had comes after, shown only if it's one shown by default.
-        assertEquals(listOf("Genres", "Kids", "Everything", "Recommended"), LibraryTabs.shown(tabs).map { it.label })
+        assertEquals(listOf("Genres", "Kids", "Everything", "Recommended"), LibraryTabs.shown(tabs).map { it.label.english() })
         assertTrue(tabs.drop(3).all { it.hidden || it.kind == LibraryTabKind.RECOMMENDED })
     }
 

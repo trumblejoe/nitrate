@@ -1,5 +1,7 @@
 package dev.nitrate.showviews
 
+import dev.nitrate.android.words.text
+import dev.nitrate.core.words.words
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -155,7 +157,7 @@ internal fun Panes(source: ShowSource, style: ShowStyle, host: ShowHost, modifie
                 }
             }
             BasicText(
-                if (source.tv) "▶ fly through · ◀ back · OK open" else "Drag to fly through, tap to open",
+                if (source.tv) words("sv_panes_keys").text() else words("sv_panes_touch").text(),
                 style = style.label.copy(color = Color(0xFF2A3442).copy(alpha = 0.5f)),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
             )

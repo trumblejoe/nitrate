@@ -1,5 +1,6 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import org.junit.Assert.assertEquals
@@ -13,12 +14,12 @@ class JumpBarTest {
         MediaItem(name, name, ItemKind.MOVIE, productionYear = year, communityRating = rating, dateAddedMs = addedDaysAgo?.let { now - it * 86_400_000L })
 
     @Test fun stopsFollowTheSort() {
-        assertEquals("#", JumpBar.stops(BrowseOptions(sort = QuerySort.NAME, descending = false)).first().label)
-        assertEquals("Z", JumpBar.stops(BrowseOptions(sort = QuerySort.NAME, descending = true)).first().label)
-        assertEquals("2020s", JumpBar.stops(BrowseOptions(sort = QuerySort.RELEASE_DATE, descending = true)).first().label)
-        assertEquals("1920s", JumpBar.stops(BrowseOptions(sort = QuerySort.RELEASE_DATE, descending = false)).first().label)
-        assertEquals(listOf("9+", "8+", "7+", "6+", "5+", "<5"), JumpBar.stops(BrowseOptions(sort = QuerySort.RATING, descending = true)).map { it.label })
-        assertEquals(listOf("This week", "This month", "This year", "Earlier"), JumpBar.stops(BrowseOptions(sort = QuerySort.DATE_ADDED, descending = true)).map { it.label })
+        assertEquals("#", JumpBar.stops(BrowseOptions(sort = QuerySort.NAME, descending = false)).first().label.english())
+        assertEquals("Z", JumpBar.stops(BrowseOptions(sort = QuerySort.NAME, descending = true)).first().label.english())
+        assertEquals("2020s", JumpBar.stops(BrowseOptions(sort = QuerySort.RELEASE_DATE, descending = true)).first().label.english())
+        assertEquals("1920s", JumpBar.stops(BrowseOptions(sort = QuerySort.RELEASE_DATE, descending = false)).first().label.english())
+        assertEquals(listOf("9+", "8+", "7+", "6+", "5+", "<5"), JumpBar.stops(BrowseOptions(sort = QuerySort.RATING, descending = true)).map { it.label.english() })
+        assertEquals(listOf("This week", "This month", "This year", "Earlier"), JumpBar.stops(BrowseOptions(sort = QuerySort.DATE_ADDED, descending = true)).map { it.label.english() })
         assertTrue(JumpBar.stops(BrowseOptions(sort = QuerySort.RUNTIME)).isEmpty())
     }
 

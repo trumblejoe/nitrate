@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.rows
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -187,13 +188,13 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                 } else {
                     item {
                         val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
-                        ToggleItem(stringResource(R.string.row_settings_dialog_show_titles), display.showTitles, detail = dev.nitrate.core.pages.ShownBy.titles(prefs)) { onChange(display.copy(showTitles = it)) }
+                        ToggleItem(stringResource(R.string.row_settings_dialog_show_titles), display.showTitles, detail = dev.nitrate.core.pages.ShownBy.titles(prefs)?.text()) { onChange(display.copy(showTitles = it)) }
                     }
                     if (display.showTitles) item {
                         ChoiceItem(stringResource(R.string.row_settings_dialog_titles_show), if (display.titlesOnFocus) stringResource(R.string.row_settings_dialog_titles_on_focus) else stringResource(R.string.row_settings_dialog_titles_on_every)) { onChange(display.copy(titlesOnFocus = !display.titlesOnFocus)) }
                     }
                     if (display.style == RowStyle.WIDE) item {
-                        ToggleItem(stringResource(R.string.row_settings_dialog_logo_cards), display.logoCards, detail = dev.nitrate.core.pages.ShownBy.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { onChange(display.copy(logoCards = it)) }
+                        ToggleItem(stringResource(R.string.row_settings_dialog_logo_cards), display.logoCards, detail = dev.nitrate.core.pages.ShownBy.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)?.text()) { onChange(display.copy(logoCards = it)) }
                     }
                     if (display.style == RowStyle.POSTER || display.style == RowStyle.WIDE) item {
                         ToggleItem(stringResource(R.string.row_settings_dialog_wrap_round), display.wrapRound) { onChange(display.copy(wrapRound = it)) }
@@ -225,7 +226,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
 private fun captionChoice(display: RowDisplay, onChange: (RowDisplay) -> Unit) {
     val page = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionSize
     val order = listOf<dev.nitrate.core.pages.CaptionSize?>(null) + dev.nitrate.core.pages.CaptionSize.entries
-    ChoiceItem(stringResource(R.string.row_settings_dialog_caption), display.captionSize?.label ?: stringResource(R.string.row_settings_dialog_caption_page_default, page.label)) {
+    ChoiceItem(stringResource(R.string.row_settings_dialog_caption), display.captionSize?.label?.text() ?: stringResource(R.string.row_settings_dialog_caption_page_default, page.label.text())) {
         onChange(display.copy(captionSize = order[(order.indexOf(display.captionSize) + 1) % order.size]))
     }
 }
@@ -248,10 +249,10 @@ internal fun ChoiceItem(label: String, value: String, modifier: Modifier = Modif
 private fun androidx.compose.foundation.lazy.LazyListScope.showcaseItems(display: RowDisplay, onChange: (RowDisplay) -> Unit, firstMod: Modifier = Modifier) {
     fun showcase(update: ShowcaseOptions.() -> ShowcaseOptions) = onChange(display.copy(showcase = display.showcase.update()))
     val by = dev.nitrate.core.pages.ShownBy
-    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_logo), display.showcase.showLogo, firstMod, by.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showLogo = it) } } }
+    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_logo), display.showcase.showLogo, firstMod, by.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)?.text()) { showcase { copy(showLogo = it) } } }
     item { ToggleItem(stringResource(R.string.row_settings_dialog_show_details), display.showcase.showDetails) { showcase { copy(showDetails = it) } } }
-    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_ratings), display.showcase.showRatings, detail = by.ratings(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showRatings = it) } } }
-    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_overview), display.showcase.showOverview, detail = by.overview(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showOverview = it) } } }
+    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_ratings), display.showcase.showRatings, detail = by.ratings(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)?.text()) { showcase { copy(showRatings = it) } } }
+    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_overview), display.showcase.showOverview, detail = by.overview(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)?.text()) { showcase { copy(showOverview = it) } } }
 }
 
 /** A switch line; [detail] says why it has no effect (What's shown keeps that off, or sets it everywhere). */

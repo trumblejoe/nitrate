@@ -56,3 +56,27 @@ fun rememberWritten(all: List<Words>): (Words) -> String {
     val said by produceState(emptyMap<Words, String>(), all) { value = all.associateWith { it.string() } }
     return remember(said) { { w: Words -> said[w].orEmpty() } }
 }
+
+/**
+ * Words written outside composition (a lambda a shared view calls while it draws), from the templates
+ * of [keys] read once off the main thread; words of another key, or before the templates are read,
+ * come out empty. Plurals are not read here: use [text] or [string] for those.
+ */
+@Composable
+fun rememberSay(vararg keys: String): (Words) -> String {
+    val list = keys.toList()
+    val templates by produceState(emptyMap<String, String>(), list) {
+        value = list.mapNotNull { k -> Res.allStringResources[k]?.let { k to getString(it) } }.toMap()
+    }
+    return remember(templates) { { w: Words -> w.fill(templates) } }
+}
+
+private val PLACEHOLDER = Regex("%(\\d+)\\$[sd]")
+
+private fun Words.fill(templates: Map<String, String>): String {
+    val parts = args.map { arg -> if (arg is Words) arg.fill(templates) else written(arg).toString() }
+    if (key.isEmpty()) return parts.joinToString("")
+    if (count != null) return ""
+    val template = templates[key] ?: return ""
+    return PLACEHOLDER.replace(template) { m -> parts.getOrNull(m.groupValues[1].toInt() - 1) ?: m.value }
+}

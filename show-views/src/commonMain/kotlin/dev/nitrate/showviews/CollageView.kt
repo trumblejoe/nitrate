@@ -1,5 +1,7 @@
 package dev.nitrate.showviews
 
+import dev.nitrate.android.words.text
+import dev.nitrate.core.words.words
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
@@ -142,7 +144,7 @@ internal fun CollageView(source: ShowSource, style: ShowStyle, host: ShowHost, m
     Box(
         modifier.clipToBounds().background(Board)
             .onFocusChanged { focused = it.hasFocus }
-            .showInput(current?.let { source.titleOf(it) + if (lightbox) ", in the lightbox" else "" }, lightbox, host.focus, host.repeats) { k ->
+            .showInput(current?.let { if (lightbox) words("sv_in_lightbox", source.titleOf(it)).text() else source.titleOf(it) }, lightbox, host.focus, host.repeats) { k ->
                 when (k) {
                     ShowKey.LEFT -> if (lightbox) { if (index.intValue > 0) choose(index.intValue - 1); true } else move(CollageMove.LEFT)
                     ShowKey.RIGHT -> if (lightbox) { if (index.intValue < items.lastIndex) choose(index.intValue + 1); true } else move(CollageMove.RIGHT)
@@ -294,7 +296,7 @@ internal fun CollageView(source: ShowSource, style: ShowStyle, host: ShowHost, m
                     .border(1.dp, Hairline.copy(alpha = 0.3f), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (!source.namedInBar) BasicText("Lines: " + source.lines.label, style = style.label.copy(color = Hairline))
+                if (!source.namedInBar) BasicText(words("sv_lines", source.lines.label).text(), style = style.label.copy(color = Hairline))
                 current?.let { BasicText(source.titleOf(it), style = style.label.copy(color = Hairline.copy(alpha = 0.6f)), maxLines = 1) }
             }
         }
@@ -306,7 +308,7 @@ internal fun CollageView(source: ShowSource, style: ShowStyle, host: ShowHost, m
             BoxWithConstraints(Modifier.fillMaxSize().zIndex(10f).background(Color(0xF0101114))) {
                 val tall = maxWidth < maxHeight
                 val pictureMax = maxHeight * 0.5f
-                val hint = if (source.tv) "◀ ▶ another · ▲ ▼ choose · OK · Back closes" else "Tap the picture for its page, outside to close"
+                val hint = if (source.tv) words("sv_lightbox_keys").text() else words("sv_lightbox_touch").text()
                 if (tall) Column(
                     Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,

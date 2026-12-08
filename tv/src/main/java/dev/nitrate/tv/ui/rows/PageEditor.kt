@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.rows
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -128,12 +129,12 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, repository: MediaServer, li
                         ListItem(
                             selected = false,
                             onClick = { editing = e },
-                            headlineContent = { Text(vm.titleOf(e), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            headlineContent = { Text(vm.titleOf(e).text(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
                                 Text(
                                     when (val s = e.source) {
                                         is RowSource.BuiltIn -> stringResource(R.string.page_editor_built_in)
-                                        is RowSource.Query -> s.query.describe()
+                                        is RowSource.Query -> s.query.describe().text()
                                         is RowSource.Collection -> stringResource(R.string.page_editor_source_collection)
                                         is RowSource.Playlist -> stringResource(R.string.page_editor_source_playlist)
                                         is RowSource.AppRow -> stringResource(R.string.page_editor_source_app)
@@ -158,7 +159,7 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, repository: MediaServer, li
         val row = loaded.firstOrNull { it.key == e.rowKey }
         EntryDialog(
             entry = e,
-            title = vm.titleOf(e),
+            title = vm.titleOf(e).text(),
             row = row,
             display = (e.display ?: overrides[e.rowKey] ?: row?.defaultDisplay)?.normalized(),
             repository = repository,
@@ -324,7 +325,7 @@ fun RowBuilder(
                     if (genres.isNotEmpty()) Section(stringResource(R.string.page_editor_section_genres)) {
                         genres.forEach { g -> FilterChip(selected = g in query.genres, onClick = { query = query.copy(genres = if (g in query.genres) query.genres - g else query.genres + g) }) { Text(g) } }
                     }
-                    Section(stringResource(R.string.page_editor_section_watched)) { WatchFilter.entries.forEach { w -> FilterChip(selected = query.watched == w, onClick = { query = query.copy(watched = w) }) { Text(w.label) } } }
+                    Section(stringResource(R.string.page_editor_section_watched)) { WatchFilter.entries.forEach { w -> FilterChip(selected = query.watched == w, onClick = { query = query.copy(watched = w) }) { Text(w.label.text()) } } }
                     Section(stringResource(R.string.page_editor_section_released)) {
                         FilterChip(selected = query.yearFrom == null, onClick = { query = query.copy(yearFrom = null, yearTo = null) }) { Text(stringResource(R.string.page_editor_any_time)) }
                         DECADES.forEach { d -> FilterChip(selected = query.yearFrom == d && query.yearTo == d + 9, onClick = { query = query.copy(yearFrom = d, yearTo = d + 9) }) { Text(stringResource(R.string.page_editor_decade, d)) } }
@@ -332,9 +333,9 @@ fun RowBuilder(
                     Section(stringResource(R.string.page_editor_section_rating)) {
                         listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(selected = query.minRating == r, onClick = { query = query.copy(minRating = r) }) { Text(r?.let { "★ ${it.toInt()}+" } ?: stringResource(R.string.page_editor_any)) } }
                     }
-                    Section(stringResource(R.string.page_editor_section_picture)) { ResolutionFilter.entries.forEach { r -> FilterChip(selected = query.resolution == r, onClick = { query = query.copy(resolution = r) }) { Text(r.label) } } }
+                    Section(stringResource(R.string.page_editor_section_picture)) { ResolutionFilter.entries.forEach { r -> FilterChip(selected = query.resolution == r, onClick = { query = query.copy(resolution = r) }) { Text(r.label.text()) } } }
                     Section(stringResource(R.string.page_editor_section_sort)) {
-                        QuerySort.entries.forEach { s -> FilterChip(selected = query.sort == s, onClick = { query = query.copy(sort = s) }) { Text(s.label) } }
+                        QuerySort.entries.forEach { s -> FilterChip(selected = query.sort == s, onClick = { query = query.copy(sort = s) }) { Text(s.label.text()) } }
                         if (query.sort != QuerySort.RANDOM) FilterChip(selected = !query.descending, onClick = { query = query.copy(descending = !query.descending) }) { Text(stringResource(R.string.page_editor_ascending)) }
                     }
                     Section(stringResource(R.string.page_editor_section_items)) { listOf(12, 24, 48).forEach { n -> FilterChip(selected = query.limit == n, onClick = { query = query.copy(limit = n) }) { Text("$n") } } }

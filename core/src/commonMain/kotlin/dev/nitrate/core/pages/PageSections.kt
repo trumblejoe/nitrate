@@ -1,5 +1,7 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /**
  * One section of a page: what the TV menu offers under the page's stop (the overlay's right side,
  * the rail's indented lines, the top bar's second row, the dial's centre) and what the phone's page
@@ -13,7 +15,7 @@ package dev.nitrate.core.pages
 data class PageSection(
     /** Stable within its page: a library tab's id, `artists`, `home`, a custom page's id or `playlist:<id>`. */
     val id: String,
-    val label: String,
+    val label: Words,
     /** The library tab it shows, on a library page. */
     val tab: LibraryTab? = null,
     /** A music library's Artists list (All shown by artist). */
@@ -32,20 +34,24 @@ data class PageSection(
 }
 
 object PageSections {
+    /** The keys of every built-in section name (tab kinds, Albums, Artists, Home), to write them outside composition. */
+    val labelKeys: Array<String>
+        get() = (LibraryTabKind.entries.map { it.label } + listOf(words("psec_albums"), words("psec_artists"), words("psec_home"))).map { it.key }.toTypedArray()
+
     /** A library's sections in the user's order: its shown tabs, a music library's All as Albums and Artists. */
     fun forLibrary(saved: List<LibraryTab>, hasRecommended: Boolean, music: Boolean = false): List<PageSection> =
         LibraryTabs.shown(LibraryTabs.resolve(saved, hasRecommended, music)).flatMap { tab ->
             if (music && tab.kind == LibraryTabKind.ALL) listOf(
-                PageSection(tab.id, tab.title?.takeIf { it.isNotBlank() } ?: "Albums", tab = tab),
-                PageSection(PageSection.ARTISTS, "Artists", tab = tab, artists = true),
+                PageSection(tab.id, tab.title?.takeIf { it.isNotBlank() }?.let { Words.plain(it) } ?: words("psec_albums"), tab = tab),
+                PageSection(PageSection.ARTISTS, words("psec_artists"), tab = tab, artists = true),
             ) else listOf(PageSection(tab.id, tab.label, tab = tab))
         }
 
     /** Home's sections: Home, then the pages pinned to it, then the playlists pinned to it. */
     fun forHome(customPages: List<CustomPage>, homePlaylists: Map<String, String>): List<PageSection> =
-        listOf(PageSection(PageSection.HOME, "Home")) +
-            customPages.filter { it.pinned }.map { PageSection(it.id, it.title, customPageId = it.id) } +
-            homePlaylists.map { (id, name) -> PageSection(PageSection.PLAYLIST_PREFIX + id, name, playlistId = id) }
+        listOf(PageSection(PageSection.HOME, words("psec_home"))) +
+            customPages.filter { it.pinned }.map { PageSection(it.id, Words.plain(it.title), customPageId = it.id) } +
+            homePlaylists.map { (id, name) -> PageSection(PageSection.PLAYLIST_PREFIX + id, Words.plain(name), playlistId = id) }
 
     /** The section [by] steps from [current] (Channel and Page keys); null past either end or for an unknown one. */
     fun step(sections: List<PageSection>, current: String, by: Int): PageSection? {

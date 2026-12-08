@@ -1,5 +1,7 @@
 package dev.nitrate.showviews
 
+import dev.nitrate.android.words.text
+import dev.nitrate.core.words.words
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -154,7 +156,7 @@ internal fun CompositionView(source: ShowSource, style: ShowStyle, host: ShowHos
             }
             // Which page, quietly, at the foot.
             BasicText(
-                if (source.complete) "Page ${page + 1} of $pages" else "Page ${page + 1}",
+                if (source.complete) words("sv_page_of", page + 1, pages).text() else words("sv_page", page + 1).text(),
                 style = style.label.copy(color = Color.White.copy(alpha = 0.5f)),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 2.dp),
             )

@@ -1,5 +1,6 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.rows.MediaRow
@@ -58,7 +59,7 @@ class PagesTest {
     @Test
     fun `query description`() {
         val q = ItemQuery(types = listOf(ItemKind.MOVIE), genres = listOf("Horror"), yearFrom = 1980, yearTo = 1989, watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM)
-        assertEquals("Movies · Unwatched · Horror · 1980–1989 · Random", q.describe())
+        assertEquals("Movies · Unwatched · Horror · 1980–1989 · Random", q.describe().english())
     }
 
     @Test

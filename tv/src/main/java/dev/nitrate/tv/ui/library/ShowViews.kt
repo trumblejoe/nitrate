@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.library
 
+import dev.nitrate.android.words.rememberSay
 import dev.nitrate.core.pages.yearOf
 import dev.nitrate.core.pages.facts
 import dev.nitrate.tv.ui.partners.spoilerBlur
@@ -164,9 +165,10 @@ private fun SharedOnTv(view: BrowseView, args: ShowArgs, modifier: Modifier) {
     val prefs = LocalDisplayPrefs.current
     // The facts line builder with the TV's clock format, for the view to call outside composition.
     val format = android.text.format.DateFormat.getTimeFormat(androidx.compose.ui.platform.LocalContext.current)
+    val say = rememberSay("dp_ends_at", "dp_critics")
     val factsLine = androidx.compose.runtime.rememberUpdatedState<(MediaItem) -> String> { item ->
         val now = System.currentTimeMillis()
-        prefs.facts(item) { left -> format.format(java.util.Date(now + left)) }.joinToString(" · ")
+        prefs.facts(item) { left -> format.format(java.util.Date(now + left)) }.map(say).filter { it.isNotEmpty() }.joinToString(" · ")
     }
     val type = MaterialTheme.typography
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }

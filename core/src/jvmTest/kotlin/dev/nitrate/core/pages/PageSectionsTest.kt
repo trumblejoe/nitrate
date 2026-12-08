@@ -1,5 +1,6 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -15,7 +16,7 @@ class PageSectionsTest {
             LibraryTab("decades", LibraryTabKind.DECADES, hidden = true),
         )
         val sections = PageSections.forLibrary(saved, hasRecommended = true)
-        assertEquals(listOf("All", "Genres", "Kids picks", "Recommended"), sections.map { it.label })
+        assertEquals(listOf("All", "Genres", "Kids picks", "Recommended"), sections.map { it.label.english() })
         // Ids and tabs are the stored ones, so each section's rows and view stay saved where they were.
         assertEquals(listOf("all", "genres", "own1", "recommended"), sections.map { it.id })
         assertEquals("library/l1/tab/own1", LibraryTabs.pageKey("l1", sections[2].tab!!))
@@ -23,7 +24,7 @@ class PageSectionsTest {
 
     @Test fun `a music library's All is Albums and Artists`() {
         val sections = PageSections.forLibrary(emptyList(), hasRecommended = false, music = true)
-        assertEquals(listOf("Albums", "Artists", "Playlists"), sections.map { it.label })
+        assertEquals(listOf("Albums", "Artists", "Playlists"), sections.map { it.label.english() })
         assertTrue(sections[1].artists)
         assertEquals(LibraryTabKind.ALL, sections[1].tab?.kind)
     }
@@ -32,7 +33,7 @@ class PageSectionsTest {
         val pages = listOf(CustomPage("p1", "Friday night"), CustomPage("p2", "Not pinned", pinned = false))
         val sections = PageSections.forHome(pages, mapOf("pl9" to "Road trip"))
         assertEquals(listOf("home", "p1", "playlist:pl9"), sections.map { it.id })
-        assertEquals(listOf("Home", "Friday night", "Road trip"), sections.map { it.label })
+        assertEquals(listOf("Home", "Friday night", "Road trip"), sections.map { it.label.english() })
         assertTrue(sections[0].isHome)
         assertEquals("pl9", sections[2].playlistId)
     }

@@ -1,5 +1,7 @@
 package dev.nitrate.showviews
 
+import dev.nitrate.android.words.text
+import dev.nitrate.core.words.words
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -80,7 +82,7 @@ internal fun Corridor(source: ShowSource, style: ShowStyle, host: ShowHost, modi
             Modifier.weight(1f).fillMaxHeight().clipToBounds()
                 .background(Brush.verticalGradient(listOf(Color(0xFF05070C), Color(0xFF0C1220), Color(0xFF05070C))))
                 .onFocusChanged { focused = it.hasFocus }
-                .showInput(current?.let { source.titleOf(it) + if (peeled) ", details open" else "" }, peeled, host.focus, host.repeats) { k ->
+                .showInput(current?.let { if (peeled) words("sv_details_open", source.titleOf(it)).text() else source.titleOf(it) }, peeled, host.focus, host.repeats) { k ->
                     when (k) {
                         ShowKey.RIGHT -> if (peeled) { button = 1; true } else step(1)
                         ShowKey.LEFT -> if (peeled) { button = 0; true } else step(-1)

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -175,10 +176,10 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, actions: AppActions, librar
                     }
                     itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                         EntryCard(
-                            title = vm.titleOf(e),
+                            title = vm.titleOf(e).text(),
                             detail = when (val s = e.source) {
                                 is RowSource.BuiltIn -> if (loaded.none { it.key == e.rowKey } && !e.hidden) stringResource(Res.string.page_editor_built_in_empty) else stringResource(Res.string.page_editor_built_in)
-                                is RowSource.Query -> s.query.describe()
+                                is RowSource.Query -> s.query.describe().text()
                                 is RowSource.Collection -> stringResource(Res.string.page_editor_collection)
                                 is RowSource.Playlist -> stringResource(Res.string.page_editor_playlist)
                                 is RowSource.AppRow -> if (loaded.none { it.key == e.rowKey } && !e.hidden) stringResource(Res.string.page_editor_app_row_empty) else stringResource(Res.string.page_editor_app_row)
@@ -204,7 +205,7 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, actions: AppActions, librar
         val row = loaded.firstOrNull { it.key == e.rowKey }
         EntryDialog(
             entry = e,
-            title = vm.titleOf(e),
+            title = vm.titleOf(e).text(),
             display = e.display ?: overrides[e.rowKey] ?: row?.defaultDisplay ?: PageComposer.defaultDisplay(e.source),
             actions = actions,
             libraryId = libraryId,
@@ -320,7 +321,7 @@ private fun EntryDialog(
                 if (entry.isCustom) {
                     Text(
                         when (val s = source) {
-                            is RowSource.Query -> s.query.describe()
+                            is RowSource.Query -> s.query.describe().text()
                             is RowSource.Collection -> stringResource(Res.string.page_editor_collection_named, s.name)
                             is RowSource.Playlist -> stringResource(Res.string.page_editor_playlist_named, s.name)
                             is RowSource.AppRow -> stringResource(Res.string.page_editor_app_row_named, dev.nitrate.core.rows.AppRows.title(s.key, null))
@@ -445,7 +446,7 @@ fun RowBuilderDialog(
                             query = query.copy(genres = if (g in query.genres) query.genres - g else query.genres + g)
                         }
                     }
-                    Section(stringResource(Res.string.page_editor_watched)) { Chips(WatchFilter.entries.map { it to it.label }, selected = { it == query.watched }) { query = query.copy(watched = it) } }
+                    Section(stringResource(Res.string.page_editor_watched)) { Chips(WatchFilter.entries.map { it to it.label.text() }, selected = { it == query.watched }) { query = query.copy(watched = it) } }
                     Section(stringResource(Res.string.page_editor_released)) {
                         Chips(listOf<Int?>(null).plus(DECADES).map { it to (it?.let { d -> stringResource(Res.string.page_editor_decade, d) } ?: stringResource(Res.string.page_editor_any_time)) }, selected = { it == query.yearFrom && (it == null || query.yearTo == it + 9) }) { d ->
                             query = query.copy(yearFrom = d, yearTo = d?.plus(9))
@@ -454,9 +455,9 @@ fun RowBuilderDialog(
                     Section(stringResource(Res.string.page_editor_rating)) {
                         Chips(listOf<Float?>(null, 6f, 7f, 8f).map { it to (it?.let { r -> "★ ${r.toInt()}+" } ?: stringResource(Res.string.page_editor_any_rating)) }, selected = { it == query.minRating }) { query = query.copy(minRating = it) }
                     }
-                    Section(stringResource(Res.string.page_editor_picture)) { Chips(ResolutionFilter.entries.map { it to it.label }, selected = { it == query.resolution }) { query = query.copy(resolution = it) } }
+                    Section(stringResource(Res.string.page_editor_picture)) { Chips(ResolutionFilter.entries.map { it to it.label.text() }, selected = { it == query.resolution }) { query = query.copy(resolution = it) } }
                     Section(stringResource(Res.string.page_editor_sort_by)) {
-                        Chips(QuerySort.entries.map { it to it.label }, selected = { it == query.sort }) { query = query.copy(sort = it) }
+                        Chips(QuerySort.entries.map { it to it.label.text() }, selected = { it == query.sort }) { query = query.copy(sort = it) }
                         if (query.sort != QuerySort.RANDOM) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                             Text(stringResource(Res.string.page_editor_descending), modifier = Modifier.weight(1f))
                             Switch(checked = query.descending, onCheckedChange = { query = query.copy(descending = it) }, modifier = Modifier.labelled(stringResource(Res.string.page_editor_descending)))

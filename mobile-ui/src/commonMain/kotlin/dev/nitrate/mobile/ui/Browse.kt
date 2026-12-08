@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.rememberSay
 import dev.nitrate.core.pages.yearOf
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
@@ -269,7 +271,7 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
     var topHeight by remember { mutableStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     // In the grid or list, the top spans the whole width (the cards keep their side padding).
-    val endPad = if (stops.isNotEmpty()) (if (stops.all { it.label.length <= 2 }) 34.dp else 70.dp) else ScreenPadding
+    val endPad = if (stops.isNotEmpty()) (if (stops.all { it.short }) 34.dp else 70.dp) else ScreenPadding
     val scrollingTop: @Composable () -> Unit = {
         Box(Modifier.fullBleed(ScreenPadding, endPad).onSizeChanged { topHeight = it.height }) { top() }
     }
@@ -369,29 +371,29 @@ private fun BrowseBar(options: BrowseOptions, total: Int, onChange: ((BrowseOpti
         // The view (Posters, Vortex…), as the TV's ⏪ ⏩ and a keyboard's [ ] change it.
         Box {
             val view = options.view.let { if (it.tvOnly) BrowseView.GRID else it }
-            BarPill(view.label, onClick = { viewMenu = true }, trailing = Icons.Default.KeyboardArrowDown, state = stringResource(Res.string.browse_view_state, view.label))
+            BarPill(view.label.text(), onClick = { viewMenu = true }, trailing = Icons.Default.KeyboardArrowDown, state = stringResource(Res.string.browse_view_state, view.label))
             DropdownMenu(viewMenu, onDismissRequest = { viewMenu = false }) {
                 BrowseView.entries.filterNot { it.tvOnly }.forEach { v ->
-                    DropdownMenuItem(text = { Text(v.label) }, trailingIcon = { if (v == view) Icon(Icons.Default.Check, null) }, onClick = { onView(v); viewMenu = false })
+                    DropdownMenuItem(text = { Text(v.label.text()) }, trailingIcon = { if (v == view) Icon(Icons.Default.Check, null) }, onClick = { onView(v); viewMenu = false })
                 }
             }
         }
         // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
         if (options.view == BrowseView.COMPOSITION) Box {
             var open by remember { mutableStateOf(false) }
-            BarPill(options.composition.label, onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown, state = stringResource(Res.string.browse_pattern_state, options.composition.label))
+            BarPill(options.composition.label.text(), onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown, state = stringResource(Res.string.browse_pattern_state, options.composition.label))
             DropdownMenu(open, onDismissRequest = { open = false }) {
                 dev.nitrate.core.pages.Composition.entries.forEach { c ->
-                    DropdownMenuItem(text = { Text(c.label) }, trailingIcon = { if (c == options.composition) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(composition = c) }; open = false })
+                    DropdownMenuItem(text = { Text(c.label.text()) }, trailingIcon = { if (c == options.composition) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(composition = c) }; open = false })
                 }
             }
         }
         if (options.view == BrowseView.COLLAGE) Box {
             var open by remember { mutableStateOf(false) }
-            BarPill(stringResource(Res.string.browse_collage_lines, options.collageLines.label), onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown)
+            BarPill(stringResource(Res.string.browse_collage_lines, options.collageLines.label.text()), onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown)
             DropdownMenu(open, onDismissRequest = { open = false }) {
                 dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
-                    DropdownMenuItem(text = { Text(l.label) }, trailingIcon = { if (l == options.collageLines) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(collageLines = l) }; open = false })
+                    DropdownMenuItem(text = { Text(l.label.text()) }, trailingIcon = { if (l == options.collageLines) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(collageLines = l) }; open = false })
                 }
             }
         }
@@ -470,7 +472,7 @@ private fun SelectMark(on: Boolean, modifier: Modifier) {
  */
 @Composable
 fun AlphabetStrip(modifier: Modifier, onLetter: (String) -> Unit) =
-    JumpStrip(Browse.LETTERS.map { dev.nitrate.core.pages.JumpStop(it, it, it) }, modifier, onLetter)
+    JumpStrip(Browse.LETTERS.map { dev.nitrate.core.pages.JumpStop(it, dev.nitrate.core.words.Words.plain(it), dev.nitrate.core.words.Words.plain(it)) }, modifier, onLetter)
 
 /**
  * The jump bar down the right of every library view (phone, iPad, desktop): its stops follow the
@@ -488,7 +490,7 @@ fun JumpStrip(stops: List<dev.nitrate.core.pages.JumpStop>, modifier: Modifier, 
             onStop(stop)
         }
     }
-    val narrow = stops.all { it.label.length <= 2 }
+    val narrow = stops.all { it.short }
     // A few short stops (ratings) get bigger type in the same width; a whole A–Z stays small to fit.
     val size = if (dev.nitrate.core.pages.JumpBar.roomy(stops)) 16.sp else 10.sp
     Column(
@@ -499,8 +501,9 @@ fun JumpStrip(stops: List<dev.nitrate.core.pages.JumpStop>, modifier: Modifier, 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         stops.forEach {
-            Box(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = it.spoken }, contentAlignment = Alignment.Center) {
-                Text(it.label, fontSize = size, fontWeight = FontWeight.Bold, color = accentColor(), maxLines = 1)
+            val spoken = it.spoken.text()
+            Box(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = spoken }, contentAlignment = Alignment.Center) {
+                Text(it.label.text(), fontSize = size, fontWeight = FontWeight.Bold, color = accentColor(), maxLines = 1)
             }
         }
     }
@@ -540,7 +543,7 @@ private fun FilterSheet(
             }
             // The sort first: what it's ordered by, and which way round.
             Group(stringResource(Res.string.browse_sort_by)) {
-                BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }, label = { Text(sort.label) }) }
+                BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }, label = { Text(sort.label.text()) }) }
             }
             Group(stringResource(Res.string.browse_order)) {
                 val byName = options.sort == dev.nitrate.core.pages.QuerySort.NAME
@@ -548,14 +551,14 @@ private fun FilterSheet(
                 FilterChip(options.descending, { onChange { it.copy(descending = true) } }, label = { Text(if (byName) stringResource(Res.string.browse_order_z_to_a) else stringResource(Res.string.browse_order_highest_first)) })
             }
             Group(stringResource(Res.string.browse_watched)) {
-                WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }, label = { Text(w.label) }) }
+                WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }, label = { Text(w.label.text()) }) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.browse_favourites_only), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(options.favoritesOnly, { on -> onChange { it.copy(favoritesOnly = on) } }, Modifier.labelled(stringResource(Res.string.browse_favourites_only)))
             }
             Group(stringResource(Res.string.browse_quality)) {
-                ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }, label = { Text(r.label) }) }
+                ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }, label = { Text(r.label.text()) }) }
             }
             Group(stringResource(Res.string.browse_rating)) {
                 ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }, label = { Text(r?.let { "★ ${it.toInt()}+" } ?: stringResource(Res.string.browse_any)) }) }
@@ -717,9 +720,10 @@ private val FADE = 28.dp
 internal fun SharedView(actions: AppActions, view: BrowseView, state: dev.nitrate.android.viewmodel.BrowseState, more: () -> Unit, open: (MediaItem) -> Unit, modifier: Modifier, chosen: androidx.compose.runtime.MutableIntState? = null) {
     val prefs = LocalDisplayPrefs.current
     // The facts line builder with this device's clock format, for the view to call outside composition.
+    val say = rememberSay("dp_ends_at", "dp_critics")
     val factsLine = androidx.compose.runtime.rememberUpdatedState<(MediaItem) -> String> { item ->
         val now = dev.nitrate.android.nowMs()
-        prefs.facts(item) { left -> dev.nitrate.mobile.platform.formatTime(now + left) }.joinToString(" · ")
+        prefs.facts(item) { left -> dev.nitrate.mobile.platform.formatTime(now + left) }.map(say).filter { it.isNotEmpty() }.joinToString(" · ")
     }
     val type = MaterialTheme.typography
     val source = dev.nitrate.showviews.ShowSource(

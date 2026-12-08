@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.pages
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -326,7 +327,7 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
     SetupPage(lib?.name ?: stringResource(R.string.page_setup_library), first) {
         item { TabsLabel() }
         items(tabs, key = { it.id }) { tab ->
-            TabItem(tab.label, if (tab.title != null && tab.kind != LibraryTabKind.OWN) tab.kind.label else null, shown = !tab.hidden,
+            TabItem(tab.label.text(), if (tab.title != null && tab.kind != LibraryTabKind.OWN) tab.kind.label.text() else null, shown = !tab.hidden,
                 modifier = if (tab == tabs.firstOrNull()) Modifier.focusRequester(first) else Modifier) { acting = tab }
         }
         item { AddTabItem { adding = true } }
@@ -336,7 +337,7 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
         val rows = tab.kind in setOf(LibraryTabKind.RECOMMENDED, LibraryTabKind.GENRES, LibraryTabKind.STUDIOS, LibraryTabKind.DECADES, LibraryTabKind.OWN)
         fun act(change: (List<LibraryTab>) -> List<LibraryTab>) { save(change(tabs)); acting = null }
         TabActions(
-            tab.label, hidden = tab.hidden, upEnabled = tabs.first().id != tab.id, downEnabled = tabs.last().id != tab.id,
+            tab.label.text(), hidden = tab.hidden, upEnabled = tabs.first().id != tab.id, downEnabled = tabs.last().id != tab.id,
             onDismiss = { acting = null },
             onToggle = { act { list -> list.map { if (it.id == tab.id) it.copy(hidden = !it.hidden) else it } } },
             onMove = { by -> act { LibraryTabs.move(it, tab.id, by) } },
@@ -346,9 +347,10 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
         )
     }
 
+    val kindNames = LibraryTabKind.entries.associateWith { it.label.text() }
     renaming?.let { tab ->
-        NameDialog(stringResource(R.string.page_setup_rename_section), tab.label, onDismiss = { renaming = null }) { name ->
-            save(tabs.map { if (it.id == tab.id) it.copy(title = name.trim().takeIf { n -> n.isNotEmpty() && n != it.kind.label }) else it })
+        NameDialog(stringResource(R.string.page_setup_rename_section), tab.label.text(), onDismiss = { renaming = null }) { name ->
+            save(tabs.map { if (it.id == tab.id) it.copy(title = name.trim().takeIf { n -> n.isNotEmpty() && n != kindNames[it.kind] }) else it })
             renaming = null
         }
     }
@@ -378,7 +380,7 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
                     container.displaySettings, server, container.serverChanges,
                 )
             }
-            PageEditor("${lib.name} · ${tab.label}", vm, server, libraryId = lib.id, onDone = { editingRows = null })
+            PageEditor("${lib.name} · ${tab.label.text()}", vm, server, libraryId = lib.id, onDone = { editingRows = null })
         }
     }
 }

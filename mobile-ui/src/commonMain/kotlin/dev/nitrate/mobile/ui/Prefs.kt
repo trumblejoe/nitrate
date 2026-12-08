@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -51,5 +52,5 @@ private const val EASY_TEXT = 1.15f
 internal fun factsOf(item: dev.nitrate.core.model.MediaItem, ratings: Boolean = true): List<String> {
     val prefs = LocalDisplayPrefs.current
     val now = dev.nitrate.android.nowMs()
-    return prefs.facts(item, ratings) { left -> dev.nitrate.mobile.platform.formatTime(now + left) }
+    return prefs.facts(item, ratings) { left -> dev.nitrate.mobile.platform.formatTime(now + left) }.map { it.text() }
 }

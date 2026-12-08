@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import dev.nitrate.core.model.ItemKind
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.TextButton
@@ -210,7 +211,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back), tint = onPage()) }
-                SectionTitle(lib?.name ?: "", section?.label?.takeIf { sections.size > 1 }, choose, Modifier.weight(1f).padding(start = 4.dp))
+                SectionTitle(lib?.name ?: "", section?.label?.text()?.takeIf { sections.size > 1 }, choose, Modifier.weight(1f).padding(start = 4.dp))
                 if (listKey != null) IconButton(onClick = { customizing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.library_screens_customize), tint = onPage()) }
             }
             if (choosing && section != null) SectionSheet(
@@ -249,7 +250,7 @@ private fun SectionPage(actions: AppActions, lib: MediaItem, tab: dev.nitrate.co
         dev.nitrate.core.pages.LibraryTabKind.ALL -> if (artists) ArtistsGrid(actions, lib) else BrowseLibrary(actions, lib, vm = list!!)
         dev.nitrate.core.pages.LibraryTabKind.UNWATCHED -> BrowseLibrary(actions, lib, vm = list!!)
         dev.nitrate.core.pages.LibraryTabKind.GENRES, dev.nitrate.core.pages.LibraryTabKind.STUDIOS, dev.nitrate.core.pages.LibraryTabKind.DECADES -> SectionRows(
-            actions, "section-rows-${lib.id}-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), "${lib.name} · ${tab.label}", lib.id,
+            actions, "section-rows-${lib.id}-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), "${lib.name} · ${tab.label.text()}", lib.id,
             loadBuiltIn = { emptyList() },
             // Hidden genre/studio/decade rows are never asked for.
             loadProgress = { skip ->
@@ -267,7 +268,7 @@ private fun SectionPage(actions: AppActions, lib: MediaItem, tab: dev.nitrate.co
             },
         )
         dev.nitrate.core.pages.LibraryTabKind.OWN -> SectionRows(
-            actions, "section-rows-${lib.id}-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), "${lib.name} · ${tab.label}", lib.id,
+            actions, "section-rows-${lib.id}-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), "${lib.name} · ${tab.label.text()}", lib.id,
             loadBuiltIn = { emptyList() }, loadProgress = null,
         )
         dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> ItemsGrid(actions, "collections-${lib.id}", empty = stringResource(Res.string.library_screens_no_collections)) { server.collections() }

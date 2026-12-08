@@ -1,5 +1,7 @@
 package dev.nitrate.showviews
 
+import dev.nitrate.android.words.text
+import dev.nitrate.core.words.words
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -115,7 +117,7 @@ internal fun Volumes(source: ShowSource, style: ShowStyle, host: ShowHost, modif
             Modifier.weight(1f).fillMaxHeight().clipToBounds()
                 .background(Brush.linearGradient(listOf(Color(0xFFF2EBDD), Color(0xFFD9CCB3)), start = Offset.Zero, end = Offset(1600f, 1100f)))
                 .onFocusChanged { focused = it.hasFocus }
-                .showInput(current?.let { source.titleOf(it) + ", page ${page + 1} of $pages" }, false, host.focus, host.repeats) { k ->
+                .showInput(current?.let { words("sv_book_page", source.titleOf(it), page + 1, pages).text() }, false, host.focus, host.repeats) { k ->
                     when (k) {
                         ShowKey.RIGHT -> book(1)
                         ShowKey.LEFT -> book(-1)
@@ -232,7 +234,7 @@ internal fun Volumes(source: ShowSource, style: ShowStyle, host: ShowHost, modif
                 ) { Cover(item, source, style, Modifier.fillMaxSize()) }
             }
             BasicText(
-                if (source.tv) "◀ ▶ another book · ▲ ▼ turn the page · OK open" else "Swipe sideways for another book, up or down to turn the page",
+                if (source.tv) words("sv_volumes_keys").text() else words("sv_volumes_touch").text(),
                 style = style.label.copy(color = Ink.copy(alpha = 0.45f)),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
             )
@@ -301,7 +303,7 @@ private fun RightPage(item: MediaItem, page: Int, source: ShowSource, style: Sho
             1 -> {
                 val full by produceState<MediaItem?>(null, item.id) { value = runCatching { source.server.getItem(item.id) }.getOrNull() }
                 val it = full ?: item
-                BasicText(if (source.cast) "Facts & cast" else "Facts", style = style.title.copy(color = Ink, fontFamily = serif, fontWeight = FontWeight.Bold))
+                BasicText(if (source.cast) words("sv_facts_cast").text() else words("sv_facts").text(), style = style.title.copy(color = Ink, fontFamily = serif, fontWeight = FontWeight.Bold))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.copy(alpha = 0.2f)))
                 fun line(label: String, value: String?) = value?.takeIf { v -> v.isNotBlank() }?.let { label to it }
                 val crew = it.people.filter { p -> p.type == "Director" }.joinToString(", ") { p -> p.name }
@@ -309,8 +311,8 @@ private fun RightPage(item: MediaItem, page: Int, source: ShowSource, style: Sho
                 val cast = it.people.filter { p -> p.type == "Actor" || p.type == null }.take(6).joinToString("\n") { p -> p.name + (p.role?.let { r -> " — $r" } ?: "") }
                 listOfNotNull(
                     // Genres and people only as What's shown has them.
-                    line("Genres", it.genres.joinToString(", ").takeIf { source.genres }), line("Studio", it.studios.take(2).joinToString(", ")),
-                    line("Directed by", crew.takeIf { source.cast }), line("Written by", writers.takeIf { source.cast }), line("Cast", cast.takeIf { source.cast }),
+                    line(words("sv_genres").text(), it.genres.joinToString(", ").takeIf { source.genres }), line(words("sv_studio").text(), it.studios.take(2).joinToString(", ")),
+                    line(words("sv_directed_by").text(), crew.takeIf { source.cast }), line(words("sv_written_by").text(), writers.takeIf { source.cast }), line(words("sv_cast").text(), cast.takeIf { source.cast }),
                 ).forEach { (label, value) ->
                     BasicText(label.uppercase(), style = style.label.copy(color = Ink.copy(alpha = 0.5f)))
                     BasicText(value, style = style.body.copy(color = Ink, fontFamily = serif), maxLines = 6, overflow = TextOverflow.Ellipsis)
@@ -320,11 +322,11 @@ private fun RightPage(item: MediaItem, page: Int, source: ShowSource, style: Sho
             }
             else -> {
                 val like by produceState<List<MediaItem>?>(null, item.id) { value = runCatching { source.server.similar(item.id).take(7) }.getOrDefault(emptyList()) }
-                BasicText("More like this", style = style.title.copy(color = Ink, fontFamily = serif, fontWeight = FontWeight.Bold))
+                BasicText(words("sv_more_like_this").text(), style = style.title.copy(color = Ink, fontFamily = serif, fontWeight = FontWeight.Bold))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.copy(alpha = 0.2f)))
                 when {
                     like == null -> BasicText("…", style = style.body.copy(color = Ink.copy(alpha = 0.4f)))
-                    like!!.isEmpty() -> BasicText("Nothing the server thinks is close.", style = style.body.copy(color = Ink.copy(alpha = 0.6f), fontFamily = serif))
+                    like!!.isEmpty() -> BasicText(words("sv_nothing_close").text(), style = style.body.copy(color = Ink.copy(alpha = 0.6f), fontFamily = serif))
                     else -> like!!.forEach { o ->
                         BasicText(o.name + (source.yearOf(o)?.let { y -> "  ($y)" } ?: ""), style = style.body.copy(color = Ink, fontFamily = serif), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

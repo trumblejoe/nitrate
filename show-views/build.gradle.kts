@@ -24,6 +24,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core"))
+            // The shared strings file and Words.text(): the views' few words of their own.
+            implementation(project(":app-core"))
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.ui)

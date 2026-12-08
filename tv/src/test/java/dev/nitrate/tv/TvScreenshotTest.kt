@@ -621,7 +621,7 @@ class TvScreenshotTest {
             details = mapOf("recommended" to "4 rows"),
             previews = mapOf("recommended" to items.take(7), "all" to items.reversed().take(7)),
         )
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), sections = mapOf(dev.nitrate.core.pages.MenuStops.library("lib-movies") to info))
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), say = dev.nitrate.testing.sayEnglish, sections = mapOf(dev.nitrate.core.pages.MenuStops.library("lib-movies") to info))
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-movies"), overlay = false) { insets ->
                 dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}, insets = insets)
@@ -643,7 +643,7 @@ class TvScreenshotTest {
             val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() + boxSets }
             val sections = dev.nitrate.tv.ui.home.rememberMenuSections(c, libraries, emptyList(), emptyMap())
             val stop = dev.nitrate.core.pages.MenuStops.library("lib-boxsets")
-            val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = stop, sections = sections)
+            val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = stop, say = dev.nitrate.testing.sayEnglish, sections = sections)
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
                 dev.nitrate.tv.ui.home.MainMenu(stop, overlay = false) { _ ->
                     dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, boxSets, header = {}, onOpen = {}, onPlay = {})
@@ -673,7 +673,7 @@ class TvScreenshotTest {
         }) { c ->
             val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() + playlistsLib }
             val sections = dev.nitrate.tv.ui.home.rememberMenuSections(c, libraries, emptyList(), emptyMap())
-            val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = dev.nitrate.core.pages.MenuStops.library("lib-playlists"), sections = sections)
+            val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = dev.nitrate.core.pages.MenuStops.library("lib-playlists"), say = dev.nitrate.testing.sayEnglish, sections = sections)
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
                 dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-playlists"), overlay = false) { insets ->
                     dev.nitrate.tv.ui.library.PlaylistsLibrary(c.server, c.displaySettings, playlistsLib, onOpen = {}, onPlay = {})
@@ -703,7 +703,7 @@ class TvScreenshotTest {
     }) { c ->
         val sections = dev.nitrate.core.pages.PageSections.forLibrary(emptyList(), hasRecommended = true)
         val info = listOf("a1", "a2").associate { dev.nitrate.core.pages.MenuStops.library(it) to dev.nitrate.tv.ui.home.MenuStopInfo(sections) }
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "", sections = info)
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "", say = dev.nitrate.testing.sayEnglish, sections = info)
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("m"), overlay = false) {
                 val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -1853,8 +1853,8 @@ class TvScreenshotTest {
         shoot("tv-customize-everywhere", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
         settle(800)
         check(!shows("Your display profile") && !shows("Clock")) { "This page holds only this page's choices" }
-        check(shows("Pattern") && shows(dev.nitrate.core.pages.Composition.SPIRAL.label)) { "Composition's pattern sits under the view, for this list" }
-        compose.onNode(androidx.compose.ui.test.hasText(dev.nitrate.core.pages.Composition.SPIRAL.label).and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        check(shows("Pattern") && shows(dev.nitrate.testing.sayEnglish(dev.nitrate.core.pages.Composition.SPIRAL.label))) { "Composition's pattern sits under the view, for this list" }
+        compose.onNode(androidx.compose.ui.test.hasText(dev.nitrate.testing.sayEnglish(dev.nitrate.core.pages.Composition.SPIRAL.label)).and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.runOnIdle { check(picked == dev.nitrate.core.pages.Composition.SPIRAL) { "choosing a pattern saves it for this list" } }
         // Up to the tabs (it opened on This section, the list's view), then along them to Everywhere, the last.
         check(shows("This section")) { "a library's page has This section" }

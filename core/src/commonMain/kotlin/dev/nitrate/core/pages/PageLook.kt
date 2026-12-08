@@ -1,5 +1,7 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /**
@@ -150,25 +152,25 @@ object PageLooks {
  * through each switch; the switches stay below for fine-tuning. Applied to every page
  * ([PageLooks.applyEverywhere]) or one page ([PageLooks.applyToPage]).
  */
-enum class LayoutPreset(val label: String, val detail: String, val look: PageLook) {
+enum class LayoutPreset(val label: Words, val detail: Words, val look: PageLook) {
     CINEMATIC(
-        "Cinematic", "One title fills the screen, its name bottom left",
+        words("plook_cinematic"), words("plook_one_title_fills_screen"),
         PageLook(PageArrangement.FULL_ART, CaptionCorner.BOTTOM_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.NORMAL),
     ),
     CLASSIC(
-        "Classic rows", "Rows stacked down the page under the focused title's summary",
+        words("plook_classic_rows"), words("plook_rows_stacked_down_page"),
         PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.NORMAL),
     ),
     SHOWCASE(
-        "Showcase", "One row at a time over the picture, captions changing sides, roomy cards",
+        words("plook_showcase"), words("plook_one_row_time_over"),
         PageLook(PageArrangement.ROWS, CaptionCorner.ALTERNATE, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.PARTIAL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.ROOMY),
     ),
     COMPACT(
-        "Compact", "Stacked rows, short captions, tight square cards: the most titles on screen",
+        words("plook_compact"), words("plook_stacked_rows_short_captions"),
         PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.COMPACT, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.OUTLINE, CardCorners.SQUARE, CardSpacing.TIGHT),
     ),
     MINIMAL(
-        "Minimal", "One row at a time, logos instead of names, nothing but the picture",
+        words("plook_minimal"), words("plook_one_row_time_logos"),
         PageLook(PageArrangement.ROWS, CaptionCorner.BOTTOM_LEFT, CaptionSize.MINIMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GLOW, CardCorners.ROUNDED, CardSpacing.NORMAL),
     ),
     ;

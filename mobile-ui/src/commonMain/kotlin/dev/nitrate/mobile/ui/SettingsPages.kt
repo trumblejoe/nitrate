@@ -686,7 +686,7 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
                         FilterChip(
                             selected = prefs.accent == m,
                             onClick = { update { it.copy(accent = m) } },
-                            label = { Text(m.label) },
+                            label = { Text(m.label.text()) },
                             leadingIcon = m.argb?.let { c -> { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(c))) } },
                         )
                     }
@@ -696,7 +696,7 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
     }
     item(key = "black") { Toggle(stringResource(Res.string.settings_pages_true_black), null, prefs.trueBlack) { v -> update { it.copy(trueBlack = v) } } }
     item(key = "titles") {
-        Choice(stringResource(Res.string.settings_pages_card_titles), prefs.cardTitles.label) { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } }
+        Choice(stringResource(Res.string.settings_pages_card_titles), prefs.cardTitles.label.text()) { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } }
     }
     // A Home layout choice (it was in What's shown).
     item(key = "combine") { Toggle(stringResource(Res.string.settings_pages_combine_continue), stringResource(Res.string.settings_pages_combine_continue_detail), prefs.combineContinueNextUp) { v -> update { it.copy(combineContinueNextUp = v) } } }
@@ -782,13 +782,13 @@ internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: ((DisplayP
     }
     item(key = "pref-progress") {
         // A bar along the card, a small circle in its corner, or nothing: three choices, so a choice, not a switch.
-        Choice(stringResource(Res.string.settings_pages_progress_on_cards), prefs.progress.label) {
+        Choice(stringResource(Res.string.settings_pages_progress_on_cards), prefs.progress.label.text()) {
             update { it.withProgress(dev.nitrate.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.nitrate.core.pages.ProgressStyle.entries.size]) }
         }
     }
     item(key = "pref-episode-pictures") {
         // An episode's card: its show's poster (its own picture where the show has none), or its own picture.
-        Choice(stringResource(Res.string.settings_pages_episode_pictures), prefs.episodePictures.label, detail = stringResource(Res.string.settings_pages_episode_pictures_detail)) {
+        Choice(stringResource(Res.string.settings_pages_episode_pictures), prefs.episodePictures.label.text(), detail = stringResource(Res.string.settings_pages_episode_pictures_detail)) {
             update { it.copy(episodePictures = dev.nitrate.core.pages.EpisodePictures.entries[(it.episodePictures.ordinal + 1) % dev.nitrate.core.pages.EpisodePictures.entries.size]) }
         }
     }

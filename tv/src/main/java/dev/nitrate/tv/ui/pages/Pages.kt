@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.pages
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import dev.nitrate.core.pages.TvMenuStyle
@@ -307,7 +308,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) }
                 },
                 headlineContent = { Text(stringResource(R.string.pages_look)) },
-                trailingContent = { Text("${preset?.label ?: stringResource(R.string.pages_your_own)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${preset?.label?.text() ?: stringResource(R.string.pages_your_own)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -315,7 +316,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvArrangement = it.tvArrangement.next()) } },
                 headlineContent = { Text(stringResource(R.string.pages_arrangement)) },
-                trailingContent = { Text("${prefs.tvArrangement.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${prefs.tvArrangement.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -323,7 +324,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvCaptionCorner = dev.nitrate.core.pages.CaptionCorner.entries[(it.tvCaptionCorner.ordinal + 1) % dev.nitrate.core.pages.CaptionCorner.entries.size]) } },
                 headlineContent = { Text(stringResource(R.string.pages_caption_corner)) },
-                trailingContent = { Text("${prefs.tvCaptionCorner.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${prefs.tvCaptionCorner.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -331,7 +332,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvCaptionSize = dev.nitrate.core.pages.CaptionSize.entries[(it.tvCaptionSize.ordinal + 1) % dev.nitrate.core.pages.CaptionSize.entries.size]) } },
                 headlineContent = { Text(stringResource(R.string.pages_caption_size)) },
-                trailingContent = { Text("${prefs.tvCaptionSize.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${prefs.tvCaptionSize.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         if (prefs.tvArrangement != dev.nitrate.core.pages.PageArrangement.FULL_ART) {
@@ -340,7 +341,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvFocusStyle = dev.nitrate.core.pages.FocusStyle.entries[(it.tvFocusStyle.ordinal + 1) % dev.nitrate.core.pages.FocusStyle.entries.size]) } },
                     headlineContent = { Text(stringResource(R.string.pages_focus_style)) },
-                    trailingContent = { Text("${prefs.tvFocusStyle.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    trailingContent = { Text("${prefs.tvFocusStyle.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
             item {
@@ -348,7 +349,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvCardCorners = dev.nitrate.core.pages.CardCorners.entries[(it.tvCardCorners.ordinal + 1) % dev.nitrate.core.pages.CardCorners.entries.size]) } },
                     headlineContent = { Text(stringResource(R.string.pages_card_corners)) },
-                    trailingContent = { Text("${prefs.tvCardCorners.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    trailingContent = { Text("${prefs.tvCardCorners.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
             item {
@@ -356,7 +357,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvCardSpacing = dev.nitrate.core.pages.CardSpacing.entries[(it.tvCardSpacing.ordinal + 1) % dev.nitrate.core.pages.CardSpacing.entries.size]) } },
                     headlineContent = { Text(stringResource(R.string.pages_card_spacing)) },
-                    trailingContent = { Text("${prefs.tvCardSpacing.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    trailingContent = { Text("${prefs.tvCardSpacing.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
         }
@@ -401,7 +402,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvRowPlace = dev.nitrate.core.pages.RowPlace.entries[(it.tvRowPlace.ordinal + 1) % dev.nitrate.core.pages.RowPlace.entries.size]) } },
                     headlineContent = { Text(stringResource(R.string.pages_row_position)) },
-                    trailingContent = { Text("${prefs.tvRowPlace.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    trailingContent = { Text("${prefs.tvRowPlace.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
             item {
@@ -409,7 +410,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvRowExtent = dev.nitrate.core.pages.RowExtent.entries[(it.tvRowExtent.ordinal + 1) % dev.nitrate.core.pages.RowExtent.entries.size]) } },
                     headlineContent = { Text(stringResource(R.string.pages_row_length)) },
-                    trailingContent = { Text("${prefs.tvRowExtent.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    trailingContent = { Text("${prefs.tvRowExtent.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
         }
@@ -419,7 +420,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvLetterBar = places[(it.tvLetterBar.ordinal + 1) % places.size]) } },
                 headlineContent = { Text(stringResource(R.string.pages_letter_bar)) },
-                trailingContent = { Text("${prefs.tvLetterBar.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${prefs.tvLetterBar.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -470,7 +471,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } },
                 headlineContent = { Text(stringResource(R.string.pages_card_titles)) },
-                trailingContent = { Text("${prefs.cardTitles.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${prefs.cardTitles.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         // A Home layout choice (it was in What's shown).
@@ -483,7 +484,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         FilterChip(selected = prefs.accent == m, onClick = { update { it.copy(accent = m) } }) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 m.argb?.let { Box(Modifier.width(12.dp).height(12.dp).background(Color(it), RoundedCornerShape(6.dp))) }
-                                Text(m.label, Modifier.padding(start = if (m.argb != null) 8.dp else 0.dp))
+                                Text(m.label.text(), Modifier.padding(start = if (m.argb != null) 8.dp else 0.dp))
                             }
                         }
                     }
@@ -537,7 +538,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         selected = false,
                         onClick = { update { it.withProgress(dev.nitrate.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.nitrate.core.pages.ProgressStyle.entries.size]) } },
                         headlineContent = { Text(stringResource(R.string.pages_progress)) },
-                        trailingContent = { Text("${prefs.progress.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                        trailingContent = { Text("${prefs.progress.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
                 item {
@@ -547,7 +548,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         onClick = { update { it.copy(episodePictures = dev.nitrate.core.pages.EpisodePictures.entries[(it.episodePictures.ordinal + 1) % dev.nitrate.core.pages.EpisodePictures.entries.size]) } },
                         headlineContent = { Text(stringResource(R.string.pages_episode_pictures)) },
                         supportingContent = { Text(stringResource(R.string.pages_episode_pictures_detail)) },
-                        trailingContent = { Text("${prefs.episodePictures.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                        trailingContent = { Text("${prefs.episodePictures.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
             }

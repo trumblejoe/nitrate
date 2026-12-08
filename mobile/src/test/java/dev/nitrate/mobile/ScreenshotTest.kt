@@ -1596,7 +1596,7 @@ class ScreenshotTest {
             c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
         }, act = {
             openListCustomize()
-            compose.onNodeWithText(dev.nitrate.core.pages.Composition.SPIRAL.label).performScrollTo().performClick()
+            compose.onNodeWithText(dev.nitrate.core.pages.Composition.SPIRAL.label.let(dev.nitrate.testing.sayEnglish)).performScrollTo().performClick()
             compose.waitForIdle()
             settle(600)
         }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
@@ -1698,7 +1698,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h891dp-notnight-xxhdpi")
     fun sheetLight() = shoot("phone-sheet-light", wholeScreen = true) {
         dev.nitrate.mobile.ui.SectionSheet(
-            "Films", listOf(dev.nitrate.core.pages.PageSection("all", "All"), dev.nitrate.core.pages.PageSection("recommended", "Recommended")),
+            "Films", listOf(dev.nitrate.core.pages.PageSection("all", dev.nitrate.core.words.Words.plain("All")), dev.nitrate.core.pages.PageSection("recommended", dev.nitrate.core.words.Words.plain("Recommended"))),
             current = "all", onChoose = {}, onEdit = {}, onDismiss = {},
         )
     }
@@ -1945,7 +1945,7 @@ class ScreenshotTest {
         compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.RightBracket) }
         settle(800)
         val next = dev.nitrate.core.pages.BrowseView.entries.filterNot { it.tvOnly }.let { it[(it.indexOf(dev.nitrate.core.pages.BrowseView.GRID) + 1) % it.size] }
-        assert(compose.onAllNodes(androidx.compose.ui.test.hasText(next.label), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "now ${next.label}" }
+        assert(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.testing.sayEnglish(next.label)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "now ${dev.nitrate.testing.sayEnglish(next.label)}" }
     }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     @Test fun browseArtwork() = shoot("phone-browse-artwork", setup = { c ->

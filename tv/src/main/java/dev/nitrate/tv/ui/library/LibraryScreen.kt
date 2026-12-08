@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.library
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.rows.PageEditor
@@ -148,7 +149,7 @@ fun LibraryScreen(
     // Where you are: the library's name and the section, small at the top left; not focusable.
     val tabs: @Composable () -> Unit = {
         dev.nitrate.tv.ui.home.SectionLabel(
-            lib.name.orEmpty(), section.label.takeIf { sections.size > 1 },
+            lib.name.orEmpty(), section.label.text().takeIf { sections.size > 1 },
             // 24 dp from the top: inside the TV's overscan margin (Android TV's guidance is about 27 dp).
             Modifier.padding(start = PagePadding, end = PagePadding, top = 24.dp, bottom = 8.dp),
         )
@@ -165,7 +166,7 @@ fun LibraryScreen(
         when (tab.kind) {
             dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED -> TabRows(
                 "library-rows-$libraryId", PageKeys.library(lib.id), { repository.libraryRows(lib) }, { skip -> repository.libraryRowsProgress(lib, skip) },
-                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label, pageFocus,
+                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label.text(), pageFocus,
             )
             dev.nitrate.core.pages.LibraryTabKind.GENRES, dev.nitrate.core.pages.LibraryTabKind.STUDIOS, dev.nitrate.core.pages.LibraryTabKind.DECADES -> TabRows(
                 "library-rows-$libraryId-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab),
@@ -184,27 +185,27 @@ fun LibraryScreen(
                         ), complete = true))
                     }
                 },
-                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label, pageFocus,
+                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label.text(), pageFocus,
             )
             // The user's own page of rows (made in Settings → Display → Pages).
             dev.nitrate.core.pages.LibraryTabKind.OWN -> TabRows(
                 "library-rows-$libraryId-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), { emptyList() }, null,
-                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label, pageFocus,
+                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label.text(), pageFocus,
                 empty = stringResource(R.string.library_screen_no_rows),
             )
-            dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> Box(padded) { CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, section.label, pageFocus) }
+            dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> Box(padded) { CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, section.label.text(), pageFocus) }
             // The user's music playlists; OK opens one (its page plays it as a queue).
             dev.nitrate.core.pages.LibraryTabKind.PLAYLISTS -> Box(padded) {
-                CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, section.label, pageFocus,
+                CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, section.label.text(), pageFocus,
                     key = "browse/${lib.id}/playlists", empty = stringResource(R.string.library_screen_no_music_playlists),
                     load = { repository.playlists().filter { it.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO } })
             }
             dev.nitrate.core.pages.LibraryTabKind.UNWATCHED -> Box(padded) {
-                BrowseLibrary(repository, displaySettings, lib, tabs, onOpen, onPlay, admin = admin, tabName = section.label,
+                BrowseLibrary(repository, displaySettings, lib, tabs, onOpen, onPlay, admin = admin, tabName = section.label.text(),
                     viewKey = "browse/${lib.id}/unwatched",
                     startWith = dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, sort = dev.nitrate.core.pages.QuerySort.DATE_ADDED, descending = true))
             }
-            dev.nitrate.core.pages.LibraryTabKind.ALL -> Box(padded) { if (music && artists) ArtistsGrid(repository, lib, tabs, onOpen) else BrowseLibrary(repository, displaySettings, lib, tabs, onOpen, onPlay, admin = admin, tabName = section.label) }
+            dev.nitrate.core.pages.LibraryTabKind.ALL -> Box(padded) { if (music && artists) ArtistsGrid(repository, lib, tabs, onOpen) else BrowseLibrary(repository, displaySettings, lib, tabs, onOpen, onPlay, admin = admin, tabName = section.label.text()) }
         }
         }
     }

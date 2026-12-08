@@ -1,5 +1,8 @@
 package dev.nitrate.android.viewmodel
 
+import dev.nitrate.android.words.string
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.code
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 
@@ -286,7 +289,7 @@ class RowsViewModel(
         val loaded = entries.filter { it.id !in keep }.map { e ->
             async {
                 val items = runCatching {
-                    dev.nitrate.core.diagnostics.withQueryOrigin("$origin › ${titleOf(e)}") { when (val src = e.source) {
+                    dev.nitrate.core.diagnostics.withQueryOrigin("$origin › ${titleOf(e).code()}") { when (val src = e.source) {
                         is RowSource.Query -> server.queryItems(src.query)
                         is RowSource.Collection -> server.collectionItems(src.id)
                         // Only the row's first page: a long playlist is never read whole for a row.
@@ -302,7 +305,7 @@ class RowsViewModel(
                     is RowSource.Playlist -> server.moreOfPlaylist(src.id)
                     else -> null
                 } ?: app?.more
-                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() } ?: app?.title ?: defaultTitle(e), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more) }
+                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() } ?: app?.title ?: defaultTitle(e).string(), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more) }
             }
         }.awaitAll().filterNotNull().toMap()
         if (token != null) (kept.keys + loaded.keys).forEach { id -> entries.firstOrNull { it.id == id }?.let { customStamps[id] = dev.nitrate.core.rows.RowChanges.stampOf(it.source, token) } }
@@ -315,14 +318,14 @@ class RowsViewModel(
     }
 
     /** What the editor calls a row. */
-    fun titleOf(entry: RowEntry): String = entry.title?.takeIf { it.isNotBlank() } ?: defaultTitle(entry)
+    fun titleOf(entry: RowEntry): Words = entry.title?.takeIf { it.isNotBlank() }?.let { Words.plain(it) } ?: defaultTitle(entry)
 
-    private fun defaultTitle(e: RowEntry): String = when (val s = e.source) {
-        is RowSource.BuiltIn -> knownTitles[s.key] ?: s.key.substringAfterLast('/').replace('_', ' ').replaceFirstChar(Char::uppercase)
-        is RowSource.Query -> s.query.genres.firstOrNull() ?: s.query.describe()
-        is RowSource.Collection -> s.name
-        is RowSource.Playlist -> s.name
-        is RowSource.AppRow -> dev.nitrate.core.rows.AppRows.title(s.key, null)
+    private fun defaultTitle(e: RowEntry): Words = when (val s = e.source) {
+        is RowSource.BuiltIn -> Words.plain(knownTitles[s.key] ?: s.key.substringAfterLast('/').replace('_', ' ').replaceFirstChar(Char::uppercase))
+        is RowSource.Query -> s.query.genres.firstOrNull()?.let { Words.plain(it) } ?: s.query.describe()
+        is RowSource.Collection -> Words.plain(s.name)
+        is RowSource.Playlist -> Words.plain(s.name)
+        is RowSource.AppRow -> Words.plain(dev.nitrate.core.rows.AppRows.title(s.key, null))
     }
 
     fun save(row: MediaRow, display: RowDisplay) {

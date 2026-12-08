@@ -1,5 +1,7 @@
 package dev.nitrate.showviews
 
+import dev.nitrate.android.words.text
+import dev.nitrate.core.words.words
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -180,7 +182,7 @@ internal fun Picture(item: MediaItem, server: MediaServer, style: ShowStyle, mod
 @Composable
 internal fun PeelButtons(chosen: Int, style: ShowStyle, dark: Boolean, onDetails: () -> Unit, onPlay: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf("Details" to onDetails, "Play" to onPlay).forEachIndexed { i, (label, act) ->
+        listOf(words("sv_details").text() to onDetails, words("sv_play").text() to onPlay).forEachIndexed { i, (label, act) ->
             val on = i == chosen
             val ink = if (dark) Color.White else Color(0xFF1C1A16)
             Box(
@@ -206,7 +208,7 @@ internal fun PeelDetails(item: MediaItem, source: ShowSource, style: ShowStyle, 
             PeelButtons(chosen, style, dark, onDetails = { source.onOpen(item) }, onPlay = { source.onPlay(item) })
         }
         BasicText(
-            hint ?: if (source.tv) "◀ ▶ choose · OK · Back puts it back" else "Tap outside to put it back",
+            hint ?: if (source.tv) words("sv_chosen_keys").text() else words("sv_chosen_touch").text(),
             style = style.label.copy(color = ink.copy(alpha = 0.5f)),
         )
     }

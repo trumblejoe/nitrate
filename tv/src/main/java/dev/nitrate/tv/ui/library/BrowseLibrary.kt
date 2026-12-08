@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.library
 
+import dev.nitrate.android.words.text
 import dev.nitrate.tv.ui.partners.spoilerBlur
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -275,18 +276,18 @@ fun BrowseLibrary(
     // Two small buttons at the end of the bar (admins a third): Sort & filter (accented while a filter
     // is on; the count and the sort are inside it) and View. ▲ from them leaves the page for the menu.
     val buttons: @Composable () -> Unit = {
-        val viewDescription = stringResource(R.string.browse_library_view_description, options.view.label)
-        val patternDescription = stringResource(R.string.browse_library_pattern_description, options.composition.label)
+        val viewDescription = stringResource(R.string.browse_library_view_description, options.view.label.text())
+        val patternDescription = stringResource(R.string.browse_library_pattern_description, options.composition.label.text())
         Row(
             Modifier.focusProperties { if (tabFocus != null) up = tabFocus },
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             BarButton(stringResource(R.string.browse_library_sort_filter), Modifier.focusRequester(sortButton), accented = options.filterCount > 0) { dialog = "filters" }
             // The view, as ⏪ ⏩ change it: here for remotes without those keys.
-            BarButton(options.view.label, Modifier.semantics { contentDescription = viewDescription }) { dialog = "view" }
+            BarButton(options.view.label.text(), Modifier.semantics { contentDescription = viewDescription }) { dialog = "view" }
             // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
-            if (options.view == BrowseView.COMPOSITION) BarButton(options.composition.label, Modifier.semantics { contentDescription = patternDescription }) { dialog = "pattern" }
-            if (options.view == BrowseView.COLLAGE) BarButton(stringResource(R.string.browse_library_lines, options.collageLines.label)) { dialog = "lines" }
+            if (options.view == BrowseView.COMPOSITION) BarButton(options.composition.label.text(), Modifier.semantics { contentDescription = patternDescription }) { dialog = "pattern" }
+            if (options.view == BrowseView.COLLAGE) BarButton(stringResource(R.string.browse_library_lines, options.collageLines.label.text())) { dialog = "lines" }
             if (canBulkEdit) {
                 if (!selecting) BarButton(stringResource(R.string.browse_library_select_to_edit)) { selecting = true }
                 else {
@@ -520,11 +521,11 @@ fun BrowseLibrary(
             val all = BrowseView.entries
             cycleView(all.indexOf(v) - all.indexOf(options.view))
         }, onDismiss = { dialog = null })
-        "pattern" -> PickDialog(stringResource(R.string.browse_library_pattern), dev.nitrate.core.pages.Composition.entries.map { it.label to it.note }, options.composition.ordinal, onPick = { i ->
+        "pattern" -> PickDialog(stringResource(R.string.browse_library_pattern), dev.nitrate.core.pages.Composition.entries.map { it.label.text() to it.note.text() }, options.composition.ordinal, onPick = { i ->
             dialog = null
             vm.update { it.copy(composition = dev.nitrate.core.pages.Composition.entries[i]) }
         }, onDismiss = { dialog = null })
-        "lines" -> PickDialog(stringResource(R.string.browse_library_lines_join), dev.nitrate.core.pages.CollageLines.entries.map { it.label to it.note }, options.collageLines.ordinal, onPick = { i ->
+        "lines" -> PickDialog(stringResource(R.string.browse_library_lines_join), dev.nitrate.core.pages.CollageLines.entries.map { it.label.text() to it.note.text() }, options.collageLines.ordinal, onPick = { i ->
             dialog = null
             vm.update { it.copy(collageLines = dev.nitrate.core.pages.CollageLines.entries[i]) }
         }, onDismiss = { dialog = null })
@@ -545,7 +546,7 @@ fun BrowseLibrary(
 internal fun JumpColumn(stops: List<dev.nitrate.core.pages.JumpStop>, current: String?, focus: FocusRequester, onFocused: (Boolean) -> Unit, onStop: (String) -> Unit, modifier: Modifier) {
     var inUse by remember { mutableStateOf(false) }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (inUse) 1f else 0.5f, label = "jump")
-    val narrow = stops.all { it.label.length <= 2 }
+    val narrow = stops.all { it.short }
     Column(
         // Kept inside the TV's overscan margins (the callers keep it 36 dp from the side).
         modifier.fillMaxHeight().padding(vertical = 28.dp).width(if (narrow) 22.dp else 104.dp)
@@ -569,7 +570,7 @@ internal fun JumpRow(stops: List<dev.nitrate.core.pages.JumpStop>, current: Stri
     val landing = current?.takeIf { c -> stops.any { it.key == c } } ?: stops.firstOrNull()?.key
     Row(Modifier.onFocusChanged { onFocused(it.hasFocus) }, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         stops.forEach { stop ->
-            val narrow = stop.label.length <= 2
+            val narrow = stop.short
             LetterKey(stop, lit = stop.key == current, Modifier.size(width = if (narrow) 28.dp else 104.dp, height = 34.dp).then(if (stop.key == landing) Modifier.focusRequester(focus) else Modifier)) { onStop(stop.key) }
         }
     }
@@ -577,14 +578,15 @@ internal fun JumpRow(stops: List<dev.nitrate.core.pages.JumpStop>, current: Stri
 
 @Composable
 private fun LetterKey(stop: dev.nitrate.core.pages.JumpStop, lit: Boolean, modifier: Modifier, small: Boolean = false, roomy: Boolean = false, onClick: () -> Unit) {
+    val spoken = stop.spoken.text()
     Surface(
         onClick = onClick, shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
         // No box round each stop until it's focused: a quiet strip; the chosen title's stop in the accent.
         colors = if (small) ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = if (lit) MaterialTheme.colorScheme.primary else Color.White) else ClickableSurfaceDefaults.colors(),
-        modifier = modifier.semantics { contentDescription = stop.spoken },
+        modifier = modifier.semantics { contentDescription = spoken },
     ) {
         Box(Modifier.fillMaxSize(), Alignment.Center) {
-            Text(stop.label, style = when {
+            Text(stop.label.text(), style = when {
                 small && roomy -> MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 small -> MaterialTheme.typography.labelSmall.let { it.copy(fontSize = it.fontSize * 0.9f) }
                 else -> MaterialTheme.typography.labelLarge
@@ -601,7 +603,7 @@ private fun ViewDialog(current: BrowseView, onPick: (BrowseView) -> Unit, onDism
         Text(stringResource(R.string.browse_library_view), style = MaterialTheme.typography.headlineSmall)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BrowseView.entries.forEach { v ->
-                FilterChip(selected = v == current, onClick = { onPick(v) }, modifier = if (v == current) Modifier.focusRequester(first) else Modifier) { Text(v.label) }
+                FilterChip(selected = v == current, onClick = { onPick(v) }, modifier = if (v == current) Modifier.focusRequester(first) else Modifier) { Text(v.label.text()) }
             }
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -926,18 +928,18 @@ internal fun FilterDialog(
             }
             // The sort first: what it's ordered by, and which way round.
             Group(stringResource(R.string.browse_library_sort_by)) {
-                BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }) { Text(sort.label) } }
+                BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }) { Text(sort.label.text()) } }
             }
             Group(stringResource(R.string.browse_library_order)) {
                 FilterChip(!options.descending, { onChange { it.copy(descending = false) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) stringResource(R.string.browse_library_a_to_z) else stringResource(R.string.browse_library_lowest_first)) }
                 FilterChip(options.descending, { onChange { it.copy(descending = true) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) stringResource(R.string.browse_library_z_to_a) else stringResource(R.string.browse_library_highest_first)) }
             }
-            Group(stringResource(R.string.browse_library_watched)) { WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }) { Text(w.label) } } }
+            Group(stringResource(R.string.browse_library_watched)) { WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }) { Text(w.label.text()) } } }
             Group(stringResource(R.string.browse_library_favourites)) {
                 FilterChip(!options.favoritesOnly, { onChange { it.copy(favoritesOnly = false) } }) { Text(stringResource(R.string.browse_library_everything)) }
                 FilterChip(options.favoritesOnly, { onChange { it.copy(favoritesOnly = true) } }) { Text(stringResource(R.string.browse_library_favourites_only)) }
             }
-            Group(stringResource(R.string.browse_library_quality)) { ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }) { Text(r.label) } } }
+            Group(stringResource(R.string.browse_library_quality)) { ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }) { Text(r.label.text()) } } }
             Group(stringResource(R.string.browse_library_rating)) {
                 ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }) { Text(r?.let { "★ ${it.toInt()}+" } ?: stringResource(R.string.browse_library_any)) } }
             }

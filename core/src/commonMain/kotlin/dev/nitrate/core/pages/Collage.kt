@@ -1,17 +1,19 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** What Collage's hairlines join. Saved by name in display settings: never rename one. */
 @Serializable
-enum class CollageLines(val label: String, val note: String) {
-    RANDOM("Random", "Lines between neighbours, just for the look"),
-    GENRE("Shared genre", "Titles with a genre in common, the genre on the line"),
-    COLLECTION("Shared collection", "Films in the same collection, its name on the line"),
-    DIRECTOR("Shared director", "Titles by the same director, their name on the line"),
-    WRITER("Shared writer", "Titles by the same writer, their name on the line"),
+enum class CollageLines(val label: Words, val note: Words) {
+    RANDOM(words("collage_random"), words("collage_lines_between_neighbours_just")),
+    GENRE(words("collage_shared_genre"), words("collage_titles_genre_common_genre")),
+    COLLECTION(words("collage_shared_collection"), words("collage_films_same_collection_name")),
+    DIRECTOR(words("collage_shared_director"), words("collage_titles_same_director_their")),
+    WRITER(words("collage_shared_writer"), words("collage_titles_same_writer_their")),
 }
 
 /** One picture on the board, in column units (a column is 1 wide); [wide] ones show artwork, the rest posters. */

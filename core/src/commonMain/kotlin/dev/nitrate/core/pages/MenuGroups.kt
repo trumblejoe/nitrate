@@ -1,5 +1,7 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /**
@@ -96,7 +98,7 @@ object MenuGroups {
 }
 
 /** Where a stop sits (TV): in the menu itself, on the More page, or nowhere. */
-enum class StopPlace(val label: String) { MENU("In the menu"), MORE("In More"), HIDDEN("Hidden") }
+enum class StopPlace(val label: Words) { MENU(words("mgroup_menu")), MORE(words("mgroup_more")), HIDDEN(words("mgroup_hidden")) }
 
 /**
  * The menu as shown (TV): the user's arrangement with groups standing in for their members, the

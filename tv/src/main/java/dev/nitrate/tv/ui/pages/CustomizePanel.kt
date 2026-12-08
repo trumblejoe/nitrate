@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.pages
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import dev.nitrate.core.pages.applyToPage
@@ -213,7 +214,7 @@ fun CustomizePanel(
     var section by remember { mutableStateOf(asked.takeIf { it in sections } ?: CustomizeSection.PAGE) }
     // The section showing, by name, as the page tells the menu.
     val sectionHost = dev.nitrate.tv.ui.home.LocalSectionHost.current
-    val sectionName = sectionHost?.let { h -> h.sections.firstOrNull { it.id == h.current }?.label } ?: view?.tab
+    val sectionName = sectionHost?.let { h -> h.sections.firstOrNull { it.id == h.current }?.label?.text() } ?: view?.tab
     val context = LocalContext.current
     val name by produceState(pageName(context, owner, null), owner) {
         val id = owner.removePrefix("library/").takeIf { owner.startsWith("library/") } ?: owner.removePrefix("custom/").takeIf { owner.startsWith("custom/") }
@@ -241,7 +242,7 @@ fun CustomizePanel(
         }
     }
     val entry = request.row?.let { r -> entries.firstOrNull { it.rowKey == r.key } }
-    if (renaming && entry != null && request.vm != null) NameDialog(stringResource(R.string.customize_panel_rename_row), request.vm.titleOf(entry), onDismiss = { renaming = false }) { request.vm.rename(entry.id, it); renaming = false }
+    if (renaming && entry != null && request.vm != null) NameDialog(stringResource(R.string.customize_panel_rename_row), request.vm.titleOf(entry).text(), onDismiss = { renaming = false }) { request.vm.rename(entry.id, it); renaming = false }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         // The page stays in full view beside the panel: no dimming.
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
@@ -428,7 +429,7 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
             if (choice.rows != null) FilterChip(selected = choice.rows, onClick = choice.onRows, modifier = if (choice.rows) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.customize_panel_rows)) }
             dev.nitrate.core.pages.BrowseView.entries.forEach { v ->
                 val on = choice.rows != true && v == choice.view
-                FilterChip(selected = on, onClick = { choice.onView(v) }, modifier = if (on) Modifier.focusRequester(first) else Modifier) { Text(v.label) }
+                FilterChip(selected = on, onClick = { choice.onView(v) }, modifier = if (on) Modifier.focusRequester(first) else Modifier) { Text(v.label.text()) }
             }
         }
     }
@@ -437,18 +438,18 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.customize_panel_pattern), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                dev.nitrate.core.pages.Composition.entries.forEach { c -> FilterChip(selected = choice.composition == c, onClick = { choice.onComposition(c) }) { Text(c.label) } }
+                dev.nitrate.core.pages.Composition.entries.forEach { c -> FilterChip(selected = choice.composition == c, onClick = { choice.onComposition(c) }) { Text(c.label.text()) } }
             }
-            Text(choice.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(choice.composition.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     if (choice.rows != true && choice.view == dev.nitrate.core.pages.BrowseView.COLLAGE) item {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.customize_panel_lines_join), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                dev.nitrate.core.pages.CollageLines.entries.forEach { l -> FilterChip(selected = choice.lines == l, onClick = { choice.onLines(l) }) { Text(l.label) } }
+                dev.nitrate.core.pages.CollageLines.entries.forEach { l -> FilterChip(selected = choice.lines == l, onClick = { choice.onLines(l) }) { Text(l.label.text()) } }
             }
-            Text(choice.lines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(choice.lines.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     // The plain grids: the focused title's details held at the top, or not (this section's own, else the Default Layout's).
@@ -554,28 +555,28 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
             }
             // A named look sets everything below at once; the choices under it fine-tune it.
             val preset = dev.nitrate.core.pages.LayoutPreset.matching(look)
-            ChoiceItem(stringResource(R.string.customize_panel_look), preset?.label ?: stringResource(R.string.customize_panel_your_own), first?.let { Modifier.focusRequester(it) } ?: Modifier) {
+            ChoiceItem(stringResource(R.string.customize_panel_look), preset?.label?.text() ?: stringResource(R.string.customize_panel_your_own), first?.let { Modifier.focusRequester(it) } ?: Modifier) {
                 val next = dev.nitrate.core.pages.LayoutPreset.entries.let { all -> all[((preset?.ordinal ?: -1) + 1) % all.size] }
                 container.changePrefs { dev.nitrate.core.pages.PageLooks.applyToPage(it, owner, next) }
             }
-            ChoiceItem(stringResource(R.string.customize_panel_arrangement), arrangement.label) {
+            ChoiceItem(stringResource(R.string.customize_panel_arrangement), arrangement.label.text()) {
                 set { it.copy(arrangement = (it.arrangement ?: PageArrangement.ROWS).next()) }
             }
             // Stacked rows keep their summary at the top left: no corner to choose there.
-            if (arrangement != PageArrangement.STACKED) ChoiceItem(stringResource(R.string.customize_panel_caption_corner), (look.captionCorner ?: dev.nitrate.core.pages.CaptionCorner.ALTERNATE).label) {
+            if (arrangement != PageArrangement.STACKED) ChoiceItem(stringResource(R.string.customize_panel_caption_corner), (look.captionCorner ?: dev.nitrate.core.pages.CaptionCorner.ALTERNATE).label.text()) {
                 set { it.copy(captionCorner = (it.captionCorner ?: dev.nitrate.core.pages.CaptionCorner.ALTERNATE).cycleNext()) }
             }
-            ChoiceItem(stringResource(R.string.customize_panel_caption_size), (look.captionSize ?: dev.nitrate.core.pages.CaptionSize.NORMAL).label) {
+            ChoiceItem(stringResource(R.string.customize_panel_caption_size), (look.captionSize ?: dev.nitrate.core.pages.CaptionSize.NORMAL).label.text()) {
                 set { it.copy(captionSize = (it.captionSize ?: dev.nitrate.core.pages.CaptionSize.NORMAL).cycleNext()) }
             }
             if (arrangement != PageArrangement.FULL_ART) {
-                ChoiceItem(stringResource(R.string.customize_panel_focus_style), (look.focusStyle ?: dev.nitrate.core.pages.FocusStyle.GROW).label) {
+                ChoiceItem(stringResource(R.string.customize_panel_focus_style), (look.focusStyle ?: dev.nitrate.core.pages.FocusStyle.GROW).label.text()) {
                     set { it.copy(focusStyle = (it.focusStyle ?: dev.nitrate.core.pages.FocusStyle.GROW).cycleNext()) }
                 }
-                ChoiceItem(stringResource(R.string.customize_panel_card_corners), (look.cardCorners ?: dev.nitrate.core.pages.CardCorners.ROUNDED).label) {
+                ChoiceItem(stringResource(R.string.customize_panel_card_corners), (look.cardCorners ?: dev.nitrate.core.pages.CardCorners.ROUNDED).label.text()) {
                     set { it.copy(cardCorners = (it.cardCorners ?: dev.nitrate.core.pages.CardCorners.ROUNDED).cycleNext()) }
                 }
-                ChoiceItem(stringResource(R.string.customize_panel_card_spacing), (look.cardSpacing ?: dev.nitrate.core.pages.CardSpacing.NORMAL).label) {
+                ChoiceItem(stringResource(R.string.customize_panel_card_spacing), (look.cardSpacing ?: dev.nitrate.core.pages.CardSpacing.NORMAL).label.text()) {
                     set { it.copy(cardSpacing = (it.cardSpacing ?: dev.nitrate.core.pages.CardSpacing.NORMAL).cycleNext()) }
                 }
             }
@@ -585,8 +586,8 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                 }
             }
             if (arrangement.oneAtATime) {
-                ChoiceItem(stringResource(R.string.customize_panel_row_position), (look.rowPlace ?: RowPlace.BOTTOM).label) { set { it.copy(rowPlace = (it.rowPlace ?: RowPlace.BOTTOM).cycleNext()) } }
-                ChoiceItem(stringResource(R.string.customize_panel_row_length), (look.rowExtent ?: RowExtent.FULL).label) { set { it.copy(rowExtent = (it.rowExtent ?: RowExtent.FULL).cycleNext()) } }
+                ChoiceItem(stringResource(R.string.customize_panel_row_position), (look.rowPlace ?: RowPlace.BOTTOM).label.text()) { set { it.copy(rowPlace = (it.rowPlace ?: RowPlace.BOTTOM).cycleNext()) } }
+                ChoiceItem(stringResource(R.string.customize_panel_row_length), (look.rowExtent ?: RowExtent.FULL).label.text()) { set { it.copy(rowExtent = (it.rowExtent ?: RowExtent.FULL).cycleNext()) } }
             }
             // Changes that reach past this page's own choices: buttons, each asking first.
             // One under the other, so ▼ meets them in order.

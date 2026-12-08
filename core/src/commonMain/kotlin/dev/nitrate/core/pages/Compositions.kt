@@ -1,5 +1,7 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 
@@ -9,14 +11,14 @@ import kotlin.math.abs
  * rename one; new ones go at the end.
  */
 @Serializable
-enum class Composition(val label: String, val note: String) {
-    HIERARCHICAL("Hierarchical", "One large title, two medium, a row of small: sizes follow the sort"),
-    THIRDS("Rule of thirds", "Nine titles three by three, each a third of the screen, the gaps on the thirds lines"),
-    DYNAMIC_SYMMETRY("Dynamic symmetry", "Posters where the diagonals cross: the largest in the middle, four at the crossings, smaller ones between"),
-    DIAGONAL_PHI("Diagonal phi", "The list along a diagonal, the chosen title largest where the diagonals cross; its picture above, its details below"),
-    GOLDEN_TRIANGLE("Golden triangle", "A diagonal cuts the screen: the chosen title's picture above it, the list climbing it, the details in the corner below"),
-    PHI_GRID("Phi grid", "The chosen title in the narrow centre column the phi lines leave, the two before and after it in the corners"),
-    SPIRAL("Fibonacci spiral", "Squares in the golden ratio: the chosen title fills the largest, the next ones wind inward, smaller each time"),
+enum class Composition(val label: Words, val note: Words) {
+    HIERARCHICAL(words("comp_hierarchical"), words("comp_one_large_title_two")),
+    THIRDS(words("comp_rule_thirds"), words("comp_nine_titles_three_three")),
+    DYNAMIC_SYMMETRY(words("comp_dynamic_symmetry"), words("comp_posters_where_diagonals_cross")),
+    DIAGONAL_PHI(words("comp_diagonal_phi"), words("comp_list_along_diagonal_chosen")),
+    GOLDEN_TRIANGLE(words("comp_golden_triangle"), words("comp_diagonal_cuts_screen_chosen")),
+    PHI_GRID(words("comp_phi_grid"), words("comp_chosen_title_narrow_centre")),
+    SPIRAL(words("comp_fibonacci_spiral"), words("comp_squares_golden_ratio_chosen")),
 }
 
 /** How big a place on a composed page is, which decides what it shows. */

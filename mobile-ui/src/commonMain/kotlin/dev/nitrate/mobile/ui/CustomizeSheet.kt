@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -128,7 +129,7 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
     Text(stringResource(Res.string.customize_sheet_view), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         dev.nitrate.core.pages.BrowseView.entries.filterNot { it.tvOnly }.forEach { v ->
-            FilterChip(selected = view == v, onClick = { list.vm.update { it.copy(view = v) } }, label = { Text(v.label) })
+            FilterChip(selected = view == v, onClick = { list.vm.update { it.copy(view = v) } }, label = { Text(v.label.text()) })
         }
     }
     // This list's own pattern and lines, as its view.
@@ -136,28 +137,28 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
         Text(stringResource(Res.string.customize_sheet_pattern), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.pages.Composition.entries.forEach { c ->
-                FilterChip(selected = state.options.composition == c, onClick = { list.vm.update { it.copy(composition = c) } }, label = { Text(c.label) })
+                FilterChip(selected = state.options.composition == c, onClick = { list.vm.update { it.copy(composition = c) } }, label = { Text(c.label.text()) })
             }
         }
-        Text(state.options.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(state.options.composition.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (view == dev.nitrate.core.pages.BrowseView.COLLAGE) {
         Text(stringResource(Res.string.customize_sheet_lines_join), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
-                FilterChip(selected = state.options.collageLines == l, onClick = { list.vm.update { it.copy(collageLines = l) } }, label = { Text(l.label) })
+                FilterChip(selected = state.options.collageLines == l, onClick = { list.vm.update { it.copy(collageLines = l) } }, label = { Text(l.label.text()) })
             }
         }
-        Text(state.options.collageLines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(state.options.collageLines.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     // This list's bar: pinned, or scrolling away with the posters.
     Text(stringResource(Res.string.customize_sheet_full_list), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         dev.nitrate.core.pages.GridLayout.entries.forEach { g ->
-            FilterChip(selected = state.options.gridLayout == g, onClick = { list.vm.update { it.copy(gridLayout = g) } }, label = { Text(g.label) })
+            FilterChip(selected = state.options.gridLayout == g, onClick = { list.vm.update { it.copy(gridLayout = g) } }, label = { Text(g.label.text()) })
         }
     }
-    Text(state.options.gridLayout.phoneDetail + ".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(state.options.gridLayout.phoneDetail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /**
@@ -190,7 +191,8 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
     if (colouring) InkColourDialog(display, onSave = { save(it); colouring = false }, onDismiss = { colouring = false })
     if (editingRows) PageEditor(panel.title, vm, actions, libraryId = panel.libraryId, onDone = { editingRows = false })
     if (renaming && entry != null) {
-        var name by remember { mutableStateOf(vm.titleOf(entry)) }
+        val title = vm.titleOf(entry).text()
+        var name by remember(title) { mutableStateOf(title) }
         NitrateDialog(
             onDismissRequest = { renaming = false },
             title = { Text(stringResource(Res.string.customize_sheet_rename_row)) },
@@ -224,15 +226,15 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
                     val prefs = LocalDisplayPrefs.current
                     val by = dev.nitrate.core.pages.ShownBy
                     if (display.style == RowStyle.POSTER || (display.style == RowStyle.WIDE && display.cards)) {
-                        SwitchLine(stringResource(Res.string.customize_sheet_titles_under), by.titles(prefs), display.showTitles) { save(display.copy(showTitles = it)) }
+                        SwitchLine(stringResource(Res.string.customize_sheet_titles_under), by.titles(prefs)?.text(), display.showTitles) { save(display.copy(showTitles = it)) }
                     }
                     if (display.cardsHidden) {
                         // One title at a time: what its caption shows (What's shown is the base; this only hides more).
                         fun showcase(change: dev.nitrate.core.rows.ShowcaseOptions.() -> dev.nitrate.core.rows.ShowcaseOptions) = save(display.copy(showcase = display.showcase.change()))
-                        SwitchLine(stringResource(Res.string.customize_sheet_show_logo), by.logos(prefs), display.showcase.showLogo) { showcase { copy(showLogo = it) } }
+                        SwitchLine(stringResource(Res.string.customize_sheet_show_logo), by.logos(prefs)?.text(), display.showcase.showLogo) { showcase { copy(showLogo = it) } }
                         SwitchLine(stringResource(Res.string.customize_sheet_show_details), null, display.showcase.showDetails) { showcase { copy(showDetails = it) } }
-                        SwitchLine(stringResource(Res.string.customize_sheet_show_ratings), by.ratings(prefs), display.showcase.showRatings) { showcase { copy(showRatings = it) } }
-                        SwitchLine(stringResource(Res.string.customize_sheet_show_overview), by.overview(prefs), display.showcase.showOverview) { showcase { copy(showOverview = it) } }
+                        SwitchLine(stringResource(Res.string.customize_sheet_show_ratings), by.ratings(prefs)?.text(), display.showcase.showRatings) { showcase { copy(showRatings = it) } }
+                        SwitchLine(stringResource(Res.string.customize_sheet_show_overview), by.overview(prefs)?.text(), display.showcase.showOverview) { showcase { copy(showOverview = it) } }
                     }
                     if (display.style == RowStyle.CRESSIDA) {
                         Text(stringResource(Res.string.customize_sheet_ink), style = MaterialTheme.typography.titleSmall)

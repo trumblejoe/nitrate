@@ -1,5 +1,7 @@
 package dev.nitrate.showviews
 
+import dev.nitrate.android.words.text
+import dev.nitrate.core.words.words
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -212,7 +214,7 @@ internal fun Pavement(source: ShowSource, style: ShowStyle, host: ShowHost, modi
                 BasicText(source.titleOf(current), style = style.display.copy(color = Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 BasicText(source.factsOf(current), style = style.label.copy(color = Sun))
                 source.overviewOf(current)?.let { BasicText(it, style = style.body.copy(color = Color.White.copy(alpha = 0.88f)), maxLines = 5, overflow = TextOverflow.Ellipsis) }
-                BasicText(if (source.tv) "▶ on down the street · ◀ back · OK open" else "Drag to move on, tap to open", style = style.label.copy(color = Color.White.copy(alpha = 0.5f)))
+                BasicText(if (source.tv) words("sv_pavement_keys").text() else words("sv_pavement_touch").text(), style = style.label.copy(color = Color.White.copy(alpha = 0.5f)))
             }
         }
         host.letters?.invoke(Modifier.padding(start = 10.dp)) { i -> index.intValue = i; runCatching { host.focus?.requestFocus() } }

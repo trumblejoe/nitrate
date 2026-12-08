@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.home
 
+import dev.nitrate.android.words.text
 import dev.nitrate.tv.ui.rows.PageEditor
 import dev.nitrate.core.pages.PageKeys
 import dev.nitrate.tv.ui.components.tabKeys
@@ -123,7 +124,7 @@ fun HomeScreen(
     val tabs: (@Composable () -> Unit)? = if (sections.size < 2) null else {
         {
             SectionLabel(
-                stringResource(R.string.home_screen_title), section.label.takeIf { !section.isHome },
+                stringResource(R.string.home_screen_title), section.label.text().takeIf { !section.isHome },
                 Modifier.padding(start = 58.dp, end = 58.dp, top = 24.dp, bottom = 8.dp),
             )
         }

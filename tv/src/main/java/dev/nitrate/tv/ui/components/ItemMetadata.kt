@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.components
 
+import dev.nitrate.android.words.text
 import dev.nitrate.core.pages.facts
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +33,7 @@ fun factsOf(item: MediaItem, ratings: Boolean = true): List<String> {
     val prefs = LocalDisplayPrefs.current
     val format = DateFormat.getTimeFormat(LocalContext.current)
     val now = System.currentTimeMillis()
-    return prefs.facts(item, ratings) { left -> format.format(Date(now + left)) }
+    return prefs.facts(item, ratings) { left -> format.format(Date(now + left)) }.map { it.text() }
 }
 
 /** Year, runtime, when it would end, ratings and quality labels, as many whole facts as fit. */

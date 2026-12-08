@@ -1,5 +1,8 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
@@ -46,34 +49,34 @@ data class ItemQuery(
     val filtersCodecs: Boolean get() = videoCodecs.isNotEmpty() || audioCodecs.isNotEmpty() || bitDepths.isNotEmpty() || videoRanges.isNotEmpty()
 
     /** A short description for editors, e.g. "Unwatched · Horror · 1980–1989 · Random". */
-    fun describe(): String = buildList {
-        if (types.isNotEmpty()) add(types.joinToString("/") { it.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercase) + "s" })
+    fun describe(): Words = buildList {
+        if (types.isNotEmpty()) add(types.map { kindPlural(it) }.joined(Words.plain("/")))
         if (watched != WatchFilter.ANY) add(watched.label)
-        if (favoritesOnly) add("Favorites")
-        if (genres.isNotEmpty()) add(genres.joinToString(", "))
-        if (tags.isNotEmpty()) add("Tags: " + tags.joinToString(", "))
-        if (studios.isNotEmpty()) add(studios.joinToString(", "))
+        if (favoritesOnly) add(words("pg_favorites"))
+        if (genres.isNotEmpty()) add(Words.plain(genres.joinToString(", ")))
+        if (tags.isNotEmpty()) add(words("pg_tags", tags.joinToString(", ")))
+        if (studios.isNotEmpty()) add(Words.plain(studios.joinToString(", ")))
         when {
-            yearFrom != null && yearTo != null -> add(if (yearFrom == yearTo) "$yearFrom" else "$yearFrom–$yearTo")
-            yearFrom != null -> add("$yearFrom on")
-            yearTo != null -> add("Up to $yearTo")
+            yearFrom != null && yearTo != null -> add(Words.plain(if (yearFrom == yearTo) "$yearFrom" else "$yearFrom–$yearTo"))
+            yearFrom != null -> add(words("pg_year_from", yearFrom))
+            yearTo != null -> add(words("pg_year_to", yearTo))
         }
-        minRating?.let { add("★ $it+") }
+        minRating?.let { add(Words.plain("★ $it+")) }
         if (resolution != ResolutionFilter.ANY) add(resolution.label)
-        if (videoCodecs.isNotEmpty()) add(videoCodecs.joinToString("/") { Codecs.label(it) })
-        if (bitDepths.isNotEmpty()) add(bitDepths.joinToString("/") { "$it-bit" })
-        if (videoRanges.isNotEmpty()) add(videoRanges.joinToString("/") { Codecs.label(it) })
-        if (audioCodecs.isNotEmpty()) add(audioCodecs.joinToString("/") { Codecs.label(it) })
-        add(sort.label + if (sort != QuerySort.RANDOM && !descending) " (ascending)" else "")
-    }.joinToString(" · ")
+        if (videoCodecs.isNotEmpty()) add(Words.plain(videoCodecs.joinToString("/") { Codecs.label(it) }))
+        if (bitDepths.isNotEmpty()) add(Words.plain(bitDepths.joinToString("/") { "$it-bit" }))
+        if (videoRanges.isNotEmpty()) add(Words.plain(videoRanges.joinToString("/") { Codecs.label(it) }))
+        if (audioCodecs.isNotEmpty()) add(Words.plain(audioCodecs.joinToString("/") { Codecs.label(it) }))
+        add(if (sort != QuerySort.RANDOM && !descending) words("pg_sort_ascending", sort.label) else sort.label)
+    }.joined()
 }
 
 @Serializable
-enum class WatchFilter(val label: String) { ANY("Any"), UNWATCHED("Unwatched"), WATCHED("Watched"), IN_PROGRESS("In progress") }
+enum class WatchFilter(val label: Words) { ANY(words("pg_any")), UNWATCHED(words("pg_unwatched")), WATCHED(words("pg_watched")), IN_PROGRESS(words("pg_progress")) }
 
 @Serializable
-enum class ResolutionFilter(val label: String) {
-    ANY("Any"), HD("HD and up"), UHD("4K");
+enum class ResolutionFilter(val label: Words) {
+    ANY(words("pg_any")), HD(words("pg_hd_up")), UHD(Words.plain("4K"));
     companion object {
         /** As the filters offer them: Any, then highest first (as decades, newest first). */
         val choices: List<ResolutionFilter> = listOf(ANY, UHD, HD)
@@ -83,15 +86,15 @@ enum class ResolutionFilter(val label: String) {
 }
 
 @Serializable
-enum class QuerySort(val label: String) {
-    DATE_ADDED("Date added"),
-    RELEASE_DATE("Release date"),
-    NAME("Name"),
-    RATING("Rating"),
-    CRITIC_RATING("Critic rating"),
-    RUNTIME("Runtime"),
-    DATE_PLAYED("Last watched"),
-    RANDOM("Random"),
+enum class QuerySort(val label: Words) {
+    DATE_ADDED(words("pg_date_added")),
+    RELEASE_DATE(words("pg_release_date")),
+    NAME(words("pg_name")),
+    RATING(words("pg_rating")),
+    CRITIC_RATING(words("pg_critic_rating")),
+    RUNTIME(words("pg_runtime")),
+    DATE_PLAYED(words("pg_last_watched")),
+    RANDOM(words("pg_random")),
 }
 
 /** Where a row's items come from. */
@@ -200,4 +203,26 @@ object PageComposer {
         source is RowSource.Query && source.query.types == listOf(ItemKind.EPISODE) -> RowDisplay(RowStyle.WIDE, showTitles = true)
         else -> RowDisplay()
     }
+}
+
+/** A kind of title in the plural, as a query's description names it ("Movies"). */
+fun kindPlural(kind: ItemKind): Words = when (kind) {
+    ItemKind.MOVIE -> words("pg_kind_movie")
+    ItemKind.SERIES -> words("pg_kind_series")
+    ItemKind.SEASON -> words("pg_kind_season")
+    ItemKind.EPISODE -> words("pg_kind_episode")
+    ItemKind.VIDEO -> words("pg_kind_video")
+    ItemKind.MUSIC_VIDEO -> words("pg_kind_music_video")
+    ItemKind.AUDIO -> words("pg_kind_audio")
+    ItemKind.MUSIC_ALBUM -> words("pg_kind_music_album")
+    ItemKind.MUSIC_ARTIST -> words("pg_kind_music_artist")
+    ItemKind.TV_CHANNEL -> words("pg_kind_tv_channel")
+    ItemKind.PLAYLIST -> words("pg_kind_playlist")
+    ItemKind.BOX_SET -> words("pg_kind_box_set")
+    ItemKind.LIBRARY -> words("pg_kind_library")
+    ItemKind.FOLDER -> words("pg_kind_folder")
+    ItemKind.PERSON -> words("pg_kind_person")
+    ItemKind.OTHER -> words("pg_kind_other")
+    ItemKind.BOOK -> words("pg_kind_book")
+    ItemKind.AUDIOBOOK -> words("pg_kind_audiobook")
 }

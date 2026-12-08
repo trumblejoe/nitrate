@@ -1,9 +1,14 @@
 package dev.nitrate.core.pages
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.MediaItem
 
 /** A place to jump to in a library's list: a letter, a decade, a rating band, a stretch of time added. */
-data class JumpStop(val key: String, val label: String, val spoken: String)
+data class JumpStop(val key: String, val label: Words, val spoken: Words) {
+    /** One or two characters (a letter, a rating band), for the narrow strip. */
+    val short: Boolean get() = label.key.isEmpty() && label.args.joinToString("").length <= 2
+}
 
 /**
  * The jump bar every library view shares (grids and drawn views alike, on every app): its stops
@@ -14,10 +19,10 @@ object JumpBar {
     private const val DAY = 86_400_000L
 
     fun stops(options: BrowseOptions): List<JumpStop> = when (options.sort) {
-        QuerySort.NAME -> Browse.LETTERS.map { JumpStop(it, it, if (it == "#") "Numbers and symbols" else it) }.let { if (options.descending) it.reversed() else it }
-        QuerySort.RELEASE_DATE -> Browse.decades(1920, 2020).map { d -> JumpStop("y$d", "${d}s", "The ${d}s") }.let { if (options.descending) it else it.reversed() }
-        QuerySort.RATING -> RATING_BANDS.map { (r, label) -> JumpStop("r$r", label, if (r == 0) "Rated under 5" else "Rated $r and up") }.let { if (options.descending) it else it.reversed() }
-        QuerySort.DATE_ADDED -> ADDED.map { (days, label) -> JumpStop("a$days", label, "Added ${label.lowercase()}") }.let { if (options.descending) it else it.reversed() }
+        QuerySort.NAME -> Browse.LETTERS.map { JumpStop(it, Words.plain(it), if (it == "#") words("jump_numbers_symbols") else Words.plain(it)) }.let { if (options.descending) it.reversed() else it }
+        QuerySort.RELEASE_DATE -> Browse.decades(1920, 2020).map { d -> JumpStop("y$d", words("jump_decade_short", d), words("jump_decade", d)) }.let { if (options.descending) it else it.reversed() }
+        QuerySort.RATING -> RATING_BANDS.map { (r, label) -> JumpStop("r$r", Words.plain(label), if (r == 0) words("jump_rated_under") else words("jump_rated_up", r)) }.let { if (options.descending) it else it.reversed() }
+        QuerySort.DATE_ADDED -> ADDED.map { (days, label, spoken) -> JumpStop("a$days", label, spoken) }.let { if (options.descending) it else it.reversed() }
         else -> emptyList()
     }
 
@@ -26,12 +31,17 @@ object JumpBar {
      * A few short stops (the rating bands' "9+"…"<5"), not a whole A–Z: they have the height for
      * bigger type in the same narrow strip.
      */
-    fun roomy(stops: List<JumpStop>): Boolean = stops.size <= 12 && stops.all { it.label.length <= 2 }
+    fun roomy(stops: List<JumpStop>): Boolean = stops.size <= 12 && stops.all { it.key.startsWith("r") }
 
     private val RATING_BANDS = listOf(9 to "9+", 8 to "8+", 7 to "7+", 6 to "6+", 5 to "5+", 0 to "<5")
 
     /** How recently added, newest first: within days (0 for longer ago). */
-    private val ADDED = listOf(7 to "This week", 31 to "This month", 365 to "This year", 0 to "Earlier")
+    private val ADDED = listOf(
+        Triple(7, words("jump_week"), words("jump_added_week")),
+        Triple(31, words("jump_month"), words("jump_added_month")),
+        Triple(365, words("jump_year"), words("jump_added_year")),
+        Triple(0, words("jump_earlier"), words("jump_added_earlier")),
+    )
 
     /** The stop [item] falls under for [options]' sort, or null when it has nothing to go by (no year, no rating). */
     fun stopOf(options: BrowseOptions, item: MediaItem, nowMs: Long): String? = when (options.sort) {
