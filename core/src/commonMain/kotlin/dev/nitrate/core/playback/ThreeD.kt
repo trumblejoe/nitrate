@@ -1,18 +1,20 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /** How a 3D video packs its two views, as Jellyfin reports it (`Video3DFormat`). */
 @Serializable
-enum class Video3D(val label: String) {
+enum class Video3D(val label: Words) {
     /** Two views squeezed side by side into one normal-width frame. */
-    HALF_SIDE_BY_SIDE("3D side by side"),
+    HALF_SIDE_BY_SIDE(words("threed_d_side_side")),
     /** Two full-width views side by side (a double-width frame). */
-    FULL_SIDE_BY_SIDE("3D side by side (full)"),
-    HALF_TOP_AND_BOTTOM("3D top and bottom"),
-    FULL_TOP_AND_BOTTOM("3D top and bottom (full)"),
+    FULL_SIDE_BY_SIDE(words("threed_d_side_side_full")),
+    HALF_TOP_AND_BOTTOM(words("threed_d_top_bottom")),
+    FULL_TOP_AND_BOTTOM(words("threed_d_top_bottom_full")),
     /** Blu-ray 3D: a normal 2D picture plus a second view players without MVC skip. */
-    MVC("3D (Blu-ray MVC)");
+    MVC(words("threed_d_blu_ray_mvc"));
 
     companion object {
         fun fromJellyfin(value: String?): Video3D? = when (value) {
@@ -28,9 +30,9 @@ enum class Video3D(val label: String) {
 
 /** What to do with side-by-side and top-and-bottom 3D. Per device. */
 @Serializable
-enum class ThreeDMode(val label: String, val detail: String) {
-    TWO_D("Show in 2D", "One eye's view, at its proper shape, for screens without 3D"),
-    AS_FILE("As the file is", "Both views as recorded, for a TV or projector switched to its 3D mode"),
+enum class ThreeDMode(val label: Words, val detail: Words) {
+    TWO_D(words("threed_show_d"), words("threed_one_eye_s_view")),
+    AS_FILE(words("threed_file"), words("threed_both_views_recorded_tv")),
 }
 
 /**

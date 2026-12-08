@@ -1,14 +1,16 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlin.math.abs
 import kotlinx.serialization.Serializable
 
 /** Whether the TV's refresh rate follows the video's frame rate. */
 @Serializable
-enum class FrameRateMatch(val label: String, val detail: String, val shortLabel: String) {
-    OFF("Off", "The TV stays at its usual refresh rate", "Off"),
-    SEAMLESS("Only when seamless", "Switches only where the TV can do it without a blank screen", "When seamless"),
-    ALWAYS("Always", "Switches the TV to match each video (a second or two of blank screen while it changes)", "Always"),
+enum class FrameRateMatch(val label: Words, val detail: Words, val shortLabel: Words) {
+    OFF(words("dmode_off"), words("dmode_tv_stays_usual_refresh"), words("dmode_off")),
+    SEAMLESS(words("dmode_only_when_seamless"), words("dmode_switches_only_where_tv"), words("dmode_when_seamless")),
+    ALWAYS(words("dmode_always"), words("dmode_switches_tv_match_each"), words("dmode_always")),
 }
 
 /**
@@ -17,10 +19,10 @@ enum class FrameRateMatch(val label: String, val detail: String, val shortLabel:
  * keeps it a few seconds, so the next episode or an extra doesn't switch twice.
  */
 @kotlinx.serialization.Serializable
-enum class RefreshHold(val label: String, val detail: String, val keepMs: Long?) {
-    ALWAYS("Always", "Stays at the film's rate while you are in Nitrate: no switch back to the menus, none for the next film at that rate. Menus move a little less smoothly at 24 Hz.", null),
-    FIFTEEN_MINUTES("15 minutes", "Stays at the film's rate for 15 minutes after the player closes, long enough to pick the next one, then goes back.", 15 * 60_000L),
-    NEVER("Never", "Goes back to the TV's usual rate a few seconds after the player closes: smoothest menus, one more switch per film.", 15_000L),
+enum class RefreshHold(val label: Words, val detail: Words, val keepMs: Long?) {
+    ALWAYS(words("dmode_always"), words("dmode_stays_film_s_rate"), null),
+    FIFTEEN_MINUTES(words("dmode_minutes"), words("dmode_stays_film_s_rate_2"), 15 * 60_000L),
+    NEVER(words("dmode_never"), words("dmode_goes_back_tv_s"), 15_000L),
 }
 
 /** One display mode a TV offers. */

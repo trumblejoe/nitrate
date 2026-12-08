@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.input.key.onKeyEvent
@@ -257,9 +258,9 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
                     modifier = if (s == choices.speed || (s == 1f && choices.speed !in SPEEDS)) Modifier.focusRequester(first) else Modifier) { choices.onSpeed(s) }
             }
         }
-        Line(stringResource(R.string.more_sheet_sound), choices.sound.label) {
+        Line(stringResource(R.string.more_sheet_sound), choices.sound.label.text()) {
             SoundMode.entries.forEach { m ->
-                DefaultChip(m.label, selected = choices.sound == m, isDefault = m == choices.defaultSound) { choices.onSound(m) }
+                DefaultChip(m.label.text(), selected = choices.sound == m, isDefault = m == choices.defaultSound) { choices.onSound(m) }
             }
             if (choices.sound != choices.defaultSound) MakeDefault(choices.onSoundAsDefault)
         }
@@ -295,9 +296,9 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
         val frameRate = choices.frameRate
         if (frameRate != null) {
             // Named as in Settings → Picture & Sound.
-            Line(stringResource(R.string.more_sheet_match_frame_rate), frameRate.shortLabel) {
+            Line(stringResource(R.string.more_sheet_match_frame_rate), frameRate.shortLabel.text()) {
                 dev.nitrate.core.playback.FrameRateMatch.entries.forEach { m ->
-                    DefaultChip(m.shortLabel, selected = frameRate == m, isDefault = m == choices.defaultFrameRate) { choices.onFrameRate(m) }
+                    DefaultChip(m.shortLabel.text(), selected = frameRate == m, isDefault = m == choices.defaultFrameRate) { choices.onFrameRate(m) }
                 }
                 if (frameRate != choices.defaultFrameRate) MakeDefault(choices.onFrameRateAsDefault)
                 choices.refreshNote?.let {

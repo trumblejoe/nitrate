@@ -1,19 +1,21 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /**
  * The one "Sound" choice over [PlaybackSettings.nightMode] and [PlaybackSettings.dialogueBoost]:
  * Normal, voices lifted, or Night (loud parts evened out and voices lifted). Stored as the two
  * switches so older versions and backups keep reading them.
  */
-enum class SoundMode(val label: String, val detail: String) {
-    NORMAL("Normal", "Sound as the file has it"),
-    CLEARER_DIALOGUE("Clearer dialogue", "Voices lifted over music and effects. For mumbled lines and loud scores"),
-    NIGHT("Night", "Quieter explosions, louder voices. For late-night watching"),
+enum class SoundMode(val label: Words, val detail: Words) {
+    NORMAL(words("smode_normal"), words("smode_sound_file_has")),
+    CLEARER_DIALOGUE(words("smode_clearer_dialogue"), words("smode_voices_lifted_over_music")),
+    NIGHT(words("smode_night"), words("smode_quieter_explosions_louder_voices")),
     ;
 
     companion object {
         /** Anything but Normal decodes sound that would otherwise go to a receiver untouched. */
-        const val RECEIVER_NOTE = "Clearer dialogue and Night decode audio here that would otherwise go to a receiver as it is (no Atmos while on)."
+        val RECEIVER_NOTE = words("smode_clearer_dialogue_night_decode")
 
         fun of(settings: PlaybackSettings): SoundMode = when {
             settings.nightMode -> NIGHT

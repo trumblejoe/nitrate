@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.joinedAll
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /** What Android says of the screen the box is plugged into: the mode now, the largest it takes, the HDR kinds. */
@@ -18,9 +22,10 @@ data class DisplaySeen(
     val filmRate: Boolean? = null,
 )
 
+
 /** One line of the sheet: what it's about and what the screen says. */
 @Serializable
-data class SheetLine(val group: String, val name: String, val value: String)
+data class SheetLine(val group: Words, val name: Words, val value: Words)
 
 /**
  * What the screen (through whatever sits between) tells the box it takes, in plain lines: who's at
@@ -39,49 +44,52 @@ data class ScreenSheet(
 ) {
     /**
      * The comparison as a log for the server (Dashboard → Logs): each line now and kept, what
-     * changed, then both readings' raw facts. No names of people, accounts or titles: only the
-     * screen's and the devices' own.
+     * changed, then both readings' raw facts, the lines put into words by [say]. No names of
+     * people, accounts or titles: only the screen's and the devices' own.
      */
-    fun log(kept: ScreenSheet?, app: String, device: String): String = buildString {
-        appendLine("Nitrate $app screen sheet, ${device.ifBlank { "this device" }}")
-        appendLine("Now: $label (at $atMs)" + (kept?.let { " · kept: ${it.label} (at ${it.atMs})" } ?: " · nothing kept"))
-        appendLine()
-        var group = ""
-        compare(kept).forEach { r ->
-            if (r.group != group) { group = r.group; appendLine("== $group ==") }
-            append("${r.name}: ${r.now.ifEmpty { "-" }}")
-            if (kept != null) append("  |  kept: ${r.kept?.ifEmpty { "-" } ?: "-"}" + if (r.changed) "  [CHANGED]" else "")
+    suspend fun log(kept: ScreenSheet?, app: String, device: String, say: suspend (Words) -> String): String {
+        val rows = compare(kept).map { r -> listOf(say(r.group), say(r.name), say(r.now), r.kept?.let { say(it) }, r.changed) }
+        return buildString {
+            appendLine("Nitrate $app screen sheet, ${device.ifBlank { "this device" }}")
+            appendLine("Now: $label (at $atMs)" + (kept?.let { " · kept: ${it.label} (at ${it.atMs})" } ?: " · nothing kept"))
             appendLine()
-        }
-        appendLine()
-        appendLine("== Raw now ==")
-        raw.forEach { appendLine(it) }
-        if (kept != null) {
+            var group = ""
+            rows.forEach { (g, name, now, old, changed) ->
+                if (g != group) { group = g as String; appendLine("== $group ==") }
+                append("$name: ${(now as String).ifEmpty { "-" }}")
+                if (kept != null) append("  |  kept: ${(old as String?)?.ifEmpty { "-" } ?: "-"}" + if (changed == true) "  [CHANGED]" else "")
+                appendLine()
+            }
             appendLine()
-            appendLine("== Raw kept ==")
-            kept.raw.forEach { appendLine(it) }
+            appendLine("== Raw now ==")
+            raw.forEach { appendLine(it) }
+            if (kept != null) {
+                appendLine()
+                appendLine("== Raw kept ==")
+                kept.raw.forEach { appendLine(it) }
+            }
         }
     }
 
-    /** Each line now beside the kept one's ("" where a line is only in one), and whether they differ. */
+    /** Each line now beside the kept one's ([Words.NONE] where a line is only in one), and whether they differ. */
     fun compare(kept: ScreenSheet?): List<Compared> {
         val old = kept?.lines.orEmpty().associateBy { it.group to it.name }
         val keys = (lines.map { it.group to it.name } + old.keys).distinct()
         val now = lines.associateBy { it.group to it.name }
         return keys.map { k ->
-            val n = now[k]?.value.orEmpty()
+            val n = now[k]?.value ?: Words.NONE
             val o = old[k]?.value
             Compared(k.first, k.second, n, o, kept != null && o != n)
         }
     }
 
-    data class Compared(val group: String, val name: String, val now: String, val kept: String?, val changed: Boolean)
+    data class Compared(val group: Words, val name: Words, val now: Words, val kept: Words?, val changed: Boolean)
 
     companion object {
-        const val AT_THE_OTHER_END = "At the other end"
-        const val PICTURE = "Picture"
-        const val HDR = "HDR"
-        const val SOUND = "Sound"
+        val AT_THE_OTHER_END = words("sheet_group_other_end")
+        val PICTURE = words("sheet_group_picture")
+        val HDR = words("sheet_group_hdr")
+        val SOUND = words("sheet_group_sound")
 
         /** EDID maker ids of common TVs and receivers, by name. */
         private val MAKERS = mapOf(
@@ -91,7 +99,7 @@ data class ScreenSheet(
             "EPS" to "Epson", "ACR" to "Acer", "DEL" to "Dell", "AUS" to "Asus", "HWP" to "HP", "MEI" to "Panasonic",
         )
 
-        /** "HDR10" from the HDMI report's Jellyfin names. */
+        /** "HDR10" from the HDMI report's Jellyfin names (brand names, the same in every language). */
         private fun hdrName(id: String) = when (id) {
             "HDR10" -> "HDR10"
             "HLG" -> "HLG"
@@ -100,53 +108,64 @@ data class ScreenSheet(
             else -> id
         }
 
-        private fun mode(w: Int, h: Int, hz: Float) = "${w}×$h at ${kotlin.math.round(hz).toInt()} Hz"
+        private fun mode(w: Int, h: Int, hz: Float) = words("sheet_mode", w, h, kotlin.math.round(hz).toInt())
+
+        /** Names as a list in a line ("HDR10, HLG"). */
+        private fun names(items: List<Any>) = items.joinedAll(words("words_comma"))
 
         fun of(label: String, atMs: Long, display: DisplaySeen?, report: EdidFacts?, output: SoundOutput?, boxModel: String = ""): ScreenSheet {
             // Fire OS names the HDMI output after the box itself ("AFTKRT"): that's not the device at the other end.
             val ownName = { n: String? -> n?.takeIf { it.isNotBlank() && !(boxModel.isNotBlank() && it.equals(boxModel, ignoreCase = true)) } }
             val lines = buildList {
-                fun add(group: String, name: String, value: String) = add(SheetLine(group, name, value))
+                fun add(group: Words, name: Words, value: Words) = add(SheetLine(group, name, value))
                 // Who's at the other end, and where the box sits.
                 add(
-                    AT_THE_OTHER_END, "Device",
-                    ownName(report?.name) ?: ownName(output?.name)
-                        ?: if (output?.name?.isNotBlank() == true) "Not named (this box shows its own model, ${output.name})" else "Not named",
+                    AT_THE_OTHER_END, words("sheet_device"),
+                    (ownName(report?.name) ?: ownName(output?.name))?.let { Words.plain(it) }
+                        ?: if (output?.name?.isNotBlank() == true) words("sheet_device_own_model", output.name) else words("sheet_device_not_named"),
                 )
-                report?.maker?.takeIf { it.isNotBlank() }?.let { add(AT_THE_OTHER_END, "Maker", MAKERS[it.uppercase()] ?: it) }
+                report?.maker?.takeIf { it.isNotBlank() }?.let { add(AT_THE_OTHER_END, words("sheet_maker"), Words.plain(MAKERS[it.uppercase()] ?: it)) }
                 report?.address?.takeIf { it.isNotBlank() }?.let { a ->
                     add(
-                        AT_THE_OTHER_END, "Plugged into",
+                        AT_THE_OTHER_END, words("sheet_plugged_into"),
                         when (WiringDetect.depth(a)) {
-                            1 -> "the TV's input ${a.substringBefore('.')}"
-                            null -> "not reported"
-                            else -> "a device in front of the TV (input ${a.split('.').getOrNull(1) ?: "?"} of it)"
+                            1 -> words("sheet_plugged_tv", a.substringBefore('.'))
+                            null -> words("sheet_not_reported")
+                            else -> words("sheet_plugged_device", a.split('.').getOrNull(1) ?: "?")
                         },
                     )
                 }
                 // The picture.
                 if (display != null) {
-                    add(PICTURE, "Now", mode(display.width, display.height, display.hz))
-                    add(PICTURE, "Largest it takes", mode(display.maxWidth, display.maxHeight, display.maxHz))
+                    add(PICTURE, words("sheet_now"), mode(display.width, display.height, display.hz))
+                    add(PICTURE, words("sheet_largest"), mode(display.maxWidth, display.maxHeight, display.maxHz))
                 }
                 // HDR: what Android acts on, then the HDMI report's own list.
-                add(HDR, "HDR the box will send", display?.hdr?.sorted()?.joinToString(", ")?.ifEmpty { "None: HDR goes out as ordinary picture" } ?: "Not known")
+                add(
+                    HDR, words("sheet_hdr_sent"),
+                    display?.hdr?.sorted()?.let { if (it.isEmpty()) words("sheet_hdr_none_sent") else names(it) } ?: words("sheet_not_known"),
+                )
                 if (report != null) {
-                    add(HDR, "HDR the HDMI report lists", report.hdr.map(::hdrName).sorted().joinToString(", ").ifEmpty { "None" })
-                    report.hdrMaxNits?.let { add(HDR, "Peak brightness", "$it nits") }
+                    add(HDR, words("sheet_hdr_listed"), report.hdr.map(::hdrName).sorted().let { if (it.isEmpty()) words("sheet_none") else names(it) })
+                    report.hdrMaxNits?.let { add(HDR, words("sheet_peak"), words("sheet_nits", it)) }
                 }
                 // Sound.
                 if (output != null) {
-                    add(SOUND, "Sound goes to", (ownName(output.name) ?: "HDMI") + (output.maxChannels?.let { " · up to $it channels" } ?: ""))
-                    add(SOUND, "Untouched audio it takes", output.claims.map(AvSync::outputLabel).map { it.removeSuffix(" untouched") }.distinct().joinToString(", ").ifEmpty { "None: everything is decoded here" })
+                    val to = ownName(output.name)?.let { Words.plain(it) } ?: Words.plain("HDMI")
+                    add(SOUND, words("sheet_sound_to"), output.maxChannels?.let { words("sheet_sound_to_channels", to, it) } ?: to)
+                    val untouched = output.claims.map(AvSync::outputLabel).map { it.removeSuffix(" untouched") }.distinct()
+                    add(SOUND, words("sheet_untouched"), if (untouched.isEmpty()) words("sheet_untouched_none") else names(untouched))
                 }
                 if (report != null) {
-                    report.speakerLayout?.let { add(SOUND, "Speakers it lists", it.label) }
+                    report.speakerLayout?.let { add(SOUND, words("sheet_speakers"), it.label) }
                     if (report.videoLatencyMs != null || report.audioLatencyMs != null) {
-                        add(SOUND, "Delay it reports", listOfNotNull(report.videoLatencyMs?.let { "picture $it ms" }, report.audioLatencyMs?.let { "audio $it ms" }).joinToString(", "))
+                        add(
+                            SOUND, words("sheet_delay"),
+                            listOfNotNull(report.videoLatencyMs?.let { words("sheet_delay_picture", it) }, report.audioLatencyMs?.let { words("sheet_delay_audio", it) }).joined(words("words_comma")),
+                        )
                     }
                 } else {
-                    add(AT_THE_OTHER_END, "HDMI report", "This box does not let apps read it: Android's view only")
+                    add(AT_THE_OTHER_END, words("sheet_hdmi_report"), words("sheet_hdmi_unreadable"))
                 }
             }
             val raw = buildList {

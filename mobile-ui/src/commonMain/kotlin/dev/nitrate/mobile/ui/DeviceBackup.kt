@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.code
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -162,7 +164,7 @@ fun RestoreChooser(
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text(backupTitle(b, manager.deviceId)) },
-                            supportingContent = { Text(stringResource(Res.string.device_backup_backup_line, b.appLabel, b.model, backupAge(b.savedAtMs))) },
+                            supportingContent = { Text(stringResource(Res.string.device_backup_backup_line, b.appLabel.text(), b.model, backupAge(b.savedAtMs))) },
                         )
                     }
                 }
@@ -206,16 +208,16 @@ fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -
 fun DifferenceList(differences: List<Difference>, modifier: Modifier = Modifier) {
     FadingLazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         differences.groupBy { it.section }.forEach { (section, list) ->
-            item(key = "h:$section") {
-                Text(section, style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.padding(top = 6.dp))
+            item(key = "h:${section.code()}") {
+                Text(section.text(), style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.padding(top = 6.dp))
             }
-            items(list, key = { "${it.section}:${it.setting}" }) { d ->
+            items(list, key = { "${it.section.code()}:${it.setting.code()}" }) { d ->
                 Column {
-                    Text(d.setting, style = MaterialTheme.typography.bodyMedium)
+                    Text(d.setting.text(), style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(d.from, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(d.from.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("→", style = MaterialTheme.typography.bodySmall)
-                        Text(d.to, style = MaterialTheme.typography.bodySmall, color = accentColor())
+                        Text(d.to.text(), style = MaterialTheme.typography.bodySmall, color = accentColor())
                     }
                 }
             }
@@ -316,7 +318,7 @@ private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?
         val groups = dev.nitrate.core.backup.SavedBackups.byDevice(saved.orEmpty())
         if (saved != null && groups.isEmpty()) Text(stringResource(Res.string.device_backup_none_saved), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         groups.forEach { (device, list) ->
-            Text((if (device.deviceId == manager.deviceId) stringResource(Res.string.device_backup_this_device) else device.deviceName) + " · " + device.appLabel,
+            Text((if (device.deviceId == manager.deviceId) stringResource(Res.string.device_backup_this_device) else device.deviceName) + " · " + device.appLabel.text(),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp))
             list.forEach { b ->
                 val key = b.profileId + "|" + b.slot

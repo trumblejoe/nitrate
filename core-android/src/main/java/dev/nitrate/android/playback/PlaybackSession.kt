@@ -1,5 +1,6 @@
 package dev.nitrate.android.playback
 
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import dev.nitrate.android.words.string
@@ -372,7 +373,7 @@ class PlaybackSession(
         w?.let { troublesSeen += it.trouble }
         if (w == _syncWarning.value) return
         _syncWarning.value = w
-        if (w != null) log("Out of step: ${w.trouble.title}. ${w.text}")
+        if (w != null) log(listOf(w.trouble.title, w.text).joined(words("words_dot"))) { "Out of step: $it" }
     }
     @Volatile private var networkBps: Long? = null
 
@@ -1187,7 +1188,7 @@ class PlaybackSession(
                 val output = soundOutput.value
                 val layout = dev.nitrate.core.playback.Speakers.layout(output, speakerLayouts)
                 _audioPath.value = _audioPath.value.copy(
-                    output = output?.let { it.label + (layout?.let { l -> " · speakers ${l.label}" } ?: "") },
+                    output = output?.let { dev.nitrate.core.playback.AudioPath.outputWords(it.label, layout) },
                     upmixedTo = upmix.active?.label,
                     delivery = if (decoded) dev.nitrate.core.playback.AudioDelivery.DECODED else dev.nitrate.core.playback.AudioDelivery.BITSTREAM,
                     outFormat = encodingName(config.encoding),
@@ -1622,7 +1623,7 @@ class PlaybackSession(
         val p = _plan.value ?: return null
         val sync = _syncWarning.value?.let { w ->
             dev.nitrate.core.playback.PlaybackFinding(
-                Words.plain(w.trouble.title), Words.plain(w.text),
+                w.trouble.title, w.text,
                 fixes = listOfNotNull(
                     // Drifting with sound passed through: decoding it here stops it for good.
                     passedThrough?.takeIf { w.trouble == dev.nitrate.core.playback.SyncTrouble.DRIFT }?.let { codec ->
@@ -1677,7 +1678,7 @@ class PlaybackSession(
             stalls = stalls,
             stalledMs = stalledMs,
             droppedFrames = droppedFrames,
-            syncTrouble = _syncWarning.value?.let { "${it.trouble.title}: ${it.text}" },
+            syncTrouble = _syncWarning.value?.let { it.line },
             networkBps = networkBps?.takeIf { p?.url?.startsWith("/") != true },
             streamBps = streamBps?.takeIf { p?.url?.startsWith("/") != true },
         )
@@ -2305,7 +2306,7 @@ class PlaybackSession(
                 ),
             )
             threeDApplied = true
-            log("3D (${_item.value?.video3D?.label}) shown in 2D: one eye's view")
+            log("3D (${_item.value?.video3D?.name}) shown in 2D: one eye's view")
         }.onFailure { log("Couldn't show 3D in 2D: ${it.message}") }
     }
 

@@ -1,5 +1,8 @@
 package dev.nitrate.core.backup
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.core.playback.SubtitleStyle
 import kotlinx.serialization.Serializable
@@ -43,11 +46,11 @@ data class DeviceBackup(
 /** What the list of backups shows before the whole backup is fetched. */
 @Serializable
 data class BackupSummary(val deviceId: String, val deviceName: String, val model: String, val app: String, val savedAtMs: Long) {
-    val appLabel get() = if (app == "tv") "TV" else "Phone or tablet"
+    val appLabel: Words get() = if (app == "tv") words("backup_app_tv") else words("backup_app_phone")
 }
 
 /** One line of the Differences list: [setting] goes from [from] to [to]. */
-data class Difference(val section: String, val setting: String, val from: String, val to: String)
+data class Difference(val section: Words, val setting: Words, val from: Words, val to: Words)
 
 object DeviceBackups {
     /** Display-preferences id holding the list of the user's backed-up devices. */
@@ -104,45 +107,43 @@ object DeviceBackups {
         profileNames: Map<String, String> = emptyMap(),
     ): List<Difference> = buildList {
         if (current.displayProfile != next.displayProfile && next.displayProfile != null) {
-            add(Difference("Display", "Display profile", current.displayProfile?.let { profileNames[it] ?: it } ?: "Built-in", profileNames[next.displayProfile] ?: next.displayProfile))
+            add(Difference(words("backup_section_display"), words("backup_display_profile"), current.displayProfile?.let { Words.plain(profileNames[it] ?: it) } ?: words("backup_built_in"), Words.plain(profileNames[next.displayProfile] ?: next.displayProfile)))
         }
         val a = current.playback
         val n = next.playback
-        fun playback(setting: String, from: String, to: String) { if (from != to) add(Difference("Playback", setting, from, to)) }
-        fun hardware(setting: String, from: String, to: String) { if (from != to) add(Difference("This device's hardware results", setting, from, to)) }
+        fun playback(setting: Words, from: Any, to: Any) { if (Words.of(from) != Words.of(to)) add(Difference(words("backup_section_playback"), setting, Words.of(from), Words.of(to))) }
+        fun hardware(setting: Words, from: Any, to: Any) { if (Words.of(from) != Words.of(to)) add(Difference(words("backup_section_hardware"), setting, Words.of(from), Words.of(to))) }
 
-        playback("Maximum bitrate", dev.nitrate.core.playback.formatBitrate(a.maxBitrate), dev.nitrate.core.playback.formatBitrate(n.maxBitrate))
-        playback("Quality away from home", dev.nitrate.core.playback.formatBitrate(a.awayMaxBitrate), dev.nitrate.core.playback.formatBitrate(n.awayMaxBitrate))
-        playback("Quality on mobile data", dev.nitrate.core.playback.formatBitrate(a.mobileMaxBitrate), dev.nitrate.core.playback.formatBitrate(n.mobileMaxBitrate))
-        playback("Lower the quality automatically", onOff(a.autoLowerQuality), onOff(n.autoLowerQuality))
-        playback("Maximum resolution", a.maxResolution.label, n.maxResolution.label)
-        playback("Direct play", onOff(a.allowDirectPlay), onOff(n.allowDirectPlay))
-        playback("Direct stream", onOff(a.allowDirectStream), onOff(n.allowDirectStream))
-        playback("Sound", dev.nitrate.core.playback.SoundMode.of(a).label, dev.nitrate.core.playback.SoundMode.of(n).label)
-        playback("Upmix stereo", onOff(a.upmixStereo), onOff(n.upmixStereo))
+        playback(words("backup_max_bitrate"), dev.nitrate.core.playback.formatBitrate(a.maxBitrate), dev.nitrate.core.playback.formatBitrate(n.maxBitrate))
+        playback(words("backup_quality_away"), dev.nitrate.core.playback.formatBitrate(a.awayMaxBitrate), dev.nitrate.core.playback.formatBitrate(n.awayMaxBitrate))
+        playback(words("backup_quality_mobile"), dev.nitrate.core.playback.formatBitrate(a.mobileMaxBitrate), dev.nitrate.core.playback.formatBitrate(n.mobileMaxBitrate))
+        playback(words("backup_lower_quality"), onOff(a.autoLowerQuality), onOff(n.autoLowerQuality))
+        playback(words("backup_max_resolution"), a.maxResolution.label, n.maxResolution.label)
+        playback(words("backup_direct_play"), onOff(a.allowDirectPlay), onOff(n.allowDirectPlay))
+        playback(words("backup_direct_stream"), onOff(a.allowDirectStream), onOff(n.allowDirectStream))
+        playback(words("backup_sound"), dev.nitrate.core.playback.SoundMode.of(a).label, dev.nitrate.core.playback.SoundMode.of(n).label)
+        playback(words("backup_upmix_stereo"), onOff(a.upmixStereo), onOff(n.upmixStereo))
         (a.speakerLayouts.keys + n.speakerLayouts.keys).sorted().forEach { k ->
-            hardware("Speakers on ${k.substringAfter(':').ifBlank { k.substringBefore(':') }}", a.speakerLayouts[k]?.label ?: "Not set", n.speakerLayouts[k]?.label ?: "Not set")
+            hardware(words("backup_speakers_on", k.substringAfter(':').ifBlank { k.substringBefore(':') }), a.speakerLayouts[k]?.label ?: words("backup_not_set"), n.speakerLayouts[k]?.label ?: words("backup_not_set"))
         }
-        playback("Ask \"Still watching?\"", onOff(a.askStillWatching), onOff(n.askStillWatching))
-        playback("Tunneled playback", onOff(a.tunneling), onOff(n.tunneling))
-        playback("Server deinterlaces", onOff(a.deinterlaceOnServer), onOff(n.deinterlaceOnServer))
-        playback("Match frame rate", a.frameRateMatch.label, n.frameRateMatch.label)
-        playback("Stay at the film's rate", a.refreshHold.label, n.refreshHold.label)
-        playback("3D films", a.threeD.label, n.threeD.label)
-        playback("Dolby Vision profile 7 as 8.1", onOff(a.convertProfile7), onOff(n.convertProfile7))
-        playback("Audio sync", dev.nitrate.core.playback.AudioSync.label(a.audioDelayMs), dev.nitrate.core.playback.AudioSync.label(n.audioDelayMs))
-        playback("Picture-in-picture", onOff(a.pictureInPicture), onOff(n.pictureInPicture))
-        playback("Swipe for brightness and volume", onOff(a.swipeControls), onOff(n.swipeControls))
-        playback("Keep playing in the background", onOff(a.backgroundAudio), onOff(n.backgroundAudio))
-        playback("Writing pane split", a.writingSplit.label, n.writingSplit.label)
-        subtitles(a.subtitleStyle, n.subtitleStyle).forEach { (s, f, t) -> add(Difference("Subtitles", s, f, t)) }
+        playback(words("backup_still_watching"), onOff(a.askStillWatching), onOff(n.askStillWatching))
+        playback(words("backup_tunneled"), onOff(a.tunneling), onOff(n.tunneling))
+        playback(words("backup_deinterlaces"), onOff(a.deinterlaceOnServer), onOff(n.deinterlaceOnServer))
+        playback(words("backup_match_frame_rate"), a.frameRateMatch.label, n.frameRateMatch.label)
+        playback(words("backup_stay_film_rate"), a.refreshHold.label, n.refreshHold.label)
+        playback(words("backup_three_d"), a.threeD.label, n.threeD.label)
+        playback(words("backup_profile7"), onOff(a.convertProfile7), onOff(n.convertProfile7))
+        playback(words("backup_audio_sync"), dev.nitrate.core.playback.AudioSync.label(a.audioDelayMs), dev.nitrate.core.playback.AudioSync.label(n.audioDelayMs))
+        playback(words("backup_pip"), onOff(a.pictureInPicture), onOff(n.pictureInPicture))
+        playback(words("backup_swipe"), onOff(a.swipeControls), onOff(n.swipeControls))
+        playback(words("backup_background_audio"), onOff(a.backgroundAudio), onOff(n.backgroundAudio))
+        playback(words("backup_writing_split"), a.writingSplit.label, n.writingSplit.label)
+        subtitles(a.subtitleStyle, n.subtitleStyle).forEach { (s, f, t) -> add(Difference(words("backup_section_subtitles"), s, f, t)) }
 
-        hardware("Format choices", a.overrides.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${it.value.label}" }.ifEmpty { "None" },
-            n.overrides.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${it.value.label}" }.ifEmpty { "None" })
-        hardware("Height limits", a.codecMaxHeight.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${it.value}p" }.ifEmpty { "None" },
-            n.codecMaxHeight.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${it.value}p" }.ifEmpty { "None" })
-        hardware("8-bit only", list(a.eightBitOnly), list(n.eightBitOnly))
-        hardware("10-bit allowed by test", list(a.tenBitAllowed), list(n.tenBitAllowed))
+        hardware(words("backup_format_choices"), choices(a.overrides), choices(n.overrides))
+        hardware(words("backup_height_limits"), list(a.codecMaxHeight.entries.map { "${it.key} ${it.value}p" }), list(n.codecMaxHeight.entries.map { "${it.key} ${it.value}p" }))
+        hardware(words("backup_eight_bit_only"), list(a.eightBitOnly), list(n.eightBitOnly))
+        hardware(words("backup_ten_bit_allowed"), list(a.tenBitAllowed), list(n.tenBitAllowed))
 
         val plugins = (current.pluginsEnabled.keys + next.pluginsEnabled.keys + current.pluginSettings.keys + next.pluginSettings.keys).sorted()
         for (id in plugins) {
@@ -150,41 +151,44 @@ object DeviceBackups {
             val default = pluginDefaults[id] ?: false
             val wasOn = current.pluginsEnabled[id] ?: default
             val isOn = next.pluginsEnabled[id] ?: default
-            if (wasOn != isOn) add(Difference("Plugins", name, onOff(wasOn), onOff(isOn)))
+            if (wasOn != isOn) add(Difference(words("backup_section_plugins"), Words.plain(name), onOff(wasOn), onOff(isOn)))
             val before = objectOf(current.pluginSettings[id])
             val after = objectOf(next.pluginSettings[id])
             for (key in (before.keys + after.keys).sorted()) {
-                val f = before[key]?.let(::show) ?: "Default"
-                val t = after[key]?.let(::show) ?: "Default"
-                if (f != t) add(Difference("Plugins", "$name: ${words(key)}", f, t))
+                val f = before[key]?.let(::show) ?: words("backup_default")
+                val t = after[key]?.let(::show) ?: words("backup_default")
+                if (f != t) add(Difference(words("backup_section_plugins"), words("backup_plugin_setting", name, settingName(key)), f, t))
             }
         }
     }
 
-    private fun subtitles(a: SubtitleStyle, n: SubtitleStyle): List<Triple<String, String, String>> = listOf(
-        Triple("Size", "${(a.scale * 100).toInt()}%", "${(n.scale * 100).toInt()}%"),
-        Triple("Colour", colour(a.textColor), colour(n.textColor)),
-        Triple("Background", a.background.label, n.background.label),
-        Triple("Edge", a.edge.label, n.edge.label),
-        Triple("Height from the bottom", "${(a.bottomMargin * 100).toInt()}%", "${(n.bottomMargin * 100).toInt()}%"),
-        Triple("Styled (ASS/SSA) subtitles", a.styled.label, n.styled.label),
+    private fun subtitles(a: SubtitleStyle, n: SubtitleStyle): List<Triple<Words, Words, Words>> = listOf<Triple<Words, Words, Words>>(
+        Triple(words("backup_sub_size"), Words.plain("${(a.scale * 100).toInt()}%"), Words.plain("${(n.scale * 100).toInt()}%")),
+        Triple(words("backup_sub_colour"), colour(a.textColor), colour(n.textColor)),
+        Triple(words("backup_sub_background"), Words.of(a.background.label), Words.of(n.background.label)),
+        Triple(words("backup_sub_edge"), Words.of(a.edge.label), Words.of(n.edge.label)),
+        Triple(words("backup_sub_height"), Words.plain("${(a.bottomMargin * 100).toInt()}%"), Words.plain("${(n.bottomMargin * 100).toInt()}%")),
+        Triple(words("backup_sub_styled"), Words.of(a.styled.label), Words.of(n.styled.label)),
     ).filter { it.second != it.third }
 
-    private fun colour(argb: Long) = SubtitleStyle.COLORS.firstOrNull { it.first == argb }?.second ?: "#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0').uppercase()
-    private fun onOff(on: Boolean) = if (on) "On" else "Off"
-    private fun list(items: Collection<String>) = items.sorted().joinToString(", ").ifEmpty { "None" }
+    private fun colour(argb: Long): Words = SubtitleStyle.COLORS.firstOrNull { it.first == argb }?.second?.let { Words.of(it) } ?: Words.plain("#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0').uppercase())
+    private fun onOff(on: Boolean): Words = if (on) words("backup_on") else words("backup_off")
+    private fun list(items: Collection<String>): Words = if (items.isEmpty()) words("backup_none") else Words.plain(items.sorted().joinToString(", "))
+
+    private fun choices(overrides: Map<String, dev.nitrate.core.playback.Override>): Words =
+        if (overrides.isEmpty()) words("backup_none") else overrides.entries.sortedBy { it.key }.map { words("backup_format_choice", it.key, it.value.label) }.joined(words("words_comma"))
 
     private fun objectOf(raw: String?): Map<String, JsonElement> =
         raw?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }.orEmpty()
 
-    private fun show(e: JsonElement): String = when {
-        e is JsonPrimitive && e.content == "true" -> "On"
-        e is JsonPrimitive && e.content == "false" -> "Off"
-        e is JsonPrimitive -> e.content
-        else -> e.toString()
+    private fun show(e: JsonElement): Words = when {
+        e is JsonPrimitive && e.content == "true" -> words("backup_on")
+        e is JsonPrimitive && e.content == "false" -> words("backup_off")
+        e is JsonPrimitive -> Words.plain(e.content)
+        else -> Words.plain(e.toString())
     }
 
     /** "backupToServer" → "Backup to server". */
-    private fun words(key: String): String =
+    private fun settingName(key: String): String =
         key.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase().replaceFirstChar { it.uppercase() }
 }

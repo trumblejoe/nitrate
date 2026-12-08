@@ -1,5 +1,6 @@
 package dev.nitrate.tv
 
+import dev.nitrate.core.words.Words
 import dev.nitrate.core.playback.TrackPill as P
 import dev.nitrate.core.playback.TrackMark as M
 import androidx.compose.ui.test.performScrollToIndex
@@ -1027,7 +1028,7 @@ class TvScreenshotTest {
             val saved = runBlocking { backups.saveBackup().getOrThrow() }
             runBlocking { container.displaySettings.savePrefs("user-1", rowsHome.copy(tvClock = false)) }
             val preview = runBlocking { backups.preview(saved) }
-            check(preview.differences.any { it.setting == "Display settings" }) { "the display settings show as a difference: ${preview.differences}" }
+            check(preview.differences.any { it.setting.key == "backup_display_settings" }) { "the display settings show as a difference: ${preview.differences}" }
             runBlocking { backups.apply(preview) }
             val now = runBlocking { container.displaySettings.prefs("user-1").first() }
             check(now.tvClock) { "the clock is back on, as saved" }
@@ -3662,7 +3663,7 @@ class TvScreenshotTest {
         }
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(
             c.playbackSettings, c.capabilities,
-            receiverOffers = { listOf(dev.nitrate.core.playback.ReceiverOffer("truehd", 1, "Another device on DENON-AVR decodes Dolby TrueHD here")) },
+            receiverOffers = { listOf(dev.nitrate.core.playback.ReceiverOffer("truehd", 1, dev.nitrate.core.words.plural("rfix_others_decode", 1, 1, "DENON-AVR", "Dolby TrueHD"))) },
             receivers = reader,
         )
     }
@@ -5245,9 +5246,9 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.DifferencesPanel(
             "From Living room",
             listOf(
-                dev.nitrate.core.backup.Difference("Radial menu", "Ring 1, up", "Home", "Search"),
-                dev.nitrate.core.backup.Difference("Radial menu", "Ring 1, right", "Search", "Movies"),
-                dev.nitrate.core.backup.Difference("Radial menu", "Ring 2, up", "Empty", "Live TV"),
+                dev.nitrate.core.backup.Difference(Words.plain("Radial menu"), Words.plain("Ring 1, up"), Words.plain("Home"), Words.plain("Search")),
+                dev.nitrate.core.backup.Difference(Words.plain("Radial menu"), Words.plain("Ring 1, right"), Words.plain("Search"), Words.plain("Movies")),
+                dev.nitrate.core.backup.Difference(Words.plain("Radial menu"), Words.plain("Ring 2, up"), Words.plain("Empty"), Words.plain("Live TV")),
             ),
             {}, {},
         )

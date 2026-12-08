@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -95,7 +96,7 @@ internal fun RestoreChooser(
                 selected = false,
                 onClick = { message = null; scope.launch { preview = runCatching { manager.preview(b) }.getOrNull() ?: run { message = unreadable; null } } },
                 headlineContent = { Text(title(b, manager.deviceId)) },
-                supportingContent = { Text(stringResource(R.string.device_backup_backup_line, b.appLabel, b.model, age(b.savedAtMs))) },
+                supportingContent = { Text(stringResource(R.string.device_backup_backup_line, b.appLabel.text(), b.model, age(b.savedAtMs))) },
                 modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
             )
         }
@@ -133,13 +134,13 @@ internal fun DifferencesPanel(intro: String, differences: List<dev.nitrate.core.
         ListItem(selected = false, onClick = onBack, headlineContent = { Text(stringResource(R.string.device_backup_back)) })
         if (n == 0) Text(stringResource(R.string.device_backup_already_same))
         differences.groupBy { it.section }.forEach { (section, list) ->
-            Text(section, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+            Text(section.text(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
             list.forEach { d ->
                 ListItem(
                     selected = false,
                     onClick = {},
-                    headlineContent = { Text(d.setting) },
-                    supportingContent = { Text("${d.from}  →  ${d.to}") },
+                    headlineContent = { Text(d.setting.text()) },
+                    supportingContent = { Text(stringResource(R.string.device_backup_from_to, d.from.text(), d.to.text())) },
                 )
             }
         }
@@ -242,7 +243,7 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
         }
         groups.forEach { (device, list) ->
             item(key = "dev-" + device.deviceId) {
-                Text((if (device.deviceId == manager.deviceId) stringResource(R.string.device_backup_this_tv) else device.deviceName) + " · " + device.appLabel,
+                Text((if (device.deviceId == manager.deviceId) stringResource(R.string.device_backup_this_tv) else device.deviceName) + " · " + device.appLabel.text(),
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp))
             }
             items(list, key = { it.profileId + "|" + it.slot }) { b ->

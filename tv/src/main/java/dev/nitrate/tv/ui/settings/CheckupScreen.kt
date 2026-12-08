@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -158,7 +160,7 @@ fun CheckupScreen(
                 ListItem(
                     selected = false, onClick = { if (o.inUse) onOpen(CheckupPart.SPEAKERS) },
                     headlineContent = { Text(if (o.inUse) stringResource(R.string.checkup_screen_output_in_use, o.label) else o.label) },
-                    supportingContent = { Text(Checkup.outputDetail(o, ::dateOf)) },
+                    supportingContent = { Text(Checkup.outputDetail(o, ::dateOf).text()) },
                     modifier = Modifier.widthIn(max = 860.dp),
                 )
             }
@@ -270,7 +272,7 @@ fun CheckupScreen(
         Text(stringResource(R.string.checkup_screen_put_back_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.checkup_screen_as_before, partTitle(snap.part), dateOf(snap.atMs)), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         undo.forEach { d ->
-            Text("${d.setting}: ${d.from} → ${d.to}", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.checkup_run_screen_change_line, d.setting.text(), d.from.text(), d.to.text()), style = MaterialTheme.typography.bodyLarge)
         }
         Text(stringResource(R.string.checkup_screen_results_kept), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
@@ -295,20 +297,21 @@ private fun CheckupLine(item: CheckupItem, modifier: Modifier, onClick: () -> Un
     val lastRun = item.lastMs?.let { stringResource(R.string.checkup_screen_last_run, dateOf(it)) }
     val detail = buildList {
         if (item.reasons.isNotEmpty()) addAll(item.reasons) else if (item.state == CheckupState.TO_DO) add(item.part.covers)
-        lastRun?.let { add(it) }
+        lastRun?.let { add(Words.plain(it)) }
         if (item.due) add(item.part.takes)
         // A part the phone can do says so ("With your phone: fewer questions").
-        dev.nitrate.core.setup.PhoneCheck.line(item)?.let(::add)
-    }.joinToString(" · ")
+        dev.nitrate.core.setup.PhoneCheck.line(item)?.let { add(Words.plain(it)) }
+    }.joined().text()
     ListItem(
         selected = false, onClick = onClick, enabled = item.state != CheckupState.NOT_HERE,
-        headlineContent = { Text(item.part.title) },
+        headlineContent = { Text(item.part.title.text()) },
         supportingContent = { Text(detail) },
-        trailingContent = { Text(if (item.due) item.state.label else "›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        trailingContent = { Text(if (item.due) item.state.label.text() else "›", color = dev.nitrate.tv.ui.theme.accentText()) },
         modifier = modifier.widthIn(max = 860.dp),
     )
 }
 
-private fun partTitle(id: String) = Checkup.partTitle(id)
+@Composable
+private fun partTitle(id: String) = Checkup.partTitle(id).text()
 
 private fun dateOf(ms: Long): String = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(ms))

@@ -1,5 +1,8 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.checkup_screen_change_line
+import dev.nitrate.core.words.joined
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -92,9 +95,9 @@ fun CheckupScreen(actions: AppActions) {
         items(items, key = { it.part.id }) { item ->
             ListItem(
                 modifier = Modifier.clickable { if (item.part == CheckupPart.SPEAKERS) actions.nav.navigate(SettingsPageRoute(SettingsPage.SOUND.name)) },
-                headlineContent = { Text(item.part.title) },
-                supportingContent = { Text((item.reasons.ifEmpty { listOf(item.part.covers) }).joinToString(" · ")) },
-                trailingContent = { Text(if (item.due) item.state.label else "›", color = MaterialTheme.colorScheme.primary) },
+                headlineContent = { Text(item.part.title.text()) },
+                supportingContent = { Text(item.reasons.ifEmpty { listOf(item.part.covers) }.joined().text()) },
+                trailingContent = { Text(if (item.due) item.state.label.text() else "›", color = MaterialTheme.colorScheme.primary) },
             )
         }
         // Formats whose sources disagree (What this device plays).
@@ -116,7 +119,7 @@ fun CheckupScreen(actions: AppActions) {
             items(outputs, key = { "out/${it.key}" }) { o ->
                 ListItem(
                     headlineContent = { Text(o.label + if (o.inUse) " · " + stringResource(Res.string.checkup_screen_in_use) else "") },
-                    supportingContent = { Text(Checkup.outputDetail(o) { ms -> dev.nitrate.mobile.platform.formatDate(ms) }) },
+                    supportingContent = { Text(Checkup.outputDetail(o) { ms -> dev.nitrate.mobile.platform.formatDate(ms) }.text()) },
                 )
             }
         }
@@ -157,7 +160,7 @@ fun CheckupScreen(actions: AppActions) {
             item {
                 ListItem(
                     modifier = Modifier.clickable { confirmUndo = true },
-                    headlineContent = { Text(stringResource(Res.string.checkup_screen_settings_before, Checkup.partTitle(snap.part))) },
+                    headlineContent = { Text(stringResource(Res.string.checkup_screen_settings_before, Checkup.partTitle(snap.part).text())) },
                     supportingContent = { Text(pluralStringResource(Res.plurals.checkup_screen_undo_line, undo.size, dev.nitrate.mobile.platform.formatDate(snap.atMs), undo.size)) },
                 )
             }
@@ -172,7 +175,7 @@ fun CheckupScreen(actions: AppActions) {
         title = { Text(stringResource(Res.string.checkup_screen_undo_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SettingsUndo.changes(s, snap).forEach { d -> Text("${d.setting}: ${d.from} → ${d.to}", style = MaterialTheme.typography.bodyMedium) }
+                SettingsUndo.changes(s, snap).forEach { d -> Text(stringResource(Res.string.checkup_screen_change_line, d.setting.text(), d.from.text(), d.to.text()), style = MaterialTheme.typography.bodyMedium) }
                 Text(stringResource(Res.string.checkup_screen_undo_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },

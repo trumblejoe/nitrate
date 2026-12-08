@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -9,21 +11,21 @@ import kotlinx.serialization.Serializable
  * The user's choice for one format on this device; none is Automatic (what the device reports, and
  * what the device check measured). The names are stored: never rename them.
  */
-enum class Override(val label: String) { ALWAYS("This device"), NEVER("Server converts") }
+enum class Override(val label: Words) { ALWAYS(words("psettings_device")), NEVER(words("psettings_server_converts")) }
 
 /** How DTS sound leaves this device ([PlaybackSettings.dtsOutput]). */
-enum class DtsOutput(val label: String) {
-    PASS_THROUGH("Pass through DTS-HD"),
-    CORE("Core only"),
-    DECODE("Decode here"),
+enum class DtsOutput(val label: Words) {
+    PASS_THROUGH(words("psettings_pass_through_dts_hd")),
+    CORE(words("psettings_core_only")),
+    DECODE(words("psettings_decode_here")),
 }
 
 @Serializable
-enum class MaxResolution(val label: String, val width: Int?, val height: Int?) {
-    AUTO("Auto", null, null),
-    UHD("4K", 3840, 2160),
-    FHD("1080p", 1920, 1080),
-    HD("720p", 1280, 720),
+enum class MaxResolution(val label: Words, val width: Int?, val height: Int?) {
+    AUTO(words("psettings_auto"), null, null),
+    UHD(Words.plain("4K"), 3840, 2160),
+    FHD(Words.plain("1080p"), 1920, 1080),
+    HD(Words.plain("720p"), 1280, 720),
 }
 
 /**
@@ -31,10 +33,10 @@ enum class MaxResolution(val label: String, val width: Int?, val height: Int?) {
  * size (a 4K film for a 1080p TV is made 1080p, a quarter of the work), or smaller still to spare a
  * modest server. Never touches what plays as it is or is only repackaged.
  */
-enum class ConvertSize(val label: String, val height: Int?) {
-    SCREEN("Screen's size", null),
-    FHD("1080p", 1080),
-    HD("720p", 720),
+enum class ConvertSize(val label: Words, val height: Int?) {
+    SCREEN(words("psettings_screen_s_size"), null),
+    FHD(Words.plain("1080p"), 1080),
+    HD(Words.plain("720p"), 720),
 }
 
 /**

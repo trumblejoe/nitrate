@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -51,7 +52,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SpeakerChips(output: SoundOutput, current: SpeakerLayout?, onPick: (SpeakerLayout) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SpeakerLayout.entries.forEach { l -> FilterChip(selected = current == l, onClick = { onPick(l) }, label = { Text(l.label) }) }
+        SpeakerLayout.entries.forEach { l -> FilterChip(selected = current == l, onClick = { onPick(l) }, label = { Text(l.label.text()) }) }
     }
 }
 
@@ -87,7 +88,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             Text(stringResource(Res.string.speakers_ui_other_outputs), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
             others.forEach { (key, layout) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${key.substringAfter(':').ifBlank { key.substringBefore(':') }}: ${layout.label}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text("${key.substringAfter(':').ifBlank { key.substringBefore(':') }}: ${layout.label.text()}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = { update { it.copy(speakerLayouts = it.speakerLayouts - key) } }) { Text(stringResource(Res.string.speakers_ui_forget)) }
                 }
             }
@@ -112,8 +113,8 @@ fun SpeakersQuestion(
                 Text(stringResource(Res.string.speakers_ui_connected_to, output.label), style = MaterialTheme.typography.bodySmall)
                 SpeakerLayout.entries.forEach { l ->
                     Row(Modifier.fillMaxWidth().clickable { onAnswer(l) }.padding(vertical = 8.dp)) {
-                        Text(l.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 14.dp))
-                        Text(l.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(l.label.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 14.dp))
+                        Text(l.detail.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

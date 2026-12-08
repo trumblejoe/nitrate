@@ -29,9 +29,9 @@ data class AudioPath(
     /** Android's own mixer rate: decoded sound is usually converted to this before it leaves. */
     val mixerRateHz: Int? = null,
     /** Where it goes ("DENON-AVR (HDMI) · speakers 5.1"). */
-    val output: String? = null,
+    val output: Words? = null,
     /** Stereo spread over the speakers here ("5.1"), or null. */
-    val upmixedTo: String? = null,
+    val upmixedTo: Words? = null,
     /** Nitrate's sound processing switched on (night mode, dialogue boost). */
     val processing: List<Words> = emptyList(),
     /** For surround formats a receiver could take untouched but that were decoded here: why. */
@@ -48,7 +48,7 @@ data class AudioPath(
         }
         val out = listOfNotNull(outFormat, channels(outChannels), rate(outRateHz))
         if (out.isNotEmpty()) add(words("audiopath_audio_out") to out.joinedAll())
-        output?.let { add(words("audiopath_output") to Words.of(it)) }
+        output?.let { add(words("audiopath_output") to it) }
         decodedWhy?.takeIf { delivery == AudioDelivery.DECODED }?.let { add(words("audiopath_why_decoded") to it) }
         if (delivery == AudioDelivery.DECODED && mixerRateHz != null && outRateHz != null && mixerRateHz != outRateHz) {
             add(words("audiopath_android_mixer") to words("audiopath_converted_unless_device_sends", rate(mixerRateHz)!!))
@@ -80,6 +80,10 @@ data class AudioPath(
     private fun rate(hz: Int?) = hz?.takeIf { it > 0 }?.let { words("audiopath_khz", if (it % 1000 == 0) "${it / 1000}" else formatOneDecimal(it / 1000.0)) }
 
     companion object {
+        /** Where the audio goes in words: the output's [name], and its [speakers] where they're set. */
+        fun outputWords(name: String, speakers: SpeakerLayout?): Words =
+            speakers?.let { words("audiopath_output_speakers", name, it.label) } ?: Words.plain(name)
+
         /** Formats a TV or receiver can take untouched (bitstream), by the server's codec names. */
         val BITSTREAM_CODECS = setOf("ac3", "eac3", "dts", "truehd", "mlp")
 

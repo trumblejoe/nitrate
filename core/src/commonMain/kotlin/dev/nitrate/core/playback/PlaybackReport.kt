@@ -95,11 +95,11 @@ data class PlaybackReport(
             ?.let { off -> line("Video codecs not allowed (the server converts them): ${off.joinToString(", ") { it.id }}") }
         line("Audio: ${CapabilityRules.audioCodecs(caps, settings).filter { it.allowed }.joinToString(", ") { it.id }}")
         line("Ranges shown as they are: ${CapabilityRules.allowedRangeTypes(caps, settings).joinToString(", ")}")
-        line("Max bitrate ${settings.maxBitrate / 1_000_000} Mbps, max resolution ${settings.maxResolution.label}, direct play ${settings.allowDirectPlay}, direct stream ${settings.allowDirectStream}")
+        line("Max bitrate ${settings.maxBitrate / 1_000_000} Mbps, max resolution ${settings.maxResolution.name}, direct play ${settings.allowDirectPlay}, direct stream ${settings.allowDirectStream}")
         settings.wiringNow?.let { w -> line("Connected: ${w.label} (${w.source.label}${w.why.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""})") }
-        line("Match frame rate: ${settings.frameRateMatch.label}. Tunneled playback ${if (settings.tunneling) "on" else "off"}, server deinterlaces ${if (settings.deinterlaceOnServer) "on" else "off"}, server converts at ${settings.convertSize.label}, audio sync ${AudioSync.label(settings.audioDelayMs)}, sound ${SoundMode.of(settings).label}, 3D: ${settings.threeD.label}")
-        line("Dolby Vision profile 7 plays ${CapabilityRules.profile7(caps, settings).label}")
-        if (settings.overrides.isNotEmpty()) line("Format choices: ${settings.overrides.entries.joinToString(", ") { "${it.key}=${it.value.label}" }}")
+        line("Match frame rate: ${settings.frameRateMatch.name}. Tunneled playback ${if (settings.tunneling) "on" else "off"}, server deinterlaces ${if (settings.deinterlaceOnServer) "on" else "off"}, server converts at ${settings.convertSize.name}, audio sync ${AudioSync.label(settings.audioDelayMs)}, sound ${SoundMode.of(settings).name}, 3D: ${settings.threeD.name}")
+        line("Dolby Vision profile 7 plays ${CapabilityRules.profile7(caps, settings).name}")
+        if (settings.overrides.isNotEmpty()) line("Format choices: ${settings.overrides.entries.joinToString(", ") { "${it.key}=${it.value.name}" }}")
         if (settings.codecMaxHeight.isNotEmpty()) line("Height limits: ${settings.codecMaxHeight}")
         if (settings.codecMaxLevel.isNotEmpty()) line("Level limits: " + settings.codecMaxLevel.entries.joinToString { "${it.key} ${CodecLevels.label(it.key, it.value)}" })
         if (settings.codecMaxRefs.isNotEmpty()) line("Reference-frame limits: ${settings.codecMaxRefs}")

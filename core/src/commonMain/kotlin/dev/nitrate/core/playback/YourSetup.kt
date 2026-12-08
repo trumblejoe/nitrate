@@ -132,7 +132,7 @@ object YourSetup {
         val base = screenFilm(display, settings)
         if (measured == null) return base
         // Measured under another setting: the screen's verdict, said to be unmeasured since.
-        val then = if (measured.judders) words("setup_phone_measured_judder", measured.seen.frameRateMatch?.label.orEmpty(), match.label) else words("setup_phone_measured_even", measured.seen.frameRateMatch?.label.orEmpty(), match.label)
+        val then = if (measured.judders) words("setup_phone_measured_judder", (measured.seen.frameRateMatch?.label ?: Words.NONE), match.label) else words("setup_phone_measured_even", (measured.seen.frameRateMatch?.label ?: Words.NONE), match.label)
         return when {
             measured.judders && match == FrameRateMatch.ALWAYS || base == null -> Verdict(
                 Area.FILM, State.NOT_SURE, words("setup_not_measured_since"), listOf(then, words("setup_check_film_again")).joined(), source = CheckSource.PHONE,

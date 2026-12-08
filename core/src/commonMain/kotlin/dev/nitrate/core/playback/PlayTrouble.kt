@@ -181,7 +181,7 @@ object PlayTrouble {
         val p = picture(key) ?: return null
         val always = SettingsChange.ConvertHere(p.codec) to words("trouble_server_converts")
         // The step before the server: Nitrate's decoder, where it takes this picture (1080p or less; 10-bit only for H.264).
-        val nitrate = (SettingsChange.UseNitrateDecoder(p.codec) to Words.of(NitrateDecoder.LABEL)).takeIf {
+        val nitrate = (SettingsChange.UseNitrateDecoder(p.codec) to NitrateDecoder.LABEL).takeIf {
             !p.nitrate && p.codec in nitrateDecodes && p.codec !in settings.nitrateDecoder && p.size != "2160" && (!p.tenBit || p.codec == "h264")
         }
         val fix = when {

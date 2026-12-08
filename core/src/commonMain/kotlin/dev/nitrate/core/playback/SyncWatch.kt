@@ -1,25 +1,30 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /** What knocked sound and picture out of step while playing, in plain words. */
-enum class SyncTrouble(val title: String) {
+enum class SyncTrouble(val title: Words) {
     /** The sound ran out of data several times: each gap can leave it a little off the picture. */
-    SOUND_GAPS("Audio kept running out of data"),
+    SOUND_GAPS(words("sync_sound_gaps")),
     /** Frames went to the screen after their time, again and again: the picture fell behind the sound. */
-    PICTURE_LATE("Picture behind the sound"),
+    PICTURE_LATE(words("sync_picture_late")),
     /** The sound output failed and restarted. */
-    SOUND_RESTARTED("Sound restarted"),
+    SOUND_RESTARTED(words("sync_sound_restarted")),
     /** The file's own timing jumped (a gap or a step in its timestamps). */
-    TIMING_JUMP("The file's timing jumped"),
+    TIMING_JUMP(words("sync_timing_jump")),
     /**
      * The player's idea of where the sound is crept away from real time while playing smoothly:
      * the picture follows that idea, so it drifted off the sound actually heard (typically sound
      * passed through to a receiver, whose timing the device reads poorly).
      */
-    DRIFT("Sound and picture drifted apart"),
+    DRIFT(words("sync_drift")),
 }
 
 /** A sync problem seen while playing: what, in a sentence, and whether having the server convert it helps. */
-data class SyncWarning(val trouble: SyncTrouble, val text: String, val convertHelps: Boolean)
+data class SyncWarning(val trouble: SyncTrouble, val text: Words, val convertHelps: Boolean) {
+    /** "Audio drift: …", for the player's Info and the log. */
+    val line: Words get() = words("sync_trouble_line", trouble.title, text)
+}
 
 /**
  * Watches the player's signals for sound and picture falling out of step. Media3 times every
@@ -153,9 +158,8 @@ class SyncWatch {
             raise(
                 SyncWarning(
                     SyncTrouble.DRIFT,
-                    "Sound and picture drifted apart $fixes times (about ${kotlin.math.abs(offset)} ms each time)${if (passedThrough) " with $context" else ""}. Each time it was lined up again; " +
-                        if (passedThrough) "letting this device decode the audio instead usually stops it for good."
-                        else "this device decodes this audio itself and is falling behind with it, so having the server convert just the audio usually stops it.",
+                    if (passedThrough) words("sync_drift_passed", fixes, kotlin.math.abs(offset), context)
+                    else words("sync_drift_decoded", fixes, kotlin.math.abs(offset)),
                     convertHelps = !passedThrough,
                 ),
             )
@@ -182,8 +186,7 @@ class SyncWatch {
         if (underruns.size >= UNDERRUNS) raise(
             SyncWarning(
                 SyncTrouble.SOUND_GAPS,
-                "The audio ran out of data ${underruns.size} times in a minute, which can leave it a little off the picture. " +
-                    "Usually a slow network or a busy device; reloading from here lines them up again.",
+                words("sync_gaps_text", underruns.size),
                 convertHelps = true,
             ),
         )
@@ -208,8 +211,7 @@ class SyncWatch {
             raise(
                 SyncWarning(
                     SyncTrouble.PICTURE_LATE,
-                    "Frames keep reaching the screen about $behindMs ms after their time, so the picture runs behind the sound. " +
-                        "This device is struggling to decode it; having the server convert it to something lighter keeps them together.",
+                    words("sync_late_text", behindMs),
                     convertHelps = true,
                 ),
             )
@@ -219,7 +221,7 @@ class SyncWatch {
     /** The sound output failed (and Media3 set it up again). */
     fun soundRestarted(atMs: Long) {
         if (!settled(atMs)) return
-        raise(SyncWarning(SyncTrouble.SOUND_RESTARTED, "The sound output stopped and started again, which can leave it off the picture. Reloading from here lines them up again.", convertHelps = false))
+        raise(SyncWarning(SyncTrouble.SOUND_RESTARTED, words("sync_restarted_text"), convertHelps = false))
     }
 
     /** The player's position jumped by itself (not a seek or the next item): the file's timestamps. */
@@ -228,8 +230,7 @@ class SyncWatch {
         raise(
             SyncWarning(
                 SyncTrouble.TIMING_JUMP,
-                "The file's timing jumped by itself, a sign of a gap or a fault in how it was made. If sound and picture drift apart, " +
-                    "having the server convert it rebuilds the timing; Library health lists files the server found like this.",
+                words("sync_jump_text"),
                 convertHelps = true,
             ),
         )

@@ -357,8 +357,8 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         }
                         offers.forEach { o ->
                             ListItem(
-                                headlineContent = { Text(o.headline) },
-                                trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }) { Text(o.action) } },
+                                headlineContent = { Text(o.headline.text()) },
+                                trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }) { Text(o.action.text()) } },
                             )
                         }
                     }
@@ -370,7 +370,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         supportingContent = {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SoundMode.entries.forEach { m -> FilterChip(selected = playback.soundMode == m, onClick = { updatePlayback { it.withSoundMode(m) } }, label = { Text(m.label) }) }
+                                    SoundMode.entries.forEach { m -> FilterChip(selected = playback.soundMode == m, onClick = { updatePlayback { it.withSoundMode(m) } }, label = { Text(m.label.text()) }) }
                                 }
                                 if (playback.soundMode != SoundMode.NORMAL) Text(stringResource(Res.string.settings_pages_no_atmos))
                             }
@@ -441,7 +441,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 if (caps.audio["dts"]?.passthrough == true || playback.dtsOutput != dev.nitrate.core.playback.DtsOutput.PASS_THROUGH) item {
                     val all = dev.nitrate.core.playback.DtsOutput.entries
                     val o = playback.dtsOutput
-                    Choice("DTS", o.label) { updatePlayback { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
+                    Choice("DTS", o.label.text()) { updatePlayback { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
                 }
                 (playback.decodeHere - "dts").sorted().forEach { codec ->
                     item {
@@ -488,13 +488,13 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 }
                 item {
                     val t = playback.threeD
-                    Choice(stringResource(Res.string.settings_pages_three_d), t.label) {
+                    Choice(stringResource(Res.string.settings_pages_three_d), t.label.text()) {
                         val all = dev.nitrate.core.playback.ThreeDMode.entries
                         updatePlayback { it.copy(threeD = all[(t.ordinal + 1) % all.size]) }
                     }
                 }
                 item {
-                    Choice(stringResource(Res.string.settings_pages_max_resolution), playback.maxResolution.label) {
+                    Choice(stringResource(Res.string.settings_pages_max_resolution), playback.maxResolution.label.text()) {
                         updatePlayback { it.copy(maxResolution = MaxResolution.entries[(it.maxResolution.ordinal + 1) % MaxResolution.entries.size]) }
                     }
                 }
@@ -503,7 +503,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { Toggle(stringResource(Res.string.settings_pages_allow_direct_stream), null, playback.allowDirectStream) { v -> updatePlayback { it.copy(allowDirectStream = v) } } }
                 item { Toggle(stringResource(Res.string.settings_pages_deinterlace), stringResource(Res.string.settings_pages_deinterlace_detail), playback.deinterlaceOnServer) { v -> updatePlayback { it.copy(deinterlaceOnServer = v) } } }
                 item {
-                    Choice(stringResource(Res.string.settings_pages_convert_size), playback.convertSize.label) {
+                    Choice(stringResource(Res.string.settings_pages_convert_size), playback.convertSize.label.text()) {
                         val all = dev.nitrate.core.playback.ConvertSize.entries
                         updatePlayback { it.copy(convertSize = all[(it.convertSize.ordinal + 1) % all.size]) }
                     }
@@ -834,7 +834,7 @@ internal fun Capability(
         },
         trailingContent = {
             Text(
-                dev.nitrate.core.playback.NitrateDecoder.label(settings, cap.id) + " · " + if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).text().removeSuffix(" play") else dev.nitrate.core.playback.Decoders.serverConverts(cap.id).text(),
+                dev.nitrate.core.playback.NitrateDecoder.label(settings, cap.id).text() + " · " + if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).text().removeSuffix(" play") else dev.nitrate.core.playback.Decoders.serverConverts(cap.id).text(),
                 color = if (cap.allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
         },

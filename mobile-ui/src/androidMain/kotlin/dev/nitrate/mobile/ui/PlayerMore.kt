@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.subtitle_look_save_note
 import dev.nitrate.mobile.ui.res.subtitle_look_save
 import dev.nitrate.mobile.ui.res.subtitle_look_saved
@@ -167,7 +168,7 @@ fun PlayerMoreSheet(
                         FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text(stringResource(Res.string.player_more_end_of_this)) })
                     }
                     Section(stringResource(Res.string.player_more_sound)) {
-                        dev.nitrate.core.playback.SoundMode.entries.forEach { m -> FilterChip(selected = sound == m, onClick = { setSound(actions, session, m) }, label = { Text(m.label) }) }
+                        dev.nitrate.core.playback.SoundMode.entries.forEach { m -> FilterChip(selected = sound == m, onClick = { setSound(actions, session, m) }, label = { Text(m.label.text()) }) }
                     }
                     val playbackNow by actions.container.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
                     val output by session.soundOutput.collectAsState()

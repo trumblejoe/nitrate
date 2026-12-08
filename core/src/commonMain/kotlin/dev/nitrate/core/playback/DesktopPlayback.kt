@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.words
+
 /**
  * What the desktop app's player (libmpv, LGPL build: FFmpeg's decoders, D3D11/DXVA2 or NVDEC
  * hardware decoding where the PC has it, libplacebo for HDR and Dolby Vision, libass for styled
@@ -99,10 +103,10 @@ object DesktopPlayback {
     }
 
     /** The words for Info's sound processing line, or null when nothing's done to it. */
-    fun processingWords(mode: SoundMode, channels: Int?, upmixTo: Int?): String? = listOfNotNull(
-        upmixTo?.takeIf { (channels ?: 2) == 2 }?.let(LAYOUTS::get)?.let { "Upmixed to $it" },
+    fun processingWords(mode: SoundMode, channels: Int?, upmixTo: Int?): Words? = listOfNotNull(
+        upmixTo?.takeIf { (channels ?: 2) == 2 }?.let(LAYOUTS::get)?.let { words("desktop_upmixed_to", it) },
         mode.label.takeIf { mode != SoundMode.NORMAL },
-    ).joinToString(" · ").ifEmpty { null }
+    ).takeIf { it.isNotEmpty() }?.joined()
 
     /** Channel counts FFmpeg names, as decoders order them (FL FR FC LFE, then the rest). */
     private val LAYOUTS = mapOf(4 to "3.1", 6 to "5.1", 8 to "7.1")

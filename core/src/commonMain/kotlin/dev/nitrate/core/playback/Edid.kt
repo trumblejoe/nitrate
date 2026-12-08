@@ -104,7 +104,7 @@ data class EdidFacts(
         name.ifBlank { maker }.takeIf { it.isNotBlank() },
         listOfNotNull(videoLatencyMs?.let { "picture $it ms" }, audioLatencyMs?.let { "audio $it ms" }).takeIf { it.isNotEmpty() }?.joinToString(", "),
         (formats.map { formatName(it) } + listOfNotNull(pcmChannels?.let { "PCM $it ch" })).takeIf { it.isNotEmpty() }?.joinToString(", "),
-        speakerLayout?.let { l -> "speakers ${l.label}" + (heightSpeakers.takeIf { it > 0 }?.let { ".$it" } ?: "") },
+        speakerLayout?.let { l -> "speakers ${l.layout ?: l.name}" + (heightSpeakers.takeIf { it > 0 }?.let { ".$it" } ?: "") },
         hdr.takeIf { it.isNotEmpty() }?.joinToString(", ") { when (it) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> it } }
             ?.let { h -> h + (hdrMaxNits?.let { " (up to $it nits)" } ?: "") },
     ).joinToString(" · ")

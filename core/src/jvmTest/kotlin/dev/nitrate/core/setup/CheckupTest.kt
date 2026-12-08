@@ -16,6 +16,8 @@ import dev.nitrate.core.playback.SoundOutput
 import dev.nitrate.core.playback.SoundTimingResult
 import dev.nitrate.core.playback.SpeakerLayout
 import dev.nitrate.core.playback.TimingVerdict
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.assertEquals
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -42,7 +44,7 @@ class CheckupTest {
         val items = Checkup.items(facts(PlaybackSettings()))
         assertEquals(CheckupPart.entries.toSet(), items.map { it.part }.toSet())
         assertTrue(items.all { it.state == CheckupState.TO_DO })
-        assertEquals(listOf("New sound output: DENON-AVR (HDMI)"), items.first { it.part == CheckupPart.SPEAKERS }.reasons)
+        assertEquals(listOf("New audio output: DENON-AVR (HDMI)"), items.first { it.part == CheckupPart.SPEAKERS }.reasons)
     }
 
     @Test fun `a phone or computer has only its speakers, and none for a stereo output`() {
@@ -132,7 +134,7 @@ class CheckupTest {
         assertEquals(emptySet(), back.decodeHere)
         assertEquals(found, back.deviceCheck)
         assertEquals(now.hdmi, back.hdmi)
-        val lines = SettingsUndo.changes(now, snap).map { it.setting }
+        val lines = SettingsUndo.changes(now, snap).map { it.setting.english() }
         assertTrue("Audio sync" in lines && "Decoded here" in lines, lines.toString())
         assertTrue(SettingsUndo.changes(back, snap).isEmpty())
     }

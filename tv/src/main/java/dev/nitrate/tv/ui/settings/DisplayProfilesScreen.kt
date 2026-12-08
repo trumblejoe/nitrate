@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.core.words.Words
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,7 +49,7 @@ internal fun dialDifferences(current: List<String?>, from: List<String?>, catalo
     (0 until maxOf(current.size, from.size)).mapNotNull { i ->
         val a = current.getOrNull(i)?.let { catalog.entries[it]?.label } ?: emptySpot
         val b = from.getOrNull(i)?.let { catalog.entries[it]?.label } ?: emptySpot
-        if (a == b) null else Difference(radialMenu, spot(i), a, b)
+        if (a == b) null else Difference(Words.plain(radialMenu), Words.plain(spot(i)), Words.plain(a), Words.plain(b))
     }
 
 /**

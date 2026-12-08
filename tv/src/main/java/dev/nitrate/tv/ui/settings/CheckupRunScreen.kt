@@ -1,5 +1,8 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.core.words.code
+import dev.nitrate.core.words.joined
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,7 +80,7 @@ fun CheckupRunScreen(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.checkup_run_screen_progress, at + 1, parts.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            val next = parts.getOrNull(at + 1)?.part?.title
+            val next = parts.getOrNull(at + 1)?.part?.title?.text()
             OutlinedButton(onClick = { at += 1 }, modifier = Modifier.focusRequester(nextFocus)) {
                 Text(if (next != null) stringResource(R.string.checkup_run_screen_next, next) else stringResource(R.string.checkup_run_screen_finish))
             }
@@ -99,7 +102,7 @@ fun CheckupRunScreen(
                     var waiting by remember { mutableStateOf(false) }
                     Text(stringResource(R.string.checkup_run_screen_audio_sync_title), style = MaterialTheme.typography.headlineMedium)
                     Text(stringResource(R.string.checkup_run_screen_on_phone, dev.nitrate.core.setup.PhoneCheck.TITLE), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.checkup_run_screen_keep_open, CheckupPart.AUDIO_SYNC.takes), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.checkup_run_screen_keep_open, CheckupPart.AUDIO_SYNC.takes.text()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.checkup_run_screen_arrives), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = { waiting = true }, modifier = Modifier.focusRequester(ask)) { Text(stringResource(R.string.checkup_run_screen_ask_phone)) }
                     if (waiting) PhoneCheckWaiting(
@@ -147,8 +150,8 @@ private fun CheckupSummary(container: AppContainer, ran: List<CheckupPart>, onDo
         items(now.filter { it.part in ran }, key = { it.part.id }) { i ->
             ListItem(
                 selected = false, onClick = {},
-                headlineContent = { Text(i.part.title) },
-                supportingContent = { Text((listOf(i.state.label) + i.reasons).joinToString(" · ")) },
+                headlineContent = { Text(i.part.title.text()) },
+                supportingContent = { Text((listOf(i.state.label) + i.reasons).joined().text()) },
                 modifier = Modifier.widthIn(max = 860.dp),
             )
         }
@@ -158,9 +161,9 @@ private fun CheckupSummary(container: AppContainer, ran: List<CheckupPart>, onDo
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp),
             )
         }
-        if (!undone) items(changes, key = { "${it.section}/${it.setting}" }) { d ->
+        if (!undone) items(changes, key = { "${it.section.code()}/${it.setting.code()}" }) { d ->
             // Undo's list runs now → before; what changed reads before → now.
-            Text(stringResource(R.string.checkup_run_screen_change_line, d.setting, d.to, d.from), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 2.dp))
+            Text(stringResource(R.string.checkup_run_screen_change_line, d.setting.text(), d.to.text(), d.from.text()), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 2.dp))
         }
     }
 }

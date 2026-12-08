@@ -51,7 +51,7 @@ data class VideoPath(
     /** An Amazon Fire TV, whose Dynamic Range setting decides what goes out. */
     val fireTv: Boolean = false,
     /** Sound and picture knocked out of step while playing ([SyncWatch]), in a sentence. */
-    val syncTrouble: String? = null,
+    val syncTrouble: Words? = null,
     /** HDR on a screen without it: true when this device's decoder turned it into SDR, false when it was asked and didn't ([ToneMapping]); null when not asked. */
     val toneMapped: Boolean? = null,
     /** HDR on a screen Android says can't show it, not asked for as SDR on purpose: why ("your TV showed it in the TV check"; [ToneMapping.notAskedBecause]). */
@@ -138,7 +138,7 @@ data class VideoPath(
         if (content != null && display != null && !cadenceFits(content, display)) {
             add(words("videopath_judder_note", fps(content), fps(display)))
         }
-        syncTrouble?.let { add(Words.of(it)) }
+        syncTrouble?.let { add(it) }
         if (droppedFrames >= DROPPED_WARN) add(words("videopath_dropped_note"))
         val need = fileBps
         if (need != null && networkBps != null && networkBps in 1 until need && (bufferedMs ?: Long.MAX_VALUE) < LOW_BUFFER_MS) {

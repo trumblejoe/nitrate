@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
+import dev.nitrate.android.words.string
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -433,7 +435,7 @@ internal fun ScreenSheetRow(
                     val s = sheet ?: return@OutlinedButton
                     sent = context.getString(R.string.receiver_settings_sending)
                     scope.launch {
-                        sent = runCatching { sendLog(s.log(kept, dev.nitrate.tv.BuildConfig.VERSION_NAME, android.os.Build.MODEL)) }
+                        sent = runCatching { sendLog(s.log(kept, dev.nitrate.tv.BuildConfig.VERSION_NAME, android.os.Build.MODEL) { it.string() }) }
                             .fold({ context.getString(R.string.receiver_settings_sent, it) }, { context.getString(R.string.receiver_settings_not_sent, it.message ?: context.getString(R.string.receiver_settings_not_accepted)) })
                     }
                 }) { Text(sent ?: stringResource(R.string.receiver_settings_send)) }
@@ -445,21 +447,24 @@ internal fun ScreenSheetRow(
         ) {
             val rows = sheet?.compare(kept).orEmpty()
             if (sheet == null) Text(stringResource(R.string.receiver_settings_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            var group = ""
+            var group: dev.nitrate.core.words.Words? = null
             rows.forEach { r ->
                 if (r.group != group) {
                     group = r.group
-                    Text(group, style = MaterialTheme.typography.titleMedium, modifier = androidx.compose.ui.Modifier.padding(top = 10.dp))
+                    Text(r.group.text(), style = MaterialTheme.typography.titleMedium, modifier = androidx.compose.ui.Modifier.padding(top = 10.dp))
                 }
                 // Each line takes focus, so ▲▼ reads down the sheet.
                 ListItem(
                     selected = false,
                     onClick = {},
-                    headlineContent = { Text(r.name) },
+                    headlineContent = { Text(r.name.text()) },
                     supportingContent = {
+                        val now = r.now.text()
+                        val old = r.kept?.text().orEmpty()
+                        val missing = stringResource(R.string.receiver_settings_not_reported_lower)
                         Text(
-                            if (kept == null) r.now.ifEmpty { stringResource(R.string.receiver_settings_not_reported) }
-                            else stringResource(R.string.receiver_settings_compare_line, r.now.ifEmpty { stringResource(R.string.receiver_settings_not_reported_lower) }, kept.label, r.kept?.ifEmpty { stringResource(R.string.receiver_settings_not_reported_lower) } ?: stringResource(R.string.receiver_settings_not_reported_lower)),
+                            if (kept == null) now.ifEmpty { stringResource(R.string.receiver_settings_not_reported) }
+                            else stringResource(R.string.receiver_settings_compare_line, now.ifEmpty { missing }, kept.label, old.ifEmpty { missing }),
                         )
                     },
                     trailingContent = if (r.changed) { { Text(stringResource(R.string.receiver_settings_changed), color = androidx.compose.ui.graphics.Color(0xFFFFB74D)) } } else null,

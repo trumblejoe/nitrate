@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /**
@@ -7,14 +9,22 @@ import kotlinx.serialization.Serializable
  * takes, not the speakers it has), so the user says once per output.
  */
 @Serializable
-enum class SpeakerLayout(val label: String, val detail: String, val upmixChannels: Int?) {
-    STEREO("2.0", "Two speakers (or a TV)", null),
-    STEREO_SUB("2.1", "Two speakers and a subwoofer", null),
-    THREE_ONE("3.1", "Left, centre, right and a subwoofer (many soundbars)", 6),
-    FIVE_ONE("5.1", "Front, centre, two surrounds and a subwoofer", 6),
-    SEVEN_ONE("7.1", "Front, centre, side and back surrounds and a subwoofer", 8),
+enum class SpeakerLayout(
+    /** The layout as the field writes it ("5.1"), the same in every language; null: [KEEP_STEREO]. */
+    val layout: String?,
+    val detail: Words,
+    val upmixChannels: Int?,
+) {
+    STEREO("2.0", words("speakers_two_speakers_tv"), null),
+    STEREO_SUB("2.1", words("speakers_two_speakers_subwoofer"), null),
+    THREE_ONE("3.1", words("speakers_left_centre_right_subwoofer"), 6),
+    FIVE_ONE("5.1", words("speakers_front_centre_two_surrounds"), 6),
+    SEVEN_ONE("7.1", words("speakers_front_centre_side_back"), 8),
     /** More than two speakers, but stereo stays stereo here (e.g. the receiver upmixes it itself). */
-    KEEP_STEREO("Keep stereo (the receiver upmixes)", "Stereo goes to the receiver as it is, for its own Dolby Surround or DTS Neural:X", null),
+    KEEP_STEREO(null, words("speakers_stereo_goes_receiver_own"), null),
+    ;
+
+    val label: Words get() = layout?.let { Words.plain(it) } ?: words("speakers_keep_stereo_receiver_upmixes")
 }
 
 /** What a sound output is: its kind, the name its device gives, and the most channels it takes. */

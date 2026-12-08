@@ -1347,4 +1347,244 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- TV check (playback/TvCheck) -->
     <string name="tvcheck_short_software">software</string>
     <string name="tvcheck_short_hardware">hardware</string>
+    <!-- Sync warnings (core playback/SyncWatch) -->
+    <string name="sync_sound_gaps">Audio kept running out of data</string>
+    <string name="sync_picture_late">Picture behind the sound</string>
+    <string name="sync_sound_restarted">Sound restarted</string>
+    <string name="sync_timing_jump">The file's timing jumped</string>
+    <string name="sync_drift">Sound and picture drifted apart</string>
+    <string name="sync_drift_passed">Sound and picture drifted apart %1$s times (about %2$s ms each time) with %3$s. Each time it was lined up again; letting this device decode the audio instead usually stops it for good.</string>
+    <string name="sync_drift_decoded">Sound and picture drifted apart %1$s times (about %2$s ms each time). Each time it was lined up again; this device decodes this audio itself and is falling behind with it, so having the server convert just the audio usually stops it.</string>
+    <string name="sync_gaps_text">The audio ran out of data %1$s times in a minute, which can leave it a little off the picture. Usually a slow network or a busy device; reloading from here lines them up again.</string>
+    <string name="sync_late_text">Frames keep reaching the screen about %1$s ms after their time, so the picture runs behind the sound. This device is struggling to decode it; having the server convert it to something lighter keeps them together.</string>
+    <string name="sync_restarted_text">The sound output stopped and started again, which can leave it off the picture. Reloading from here lines them up again.</string>
+    <string name="sync_trouble_line">%1$s: %2$s</string>
+    <string name="sync_jump_text">The file's timing jumped by itself, a sign of a gap or a fault in how it was made. If sound and picture drift apart, having the server convert it rebuilds the timing; Library health lists files the server found like this.</string>
+    <!-- Refresh-rate matching (core playback/DisplayModes) -->
+    <string name="dmode_off">Off</string>
+    <string name="dmode_tv_stays_usual_refresh">The TV stays at its usual refresh rate</string>
+    <string name="dmode_only_when_seamless">Only when seamless</string>
+    <string name="dmode_switches_only_where_tv">Switches only where the TV can do it without a blank screen</string>
+    <string name="dmode_when_seamless">When seamless</string>
+    <string name="dmode_always">Always</string>
+    <string name="dmode_switches_tv_match_each">Switches the TV to match each video (a second or two of blank screen while it changes)</string>
+    <string name="dmode_stays_film_s_rate">Stays at the film's rate while you are in Nitrate: no switch back to the menus, none for the next film at that rate. Menus move a little less smoothly at 24 Hz.</string>
+    <string name="dmode_minutes">15 minutes</string>
+    <string name="dmode_stays_film_s_rate_2">Stays at the film's rate for 15 minutes after the player closes, long enough to pick the next one, then goes back.</string>
+    <string name="dmode_never">Never</string>
+    <string name="dmode_goes_back_tv_s">Goes back to the TV's usual rate a few seconds after the player closes: smoothest menus, one more switch per film.</string>
+    <!-- Sound modes (core playback/SoundMode) -->
+    <string name="smode_normal">Normal</string>
+    <string name="smode_sound_file_has">Sound as the file has it</string>
+    <string name="smode_clearer_dialogue">Clearer dialogue</string>
+    <string name="smode_voices_lifted_over_music">Voices lifted over music and effects. For mumbled lines and loud scores</string>
+    <string name="smode_night">Night</string>
+    <string name="smode_quieter_explosions_louder_voices">Quieter explosions, louder voices. For late-night watching</string>
+    <string name="smode_clearer_dialogue_night_decode">Clearer dialogue and Night decode audio here that would otherwise go to a receiver as it is (no Atmos while on).</string>
+    <!-- 3D (core playback/ThreeD) -->
+    <string name="threed_d_side_side">3D side by side</string>
+    <string name="threed_d_side_side_full">3D side by side (full)</string>
+    <string name="threed_d_top_bottom">3D top and bottom</string>
+    <string name="threed_d_top_bottom_full">3D top and bottom (full)</string>
+    <string name="threed_d_blu_ray_mvc">3D (Blu-ray MVC)</string>
+    <string name="threed_show_d">Show in 2D</string>
+    <string name="threed_one_eye_s_view">One eye's view, at its proper shape, for screens without 3D</string>
+    <string name="threed_file">As the file is</string>
+    <string name="threed_both_views_recorded_tv">Both views as recorded, for a TV or projector switched to its 3D mode</string>
+    <!-- Playback settings choices (core playback/PlaybackSettings) -->
+    <string name="psettings_device">This device</string>
+    <string name="psettings_server_converts">Server converts</string>
+    <string name="psettings_pass_through_dts_hd">Pass through DTS-HD</string>
+    <string name="psettings_core_only">Core only</string>
+    <string name="psettings_decode_here">Decode here</string>
+    <string name="psettings_auto">Auto</string>
+    <string name="psettings_screen_s_size">Screen's size</string>
+    <!-- Speaker layouts (core playback/Speakers) -->
+    <string name="speakers_two_speakers_tv">Two speakers (or a TV)</string>
+    <string name="speakers_two_speakers_subwoofer">Two speakers and a subwoofer</string>
+    <string name="speakers_left_centre_right_subwoofer">Left, centre, right and a subwoofer (many soundbars)</string>
+    <string name="speakers_front_centre_two_surrounds">Front, centre, two surrounds and a subwoofer</string>
+    <string name="speakers_front_centre_side_back">Front, centre, side and back surrounds and a subwoofer</string>
+    <string name="speakers_keep_stereo_receiver_upmixes">Keep stereo (the receiver upmixes)</string>
+    <string name="speakers_stereo_goes_receiver_own">Stereo goes to the receiver as it is, for its own Dolby Surround or DTS Neural:X</string>
+    <!-- Device backups: what restoring changes (core backup/DeviceBackup) -->
+    <string name="backup_section_display">Display</string>
+    <string name="backup_display_profile">Display profile</string>
+    <string name="backup_built_in">Built-in</string>
+    <string name="backup_section_playback">Playback</string>
+    <string name="backup_section_hardware">This device's hardware results</string>
+    <string name="backup_section_subtitles">Subtitles</string>
+    <string name="backup_section_plugins">Plugins</string>
+    <string name="backup_max_bitrate">Maximum bitrate</string>
+    <string name="backup_quality_away">Quality away from home</string>
+    <string name="backup_quality_mobile">Quality on mobile data</string>
+    <string name="backup_lower_quality">Lower the quality automatically</string>
+    <string name="backup_max_resolution">Maximum resolution</string>
+    <string name="backup_direct_play">Direct play</string>
+    <string name="backup_direct_stream">Direct stream</string>
+    <string name="backup_sound">Sound</string>
+    <string name="backup_upmix_stereo">Upmix stereo</string>
+    <string name="backup_speakers_on">Speakers on %1$s</string>
+    <string name="backup_not_set">Not set</string>
+    <string name="backup_still_watching">Ask "Still watching?"</string>
+    <string name="backup_tunneled">Tunneled playback</string>
+    <string name="backup_deinterlaces">Server deinterlaces</string>
+    <string name="backup_match_frame_rate">Match frame rate</string>
+    <string name="backup_stay_film_rate">Stay at the film's rate</string>
+    <string name="backup_three_d">3D films</string>
+    <string name="backup_profile7">Dolby Vision profile 7 as 8.1</string>
+    <string name="backup_audio_sync">Audio sync</string>
+    <string name="backup_pip">Picture-in-picture</string>
+    <string name="backup_swipe">Swipe for brightness and volume</string>
+    <string name="backup_background_audio">Keep playing in the background</string>
+    <string name="backup_writing_split">Writing pane split</string>
+    <string name="backup_format_choices">Format choices</string>
+    <string name="backup_format_choice">%1$s %2$s</string>
+    <string name="backup_height_limits">Height limits</string>
+    <string name="backup_eight_bit_only">8-bit only</string>
+    <string name="backup_ten_bit_allowed">10-bit allowed by test</string>
+    <string name="backup_default">Default</string>
+    <string name="backup_plugin_setting">%1$s: %2$s</string>
+    <string name="backup_sub_size">Size</string>
+    <string name="backup_sub_colour">Colour</string>
+    <string name="backup_sub_background">Background</string>
+    <string name="backup_sub_edge">Edge</string>
+    <string name="backup_sub_height">Height from the bottom</string>
+    <string name="backup_sub_styled">Styled (ASS/SSA) subtitles</string>
+    <string name="backup_on">On</string>
+    <string name="backup_off">Off</string>
+    <string name="backup_none">None</string>
+    <string name="backup_app_tv">TV</string>
+    <string name="backup_app_phone">Phone or tablet</string>
+    <!-- Checkup Undo: what it puts back (core setup/Checkup) -->
+    <string name="checkup_undo_measured_sync">Measured audio sync</string>
+    <string name="checkup_undo_changed">Changed</string>
+    <string name="checkup_undo_as_before">As before</string>
+    <string name="checkup_undo_decoded_here">Decoded here</string>
+    <string name="checkup_undo_dts">DTS</string>
+    <string name="checkup_undo_night_mode">Night mode</string>
+    <string name="checkup_undo_dialogue_boost">Dialogue boost</string>
+    <string name="checkup_undo_resync">Sync drifting audio</string>
+    <string name="checkup_undo_receiver_models">Receiver models</string>
+    <string name="checkup_undo_tv_model">TV model</string>
+    <string name="checkup_undo_other">Other settings</string>
+    <!-- Screen sheet: what the TV tells the box -->
+    <string name="sheet_group_other_end">At the other end</string>
+    <string name="sheet_group_picture">Picture</string>
+    <string name="sheet_group_hdr">HDR</string>
+    <string name="sheet_group_sound">Audio</string>
+    <string name="sheet_mode">%1$s×%2$s at %3$s Hz</string>
+    <string name="sheet_device">Device</string>
+    <string name="sheet_device_own_model">Not named (this box shows its own model, %1$s)</string>
+    <string name="sheet_device_not_named">Not named</string>
+    <string name="sheet_maker">Maker</string>
+    <string name="sheet_plugged_into">Plugged into</string>
+    <string name="sheet_plugged_tv">the TV's input %1$s</string>
+    <string name="sheet_plugged_device">a device in front of the TV (its input %1$s)</string>
+    <string name="sheet_not_reported">not reported</string>
+    <string name="sheet_now">Now</string>
+    <string name="sheet_largest">Largest it takes</string>
+    <string name="sheet_hdr_sent">HDR the box will send</string>
+    <string name="sheet_hdr_none_sent">None: HDR goes out as ordinary picture</string>
+    <string name="sheet_not_known">Not known</string>
+    <string name="sheet_hdr_listed">HDR the HDMI report lists</string>
+    <string name="sheet_none">None</string>
+    <string name="sheet_peak">Peak brightness</string>
+    <string name="sheet_nits">%1$s nits</string>
+    <string name="sheet_sound_to">Audio goes to</string>
+    <string name="sheet_sound_to_channels">%1$s · up to %2$s channels</string>
+    <string name="sheet_untouched">Untouched audio it takes</string>
+    <string name="sheet_untouched_none">None: everything is decoded here</string>
+    <string name="sheet_speakers">Speakers it lists</string>
+    <string name="sheet_delay">Delay it reports</string>
+    <string name="sheet_delay_picture">picture %1$s ms</string>
+    <string name="sheet_delay_audio">audio %1$s ms</string>
+    <string name="sheet_hdmi_report">HDMI report</string>
+    <string name="sheet_hdmi_unreadable">This box does not let apps read it: Android's view only</string>
+    <!-- Nitrate decoder choice -->
+    <string name="ndec_label">Nitrate's decoder</string>
+    <string name="ndec_automatic">Automatic</string>
+    <!-- Receiver fixes -->
+    <string name="rfix_do_the_same">Do the same</string>
+    <string name="rfix_reports_delay">%1$s reports picture %2$s ms, audio %3$s ms: audio sync %4$s</string>
+    <string name="rfix_reports_delay_unnamed">The HDMI device reports picture %1$s ms, audio %2$s ms: audio sync %3$s</string>
+    <string name="rfix_use_starting_point">Use as a starting point</string>
+    <string name="rfix_lists_speakers">%1$s lists %2$s speakers</string>
+    <string name="rfix_use">Use</string>
+    <plurals name="rfix_others_decode">
+        <item quantity="one">Another device on %2$s decodes %3$s here</item>
+        <item quantity="other">%1$s other devices on %2$s decode %3$s here</item>
+    </plurals>
+    <plurals name="rfix_others_dts_core">
+        <item quantity="one">Another device on %2$s sends DTS-HD as its DTS core</item>
+        <item quantity="other">%1$s other devices on %2$s send DTS-HD as its DTS core</item>
+    </plurals>
+    <plurals name="rfix_lists_speakers_heights">
+        <item quantity="one">%1$s lists %2$s speakers and %3$s height</item>
+        <item quantity="other">%1$s lists %2$s speakers and %3$s heights</item>
+    </plurals>
+    <!-- Checkup -->
+    <string name="checkup_speakers">Speakers</string>
+    <string name="checkup_speakers_covers">Which speakers this audio output has, for spreading stereo across them</string>
+    <string name="checkup_speakers_takes">a moment</string>
+    <string name="checkup_playback">Playback test</string>
+    <string name="checkup_playback_covers">Which formats this device decodes itself, and a refresh-rate switch</string>
+    <string name="checkup_playback_takes">about 3 min</string>
+    <string name="checkup_tvcheck">TV &amp; receiver check</string>
+    <string name="checkup_tvcheck_covers">HDR badges, audio formats, black level and what plays here, as you see them</string>
+    <string name="checkup_tvcheck_takes">about half a minute per clip</string>
+    <string name="checkup_timing">Sound Timing Check</string>
+    <string name="checkup_timing_covers">Whether surround formats sent to the receiver keep time</string>
+    <string name="checkup_timing_takes">about 4 min per format</string>
+    <string name="checkup_sync">Audio sync check</string>
+    <string name="checkup_sync_covers">Audio against picture for each format, timed by your phone</string>
+    <string name="checkup_sync_takes">about 10 min</string>
+    <string name="checkup_state_to_do">Not run yet</string>
+    <string name="checkup_state_run_again">Run again</string>
+    <string name="checkup_state_new_parts">New parts</string>
+    <string name="checkup_state_up_to_date">Up to date</string>
+    <string name="checkup_state_not_here">Not available</string>
+    <string name="checkup_out_speakers">Speakers %1$s</string>
+    <string name="checkup_out_speakers_not_set">Speakers not set</string>
+    <string name="checkup_out_sync_timed">Audio sync timed %1$s</string>
+    <string name="checkup_out_sync_start">Audio sync: starting point</string>
+    <string name="checkup_out_sync_not_timed">Audio sync not timed</string>
+    <string name="checkup_out_model">Model %1$s</string>
+    <string name="checkup_out_not_connected">Not connected</string>
+    <string name="checkup_run_due">Run what's due</string>
+    <string name="checkup_a_check">a check</string>
+    <string name="checkup_new_output">New audio output: %1$s</string>
+    <string name="checkup_speakers_differ">%1$s chosen · HDMI report: %2$s</string>
+    <string name="checkup_speakers_on">%1$s on %2$s</string>
+    <string name="checkup_other_model">Last run on another model (%1$s)</string>
+    <string name="checkup_admin_asked">Your server's admin asked for a checkup</string>
+    <string name="checkup_system_updated">This device's software was updated</string>
+    <string name="checkup_hdr_to_sdr">HDR to SDR here</string>
+    <string name="checkup_needs_companion">Requires the Nitrate Companion on your server</string>
+    <string name="checkup_not_timed">Not timed for %1$s</string>
+    <string name="checkup_not_timed_tunnelled">Not timed for %1$s · tunnelled</string>
+    <string name="checkup_starting_point">Starting point from the HDMI report: time it to be sure</string>
+    <string name="checkup_hdmi_changed">TV or receiver changed: %1$s</string>
+    <string name="checkup_receiver_updated">Receiver software was updated: %1$s %2$s</string>
+    <string name="checkup_said_updated">TV or receiver was updated</string>
+    <plurals name="checkup_new_formats">
+        <item quantity="one">%1$s new format</item>
+        <item quantity="other">%1$s new formats</item>
+    </plurals>
+    <plurals name="checkup_subtitle_kinds">
+        <item quantity="one">%1$s subtitle kind</item>
+        <item quantity="other">%1$s subtitle kinds</item>
+    </plurals>
+    <plurals name="checkup_new_clips">
+        <item quantity="one">%1$s new clip</item>
+        <item quantity="other">%1$s new clips</item>
+    </plurals>
+    <!-- Desktop sound processing -->
+    <string name="desktop_upmixed_to">Upmixed to %1$s</string>
+    <!-- Backup restore preview -->
+    <string name="backup_display_settings">Display settings</string>
+    <string name="backup_current_settings">This device's current settings</string>
+    <string name="backup_saved_settings">%1$s's, saved %2$s</string>
+    <!-- Audio path output -->
+    <string name="audiopath_output_speakers">%1$s · speakers %2$s</string>
 </resources>

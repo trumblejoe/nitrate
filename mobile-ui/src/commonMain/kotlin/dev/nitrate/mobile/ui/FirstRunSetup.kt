@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -222,7 +223,7 @@ private fun PhoneCopyStep(container: AppContainer, data: PhoneSetupData, onNext:
     data.backups.forEach { b ->
         ListItem(
             headlineContent = { Text(backupTitle(b, container.backups.deviceId), style = MaterialTheme.typography.titleMedium) },
-            supportingContent = { Text(stringResource(Res.string.first_run_setup_backup_line, b.appLabel, b.model, backupAge(b.savedAtMs))) },
+            supportingContent = { Text(stringResource(Res.string.first_run_setup_backup_line, b.appLabel.text(), b.model, backupAge(b.savedAtMs))) },
             modifier = Modifier.pressable({ message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = getString(Res.string.first_run_setup_backup_read_failed); null } } }),
         )
     }
@@ -237,8 +238,8 @@ private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext
     SetupIntro(stringResource(Res.string.first_run_setup_connected_to, output.label))
     SpeakerLayout.entries.forEach { l ->
         ListItem(
-            headlineContent = { Text(l.label, style = MaterialTheme.typography.titleMedium) },
-            supportingContent = { Text(l.detail) },
+            headlineContent = { Text(l.label.text(), style = MaterialTheme.typography.titleMedium) },
+            supportingContent = { Text(l.detail.text()) },
             modifier = Modifier.pressable({ scope.launch { container.playbackSettings.update { it.copy(speakerLayouts = it.speakerLayouts + (output.key to l)) }; onNext() } }),
         )
     }

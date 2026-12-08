@@ -850,6 +850,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
     }
     val decoding = remember(mpvRows) { session.player.decoding() }
     val processing = session.soundProcessing.collectAsState().value
+    val processingText = processing?.text()
     // This playback as a report, as the phone's Info sends: what was played and how, with mpv's readings.
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
@@ -884,7 +885,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
             serverReport = session.serverReport.collectAsState().value,
         ).map { s ->
             val rows = s.rows.map { (k, v) -> k.text() to v.text() }
-            if (s.title.key == "info_this_device") thisComputer to rows + listOfNotNull(processing?.let { p -> audioProcessing to p }) + mpvRows else s.title.text() to rows
+            if (s.title.key == "info_this_device") thisComputer to rows + listOfNotNull(processingText?.let { p -> audioProcessing to p }) + mpvRows else s.title.text() to rows
         }
     NitrateDialog(
         onDismissRequest = onDismiss,

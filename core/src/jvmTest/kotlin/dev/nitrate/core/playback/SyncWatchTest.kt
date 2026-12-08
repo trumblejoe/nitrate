@@ -1,6 +1,7 @@
 package dev.nitrate.core.playback
 
 import dev.nitrate.core.words.assertTrue
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -39,7 +40,7 @@ class SyncWatchTest {
         w.frameTiming(-70_000L * 100, 100, 50_000)
         val warning = w.warning!!
         assertEquals(SyncTrouble.PICTURE_LATE, warning.trouble)
-        assertTrue("about 60 ms" in warning.text, warning.text)
+        assertTrue("about 60 ms" in warning.text.english(), warning.text.english())
         assertTrue(warning.convertHelps)
     }
 
@@ -126,7 +127,7 @@ class SyncWatchTest {
         }
         val warning = w.warning!!
         assertEquals(SyncTrouble.DRIFT, warning.trouble)
-        assertTrue("DTS passed through to the receiver" in warning.text, warning.text)
+        assertTrue("DTS passed through to the receiver" in warning.text.english(), warning.text.english())
         assertEquals(2, w.driftFixes)
     }
 
@@ -189,8 +190,8 @@ class SyncWatchTest {
             t += SyncWatch.SETTLE_MS
         }
         val warning = w.warning!!
-        assertTrue("convert just the audio" in warning.text, warning.text)
-        assertTrue("decode the sound instead" !in warning.text, warning.text)
+        assertTrue("convert just the audio" in warning.text.english(), warning.text.english())
+        assertTrue("decode the sound instead" !in warning.text.english(), warning.text.english())
         assertTrue(warning.convertHelps)
     }
 

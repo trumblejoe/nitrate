@@ -4,6 +4,8 @@ import dev.nitrate.core.jellyfin.ProfileCheck
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.model.MediaStream
 import dev.nitrate.core.model.StreamKind
+import dev.nitrate.core.words.assertEquals
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,8 +15,8 @@ class NitrateDecoderTest {
     /** Automatic → This device → Nitrate's decoder (where it's in the app) → Server converts → Automatic. */
     @Test fun theChoiceCycles() {
         var s = PlaybackSettings()
-        val seen = mutableListOf(NitrateDecoder.label(s, "vc1"))
-        repeat(4) { s = NitrateDecoder.next(s, "vc1", available = true); seen += NitrateDecoder.label(s, "vc1") }
+        val seen = mutableListOf(NitrateDecoder.label(s, "vc1").english())
+        repeat(4) { s = NitrateDecoder.next(s, "vc1", available = true); seen += NitrateDecoder.label(s, "vc1").english() }
         assertEquals(listOf("Automatic", "This device", "Nitrate's decoder", "Server converts", "Automatic"), seen)
         assertTrue(s.nitrateDecoder.isEmpty() && s.overrides.isEmpty())
         // Not in this app (or a format it doesn't take): skipped.

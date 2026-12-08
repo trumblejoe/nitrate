@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +42,7 @@ import dev.nitrate.tv.R
 fun SpeakerChips(current: SpeakerLayout?, modifier: Modifier = Modifier, firstFocus: FocusRequester? = null, onPick: (SpeakerLayout) -> Unit) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SpeakerLayout.entries.forEachIndexed { i, l ->
-            FilterChip(selected = current == l, onClick = { onPick(l) }, modifier = if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier) { Text(l.label) }
+            FilterChip(selected = current == l, onClick = { onPick(l) }, modifier = if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier) { Text(l.label.text()) }
         }
     }
 }
@@ -65,7 +66,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
                 Text(stringResource(R.string.speakers_ui_stereo_only), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
             } else {
                 val layout = Speakers.layout(output, settings.speakerLayouts)
-                Text(layout?.detail ?: stringResource(R.string.speakers_ui_which_speakers), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
+                Text(layout?.detail?.text() ?: stringResource(R.string.speakers_ui_which_speakers), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
                 SpeakerChips(layout, Modifier.padding(start = 16.dp)) { l -> update { it.copy(speakerLayouts = it.speakerLayouts + (output.key to l)) } }
             }
         }
@@ -73,7 +74,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             ListItem(
                 selected = false,
                 onClick = { update { it.copy(speakerLayouts = it.speakerLayouts - key) } },
-                headlineContent = { Text(stringResource(R.string.speakers_ui_seen_output, key.substringAfter(':').ifBlank { key.substringBefore(':') }, layout.label)) },
+                headlineContent = { Text(stringResource(R.string.speakers_ui_seen_output, key.substringAfter(':').ifBlank { key.substringBefore(':') }, layout.label.text())) },
                 supportingContent = { Text(stringResource(R.string.speakers_ui_seen_before)) },
             )
         }
@@ -107,8 +108,8 @@ fun SpeakersQuestionDialog(
                         ListItem(
                             selected = false,
                             onClick = { onAnswer(l) },
-                            headlineContent = { Text(l.label) },
-                            supportingContent = { Text(l.detail, maxLines = 2) },
+                            headlineContent = { Text(l.label.text()) },
+                            supportingContent = { Text(l.detail.text(), maxLines = 2) },
                             modifier = Modifier.weight(1f).then(if (l == SpeakerLayout.FIVE_ONE) Modifier.focusRequester(focus) else Modifier),
                         )
                     }

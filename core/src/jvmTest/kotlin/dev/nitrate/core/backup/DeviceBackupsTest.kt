@@ -6,6 +6,7 @@ import dev.nitrate.core.playback.Override
 import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.core.playback.SubtitleStyle
 import dev.nitrate.core.playback.WritingSplit
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -45,7 +46,7 @@ class DeviceBackupsTest {
     fun differencesListOnlyWhatChangesInWords() {
         val next = DeviceBackups.restored(phone, backup, sameModel = false)
         val diffs = DeviceBackups.differences(phone, next, mapOf("writing" to "Writing pane"))
-        val lines = diffs.map { "${it.section} | ${it.setting} | ${it.from} → ${it.to}" }
+        val lines = diffs.map { "${it.section.english()} | ${it.setting.english()} | ${it.from.english()} → ${it.to.english()}" }
         assertEquals(
             listOf(
                 "Playback | Maximum bitrate | No limit → 20 Mbps",

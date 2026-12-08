@@ -223,7 +223,7 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
             selected = false,
             onClick = { message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = unreadable; null } } },
             headlineContent = { Text(dev.nitrate.tv.ui.settings.title(b, container.backups.deviceId), style = MaterialTheme.typography.titleLarge) },
-            supportingContent = { Text(stringResource(R.string.first_run_backup_line, b.appLabel, b.model, dev.nitrate.tv.ui.settings.age(b.savedAtMs))) },
+            supportingContent = { Text(stringResource(R.string.first_run_backup_line, b.appLabel.text(), b.model, dev.nitrate.tv.ui.settings.age(b.savedAtMs))) },
             modifier = Modifier.widthIn(max = 900.dp).then(if (i == 0) Modifier.focusRequester(primary) else Modifier),
         )
     }
@@ -244,8 +244,8 @@ internal fun SoundStep(container: AppContainer, output: SoundOutput?, primary: F
                 ListItem(
                     selected = false,
                     onClick = { scope.launch { container.playbackSettings.update { it.copy(speakerLayouts = it.speakerLayouts + (o.key to l)) }; onNext() } },
-                    headlineContent = { Text(l.label, style = MaterialTheme.typography.titleLarge) },
-                    supportingContent = { Text(l.detail, maxLines = 3) },
+                    headlineContent = { Text(l.label.text(), style = MaterialTheme.typography.titleLarge) },
+                    supportingContent = { Text(l.detail.text(), maxLines = 3) },
                     modifier = Modifier.weight(1f).then(if (l == SpeakerLayout.FIVE_ONE) Modifier.focusRequester(primary) else Modifier),
                 )
             }

@@ -1,6 +1,10 @@
 package dev.nitrate.core.setup
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.words.code
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.plural
 import dev.nitrate.core.backup.DeviceBackups
 import dev.nitrate.core.backup.DeviceSettings
 import dev.nitrate.core.backup.Difference
@@ -20,20 +24,20 @@ import kotlinx.serialization.Serializable
  * ([PlaybackSettings.deviceCheck], [PlaybackSettings.measuredSync], [PlaybackSettings.speakerLayouts])
  * and when the HDMI setup last changed ([HdmiStamp]); nothing here runs a check or changes a setting.
  */
-enum class CheckupPart(val id: String, val title: String, val covers: String, val takes: String, val tvOnly: Boolean = true) {
-    SPEAKERS("speakers", "Speakers", "Which speakers this sound output has, for spreading stereo across them", "a moment", tvOnly = false),
-    PLAYBACK_TEST("playback", "Playback test", "Which formats this device decodes itself, and a refresh-rate switch", "about 3 min"),
-    TV_CHECK("tvcheck", "TV & receiver check", "HDR badges, sound formats, black level and what plays here, as you see them", "about half a minute per clip"),
-    SOUND_TIMING("soundtiming", "Sound Timing Check", "Whether surround formats sent to the receiver keep time", "about 4 min per format"),
-    AUDIO_SYNC("avsync", "Audio sync check", "Sound against picture for each format, timed by your phone", "about 10 min"),
+enum class CheckupPart(val id: String, val title: Words, val covers: Words, val takes: Words, val tvOnly: Boolean = true) {
+    SPEAKERS("speakers", words("checkup_speakers"), words("checkup_speakers_covers"), words("checkup_speakers_takes"), tvOnly = false),
+    PLAYBACK_TEST("playback", words("checkup_playback"), words("checkup_playback_covers"), words("checkup_playback_takes")),
+    TV_CHECK("tvcheck", words("checkup_tvcheck"), words("checkup_tvcheck_covers"), words("checkup_tvcheck_takes")),
+    SOUND_TIMING("soundtiming", words("checkup_timing"), words("checkup_timing_covers"), words("checkup_timing_takes")),
+    AUDIO_SYNC("avsync", words("checkup_sync"), words("checkup_sync_covers"), words("checkup_sync_takes")),
 }
 
-enum class CheckupState(val label: String) {
-    TO_DO("Not run yet"),
-    RUN_AGAIN("Run again"),
-    NEW_PARTS("New parts"),
-    UP_TO_DATE("Up to date"),
-    NOT_HERE("Not available"),
+enum class CheckupState(val label: Words) {
+    TO_DO(words("checkup_state_to_do")),
+    RUN_AGAIN(words("checkup_state_run_again")),
+    NEW_PARTS(words("checkup_state_new_parts")),
+    UP_TO_DATE(words("checkup_state_up_to_date")),
+    NOT_HERE(words("checkup_state_not_here")),
 }
 
 /** One check's place in the Checkup: why it's due, if it is, and how much of it is new. */
@@ -41,7 +45,7 @@ data class CheckupItem(
     val part: CheckupPart,
     val state: CheckupState,
     /** Why, in a few words each ("New sound output: Denon AVR (HDMI)", "TV or receiver changed"). */
-    val reasons: List<String> = emptyList(),
+    val reasons: List<Words> = emptyList(),
     /** When it last ran (ms), if it has. */
     val lastMs: Long? = null,
     /** Parts the check gained since it ran (clips, formats): offered as "New ones only". */
@@ -160,16 +164,16 @@ object Checkup {
     }
 
     /** An output's line in words: speakers, audio sync, model, and whether it's connected ([date] words a time). */
-    fun outputDetail(o: OutputStatus, date: (Long) -> String): String = listOfNotNull(
-        o.speakers?.let { "Speakers ${it.label}" } ?: "Speakers not set".takeUnless { o.stereoOnly },
+    fun outputDetail(o: OutputStatus, date: (Long) -> String): Words = listOfNotNull(
+        o.speakers?.let { words("checkup_out_speakers", it.label) } ?: words("checkup_out_speakers_not_set").takeUnless { o.stereoOnly },
         when {
-            o.syncTimed && o.syncedAtMs != null -> "Audio sync timed ${date(o.syncedAtMs)}"
-            o.syncedAtMs != null -> "Audio sync: starting point"
-            else -> "Audio sync not timed"
+            o.syncTimed && o.syncedAtMs != null -> words("checkup_out_sync_timed", date(o.syncedAtMs))
+            o.syncedAtMs != null -> words("checkup_out_sync_start")
+            else -> words("checkup_out_sync_not_timed")
         },
-        o.model?.let { "Model $it" },
-        "Not connected".takeUnless { o.inUse },
-    ).joinToString(" · ")
+        o.model?.let { words("checkup_out_model", it) },
+        words("checkup_out_not_connected").takeUnless { o.inUse },
+    ).joined()
 
     /** "DENON-AVR (HDMI)" from a stored output key ("HDMI:DENON-AVR"). */
     fun outputLabel(key: String): String {
@@ -184,11 +188,11 @@ object Checkup {
 
     /** The due checks for the admin's Household devices page: check → state and why. */
     fun summaryLines(items: List<CheckupItem>): List<dev.nitrate.core.playback.SummaryLine> =
-        items.filter { it.due }.map { dev.nitrate.core.playback.SummaryLine(dev.nitrate.core.words.Words.of(it.part.title), dev.nitrate.core.words.Words.of((listOf(it.state.label) + it.reasons).joinToString(" · "))) }
+        items.filter { it.due }.map { dev.nitrate.core.playback.SummaryLine(it.part.title, (listOf(it.state.label) + it.reasons).joined()) }
 
     /** Each due check with its reasons, as the menu's mark remembers them: a new reason marks Settings again. */
     fun reasonKeys(items: List<CheckupItem>): Set<String> =
-        items.filter { it.due }.map { "${it.part.id}:${it.state.name}:${it.reasons.joinToString("|")}" }.toSet()
+        items.filter { it.due }.map { "${it.part.id}:${it.state.name}:${it.reasons.joinToString("|") { r -> r.code() }}" }.toSet()
 
     /** Run what's due: the due checks that can run here, in the Checkup's order (speakers first, the phone's audio sync last). */
     fun runOrder(items: List<CheckupItem>): List<CheckupItem> = items.filter { it.due }.sortedBy { it.part.ordinal }
@@ -209,7 +213,7 @@ object Checkup {
     }.coerceAtLeast(1)
 
     /** A snapshot's check in words ("run": Run what's due). */
-    fun partTitle(id: String): String = if (id == "run") "Run what's due" else CheckupPart.entries.firstOrNull { it.id == id }?.title ?: "a check"
+    fun partTitle(id: String): Words = if (id == "run") words("checkup_run_due") else CheckupPart.entries.firstOrNull { it.id == id }?.title ?: words("checkup_a_check")
 
     /** How many are due, for the Settings line ("2 to run"). */
     fun dueCount(items: List<CheckupItem>): Int = items.count { it.due }
@@ -229,24 +233,24 @@ object Checkup {
         val o = f.output ?: return null
         if (o.stereoOnly) return null
         val chosen = f.settings.speakerLayouts[o.key]
-            ?: return CheckupItem(CheckupPart.SPEAKERS, CheckupState.TO_DO, listOf("New sound output: ${o.label}"))
+            ?: return CheckupItem(CheckupPart.SPEAKERS, CheckupState.TO_DO, listOf(words("checkup_new_output", o.label)))
         val reported = f.report?.speakerLayout
         return if (reported != null && reported != chosen) {
-            CheckupItem(CheckupPart.SPEAKERS, CheckupState.RUN_AGAIN, listOf("${chosen.label} chosen · HDMI report: ${reported.label}"))
+            CheckupItem(CheckupPart.SPEAKERS, CheckupState.RUN_AGAIN, listOf(words("checkup_speakers_differ", chosen.label, reported.label)))
         } else {
-            CheckupItem(CheckupPart.SPEAKERS, CheckupState.UP_TO_DATE, listOf("${chosen.label} on ${o.label}"))
+            CheckupItem(CheckupPart.SPEAKERS, CheckupState.UP_TO_DATE, listOf(words("checkup_speakers_on", chosen.label, o.label)))
         }
     }
 
     private fun playbackTest(f: CheckupFacts): CheckupItem {
         val dc = f.settings.deviceCheck
         if (dc == null || dc.clips.isEmpty()) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.TO_DO)
-        if (dc.model != f.model) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("Last run on another model (${dc.model})"), dc.atMs)
+        if (dc.model != f.model) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf(words("checkup_other_model", dc.model)), dc.atMs)
         f.settings.versions[VERSION_ASKED]?.takeIf { it.sinceMs > dc.atMs }?.let {
-            return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("Your server's admin asked for a checkup"), dc.atMs)
+            return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf(words("checkup_admin_asked")), dc.atMs)
         }
         if (dc.system.isNotBlank() && f.system != null && dc.system != f.system) {
-            return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("This device's software was updated"), dc.atMs)
+            return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf(words("checkup_system_updated")), dc.atMs)
         }
         val new = newPlaybackClips(f.settings, f.caps)
         return if (new.isNotEmpty()) {
@@ -255,9 +259,9 @@ object Checkup {
             // Subtitle kinds are named apart from sound and picture formats.
             val subtitles = new.count { k -> k !in dc.clips && PlaybackTest.CLIPS.any { it.key == k && it.subtitle != null } }
             val reasons = listOfNotNull(
-                (new.size - again - subtitles).takeIf { it > 0 }?.let { count(it, "new format") },
-                subtitles.takeIf { it > 0 }?.let { count(it, "subtitle kind") },
-                "HDR to SDR here".takeIf { again > 0 },
+                (new.size - again - subtitles).takeIf { it > 0 }?.let { plural("checkup_new_formats", it, it) },
+                subtitles.takeIf { it > 0 }?.let { plural("checkup_subtitle_kinds", it, it) },
+                words("checkup_hdr_to_sdr").takeIf { again > 0 },
             )
             CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.NEW_PARTS, reasons, dc.atMs, new)
         } else CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.UP_TO_DATE, lastMs = dc.atMs)
@@ -281,14 +285,14 @@ object Checkup {
     private fun tvCheck(f: CheckupFacts): CheckupItem {
         val seen = f.settings.deviceCheck?.seen.orEmpty()
         val clips = f.clips
-        if (clips != null && clips.isEmpty()) return CheckupItem(CheckupPart.TV_CHECK, CheckupState.NOT_HERE, listOf("Requires the Nitrate Companion on your server"))
+        if (clips != null && clips.isEmpty()) return CheckupItem(CheckupPart.TV_CHECK, CheckupState.NOT_HERE, listOf(words("checkup_needs_companion")))
         val last = seen.values.maxOfOrNull { it.atMs }
         if (seen.isEmpty()) return CheckupItem(CheckupPart.TV_CHECK, CheckupState.TO_DO)
         changedSince(f, last)?.let { return CheckupItem(CheckupPart.TV_CHECK, CheckupState.RUN_AGAIN, listOf(it), last) }
         // Clips the screen's and output's own report already answer aren't new work (Baseline).
         val baseline = dev.nitrate.core.playback.Baseline.of(f.caps, f.output)
         val new = newTvClips(seen.keys, clips.orEmpty()).filter { baseline.known(it, seen) == null }
-        return if (new.isNotEmpty()) CheckupItem(CheckupPart.TV_CHECK, CheckupState.NEW_PARTS, listOf(count(new.size, "new clip")), last, new.map { it.id })
+        return if (new.isNotEmpty()) CheckupItem(CheckupPart.TV_CHECK, CheckupState.NEW_PARTS, listOf(plural("checkup_new_clips", new.size, new.size)), last, new.map { it.id })
         else CheckupItem(CheckupPart.TV_CHECK, CheckupState.UP_TO_DATE, lastMs = last)
     }
 
@@ -308,13 +312,13 @@ object Checkup {
 
     private fun soundTiming(f: CheckupFacts): CheckupItem? {
         if (f.timeable.isEmpty()) return null
-        if (!f.companion) return CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.NOT_HERE, listOf("Requires the Nitrate Companion on your server"))
+        if (!f.companion) return CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.NOT_HERE, listOf(words("checkup_needs_companion")))
         val results = f.settings.deviceCheck?.sound.orEmpty()
         if (results.isEmpty()) return CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.TO_DO)
         val last = results.values.maxOfOrNull { it.atMs }
         changedSince(f, last)?.let { return CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.RUN_AGAIN, listOf(it), last) }
         val new = f.timeable.filter { it !in results }
-        return if (new.isNotEmpty()) CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.NEW_PARTS, listOf(count(new.size, "new format")), last, new)
+        return if (new.isNotEmpty()) CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.NEW_PARTS, listOf(plural("checkup_new_formats", new.size, new.size)), last, new)
         else CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.UP_TO_DATE, lastMs = last)
     }
 
@@ -324,13 +328,13 @@ object Checkup {
         val m = f.settings.measuredSync[key]
             ?: return CheckupItem(
                 CheckupPart.AUDIO_SYNC, CheckupState.TO_DO,
-                listOfNotNull(o?.let { "Not timed for ${it.label}" + if (f.settings.tunneling) " · tunnelled" else "" }),
+                listOfNotNull(o?.let { if (f.settings.tunneling) words("checkup_not_timed_tunnelled", it.label) else words("checkup_not_timed", it.label) }),
             )
         if (!m.byPhone) {
-            return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.RUN_AGAIN, listOf("Starting point from the HDMI report: time it to be sure"), m.atMs.takeIf { it > 0 })
+            return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.RUN_AGAIN, listOf(words("checkup_starting_point")), m.atMs.takeIf { it > 0 })
         }
         changedSince(f, m.atMs)?.let { return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.RUN_AGAIN, listOf(it), m.atMs) }
-        return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.UP_TO_DATE, listOfNotNull(m.label.takeIf { it.isNotBlank() }), m.atMs)
+        return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.UP_TO_DATE, listOfNotNull(m.label.takeIf { it.isNotBlank() }?.let { Words.plain(it) }), m.atMs)
     }
 
     /** "TV or receiver changed" when the HDMI device changed after [lastMs]. */
@@ -338,18 +342,16 @@ object Checkup {
      * Why a check run at [lastMs] is out of date: a new TV or receiver, the receiver's or this
      * device's software updated since, or the user saying the TV or receiver was updated.
      */
-    private fun changedSince(f: CheckupFacts, lastMs: Long?): String? {
+    private fun changedSince(f: CheckupFacts, lastMs: Long?): Words? {
         lastMs ?: return null
         val s = f.settings
-        s.hdmi?.takeIf { it.sinceMs > lastMs }?.let { return "TV or receiver changed: ${it.label}" }
-        s.versions[VERSION_RECEIVER]?.takeIf { it.sinceMs > lastMs }?.let { return "Receiver software was updated: ${it.label} ${it.version}" }
-        s.versions[VERSION_SAID]?.takeIf { it.sinceMs > lastMs }?.let { return "TV or receiver was updated" }
-        s.versions[VERSION_ASKED]?.takeIf { it.sinceMs > lastMs }?.let { return "Your server's admin asked for a checkup" }
-        s.versions[VERSION_SYSTEM]?.takeIf { it.sinceMs > lastMs }?.let { return "This device's software was updated" }
+        s.hdmi?.takeIf { it.sinceMs > lastMs }?.let { return words("checkup_hdmi_changed", it.label) }
+        s.versions[VERSION_RECEIVER]?.takeIf { it.sinceMs > lastMs }?.let { return words("checkup_receiver_updated", it.label, it.version) }
+        s.versions[VERSION_SAID]?.takeIf { it.sinceMs > lastMs }?.let { return words("checkup_said_updated") }
+        s.versions[VERSION_ASKED]?.takeIf { it.sinceMs > lastMs }?.let { return words("checkup_admin_asked") }
+        s.versions[VERSION_SYSTEM]?.takeIf { it.sinceMs > lastMs }?.let { return words("checkup_system_updated") }
         return null
     }
-
-    private fun count(n: Int, what: String) = "$n $what" + if (n == 1) "" else "s"
 
     const val VERSION_SYSTEM = "system"
     const val VERSION_RECEIVER = "receiver"
@@ -488,19 +490,19 @@ object SettingsUndo {
         val back = restore(current, before)
         if (back == current) return emptyList()
         val listed = DeviceBackups.differences(DeviceSettings(playback = current), DeviceSettings(playback = back)) + buildList {
-            fun line(setting: String, from: String, to: String) { if (from != to) add(Difference("Playback", setting, from, to)) }
-            fun onOff(b: Boolean) = if (b) "On" else "Off"
-            fun list(s: Collection<String>) = s.sorted().joinToString(", ").ifEmpty { "None" }
-            line("Measured audio sync", list(current.measuredSync.values.map { it.label.ifBlank { "?" } }), list(back.measuredSync.values.map { it.label.ifBlank { "?" } }))
-            if (current.measuredSync != back.measuredSync && current.measuredSync.keys == back.measuredSync.keys) line("Measured audio sync", "Changed", "As before")
-            line("Decoded here", list(current.decodeHere), list(back.decodeHere))
-            line("DTS", current.dtsOutput.label, back.dtsOutput.label)
-            line("Night mode", onOff(current.nightMode), onOff(back.nightMode))
-            line("Dialogue boost", onOff(current.dialogueBoost), onOff(back.dialogueBoost))
-            line("Sync drifting audio", onOff(current.autoResync), onOff(back.autoResync))
-            line("Receiver models", list(current.receiverModels.values), list(back.receiverModels.values))
-            line("TV model", current.tvModel.ifBlank { "Not set" }, back.tvModel.ifBlank { "Not set" })
+            fun line(setting: Words, from: Words, to: Words) { if (from != to) add(Difference(words("backup_section_playback"), setting, from, to)) }
+            fun onOff(b: Boolean) = if (b) words("backup_on") else words("backup_off")
+            fun list(s: Collection<String>) = if (s.isEmpty()) words("backup_none") else Words.plain(s.sorted().joinToString(", "))
+            line(words("checkup_undo_measured_sync"), list(current.measuredSync.values.map { it.label.ifBlank { "?" } }), list(back.measuredSync.values.map { it.label.ifBlank { "?" } }))
+            if (current.measuredSync != back.measuredSync && current.measuredSync.keys == back.measuredSync.keys) line(words("checkup_undo_measured_sync"), words("checkup_undo_changed"), words("checkup_undo_as_before"))
+            line(words("checkup_undo_decoded_here"), list(current.decodeHere), list(back.decodeHere))
+            line(words("checkup_undo_dts"), current.dtsOutput.label, back.dtsOutput.label)
+            line(words("checkup_undo_night_mode"), onOff(current.nightMode), onOff(back.nightMode))
+            line(words("checkup_undo_dialogue_boost"), onOff(current.dialogueBoost), onOff(back.dialogueBoost))
+            line(words("checkup_undo_resync"), onOff(current.autoResync), onOff(back.autoResync))
+            line(words("checkup_undo_receiver_models"), list(current.receiverModels.values), list(back.receiverModels.values))
+            line(words("checkup_undo_tv_model"), current.tvModel.ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"), back.tvModel.ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"))
         }
-        return listed.ifEmpty { listOf(Difference("Playback", "Other settings", "Changed", "As before")) }
+        return listed.ifEmpty { listOf(Difference(words("backup_section_playback"), words("checkup_undo_other"), words("checkup_undo_changed"), words("checkup_undo_as_before"))) }
     }
 }

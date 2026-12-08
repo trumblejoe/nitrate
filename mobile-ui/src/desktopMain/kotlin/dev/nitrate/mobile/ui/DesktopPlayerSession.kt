@@ -72,8 +72,8 @@ class DesktopPlayerSession(
     private val conversion = dev.nitrate.android.ServerConversionWatch(server, scope)
 
     /** What's done to the sound for Info ("Upmixed to 5.1 · Clearer dialogue"), or null. */
-    private val _soundProcessing = MutableStateFlow<String?>(null)
-    val soundProcessing: StateFlow<String?> = _soundProcessing
+    private val _soundProcessing = MutableStateFlow<dev.nitrate.core.words.Words?>(null)
+    val soundProcessing: StateFlow<dev.nitrate.core.words.Words?> = _soundProcessing
 
     /** The output's speakers (the HDMI receiver or TV the display report reads), read once per session. */
     private var output: dev.nitrate.core.playback.SoundOutput? = null
@@ -574,7 +574,7 @@ class DesktopPlayerSession(
             plan = _plan.value,
             videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, getString(Res.string.desktop_player_session_graphics_card))?.string(),
             audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding)?.string(),
-            events = player.describe().map { (k, v) -> "mpv · $k: $v" } + listOfNotNull(_soundProcessing.value?.let { "Sound processing: $it" }),
+            events = player.describe().map { (k, v) -> "mpv · $k: $v" } + listOfNotNull(_soundProcessing.value?.let { "Sound processing: ${it.string()}" }),
             error = _error.value,
         )
     }

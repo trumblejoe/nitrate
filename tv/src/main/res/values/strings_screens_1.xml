@@ -595,6 +595,7 @@
     <string name="device_backup_same_model">%1$s · same model: includes test results</string>
     <string name="device_backup_differences">Differences</string>
     <string name="device_backup_ok">OK</string>
+    <string name="device_backup_from_to">%1$s  →  %2$s</string>
     <plurals name="device_backup_apply_changes">
         <item quantity="one">Apply %1$d change</item>
         <item quantity="other">Apply %1$d changes</item>

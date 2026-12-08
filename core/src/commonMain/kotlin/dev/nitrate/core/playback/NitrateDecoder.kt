@@ -1,5 +1,8 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+
 /**
  * Nitrate's own decoder (FFmpeg, `ffmpeg-decoder`) as a choice per format: the step between this
  * device's decoders and the server in the order Nitrate plays things (as it is, the device's
@@ -15,7 +18,7 @@ object NitrateDecoder {
     /** Sound formats it decodes. */
     val AUDIO = setOf("ac3", "eac3", "dts", "truehd", "alac", "opus", "mp2", "mp3")
 
-    const val LABEL = "Nitrate's decoder"
+    val LABEL = words("ndec_label")
 
     /** Whether it decodes [id] at all (whether it's built into this app is the device's to say). */
     fun takes(id: String): Boolean = id in VIDEO || id in AUDIO
@@ -25,8 +28,8 @@ object NitrateDecoder {
         id in VIDEO && (width ?: 0) <= 1920 && (height ?: 0) <= CapabilityRules.SOFTWARE_MAX_HEIGHT && interlaced != true
 
     /** The format's choice in words: "Automatic", "This device", "Nitrate's decoder", "Server converts". */
-    fun label(settings: PlaybackSettings, id: String): String =
-        if (id in settings.nitrateDecoder) LABEL else settings.overrides[id]?.label ?: "Automatic"
+    fun label(settings: PlaybackSettings, id: String): Words =
+        if (id in settings.nitrateDecoder) LABEL else settings.overrides[id]?.label ?: words("ndec_automatic")
 
     /**
      * The next choice for [id]: Automatic → This device → Nitrate's decoder (where it takes [id]

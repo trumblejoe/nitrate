@@ -184,7 +184,7 @@ private fun LazyListScope.mainPage(
     }
     offers.forEachIndexed { i, o ->
         item {
-            ChoiceRow(o.headline, o.action, null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }
+            ChoiceRow(o.headline.text(), o.action.text(), null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }
         }
     }
     section(R.string.playback_settings_connection)
@@ -202,7 +202,7 @@ private fun LazyListScope.mainPage(
             onClick = { update { it.withSoundMode(SoundMode.entries[(mode.ordinal + 1) % SoundMode.entries.size]) } },
             headlineContent = { Text(stringResource(R.string.playback_settings_sound)) },
             supportingContent = if (mode == SoundMode.NORMAL) null else { { Text(stringResource(R.string.playback_settings_sound_decoded)) } },
-            trailingContent = { Text("${mode.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+            trailingContent = { Text("${mode.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             modifier = if (suggestions.isNotEmpty()) Modifier else Modifier.focusRequester(first),
         )
     }
@@ -259,7 +259,7 @@ private fun LazyListScope.mainPage(
         // that pass DTS-HD unreliably), or decoded here.
         val all = dev.nitrate.core.playback.DtsOutput.entries
         val o = settings.dtsOutput
-        ChoiceRow(stringResource(R.string.playback_settings_dts), o.label, null) { update { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
+        ChoiceRow(stringResource(R.string.playback_settings_dts), o.label.text(), null) { update { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
     }
     // Audio sync measured by the phone's check, per way the sound goes out; cleared in one go.
     // One line per sound output measured (tunneled playback apart), each cleared on its own.
@@ -288,14 +288,14 @@ private fun LazyListScope.mainPage(
     }
     item {
         val m = settings.frameRateMatch
-        ChoiceRow(stringResource(R.string.playback_settings_match_frame_rate), m.label, null) {
+        ChoiceRow(stringResource(R.string.playback_settings_match_frame_rate), m.label.text(), null) {
             val all = dev.nitrate.core.playback.FrameRateMatch.entries
             update { it.copy(frameRateMatch = all[(m.ordinal + 1) % all.size]) }
         }
     }
     if (settings.frameRateMatch == dev.nitrate.core.playback.FrameRateMatch.ALWAYS) item {
         val h = settings.refreshHold
-        ChoiceRow(stringResource(R.string.playback_settings_stay_film_rate), h.label, null) {
+        ChoiceRow(stringResource(R.string.playback_settings_stay_film_rate), h.label.text(), null) {
             val all = dev.nitrate.core.playback.RefreshHold.entries
             update { it.copy(refreshHold = all[(h.ordinal + 1) % all.size]) }
         }
@@ -361,7 +361,7 @@ private fun LazyListScope.advancedPage(
         ) { v -> update { it.copy(deinterlaceOnServer = v) } }
     }
     item {
-        ChoiceRow(stringResource(R.string.playback_settings_convert_size), settings.convertSize.label, stringResource(R.string.playback_settings_convert_size_detail)) {
+        ChoiceRow(stringResource(R.string.playback_settings_convert_size), settings.convertSize.label.text(), stringResource(R.string.playback_settings_convert_size_detail)) {
             update { it.copy(convertSize = dev.nitrate.core.playback.ConvertSize.entries[(it.convertSize.ordinal + 1) % dev.nitrate.core.playback.ConvertSize.entries.size]) }
         }
     }
@@ -374,13 +374,13 @@ private fun LazyListScope.advancedPage(
     }
     item {
         val t = settings.threeD
-        ChoiceRow(stringResource(R.string.playback_settings_three_d), t.label, stringResource(R.string.playback_settings_next_play)) {
+        ChoiceRow(stringResource(R.string.playback_settings_three_d), t.label.text(), stringResource(R.string.playback_settings_next_play)) {
             val all = dev.nitrate.core.playback.ThreeDMode.entries
             update { it.copy(threeD = all[(t.ordinal + 1) % all.size]) }
         }
     }
     item {
-        ChoiceRow(stringResource(R.string.playback_settings_max_resolution), settings.maxResolution.label, null) {
+        ChoiceRow(stringResource(R.string.playback_settings_max_resolution), settings.maxResolution.label.text(), null) {
             update { it.copy(maxResolution = MaxResolution.entries[(it.maxResolution.ordinal + 1) % MaxResolution.entries.size]) }
         }
     }
@@ -701,7 +701,7 @@ private fun CapabilityRow(
         },
         trailingContent = {
             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                Text(dev.nitrate.core.playback.NitrateDecoder.label(settings, cap.id), color = MaterialTheme.colorScheme.primary)
+                Text(dev.nitrate.core.playback.NitrateDecoder.label(settings, cap.id).text(), color = MaterialTheme.colorScheme.primary)
                 Text(
                     if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).text() else dev.nitrate.core.playback.Decoders.serverConverts(cap.id).text(),
                     style = MaterialTheme.typography.labelSmall,

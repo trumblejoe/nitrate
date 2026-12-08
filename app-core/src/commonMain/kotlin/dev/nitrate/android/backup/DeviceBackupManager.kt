@@ -1,6 +1,7 @@
 package dev.nitrate.android.backup
 
 import dev.nitrate.android.words.string
+import dev.nitrate.core.words.words
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -182,7 +183,7 @@ class DeviceBackupManager(
         val displayChanges = now != saved.display
         val diffs = DeviceBackups.differences(base.current, next, pluginList().associate { it.id to it.name.string() }, pluginList().associate { it.id to it.enabledByDefault },
             (dev.nitrate.core.pages.DisplayProfiles.BUILT_IN + user?.let { display.profiles(it).first() }.orEmpty()).associate { it.id to it.name }) +
-            listOfNotNull(Difference("Display", "Display settings", "This device's current settings", "${saved.profileName}'s, saved ${saved.name}").takeIf { displayChanges })
+            listOfNotNull(Difference(words("backup_section_display"), words("backup_display_settings"), words("backup_current_settings"), words("backup_saved_settings", saved.profileName, saved.name)).takeIf { displayChanges })
         return base.copy(next = next, differences = diffs, display = saved.display.takeIf { displayChanges })
     }
 

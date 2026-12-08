@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.material3.OutlinedButton
 import dev.nitrate.mobile.ui.res.subtitle_look_save_note
 import dev.nitrate.mobile.ui.res.subtitle_look_save
@@ -144,7 +145,7 @@ fun DesktopPlayerMore(
                     dev.nitrate.core.playback.SoundMode.entries.forEach { m ->
                         FilterChip(selected = sound == m, onClick = {
                             soundScope.launch { session.container.playbackSettings.update { it.withSoundMode(m) } }
-                        }, label = { Text(m.label) })
+                        }, label = { Text(m.label.text()) })
                     }
                 }
                 if (sound != dev.nitrate.core.playback.SoundMode.NORMAL && values.bitstream.isNotEmpty()) {

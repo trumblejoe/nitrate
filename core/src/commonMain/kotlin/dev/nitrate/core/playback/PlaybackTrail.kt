@@ -78,7 +78,7 @@ data class Smoothness(
     val seekFailed: Boolean = false,
     val passthroughAfterSeek: Boolean? = null,
     /** What knocked sound and picture out of step, if anything ([SyncWatch]). */
-    val syncTrouble: String? = null,
+    val syncTrouble: Words? = null,
 )
 
 /**
@@ -301,7 +301,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                     if (m.stalls == 0) words("trail_none_never_stopped_wait") else plural("trail_stalls_all", m.stalls, m.stalls, dev.nitrate.core.model.formatOneDecimal(m.stalledMs / 1000.0)),
                     if (m.stalls > 0 && slowNet) words("trail_network_slower_than_stream") else null,
                     differs = if (m.stalls > 0) words("trail_stopped_buffer") else null),
-                TrailStep(words("trail_sound_picture"), TrailActor.MEASURED, m.syncTrouble?.let { Words.of(it) } ?: words("trail_step_nothing_knocked_them"),
+                TrailStep(words("trail_sound_picture"), TrailActor.MEASURED, m.syncTrouble ?: words("trail_step_nothing_knocked_them"),
                     differs = if (m.syncTrouble != null) words("trail_out_step") else null),
                 TrailStep(words("trail_dropped_frames"), TrailActor.MEASURED, Words.plain("${m.droppedFrames}"),
                     differs = if (m.droppedFrames > TestPlay.DROPPED_OK) words("trail_more_than_few_picture") else null),

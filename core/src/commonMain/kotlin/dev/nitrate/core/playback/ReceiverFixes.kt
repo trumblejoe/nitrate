@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.words
+
 /** A fix offered here: a sound choice other household devices on the receiver made, or a start from the HDMI report. */
 data class ReceiverOffer(
     /** The codec to decode here ("dts", "truehd"…), or null for DTS-HD as its DTS core (or a settings change, [change]). */
@@ -7,11 +11,11 @@ data class ReceiverOffer(
     /** How many other devices on the receiver do it (0: from the HDMI report). */
     val devices: Int,
     /** "Another device on DENON-AVR decodes DTS here". */
-    val headline: String,
+    val headline: Words,
     /** A settings change instead ([SettingsChange]: the HDMI report's audio sync or speakers). */
     val change: SettingsChange? = null,
     /** The button's words. */
-    val action: String = "Do the same",
+    val action: Words = words("rfix_do_the_same"),
 )
 
 /**
@@ -23,13 +27,12 @@ data class ReceiverOffer(
 object ReceiverFixes {
     fun offers(own: PlaybackSettings, receiver: String, others: List<SoundChoices>): List<ReceiverOffer> {
         if (receiver.isBlank() || others.isEmpty()) return emptyList()
-        fun headline(n: Int, what: String) = (if (n == 1) "Another device" else "$n other devices") + " on ${receiver.trim()} " + what
         val decodes = others.flatMap { it.decodeHere }.groupingBy { it }.eachCount()
             .filterKeys { it !in own.decodeHere }
-            .map { (codec, n) -> ReceiverOffer(codec, n, headline(n, (if (n == 1) "decodes " else "decode ") + codecLabel(codec) + " here")) }
+            .map { (codec, n) -> ReceiverOffer(codec, n, plural("rfix_others_decode", n, n, receiver.trim(), codecLabel(codec))) }
         val core = others.count { it.dtsCoreOnly }
             .takeIf { it > 0 && !own.dtsCoreOnly && "dts" !in own.decodeHere }
-            ?.let { n -> ReceiverOffer(null, n, headline(n, (if (n == 1) "sends" else "send") + " DTS-HD as its DTS core")) }
+            ?.let { n -> ReceiverOffer(null, n, plural("rfix_others_dts_core", n, n, receiver.trim())) }
         return (decodes + listOfNotNull(core)).sortedByDescending { it.devices }
     }
 
@@ -43,9 +46,11 @@ object ReceiverFixes {
         if (device in own.measuredSync) return null
         return ReceiverOffer(
             decode = null, devices = 0,
-            headline = "${r.name.ifBlank { "The HDMI device" }} reports picture ${r.videoLatencyMs} ms, audio ${r.audioLatencyMs} ms: audio sync ${AvSync.signed(delay)}",
+            headline = r.name.takeIf { it.isNotBlank() }
+                ?.let { words("rfix_reports_delay", it, r.videoLatencyMs ?: 0, r.audioLatencyMs ?: 0, AvSync.signed(delay)) }
+                ?: words("rfix_reports_delay_unnamed", r.videoLatencyMs ?: 0, r.audioLatencyMs ?: 0, AvSync.signed(delay)),
             change = SettingsChange.UseReportedDelay(device, label, delay, r.interlacedExtraMs),
-            action = "Use as a starting point",
+            action = words("rfix_use_starting_point"),
         )
     }
 
@@ -56,12 +61,13 @@ object ReceiverFixes {
     fun speakerOffer(own: PlaybackSettings, output: SoundOutput?, report: EdidFacts?): ReceiverOffer? {
         val o = output?.takeIf { it.kind == OutputKind.HDMI && it.key !in own.speakerLayouts } ?: return null
         val layout = report?.speakerLayout?.takeIf { it != SpeakerLayout.STEREO } ?: return null
-        val heights = report.heightSpeakers.takeIf { it > 0 }?.let { " and $it height${if (it == 1) "" else "s"}" }.orEmpty()
         return ReceiverOffer(
             decode = null, devices = 0,
-            headline = "${report.name.ifBlank { o.name }} lists ${layout.label} speakers$heights",
+            headline = report.heightSpeakers.takeIf { it > 0 }
+                ?.let { plural("rfix_lists_speakers_heights", it, report.name.ifBlank { o.name }, layout.label, it) }
+                ?: words("rfix_lists_speakers", report.name.ifBlank { o.name }, layout.label),
             change = SettingsChange.SetSpeakers(o.key, layout),
-            action = "Use",
+            action = words("rfix_use"),
         )
     }
 
