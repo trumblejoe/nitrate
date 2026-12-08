@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.english
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -34,7 +35,7 @@ class Profile7ChoiceTest {
     @Test fun aKindThatShowsNoPictureConvertedPlaysAsItsBaseLayer() {
         val c = check(melC to Outcome.FALLBACK, melB to Outcome.PASSED, felC to Outcome.FAILED, felB to Outcome.PASSED)
         assertEquals(Profile7Playback.BASE_LAYER, Profile7Choice.of(Profile7Playback.AS_PROFILE_8, c, DolbyVisionLayers.FEL).way)
-        assertTrue(Profile7Choice.of(Profile7Playback.AS_PROFILE_8, c, DolbyVisionLayers.FEL).because!!.contains("FEL"))
+        assertTrue(Profile7Choice.of(Profile7Playback.AS_PROFILE_8, c, DolbyVisionLayers.FEL).because!!.english().contains("FEL"))
         // MEL played converted (as HDR10 on a TV that shows it so): it stays converted.
         assertEquals(Profile7Playback.AS_PROFILE_8, Profile7Choice.of(Profile7Playback.AS_PROFILE_8, c, DolbyVisionLayers.MEL).way)
         // A file not played here yet: the safe way, since one kind needed it.
@@ -76,7 +77,7 @@ class Profile7ChoiceTest {
         val c = check(melN to Outcome.PASSED, felN to Outcome.FAILED, felC to Outcome.PASSED, felB to Outcome.PASSED)
         val fel = Profile7Choice.of(Profile7Playback.DOLBY_VISION, c, DolbyVisionLayers.FEL, canConvert = true)
         assertEquals(Profile7Playback.AS_PROFILE_8, fel.way)
-        assertTrue(fel.because!!.contains("as Dolby Vision 7"))
+        assertTrue(fel.because!!.english().contains("as Dolby Vision 7"))
         assertEquals(Profile7Playback.DOLBY_VISION, Profile7Choice.of(Profile7Playback.DOLBY_VISION, c, DolbyVisionLayers.MEL).way)
         // It can't convert: its base layer.
         assertEquals(Profile7Playback.BASE_LAYER, Profile7Choice.of(Profile7Playback.DOLBY_VISION, c, DolbyVisionLayers.FEL, canConvert = false).way)

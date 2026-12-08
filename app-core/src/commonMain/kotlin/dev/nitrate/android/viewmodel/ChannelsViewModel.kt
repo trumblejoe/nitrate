@@ -1,5 +1,8 @@
 package dev.nitrate.android.viewmodel
 
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.said
+import dev.nitrate.core.words.words
 import dev.nitrate.android.nowMs
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -67,12 +70,14 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
         .fold(
             onSuccess = { programs ->
                 programs.map { it.itemId }.ifEmpty {
-                    _state.update { it.copy(message = "Nothing on ${channel.name} you can watch right now.") }
+                    val said = words("channel_nothing_to_watch", channel.name).string()
+                    _state.update { it.copy(message = said) }
                     null
                 }
             },
             onFailure = { e ->
-                _state.update { it.copy(message = "Could not tune in: ${e.message}") }
+                val said = words("channel_tune_failed", e.said() ?: words("server_no_response").string()).string()
+                _state.update { it.copy(message = said) }
                 null
             },
         )

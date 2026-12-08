@@ -1,5 +1,7 @@
 package dev.nitrate.android.viewmodel
 
+import dev.nitrate.android.words.said
+import dev.nitrate.core.words.words
 import dev.nitrate.android.words.string
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.code
@@ -96,7 +98,7 @@ class RowsViewModel(
     val state: StateFlow<RowsState> = combine(builtIn, entries, custom) { b, e, c ->
         when {
             b == null -> RowsState.Loading
-            b.isFailure && c.isEmpty() -> RowsState.Error(b.exceptionOrNull()?.message ?: "Failed to load")
+            b.isFailure && c.isEmpty() -> RowsState.Error(b.exceptionOrNull()?.said() ?: words("rows_failed_to_load").string())
             else -> RowsState.Loaded(PageComposer.rows(e, b.getOrNull().orEmpty(), c))
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RowsState.Loading)

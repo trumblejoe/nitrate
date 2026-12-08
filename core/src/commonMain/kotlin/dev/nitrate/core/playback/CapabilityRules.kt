@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.listed
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import dev.nitrate.core.model.PlaybackPlan
@@ -222,7 +223,7 @@ enum class Profile7Playback(val label: Words) {
  * layer). A file whose kind isn't known yet (not played here) goes the safest way either kind
  * needed. Without a test, or with nothing better to choose, [way] stays. Never a setting.
  */
-data class Profile7Choice(val way: Profile7Playback, val because: String? = null) {
+data class Profile7Choice(val way: Profile7Playback, val because: Words? = null) {
     companion object {
         fun of(way: Profile7Playback, check: DeviceCheck?, layers: DolbyVisionLayers?, canConvert: Boolean = true): Profile7Choice {
             if (check == null || way == Profile7Playback.BASE_LAYER) return Profile7Choice(way)
@@ -231,11 +232,11 @@ data class Profile7Choice(val way: Profile7Playback, val because: String? = null
             // Ordinal order is native, converted, base layer: the highest is the safest.
             val chosen = ways.maxOf { it.second }
             if (chosen == way) return Profile7Choice(way)
-            val which = ways.filter { it.second == chosen }.joinToString(" and ") { it.first.short }
-            val tried = if (way == Profile7Playback.DOLBY_VISION && chosen == Profile7Playback.BASE_LAYER) "as Dolby Vision 7 or converted"
-                else if (way == Profile7Playback.DOLBY_VISION) "as Dolby Vision 7" else "converted"
-            val now = if (chosen == Profile7Playback.AS_PROFILE_8) "played converted to 8.1" else "played as its base layer"
-            return Profile7Choice(chosen, "the playback test found $which showed no picture $tried here, and $now")
+            val which = listed(ways.filter { it.second == chosen }.map { it.first.short })
+            val tried = if (way == Profile7Playback.DOLBY_VISION && chosen == Profile7Playback.BASE_LAYER) words("p7_tried_dv7_or_converted")
+                else if (way == Profile7Playback.DOLBY_VISION) words("p7_tried_dv7") else words("p7_tried_converted")
+            val now = if (chosen == Profile7Playback.AS_PROFILE_8) words("p7_now_converted") else words("p7_now_base_layer")
+            return Profile7Choice(chosen, words("p7_because", which, tried, now))
         }
 
         /** How [kind] plays starting from [way], stepping down while the test found that way fails and a safer one plays. */

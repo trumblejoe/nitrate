@@ -338,7 +338,7 @@ private fun LibraryGrid(actions: AppActions, library: MediaItem) {
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(LibrarySort.entries) { sort -> FilterChip(selected = state.sort == sort, onClick = { vm.setSort(sort) }, label = { Text(sort.label) }) }
+                items(LibrarySort.entries) { sort -> FilterChip(selected = state.sort == sort, onClick = { vm.setSort(sort) }, label = { Text(sort.label.text()) }) }
             }
         }
         items(state.items, key = { it.id }) { item ->

@@ -1,5 +1,8 @@
 package dev.nitrate.android.viewmodel
 
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.said
+import dev.nitrate.core.words.words
 import dev.nitrate.android.nowMs
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -73,8 +76,8 @@ class LiveTvViewModel(private val server: MediaServer, private val now: () -> Lo
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Live TV")) {
             val timer = program.timerId
             runCatching { if (timer != null) server.cancelRecording(timer) else server.record(program.id) }
-                .onSuccess { _state.update { it.copy(message = if (timer != null) "Will not record ${program.title}" else "Will record ${program.title}") } }
-                .onFailure { e -> _state.update { it.copy(message = "Could not change the recording: ${e.message}") } }
+                .onSuccess { val said = (if (timer != null) words("livetv_will_not_record", program.title) else words("livetv_will_record", program.title)).string(); _state.update { it.copy(message = said) } }
+                .onFailure { e -> val said = words("livetv_record_failed", e.said() ?: words("server_no_response").string()).string(); _state.update { it.copy(message = said) } }
             loadGuide()
         }
     }

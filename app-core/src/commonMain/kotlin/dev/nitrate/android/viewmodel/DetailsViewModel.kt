@@ -1,5 +1,9 @@
 package dev.nitrate.android.viewmodel
 
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.said
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.nitrate.core.MediaServer
@@ -243,13 +247,15 @@ class DetailsViewModel(
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
             val saved = runCatching { if (container) repository.setPlayed(item.id, played, item.user, parts.ifEmpty { mapOf(item.id to item.user) }) else repository.setPlayed(item.id, played, item.user) }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.update { it.copy(actionError = (if (played) "Could not mark it as watched: " else "Could not mark it as unwatched: ") + (e.message ?: "the server did not respond")) }
+                val why = e.said() ?: words("server_no_response").string()
+                val said = (if (played) words("details_mark_watched_failed", why) else words("details_mark_unwatched_failed", why)).string()
+                _state.update { it.copy(actionError = said) }
             }.getOrNull()
             if (saved != false) refresh()
         }
     }
 
-    fun toggleFavorite() = mutate(if (_state.value.item?.user?.isFavorite == true) "Could not remove it from favourites" else "Could not add it to favourites") { item ->
+    fun toggleFavorite() = mutate(if (_state.value.item?.user?.isFavorite == true) words("details_unfavourite_failed") else words("details_favourite_failed")) { item ->
         repository.setFavorite(item.id, item.user.isFavorite.not())
     }
 
@@ -257,13 +263,14 @@ class DetailsViewModel(
      * Asks the server for a change, then shows what the server has: nothing on screen changes
      * until it has (never a mark that didn't happen). A refusal or no answer says why ([failed]: …).
      */
-    private fun mutate(failed: String, action: suspend (MediaItem) -> Unit) {
+    private fun mutate(failed: Words, action: suspend (MediaItem) -> Unit) {
         val item = _state.value.item ?: return
         _state.update { it.copy(actionError = null) }
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
             runCatching { action(item) }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.update { it.copy(actionError = "$failed: " + (e.message ?: "the server did not respond")) }
+                val said = words("details_action_failed_why", failed, e.said() ?: words("server_no_response").string()).string()
+                _state.update { it.copy(actionError = said) }
             }
             refresh()
         }

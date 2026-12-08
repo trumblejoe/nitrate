@@ -1,5 +1,7 @@
 package dev.nitrate.android
 
+import dev.nitrate.android.words.said
+import dev.nitrate.core.words.words
 import dev.nitrate.android.words.string
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
@@ -427,7 +429,7 @@ class AppContainer(
      * group, as "Start a Group Watch Session" does. The part to play, or an error.
      */
     suspend fun startAsked(ask: dev.nitrate.core.partners.WatchAsk): Pair<dev.nitrate.core.model.MediaItem?, String?> {
-        val item = runCatching { server.getItem(ask.itemId) }.getOrNull() ?: return null to "That title is not on the server"
+        val item = runCatching { server.getItem(ask.itemId) }.getOrNull() ?: return null to words("ask_title_not_on_server").string()
         val group = partners.value?.groups?.firstOrNull { it.id == ask.groupId } ?: run { refreshPartners(); partners.value?.groups?.firstOrNull { it.id == ask.groupId } }
         val error = startWatchingNow(item, group)
         return (if (error == null) item.copy(watchGroupId = ask.groupId) else null) to error
@@ -793,7 +795,7 @@ class AppContainer(
         refreshPartners()
         refreshGroupStandings(1_000)
         pagesChanged()
-        return result.exceptionOrNull()?.let { it.message ?: "That did not work" }
+        return result.exceptionOrNull()?.let { it.said() ?: words("action_did_not_work").string() }
     }
 
     /** Adds [titles] to [groupId] (any member may). Returns an error, if any. */
@@ -802,7 +804,7 @@ class AppContainer(
         refreshPartners()
         refreshGroupStandings(1_000)
         pagesChanged()
-        return r.exceptionOrNull()?.let { it.message ?: "That did not work" }
+        return r.exceptionOrNull()?.let { it.said() ?: words("action_did_not_work").string() }
     }
 
     /**
@@ -874,7 +876,7 @@ class AppContainer(
         val r = runCatching { server.markForGroups(ask.others, ask.itemIds) }
         refreshGroupStandings(1_000)
         pagesChanged()
-        return r.exceptionOrNull()?.let { it.message ?: "That did not work" }
+        return r.exceptionOrNull()?.let { it.said() ?: words("action_did_not_work").string() }
     }
 
     /** Asks [groupId] to change its schedule (it takes effect once most of the group agrees). Returns an error, if any. */
@@ -882,7 +884,7 @@ class AppContainer(
         val r = runCatching { server.proposeSchedule(groupId, schedule) }
         refreshPartners()
         pagesChanged()
-        return r.exceptionOrNull()?.let { it.message ?: "That did not work" }
+        return r.exceptionOrNull()?.let { it.said() ?: words("action_did_not_work").string() }
     }
 
     /**
@@ -1171,13 +1173,13 @@ class AppContainer(
     suspend fun startWatchingNow(item: dev.nitrate.core.model.MediaItem, group: dev.nitrate.core.partners.WatchGroup?, startMs: Long = 0, gatherMinutes: Int = 0): String? = runCatching {
         val g = group ?: error("Pick a watch group to watch with")
         startWatchingNow(dev.nitrate.core.partners.TogetherChoice.WatchNow(item, g.id, g.others.map { it.id }, dev.nitrate.core.partners.WithChip.nameOf(g)), startMs, gatherMinutes)
-    }.exceptionOrNull()?.let { it.message ?: "Could not start the Group Watch Session" }
+    }.exceptionOrNull()?.let { it.said() ?: words("session_start_failed").string() }
 
     /** "Add them to the group too?": the usual watch-group invite of [userIds] into [group] (each reads "sent"). */
     suspend fun inviteToGroup(group: dev.nitrate.core.partners.WatchGroup, userIds: List<String>): String? {
         val r = runCatching { userIds.forEach { server.askPartner(it, null, group.seriesId, group.seriesName, group.id, titles = group.titles) } }
         refreshPartners()
-        return r.exceptionOrNull()?.let { it.message ?: "Could not send the invites" }
+        return r.exceptionOrNull()?.let { it.said() ?: words("invites_send_failed").string() }
     }
 
     /** Comics read from the server, kept on the device (see [dev.nitrate.android.comics.ComicLibrary]). */
@@ -1239,15 +1241,15 @@ class AppContainer(
 
     /** "Check for updates now": the Companion looks and installs a newer version at once. Returns an error, if any. */
     suspend fun checkCompanionUpdates(): String? {
-        if (!canSeeCompanionUpdates()) return "Only an administrator can update the Nitrate Companion."
+        if (!canSeeCompanionUpdates()) return words("companion_update_admin_only").string()
         return runCatching { server.checkCompanionUpdates() }.fold({ companionUpdatesState.value = it; null }, { it.message ?: "Could not check for updates" })
     }
 
     /** "Restart now": restarts the server to finish the Companion's update. Returns why it didn't, if it didn't. */
     suspend fun restartForCompanionUpdate(): String? =
         runCatching { server.restartForCompanionUpdate() }.fold(
-            { companionUpdatesState.value = companionUpdatesState.value?.copy(restartNeeded = false, lastCheck = "Restarting the server…"); null },
-            { e -> refreshCompanionUpdates(); e.message ?: "The server was not restarted" },
+            { companionUpdatesState.value = companionUpdatesState.value?.copy(restartNeeded = false, lastCheck = words("companion_restarting").string()); null },
+            { e -> refreshCompanionUpdates(); e.said() ?: words("companion_not_restarted").string() },
         )
 
     /** New-episode notifications (phone). */
@@ -2097,8 +2099,8 @@ class AppContainer(
      */
     suspend fun saveChildLimits(userId: String, profile: dev.nitrate.core.pages.DisplayProfile, limits: dev.nitrate.core.family.ChildLimits?): String? {
         if (familyOnServer()) {
-            if (account.value?.isAdmin != true) return "Only an account that manages the server can change this."
-            runCatching { server.saveFamilyLimits(userId, profile.id, profile.name, limits) }.onFailure { return it.message ?: "Could not save the change. Try again in a moment." }
+            if (account.value?.isAdmin != true) return words("family_admin_only").string()
+            runCatching { server.saveFamilyLimits(userId, profile.id, profile.name, limits) }.onFailure { return it.said() ?: words("family_save_failed").string() }
         }
         childTime.setLimits(childKey(userId, profile.id), limits)
         return null

@@ -39,12 +39,12 @@ import dev.nitrate.core.playback.ChannelClip
 import dev.nitrate.core.rows.MediaRow
 import kotlinx.coroutines.flow.Flow
 
-enum class LibrarySort(val label: String) {
-    NAME("Name"),
-    DATE_ADDED("Date added"),
-    RELEASE_DATE("Release date"),
-    RATING("Rating"),
-    RANDOM("Random"),
+enum class LibrarySort(val label: dev.nitrate.core.words.Words) {
+    NAME(dev.nitrate.core.words.words("library_sort_name")),
+    DATE_ADDED(dev.nitrate.core.words.words("library_sort_date_added")),
+    RELEASE_DATE(dev.nitrate.core.words.words("library_sort_release_date")),
+    RATING(dev.nitrate.core.words.words("library_sort_rating")),
+    RANDOM(dev.nitrate.core.words.words("library_sort_random")),
 }
 
 /**
@@ -1422,8 +1422,4 @@ private fun unsupported(): Nothing = throw dev.nitrate.core.words.WordsException
  * (a library the account doesn't have, or above its parental rating), or it's gone. Its message
  * is what screens show in place of the server's 404.
  */
-class ItemUnavailable(val itemId: String) : Exception(MESSAGE) {
-    companion object {
-        const val MESSAGE = "You cannot open this on this server. It is in a library your account cannot access, or above your account's parental rating (or it was removed). Your server's admin can change that."
-    }
-}
+class ItemUnavailable(val itemId: String) : dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("item_unavailable"))

@@ -242,7 +242,7 @@ object PlaybackPredictor {
     }
 
     /** Why profile 7 plays the way it does here, when the playback test chose it. */
-    private fun profile7Because(caps: DeviceCapabilities, settings: PlaybackSettings, layers: DolbyVisionLayers?): String? {
+    private fun profile7Because(caps: DeviceCapabilities, settings: PlaybackSettings, layers: DolbyVisionLayers?): Words? {
         return CapabilityRules.profile7Choice(caps, settings, layers).because
     }
 

@@ -4035,4 +4035,39 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="verdict_no_hdr">no HDR</string>
     <string name="verdict_tone_mapped_plain">%1$s is not shown as it is here, so the server tone-maps it to SDR</string>
     <string name="verdict_tone_mapped">%1$s is tone-mapped to SDR by the server: %2$s</string>
+    <!-- Dolby Vision profile 7 after the playback test -->
+    <string name="p7_because">the playback test found %1$s showed no picture %2$s here, and %3$s</string>
+    <string name="p7_tried_dv7_or_converted">as Dolby Vision 7 or converted</string>
+    <string name="p7_tried_dv7">as Dolby Vision 7</string>
+    <string name="p7_tried_converted">converted</string>
+    <string name="p7_now_converted">played converted to 8.1</string>
+    <string name="p7_now_base_layer">played as its base layer</string>
+    <!-- Library sorts, app messages -->
+    <string name="library_sort_name">Name</string>
+    <string name="library_sort_date_added">Date added</string>
+    <string name="library_sort_release_date">Release date</string>
+    <string name="library_sort_rating">Rating</string>
+    <string name="library_sort_random">Random</string>
+    <string name="item_unavailable">You cannot open this on this server. It is in a library your account cannot access, or above your account's parental rating (or it was removed). Your server's admin can change that.</string>
+    <string name="ask_title_not_on_server">That title is not on the server.</string>
+    <string name="companion_not_restarted">The server was not restarted.</string>
+    <string name="companion_update_admin_only">Only an administrator can update the Nitrate Companion.</string>
+    <string name="companion_restarting">Restarting the server…</string>
+    <string name="family_admin_only">Only an account that manages the server can change this.</string>
+    <string name="family_save_failed">Could not save the change. Try again in a moment.</string>
+    <string name="session_start_failed">Could not start the Group Watch Session.</string>
+    <string name="invites_send_failed">Could not send the invites.</string>
+    <string name="action_did_not_work">That did not work.</string>
+    <string name="channel_nothing_to_watch">Nothing on %1$s you can watch right now.</string>
+    <string name="channel_tune_failed">Could not tune in: %1$s</string>
+    <string name="server_no_response">the server did not respond</string>
+    <string name="details_mark_watched_failed">Could not mark it as watched: %1$s</string>
+    <string name="details_mark_unwatched_failed">Could not mark it as unwatched: %1$s</string>
+    <string name="details_favourite_failed">Could not add it to favourites</string>
+    <string name="details_unfavourite_failed">Could not remove it from favourites</string>
+    <string name="details_action_failed_why">%1$s: %2$s</string>
+    <string name="livetv_will_record">Will record %1$s</string>
+    <string name="livetv_will_not_record">Will not record %1$s</string>
+    <string name="livetv_record_failed">Could not change the recording: %1$s</string>
+    <string name="rows_failed_to_load">Failed to load.</string>
 </resources>
