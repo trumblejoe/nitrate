@@ -312,7 +312,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 if (!LocalInSettingsPane.current) androidx.compose.material3.IconButton(onClick = { actions.nav.popBackStack() }) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.settings_pages_back))
                 } else androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 12.dp))
-                Text(page.title, style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(page.title), style = MaterialTheme.typography.headlineSmall)
             }
         }
         when (page) {

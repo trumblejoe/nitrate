@@ -28,6 +28,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.check_watcher_live_settling
+import dev.nitrate.mobile.ui.res.check_watcher_live_held
+import dev.nitrate.mobile.ui.res.check_watcher_live_held_rate
+import dev.nitrate.mobile.ui.res.check_watcher_live_hearing
+import dev.nitrate.mobile.ui.res.check_watcher_live_quiet
 import dev.nitrate.mobile.ui.res.phone_watch_part_done
 import dev.nitrate.mobile.ui.res.phone_watch_part_quiet
 import dev.nitrate.mobile.ui.res.phone_watch_part_stopped
@@ -63,7 +68,7 @@ class WatchPart(
     /** Screenshot tests: what was seen, a clip being watched with the watcher's words, how it ended. */
     shown: List<WatchedClip> = emptyList(),
     shownNow: LookingAt? = null,
-    shownLive: String? = null,
+    shownLive: dev.nitrate.mobile.platform.WatchReading? = null,
     shownEnded: String? = null,
 ) {
     var results by mutableStateOf(shown)
@@ -174,7 +179,7 @@ fun WatchRunning(part: WatchPart, tvName: String) {
     } else {
         Text(n.clip.title, style = MaterialTheme.typography.titleLarge)
         Text(n.kind.pointAt, style = MaterialTheme.typography.titleMedium)
-        part.live?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        part.live?.let { Text(watchReadingText(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -202,4 +207,13 @@ private fun SeenLine(w: WatchedClip) {
             color = if (a == Answer.NO) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** The watcher's reading in words. */
+@Composable
+private fun watchReadingText(r: dev.nitrate.mobile.platform.WatchReading): String = when (r) {
+    dev.nitrate.mobile.platform.WatchReading.Settling -> stringResource(Res.string.check_watcher_live_settling)
+    is dev.nitrate.mobile.platform.WatchReading.Held -> r.fps?.let { stringResource(Res.string.check_watcher_live_held_rate, it) } ?: stringResource(Res.string.check_watcher_live_held)
+    dev.nitrate.mobile.platform.WatchReading.Hearing -> stringResource(Res.string.check_watcher_live_hearing)
+    dev.nitrate.mobile.platform.WatchReading.Quiet -> stringResource(Res.string.check_watcher_live_quiet)
 }

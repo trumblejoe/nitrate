@@ -1,6 +1,11 @@
 package dev.nitrate.mobile.ui
 
 import androidx.compose.runtime.Composable
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.desktop_crashed
+import dev.nitrate.mobile.ui.res.desktop_mpv_not_found
+import dev.nitrate.mobile.ui.res.desktop_mpv_not_in_build
+import dev.nitrate.mobile.ui.res.desktop_mpv_wrong_version
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.StateFlow
 
@@ -102,8 +107,33 @@ data class MpvConfig(
 object DesktopMpv {
     @Volatile var factory: ((MpvConfig) -> MpvPlayer)? = null
 
-    /** Why mpv isn't there (shown in the player), when [factory] is null. */
-    @Volatile var missing: String = "This build has no mpv (libmpv-2.dll), so it cannot play videos."
+    /** Why mpv isn't there (the player puts it into words, [mpvMissingText]), when [factory] is null. */
+    @Volatile var missing: MpvMissing = MpvMissing.NotInBuild
 
     val available: Boolean get() = factory != null
+}
+
+/** Why there's no mpv to play with. */
+sealed interface MpvMissing {
+    /** This build carries no libmpv. */
+    data object NotInBuild : MpvMissing
+    /** A libmpv was found with client API [found]; Nitrate needs [needed]. */
+    data class WrongVersion(val found: String, val needed: String) : MpvMissing
+    /** No libmpv loaded beside the app; [detail] is the system's own reason. */
+    data class NotFound(val detail: String) : MpvMissing
+}
+
+/** [m] in words, from the strings file. */
+suspend fun mpvMissingText(m: MpvMissing): String = when (m) {
+    MpvMissing.NotInBuild -> org.jetbrains.compose.resources.getString(Res.string.desktop_mpv_not_in_build)
+    is MpvMissing.WrongVersion -> org.jetbrains.compose.resources.getString(Res.string.desktop_mpv_wrong_version, m.found, m.needed)
+    is MpvMissing.NotFound -> org.jetbrains.compose.resources.getString(Res.string.desktop_mpv_not_found, m.detail.ifBlank { "libmpv-2.dll" })
+}
+
+/** The app's own words where no screen is drawn (the crash message box). */
+object DesktopWords {
+    /** The message after a crash, naming where the details are saved; the bare folder if the strings can't be read. */
+    fun crashed(logs: String): String = runCatching {
+        kotlinx.coroutines.runBlocking { org.jetbrains.compose.resources.getString(Res.string.desktop_crashed, logs) }
+    }.getOrDefault(logs)
 }

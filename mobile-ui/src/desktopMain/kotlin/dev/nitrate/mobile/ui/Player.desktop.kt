@@ -206,7 +206,7 @@ private fun NoPlayer(onExit: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp)) {
             Text(stringResource(Res.string.player_desktop_cannot_play), color = Color.White, style = MaterialTheme.typography.headlineSmall)
-            Text(DesktopMpv.missing, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+            Text(androidx.compose.runtime.produceState("", DesktopMpv.missing) { value = mpvMissingText(DesktopMpv.missing) }.value, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
             Button(onClick = onExit) { Text(stringResource(Res.string.player_desktop_back)) }
         }
     }

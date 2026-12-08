@@ -89,7 +89,7 @@ data class PhoneCheckShown(
     val at: PhonePart? = null,
     val seen: List<WatchedClip> = emptyList(),
     val now: LookingAt? = null,
-    val live: String? = null,
+    val live: dev.nitrate.mobile.platform.WatchReading? = null,
     val ended: String? = null,
     val results: List<AvSync.Result>? = null,
     val untimed: List<String> = emptyList(),

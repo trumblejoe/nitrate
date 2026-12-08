@@ -700,4 +700,19 @@
     <string name="player_ios_streaming">Streaming</string>
     <string name="player_ios_device_hardware">This device's hardware</string>
     <string name="player_ios_media_info">Media info</string>
+    <!-- The phone check's live reading while the camera or microphone watches (WatchReading). -->
+    <string name="check_watcher_live_settling">Camera settling</string>
+    <string name="check_watcher_live_held">Camera held</string>
+    <string name="check_watcher_live_held_rate">Camera held · %1$d pictures a second</string>
+    <string name="check_watcher_live_hearing">Hearing sound</string>
+    <string name="check_watcher_live_quiet">Quiet so far</string>
+    <!-- Windows: no mpv to play with (MpvMissing), the crash message box, the refresh-rate notice. -->
+    <string name="desktop_mpv_not_in_build">This build has no mpv (libmpv-2.dll), so it cannot play videos.</string>
+    <string name="desktop_mpv_wrong_version">This libmpv provides client API %1$s; Nitrate requires %2$s.</string>
+    <string name="desktop_mpv_not_found">libmpv was not found beside the app (%1$s).</string>
+    <string name="desktop_crashed">Nitrate encountered a problem and must close.\n\nThe details are saved in %1$s and will appear in Settings → Tools next time.</string>
+    <string name="desktop_refresh_switched">Display at %1$s Hz for this film</string>
+    <!-- Android: the notification line while following what a TV plays (RemoteFollow). -->
+    <string name="remote_follow_on">On %1$s</string>
+    <string name="remote_follow_on_tv">On your TV</string>
 </resources>

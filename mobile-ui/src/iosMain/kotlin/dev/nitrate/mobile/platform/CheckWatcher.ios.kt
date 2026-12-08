@@ -141,7 +141,7 @@ private class WatchReader(private val s: WatchShared) : NSObject(), AVCaptureVid
  * the session put back to playback after. Nothing is kept or sent but the results.
  */
 private class IosCheckWatcher : CheckWatcher {
-    override suspend fun watch(kind: WatchKind, durationMs: Long, live: (String) -> Unit): WatchCapture {
+    override suspend fun watch(kind: WatchKind, durationMs: Long, live: (WatchReading) -> Unit): WatchCapture {
         val (cols, rows) = PhoneCapture.gridFor(kind)
         val shared = WatchShared(kind, cols, rows)
         fun elapsed() = shared.started.elapsedNow().inWholeMilliseconds

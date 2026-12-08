@@ -77,7 +77,7 @@ private class Watching(val kind: WatchKind, rate: Int) {
  */
 private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
     @SuppressLint("MissingPermission")
-    override suspend fun watch(kind: WatchKind, durationMs: Long, live: (String) -> Unit): WatchCapture = withContext(Dispatchers.Default) {
+    override suspend fun watch(kind: WatchKind, durationMs: Long, live: (WatchReading) -> Unit): WatchCapture = withContext(Dispatchers.Default) {
         val startMs = SystemClock.elapsedRealtime()
         fun elapsed() = SystemClock.elapsedRealtime() - startMs
         val (cols, rows) = PhoneCapture.gridFor(kind)

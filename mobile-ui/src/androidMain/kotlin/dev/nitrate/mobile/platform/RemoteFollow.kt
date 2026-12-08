@@ -1,5 +1,8 @@
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.remote_follow_on
+import dev.nitrate.mobile.ui.res.remote_follow_on_tv
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
@@ -37,10 +40,13 @@ import kotlinx.coroutines.launch
 @OptIn(UnstableApi::class)
 class RemoteSessionPlayer(private val server: MediaServer, val sessionId: String, private val scope: CoroutineScope) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var session: ServerSession? = null
+    /** "On Living room TV", from the strings file (read where [update] is called). */
+    private var onDevice: String = ""
     private var seenAt = 0L
 
-    fun update(s: ServerSession?) {
+    fun update(s: ServerSession?, on: String) {
         session = s
+        onDevice = on
         seenAt = SystemClock.elapsedRealtime()
         invalidateState()
     }
@@ -58,7 +64,7 @@ class RemoteSessionPlayer(private val server: MediaServer, val sessionId: String
         val at = (s.positionMs ?: 0) + if (playing) SystemClock.elapsedRealtime() - seenAt else 0
         val metadata = MediaMetadata.Builder()
             .setTitle(item.displayTitle)
-            .setArtist(listOfNotNull(item.episodeLabel, "On ${s.deviceName ?: "your TV"}").joinToString(" · "))
+            .setArtist(listOfNotNull(item.episodeLabel, onDevice.ifEmpty { null }).joinToString(" · "))
             .setArtworkUri(server.imageUrl(item)?.let(android.net.Uri::parse))
             .build()
         val data = MediaItemData.Builder(item.id)
@@ -81,7 +87,7 @@ class RemoteSessionPlayer(private val server: MediaServer, val sessionId: String
             runCatching { work() }
             // Look again soon, so the notification shows what really happened.
             delay(500)
-            update(runCatching { server.controllableSessions().firstOrNull { it.id == sessionId } }.getOrNull() ?: session)
+            update(runCatching { server.controllableSessions().firstOrNull { it.id == sessionId } }.getOrNull() ?: session, onDevice)
             done.set(Unit)
         }
         return done
@@ -137,7 +143,10 @@ class RemoteControlService : MediaSessionService() {
             val f = dev.nitrate.android.remote.RemoteFollower(server, id, scope, onGone = { stopSelf() })
             follower = f
             f.start()
-            looking = scope.launch { f.seen.collect { p.update(it.session) } }
+            looking = scope.launch { f.seen.collect {
+                val name = it.session?.deviceName
+                p.update(it.session, if (name != null) org.jetbrains.compose.resources.getString(Res.string.remote_follow_on, name) else org.jetbrains.compose.resources.getString(Res.string.remote_follow_on_tv))
+            } }
         }
         return super.onStartCommand(intent, flags, startId)
     }

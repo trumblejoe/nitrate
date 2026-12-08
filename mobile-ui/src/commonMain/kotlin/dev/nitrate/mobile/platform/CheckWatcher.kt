@@ -15,9 +15,9 @@ interface CheckWatcher {
     /**
      * Watches for [durationMs] what [kind] asks: SOUND, the microphone at the clip's tones (the camera
      * stays off); the pictures, the camera's brightness grids with its exposure and white balance held
-     * once settled (biased per kind, `PhoneCapture.exposureBias`), at its highest rate for CADENCE. [live] hears how it's going, in words, a few times a second.
+     * once settled (biased per kind, `PhoneCapture.exposureBias`), at its highest rate for CADENCE. [live] hears how it's going a few times a second (the screen puts it into words).
      */
-    suspend fun watch(kind: WatchKind, durationMs: Long, live: (String) -> Unit = {}): WatchCapture
+    suspend fun watch(kind: WatchKind, durationMs: Long, live: (WatchReading) -> Unit = {}): WatchCapture
 }
 
 /**
@@ -35,13 +35,22 @@ data class WatchCapture(
 @Composable
 expect fun rememberCheckWatcher(): CheckWatcher?
 
-/** The watcher's words while it watches, the same on every phone. */
+/** How the watching is going, the same on every phone; the check page puts it into words. */
+sealed interface WatchReading {
+    /** The camera is still settling its exposure and white balance. */
+    data object Settling : WatchReading
+    /** The camera's exposure is held, taking [fps] pictures a second where that's known yet. */
+    data class Held(val fps: Int?) : WatchReading
+    data object Hearing : WatchReading
+    data object Quiet : WatchReading
+}
+
 internal object WatchWords {
     /** Louder than this (RMS) is sound, not the room. */
     private const val SOUND = 0.005f
 
-    fun camera(held: Boolean, fps: Float?): String =
-        if (!held) "Camera settling" else "Camera held" + (fps?.let { " · ${it.roundToInt()} pictures a second" } ?: "")
+    fun camera(held: Boolean, fps: Float?): WatchReading =
+        if (!held) WatchReading.Settling else WatchReading.Held(fps?.roundToInt())
 
-    fun sound(loudness: Float): String = if (loudness > SOUND) "Hearing sound" else "Quiet so far"
+    fun sound(loudness: Float): WatchReading = if (loudness > SOUND) WatchReading.Hearing else WatchReading.Quiet
 }

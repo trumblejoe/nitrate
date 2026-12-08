@@ -61,7 +61,7 @@ fun DesktopSyncHost(container: AppContainer) {
     if (factory == null) {
         // No mpv here: the phone hears it ended at once, with why.
         LaunchedEffect(ask.run, ask.clipId, ask.itemId) {
-            container.remote.answerSync(ask.deviceId, RemoteSync(RemoteSync.Kind.ENDED, ask.run, clipId = ask.clipId, itemId = ask.itemId, error = DesktopMpv.missing))
+            container.remote.answerSync(ask.deviceId, RemoteSync(RemoteSync.Kind.ENDED, ask.run, clipId = ask.clipId, itemId = ask.itemId, error = mpvMissingText(DesktopMpv.missing)))
             playing = null
         }
         return

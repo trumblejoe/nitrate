@@ -28,7 +28,7 @@ class RemoteSessionPlayerTest {
     @Test fun mirrorsTheTvAndSendsItsButtonsThere() = runBlocking {
         val server = Server()
         val player = RemoteSessionPlayer(server, "s1", MainScope())
-        player.update(server.controllableSessions().first())
+        player.update(server.controllableSessions().first(), on = "On Living room")
         assertEquals(Player.STATE_READY, player.playbackState)
         assertTrue(player.playWhenReady)
         assertEquals("Nitrate", player.mediaMetadata.title)

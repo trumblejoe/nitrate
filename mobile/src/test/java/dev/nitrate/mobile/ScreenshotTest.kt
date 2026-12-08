@@ -2393,7 +2393,7 @@ class ScreenshotTest {
             shown = dev.nitrate.mobile.ui.PhoneCheckShown(
                 dev.nitrate.core.setup.PhoneCheckPlan(), at = dev.nitrate.core.setup.PhonePart.TV_CHECK, seen = watchedClips(),
                 now = dev.nitrate.mobile.ui.LookingAt(checkClip("look_black_steps", "Black steps", "Look", "blacksteps"), dev.nitrate.core.playback.WatchKind.BLACK_STEPS),
-                live = "Camera held · 30 pictures a second",
+                live = dev.nitrate.mobile.platform.WatchReading.Held(30),
             ),
         )
     }
@@ -2552,7 +2552,7 @@ class ScreenshotTest {
 
     /** A watcher that sees nothing (the page's layout only). */
     private object NoWatcher : dev.nitrate.mobile.platform.CheckWatcher {
-        override suspend fun watch(kind: dev.nitrate.core.playback.WatchKind, durationMs: Long, live: (String) -> Unit) = dev.nitrate.mobile.platform.WatchCapture()
+        override suspend fun watch(kind: dev.nitrate.core.playback.WatchKind, durationMs: Long, live: (dev.nitrate.mobile.platform.WatchReading) -> Unit) = dev.nitrate.mobile.platform.WatchCapture()
     }
 
     /** A meter that records nothing (the screen's layout only). */

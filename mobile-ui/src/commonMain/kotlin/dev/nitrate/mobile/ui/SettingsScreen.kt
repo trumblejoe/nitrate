@@ -136,22 +136,35 @@ import dev.nitrate.mobile.ui.res.settings_screen_watch_groups
 import dev.nitrate.mobile.ui.res.settings_screen_while_watching
 import dev.nitrate.mobile.ui.res.settings_screen_while_watching_detail
 import dev.nitrate.mobile.ui.res.settings_screen_your_year
+import dev.nitrate.mobile.ui.res.settings_page_title_sound
+import dev.nitrate.mobile.ui.res.settings_page_title_advanced
+import dev.nitrate.mobile.ui.res.settings_page_title_subtitles
+import dev.nitrate.mobile.ui.res.settings_page_title_display
+import dev.nitrate.mobile.ui.res.settings_page_title_shown
+import dev.nitrate.mobile.ui.res.settings_page_title_details
+import dev.nitrate.mobile.ui.res.settings_page_title_watching
+import dev.nitrate.mobile.ui.res.settings_page_title_notifications
+import dev.nitrate.mobile.ui.res.settings_page_title_backup
+import dev.nitrate.mobile.ui.res.settings_page_title_family
+import dev.nitrate.mobile.ui.res.settings_page_title_remote
+import dev.nitrate.mobile.ui.res.settings_page_title_updates
+import dev.nitrate.mobile.ui.res.settings_page_title_plugins
 
 /** Settings subpages, opened from the Settings tab ([SettingsPageRoute.page]). */
-enum class SettingsPage(val title: String) {
-    SOUND("Picture & Sound"),
-    ADVANCED("Picture & Sound: Advanced"),
-    SUBTITLES("Subtitles"),
-    DISPLAY("Display"),
-    SHOWN("What's shown"),
-    DETAILS("Details pages"),
-    WATCHING("While watching"),
-    NOTIFICATIONS("Notifications"),
-    BACKUP("Device backup"),
-    FAMILY("Family"),
-    REMOTE("Control a device"),
-    UPDATES("Updates"),
-    PLUGINS("Plugins"),
+enum class SettingsPage(val title: org.jetbrains.compose.resources.StringResource) {
+    SOUND(Res.string.settings_page_title_sound),
+    ADVANCED(Res.string.settings_page_title_advanced),
+    SUBTITLES(Res.string.settings_page_title_subtitles),
+    DISPLAY(Res.string.settings_page_title_display),
+    SHOWN(Res.string.settings_page_title_shown),
+    DETAILS(Res.string.settings_page_title_details),
+    WATCHING(Res.string.settings_page_title_watching),
+    NOTIFICATIONS(Res.string.settings_page_title_notifications),
+    BACKUP(Res.string.settings_page_title_backup),
+    FAMILY(Res.string.settings_page_title_family),
+    REMOTE(Res.string.settings_page_title_remote),
+    UPDATES(Res.string.settings_page_title_updates),
+    PLUGINS(Res.string.settings_page_title_plugins),
 }
 
 /**

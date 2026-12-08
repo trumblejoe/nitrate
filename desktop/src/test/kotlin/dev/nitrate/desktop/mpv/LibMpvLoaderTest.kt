@@ -16,7 +16,7 @@ class LibMpvLoaderTest {
         assumeTrue("only when asked to (the Windows release)", System.getenv("NITRATE_REQUIRE_MPV") == "1")
         val lib = when (val r = LibMpvLoader.load()) {
             is LibMpvLoader.Result.Loaded -> r
-            is LibMpvLoader.Result.Missing -> fail(r.reason)
+            is LibMpvLoader.Result.Missing -> fail(r.toString())
         }
         assertTrue(lib.version.startsWith("2."), lib.version)
         val api = JnaMpvApi.create(lib) ?: fail("mpv_create failed")

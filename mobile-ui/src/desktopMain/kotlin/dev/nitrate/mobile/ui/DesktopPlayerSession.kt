@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.desktop_player_session_download_failed
 import dev.nitrate.mobile.ui.res.desktop_player_session_download_file_missing
+import dev.nitrate.mobile.ui.res.desktop_refresh_switched
 import dev.nitrate.mobile.ui.res.desktop_player_session_download_gone
 import dev.nitrate.mobile.ui.res.desktop_player_session_fix_failed
 import dev.nitrate.mobile.ui.res.desktop_player_session_graphics_card
@@ -505,7 +506,7 @@ class DesktopPlayerSession(
     private suspend fun matchRefresh(p: PlaybackPlan) {
         val fps = p.source.streams.firstOrNull { it.kind == dev.nitrate.core.model.StreamKind.VIDEO }?.frameRate
         val match = runCatching { container.playbackSettings.current().frameRateMatch }.getOrNull() ?: return
-        kotlinx.coroutines.withContext(Dispatchers.IO) { refresh.match(fps, match) }?.let { PlayingMarker.refreshSwitched(); showNotice(it) }
+        kotlinx.coroutines.withContext(Dispatchers.IO) { refresh.match(fps, match) }?.let { PlayingMarker.refreshSwitched(); showNotice(getString(Res.string.desktop_refresh_switched, it)) }
     }
 
     private fun showNotice(message: String) {

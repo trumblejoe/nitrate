@@ -31,7 +31,7 @@ interface DisplayModeSwitcher {
 class DesktopRefresh(private val switcher: () -> DisplayModeSwitcher = { DesktopRefresh.switcher }) {
     private var original: DisplayMode? = null
 
-    /** Matches the display to [fps] when [match] says so; the notice to show ("Display at 23.976 Hz for this film"), or null. */
+    /** Matches the display to [fps] when [match] says so; the rate switched to, as the notice writes it ("23.976"), or null. */
     fun match(fps: Float?, match: FrameRateMatch): String? {
         if (match != FrameRateMatch.ALWAYS || fps == null || fps <= 0f) return null
         val s = switcher()
@@ -42,7 +42,7 @@ class DesktopRefresh(private val switcher: () -> DisplayModeSwitcher = { Desktop
         val raw = modes.firstOrNull { it.id == target.id } ?: return null
         if (!s.set(raw)) return null
         if (original == null) original = current
-        return "Display at ${label(target.refreshRate)} Hz for this film"
+        return label(target.refreshRate)
     }
 
     /** Puts the display back as it was before the first switch; nothing if it was never switched. */

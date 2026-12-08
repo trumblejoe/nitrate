@@ -758,4 +758,18 @@
     <string name="check_watcher_mic_not_usable">The microphone could not be used</string>
     <string name="check_watcher_capture_failed">The camera or microphone could not be used</string>
 
+    <!-- Each Settings page's heading (SettingsPage.title). -->
+    <string name="settings_page_title_sound">Picture &amp; Sound</string>
+    <string name="settings_page_title_advanced">Picture &amp; Sound: Advanced</string>
+    <string name="settings_page_title_subtitles">Subtitles</string>
+    <string name="settings_page_title_display">Display</string>
+    <string name="settings_page_title_shown">What's shown</string>
+    <string name="settings_page_title_details">Details pages</string>
+    <string name="settings_page_title_watching">While watching</string>
+    <string name="settings_page_title_notifications">Notifications</string>
+    <string name="settings_page_title_backup">Device backup</string>
+    <string name="settings_page_title_family">Family</string>
+    <string name="settings_page_title_remote">Control a device</string>
+    <string name="settings_page_title_updates">Updates</string>
+    <string name="settings_page_title_plugins">Plugins</string>
 </resources>
