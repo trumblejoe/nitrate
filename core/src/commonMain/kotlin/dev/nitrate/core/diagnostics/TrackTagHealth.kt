@@ -1,5 +1,6 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.words
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.ItemKind
@@ -43,20 +44,20 @@ object TrackTagHealth {
             if (Languages.normal(original) == null && perFile.any { TrackKinds.hasSoundChoice(it.second) }) {
                 val sounds = perFile.flatMap { TrackKinds.mainAudio(it.second) }.mapNotNull { Languages.normal(it.language) }.distinct()
                 out += HealthFinding(
-                    HealthCheck.ORIGINAL_UNKNOWN, t.item, "Audio in ${sounds.joinToString(", ") { languageName(it) }}",
+                    HealthCheck.ORIGINAL_UNKNOWN, t.item, words("tth_audio_in", sounds.joinToString(", ") { languageName(it) }),
                     fixes = listOf(HealthFix.FIND_METADATA, HealthFix.OPEN),
-                    instead = "Nitrate takes the original from the audio the file marks default; refreshing the metadata may add the original language",
+                    instead = words("tth_original_instead"),
                 )
             }
         }
         return out
     }
 
-    private fun lang(s: MediaStream) = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: "untagged"
+    private fun lang(s: MediaStream): Words = s.language?.let { Languages.normal(it) }?.let(::languageName)?.let { Words.plain(it) } ?: words("tth_untagged")
 
     private fun fileFindings(file: MediaItem, source: MediaSource, kinds: Map<Int, KnownSubtitle>, original: String?, languages: AccountLanguages): List<HealthFinding> {
         val out = mutableListOf<HealthFinding>()
-        fun add(check: HealthCheck, detail: String, instead: String, tags: List<TagChange> = emptyList(), signsFrom: Int? = null) =
+        fun add(check: HealthCheck, detail: Words, instead: Words, tags: List<TagChange> = emptyList(), signsFrom: Int? = null) =
             out.add(HealthFinding(
                 check, file, detail,
                 fixes = listOfNotNull(HealthFix.FIX_TAGS.takeIf { tags.isNotEmpty() }, HealthFix.MAKE_SIGNS.takeIf { signsFrom != null }, HealthFix.HOW_IT_PLAYS, HealthFix.OPEN),
@@ -64,7 +65,7 @@ object TrackTagHealth {
                 tagFixes = if (tags.isEmpty()) emptyMap() else mapOf(file.id to tags),
                 signsFrom = signsFrom?.let { mapOf(file.id to it) }.orEmpty(),
             ))
-        fun name(k: KnownSubtitle) = listOf(Words.plain(lang(k.stream)), k.kind.words).joined()
+        fun name(k: KnownSubtitle) = listOf(lang(k.stream), k.kind.words).joined()
         val audio = source.streams.filter { it.kind == StreamKind.AUDIO }
         val defaultAudio = audio.singleOrNull { it.isDefault } ?: audio.firstOrNull()
         val hasDub = Languages.normal(original) != null && TrackKinds.mainAudio(source).any { !TrackKinds.isOriginal(it, original) && Languages.normal(it.language) != null }
@@ -74,21 +75,21 @@ object TrackTagHealth {
                 // A "signs" track holding every line, in a dubbed release: no real signs track.
                 k.fromContents && k.kind.dialogue && hasDub && (SIGNS_TITLE.containsMatchIn(s.title.orEmpty()) || s.isForced) &&
                     kinds.values.none { it.kind == SubtitleContent.SIGNS && Languages.same(it.stream.language, s.language) } ->
-                    add(HealthCheck.SIGNS_TRACK, "The only ${lang(s)} ${if (s.isForced && !SIGNS_TITLE.containsMatchIn(s.title.orEmpty())) "forced" else "signs"} track contains the full dialogue",
-                        "Nitrate treats it as full subtitles, so viewers watching the dub see no subtitles",
+                    add(HealthCheck.SIGNS_TRACK, if (s.isForced && !SIGNS_TITLE.containsMatchIn(s.title.orEmpty())) words("tth_only_forced_full", lang(s)) else words("tth_only_signs_full", lang(s)),
+                        words("tth_signs_full_instead"),
                         tags = if (s.isForced) listOf(TagChange(s.index, forced = false, label = name(k))) else emptyList(), signsFrom = s.index)
                 // Full subtitles tagged forced are right when no audio is in their language (a film with
                 // only foreign audio): every line needs translating, so they show even with subtitles off.
                 k.fromContents && k.kind.dialogue && s.isForced && !TrackKinds.onlyOtherAudio(source, s) ->
-                    add(HealthCheck.TRACK_TAGS, "Full ${lang(s)} subtitles tagged as forced", "Nitrate treats the track as full subtitles", listOf(TagChange(s.index, forced = false, label = name(k))))
+                    add(HealthCheck.TRACK_TAGS, words("tth_full_forced", lang(s)), words("tth_full_forced_instead"), listOf(TagChange(s.index, forced = false, label = name(k))))
                 k.kind == SubtitleContent.EMPTY && (s.isDefault || s.isForced) ->
-                    add(HealthCheck.TRACK_TAGS, "Empty ${lang(s)} subtitle track tagged as ${if (s.isDefault) "default" else "forced"}", "Nitrate ignores the tag",
+                    add(HealthCheck.TRACK_TAGS, if (s.isDefault) words("tth_empty_default", lang(s)) else words("tth_empty_forced", lang(s)), words("tth_ignores_tag"),
                         listOf(TagChange(s.index, default = false.takeIf { s.isDefault }, forced = false.takeIf { s.isForced }, label = name(k))))
                 k.fromContents && k.kind == SubtitleContent.FOREIGN_LINES && !s.isForced ->
-                    add(HealthCheck.TRACK_TAGS, "${lang(s)} foreign-language subtitles not tagged as forced", "Nitrate shows them with ${lang(s)} audio", listOf(TagChange(s.index, forced = true, label = name(k))))
+                    add(HealthCheck.TRACK_TAGS, words("tth_foreign_not_forced", lang(s)), words("tth_foreign_instead", lang(s)), listOf(TagChange(s.index, forced = true, label = name(k))))
                 k.kind == SubtitleContent.SIGNS && s.isDefault && defaultAudio != null && TrackKinds.isOriginal(defaultAudio, original) && !Languages.same(s.language, defaultAudio.language) ->
-                    add(HealthCheck.TRACK_TAGS, "Signs and songs track set as default alongside ${lang(defaultAudio)} audio",
-                        "Nitrate shows full subtitles to viewers who watch with subtitles", listOf(TagChange(s.index, default = false, label = name(k))))
+                    add(HealthCheck.TRACK_TAGS, words("tth_signs_default", lang(defaultAudio)),
+                        words("tth_signs_default_instead"), listOf(TagChange(s.index, default = false, label = name(k))))
             }
         }
         // Sound in a language the household doesn't speak, tagged default, with no subtitles tagged to show.
@@ -98,8 +99,8 @@ object TrackTagHealth {
         ) {
             val ownFull = kinds.values.firstOrNull { it.kind == SubtitleContent.FULL && Languages.same(it.stream.language, own) }
                 ?: kinds.values.firstOrNull { it.kind.dialogue && Languages.same(it.stream.language, own) }
-            if (ownFull != null) add(HealthCheck.TRACK_TAGS, "${lang(defaultAudio)} audio set as default with no subtitles enabled",
-                "Nitrate adds ${languageName(own)} subtitles for viewers who do not speak ${lang(defaultAudio)}",
+            if (ownFull != null) add(HealthCheck.TRACK_TAGS, words("tth_audio_no_subs", lang(defaultAudio)),
+                words("tth_audio_no_subs_instead", languageName(own), lang(defaultAudio)),
                 listOf(TagChange(ownFull.stream.index, default = true, label = name(ownFull))))
         }
         return out
@@ -119,10 +120,10 @@ object TrackTagHealth {
             if (lacking.isEmpty() || kinds.values.any { it.fromContents && it.kind.dialogue && (SIGNS_TITLE.containsMatchIn(it.stream.title.orEmpty()) || it.stream.isForced) }) return@mapNotNull null
             val from = kinds.values.firstOrNull { it.kind == SubtitleContent.FULL && Languages.same(it.stream.language, lacking.first()) && it.stream.codec?.lowercase() !in PICTURE_CODECS }?.stream?.index
             HealthFinding(
-                HealthCheck.SIGNS_TRACK, file, "No ${lacking.joinToString("/") { languageName(it) }} signs and songs track, although other episodes have one",
+                HealthCheck.SIGNS_TRACK, file, words("tth_missing_signs", lacking.joinToString("/") { languageName(it) }),
                 fixes = listOfNotNull(HealthFix.MAKE_SIGNS.takeIf { from != null }, HealthFix.HOW_IT_PLAYS, HealthFix.OPEN),
                 signsFrom = from?.let { mapOf(file.id to it) }.orEmpty(),
-                instead = "Viewers watching the dub see no subtitles in these episodes",
+                instead = words("tth_missing_signs_instead"),
             )
         }
     }

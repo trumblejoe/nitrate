@@ -163,4 +163,4 @@ enum class TrackProblem(val code: String) {
 class TrackFixRefused(message: String) : Exception(message)
 
 /** What a fix run over a finding's files did: the changes made, and each file refused with the reason ("Show · S2 E5" to the message). */
-data class TrackFixOutcome(val done: List<TrackFix>, val refused: List<Pair<String, String>>)
+data class TrackFixOutcome(val done: List<TrackFix>, val refused: List<Pair<Words, Words>>)

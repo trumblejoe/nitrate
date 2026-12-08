@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,11 +79,11 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
     var confirmSigns by remember { mutableStateOf<HealthFinding?>(null) }
     var working by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf(mapOf<String, String>()) }
-    var changes by remember { mutableStateOf<List<Pair<TrackFix, String>>?>(null) }
+    var changes by remember { mutableStateOf<List<Pair<TrackFix, dev.nitrate.core.words.Words>>?>(null) }
     var showChanges by remember { mutableStateOf(false) }
-    fun outcome(o: TrackFixOutcome, made: Boolean): String =
+    suspend fun outcome(o: TrackFixOutcome, made: Boolean): String =
         (listOf(context.resources.getQuantityString(if (made) R.plurals.track_made else R.plurals.track_fixed, o.done.size, o.done.size)) +
-            o.refused.map { (label, why) -> context.getString(R.string.track_fix_refused, label, why) }).joinToString("\n")
+            o.refused.map { (label, why) -> context.getString(R.string.track_fix_refused, label.string(), why.string()) }).joinToString("\n")
     fun runTags(list: List<HealthFinding>) {
         working = true
         scope.launch {
@@ -148,8 +149,8 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                 ListItem(
                     selected = open == check,
                     onClick = { open = if (open == check) null else check },
-                    headlineContent = { Text("${check.title} · ${list.size}") },
-                    supportingContent = { Text(check.explain) },
+                    headlineContent = { Text("${check.title.text()} · ${list.size}") },
+                    supportingContent = { Text(check.explain.text()) },
                     trailingContent = { Text(if (open == check) "▲" else "▼") },
                 )
             }
@@ -163,17 +164,17 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                 val fixed = key in done
                 Column(Modifier.padding(start = 24.dp, top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     // Never an episode's own name: "Show · S2 E5" (core HealthLabels).
-                    Text(f.label, style = MaterialTheme.typography.titleMedium)
+                    Text(f.label.text(), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        results[key] ?: if (fixed) stringResource(R.string.library_health_request_sent) else f.detail,
+                        results[key] ?: if (fixed) stringResource(R.string.library_health_request_sent) else f.detail.text(),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (fixed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    f.instead?.takeIf { !fixed }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                    f.instead?.takeIf { !fixed }?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         f.fixes.filter { (admin || !it.needsAdmin) && (fixesFiles || (it != HealthFix.FIX_TAGS && it != HealthFix.MAKE_SIGNS)) }.forEach { x ->
                             OutlinedButton(onClick = { fix(f, x) }, enabled = !fixed) {
-                                Text(if (x == HealthFix.MERGE && confirmMerge == key) pluralStringResource(R.plurals.library_health_confirm_merge, f.related.size + 1, f.related.size + 1) else x.label)
+                                Text(if (x == HealthFix.MERGE && confirmMerge == key) pluralStringResource(R.plurals.library_health_confirm_merge, f.related.size + 1, f.related.size + 1) else x.label.text())
                             }
                         }
                         if (HealthFix.OPEN !in f.fixes && HealthFix.HOW_IT_PLAYS !in f.fixes) OutlinedButton(onClick = { onOpen(f.item.id) }) { Text(stringResource(R.string.library_health_open)) }
@@ -186,7 +187,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         val files = list.sumOf { it.tagFixes.size }
         val go = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ confirmTags = null }) {
-            Text(if (list.size == 1) stringResource(R.string.track_fix_tags_title, list.single().label) else stringResource(R.string.track_fix_all_title), style = MaterialTheme.typography.headlineSmall)
+            Text(if (list.size == 1) stringResource(R.string.track_fix_tags_title, list.single().label.text()) else stringResource(R.string.track_fix_all_title), style = MaterialTheme.typography.headlineSmall)
             // Each change once, in words: "English · Full: Forced → not forced".
             list.flatMap { f -> f.tagFixes.values.flatten().map { it.line.text() } }.distinct().take(12).forEach { Text(it) }
             Text(stringResource(R.string.track_fix_tags_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -201,7 +202,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         val files = f.signsFrom.size
         val go = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ confirmSigns = null }) {
-            Text(stringResource(R.string.track_make_signs_title, f.label), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.track_make_signs_title, f.label.text()), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.track_make_signs_note))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = {
@@ -260,7 +261,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                                         changes = runCatching { container.trackFixes() }.getOrDefault(emptyList())
                                     }
                                 },
-                                headlineContent = { Text(name) },
+                                headlineContent = { Text(name.text()) },
                                 supportingContent = {
                                     Column {
                                         Text(stringResource(R.string.track_change_line, trackFixSummary(fix), fix.user))

@@ -1856,12 +1856,12 @@ class AppContainer(
     suspend fun fixTags(finding: dev.nitrate.core.diagnostics.HealthFinding): dev.nitrate.core.diagnostics.TrackFixOutcome {
         val files = filesOf(finding)
         val done = mutableListOf<dev.nitrate.core.diagnostics.TrackFix>()
-        val refused = mutableListOf<Pair<String, String>>()
+        val refused = mutableListOf<Pair<dev.nitrate.core.words.Words, dev.nitrate.core.words.Words>>()
         for ((itemId, changes) in finding.tagFixes) {
             val label = files[itemId]?.let { dev.nitrate.core.diagnostics.HealthLabels.of(it) } ?: finding.label
             runCatching { server.fixTags(itemId, changes) }
                 .onSuccess { done += it }
-                .onFailure { refused += label to (it.message ?: "The server could not make this change.") }
+                .onFailure { refused += label to (it.message?.let { m -> dev.nitrate.core.words.Words.plain(m) } ?: dev.nitrate.core.words.words("health_server_refused_change")) }
         }
         return dev.nitrate.core.diagnostics.TrackFixOutcome(done, refused)
     }
@@ -1870,12 +1870,12 @@ class AppContainer(
     suspend fun makeSigns(finding: dev.nitrate.core.diagnostics.HealthFinding): dev.nitrate.core.diagnostics.TrackFixOutcome {
         val files = filesOf(finding)
         val done = mutableListOf<dev.nitrate.core.diagnostics.TrackFix>()
-        val refused = mutableListOf<Pair<String, String>>()
+        val refused = mutableListOf<Pair<dev.nitrate.core.words.Words, dev.nitrate.core.words.Words>>()
         for ((itemId, source) in finding.signsFrom) {
             val label = files[itemId]?.let { dev.nitrate.core.diagnostics.HealthLabels.of(it) } ?: finding.label
             runCatching { server.makeTrack(itemId, dev.nitrate.core.diagnostics.TrackFixes.FORCED, source) }
                 .onSuccess { done += it }
-                .onFailure { refused += label to (it.message ?: "The server could not make this track.") }
+                .onFailure { refused += label to (it.message?.let { m -> dev.nitrate.core.words.Words.plain(m) } ?: dev.nitrate.core.words.words("health_server_refused_track")) }
         }
         return dev.nitrate.core.diagnostics.TrackFixOutcome(done, refused)
     }
@@ -1927,12 +1927,12 @@ class AppContainer(
         server.previewTrack(item.id, kind, sourceIndex, audioIndex)
 
     /** The changes made to files, newest first, each with its title's name (episodes by number, never their names). */
-    suspend fun trackFixes(): List<Pair<dev.nitrate.core.diagnostics.TrackFix, String>> {
+    suspend fun trackFixes(): List<Pair<dev.nitrate.core.diagnostics.TrackFix, dev.nitrate.core.words.Words>> {
         // Made tracks needing attention first (however old), then the newest changes.
         val all = server.trackFixes()
         val fixes = (all.filter { it.flagged } + all.take(100)).distinctBy { it.id }
         val names = fixes.map { it.itemId }.distinct().associateWith { id -> runCatching { dev.nitrate.core.diagnostics.HealthLabels.of(server.getItem(id)) }.getOrNull() }
-        return fixes.map { it to (names[it.itemId] ?: "A title") }
+        return fixes.map { it to (names[it.itemId] ?: dev.nitrate.core.words.words("health_a_title")) }
     }
 
     /** Undoes a change made to a file: the tags put back, or the made track removed. */

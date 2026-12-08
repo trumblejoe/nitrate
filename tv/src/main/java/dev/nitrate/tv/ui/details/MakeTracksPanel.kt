@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,8 +73,8 @@ internal fun MakeTracksPanel(container: AppContainer, item: MediaItem, onDismiss
                 b != null -> {
                     Text(stringResource(R.string.make_tracks_progress, b.done, b.total, b.made))
                     if (b.running) Text(stringResource(R.string.make_tracks_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    b.current?.let { id -> numbers[id]?.let { Text(stringResource(R.string.make_tracks_now, it), style = MaterialTheme.typography.bodySmall) } }
-                    b.refused.forEach { r -> Text(stringResource(R.string.make_tracks_refused, numbers[r.itemId] ?: r.itemId, r.message), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                    b.current?.let { id -> numbers[id]?.let { Text(stringResource(R.string.make_tracks_now, it.text()), style = MaterialTheme.typography.bodySmall) } }
+                    b.refused.forEach { r -> Text(stringResource(R.string.make_tracks_refused, numbers[r.itemId]?.text() ?: r.itemId, r.message), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.close)) }
                 }
                 list == null -> Text(stringResource(R.string.working), color = MaterialTheme.colorScheme.onSurfaceVariant)

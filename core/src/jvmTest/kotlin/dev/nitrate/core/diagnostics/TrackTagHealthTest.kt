@@ -1,5 +1,7 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.words.english
 import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.words
@@ -64,7 +66,7 @@ class TrackTagHealthTest {
         assertEquals(mapOf("e2-1" to 3), posing.signsFrom)
         assertTrue(HealthFix.MAKE_SIGNS in posing.fixes)
         // Japanese sound tagged default with no subtitles to show is listed too.
-        assertTrue(found.any { it.detail == "Japanese audio set as default with no subtitles enabled" })
+        assertTrue(found.any { it.detail.english() == "Japanese audio set as default with no subtitles enabled" })
     }
 
     @Test fun `episodes lacking the signs track others have are listed`() {

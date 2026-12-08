@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.string
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -119,11 +120,11 @@ fun LibraryHealthScreen(actions: AppActions) {
     var confirmSigns by remember { mutableStateOf<HealthFinding?>(null) }
     var working by remember { mutableStateOf(false) }
     val results = remember { mutableStateOf(mapOf<String, String>()) }
-    var changes by remember { mutableStateOf<List<Pair<TrackFix, String>>?>(null) }
+    var changes by remember { mutableStateOf<List<Pair<TrackFix, dev.nitrate.core.words.Words>>?>(null) }
     var showChanges by remember { mutableStateOf(false) }
     suspend fun outcome(o: TrackFixOutcome, made: Boolean): String =
         (listOf(if (made) getPluralString(Res.plurals.track_made, o.done.size, o.done.size) else getPluralString(Res.plurals.track_fixed, o.done.size, o.done.size)) +
-            o.refused.map { (label, why) -> getString(Res.string.track_fix_refused, label, why) }).joinToString("\n")
+            o.refused.map { (label, why) -> getString(Res.string.track_fix_refused, label.string(), why.string()) }).joinToString("\n")
     fun runTags(list: List<HealthFinding>) {
         working = true
         scope.launch {
@@ -188,8 +189,8 @@ fun LibraryHealthScreen(actions: AppActions) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("${check.title} · ${list.size}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(check.explain, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${check.title.text()} · ${list.size}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(check.explain.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(if (open == check) "▲" else "▼", color = accentColor())
                 }
@@ -205,13 +206,13 @@ fun LibraryHealthScreen(actions: AppActions) {
                 val fixed = "${f.check}:${f.item.id}" in done.value
                 Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding + 8.dp, vertical = 6.dp)) {
                     // Never an episode's own name: "Show · S2 E5" (core HealthLabels).
-                    Text(f.label, style = MaterialTheme.typography.bodyLarge)
-                    Text(if (fixed) stringResource(Res.string.library_health_request_sent) else f.detail, style = MaterialTheme.typography.bodySmall, color = if (fixed) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
-                    f.instead?.takeIf { !fixed }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
+                    Text(f.label.text(), style = MaterialTheme.typography.bodyLarge)
+                    Text(if (fixed) stringResource(Res.string.library_health_request_sent) else f.detail.text(), style = MaterialTheme.typography.bodySmall, color = if (fixed) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
+                    f.instead?.takeIf { !fixed }?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = accentColor()) }
                     results.value["${f.check}:${f.item.id}"]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         f.fixes.filter { (admin || !it.needsAdmin) && (fixesFiles || (it != HealthFix.FIX_TAGS && it != HealthFix.MAKE_SIGNS)) }.forEach { x ->
-                            OutlinedButton(onClick = { fix(f, x) }, enabled = !fixed) { Text(x.label) }
+                            OutlinedButton(onClick = { fix(f, x) }, enabled = !fixed) { Text(x.label.text()) }
                         }
                         if (HealthFix.OPEN !in f.fixes && HealthFix.HOW_IT_PLAYS !in f.fixes) TextButton(onClick = { fix(f, HealthFix.OPEN) }) { Text(stringResource(Res.string.library_health_open)) }
                     }
@@ -240,7 +241,7 @@ fun LibraryHealthScreen(actions: AppActions) {
         val files = f.signsFrom.size
         NitrateDialog(
             onDismissRequest = { confirmSigns = null },
-            title = { Text(stringResource(Res.string.track_make_signs_title, f.label)) },
+            title = { Text(stringResource(Res.string.track_make_signs_title, f.label.text())) },
             text = { Text(stringResource(Res.string.track_make_signs_note)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -290,7 +291,7 @@ fun LibraryHealthScreen(actions: AppActions) {
                     items(list, key = { it.first.id }) { (fix, name) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(name, style = MaterialTheme.typography.bodyLarge)
+                                Text(name.text(), style = MaterialTheme.typography.bodyLarge)
                                 Text(stringResource(Res.string.track_change_line, trackFixSummary(fix), fix.user), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (fix.flagged) Text(fix.knownProblems.map { stringResource(trackProblemWords(it)) }.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }

@@ -2286,4 +2286,102 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_last_time_recaps_find">recap previously catch up days</string>
     <string name="ssearch_still_watching">"Still watching?"</string>
     <string name="ssearch_still_watching_find">are you still watching sleep autoplay</string>
+    <!-- Library health: checks, fixes and findings -->
+    <string name="hcheck_always_converts">Always converted on this device</string>
+    <string name="hcheck_always_converts_explain">The server has to convert these to play them here, every time.</string>
+    <string name="hcheck_timing">Sound and picture timing</string>
+    <string name="hcheck_timing_explain">Files whose audio can drift from the picture in some players or when converted. Remuxing usually fixes it.</string>
+    <string name="hcheck_no_seeking">Cannot be skipped through</string>
+    <string name="hcheck_no_seeking_explain">Files with no index where players look for it: skipping restarts them or does nothing. Nitrate offers to have the server repackage one as it plays; remuxing the file fixes it for good.</string>
+    <string name="hcheck_variable_rate">Variable frame rate</string>
+    <string name="hcheck_variable_rate_explain">Files whose frame rate changes as they play (anime often mixes 23.976 and 29.97). The TV's refresh rate can follow only one, so the other parts judder a little.</string>
+    <string name="hcheck_duplicates">Duplicate copies</string>
+    <string name="hcheck_duplicates_explain">The same title twice or more: merge them into versions.</string>
+    <string name="hcheck_no_artwork">Missing artwork</string>
+    <string name="hcheck_no_artwork_explain">No poster or background picture.</string>
+    <string name="hcheck_unmatched">Not identified</string>
+    <string name="hcheck_unmatched_explain">Not matched online: no details or artwork to fetch.</string>
+    <string name="hcheck_no_description">Missing description</string>
+    <string name="hcheck_no_description_explain">No summary of what it is about.</string>
+    <string name="hcheck_missing_episodes">Missing episodes</string>
+    <string name="hcheck_missing_episodes_explain">Episodes that have aired but are not in the library.</string>
+    <string name="hcheck_track_tags">Incorrectly tagged tracks</string>
+    <string name="hcheck_track_tags_explain">Files whose default and forced tags contradict the contents of their tracks. Nitrate chooses tracks by their contents and leaves the files unchanged.</string>
+    <string name="hcheck_signs_track">Missing signs and songs tracks</string>
+    <string name="hcheck_signs_track_explain">Dubbed releases whose only signs or forced track contains the full dialogue, or which lack the signs and songs track found in other episodes.</string>
+    <string name="hcheck_original_unknown">Original language unknown</string>
+    <string name="hcheck_original_unknown_explain">Titles with audio in more than one language and no original language in their Jellyfin metadata, so Nitrate cannot distinguish the original audio from a dub.</string>
+    <string name="hfix_find_images">Find artwork</string>
+    <string name="hfix_find_metadata">Find details</string>
+    <string name="hfix_identify">Identify…</string>
+    <string name="hfix_merge">Merge into one title</string>
+    <string name="hfix_how_it_plays">How it plays</string>
+    <string name="hfix_open">Open</string>
+    <string name="hfix_fix_tags">Fix tags</string>
+    <string name="hfix_make_signs">Make a forced subtitles track</string>
+    <string name="hlabel_film_year">%1$s (%2$s)</string>
+    <string name="hlabel_a_show">A show</string>
+    <string name="hlabel_episode">%1$s · S%2$s E%3$s</string>
+    <string name="hlabel_run">%1$s · S%2$s E%3$s–E%4$s</string>
+    <string name="hlabel_short">S%1$s E%2$s</string>
+    <string name="health_no_poster_background">No poster or background</string>
+    <string name="health_no_poster">No poster</string>
+    <string name="health_no_background">No background</string>
+    <string name="health_no_match">No TMDB, IMDb or TVDB match</string>
+    <string name="health_no_description">No description</string>
+    <string name="health_conv_video">%1$s video</string>
+    <string name="health_conv_ten_bit">10-bit %1$s</string>
+    <string name="health_conv_range">%1$s on this display</string>
+    <string name="health_conv_audio">%1$s audio</string>
+    <string name="tth_audio_in">Audio in %1$s</string>
+    <string name="tth_original_instead">Nitrate takes the original from the audio the file marks default; refreshing the metadata may add the original language</string>
+    <string name="tth_untagged">untagged</string>
+    <string name="tth_only_forced_full">The only %1$s forced track contains the full dialogue</string>
+    <string name="tth_only_signs_full">The only %1$s signs track contains the full dialogue</string>
+    <string name="tth_signs_full_instead">Nitrate treats it as full subtitles, so viewers watching the dub see no subtitles</string>
+    <string name="tth_full_forced">Full %1$s subtitles tagged as forced</string>
+    <string name="tth_full_forced_instead">Nitrate treats the track as full subtitles</string>
+    <string name="tth_empty_default">Empty %1$s subtitle track tagged as default</string>
+    <string name="tth_empty_forced">Empty %1$s subtitle track tagged as forced</string>
+    <string name="tth_ignores_tag">Nitrate ignores the tag</string>
+    <string name="tth_foreign_not_forced">%1$s foreign-language subtitles not tagged as forced</string>
+    <string name="tth_foreign_instead">Nitrate shows them with %1$s audio</string>
+    <string name="tth_signs_default">Signs and songs track set as default alongside %1$s audio</string>
+    <string name="tth_signs_default_instead">Nitrate shows full subtitles to viewers who watch with subtitles</string>
+    <string name="tth_audio_no_subs">%1$s audio set as default with no subtitles enabled</string>
+    <string name="tth_audio_no_subs_instead">Nitrate adds %1$s subtitles for viewers who do not speak %2$s</string>
+    <string name="tth_missing_signs">No %1$s signs and songs track, although other episodes have one</string>
+    <string name="tth_missing_signs_instead">Viewers watching the dub see no subtitles in these episodes</string>
+    <plurals name="hlabel_episodes">
+        <item quantity="one">%1$s · %2$d episode</item>
+        <item quantity="other">%1$s · %2$d episodes</item>
+    </plurals>
+    <plurals name="hlabel_season_episodes">
+        <item quantity="one">%1$s · S%2$s, %3$d episode</item>
+        <item quantity="other">%1$s · S%2$s, %3$d episodes</item>
+    </plurals>
+    <plurals name="health_episodes_convert">
+        <item quantity="one">%1$d of %2$d episode: %3$s</item>
+        <item quantity="other">%1$d of %2$d episodes: %3$s</item>
+    </plurals>
+    <plurals name="health_copies">
+        <item quantity="one">%1$d copy</item>
+        <item quantity="other">%1$d copies</item>
+    </plurals>
+    <plurals name="health_copies_year">
+        <item quantity="one">%1$d copy (%2$s)</item>
+        <item quantity="other">%1$d copies (%2$s)</item>
+    </plurals>
+    <plurals name="health_and_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
+    <plurals name="health_missing">
+        <item quantity="one">%1$d missing: %2$s</item>
+        <item quantity="other">%1$d missing: %2$s</item>
+    </plurals>
+    <!-- Library health: what the server answered -->
+    <string name="health_server_refused_change">The server could not make this change.</string>
+    <string name="health_server_refused_track">The server could not make this track.</string>
+    <string name="health_a_title">A title</string>
 </resources>

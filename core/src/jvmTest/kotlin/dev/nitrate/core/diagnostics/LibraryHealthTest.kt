@@ -1,5 +1,8 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.english
+import dev.nitrate.core.words.contains
+import dev.nitrate.core.words.assertEquals
 import dev.nitrate.core.model.ItemImages
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem

@@ -271,8 +271,8 @@ fun MakeTracksDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit
                     b != null -> {
                         Text(stringResource(Res.string.make_tracks_progress, b.done, b.total, b.made))
                         if (b.running) Text(stringResource(Res.string.make_tracks_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        b.current?.let { id -> numbers[id]?.let { Text(stringResource(Res.string.make_tracks_now, it), style = MaterialTheme.typography.bodySmall) } }
-                        b.refused.forEach { r -> Text(stringResource(Res.string.make_tracks_refused, numbers[r.itemId] ?: r.itemId, r.message), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                        b.current?.let { id -> numbers[id]?.let { Text(stringResource(Res.string.make_tracks_now, it.text()), style = MaterialTheme.typography.bodySmall) } }
+                        b.refused.forEach { r -> Text(stringResource(Res.string.make_tracks_refused, numbers[r.itemId]?.text() ?: r.itemId, r.message), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     }
                     list == null -> CircularProgressIndicator()
                     list.isEmpty() || languages.isEmpty() -> Text(stringResource(if (list.isEmpty()) Res.string.make_tracks_no_episodes else Res.string.make_tracks_no_language))
