@@ -166,7 +166,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
                     supportingContent = {
                         Column {
                             Text(e.prediction.summary.text(), style = MaterialTheme.typography.bodySmall)
-                            e.prediction.reasons.firstOrNull()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+                            e.prediction.reasons.firstOrNull()?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
                             tests[e.item.id]?.let { t -> Text(stringResource(R.string.playback_overview_tested, t.summary.text()), style = MaterialTheme.typography.bodySmall, color = if (t.ok) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFFFFB74D)) }
                         }
                     },

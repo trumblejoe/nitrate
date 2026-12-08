@@ -98,11 +98,11 @@ class CodecLevelsTest {
         val anime = MediaStream(0, StreamKind.VIDEO, codec = "h264", width = 1920, height = 1080, bitDepth = 8, level = 41, refFrames = 16, frameRate = 23.976f)
         val p = ProfileCheck.predict(box(), PlaybackSettings(), film(anime))
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)
-        assertTrue(p.reasons.any { it == "H.264 with 16 reference frames at 1080p needs level 5.1; this device's decoder holds 4" }, p.reasons.toString())
+        assertTrue(p.reasons.english().any { it == "H.264 with 16 reference frames at 1080p needs level 5.1; this device's decoder holds 4" }, p.reasons.toString())
         val fast = MediaStream(0, StreamKind.VIDEO, codec = "hevc", width = 3840, height = 2160, bitDepth = 10, level = 156, frameRate = 59.94f)
         val q = ProfileCheck.predict(box(), PlaybackSettings(), film(fast))
-        assertTrue(q.reasons.any { it == "HEVC level 5.2 is beyond this device's decoder (up to 5.1)" }, q.reasons.toString())
-        assertTrue(q.reasons.any { it == "2160p at 59.94 fps is faster than this device's decoder can sustain at that size (up to 30 fps)" }, q.reasons.toString())
+        assertTrue(q.reasons.english().any { it == "HEVC level 5.2 is beyond this device's decoder (up to 5.1)" }, q.reasons.toString())
+        assertTrue(q.reasons.english().any { it == "2160p at 59.94 fps is faster than this device's decoder can sustain at that size (up to 30 fps)" }, q.reasons.toString())
         // With Nitrate's software decoder, a 1080p anime encode plays here.
         assertEquals(PredictedDelivery.DIRECT, ProfileCheck.predict(box(fallback = true), PlaybackSettings(), film(anime)).delivery)
     }

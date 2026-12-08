@@ -50,7 +50,7 @@ class PlaybackPredictionTest {
         val p = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = MediaStream(1, StreamKind.AUDIO, codec = "truehd", channels = 8)))
         assertEquals(PredictedDelivery.SOUND_CONVERTED, p.delivery)
         assertEquals(SoundRoute.CONVERTED, p.sound)
-        assertTrue(p.reasons.single().startsWith("This device cannot play Dolby TrueHD audio"), p.reasons.toString())
+        assertTrue(p.reasons.english().single().startsWith("This device cannot play Dolby TrueHD audio"), p.reasons.toString())
     }
 
     @Test fun pictureSubtitlesWithASoundConversion() {
@@ -64,7 +64,7 @@ class PlaybackPredictionTest {
         val dvd = MediaStream(3, StreamKind.SUBTITLE, codec = "dvdsub", language = "eng")
         val p = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = truehd, subtitles = listOf(dvd)), subtitleIndex = 3)
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)
-        assertTrue(p.reasons.any { it.startsWith("DVD subtitles cannot be carried in the converted stream") }, p.reasons.toString())
+        assertTrue(p.reasons.english().any { it.startsWith("DVD subtitles cannot be carried in the converted stream") }, p.reasons.toString())
         // With the Companion handing DVD and DVB tracks out, this device draws them: the sound alone is converted.
         val dvb = MediaStream(4, StreamKind.SUBTITLE, codec = "dvbsub", language = "eng")
         val withCompanion = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = truehd, subtitles = listOf(dvd)), subtitleIndex = 3, picturesFromCompanion = true)
@@ -93,7 +93,7 @@ class PlaybackPredictionTest {
         val p = ProfileCheck.predict(tv.copy(hdr = emptySet()), PlaybackSettings(), film())
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)
         assertTrue(p.hdr!!.startsWith("Tone-mapped to SDR"), p.hdr)
-        assertTrue(p.reasons.any { "the display does not report HDR10 (Android says it shows no HDR)" in it }, p.reasons.toString())
+        assertTrue(p.reasons.english().any { "the display does not report HDR10 (Android says it shows no HDR)" in it }, p.reasons.toString())
     }
 
     /** Where the server converts, from its settings: before playing, for everyone with the Companion. */
@@ -145,7 +145,7 @@ class PlaybackPredictionTest {
         val both = ProfileCheck.predict(tv.copy(hdr = emptySet()), settings, dv)
         assertEquals(
             "Dolby Vision is tone-mapped to SDR by the server: HDR10 is set to Server converts (Picture & Sound → Advanced → Formats); the display does not report Dolby Vision (Android says it shows no HDR)",
-            both.reasons.single(),
+            both.reasons.english().single(),
         )
     }
 
@@ -154,7 +154,7 @@ class PlaybackPredictionTest {
         val p = ProfileCheck.predict(tv.copy(video = mapOf("hevc" to hevc, "h264" to video("h264"))), PlaybackSettings(),
             film(video = MediaStream(0, StreamKind.VIDEO, codec = "hevc", profile = "Rext", width = 1920, height = 1080, bitDepth = 10)))
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)
-        assertTrue(p.reasons.any { "4:2:2/4:4:4" in it }, p.reasons.toString())
+        assertTrue(p.reasons.english().any { "4:2:2/4:4:4" in it }, p.reasons.toString())
     }
 
     @Test fun anAviPlaysAsItIsNow() {
@@ -185,7 +185,7 @@ class PlaybackPredictionTest {
         // Nothing is learned from failures any more: a failure converts that play only.
         val settings = PlaybackSettings(failedTitles = mapOf("film-a" to TitleFailure("hevc", "DECODING_FAILED", 0)))
         val p = ProfileCheck.predict(tv, settings, film(), itemId = "film-a")
-        assertTrue(p.reasons.none { "failed to play here" in it })
+        assertTrue(p.reasons.english().none { "failed to play here" in it })
     }
 
     @Test fun refreshRatePlans() {

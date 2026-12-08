@@ -19,7 +19,7 @@ enum class PredictedDelivery(val label: Words, /** In a sentence ("predicted: pl
 /** The server's side of a prediction (from the profile Nitrate sends): see `ProfileCheck`. */
 data class DeliveryVerdict(
     val delivery: PredictedDelivery,
-    val reasons: List<String>,
+    val reasons: List<Words>,
     /** The codec the sound is converted to, when it is. */
     val convertsSoundTo: String? = null,
 )
@@ -51,7 +51,7 @@ data class DisplaySnapshot(val current: DisplayMode, val modes: List<DisplayMode
  */
 data class PlaybackPrediction(
     val delivery: PredictedDelivery,
-    val reasons: List<String>,
+    val reasons: List<Words>,
     /** "HEVC 4K 10-bit HDR10". */
     val picture: Words?,
     val decoder: DecoderTier,
@@ -178,7 +178,7 @@ object PlaybackPredictor {
         val subtitles = subtitle?.let { s ->
             val codec = s.codec?.lowercase()
             when {
-                verdict.reasons.any { "subtitles" in it } -> words("predict_drawn_into_picture_server")
+                verdict.reasons.any { it.key == dev.nitrate.core.jellyfin.ProfileCheck.SUBTITLES_BURNED || it.key == dev.nitrate.core.jellyfin.ProfileCheck.SUBTITLES_CANT_TRAVEL } -> words("predict_drawn_into_picture_server")
                 isStyledSubtitle(codec) -> when (settings.subtitleStyle.styled) {
                     StyledSubtitles.FILE -> words("predict_drawn_here_file_styles")
                     StyledSubtitles.SIMPLE -> words("predict_drawn_here_simplified")
@@ -207,7 +207,7 @@ object PlaybackPredictor {
         )
     }
 
-    private fun tonemapped(verdict: DeliveryVerdict) = verdict.reasons.any { "tone-map" in it }
+    private fun tonemapped(verdict: DeliveryVerdict) = verdict.reasons.any { it.key.startsWith(dev.nitrate.core.jellyfin.ProfileCheck.TONE_MAPPED) }
 
     /** Whether a conversion to [codec] can keep HDR here: HEVC or AV1, decoded in 10-bit on this device. */
     private fun carriesHdr(codec: String, caps: DeviceCapabilities, settings: PlaybackSettings): Boolean =

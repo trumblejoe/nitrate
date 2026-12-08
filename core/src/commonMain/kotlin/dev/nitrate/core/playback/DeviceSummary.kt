@@ -210,7 +210,7 @@ data class DeviceSummary(
             converted = overview?.entries.orEmpty()
                 .filter { it.prediction.delivery == PredictedDelivery.CONVERTED || it.prediction.delivery == PredictedDelivery.SOUND_CONVERTED }
                 .take(MAX_TITLES)
-                .map { SummaryTitle(it.item.id, it.name, Words.of(it.prediction.delivery.label), it.prediction.reasons.firstOrNull()?.let { r -> Words.of(r) }) },
+                .map { SummaryTitle(it.item.id, it.name, Words.of(it.prediction.delivery.label), it.prediction.reasons.firstOrNull()) },
             tests = testLines,
             seen = settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }.map { s ->
                 SummaryLine(

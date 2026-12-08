@@ -77,7 +77,7 @@ data class PlaybackOverview(
             appendLine("== ${say(f.label)} (${list.size}) ==")
             list.forEach { e ->
                 appendLine("- ${e.name}: ${say(Words.of(e.prediction.summary))}")
-                e.prediction.reasons.forEach { appendLine("    " + say(Words.of(it))) }
+                e.prediction.reasons.forEach { appendLine("    " + say(it)) }
                 if (f == OverviewFilter.SOUND_DECODED) e.prediction.soundDetail?.let { appendLine("    " + say(Words.of(it))) }
             }
         }

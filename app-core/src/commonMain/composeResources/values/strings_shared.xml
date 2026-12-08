@@ -4010,4 +4010,29 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="server_said_why">The server said %1$d %2$s: %3$s</string>
     <string name="trackfix_refused">The server could not make this change.</string>
     <string name="server_change_refused">The server did not accept the change (%1$d).</string>
+    <!-- Why the server converts (ProfileCheck) -->
+    <string name="verdict_cannot_decode_video">This device cannot decode %1$s video</string>
+    <string name="verdict_bitrate_above">Its bitrate (%1$s) is above this device's limit (%2$s)</string>
+    <string name="verdict_subtitles_burned">The subtitles chosen are drawn into the picture by the server</string>
+    <string name="verdict_direct_play_off">Direct play is turned off on this device</string>
+    <string name="verdict_sound_converted">This device cannot play %1$s audio, so the server converts it to %2$s</string>
+    <string name="verdict_remux">The %1$s container is repackaged by the server; the picture and audio stay as they are</string>
+    <string name="verdict_remux_unknown">The container is repackaged by the server; the picture and audio stay as they are</string>
+    <string name="verdict_subtitles_cant_travel">%1$s subtitles cannot be carried in the converted stream, so the server draws them into the picture, which means the picture is converted too</string>
+    <string name="verdict_cannot_repackage">The server cannot repackage %1$s from this container, so it converts the picture</string>
+    <string name="verdict_server_converts">The server converts it</string>
+    <string name="verdict_size">%1$sp %2$s is beyond what this device decodes (up to %3$sp)</string>
+    <string name="verdict_bit_depth">This device cannot decode %1$s-bit %2$s</string>
+    <string name="verdict_interlaced">It is interlaced, which the software decoder cannot show, so the server deinterlaces it</string>
+    <string name="verdict_profile">No decoder on this device accepts %1$s %2$s (4:2:2/4:4:4)</string>
+    <string name="verdict_level">%1$s level %2$s is beyond this device's decoder (up to %3$s)</string>
+    <string name="verdict_framerate">%1$sp at %2$s fps is faster than this device's decoder can sustain at that size (up to %3$s fps)</string>
+    <string name="verdict_ref_frames">%1$s with %2$s reference frames at %3$sp needs level %4$s; this device's decoder holds %5$s</string>
+    <string name="verdict_limit">%1$s %2$s is not within this device's limits</string>
+    <string name="verdict_hdr_never_one">%1$s is set to Server converts (Picture &amp; Sound → Advanced → Formats)</string>
+    <string name="verdict_hdr_never_more">%1$s are set to Server converts (Picture &amp; Sound → Advanced → Formats)</string>
+    <string name="verdict_hdr_unreported">the display does not report %1$s (Android says it shows %2$s)</string>
+    <string name="verdict_no_hdr">no HDR</string>
+    <string name="verdict_tone_mapped_plain">%1$s is not shown as it is here, so the server tone-maps it to SDR</string>
+    <string name="verdict_tone_mapped">%1$s is tone-mapped to SDR by the server: %2$s</string>
 </resources>

@@ -184,7 +184,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                 Column(Modifier.fillMaxWidth().clickable { detail = e }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(e.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(e.prediction.summary.text(), style = MaterialTheme.typography.bodySmall)
-                    e.prediction.reasons.firstOrNull()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
+                    e.prediction.reasons.firstOrNull()?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
                     tests[e.item.id]?.let { t -> Text(stringResource(Res.string.playback_overview_tested, t.summary.text()), style = MaterialTheme.typography.bodySmall, color = if (t.ok) accentColor() else androidx.compose.ui.graphics.Color(0xFFFFB74D)) }
                 }
             }

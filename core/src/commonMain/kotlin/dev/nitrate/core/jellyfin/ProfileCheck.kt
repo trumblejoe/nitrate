@@ -1,5 +1,9 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.listed
 import dev.nitrate.core.playback.Override
 
 import dev.nitrate.core.model.MediaSource
@@ -55,11 +59,11 @@ object ProfileCheck {
         val convertsSoundTo = list(profile.transcodingProfiles.firstOrNull { it.type == "Video" }?.audioCodec).firstOrNull()
 
         val reasons = buildList {
-            if (!videoListed) add("This device cannot decode ${codecLabel(videoCodec)} video")
+            if (!videoListed) add(words("verdict_cannot_decode_video", codecLabel(videoCodec)))
             addAll(pictureLimits)
-            if (!bitrateOk) add("Its bitrate (${mbps(source.bitrate)}) is above this device's limit (${mbps(profile.maxStreamingBitrate)})")
-            if (burns) add("The subtitles chosen are drawn into the picture by the server")
-            if (!settings.allowDirectPlay) add("Direct play is turned off on this device")
+            if (!bitrateOk) add(words("verdict_bitrate_above", mbps(source.bitrate), mbps(profile.maxStreamingBitrate)))
+            if (burns) add(words("verdict_subtitles_burned"))
+            if (!settings.allowDirectPlay) add(words("verdict_direct_play_off"))
         }
         val copyable = videoOk && bitrateOk && !burns && !burnsWhenConverted && (videoCodec == null || videoCodec in transcodeVideo)
         val converting = !(videoOk && audioOk && containerOk && bitrateOk && settings.allowDirectPlay)
@@ -67,21 +71,21 @@ object ProfileCheck {
             videoOk && audioOk && containerOk && bitrateOk && !burns && settings.allowDirectPlay ->
                 DeliveryVerdict(PredictedDelivery.DIRECT, emptyList())
             copyable && settings.allowDirectStream && !audioOk ->
-                DeliveryVerdict(PredictedDelivery.SOUND_CONVERTED, reasons + "This device cannot play ${codecLabel(audioCodec)} audio, so the server converts it to ${codecLabel(convertsSoundTo)}", convertsSoundTo)
+                DeliveryVerdict(PredictedDelivery.SOUND_CONVERTED, reasons + words("verdict_sound_converted", codecLabel(audioCodec), codecLabel(convertsSoundTo)), convertsSoundTo)
             copyable && settings.allowDirectStream ->
-                DeliveryVerdict(PredictedDelivery.REMUX, reasons + "The ${containers.firstOrNull()?.uppercase() ?: "file"} container is repackaged by the server; the picture and audio stay as they are")
+                DeliveryVerdict(PredictedDelivery.REMUX, reasons + (containers.firstOrNull()?.let { words("verdict_remux", it.uppercase()) } ?: words("verdict_remux_unknown")))
             else -> DeliveryVerdict(
                 PredictedDelivery.CONVERTED,
                 (reasons + listOfNotNull(
-                    "${subtitleName(subtitle)} subtitles cannot be carried in the converted stream, so the server draws them into the picture, which means the picture is converted too".takeIf { burnsWhenConverted && converting },
-                )).ifEmpty { listOf(if (videoCodec != null && videoCodec !in transcodeVideo && !containerOk) "The server cannot repackage ${codecLabel(videoCodec)} from this container, so it converts the picture" else "The server converts it") },
+                    words("verdict_subtitles_cant_travel", subtitleName(subtitle)).takeIf { burnsWhenConverted && converting },
+                )).ifEmpty { listOf(if (videoCodec != null && videoCodec !in transcodeVideo && !containerOk) words("verdict_cannot_repackage", codecLabel(videoCodec)) else words("verdict_server_converts")) },
                 convertsSoundTo.takeIf { !audioOk },
             )
         }
     }
 
     /** The picture's limits from the profile's codec rules that this video breaks, in plain words. */
-    private fun pictureFailures(profile: DeviceProfileDto, video: MediaStream, caps: DeviceCapabilities, settings: PlaybackSettings): List<String> {
+    private fun pictureFailures(profile: DeviceProfileDto, video: MediaStream, caps: DeviceCapabilities, settings: PlaybackSettings): List<Words> {
         val codec = video.codec?.lowercase() ?: return emptyList()
         val name = codecLabel(codec)
         return profile.codecProfiles.filter { it.type == "Video" && codec in list(it.codec) && it.applyConditions.all { c -> holds(c, video) } }
@@ -89,15 +93,15 @@ object ProfileCheck {
             .filterNot { holds(it, video) }
             .map { c ->
                 when (c.property) {
-                    "Width", "Height" -> "${video.height ?: "?"}p $name is beyond what this device decodes (up to ${if (c.property == "Height") c.value else (c.value.toIntOrNull()?.let { it * 9 / 16 } ?: c.value)}p)"
-                    "VideoBitDepth" -> "This device cannot decode ${video.bitDepth}-bit $name"
+                    "Width", "Height" -> words("verdict_size", video.height?.toString() ?: "?", name, if (c.property == "Height") c.value else (c.value.toIntOrNull()?.let { (it * 9 / 16).toString() } ?: c.value))
+                    "VideoBitDepth" -> words("verdict_bit_depth", video.bitDepth.toString(), name)
                     "VideoRangeType" -> rangeReason(video.rangeType, caps, settings)
-                    "IsInterlaced" -> "It is interlaced, which the software decoder cannot show, so the server deinterlaces it"
-                    "VideoProfile" -> "No decoder on this device accepts $name ${video.profile} (4:2:2/4:4:4)"
-                    "VideoLevel" -> "$name level ${video.level?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) }} is beyond this device's decoder (up to ${c.value.toIntOrNull()?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) } ?: c.value})"
-                    "VideoFramerate" -> "${video.height ?: "?"}p at ${video.frameRate?.let { dev.nitrate.core.playback.formatFps(it) }} fps is faster than this device's decoder can sustain at that size (up to ${c.value} fps)"
-                    "RefFrames" -> "$name with ${video.refFrames} reference frames at ${video.height ?: "?"}p needs level ${video.refFrames?.let { r -> dev.nitrate.core.playback.CodecLevels.label("h264", dev.nitrate.core.playback.CodecLevels.h264LevelForRefs(r, video.width ?: 1920, video.height ?: 1080)) }}; this device's decoder holds ${c.value}"
-                    else -> "$name ${c.property} is not within this device's limits"
+                    "IsInterlaced" -> words("verdict_interlaced")
+                    "VideoProfile" -> words("verdict_profile", name, video.profile.toString())
+                    "VideoLevel" -> words("verdict_level", name, video.level?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) }.toString(), c.value.toIntOrNull()?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) } ?: c.value)
+                    "VideoFramerate" -> words("verdict_framerate", video.height?.toString() ?: "?", video.frameRate?.let { dev.nitrate.core.playback.formatFps(it) }.toString(), c.value)
+                    "RefFrames" -> words("verdict_ref_frames", name, video.refFrames.toString(), video.height?.toString() ?: "?", video.refFrames?.let { r -> dev.nitrate.core.playback.CodecLevels.label("h264", dev.nitrate.core.playback.CodecLevels.h264LevelForRefs(r, video.width ?: 1920, video.height ?: 1080)) }.toString(), c.value)
+                    else -> words("verdict_limit", name, c.property)
                 }
             }.distinct()
     }
@@ -161,7 +165,7 @@ object ProfileCheck {
      * shown it (the file's own, then the base layer it falls back to): set to Never, turned off
      * after failures here, or not reported by the display.
      */
-    internal fun rangeReason(range: String?, caps: DeviceCapabilities, settings: PlaybackSettings): String {
+    internal fun rangeReason(range: String?, caps: DeviceCapabilities, settings: PlaybackSettings): Words {
         val formats = when (range) {
             "HDR10" -> listOf("HDR10")
             "HDR10Plus" -> listOf("HDR10Plus", "HDR10")
@@ -173,16 +177,22 @@ object ProfileCheck {
             else -> emptyList()
         }
         fun name(f: String) = when (f) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> f }
-        fun names(fs: List<String>) = fs.map(::name).let { if (it.size <= 1) it.joinToString() else it.dropLast(1).joinToString(", ") + " and " + it.last() }
+        fun names(fs: List<String>) = listed(fs.map(::name))
         val never = formats.filter { settings.overrides[PlaybackSettings.hdrId(it)] == Override.NEVER }
         val unreported = formats.filter { it !in never && it !in caps.hdr && settings.overrides[PlaybackSettings.hdrId(it)] == null }
         val causes = buildList {
-            if (never.isNotEmpty()) add("${names(never)} ${if (never.size == 1) "is" else "are"} set to Server converts (Picture & Sound → Advanced → Formats)")
-            if (unreported.isNotEmpty()) add("the display does not report ${names(unreported)} (Android says it shows ${caps.hdr.sorted().joinToString { name(it) }.ifEmpty { "no HDR" }})")
+            if (never.isNotEmpty()) add(if (never.size == 1) words("verdict_hdr_never_one", names(never)) else words("verdict_hdr_never_more", names(never)))
+            if (unreported.isNotEmpty()) add(words("verdict_hdr_unreported", names(unreported), caps.hdr.sorted().takeIf { it.isNotEmpty() }?.let { listed(it.map(::name)) } ?: words("verdict_no_hdr")))
         }
-        return if (causes.isEmpty()) "${rangeName(range)} is not shown as it is here, so the server tone-maps it to SDR"
-        else "${rangeName(range)} is tone-mapped to SDR by the server: ${causes.joinToString("; ")}"
+        return if (causes.isEmpty()) words("verdict_tone_mapped_plain", rangeName(range))
+        else words("verdict_tone_mapped", rangeName(range), causes.joined(words("words_semicolon")))
     }
+
+    /** Reasons that say the server draws the subtitles into the picture, or tone-maps HDR (for the prediction's own lines). */
+    const val SUBTITLES_BURNED = "verdict_subtitles_burned"
+    const val SUBTITLES_CANT_TRAVEL = "verdict_subtitles_cant_travel"
+    const val TONE_MAPPED = "verdict_tone_mapped"
+    const val TONE_MAPPED_PLAIN = "verdict_tone_mapped_plain"
 
     private fun rangeName(range: String?) = when {
         range == null -> "HDR"
