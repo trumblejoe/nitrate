@@ -379,7 +379,7 @@ class TvScreenshotTest {
                         line.forEach { o ->
                             Box(Modifier.weight(1f).fillMaxSize().padding(2.dp).clipToBounds()) {
                                 dev.nitrate.tv.ui.effects.EffectsLayer(null, o, dev.nitrate.core.effects.EffectsPrefs(), at = 4.2f)
-                                androidx.tv.material3.Text(o.label, Modifier.align(androidx.compose.ui.Alignment.Center))
+                                androidx.tv.material3.Text(dev.nitrate.testing.sayEnglish(o.label), Modifier.align(androidx.compose.ui.Alignment.Center))
                             }
                         }
                     }

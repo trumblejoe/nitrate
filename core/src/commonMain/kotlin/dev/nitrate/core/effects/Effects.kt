@@ -1,69 +1,71 @@
 package dev.nitrate.core.effects
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /** What a card does when it's clicked, before its page opens. */
 @Serializable
-enum class ClickEffect(val label: String) {
-    NONE("None"),
-    SPIN("Spin"),
-    BOUNCE("Bounce"),
-    WOBBLE("Wobble"),
-    POP("Pop"),
-    FLIP("Flip"),
-    JELLY("Jelly"),
+enum class ClickEffect(val label: Words) {
+    NONE(words("fx_none")),
+    SPIN(words("fx_spin")),
+    BOUNCE(words("fx_bounce")),
+    WOBBLE(words("fx_wobble")),
+    POP(words("fx_pop")),
+    FLIP(words("fx_flip")),
+    JELLY(words("fx_jelly")),
 }
 
 /** Something that now and then happens to a card in a row while browsing. */
 @Serializable
-enum class CardSpark(val label: String) {
-    NONE("None"),
-    LIGHTNING("Lightning strikes"),
-    FIREWORKS("Fireworks"),
-    SPARKLES("Sparkles"),
-    EMBERS("Embers"),
-    SHIMMER("Shimmer"),
+enum class CardSpark(val label: Words) {
+    NONE(words("fx_none")),
+    LIGHTNING(words("fx_lightning_strikes")),
+    FIREWORKS(words("fx_fireworks")),
+    SPARKLES(words("fx_sparkles")),
+    EMBERS(words("fx_embers")),
+    SHIMMER(words("fx_shimmer")),
 }
 
 /** How often a row's [CardSpark] goes off. */
 @Serializable
-enum class SparkRate(val label: String, val everyMs: Long) {
-    RARE("Rarely", 22_000),
-    SOMETIMES("Sometimes", 10_000),
-    OFTEN("Often", 4_500),
+enum class SparkRate(val label: Words, val everyMs: Long) {
+    RARE(words("fx_rarely"), 22_000),
+    SOMETIMES(words("fx_sometimes"), 10_000),
+    OFTEN(words("fx_often"), 4_500),
 }
 
 /** A page's animated background. Every design is drawn in code and original. */
 @Serializable
-enum class PageTheme(val label: String, val detail: String) {
-    NONE("None", "No theme"),
-    THUNDERSTORM("Thunderstorm", "Rain, rolling clouds and lightning"),
-    SAFARI("Wild safari", "Dusk on the savanna, animals crossing"),
-    DEEP_SPACE("Deep space", "Drifting stars, planets and a passing comet"),
-    UNDERWATER("Underwater", "Light rays, bubbles and fish"),
-    HAUNTED("Haunted", "Fog, a full moon and bats"),
-    DESERT("Desert", "Heat haze, dunes and tumbleweed"),
-    SNOWY_FOREST("Snowy forest", "Pines and falling snow"),
-    SUPERHERO_CITY("Superhero city", "Comic-book skyline, halftone sky and action bursts"),
-    ALIEN_AGENTS("Alien agents", "Black suits, a sunglasses glint and neon visitors"),
-    NEON_ARCADE("Neon arcade", "A glowing grid running to the horizon"),
-    ROSES("Roses and thorns", "Climbing briars in bloom, petals drifting down"),
-    FLOWERS("Flower garden", "A meadow of blossoms swaying, petals on the breeze"),
-    POETRY("Poetry", "Old Japanese verses fading in and out, cherry petals falling"),
-    LIGHTNING_RUN("Lightning run", "A streak of lightning racing down a city street at night, sparks flying"),
-    NIGHT_WATCH("Night watch", "Rain on the rooftops, searchlights sweeping, an arrow's streak now and then"),
-    COSMIC_RIFT("Cosmic rift", "A ring of sparks torn open onto another sky, shards drifting past"),
-    ARENA_DUSK("Arena at dusk", "Forest and smoke under a burning sky, embers on the wind"),
-    HIGH_KINGDOM("High kingdom", "A castle above the mist at sunrise, pennants flying, birds crossing"),
-    SPELLBOUND("Spellbound", "Floating candles under a starry vault, moonlight through tall windows"),
+enum class PageTheme(val label: Words, val detail: Words) {
+    NONE(words("fx_none"), words("fx_no_theme")),
+    THUNDERSTORM(words("fx_thunderstorm"), words("fx_rain_rolling_clouds_lightning")),
+    SAFARI(words("fx_wild_safari"), words("fx_dusk_savanna_animals_crossing")),
+    DEEP_SPACE(words("fx_deep_space"), words("fx_drifting_stars_planets_passing")),
+    UNDERWATER(words("fx_underwater"), words("fx_light_rays_bubbles_fish")),
+    HAUNTED(words("fx_haunted"), words("fx_fog_full_moon_bats")),
+    DESERT(words("fx_desert"), words("fx_heat_haze_dunes_tumbleweed")),
+    SNOWY_FOREST(words("fx_snowy_forest"), words("fx_pines_falling_snow")),
+    SUPERHERO_CITY(words("fx_superhero_city"), words("fx_comic_book_skyline_halftone")),
+    ALIEN_AGENTS(words("fx_alien_agents"), words("fx_black_suits_sunglasses_glint")),
+    NEON_ARCADE(words("fx_neon_arcade"), words("fx_glowing_grid_running_horizon")),
+    ROSES(words("fx_roses_thorns"), words("fx_climbing_briars_bloom_petals")),
+    FLOWERS(words("fx_flower_garden"), words("fx_meadow_blossoms_swaying_petals")),
+    POETRY(words("fx_poetry"), words("fx_old_japanese_verses_fading")),
+    LIGHTNING_RUN(words("fx_lightning_run"), words("fx_streak_lightning_racing_down")),
+    NIGHT_WATCH(words("fx_night_watch"), words("fx_rain_rooftops_searchlights_sweeping")),
+    COSMIC_RIFT(words("fx_cosmic_rift"), words("fx_ring_sparks_torn_open")),
+    ARENA_DUSK(words("fx_arena_dusk"), words("fx_forest_smoke_under_burning")),
+    HIGH_KINGDOM(words("fx_high_kingdom"), words("fx_castle_above_mist_sunrise")),
+    SPELLBOUND(words("fx_spellbound"), words("fx_floating_candles_under_starry")),
 }
 
 /** How much of each effect there is. */
 @Serializable
-enum class EffectIntensity(val label: String, val scale: Float) {
-    LIGHT("Light", 0.5f),
-    NORMAL("Normal", 1f),
-    FULL("Full", 1.6f),
+enum class EffectIntensity(val label: Words, val scale: Float) {
+    LIGHT(words("fx_light"), 0.5f),
+    NORMAL(words("fx_normal"), 1f),
+    FULL(words("fx_full"), 1.6f),
 }
 
 /**
@@ -72,30 +74,27 @@ enum class EffectIntensity(val label: String, val scale: Float) {
  * switched off.
  */
 @Serializable
-enum class Occasion(val label: String, val detail: String, val onByDefault: Boolean = true) {
-    FESTIVUS("Festivus", "23 December: the bare pole and the airing of grievances"),
-    NEW_YEAR("New Year", "31 December – 1 January: confetti and a countdown glow"),
-    VALENTINES("Valentine's Day", "14 February: drifting hearts"),
-    ST_PATRICKS("St Patrick's Day", "17 March: shamrocks"),
-    ARMY_BIRTHDAY("Army birthday", "14 June: tanks rolling past, shells bursting"),
-    INDEPENDENCE_DAY("Independence Day", "3–5 July: fireworks over the stars and stripes"),
-    AIR_FORCE_BIRTHDAY("Air Force birthday", "18 September: bombers crossing, bombs falling"),
-    NAVY_BIRTHDAY("Navy birthday", "13 October: battleships and cannon smoke"),
-    MARINE_CORPS_BIRTHDAY("Marine Corps birthday", "10 November: down-range view of machine-gun nests"),
-    VETERANS_DAY("Veterans Day", "11 November: waving flags and stars"),
-    THANKSGIVING("Thanksgiving", "Fourth Thursday of November and the day after: falling leaves"),
-    LABOR_DAY("Labor Day", "First Monday of September and the weekend: summer's last evening, café lights, a grill, a city's crane and steel"),
-    EASTER("Easter", "Good Friday to Easter Monday: hopping rabbits and eggs"),
-    HALLOWEEN("Halloween", "25–31 October: bats, pumpkins and fog"),
-    CHRISTMAS("Christmas", "18–26 December: snow, lights and a sleigh"),
-    WINTER("Winter snow", "December to February: falling snow"),
+enum class Occasion(val label: Words, val usual: Words, val look: Words, val onByDefault: Boolean = true) {
+    FESTIVUS(words("fx_festivus"), words("fx_december_bare_pole_airing_when"), words("fx_december_bare_pole_airing_look")),
+    NEW_YEAR(words("fx_new_year"), words("fx_december_january_confetti_countdown_when"), words("fx_december_january_confetti_countdown_look")),
+    VALENTINES(words("fx_valentine_s_day"), words("fx_february_drifting_hearts_when"), words("fx_february_drifting_hearts_look")),
+    ST_PATRICKS(words("fx_st_patrick_s_day"), words("fx_march_shamrocks_when"), words("fx_march_shamrocks_look")),
+    ARMY_BIRTHDAY(words("fx_army_birthday"), words("fx_june_tanks_rolling_past_when"), words("fx_june_tanks_rolling_past_look")),
+    INDEPENDENCE_DAY(words("fx_independence_day"), words("fx_july_fireworks_over_stars_when"), words("fx_july_fireworks_over_stars_look")),
+    AIR_FORCE_BIRTHDAY(words("fx_air_force_birthday"), words("fx_september_bombers_crossing_bombs_when"), words("fx_september_bombers_crossing_bombs_look")),
+    NAVY_BIRTHDAY(words("fx_navy_birthday"), words("fx_october_battleships_cannon_smoke_when"), words("fx_october_battleships_cannon_smoke_look")),
+    MARINE_CORPS_BIRTHDAY(words("fx_marine_corps_birthday"), words("fx_november_down_range_view_when"), words("fx_november_down_range_view_look")),
+    VETERANS_DAY(words("fx_veterans_day"), words("fx_november_waving_flags_stars_when"), words("fx_november_waving_flags_stars_look")),
+    THANKSGIVING(words("fx_thanksgiving"), words("fx_fourth_thursday_november_day_when"), words("fx_fourth_thursday_november_day_look")),
+    LABOR_DAY(words("fx_labor_day"), words("fx_first_monday_september_weekend_when"), words("fx_first_monday_september_weekend_look")),
+    EASTER(words("fx_easter"), words("fx_good_friday_easter_monday_when"), words("fx_good_friday_easter_monday_look")),
+    HALLOWEEN(words("fx_halloween"), words("fx_october_bats_pumpkins_fog_when"), words("fx_october_bats_pumpkins_fog_look")),
+    CHRISTMAS(words("fx_christmas"), words("fx_december_snow_lights_sleigh_when"), words("fx_december_snow_lights_sleigh_look")),
+    WINTER(words("fx_winter_snow"), words("fx_december_february_falling_snow_when"), words("fx_december_february_falling_snow_look")),
     ;
 
-    /** When it usually falls ("18–26 December"), from [detail]. */
-    val usual: String get() = detail.substringBefore(": ")
-
-    /** What it shows ("snow, lights and a sleigh"), from [detail]. */
-    val look: String get() = detail.substringAfter(": ")
+    /** When it usually falls and what it shows ("18–26 December: snow, lights and a sleigh"). */
+    val detail: Words get() = words("fx_occasion_detail", usual, look)
 }
 
 /** A day of the year, without the year: for dates that come round every year. */

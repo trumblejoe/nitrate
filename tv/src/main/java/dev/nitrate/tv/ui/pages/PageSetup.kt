@@ -74,7 +74,7 @@ fun PageSetupScreen(container: AppContainer) {
     @Composable
     fun summary(key: String) = listOf(
         if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, key)) stringResource(R.string.page_setup_own_layout) else stringResource(R.string.page_setup_default_layout),
-        stringResource(R.string.page_setup_theme_line, (prefs.pageThemes[key] ?: PageTheme.NONE).label),
+        stringResource(R.string.page_setup_theme_line, (prefs.pageThemes[key] ?: PageTheme.NONE).label.text()),
     ).joinToString(" · ")
     var customizing by remember { mutableStateOf<String?>(null) }
     @Composable
@@ -229,7 +229,7 @@ internal fun ThemeItem(theme: PageTheme?, focus: FocusRequester?, onClick: () ->
     ListItem(
         selected = false, onClick = onClick,
         headlineContent = { Text(stringResource(R.string.page_setup_theme)) },
-        trailingContent = { Text("${(theme ?: PageTheme.NONE).label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        trailingContent = { Text("${(theme ?: PageTheme.NONE).label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
         modifier = modifier,
     )
 }
@@ -405,7 +405,7 @@ internal fun BackgroundItem(choice: dev.nitrate.core.effects.PageBackdrop?, onCl
         selected = false, onClick = onClick,
         headlineContent = { Text(stringResource(R.string.page_setup_background)) },
         leadingContent = { Swatch(c) },
-        trailingContent = { Text("${c.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        trailingContent = { Text("${c.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
 }
 
@@ -437,8 +437,8 @@ internal fun BackgroundChoice(container: AppContainer, pageKey: String, name: St
                     container.changePrefs { p -> p.copy(pageBackdrops = if (b == dev.nitrate.core.effects.PageBackdrop.ARTWORK) p.pageBackdrops - pageKey else p.pageBackdrops + (pageKey to b)) }
                     onDone()
                 },
-                headlineContent = { Text(b.label) },
-                supportingContent = { Text(b.detail) },
+                headlineContent = { Text(b.label.text()) },
+                supportingContent = { Text(b.detail.text()) },
                 leadingContent = { Swatch(b) },
                 modifier = if (b == now) Modifier.focusRequester(focus) else Modifier,
             )

@@ -1,5 +1,7 @@
 package dev.nitrate.core.effects
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /**
@@ -8,20 +10,20 @@ import kotlinx.serialization.Serializable
  * or colour of the user's choosing. Colours are ARGB.
  */
 @Serializable
-enum class PageBackdrop(val label: String, val detail: String, val kind: Kind, val colors: List<Long> = emptyList()) {
-    ARTWORK("Title's picture", "The focused title's artwork across the page", Kind.ARTWORK),
-    SMART_GRADIENT("Smart gradient", "A gradient in the focused title's own colour", Kind.SMART_GRADIENT),
-    SMART_COLOUR("Smart colour", "A flat colour taken from the focused title", Kind.SMART_COLOUR),
-    MIDNIGHT("Midnight", "Deep blue into black", Kind.GRADIENT, listOf(0xFF0B1A3A, 0xFF02040A)),
-    SUNSET("Sunset", "Amber, rose and violet", Kind.GRADIENT, listOf(0xFF3A1606, 0xFF4A1230, 0xFF140A2A)),
-    OCEAN("Ocean", "Teal into navy", Kind.GRADIENT, listOf(0xFF063A40, 0xFF061A33)),
-    FOREST("Forest", "Moss into night green", Kind.GRADIENT, listOf(0xFF1C3315, 0xFF061208)),
-    EMBER("Ember", "Dark red into black", Kind.GRADIENT, listOf(0xFF3D0E06, 0xFF0A0303)),
-    AURORA("Aurora", "Green and violet light", Kind.GRADIENT, listOf(0xFF07322A, 0xFF1A1040, 0xFF050510)),
-    CHARCOAL("Charcoal", "Flat dark grey", Kind.SOLID, listOf(0xFF1A1B1F)),
-    NAVY("Navy", "Flat dark blue", Kind.SOLID, listOf(0xFF0C1630)),
-    PLUM("Plum", "Flat dark purple", Kind.SOLID, listOf(0xFF22102A)),
-    BLACK("Black", "Pure black, for OLED screens", Kind.SOLID, listOf(0xFF000000));
+enum class PageBackdrop(val label: Words, val detail: Words, val kind: Kind, val colors: List<Long> = emptyList()) {
+    ARTWORK(words("bd_title_s_picture"), words("bd_focused_title_s_artwork"), Kind.ARTWORK),
+    SMART_GRADIENT(words("bd_smart_gradient"), words("bd_gradient_focused_title_s"), Kind.SMART_GRADIENT),
+    SMART_COLOUR(words("bd_smart_colour"), words("bd_flat_colour_taken_from"), Kind.SMART_COLOUR),
+    MIDNIGHT(words("bd_midnight"), words("bd_deep_blue_into_black"), Kind.GRADIENT, listOf(0xFF0B1A3A, 0xFF02040A)),
+    SUNSET(words("bd_sunset"), words("bd_amber_rose_violet"), Kind.GRADIENT, listOf(0xFF3A1606, 0xFF4A1230, 0xFF140A2A)),
+    OCEAN(words("bd_ocean"), words("bd_teal_into_navy"), Kind.GRADIENT, listOf(0xFF063A40, 0xFF061A33)),
+    FOREST(words("bd_forest"), words("bd_moss_into_night_green"), Kind.GRADIENT, listOf(0xFF1C3315, 0xFF061208)),
+    EMBER(words("bd_ember"), words("bd_dark_red_into_black"), Kind.GRADIENT, listOf(0xFF3D0E06, 0xFF0A0303)),
+    AURORA(words("bd_aurora"), words("bd_green_violet_light"), Kind.GRADIENT, listOf(0xFF07322A, 0xFF1A1040, 0xFF050510)),
+    CHARCOAL(words("bd_charcoal"), words("bd_flat_dark_grey"), Kind.SOLID, listOf(0xFF1A1B1F)),
+    NAVY(words("bd_navy"), words("bd_flat_dark_blue"), Kind.SOLID, listOf(0xFF0C1630)),
+    PLUM(words("bd_plum"), words("bd_flat_dark_purple"), Kind.SOLID, listOf(0xFF22102A)),
+    BLACK(words("bd_black"), words("bd_pure_black_oled_screens"), Kind.SOLID, listOf(0xFF000000));
 
     enum class Kind { ARTWORK, SMART_GRADIENT, SMART_COLOUR, GRADIENT, SOLID }
 

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.effects
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,7 +114,7 @@ fun EffectsSettingsScreen(container: AppContainer) {
                 selected = false, enabled = fx.on,
                 onClick = { update { it.copy(intensity = it.intensity.cycle()) } },
                 headlineContent = { Text(stringResource(R.string.effects_settings_amount)) },
-                trailingContent = { Text("${fx.intensity.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${fx.intensity.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -126,11 +127,11 @@ fun EffectsSettingsScreen(container: AppContainer) {
                 ListItem(
                     selected = false, enabled = fx.on && fx.seasonal,
                     onClick = { update { it.with(o, !it.isOn(o)) } },
-                    headlineContent = { Text(o.label) },
+                    headlineContent = { Text(o.label.text()) },
                     // The dates it falls on (the user's own, when set) and what it shows.
                     supportingContent = {
                         Text(
-                            if (dates == null) "${o.usual}: ${o.look} · ${whenNext(o, today, dates)}"
+                            if (dates == null) "${o.detail.text()} · ${whenNext(o, today, dates)}"
                             else stringResource(R.string.effects_settings_your_dates_line, spanText(Occasions.current(o, today, dates)), o.look, whenNext(o, today, dates)),
                         )
                     },
@@ -148,8 +149,8 @@ fun EffectsSettingsScreen(container: AppContainer) {
             ListItem(
                 selected = false,
                 onClick = { previewing = t to null },
-                headlineContent = { Text(t.label) },
-                supportingContent = { Text(t.detail) },
+                headlineContent = { Text(t.label.text()) },
+                supportingContent = { Text(t.detail.text()) },
                 trailingContent = { Text(stringResource(R.string.effects_settings_preview_more), color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
@@ -181,8 +182,8 @@ internal fun OccasionDatesDialog(o: Occasion, current: OccasionDates?, today: Da
     val first = remember { FocusRequester() }
     val res = LocalContext.current.resources
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 720) {
-        Text(stringResource(R.string.effects_settings_dates_title, o.label), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.effects_settings_usually, o.usual), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.effects_settings_dates_title, o.label.text()), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.effects_settings_usually, o.usual.text()), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             androidx.tv.material3.FilterChip(selected = !own, onClick = { own = false }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.effects_settings_usual_dates)) }
             androidx.tv.material3.FilterChip(selected = own, onClick = { own = true }) { Text(stringResource(R.string.effects_settings_own_dates)) }
@@ -256,7 +257,7 @@ fun EffectStage(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, onD
             // Shown even when effects are off: that's what a preview is for.
             EffectsLayer(theme, occasion, prefs.copy(on = true, reduceMotion = false), at = at)
             Column(Modifier.align(Alignment.TopStart).padding(Padding)) {
-                Text(occasion?.label ?: theme?.label.orEmpty(), style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                Text((occasion?.label ?: theme?.label)?.text().orEmpty(), style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 Text(stringResource(R.string.effects_settings_press_back), style = MaterialTheme.typography.bodyMedium, color = Color(0xCCFFFFFF))
             }
             // Top right, by the heading: verses and captions use the bottom of the screen.
@@ -317,8 +318,8 @@ internal fun PageThemeChoices(pageName: String, current: PageTheme, onPick: (Pag
                 ListItem(
                     selected = t == current,
                     onClick = { onPick(t) },
-                    headlineContent = { Text(t.label) },
-                    supportingContent = { Text(t.detail) },
+                    headlineContent = { Text(t.label.text()) },
+                    supportingContent = { Text(t.detail.text()) },
                     modifier = Modifier.onFocusChanged { if (it.isFocused) focused = t }
                         .then(if (t == current) Modifier.focusRequester(focus) else Modifier),
                 )

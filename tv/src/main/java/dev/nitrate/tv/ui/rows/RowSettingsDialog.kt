@@ -206,10 +206,10 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                 }
                 }
                 // Fun on the cards: what one does when opened, and now and then while browsing.
-                item { ChoiceItem(stringResource(R.string.row_settings_dialog_click_effect), display.clickEffect.label) { onChange(display.copy(clickEffect = display.clickEffect.cycle())) } }
-                item { ChoiceItem(stringResource(R.string.row_settings_dialog_browsing_effect), display.cardSpark.label) { onChange(display.copy(cardSpark = display.cardSpark.cycle())) } }
+                item { ChoiceItem(stringResource(R.string.row_settings_dialog_click_effect), display.clickEffect.label.text()) { onChange(display.copy(clickEffect = display.clickEffect.cycle())) } }
+                item { ChoiceItem(stringResource(R.string.row_settings_dialog_browsing_effect), display.cardSpark.label.text()) { onChange(display.copy(cardSpark = display.cardSpark.cycle())) } }
                 if (display.cardSpark != dev.nitrate.core.effects.CardSpark.NONE) {
-                    item { ChoiceItem(stringResource(R.string.row_settings_dialog_how_often), display.sparkRate.label) { onChange(display.copy(sparkRate = display.sparkRate.cycle())) } }
+                    item { ChoiceItem(stringResource(R.string.row_settings_dialog_how_often), display.sparkRate.label.text()) { onChange(display.copy(sparkRate = display.sparkRate.cycle())) } }
                 }
                 if (display != row.defaultDisplay.normalized()) {
                     item {
