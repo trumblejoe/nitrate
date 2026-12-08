@@ -73,7 +73,7 @@ internal fun MoreSheet(tabs: List<MoreTab>, initial: String?, onTab: (String) ->
     Column(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF2101317), Color(0xFA101317))))
+            .background(Brush.verticalGradient(listOf(Color.Transparent, androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.95f), androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.98f))))
             .padding(start = 48.dp, end = 48.dp, top = 40.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {

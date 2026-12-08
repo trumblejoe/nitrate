@@ -66,7 +66,7 @@ internal fun rememberSessionPlayback(container: AppContainer?, itemId: String?, 
 fun SessionCountdown(seconds: Int?, waiting: String?, starter: Boolean, modifier: Modifier = Modifier) {
     if (seconds == null && waiting == null) return
     Column(
-        modifier.widthIn(max = 760.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xE6101216)).padding(horizontal = 48.dp, vertical = 28.dp)
+        modifier.widthIn(max = 760.dp).clip(RoundedCornerShape(28.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(horizontal = 48.dp, vertical = 28.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -94,7 +94,7 @@ fun SessionCountdown(seconds: Int?, waiting: String?, starter: Boolean, modifier
 fun SessionNoticeBanner(notice: SessionNotice?, controlsUp: Boolean, modifier: Modifier = Modifier) {
     val n = notice ?: return
     Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216)).padding(horizontal = 24.dp, vertical = 14.dp)
+        modifier.clip(RoundedCornerShape(20.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(horizontal = 24.dp, vertical = 14.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

@@ -134,7 +134,7 @@ fun SpeakersBanner(output: SoundOutput, onDone: () -> Unit, modifier: Modifier =
         style = MaterialTheme.typography.bodyMedium,
         color = androidx.compose.ui.graphics.Color.White,
         modifier = modifier.width(520.dp)
-            .background(androidx.compose.ui.graphics.Color(0xE6101216), RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
+            .background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f), RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
     )
 }
 

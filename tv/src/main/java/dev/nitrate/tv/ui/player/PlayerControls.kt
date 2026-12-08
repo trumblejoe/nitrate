@@ -182,11 +182,11 @@ internal fun TitleCardView(card: TitleCard, onClick: () -> Unit, modifier: Modif
                 border = if (card.now) Border(BorderStroke(2.dp, MaterialTheme.colorScheme.primary)) else Border.None,
                 focusedBorder = Border(BorderStroke(3.dp, Color.White), inset = (-3).dp),
             ),
-            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1E232A), focusedContainerColor = Color(0xFF1E232A)),
+            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Box(Modifier.matchParentSize()) {
                 Box(
-                    Modifier.matchParentSize().background(Brush.linearGradient(listOf(Color(0xFF2C343E), Color(0xFF161A1F)))),
+                    Modifier.matchParentSize().background(Brush.linearGradient(listOf(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant, androidx.tv.material3.MaterialTheme.colorScheme.surface))),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(title, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.45f), maxLines = 2, modifier = Modifier.padding(8.dp))
@@ -233,7 +233,7 @@ internal fun CastCard(person: dev.nitrate.core.model.Person, imageUrl: String?, 
             shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
             scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
             border = androidx.tv.material3.ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), inset = (-3).dp)),
-            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1E232A), focusedContainerColor = Color(0xFF1E232A)),
+            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
                 Text(initials(person.name), style = MaterialTheme.typography.headlineSmall, color = Color.White.copy(alpha = 0.45f))
@@ -266,7 +266,7 @@ internal fun ChapterCard(index: Int, chapter: dev.nitrate.core.model.Chapter, ti
                 border = if (playing) Border(BorderStroke(2.dp, MaterialTheme.colorScheme.primary)) else Border.None,
                 focusedBorder = Border(BorderStroke(3.dp, Color.White), inset = (-3).dp),
             ),
-            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1E232A), focusedContainerColor = Color(0xFF1E232A)),
+            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Box(Modifier.matchParentSize()) {
                 // Under the picture, so it shows when there's none or it doesn't load.
@@ -291,7 +291,7 @@ internal fun ChapterCard(index: Int, chapter: dev.nitrate.core.model.Chapter, ti
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.ChapterPlaceholder(index: Int) {
     Box(
-        Modifier.matchParentSize().background(Brush.linearGradient(listOf(Color(0xFF2C343E), Color(0xFF161A1F)))),
+        Modifier.matchParentSize().background(Brush.linearGradient(listOf(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant, androidx.tv.material3.MaterialTheme.colorScheme.surface))),
         contentAlignment = Alignment.Center,
     ) {
         Text("${index + 1}", style = MaterialTheme.typography.headlineMedium, color = Color.White.copy(alpha = 0.45f))

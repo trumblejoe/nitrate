@@ -81,7 +81,7 @@ fun PersonDialog(server: MediaServer, person: Person, current: MediaItem?, onDis
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Box(
-                    Modifier.width(160.dp).height(213.dp).background(Color(0xFF1E232A), RoundedCornerShape(10.dp)),
+                    Modifier.width(160.dp).height(213.dp).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(initials(person.name), style = MaterialTheme.typography.headlineMedium, color = Color.White.copy(alpha = 0.45f))
@@ -165,7 +165,7 @@ private fun AlsoCard(item: MediaItem, imageUrl: String?) {
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), inset = (-3).dp)),
         ) {
-            Box(Modifier.matchParentSize().background(Color(0xFF1E232A)), contentAlignment = Alignment.Center) {
+            Box(Modifier.matchParentSize().background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 Text(item.name, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.5f), modifier = Modifier.padding(6.dp), maxLines = 3)
                 if (imageUrl != null) AsyncImage(imageUrl, item.name, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
             }
