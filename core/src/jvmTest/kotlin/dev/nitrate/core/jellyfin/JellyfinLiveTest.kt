@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.downloads.DownloadManager
 import dev.nitrate.core.downloads.DownloadQuality
 import dev.nitrate.core.downloads.MemoryDownloadStore
@@ -210,8 +211,9 @@ class JellyfinLiveTest {
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
         val steps = client.speedCheck()
         val report = dev.nitrate.core.diagnostics.SpeedReport("Nitrate", "Live test", url, "now", steps)
-        println(report.render())
-        assertTrue(report.render(), steps.all { it.error == null })
+        val text = kotlinx.coroutines.runBlocking { report.render { it.english() } }
+        println(text)
+        assertTrue(text, steps.all { it.error == null })
         assertTrue(steps.first { it.id == dev.nitrate.core.diagnostics.SpeedCheck.DOWNLOAD }.mbps!! > 0)
     }
 

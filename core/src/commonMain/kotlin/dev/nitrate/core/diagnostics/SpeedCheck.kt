@@ -1,7 +1,9 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /** How a step did: within what's normal, a bit slow, or slow enough to feel. */
-enum class Rating(val label: String) { GOOD("Good"), OK("OK"), SLOW("Slow"), FAILED("Failed") }
+enum class Rating(val label: Words) { GOOD(words("speed_good")), OK(words("speed_ok")), SLOW(words("speed_slow")), FAILED(words("speed_failed")) }
 
 /**
  * One timed part of a server speed check, repeated [samplesMs].size times; the middle value is
@@ -9,12 +11,12 @@ enum class Rating(val label: String) { GOOD("Good"), OK("OK"), SLOW("Slow"), FAI
  */
 data class SpeedStep(
     val id: String,
-    val label: String,
+    val label: Words,
     /** What the step measures, in words. */
-    val detail: String,
+    val detail: Words,
     val samplesMs: List<Long> = emptyList(),
     /** Extra facts, e.g. "38 items" or "23.4 Mbps". */
-    val extra: String? = null,
+    val extra: Words? = null,
     /** Download speed in megabits per second (the download step only). */
     val mbps: Double? = null,
     val error: String? = null,
@@ -32,10 +34,10 @@ data class SpeedStep(
     }
 
     /** "42 ms (38–55)" or the speed for the download step. */
-    val result: String get() = when {
-        error != null -> "Failed: $error"
-        mbps != null -> "${(mbps * 10).toLong() / 10.0} Mbps"
-        else -> medianMs?.let { m -> "$m ms" + if (samplesMs.size > 1) " (${samplesMs.min()}–${samplesMs.max()})" else "" } ?: "—"
+    val result: Words get() = when {
+        error != null -> words("speed_result_failed", error)
+        mbps != null -> words("speed_mbps", (mbps * 10).toLong() / 10.0)
+        else -> medianMs?.let { m -> if (samplesMs.size > 1) words("speed_ms_range", m, samplesMs.min(), samplesMs.max()) else words("speed_ms", m) } ?: Words.plain("—")
     }
 }
 
@@ -48,19 +50,20 @@ data class SpeedReport(
     val steps: List<SpeedStep>,
 ) {
     /** Plain-English findings: what is slow and why, or that all is well. */
-    val findings: List<String> get() = SpeedCheck.findings(steps)
+    val findings: List<Words> get() = SpeedCheck.findings(steps)
 
-    fun render(): String = buildString {
+    /** The whole check as text, for the clipboard and the server's logs; [say] puts words in the app's language. */
+    suspend fun render(say: suspend (Words) -> String): String = buildString {
         append("$app server speed check, $createdAt\n")
         append("Device: $device\nServer: $server\n\n")
         append("== Findings ==\n")
-        findings.forEach { append("- ").append(it).append('\n') }
+        findings.forEach { append("- ").append(say(it)).append('\n') }
         append("\n== Steps ==\n")
         steps.forEach { s ->
-            append("${s.label}: ${s.result} [${s.rating.label}]")
-            s.extra?.let { append(" — ").append(it) }
+            append("${say(s.label)}: ${say(s.result)} [${say(s.rating.label)}]")
+            s.extra?.let { append(" — ").append(say(it)) }
             append('\n')
-            append("  ").append(s.detail).append('\n')
+            append("  ").append(say(s.detail)).append('\n')
             if (s.samplesMs.size > 1) append("  samples: ${s.samplesMs.joinToString(", ")} ms\n")
             s.parts.forEach { (name, ms) -> append("    $name: $ms ms\n") }
         }
@@ -89,36 +92,34 @@ object SpeedCheck {
     )
 
     /** What the steps say together: the network, the server or this device. */
-    fun findings(steps: List<SpeedStep>): List<String> {
+    fun findings(steps: List<SpeedStep>): List<Words> {
         fun med(id: String) = steps.firstOrNull { it.id == id }?.takeIf { it.error == null }?.medianMs
-        val out = mutableListOf<String>()
-        steps.filter { it.error != null }.forEach { out += "${it.label} failed: ${it.error}" }
+        val out = mutableListOf<Words>()
+        steps.filter { it.error != null }.forEach { out += words("speed_step_failed", it.label, it.error.orEmpty()) }
         val ping = med(PING)
-        if (ping != null && ping > 150) out += "Slow network: $ping ms to the server and back on every request (a VPN, remote access or a weak signal)."
+        if (ping != null && ping > 150) out += words("speed_slow_network", ping)
         val libraries = med(LIBRARIES)
         if (libraries != null && libraries - (ping ?: 0) > 800) {
             val work = libraries - (ping ?: 0)
             val plain = med(LIBRARIES_NO_CHANNELS)
-            out += "Slow library list: $work ms of work on the server. " + when {
-                plain != null && plain * 2 < libraries && libraries - plain > 500 ->
-                    "$plain ms without plugin channels: a channel plugin slows it (Dashboard → Plugins). "
-                plain != null -> "No quicker without plugin channels ($plain ms): the server's disk or processor, or very many libraries. "
-                else -> ""
-            } + "Home's Latest rows do not wait for it."
+            out += when {
+                plain != null && plain * 2 < libraries && libraries - plain > 500 -> words("speed_slow_libraries_channels", work, plain)
+                plain != null -> words("speed_slow_libraries_server", work, plain)
+                else -> words("speed_slow_libraries", work)
+            }
         }
         val search = med(SEARCH)
-        if (search != null && search - (ping ?: 0) > 700) out += "Slow search: ${search - (ping ?: 0)} ms of work on the server (its disk or processor, or a very large library)."
+        if (search != null && search - (ping ?: 0) > 700) out += words("speed_slow_search", search - (ping ?: 0))
         val parse = med(PARSE)
-        if (parse != null && parse > 250) out += "This device reads slowly: $parse ms for one large answer."
+        if (parse != null && parse > 250) out += words("speed_slow_reading", parse)
         val home = med(HOME)
         val homeStep = steps.firstOrNull { it.id == HOME }
         if (home != null && home > 3000) {
             val slowest = homeStep?.parts?.firstOrNull()
-            out += "Home: ${home / 1000.0} s in full" +
-                (slowest?.let { (name, ms) -> ", held up by \"$name\" (${ms / 1000.0} s); the other rows do not wait for it." } ?: ".")
+            out += slowest?.let { (name, ms) -> words("speed_slow_home_row", home / 1000.0, name, ms / 1000.0) } ?: words("speed_slow_home", home / 1000.0)
         }
-        steps.firstOrNull { it.id == DOWNLOAD }?.mbps?.let { if (it < 10) out += "Download: ${(it * 10).toLong() / 10.0} Mbps, which limits video quality." }
-        if (out.isEmpty()) out += "All normal from this device."
+        steps.firstOrNull { it.id == DOWNLOAD }?.mbps?.let { if (it < 10) out += words("speed_slow_download", (it * 10).toLong() / 10.0) }
+        if (out.isEmpty()) out += words("speed_all_normal")
         return out
     }
 }

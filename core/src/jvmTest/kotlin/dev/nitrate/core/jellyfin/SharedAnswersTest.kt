@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.diagnostics.QueryOutcome
 import dev.nitrate.core.diagnostics.QuerySummary
 import dev.nitrate.core.diagnostics.withQueryOrigin
@@ -66,7 +67,7 @@ class SharedAnswersTest {
         val similar = c.queryLog.records.value.filter { it.endpoint == "/Items/{id}/Similar" }
         assertEquals(listOf(QueryOutcome.FETCHED, QueryOutcome.JOINED, QueryOutcome.KEPT), similar.map { it.outcome }.sortedBy { it.ordinal })
         assertEquals(setOf("Home", "Films", "Details"), similar.map { it.origin }.toSet())
-        assertTrue(similar.first { it.outcome == QueryOutcome.FETCHED }.hints.any { it.startsWith("Similar titles") })
+        assertTrue(similar.first { it.outcome == QueryOutcome.FETCHED }.hints.any { it.english().startsWith("Similar titles") })
         // The server was told each request's tag.
         assertTrue(tags.any { it == similar.first { r -> r.outcome == QueryOutcome.FETCHED }.tag })
     }

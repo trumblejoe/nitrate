@@ -2384,4 +2384,116 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="health_server_refused_change">The server could not make this change.</string>
     <string name="health_server_refused_track">The server could not make this track.</string>
     <string name="health_a_title">A title</string>
+    <!-- Query analyzer -->
+    <string name="qa_hint_similar">Similar titles: the server compares this title with the whole library</string>
+    <string name="qa_hint_date_played">Sorted by date played: the server reads the play date of every match</string>
+    <string name="qa_hint_random">Random order: the server shuffles every match</string>
+    <string name="qa_hint_no_limit">No limit: every match in the library is sent</string>
+    <string name="qa_hint_total_count">Counts every match (enableTotalRecordCount): request it with false when the total is not shown</string>
+    <string name="qa_hint_full_details">Full file details for every title: large answers</string>
+    <string name="qa_hint_search">Text search across the library</string>
+    <string name="qa_hint_watched_filter">Filtered by watched state: the server checks every match's play record</string>
+    <string name="qa_hint_slow">Slow: over %1$s s</string>
+    <string name="qa_hint_large">Large answer: over %1$s MB</string>
+    <string name="qa_hint_repeats">Fetched again %1$s times within a minute: these could share one answer</string>
+    <string name="qa_times">%1$s×</string>
+    <string name="qa_fetched_shared">%1$s fetched, %2$s shared</string>
+    <string name="qa_fetched_shared_failed">%1$s fetched, %2$s shared, %3$s failed</string>
+    <string name="qa_fetched_shared_failed_why">%1$s fetched, %2$s shared, %3$s failed (%4$s)</string>
+    <string name="qa_waited">%1$s ms in all, median %2$s ms, max %3$s ms</string>
+    <string name="qa_no_wait">no time waited</string>
+    <string name="qa_server_ms">server %1$s ms</string>
+    <string name="qa_ms">%1$s ms</string>
+    <string name="qa_ms_waited">%1$s ms waited</string>
+    <string name="qa_slowest">slowest %1$s</string>
+    <string name="qa_no_answer">no answer</string>
+    <string name="qa_no_answer_why">no answer (%1$s)</string>
+    <string name="qa_failure_times">%1$s ×%2$s</string>
+    <string name="qa_household_times">%1$s ms in all, median %2$s ms, 9 in 10 under %3$s ms, max %4$s ms</string>
+    <string name="qa_outcome_fetched">Fetched</string>
+    <string name="qa_outcome_joined">Shared (joined)</string>
+    <string name="qa_outcome_kept">Shared (kept)</string>
+    <string name="qa_outcome_failed">Failed</string>
+    <plurals name="qa_requests">
+        <item quantity="one">%1$d request</item>
+        <item quantity="other">%1$d requests</item>
+    </plurals>
+    <plurals name="qa_headline">
+        <item quantity="one">%1$d request (%2$d fetched, %3$d shared)</item>
+        <item quantity="other">%1$d requests (%2$d fetched, %3$d shared)</item>
+    </plurals>
+    <plurals name="qa_headline_failed">
+        <item quantity="one">%1$d request (%2$d fetched, %3$d shared, %4$d failed)</item>
+        <item quantity="other">%1$d requests (%2$d fetched, %3$d shared, %4$d failed)</item>
+    </plurals>
+    <plurals name="qa_household_by">
+        <item quantity="one">%1$d× by %2$d person</item>
+        <item quantity="other">%1$d× by %2$d people</item>
+    </plurals>
+    <!-- Server speed check -->
+    <string name="speed_good">Good</string>
+    <string name="speed_ok">OK</string>
+    <string name="speed_slow">Slow</string>
+    <string name="speed_failed">Failed</string>
+    <string name="speed_result_failed">Failed: %1$s</string>
+    <string name="speed_mbps">%1$s Mbps</string>
+    <string name="speed_ms">%1$s ms</string>
+    <string name="speed_ms_range">%1$s ms (%2$s–%3$s)</string>
+    <string name="speed_step_failed">%1$s failed: %2$s</string>
+    <string name="speed_slow_network">Slow network: %1$s ms to the server and back on every request (a VPN, remote access or a weak signal).</string>
+    <string name="speed_slow_libraries_channels">Slow library list: %1$s ms of work on the server. %2$s ms without plugin channels: a channel plugin slows it (Dashboard → Plugins). Home's Latest rows do not wait for it.</string>
+    <string name="speed_slow_libraries_server">Slow library list: %1$s ms of work on the server. No quicker without plugin channels (%2$s ms): the server's disk or processor, or very many libraries. Home's Latest rows do not wait for it.</string>
+    <string name="speed_slow_libraries">Slow library list: %1$s ms of work on the server. Home's Latest rows do not wait for it.</string>
+    <string name="speed_slow_search">Slow search: %1$s ms of work on the server (its disk or processor, or a very large library).</string>
+    <string name="speed_slow_reading">This device reads slowly: %1$s ms for one large answer.</string>
+    <string name="speed_slow_home_row">Home: %1$s s in full, held up by "%2$s" (%3$s s); the other rows do not wait for it.</string>
+    <string name="speed_slow_home">Home: %1$s s in full.</string>
+    <string name="speed_slow_download">Download: %1$s Mbps, which limits video quality.</string>
+    <string name="speed_all_normal">All normal from this device.</string>
+    <string name="speed_step_ping">Round trip</string>
+    <string name="speed_step_ping_detail">Time to reach the server and back, with no work for it to do</string>
+    <string name="speed_step_signed_in">Signed-in call</string>
+    <string name="speed_step_signed_in_detail">A small request that checks your sign-in (your account)</string>
+    <string name="speed_step_libraries">Library list</string>
+    <string name="speed_step_libraries_detail">Your libraries, as the menu shows them</string>
+    <string name="speed_step_libraries_local">Library list without plugin channels</string>
+    <string name="speed_step_libraries_local_detail">The same list, leaving out channels that server plugins add</string>
+    <string name="speed_step_search">Library search</string>
+    <string name="speed_step_search_detail">Searching the whole library for 100 titles with details: the server's database at work</string>
+    <string name="speed_step_home">Home page</string>
+    <string name="speed_step_home_detail">Loading every row of Home, all at once as Nitrate does; each part is timed on its own</string>
+    <string name="speed_step_download">Download speed</string>
+    <string name="speed_step_download_detail">Downloading 2 MB from the server</string>
+    <string name="speed_step_parse">Reading on this device</string>
+    <string name="speed_step_parse_detail">Turning the library search's response (%1$s KB) into titles on this device</string>
+    <plurals name="speed_items_in_library">
+        <item quantity="one">%1$d item in the library</item>
+        <item quantity="other">%1$d items in the library</item>
+    </plurals>
+    <plurals name="speed_rows">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <!-- Watch-change timing -->
+    <string name="wt_no_presses_yet">No presses yet: press Watched or Unwatched on a few titles, in any app, while this runs.</string>
+    <string name="wt_nothing_pressed">Nothing was pressed while it ran.</string>
+    <string name="wt_press_took">Watched/Unwatched took about %1$s on the server (the middle of %2$s).</string>
+    <string name="wt_not_supported">This server's listeners cannot be timed individually; the request times are still accurate.</string>
+    <string name="wt_listeners_total">Plugins listening for watch changes take about %1$s of each save in total.</string>
+    <string name="wt_slow_listener">%1$s takes about %2$s of every save (slowest %3$s). Turning it off, or turning off its watch-sync setting, saves that time.</string>
+    <string name="wt_database">The rest, about %1$s, is Jellyfin saving to its database: the server's disk or processor, or something else keeping it busy.</string>
+    <string name="wt_nothing_slow">Nothing here is slow. If Watched still feels slow, the network is the cause.</string>
+    <string name="wt_watched">Watched</string>
+    <string name="wt_unwatched">Unwatched</string>
+    <!-- File timing issues -->
+    <string name="timing_out_of_step">Audio starts out of step</string>
+    <string name="timing_starts_late">Audio starts %1$s late</string>
+    <string name="timing_starts_early">Audio starts %1$s early</string>
+    <string name="timing_audio_gap">Gap in the audio</string>
+    <string name="timing_audio_gap_of">Gap in the audio (%1$s)</string>
+    <string name="timing_video_gap">Gap in the picture</string>
+    <string name="timing_video_gap_of">Gap in the picture (%1$s)</string>
+    <string name="timing_faulty_timestamps">Faulty timestamps</string>
+    <string name="timing_variable_rate">Variable frame rate</string>
+    <string name="timing_no_seeking">Cannot be skipped through</string>
 </resources>

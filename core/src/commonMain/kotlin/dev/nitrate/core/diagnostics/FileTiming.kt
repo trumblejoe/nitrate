@@ -1,5 +1,7 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /**
@@ -19,16 +21,20 @@ object FileTimings {
     const val FEATURE = "timing"
 
     /** A short label for an issue, for lists ("Sound starts 0.42 s late"). */
-    fun label(issue: TimingIssue): String {
+    fun label(issue: TimingIssue): Words {
         val amount = issue.amountMs?.let { kotlin.math.abs(it) / 1000.0 }?.let { dev.nitrate.core.model.formatOneDecimal(it) + " s" }
         return when (issue.kind) {
-            "start-offset" -> "Audio starts ${amount ?: "out of step"} ${if ((issue.amountMs ?: 0) > 0) "late" else "early"}"
-            "audio-gap" -> "Gap in the audio" + (amount?.let { " ($it)" } ?: "")
-            "video-gap" -> "Gap in the picture" + (amount?.let { " ($it)" } ?: "")
-            "audio-backwards", "video-backwards" -> "Faulty timestamps"
-            "variable-frame-rate" -> "Variable frame rate"
-            "no-seek-index" -> "Cannot be skipped through"
-            else -> issue.kind
+            "start-offset" -> when {
+                amount == null -> words("timing_out_of_step")
+                (issue.amountMs ?: 0) > 0 -> words("timing_starts_late", amount)
+                else -> words("timing_starts_early", amount)
+            }
+            "audio-gap" -> amount?.let { words("timing_audio_gap_of", it) } ?: words("timing_audio_gap")
+            "video-gap" -> amount?.let { words("timing_video_gap_of", it) } ?: words("timing_video_gap")
+            "audio-backwards", "video-backwards" -> words("timing_faulty_timestamps")
+            "variable-frame-rate" -> words("timing_variable_rate")
+            "no-seek-index" -> words("timing_no_seeking")
+            else -> Words.plain(issue.kind)
         }
     }
 

@@ -1,5 +1,10 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.code
 /**
  * What makes a request costly for a Jellyfin server, in words, from what it asks (no timing
  * needed): sorting by play date, similar titles, counting every match, full file details…
@@ -8,24 +13,24 @@ object QueryHints {
     const val SLOW_MS = 2_000L
     const val LARGE_BYTES = 1_000_000L
 
-    fun of(endpoint: String, params: Map<String, String>, ms: Long? = null, bytes: Long? = null): List<String> = buildList {
+    fun of(endpoint: String, params: Map<String, String>, ms: Long? = null, bytes: Long? = null): List<Words> = buildList {
         val p = params.mapKeys { it.key.lowercase() }
         val sort = p["sortby"].orEmpty()
         val fields = p["fields"].orEmpty()
         val recursive = p["recursive"].equals("true", ignoreCase = true)
         val itemsList = endpoint == "/Items" || endpoint.endsWith("/Items") || endpoint == "/Users/{id}/Items"
-        if (endpoint.endsWith("/Similar")) add("Similar titles: the server compares this title with the whole library")
-        if (sort.contains("DatePlayed", ignoreCase = true)) add("Sorted by date played: the server reads the play date of every match")
-        if (sort.contains("Random", ignoreCase = true)) add("Random order: the server shuffles every match")
-        if (itemsList && recursive && p["limit"] == null) add("No limit: every match in the library is sent")
+        if (endpoint.endsWith("/Similar")) add(words("qa_hint_similar"))
+        if (sort.contains("DatePlayed", ignoreCase = true)) add(words("qa_hint_date_played"))
+        if (sort.contains("Random", ignoreCase = true)) add(words("qa_hint_random"))
+        if (itemsList && recursive && p["limit"] == null) add(words("qa_hint_no_limit"))
         if (itemsList && recursive && p["limit"] != null && p["enabletotalrecordcount"]?.equals("false", ignoreCase = true) != true)
-            add("Counts every match (enableTotalRecordCount): request it with false when the total is not shown")
+            add(words("qa_hint_total_count"))
         if (fields.contains("MediaSources", ignoreCase = true) || fields.contains("MediaStreams", ignoreCase = true))
-            add("Full file details for every title: large answers")
-        if (p["searchterm"] != null) add("Text search across the library")
-        if (p["filters"].orEmpty().contains("IsPlayed", ignoreCase = true) && recursive) add("Filtered by watched state: the server checks every match's play record")
-        if (ms != null && ms >= SLOW_MS) add("Slow: over ${SLOW_MS / 1000} s")
-        if (bytes != null && bytes >= LARGE_BYTES) add("Large answer: over ${LARGE_BYTES / 1_000_000} MB")
+            add(words("qa_hint_full_details"))
+        if (p["searchterm"] != null) add(words("qa_hint_search"))
+        if (p["filters"].orEmpty().contains("IsPlayed", ignoreCase = true) && recursive) add(words("qa_hint_watched_filter"))
+        if (ms != null && ms >= SLOW_MS) add(words("qa_hint_slow", SLOW_MS / 1000))
+        if (bytes != null && bytes >= LARGE_BYTES) add(words("qa_hint_large", LARGE_BYTES / 1_000_000))
     }
 }
 
@@ -43,23 +48,38 @@ data class QueryGroup(
     val bytes: Long,
     val serverMedianMs: Long?,
     val origins: List<String>,
-    val hints: List<String>,
+    val hints: List<Words>,
     /** Why the failed ones failed: "403 ×18", "no answer (timed out) ×1". */
-    val failures: List<String> = emptyList(),
+    val failures: List<QueryFailure> = emptyList(),
 ) {
     /** "12× · 3 fetched, 9 shared · 840 ms in all, median 210 ms, max 400 ms · server 180 ms". */
-    val counts: String get() = listOfNotNull(
-        "$count×",
-        "$fetched fetched, $shared shared" + if (failed > 0) ", $failed failed" + (if (failures.isEmpty()) "" else " (${failures.joinToString(", ")})") else "",
-        if (fetched > 0) "$totalMs ms in all, median $medianMs ms, max $maxMs ms" else "no time waited",
-        serverMedianMs?.let { "server $it ms" },
-        if (bytes > 0) QuerySummary.size(bytes) else null,
-    ).joinToString(" · ")
+    val counts: Words get() = listOfNotNull(
+        words("qa_times", count),
+        when {
+            failed == 0 -> words("qa_fetched_shared", fetched, shared)
+            failures.isEmpty() -> words("qa_fetched_shared_failed", fetched, shared, failed)
+            else -> words("qa_fetched_shared_failed_why", fetched, shared, failed, failures.map { it.words }.joined(words("words_comma")))
+        },
+        if (fetched > 0) words("qa_waited", totalMs, medianMs, maxMs) else words("qa_no_wait"),
+        serverMedianMs?.let { words("qa_server_ms", it) },
+        if (bytes > 0) Words.plain(QuerySummary.size(bytes)) else null,
+    ).joined()
+}
+
+/** Failed requests of one kind: the server's [status], else why no answer came ([error]). */
+data class QueryFailure(val status: Int?, val error: String?, val count: Int) {
+    private val why: Words get() = status?.let { Words.plain(it.toString()) } ?: error?.let { words("qa_no_answer_why", it) } ?: words("qa_no_answer")
+
+    /** "403 ×18", "no answer (timed out) ×1". */
+    val words: Words get() = words("qa_failure_times", why, count)
+
+    /** The same for the report sent to the server's log (technical, in English). */
+    val report: String get() = (status?.toString() ?: ("no answer" + (error?.let { " ($it)" } ?: ""))) + " ×$count"
 }
 
 /** Everything asked from one place ([origin]: a page, a row, a feature). */
 data class OriginGroup(val origin: String, val count: Int, val fetched: Int, val shared: Int, val totalMs: Long, val slowest: String?) {
-    val counts: String get() = "$count requests · $fetched fetched, $shared shared · $totalMs ms" + (slowest?.let { " · slowest $it" } ?: "")
+    val counts: Words get() = listOfNotNull(plural("qa_requests", count, count), words("qa_fetched_shared", fetched, shared), words("qa_ms", totalMs), slowest?.let { words("qa_slowest", it) }).joined()
 }
 
 /** Sums of a set of records: the costliest kinds of request first, and where they came from. */
@@ -98,7 +118,7 @@ data class QuerySummary(
                     serverMedianMs = server.median(),
                     origins = list.groupingBy { it.origin }.eachCount().entries.sortedByDescending { it.value }.map { it.key },
                     hints = (list.flatMap { it.hints }.distinct() +
-                        listOfNotNull(if (repeats >= 2) "Fetched again $repeats times within a minute: these could share one answer" else null)),
+                        listOfNotNull(if (repeats >= 2) words("qa_hint_repeats", repeats) else null)),
                     failures = failures(list.filter { it.outcome == QueryOutcome.FAILED }),
                 )
             }.sortedWith(compareByDescending<QueryGroup> { it.totalMs }.thenByDescending { it.count })
@@ -126,9 +146,9 @@ data class QuerySummary(
         }
 
         /** "403 ×18", "no answer (timed out) ×1": what the server said (its status), else why nothing came back. */
-        private fun failures(failed: List<QueryRecord>): List<String> =
-            failed.groupingBy { r -> r.status?.toString() ?: "no answer" + (r.error?.let { " ($it)" } ?: "") }.eachCount()
-                .entries.sortedByDescending { it.value }.map { (why, n) -> "$why ×$n" }
+        private fun failures(failed: List<QueryRecord>): List<QueryFailure> =
+            failed.groupingBy { r -> r.status to r.error.takeIf { r.status == null } }.eachCount()
+                .entries.sortedByDescending { it.value }.map { (why, n) -> QueryFailure(why.first, why.second, n) }
 
         /** How many fetches came within [REPEAT_WINDOW_MS] of the one before (same shape). */
         /** The same request fetched again within [REPEAT_WINDOW_MS] of the last time it was. */
@@ -157,13 +177,13 @@ data class QuerySummary(
             appendLine("- ${g.shape}")
             append("    ${g.count}× (${g.fetched} fetched, ${g.shared} shared")
             if (g.failed > 0) append(", ${g.failed} failed")
-            if (g.failures.isNotEmpty()) append(": ${g.failures.joinToString(", ")}")
+            if (g.failures.isNotEmpty()) append(": ${g.failures.joinToString(", ") { it.report }}")
             append("), ${g.totalMs} ms total, median ${g.medianMs} ms, max ${g.maxMs} ms")
             g.serverMedianMs?.let { append(", server median $it ms") }
             if (g.bytes > 0) append(", ${size(g.bytes)}")
             appendLine()
             appendLine("    From: ${g.origins.take(5).joinToString("; ")}")
-            g.hints.forEach { appendLine("    Hint: $it") }
+            g.hints.forEach { appendLine("    Hint: ${it.code()}") }
         }
         appendLine()
         appendLine("By page or feature:")
@@ -173,11 +193,14 @@ data class QuerySummary(
     }
 
     /** "Requests: 40 (12 fetched, 28 shared) · 3.2 s waited · 1.4 MB". */
-    val headline: String get() = "$records requests ($fetched fetched, $shared shared" + (if (failed > 0) ", $failed failed" else "") + ") · ${totalMs} ms waited · ${size(bytes)}"
+    val headline: Words get() = listOf(
+        if (failed > 0) plural("qa_headline_failed", records, records, fetched, shared, failed) else plural("qa_headline", records, records, fetched, shared),
+        words("qa_ms_waited", totalMs), Words.plain(size(bytes)),
+    ).joined()
 
 }
 
 /** One kind of request across the household, from the Companion plugin (no names, titles or search words). */
 data class HouseholdQuery(val shape: String, val count: Int, val people: Int, val totalMs: Long, val medianMs: Long, val slowMs: Long, val maxMs: Long) {
-    val counts: String get() = "$count× by $people " + (if (people == 1) "person" else "people") + " · $totalMs ms in all, median $medianMs ms, 9 in 10 under $slowMs ms, max $maxMs ms"
+    val counts: Words get() = listOf(plural("qa_household_by", people, count, people), words("qa_household_times", totalMs, medianMs, slowMs, maxMs)).joined()
 }

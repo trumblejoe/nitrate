@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -130,7 +131,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                     OutlinedButton(onClick = { log?.clear(); message = clearedMessage }) { Text(stringResource(Res.string.query_analyzer_clear)) }
                 }
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
-                Text("$title: ${summary.headline}", style = MaterialTheme.typography.titleSmall)
+                Text("$title: ${summary.headline.text()}", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (listOf(stringResource(Res.string.query_analyzer_view_costliest), stringResource(Res.string.query_analyzer_view_by_page), stringResource(Res.string.query_analyzer_view_latest)) + (if (household.isNotEmpty()) listOf(stringResource(Res.string.query_analyzer_view_household)) else emptyList()) + (if (trends.isNotEmpty()) listOf(stringResource(Res.string.query_analyzer_view_over_time)) else emptyList())).forEachIndexed { i, label -> FilterChip(view == i, { view = i }, label = { Text(label) }) }
                 }
@@ -140,15 +141,15 @@ fun QueryAnalyzerScreen(actions: AppActions) {
             0 -> items(summary.groups.take(80), key = { "g" + it.shape }) { g ->
                 Column(Modifier.fillMaxWidth().copyOnLongPress(g.shape).padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(g.shape, style = MaterialTheme.typography.titleSmall, maxLines = 3)
-                    Text(g.counts, style = MaterialTheme.typography.bodySmall)
+                    Text(g.counts.text(), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(Res.string.query_analyzer_from, g.origins.take(4).joinToString("; ")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    g.hints.forEach { Text("•  $it", style = MaterialTheme.typography.bodySmall, color = HintColor) }
+                    g.hints.forEach { Text("•  ${it.text()}", style = MaterialTheme.typography.bodySmall, color = HintColor) }
                 }
             }
             1 -> items(summary.origins, key = { "o" + it.origin }) { o ->
                 Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(o.origin, style = MaterialTheme.typography.titleSmall)
-                    Text(o.counts, style = MaterialTheme.typography.bodySmall)
+                    Text(o.counts.text(), style = MaterialTheme.typography.bodySmall)
                 }
             }
             3 -> {
@@ -162,7 +163,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                 items(household.take(40), key = { "h" + it.shape }) { h ->
                     Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                         Text(h.shape, style = MaterialTheme.typography.titleSmall, maxLines = 3)
-                        Text(h.counts, style = MaterialTheme.typography.bodySmall)
+                        Text(h.counts.text(), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -185,10 +186,10 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp)) {
                     Text("${r.method} ${r.endpoint}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     Text(
-                        listOfNotNull(r.origin, r.outcome.label, "${r.ms} ms", r.serverMs?.let { stringResource(Res.string.query_analyzer_server_ms, it) }, r.bytes?.let { QuerySummary.size(it) }).joinToString(" · "),
+                        listOfNotNull(r.origin, r.outcome.label.text(), "${r.ms} ms", r.serverMs?.let { stringResource(Res.string.query_analyzer_server_ms, it) }, r.bytes?.let { QuerySummary.size(it) }).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    r.hints.forEach { Text("•  $it", style = MaterialTheme.typography.bodySmall, color = HintColor) }
+                    r.hints.forEach { Text("•  ${it.text()}", style = MaterialTheme.typography.bodySmall, color = HintColor) }
                 }
             }
         }

@@ -1,5 +1,7 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /** One of the admin's Watched/Unwatched requests, as long as the server took over it. */
 data class TimedPress(val atMs: Long, val watched: Boolean, val ms: Double)
 
@@ -33,34 +35,34 @@ object WatchTiming {
     const val SLOW_LISTENER_MS = 100.0
 
     /** What the presses and listeners say, in words. */
-    fun findings(r: WatchTimingReport): List<String> {
+    fun findings(r: WatchTimingReport): List<Words> {
         if (r.presses.isEmpty() && r.saves.isEmpty()) {
-            return listOf(if (r.running) "No presses yet: press Watched or Unwatched on a few titles, in any app, while this runs." else "Nothing was pressed while it ran.")
+            return listOf(if (r.running) words("wt_no_presses_yet") else words("wt_nothing_pressed"))
         }
-        val out = mutableListOf<String>()
+        val out = mutableListOf<Words>()
         val press = median(r.presses.map { it.ms })
         val listeners = median(r.saves.map { it.listenersMs })
-        if (r.presses.isNotEmpty()) out += "Watched/Unwatched took about ${ms(press)} on the server (the middle of ${r.presses.size})."
-        if (!r.supported) out += "This server's listeners cannot be timed individually; the request times are still accurate."
-        else if (r.saves.isNotEmpty()) out += "Plugins listening for watch changes take about ${ms(listeners)} of each save in total."
+        if (r.presses.isNotEmpty()) out += words("wt_press_took", ms(press), r.presses.size)
+        if (!r.supported) out += words("wt_not_supported")
+        else if (r.saves.isNotEmpty()) out += words("wt_listeners_total", ms(listeners))
         r.listeners.filter { it.medianMs >= SLOW_LISTENER_MS }.forEach { l ->
-            out += "${l.name} takes about ${ms(l.medianMs)} of every save (slowest ${ms(l.maxMs)}). Turning it off, or turning off its watch-sync setting, saves that time."
+            out += words("wt_slow_listener", l.name, ms(l.medianMs), ms(l.maxMs))
         }
         if (r.presses.isNotEmpty() && r.saves.isNotEmpty()) {
             val rest = press - listeners
-            if (rest >= 500) out += "The rest, about ${ms(rest)}, is Jellyfin saving to its database: the server's disk or processor, or something else keeping it busy."
-            else if (r.listeners.none { it.medianMs >= SLOW_LISTENER_MS }) out += "Nothing here is slow. If Watched still feels slow, the network is the cause."
+            if (rest >= 500) out += words("wt_database", ms(rest))
+            else if (r.listeners.none { it.medianMs >= SLOW_LISTENER_MS }) out += words("wt_nothing_slow")
         }
         return out
     }
 
-    /** The whole report as lines of text (for copying). */
-    fun render(r: WatchTimingReport): String = buildString {
+    /** The whole report as lines of text (for copying); [say] puts words in the app's language. */
+    suspend fun render(r: WatchTimingReport, say: suspend (Words) -> String): String = buildString {
         append("Nitrate watch-change timing\n\n== Findings ==\n")
-        findings(r).forEach { append("- ").append(it).append('\n') }
+        findings(r).forEach { append("- ").append(say(it)).append('\n') }
         if (r.presses.isNotEmpty()) {
             append("\n== Presses ==\n")
-            r.presses.forEach { append(if (it.watched) "Watched" else "Unwatched").append(": ").append(ms(it.ms)).append('\n') }
+            r.presses.forEach { append(say(if (it.watched) words("wt_watched") else words("wt_unwatched"))).append(": ").append(ms(it.ms)).append('\n') }
         }
         if (r.listeners.isNotEmpty()) {
             append("\n== Listeners (middle, slowest, saves) ==\n")

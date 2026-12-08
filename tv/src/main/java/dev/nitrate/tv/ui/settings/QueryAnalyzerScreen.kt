@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -102,7 +103,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
                     OutlinedButton(onClick = { log?.clear(); message = context.getString(R.string.query_analyzer_cleared) }) { Text(stringResource(R.string.query_analyzer_clear)) }
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                Text(stringResource(R.string.query_analyzer_headline, title, summary.headline), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.query_analyzer_headline, title, summary.headline.text()), style = MaterialTheme.typography.titleMedium)
             }
         }
         if (summary.groups.isNotEmpty()) item { QueryHeading(stringResource(R.string.query_analyzer_costliest)) }
@@ -113,9 +114,9 @@ fun QueryAnalyzerScreen(container: AppContainer) {
                 headlineContent = { Text(g.shape, maxLines = 2) },
                 supportingContent = {
                     Column {
-                        Text(g.counts)
+                        Text(g.counts.text())
                         Text(stringResource(R.string.query_analyzer_from, g.origins.take(4).joinToString("; ")), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        g.hints.forEach { Text("•  $it", color = HintColor) }
+                        g.hints.forEach { Text("•  ${it.text()}", color = HintColor) }
                     }
                 },
                 modifier = Modifier.widthIn(max = 1000.dp),
@@ -123,7 +124,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
         }
         if (summary.origins.isNotEmpty()) item { QueryHeading(stringResource(R.string.query_analyzer_by_origin)) }
         items(summary.origins, key = { "o" + it.origin }) { o ->
-            ListItem(selected = false, onClick = {}, headlineContent = { Text(o.origin) }, supportingContent = { Text(o.counts) }, modifier = Modifier.widthIn(max = 1000.dp))
+            ListItem(selected = false, onClick = {}, headlineContent = { Text(o.origin) }, supportingContent = { Text(o.counts.text()) }, modifier = Modifier.widthIn(max = 1000.dp))
         }
         if (household.isNotEmpty()) item {
             Column {
@@ -132,7 +133,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
             }
         }
         items(household.take(25), key = { "h" + it.shape }) { h ->
-            ListItem(selected = false, onClick = {}, headlineContent = { Text(h.shape, maxLines = 2) }, supportingContent = { Text(h.counts) }, modifier = Modifier.widthIn(max = 1000.dp))
+            ListItem(selected = false, onClick = {}, headlineContent = { Text(h.shape, maxLines = 2) }, supportingContent = { Text(h.counts.text()) }, modifier = Modifier.widthIn(max = 1000.dp))
         }
         if (trends.isNotEmpty()) item {
             Column {
@@ -158,7 +159,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
                     Text(
                         listOfNotNull(
                             r.origin,
-                            r.outcome.label,
+                            r.outcome.label.text(),
                             stringResource(R.string.query_analyzer_ms, r.ms),
                             r.serverMs?.let { stringResource(R.string.query_analyzer_server_ms, it) },
                             r.bytes?.let { QuerySummary.size(it) },

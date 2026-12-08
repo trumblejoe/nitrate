@@ -1,5 +1,7 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
 import dev.nitrate.core.LibrarySort
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.CollectionKind
@@ -2448,7 +2450,7 @@ class JellyfinClient(
     override suspend fun speedCheck(onStep: (dev.nitrate.core.diagnostics.SpeedStep) -> Unit): List<dev.nitrate.core.diagnostics.SpeedStep> {
         val clock = kotlin.time.TimeSource.Monotonic
         val steps = mutableListOf<dev.nitrate.core.diagnostics.SpeedStep>()
-        suspend fun step(id: String, label: String, detail: String, times: Int, extra: () -> String? = { null }, block: suspend () -> Unit): dev.nitrate.core.diagnostics.SpeedStep {
+        suspend fun step(id: String, label: dev.nitrate.core.words.Words, detail: dev.nitrate.core.words.Words, times: Int, extra: () -> dev.nitrate.core.words.Words? = { null }, block: suspend () -> Unit): dev.nitrate.core.diagnostics.SpeedStep {
             val samples = mutableListOf<Long>()
             val result = try {
                 repeat(times) {
@@ -2468,17 +2470,17 @@ class JellyfinClient(
         }
         val S = dev.nitrate.core.diagnostics.SpeedCheck
 
-        step(S.PING, "Round trip", "Time to reach the server and back, with no work for it to do", 5) { http.get(url("System", "Ping")).bodyAsText() }
-        step(S.SIGNED_IN, "Signed-in call", "A small request that checks your sign-in (your account)", 3) { get("Users", "Me").bodyAsText() }
-        step(S.LIBRARIES, "Library list", "Your libraries, as the menu shows them", 3) { get("UserViews").bodyAsText() }
+        step(S.PING, words("speed_step_ping"), words("speed_step_ping_detail"), 5) { http.get(url("System", "Ping")).bodyAsText() }
+        step(S.SIGNED_IN, words("speed_step_signed_in"), words("speed_step_signed_in_detail"), 3) { get("Users", "Me").bodyAsText() }
+        step(S.LIBRARIES, words("speed_step_libraries"), words("speed_step_libraries_detail"), 3) { get("UserViews").bodyAsText() }
         // The same list without plugin channels, which the server asks live: tells whether they're what's slow.
-        step(S.LIBRARIES_NO_CHANNELS, "Library list without plugin channels", "The same list, leaving out channels that server plugins add", 3) {
+        step(S.LIBRARIES_NO_CHANNELS, words("speed_step_libraries_local"), words("speed_step_libraries_local_detail"), 3) {
             get("UserViews", query = mapOf("includeExternalContent" to false)).bodyAsText()
         }
 
         var biggest = ""
         var total: Int? = null
-        step(S.SEARCH, "Library search", "Searching the whole library for 100 titles with details: the server's database at work", 3, { total?.let { "$it items in the library" } }) {
+        step(S.SEARCH, words("speed_step_search"), words("speed_step_search_detail"), 3, { total?.let { plural("speed_items_in_library", it, it) } }) {
             biggest = get(
                 "Items",
                 query = mapOf(
@@ -2490,7 +2492,7 @@ class JellyfinClient(
         }
         var rowCount = 0
         val parts = mutableListOf<dev.nitrate.core.rows.RowTiming>()
-        val home = step(S.HOME, "Home page", "Loading every row of Home, all at once as Nitrate does; each part is timed on its own", 2, { "$rowCount rows" }) {
+        val home = step(S.HOME, words("speed_step_home"), words("speed_step_home_detail"), 2, { plural("speed_rows", rowCount, rowCount) }) {
             parts.clear()
             rowCount = dev.nitrate.core.rows.ProgressiveRows.run(homeJobs(fresh = true)) { t -> parts += t }.last().rows.size
         }
@@ -2501,7 +2503,7 @@ class JellyfinClient(
         }
         val bytes = 2_000_000
         var mbps: Double? = null
-        val dl = step(S.DOWNLOAD, "Download speed", "Downloading 2 MB from the server", 2) {
+        val dl = step(S.DOWNLOAD, words("speed_step_download"), words("speed_step_download_detail"), 2) {
             val mark = clock.markNow()
             val got = http.get(url("Playback", "BitrateTest", query = mapOf("size" to bytes))) { auth() }.readRawBytes().size
             val secs = mark.elapsedNow().inWholeMilliseconds.coerceAtLeast(1) / 1000.0
@@ -2513,7 +2515,7 @@ class JellyfinClient(
             steps[steps.lastIndex] = withSpeed
             onStep(withSpeed)
         }
-        step(S.PARSE, "Reading on this device", "Turning the library search's response (${biggest.length / 1024} KB) into titles on this device", 3) {
+        step(S.PARSE, words("speed_step_parse"), words("speed_step_parse_detail", biggest.length / 1024), 3) {
             if (biggest.isEmpty()) error("no answer to read")
             JellyfinJson.decodeFromString<QueryResultDto<ItemDto>>(biggest).items.map { it.toMediaItem() }
         }

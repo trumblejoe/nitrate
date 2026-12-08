@@ -1,5 +1,7 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,11 +12,11 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
 /** How a query was answered: by the server, by joining one already on its way, or from the client's kept answers. */
-enum class QueryOutcome(val label: String) {
-    FETCHED("Fetched"),
-    JOINED("Shared (joined)"),
-    KEPT("Shared (kept)"),
-    FAILED("Failed"),
+enum class QueryOutcome(val label: Words) {
+    FETCHED(words("qa_outcome_fetched")),
+    JOINED(words("qa_outcome_joined")),
+    KEPT(words("qa_outcome_kept")),
+    FAILED(words("qa_outcome_failed")),
 }
 
 /**
@@ -37,7 +39,7 @@ data class QueryRecord(
     val status: Int? = null,
     val bytes: Long? = null,
     val serverMs: Long? = null,
-    val hints: List<String> = emptyList(),
+    val hints: List<Words> = emptyList(),
     /** Why it failed when no answer came at all (the error, briefly); a refused request has its [status] instead. */
     val error: String? = null,
     /**

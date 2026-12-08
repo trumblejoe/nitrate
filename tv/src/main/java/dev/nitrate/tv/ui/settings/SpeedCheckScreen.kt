@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -103,7 +105,7 @@ fun SpeedCheckScreen(container: AppContainer, startNow: Boolean = false) {
                         }) { Text(stringResource(R.string.speed_check_save_logs)) }
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Nitrate speed check", r.render()))
+                            scope.launch { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Nitrate speed check", r.render { it.string() })) }
                             saved = if (clipboard != null) context.getString(R.string.speed_check_copied) else context.getString(R.string.speed_check_no_clipboard)
                         }) { Text(stringResource(R.string.speed_check_copy)) }
                     }
@@ -113,21 +115,21 @@ fun SpeedCheckScreen(container: AppContainer, startNow: Boolean = false) {
         }
         report?.let { r ->
             item { Text(stringResource(R.string.speed_check_what_it_shows), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
-            items(r.findings) { f -> Text("•  $f", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = 900.dp).padding(vertical = 2.dp)) }
+            items(r.findings) { f -> Text("•  ${f.text()}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = 900.dp).padding(vertical = 2.dp)) }
             item { Text(stringResource(R.string.speed_check_each_step), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp)) }
         }
         items(steps, key = { it.id }) { s ->
             ListItem(
                 selected = false,
                 onClick = {},
-                headlineContent = { Text(stringResource(R.string.speed_check_step_line, s.label, s.result)) },
+                headlineContent = { Text(stringResource(R.string.speed_check_step_line, s.label.text(), s.result.text())) },
                 supportingContent = {
                     Column {
-                        Text(listOfNotNull(s.detail, s.extra).joinToString(" · "))
+                        Text(listOfNotNull(s.detail.text(), s.extra?.text()).joinToString(" · "))
                         s.parts.forEach { (name, ms) -> Text(stringResource(R.string.speed_check_step_part, name, ms), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
-                trailingContent = { Text(s.rating.label, color = ratingColor(s.rating), style = MaterialTheme.typography.titleMedium) },
+                trailingContent = { Text(s.rating.label.text(), color = ratingColor(s.rating), style = MaterialTheme.typography.titleMedium) },
                 modifier = Modifier.widthIn(max = 900.dp),
             )
         }
@@ -167,7 +169,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.watchTiming(
     }
     report?.let { r ->
         items(dev.nitrate.core.diagnostics.WatchTiming.findings(r)) { f ->
-            ListItem(selected = false, onClick = {}, headlineContent = { Text(f) }, modifier = Modifier.widthIn(max = 900.dp))
+            ListItem(selected = false, onClick = {}, headlineContent = { Text(f.text()) }, modifier = Modifier.widthIn(max = 900.dp))
         }
         items(r.listeners) { l ->
             ListItem(

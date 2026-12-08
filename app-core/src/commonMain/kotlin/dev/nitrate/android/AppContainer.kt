@@ -2052,7 +2052,7 @@ class AppContainer(
     }
 
     suspend fun sendSpeedReport(report: dev.nitrate.core.diagnostics.SpeedReport): Result<String> =
-        runCatching { server.sendClientLog(report.render()) }
+        runCatching { server.sendClientLog(report.render { it.string() }) }
 
     /** Libraries as last seen, for menus that should be whole at once. */
     val libraryCache by lazy { dev.nitrate.android.storage.LibraryCache(platform.libraryKeyValues) }

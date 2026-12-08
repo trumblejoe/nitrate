@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.string
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -112,23 +114,27 @@ fun SpeedCheckDialog(actions: AppActions, startNow: Boolean = true, onDismiss: (
                 }
                 report?.let { r ->
                     item { Text(stringResource(Res.string.speed_check_what_it_shows), style = MaterialTheme.typography.labelLarge, color = accentColor()) }
-                    items(r.findings) { f -> Text("•  $f", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.copyOnLongPress(f)) }
+                    items(r.findings) { w -> val f = w.text(); Text("•  $f", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.copyOnLongPress(f)) }
                     item { Text(stringResource(Res.string.speed_check_each_step), style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.padding(top = 8.dp)) }
                 }
                 items(steps, key = { it.id }) { s ->
                     // Long-press copies this step.
+                    val label = s.label.text()
+                    val rating = s.rating.label.text()
+                    val result = s.result.text()
+                    val detail = listOfNotNull(s.detail.text(), s.extra?.text()).filter { it.isNotEmpty() }.joinToString(" · ")
                     val stepText = buildString {
-                        append("${s.label}: ${s.rating.label}\n${s.result}")
-                        listOfNotNull(s.detail, s.extra).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { append("\n$it") }
+                        append("$label: $rating\n$result")
+                        detail.takeIf { it.isNotEmpty() }?.let { append("\n$it") }
                         s.parts.forEach { (name, ms) -> append("\n  $name: $ms ms") }
                     }
                     Column(Modifier.fillMaxWidth().copyOnLongPress(stepText)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(s.label, style = MaterialTheme.typography.titleSmall)
-                            Text(s.rating.label, color = ratingColor(s.rating), style = MaterialTheme.typography.titleSmall)
+                            Text(label, style = MaterialTheme.typography.titleSmall)
+                            Text(rating, color = ratingColor(s.rating), style = MaterialTheme.typography.titleSmall)
                         }
-                        Text(s.result, style = MaterialTheme.typography.bodyMedium)
-                        Text(listOfNotNull(s.detail, s.extra).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(result, style = MaterialTheme.typography.bodyMedium)
+                        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         s.parts.forEach { (name, ms) -> Text("   $name: $ms ms", style = MaterialTheme.typography.bodySmall) }
                     }
                 }
@@ -140,7 +146,7 @@ fun SpeedCheckDialog(actions: AppActions, startNow: Boolean = true, onDismiss: (
                 report?.let { r ->
                     val copiedMessage = stringResource(Res.string.speed_check_copied)
                     val savingMessage = stringResource(Res.string.speed_check_saving)
-                    TextButton(onClick = { platformActions.copy(r.render(), "Nitrate speed check"); saved = copiedMessage }) { Text(stringResource(Res.string.speed_check_copy)) }
+                    TextButton(onClick = { scope.launch { platformActions.copy(r.render { it.string() }, "Nitrate speed check") }; saved = copiedMessage }) { Text(stringResource(Res.string.speed_check_copy)) }
                     TextButton(onClick = {
                         saved = savingMessage
                         scope.launch { saved = actions.container.sendSpeedReport(r).fold({ getString(Res.string.speed_check_saved_as, it) }, { getString(Res.string.save_failed, it.message.toString()) }) }
@@ -198,7 +204,7 @@ fun WatchTimingDialog(actions: AppActions, onDismiss: () -> Unit) {
                 problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 report?.let { r ->
                     item { Text(stringResource(Res.string.speed_check_what_it_shows), style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.padding(top = 6.dp)) }
-                    items(dev.nitrate.core.diagnostics.WatchTiming.findings(r)) { f -> Text("•  $f", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.copyOnLongPress(f)) }
+                    items(dev.nitrate.core.diagnostics.WatchTiming.findings(r)) { w -> val f = w.text(); Text("•  $f", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.copyOnLongPress(f)) }
                     if (r.listeners.isNotEmpty()) {
                         item { Text(stringResource(Res.string.speed_check_each_listener), style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.padding(top = 6.dp)) }
                         items(r.listeners) { l ->
@@ -214,7 +220,7 @@ fun WatchTimingDialog(actions: AppActions, onDismiss: () -> Unit) {
         confirmButton = {
             Row {
                 report?.takeIf { it.presses.isNotEmpty() || it.saves.isNotEmpty() }?.let { r ->
-                    TextButton(onClick = { platformActions.copy(dev.nitrate.core.diagnostics.WatchTiming.render(r), "Nitrate watch-change timing") }) { Text(stringResource(Res.string.speed_check_copy)) }
+                    TextButton(onClick = { scope.launch { platformActions.copy(dev.nitrate.core.diagnostics.WatchTiming.render(r) { it.string() }, "Nitrate watch-change timing") } }) { Text(stringResource(Res.string.speed_check_copy)) }
                 }
                 if (report?.running == true) TextButton(onClick = { scope.launch { runCatching { actions.server.stopWatchTiming() }; report = runCatching { actions.server.watchTimingReport() }.getOrNull() } }) { Text(stringResource(Res.string.speed_check_stop)) }
                 else TextButton(onClick = {
