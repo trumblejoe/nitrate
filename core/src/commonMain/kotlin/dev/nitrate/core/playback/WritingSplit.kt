@@ -1,16 +1,18 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /** How the player shares the screen with the writing pane. Chosen in the player; per device. */
 @Serializable
-enum class WritingSplit(val label: String) {
+enum class WritingSplit(val label: Words) {
     /** Whichever leaves the picture bigger, from the window's shape and the video's. */
-    AUTO("Auto"),
+    AUTO(words("split_auto")),
     /** Video on the left, writing on the right. */
-    SIDE_BY_SIDE("Side by side"),
+    SIDE_BY_SIDE(words("split_side_by_side")),
     /** Video on top, writing below. */
-    STACKED("Video on top");
+    STACKED(words("split_stacked"));
 
     /** The arrangement to use in a [width] x [height] window (any unit) for a video of [aspect] (width / height). */
     fun sideBySide(width: Float, height: Float, aspect: Float?): Boolean = when (this) {

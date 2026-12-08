@@ -1,5 +1,9 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
 import kotlin.math.pow
 import kotlinx.serialization.Serializable
 
@@ -76,15 +80,15 @@ data class EdidFacts(
      * names) disagree, as notes: a kind it lists that Android doesn't report points at the box's
      * display settings; one Android reports that it doesn't list, at the device in between.
      */
-    fun hdrNotes(androidHdr: Set<String>): List<String> {
+    fun hdrNotes(androidHdr: Set<String>): List<Words> {
         if (hdr.isEmpty()) return emptyList()
-        val who = name.ifBlank { "The HDMI device" }
+        val who = if (name.isBlank()) words("edid_hdmi_device") else Words.plain(name)
         fun named(k: String) = when (k) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> k }
         return buildList {
             val unreported = hdr.filter { it !in androidHdr }
-            if (unreported.isNotEmpty()) add("$who lists ${unreported.joinToString(", ") { named(it) }}, but Android does not report ${if (unreported.size == 1) "it" else "them"} on this display: the box's display settings (Dolby Vision on; Fire TV: Dynamic range Adaptive)")
+            if (unreported.isNotEmpty()) add(plural("edid_hdr_unreported", unreported.size, who, unreported.joinToString(", ") { named(it) }))
             val unlisted = androidHdr.filter { it in setOf("HDR10", "HLG", "DOVI", "HDR10Plus") && it !in hdr }
-            if (unlisted.isNotEmpty()) add("Android reports ${unlisted.joinToString(", ") { named(it) }}, but $who does not list ${if (unlisted.size == 1) "it" else "them"}: another device in between, or its input's HDR setting is off")
+            if (unlisted.isNotEmpty()) add(plural("edid_hdr_unlisted", unlisted.size, unlisted.joinToString(", ") { named(it) }, who))
         }
     }
     /**
@@ -100,14 +104,14 @@ data class EdidFacts(
         }
 
     /** "LG TV SSCR2 · picture 40 ms, sound 0 ms · Dolby Digital Plus with Atmos, Dolby TrueHD, DTS-HD MA / DTS:X, PCM 8 ch". */
-    fun describe(): String = listOfNotNull(
-        name.ifBlank { maker }.takeIf { it.isNotBlank() },
-        listOfNotNull(videoLatencyMs?.let { "picture $it ms" }, audioLatencyMs?.let { "audio $it ms" }).takeIf { it.isNotEmpty() }?.joinToString(", "),
-        (formats.map { formatName(it) } + listOfNotNull(pcmChannels?.let { "PCM $it ch" })).takeIf { it.isNotEmpty() }?.joinToString(", "),
-        speakerLayout?.let { l -> "speakers ${l.layout ?: l.name}" + (heightSpeakers.takeIf { it > 0 }?.let { ".$it" } ?: "") },
+    fun describe(): Words = listOfNotNull(
+        name.ifBlank { maker }.takeIf { it.isNotBlank() }?.let { Words.plain(it) },
+        listOfNotNull(videoLatencyMs?.let { words("edid_picture_ms", it) }, audioLatencyMs?.let { words("edid_audio_ms", it) }).takeIf { it.isNotEmpty() }?.joined(words("words_comma")),
+        (formats.map { Words.plain(formatName(it)) } + listOfNotNull(pcmChannels?.let { words("edid_pcm_channels", it) })).takeIf { it.isNotEmpty() }?.joined(words("words_comma")),
+        speakerLayout?.let { l -> words("edid_speakers", (l.layout ?: l.name) + (heightSpeakers.takeIf { it > 0 }?.let { ".$it" } ?: "")) },
         hdr.takeIf { it.isNotEmpty() }?.joinToString(", ") { when (it) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> it } }
-            ?.let { h -> h + (hdrMaxNits?.let { " (up to $it nits)" } ?: "") },
-    ).joinToString(" · ")
+            ?.let { h -> hdrMaxNits?.let { words("edid_hdr_nits", h, it) } ?: Words.plain(h) },
+    ).joined()
 
     /**
      * This device as a sound output, for a computer that knows no output of its own: a receiver,
@@ -125,16 +129,16 @@ data class EdidFacts(
      * A format it lists that the box doesn't send points at the box or its sound settings; one the
      * box says it sends that the device doesn't list points at the device's input settings.
      */
-    fun disagreements(output: SoundOutput?): List<String> {
+    fun disagreements(output: SoundOutput?): List<Words> {
         if (output?.kind != OutputKind.HDMI) return emptyList()
-        val who = name.ifBlank { output.name.ifBlank { "The HDMI device" } }
+        val who = name.ifBlank { output.name }.let { if (it.isBlank()) words("edid_hdmi_device") else Words.plain(it) }
         val claims = output.claims.toSet()
         val compared = listOf("ac3", "eac3", "eac3joc", "dts", "dtshd", "truehd")
         return buildList {
             val unsent = compared.filter { it in formats && it !in claims }
-            if (unsent.isNotEmpty()) add("$who lists ${unsent.joinToString(", ") { formatName(it) }}, but this box does not send ${if (unsent.size == 1) "it" else "them"} untouched: the box's sound settings (Surround: Auto or Best available, not Stereo or PCM), or the box cannot")
+            if (unsent.isNotEmpty()) add(plural("edid_unsent", unsent.size, who, unsent.joinToString(", ") { formatName(it) }))
             val unlisted = compared.filter { it in claims && it !in formats }
-            if (unlisted.isNotEmpty()) add("This box says it can send ${unlisted.joinToString(", ") { formatName(it) }} untouched, but $who does not list ${if (unlisted.size == 1) "it" else "them"}: the device's input settings, or another device in between")
+            if (unlisted.isNotEmpty()) add(plural("edid_unlisted", unlisted.size, unlisted.joinToString(", ") { formatName(it) }, who))
         }
     }
 

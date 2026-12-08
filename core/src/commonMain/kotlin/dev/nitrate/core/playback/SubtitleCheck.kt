@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /**
  * The kinds of subtitles the playback test checks, each a track in the bundled subtitle clip
  * (`subtitles.mkv`, tools/generate-test-clips.sh). [formats] are Jellyfin's codec names for the kind
@@ -55,7 +57,7 @@ object SubtitleCheck {
     /** What was on screen at one moment of the clip. */
     data class Sample(val atMs: Long, val drawn: Boolean, val drawer: SubtitleDrawer? = null)
 
-    data class Verdict(val outcome: Outcome, val detail: String, val drawer: SubtitleDrawer?) {
+    data class Verdict(val outcome: Outcome, val detail: Words, val drawer: SubtitleDrawer?) {
         val drawn get() = outcome == Outcome.PASSED
     }
 
@@ -66,17 +68,14 @@ object SubtitleCheck {
         val looked = CUES.count { c -> samples.any { inside(it, c) } }
         val lingered = samples.count { outside(it) && it.drawn }
         val drawer = samples.filter { it.drawn }.groupingBy { it.drawer }.eachCount().maxByOrNull { it.value }?.key
-        val by = drawer?.let { " by ${it.words}" }.orEmpty()
         return when {
-            looked < CUES.size -> Verdict(Outcome.FAILED, "Did not play long enough to tell", drawer)
-            shown == 0 -> Verdict(Outcome.FAILED, "Never drawn", null)
-            shown < CUES.size -> Verdict(Outcome.FAILED, "Drawn for $shown of ${CUES.size} lines$by", drawer)
+            looked < CUES.size -> Verdict(Outcome.FAILED, words("subcheck_too_short"), drawer)
+            shown == 0 -> Verdict(Outcome.FAILED, words("subcheck_never"), null)
+            shown < CUES.size -> Verdict(Outcome.FAILED, drawer?.let { words("subcheck_some_by", shown, CUES.size, it.words) } ?: words("subcheck_some", shown, CUES.size), drawer)
             // One stray look is the view catching up; more is a line left up after its time.
-            lingered > 1 -> Verdict(Outcome.FAILED, "Drawn$by, but left on screen after its time", drawer)
-            else -> Verdict(Outcome.PASSED, "Drawn on time$by", drawer)
+            lingered > 1 -> Verdict(Outcome.FAILED, drawer?.let { words("subcheck_lingered_by", it.words) } ?: words("subcheck_lingered"), drawer)
+            else -> Verdict(Outcome.PASSED, drawer?.let { words("subcheck_on_time_by", it.words) } ?: words("subcheck_on_time"), drawer)
         }
     }
 
-    /** What the user can do about a kind that isn't drawn here. */
-    fun advice(kind: SubtitleKind): String = "Server burns in ${kind.label} subtitles (Settings, Subtitles)"
 }

@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,10 +15,10 @@ import kotlinx.serialization.Serializable
  * Stored by name ([PlaybackSettings.wiring]); the device summary carries [key].
  */
 @Serializable
-enum class Wiring(val label: String, val key: String) {
-    TV("Box → TV", "tv"),
-    TV_THEN_RECEIVER("Box → TV → receiver", "tv-receiver"),
-    RECEIVER_THEN_TV("Box → receiver → TV", "receiver-tv"),
+enum class Wiring(val label: Words, val key: String) {
+    TV(words("wiring_tv"), "tv"),
+    TV_THEN_RECEIVER(words("wiring_tv_receiver"), "tv-receiver"),
+    RECEIVER_THEN_TV(words("wiring_receiver_tv"), "receiver-tv"),
     ;
 
     companion object {
@@ -26,10 +28,10 @@ enum class Wiring(val label: String, val key: String) {
 
 /** Where a wiring came from. */
 @Serializable
-enum class WiringSource(val label: String) {
-    HDMI("from HDMI"),
-    RECEIVER("from the receiver"),
-    CHOSEN("you chose"),
+enum class WiringSource(val label: Words) {
+    HDMI(words("wiring_from_hdmi")),
+    RECEIVER(words("wiring_from_receiver")),
+    CHOSEN(words("wiring_chosen")),
 }
 
 /**
@@ -40,10 +42,10 @@ enum class WiringSource(val label: String) {
 @Serializable
 data class WiringFound(val wiring: Wiring, val source: WiringSource, val why: String = "", val earc: Boolean? = null) {
     /** "Box → TV → receiver (eARC)". */
-    val label: String get() = wiring.label + when (earc) {
-        true -> " (eARC)"
-        false -> if (wiring == Wiring.TV_THEN_RECEIVER) " (ARC)" else ""
-        null -> ""
+    val label: Words get() = when {
+        earc == true -> words("wiring_earc", wiring.label)
+        earc == false && wiring == Wiring.TV_THEN_RECEIVER -> words("wiring_arc", wiring.label)
+        else -> wiring.label
     }
 }
 
@@ -126,14 +128,14 @@ object WiringDetect {
      * What the wiring says about a format that didn't show at the TV or receiver ([id]: a sound
      * codec or an HDR id), for the line that says so; null when the wiring doesn't explain it.
      */
-    fun hint(id: String, wiring: WiringFound?): String? {
+    fun hint(id: String, wiring: WiringFound?): Words? {
         val w = wiring ?: return null
         val sound = id.lowercase()
         return when {
             w.wiring == Wiring.TV_THEN_RECEIVER && w.earc != true && sound in setOf("truehd", "dtshd", "dtsx", "mat", "dtsuhd") ->
-                "Audio goes back through the TV: only eARC carries it (check the TV's eARC setting)"
+                words("wiring_hint_earc")
             w.wiring == Wiring.RECEIVER_THEN_TV && (id.startsWith("range:") || id.uppercase() in setOf("DOVI", "HDR10", "HDR10PLUS", "HLG")) ->
-                "The picture passes through the receiver: its HDMI input needs 4K HDR passthrough (its enhanced mode)"
+                words("wiring_hint_receiver_hdr")
             else -> null
         }
     }

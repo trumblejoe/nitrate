@@ -1020,11 +1020,11 @@ class PlaybackSession(
     private suspend fun logHdmiReport(o: dev.nitrate.core.playback.SoundOutput?) {
         val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EdidReader.read() } ?: return
         val notes = r.disagreements(o) + r.hdrNotes(capabilities().hdr)
-        val said = r.describe() + notes.joinToString("") { "|$it" }
+        val said = r.describe().code() + notes.joinToString("") { "|${it.code()}" }
         if (said == hdmiLogged) return
         hdmiLogged = said
-        log("HDMI device reports: ${r.describe()}")
-        notes.forEach { log("HDMI device and this box disagree: $it") }
+        log("HDMI device reports: ${r.describe().code()}")
+        notes.forEach { log("HDMI device and this box disagree: ${it.code()}") }
     }
 
     // Declared before init: its settings collector runs at once and sets these.
@@ -2166,7 +2166,7 @@ class PlaybackSession(
         _dialogueBoostOn.value = mode != dev.nitrate.core.playback.SoundMode.NORMAL
         nightMode.enabled = _nightModeOn.value
         nightMode.dialogueBoost = _dialogueBoostOn.value
-        redecideAudio(wasActive, "Sound ${mode.label}", mode != dev.nitrate.core.playback.SoundMode.NORMAL)
+        redecideAudio(wasActive, "Sound ${mode.name}", mode != dev.nitrate.core.playback.SoundMode.NORMAL)
         updateProcessing()
     }
 

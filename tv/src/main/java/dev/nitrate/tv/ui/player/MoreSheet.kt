@@ -280,15 +280,15 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
             DefaultChip(if (choices.subtitleOffsetMs == 0L) stringResource(R.string.more_sheet_in_sync) else stringResource(R.string.more_sheet_offset_reset, "${if (choices.subtitleOffsetMs > 0) "+" else "−"}${kotlin.math.abs(choices.subtitleOffsetMs) / 1000.0}s"),
                 selected = choices.subtitleOffsetMs == 0L, isDefault = true) { choices.onSubtitleOffset(0) }
         }
-        Line(stringResource(R.string.more_sheet_audio_sync), dev.nitrate.core.playback.AudioSync.label(choices.audioDelayMs)) {
+        Line(stringResource(R.string.more_sheet_audio_sync), dev.nitrate.core.playback.AudioSync.label(choices.audioDelayMs).text()) {
             dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
                 DefaultChip((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms", selected = false, isDefault = false) { choices.onAudioDelay(choices.audioDelayMs + d) }
             }
-            DefaultChip(dev.nitrate.core.playback.AudioSync.label(choices.defaultAudioDelayMs), selected = choices.audioDelayMs == choices.defaultAudioDelayMs, isDefault = true) {
+            DefaultChip(dev.nitrate.core.playback.AudioSync.label(choices.defaultAudioDelayMs).text(), selected = choices.audioDelayMs == choices.defaultAudioDelayMs, isDefault = true) {
                 choices.onAudioDelay(choices.defaultAudioDelayMs)
             }
             if (choices.audioDelayMs != choices.defaultAudioDelayMs) {
-                Text(stringResource(R.string.more_sheet_audio_now, dev.nitrate.core.playback.AudioSync.label(choices.audioDelayMs)), style = MaterialTheme.typography.labelMedium,
+                Text(stringResource(R.string.more_sheet_audio_now, dev.nitrate.core.playback.AudioSync.label(choices.audioDelayMs).text()), style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.7f), modifier = Modifier.align(Alignment.CenterVertically))
                 MakeDefault(choices.onAudioDelayAsDefault)
             }
@@ -386,7 +386,7 @@ internal fun moreTabs(
                     androidx.compose.runtime.derivedStateOf { dev.nitrate.core.playback.Chapters.current(list, position()).coerceAtLeast(0) }
                 }
                 CardRow(list.size, now) { i, modifier ->
-                    ChapterCard(i, list[i], dev.nitrate.core.playback.Chapters.title(list, i), chapterImage(i), playing = i == now, onClick = { onChapter(list[i].startMs) }, modifier = modifier)
+                    ChapterCard(i, list[i], dev.nitrate.core.playback.Chapters.title(list, i).text(), chapterImage(i), playing = i == now, onClick = { onChapter(list[i].startMs) }, modifier = modifier)
                 }
             }
         },

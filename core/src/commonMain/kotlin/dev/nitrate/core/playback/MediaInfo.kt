@@ -91,7 +91,7 @@ object MediaInfo {
 
         subtitles?.let { d ->
             section("Subtitle drawing")
-            line("Styled (ASS/SSA) subtitles: ${d.mode.label}")
+            line("Styled (ASS/SSA) subtitles: ${d.mode.name}")
             line("The file's own styles: ${if (d.fileStyles) "shown" else "replaced by your subtitle style"}")
             line("Drawn by: " + when (d.libass) {
                 true -> "libass, with ${d.fonts} of the file's fonts"

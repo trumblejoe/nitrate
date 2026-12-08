@@ -228,9 +228,9 @@ private fun LazyListScope.mainPage(
         }
         report?.let { r ->
             Column {
-                ChoiceRow(stringResource(R.string.playback_settings_hdmi_report), "", r.describe()) {}
+                ChoiceRow(stringResource(R.string.playback_settings_hdmi_report), "", r.describe().text()) {}
                 // Where it and this box disagree about what goes untouched.
-                (r.disagreements(output) + r.hdrNotes(displayHdr)).forEach { note -> ChoiceRow(stringResource(R.string.playback_settings_warning, note), "", null) {} }
+                (r.disagreements(output) + r.hdrNotes(displayHdr)).forEach { note -> ChoiceRow(stringResource(R.string.playback_settings_warning, note.text()), "", null) {} }
             }
         }
     }
@@ -245,7 +245,7 @@ private fun LazyListScope.mainPage(
     item {
         // Coarse steps here; the player's menu fine-tunes while you listen.
         val steps = listOf(-300, -200, -100, -50, 0, 50, 100, 200, 300)
-        ChoiceRow(stringResource(R.string.playback_settings_audio_sync), dev.nitrate.core.playback.AudioSync.label(settings.audioDelayMs), null) {
+        ChoiceRow(stringResource(R.string.playback_settings_audio_sync), dev.nitrate.core.playback.AudioSync.label(settings.audioDelayMs).text(), null) {
             update { it.copy(audioDelayMs = steps.firstOrNull { s -> s > it.audioDelayMs } ?: steps.first()) }
         }
     }

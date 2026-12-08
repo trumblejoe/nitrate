@@ -95,7 +95,7 @@ fun YourSetupScreen(
     ) {
         Text(stringResource(R.string.your_setup_title), style = MaterialTheme.typography.headlineMedium)
         Text(
-            listOfNotNull(s.wiringNow?.label, output?.maxChannels?.let { stringResource(R.string.your_setup_audio_channels, it) }).joinToString(" · ").ifEmpty { stringResource(R.string.your_setup_read_live) },
+            listOfNotNull(s.wiringNow?.label?.text(), output?.maxChannels?.let { stringResource(R.string.your_setup_audio_channels, it) }).joinToString(" · ").ifEmpty { stringResource(R.string.your_setup_read_live) },
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         verdicts.forEachIndexed { i, v ->

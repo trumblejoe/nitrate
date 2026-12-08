@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -86,7 +87,7 @@ internal fun SplitChooser(current: WritingSplit, onChoose: (WritingSplit) -> Uni
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             WritingSplit.entries.forEach { choice ->
                 DropdownMenuItem(
-                    text = { Text(choice.label) },
+                    text = { Text(choice.label.text()) },
                     onClick = { open = false; onChoose(choice) },
                     trailingIcon = if (choice == current) ({ Icon(Icons.Default.Check, null) }) else null,
                 )

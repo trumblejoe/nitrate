@@ -250,7 +250,7 @@ object DevicePlays {
                         choice == Override.ALWAYS -> words("devplays_set_but_tv_not_shown")
                         phone -> words("devplays_reported_but_phone_not_shown")
                         else -> words("devplays_reported_but_tv_not_shown")
-                    }.let { w -> WiringDetect.hint(id, settings.wiringNow)?.let { listOf(w, Words.of(it)).joined() } ?: w },
+                    }.let { w -> WiringDetect.hint(id, settings.wiringNow)?.let { listOf(w, it).joined() } ?: w },
                     fix = SettingsChange.ConvertHere(id), fixLabel = words("devplays_server_converts", name))
                 shown == null && inReport == false && reported -> row.copy(
                     disagreement = words("devplays_reported_not_listed"))

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.string
 import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.words
 import dev.nitrate.android.words.text
@@ -215,7 +216,7 @@ class SyncPart(
             reply?.calibration?.let { c -> container.playbackSettings.update { it.copy(ownMeterCorrection = c) } }
             saved = when {
                 reply == null -> getString(Res.string.av_sync_part_no_response, RemoteDevices.name(target))
-                reply.calibration != null && own == null -> getString(Res.string.av_sync_part_calibrated, dev.nitrate.core.playback.AudioSync.label(reply.calibration ?: 0))
+                reply.calibration != null && own == null -> getString(Res.string.av_sync_part_calibrated, dev.nitrate.core.playback.AudioSync.label(reply.calibration ?: 0).string())
                 else -> getString(Res.string.av_sync_part_saved_on, RemoteDevices.name(target))
             }
         }

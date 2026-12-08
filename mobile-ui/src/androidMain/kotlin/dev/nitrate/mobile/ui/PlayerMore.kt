@@ -178,7 +178,7 @@ fun PlayerMoreSheet(
                         if (offset != 0L) androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(0) }, label = { Text(stringResource(Res.string.player_more_reset)) })
                     }
                     // Remembered for this device (Bluetooth headphones, a receiver that adds lag).
-                    Section(stringResource(Res.string.player_more_audio_sync, dev.nitrate.core.playback.AudioSync.label(audioDelay))) {
+                    Section(stringResource(Res.string.player_more_audio_sync, dev.nitrate.core.playback.AudioSync.label(audioDelay).text())) {
                         dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
                             androidx.compose.material3.AssistChip(onClick = { setAudioDelay(actions, session, audioDelay + d) }, label = { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms") })
                         }

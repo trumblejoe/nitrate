@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.words.assertTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,9 +28,9 @@ class WiringTest {
         assertEquals(Wiring.TV, WiringDetect.detect(EdidFacts(name = "LG TV SSCR2", address = "1.0.0.0", formats = listOf("ac3", "eac3")), null)!!.wiring)
         val earc = WiringDetect.detect(EdidFacts(name = "LG TV SSCR2", address = "2.0.0.0", formats = listOf("ac3", "truehd")), null)!!
         assertEquals(Wiring.TV_THEN_RECEIVER, earc.wiring)
-        assertEquals("Box → TV → receiver (eARC)", earc.label)
+        assertEquals("Box → TV → receiver (eARC)", earc.label.english())
         val arc = WiringDetect.detect(EdidFacts(name = "LG TV SSCR2", address = "1.0.0.0"), null, receiverKnown = true)!!
-        assertEquals("Box → TV → receiver (ARC)", arc.label)
+        assertEquals("Box → TV → receiver (ARC)", arc.label.english())
     }
 
     @Test fun androidsNameForTheHdmiDeviceWhenThereIsNoReport() {
@@ -48,9 +49,9 @@ class WiringTest {
         val s = PlaybackSettings(wiringFound = found)
         assertEquals(found, s.wiringNow)
         assertEquals(WiringSource.CHOSEN, s.copy(wiring = Wiring.RECEIVER_THEN_TV).wiringNow!!.source)
-        assertTrue(WiringDetect.hint("truehd", found)!!.startsWith("Audio goes back through the TV"))
+        assertTrue(WiringDetect.hint("truehd", found)!!.english().startsWith("Audio goes back through the TV"))
         assertNull(WiringDetect.hint("truehd", found.copy(earc = true)))
-        assertTrue(WiringDetect.hint("range:DOVI", WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.CHOSEN))!!.startsWith("The picture passes through the receiver"))
+        assertTrue(WiringDetect.hint("range:DOVI", WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.CHOSEN))!!.english().startsWith("The picture passes through the receiver"))
         assertNull(WiringDetect.hint("ac3", found))
     }
 

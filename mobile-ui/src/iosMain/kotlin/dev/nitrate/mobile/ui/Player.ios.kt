@@ -469,7 +469,7 @@ private fun IosPlayerMore(
                     if (offset != 0L) androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(0) }, label = { Text(stringResource(Res.string.player_ios_reset)) })
                 }
                 // Remembered for this device (Bluetooth headphones, AirPlay to a receiver that adds lag).
-                Text(stringResource(Res.string.player_ios_audio_sync, dev.nitrate.core.playback.AudioSync.label(audioDelay)), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.player_ios_audio_sync, dev.nitrate.core.playback.AudioSync.label(audioDelay).text()), style = MaterialTheme.typography.titleSmall)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     fun set(ms: Int) {
                         session.setAudioDelay(ms)

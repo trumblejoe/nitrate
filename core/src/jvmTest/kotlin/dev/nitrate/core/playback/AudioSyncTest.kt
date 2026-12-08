@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -13,9 +14,9 @@ class AudioSyncTest {
     }
 
     @Test fun `labels and limits`() {
-        assertEquals("In sync", AudioSync.label(0))
-        assertEquals("+0.150 s (sound later)", AudioSync.label(150))
-        assertEquals("−1.025 s (sound earlier)", AudioSync.label(-1025))
+        assertEquals("In sync", AudioSync.label(0).english())
+        assertEquals("+0.150 s (audio later)", AudioSync.label(150).english())
+        assertEquals("−1.025 s (audio earlier)", AudioSync.label(-1025).english())
         assertEquals(2_000, AudioSync.clamp(5_000))
         assertEquals(-2_000, AudioSync.clamp(-9_000))
     }

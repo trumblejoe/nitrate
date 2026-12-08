@@ -262,7 +262,7 @@ private fun WiringStep(container: AppContainer, primary: FocusRequester, onNext:
     // on its choice below); else what was found, or the question.
     val hdr = dev.nitrate.tv.ui.settings.rememberDisplayHdr()
     when {
-        hdr == null -> Intro(settings.wiringFound?.let { stringResource(R.string.first_run_wiring_found, it.source.label, it.label) } ?: stringResource(R.string.first_run_wiring_choose))
+        hdr == null -> Intro(settings.wiringFound?.let { stringResource(R.string.first_run_wiring_found, it.source.label.text(), it.label.text()) } ?: stringResource(R.string.first_run_wiring_choose))
         hdr.isEmpty() -> Text(stringResource(R.string.first_run_no_hdr_warning), style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFFFFB74D))
         else -> Text(stringResource(R.string.first_run_hdr_reaches, hdr.sorted().joinToString(", ")), style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFF81C784))
     }

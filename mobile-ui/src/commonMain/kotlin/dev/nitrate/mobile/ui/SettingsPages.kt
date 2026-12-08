@@ -407,7 +407,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         headlineContent = { Text(stringResource(Res.string.settings_pages_audio_sync)) },
                         supportingContent = {
                             Column {
-                                Text(dev.nitrate.core.playback.AudioSync.label(playback.audioDelayMs))
+                                Text(dev.nitrate.core.playback.AudioSync.label(playback.audioDelayMs).text())
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
                                         OutlinedButton(onClick = { updatePlayback { it.copy(audioDelayMs = dev.nitrate.core.playback.AudioSync.clamp(it.audioDelayMs + d)) } }) {
@@ -424,7 +424,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 // What the HDMI device or display says of itself, where this device can read its EDID (computers; some boxes).
                 item {
                     val platform = c.platform
-                    val report by androidx.compose.runtime.produceState<Pair<dev.nitrate.core.playback.EdidFacts, List<String>>?>(null) {
+                    val report by androidx.compose.runtime.produceState<Pair<dev.nitrate.core.playback.EdidFacts, List<dev.nitrate.core.words.Words>>?>(null) {
                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                             runCatching { platform.hdmiReport()?.let { it to it.disagreements(platform.soundOutput()) + it.hdrNotes(c.capabilities.hdr) } }.getOrNull()
                         }
@@ -432,7 +432,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     report?.let { (r, notes) ->
                         ListItem(
                             headlineContent = { Text(stringResource(Res.string.settings_pages_hdmi_report)) },
-                            supportingContent = { Column { Text(r.describe()); notes.forEach { Text(stringResource(Res.string.settings_pages_warning, it), color = accentColor()) } } },
+                            supportingContent = { Column { Text(r.describe().text()); notes.forEach { Text(stringResource(Res.string.settings_pages_warning, it.text()), color = accentColor()) } } },
                         )
                     }
                 }

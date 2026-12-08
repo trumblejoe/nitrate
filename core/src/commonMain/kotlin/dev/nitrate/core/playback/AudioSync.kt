@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlin.math.abs
 
 /** Audio sync (audio delay): how far the sound is moved against the picture. */
@@ -13,9 +15,10 @@ object AudioSync {
     fun clamp(ms: Int): Int = ms.coerceIn(-LIMIT_MS, LIMIT_MS)
 
     /** "In sync", "+0.150 s (sound later)", "−0.200 s (sound earlier)". */
-    fun label(ms: Int): String = when {
-        ms == 0 -> "In sync"
-        else -> "${if (ms > 0) "+" else "−"}${formatSeconds(abs(ms))} s (sound ${if (ms > 0) "later" else "earlier"})"
+    fun label(ms: Int): Words = when {
+        ms == 0 -> words("audiosync_in_sync")
+        ms > 0 -> words("audiosync_later", formatSeconds(abs(ms)))
+        else -> words("audiosync_earlier", formatSeconds(abs(ms)))
     }
 
     /**

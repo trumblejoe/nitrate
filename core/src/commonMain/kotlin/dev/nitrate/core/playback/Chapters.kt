@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.Chapter
 
 /** Finding your way by chapter marks. */
@@ -21,5 +23,5 @@ object Chapters {
     }
 
     /** "Chapter 3" for unnamed chapters. */
-    fun title(chapters: List<Chapter>, index: Int): String = chapters[index].name.ifBlank { "Chapter ${index + 1}" }
+    fun title(chapters: List<Chapter>, index: Int): Words = chapters[index].name.takeIf { it.isNotBlank() }?.let { Words.plain(it) } ?: words("chapter_number", index + 1)
 }

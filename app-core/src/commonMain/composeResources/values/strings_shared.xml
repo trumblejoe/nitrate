@@ -1840,4 +1840,57 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="notice_subtitle_first">Turn on a subtitle first</string>
     <string name="notice_timing_formats">Timing can be changed for SRT, WebVTT and (drawn by libass) ASS subtitles</string>
     <string name="notice_retime_failed">Could not retime subtitles: %1$s</string>
+    <!-- The HDMI device report: what it lists, and where it and this box disagree -->
+    <string name="edid_hdmi_device">The HDMI device</string>
+    <string name="edid_picture_ms">picture %1$d ms</string>
+    <string name="edid_audio_ms">audio %1$d ms</string>
+    <string name="edid_pcm_channels">PCM %1$d ch</string>
+    <string name="edid_speakers">speakers %1$s</string>
+    <string name="edid_hdr_nits">%1$s (up to %2$d nits)</string>
+    <plurals name="edid_hdr_unreported">
+        <item quantity="one">%1$s lists %2$s, but Android does not report it on this display: the box's display settings (Dolby Vision on; Fire TV: Dynamic range Adaptive)</item>
+        <item quantity="other">%1$s lists %2$s, but Android does not report them on this display: the box's display settings (Dolby Vision on; Fire TV: Dynamic range Adaptive)</item>
+    </plurals>
+    <plurals name="edid_hdr_unlisted">
+        <item quantity="one">Android reports %1$s, but %2$s does not list it: another device in between, or its input's HDR setting is off</item>
+        <item quantity="other">Android reports %1$s, but %2$s does not list them: another device in between, or its input's HDR setting is off</item>
+    </plurals>
+    <plurals name="edid_unsent">
+        <item quantity="one">%1$s lists %2$s, but this box does not send it untouched: the box's audio settings (Surround: Auto or Best available, not Stereo or PCM), or the box cannot</item>
+        <item quantity="other">%1$s lists %2$s, but this box does not send them untouched: the box's audio settings (Surround: Auto or Best available, not Stereo or PCM), or the box cannot</item>
+    </plurals>
+    <plurals name="edid_unlisted">
+        <item quantity="one">This box says it can send %1$s untouched, but %2$s does not list it: the device's input settings, or another device in between</item>
+        <item quantity="other">This box says it can send %1$s untouched, but %2$s does not list them: the device's input settings, or another device in between</item>
+    </plurals>
+    <!-- How the box is wired -->
+    <string name="wiring_tv">Box → TV</string>
+    <string name="wiring_tv_receiver">Box → TV → receiver</string>
+    <string name="wiring_receiver_tv">Box → receiver → TV</string>
+    <string name="wiring_from_hdmi">from HDMI</string>
+    <string name="wiring_from_receiver">from the receiver</string>
+    <string name="wiring_chosen">you chose</string>
+    <string name="wiring_earc">%1$s (eARC)</string>
+    <string name="wiring_arc">%1$s (ARC)</string>
+    <string name="wiring_hint_earc">Audio goes back through the TV: only eARC carries it (check the TV's eARC setting)</string>
+    <string name="wiring_hint_receiver_hdr">The picture passes through the receiver: its HDMI input needs 4K HDR passthrough (its enhanced mode)</string>
+    <!-- Playback test: subtitles drawn on time -->
+    <string name="subcheck_too_short">Did not play long enough to tell</string>
+    <string name="subcheck_never">Never drawn</string>
+    <string name="subcheck_some">Drawn for %1$d of %2$d lines</string>
+    <string name="subcheck_some_by">Drawn for %1$d of %2$d lines by %3$s</string>
+    <string name="subcheck_lingered">Drawn, but left on screen after its time</string>
+    <string name="subcheck_lingered_by">Drawn by %1$s, but left on screen after its time</string>
+    <string name="subcheck_on_time">Drawn on time</string>
+    <string name="subcheck_on_time_by">Drawn on time by %1$s</string>
+    <!-- Audio sync -->
+    <string name="audiosync_in_sync">In sync</string>
+    <string name="audiosync_later">+%1$s s (audio later)</string>
+    <string name="audiosync_earlier">−%1$s s (audio earlier)</string>
+    <!-- Writing beside the player -->
+    <string name="split_auto">Auto</string>
+    <string name="split_side_by_side">Side by side</string>
+    <string name="split_stacked">Video on top</string>
+    <!-- Chapters -->
+    <string name="chapter_number">Chapter %1$d</string>
 </resources>

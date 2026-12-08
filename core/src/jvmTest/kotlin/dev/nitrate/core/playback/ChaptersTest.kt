@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.Chapter
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,7 +20,7 @@ class ChaptersTest {
         assertNull(Chapters.next(c, 130_000))
         assertEquals(60_000, Chapters.previous(c, 70_000)) // 10 s in: back to this chapter's start
         assertEquals(0, Chapters.previous(c, 61_000)) // just started: the one before
-        assertEquals("Chapter 2", Chapters.title(c, 1))
+        assertEquals("Chapter 2", Chapters.title(c, 1).english())
     }
 }
 

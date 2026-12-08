@@ -685,5 +685,5 @@ private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.c
     trackSelectionParameters = trackSelectionParameters.buildUpon().clearOverrides().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
     playerError?.let { return ClipResult(clip, Outcome.FAILED, null, it.errorCodeName) }
     val verdict = dev.nitrate.core.playback.SubtitleCheck.judge(kind, samples)
-    return ClipResult(clip, verdict.outcome, null, verdict.detail, drawer = verdict.drawer)
+    return ClipResult(clip, verdict.outcome, null, verdict.detail.string(), drawer = verdict.drawer)
 }

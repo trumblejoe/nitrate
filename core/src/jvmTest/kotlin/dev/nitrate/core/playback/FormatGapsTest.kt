@@ -71,7 +71,7 @@ class FormatGapsTest {
     }
 
     @Test fun `accepted but never drawn fails`() {
-        assertEquals(SubtitleCheck.Verdict(Outcome.FAILED, "Never drawn", null), SubtitleCheck.judge(SubtitleKind.VOBSUB, samples({ false })))
+        assertEquals(SubtitleCheck.Verdict(Outcome.FAILED, dev.nitrate.core.words.words("subcheck_never"), null), SubtitleCheck.judge(SubtitleKind.VOBSUB, samples({ false })))
     }
 
     @Test fun `one line of two, or a line left up, fails`() {

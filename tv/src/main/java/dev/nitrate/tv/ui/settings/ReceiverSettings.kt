@@ -230,12 +230,12 @@ internal fun WiringChoices(found: dev.nitrate.core.playback.WiringFound?, chosen
         ListItem(
             selected = w == (chosen ?: found?.wiring),
             onClick = { onChoose(w) },
-            headlineContent = { Text(w.label, style = MaterialTheme.typography.titleLarge) },
+            headlineContent = { Text(w.label.text(), style = MaterialTheme.typography.titleLarge) },
             supportingContent = {
                 Text(
                     listOfNotNull(
                         wiringDetail(w),
-                        found?.takeIf { it.wiring == w }?.let { listOfNotNull(stringResource(R.string.receiver_settings_found, it.source.label), it.why.takeIf { y -> y.isNotBlank() }).joinToString(" · ") },
+                        found?.takeIf { it.wiring == w }?.let { listOfNotNull(stringResource(R.string.receiver_settings_found, it.source.label.text()), it.why.takeIf { y -> y.isNotBlank() }).joinToString(" · ") },
                     ).joinToString(" · "),
                 )
             },
@@ -285,7 +285,7 @@ internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, 
             earc = wiring.earc,
         )
         val first = remember { FocusRequester() }
-        Text(wiring.label, style = MaterialTheme.typography.headlineSmall)
+        Text(wiring.label.text(), style = MaterialTheme.typography.headlineSmall)
         // Live: what the screen says it takes, read again as the HDMI chain changes, so each step is seen to work.
         val (reaches, said) = guide.now(rememberDisplayHdr())
         Text(
@@ -322,8 +322,8 @@ internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -
         selected = false,
         onClick = { open = true },
         headlineContent = { Text(stringResource(R.string.receiver_settings_connected)) },
-        supportingContent = now?.let { n -> { Text(n.source.label + (n.why.takeIf { it.isNotBlank() && n.source != dev.nitrate.core.playback.WiringSource.CHOSEN }?.let { " · $it" } ?: "")) } },
-        trailingContent = { Text("${now?.label ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        supportingContent = now?.let { n -> { Text(n.source.label.text() + (n.why.takeIf { it.isNotBlank() && n.source != dev.nitrate.core.playback.WiringSource.CHOSEN }?.let { " · $it" } ?: "")) } },
+        trailingContent = { Text("${now?.label?.text() ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 720) {
         val first = remember { FocusRequester() }
@@ -405,7 +405,7 @@ internal fun ScreenSheetRow(
     if (!open) return
     val context = androidx.compose.ui.platform.LocalContext.current
     val output by dev.nitrate.android.playback.SoundOutputs.current(context).collectAsState()
-    val label = settings.wiringNow?.wiring?.label ?: stringResource(R.string.receiver_settings_this_setup)
+    val label = settings.wiringNow?.wiring?.label?.text() ?: stringResource(R.string.receiver_settings_this_setup)
     // Read again every few seconds: a cable, an input or a setting changed shows here without leaving.
     val sheet by produceState<dev.nitrate.core.playback.ScreenSheet?>(null, output) {
         while (true) {

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +60,7 @@ internal fun ChapterSheet(item: MediaItem, server: MediaServer, positionMs: Long
                             modifier = Modifier.width(112.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.08f)),
                         )
                         Column(Modifier.weight(1f)) {
-                            Text(Chapters.title(chapters, i), fontWeight = if (i == now) FontWeight.Bold else null, color = if (i == now) accentColor() else Color.Unspecified)
+                            Text(Chapters.title(chapters, i).text(), fontWeight = if (i == now) FontWeight.Bold else null, color = if (i == now) accentColor() else Color.Unspecified)
                             Text(dev.nitrate.core.model.formatClock(c.startMs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
