@@ -458,7 +458,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                             scope.launch { vm.instantMix().takeIf { it.isNotEmpty() }?.let { mix -> actions.playItems(mix) } }
                         })
                         // The album's songs as they are, to play with no connection.
-                        if (tracks.isNotEmpty()) MusicDownloadButton(actions, tracks, "album")
+                        if (tracks.isNotEmpty()) MusicDownloadButton(actions, tracks, playlist = false)
                     }
                 }
             }

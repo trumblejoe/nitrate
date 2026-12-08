@@ -26,9 +26,9 @@ import dev.nitrate.tv.R
 /** TV screens for [WritingPlugin]: a pane beside the video (Ctrl+E) and a full page from Home. */
 object WritingUi : PlayerPanel, ScreenPlugin {
     override val pluginId = WritingPlugin.id
-    override val panelLabel = "Write"
+    override val panelLabel = R.string.writing_panel_label
     override val shortcut = Key.E
-    override val screenLabel = "Writing"
+    override val screenLabel = R.string.writing_screen_label
 
     @Composable
     private fun Editor(context: PluginContext, playback: PlaybackControls?, modifier: Modifier) {

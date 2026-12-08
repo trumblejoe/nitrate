@@ -792,7 +792,7 @@ fun PlayerScreen(
                             !easy && capabilities != null && p != null && (outOfStep != null || p.method != dev.nitrate.core.model.PlayMethod.DIRECT_PLAY ||
                                 dev.nitrate.core.playback.PlaybackDoctor.softwarePicture(p, capabilities))
                         },
-                ) + (if (easy) emptyList() else panels.map { PlayerAction(it.panelLabel) { togglePanel(it) } }) +
+                ) + (if (easy) emptyList() else panels.map { PlayerAction(stringResource(it.panelLabel)) { togglePanel(it) } }) +
                     listOfNotNull(sendLog?.takeIf { !easy }?.let { send ->
                         PlayerAction(stringResource(R.string.player_screen_send_log)) {
                             logMessage = context.getString(R.string.player_screen_sending_log)

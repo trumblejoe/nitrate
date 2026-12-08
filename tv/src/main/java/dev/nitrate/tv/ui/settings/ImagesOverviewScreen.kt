@@ -72,12 +72,15 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
     var asked by remember { mutableStateOf(setOf<String>()) }
     // "Find missing for these": how far the asking has got.
     var finding by remember { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf(false) }
     fun findMissing(ids: List<String>) {
         scope.launch {
+            sending = true
             ids.forEachIndexed { n, id ->
                 finding = context.getString(R.string.images_overview_sending, n + 1, ids.size)
                 runCatching { container.server.refreshItem(id, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }.onSuccess { asked = asked + id }
             }
+            sending = false
             finding = context.getString(R.string.images_overview_requested, ids.size)
         }
     }
@@ -172,7 +175,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                         if (steps.isNotEmpty()) { container.imageFixRun = steps; onFixRun(steps.first().itemId) }
                     }) { Text(stringResource(R.string.images_overview_fix_these)) }
                     val missing = dev.nitrate.core.admin.ImageFixRun.missingIds(o.problems).filter { it !in asked }
-                    if (missing.isNotEmpty()) OutlinedButton(onClick = { findMissing(missing) }, enabled = finding?.startsWith("Sending") != true) { Text(stringResource(R.string.images_overview_find_missing_count, missing.size)) }
+                    if (missing.isNotEmpty()) OutlinedButton(onClick = { findMissing(missing) }, enabled = !sending) { Text(stringResource(R.string.images_overview_find_missing_count, missing.size)) }
                 }
                 finding?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
                 Text(

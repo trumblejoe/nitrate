@@ -485,7 +485,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                             onDismiss = { more = false },
                         )
                     }
-                    if (!editing && list.isNotEmpty() && list.all { it.kind == ItemKind.AUDIO }) MusicDownloadButton(actions, list, "playlist")
+                    if (!editing && list.isNotEmpty() && list.all { it.kind == ItemKind.AUDIO }) MusicDownloadButton(actions, list, playlist = true)
                 }
             }
             itemsIndexed(safeList, key = { i, it -> it.playlistEntryId ?: "$i-${it.id}" }) { index, item ->

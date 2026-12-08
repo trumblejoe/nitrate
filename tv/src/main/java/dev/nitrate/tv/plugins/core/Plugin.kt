@@ -26,7 +26,8 @@ interface TvPluginUi {
 
 /** A panel beside the video in the player, opened from the controls or with Ctrl + [shortcut]. */
 interface PlayerPanel : TvPluginUi {
-    val panelLabel: String
+    /** The panel's name in the player (a strings-file entry). */
+    @get:androidx.annotation.StringRes val panelLabel: Int
     val shortcut: Key
 
     @Composable
@@ -35,7 +36,8 @@ interface PlayerPanel : TvPluginUi {
 
 /** A full-screen page reachable from Home. */
 interface ScreenPlugin : TvPluginUi {
-    val screenLabel: String
+    /** The page's name where it's offered (a strings-file entry). */
+    @get:androidx.annotation.StringRes val screenLabel: Int
 
     @Composable
     fun Screen(context: PluginContext)

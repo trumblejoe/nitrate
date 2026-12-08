@@ -63,11 +63,13 @@ fun EffectsLayer(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, mo
         if (backPass) themePhotos?.let { PhotoBand(it, 0.45f, Modifier.align(androidx.compose.ui.Alignment.BottomCenter), at = at) }
         val drawTheme = theme != null && themeClip == null && themePhotos == null
         val drawOccasion = occasion != null && occasionClip == null
+        // Words some occasions show (from the strings file, read here since the scene draws without one).
+        val festivus = androidx.compose.ui.res.stringArrayResource(dev.nitrate.tv.R.array.effects_festivus_words).toList()
         if (drawTheme || drawOccasion) {
             DrawnScene(Triple(theme, occasion, depths), at = at, still = prefs.reduceMotion) { t ->
                 Pass.with(depths) {
                     if (drawTheme) drawTheme(theme!!, t, k)
-                    if (drawOccasion) drawOccasion(occasion!!, t, k)
+                    if (drawOccasion) drawOccasion(occasion!!, t, k, festivus)
                 }
             }
         }
@@ -265,7 +267,7 @@ private fun DrawScope.drawTheme(theme: PageTheme, t: Float, k: Float) {
 
 // ---- Occasions ----
 
-private fun DrawScope.drawOccasion(o: Occasion, t: Float, k: Float) {
+private fun DrawScope.drawOccasion(o: Occasion, t: Float, k: Float, festivus: List<String>) {
     val w = size.width
     val h = size.height
     when (o) {
@@ -276,8 +278,7 @@ private fun DrawScope.drawOccasion(o: Occasion, t: Float, k: Float) {
             val c = floor(t / 6f).toInt()
             val life = (t - c * 6f) / 5f
             if (life in 0f..1f) {
-                val words = listOf("I got a lot of problems with you people!", "Feats of strength!", "A Festivus for the rest of us!", "The airing of grievances")
-                mid { drawWord(words[c.mod(words.size)], Offset(w * 0.5f, h * 0.1f), 36f * h / 1080f, Color(0xFFF2F4F7).copy(alpha = (1 - abs(life - 0.5f) * 2).coerceIn(0f, 1f))) }
+                if (festivus.isNotEmpty()) mid { drawWord(festivus[c.mod(festivus.size)], Offset(w * 0.5f, h * 0.1f), 36f * h / 1080f, Color(0xFFF2F4F7).copy(alpha = (1 - abs(life - 0.5f) * 2).coerceIn(0f, 1f))) }
             }
         }
         Occasion.NEW_YEAR -> newYear(t, k)
@@ -654,4 +655,4 @@ private fun DrawScope.pumpkin(c: Offset, s: Float, t: Float) {
 
 
 internal fun DrawScope.drawThemeForTest(theme: PageTheme, t: Float, k: Float, depths: Set<Depth>? = null) = Pass.with(depths) { drawTheme(theme, t, k) }
-internal fun DrawScope.drawOccasionForTest(o: Occasion, t: Float, k: Float, depths: Set<Depth>? = null) = Pass.with(depths) { drawOccasion(o, t, k) }
+internal fun DrawScope.drawOccasionForTest(o: Occasion, t: Float, k: Float, depths: Set<Depth>? = null, festivus: List<String> = emptyList()) = Pass.with(depths) { drawOccasion(o, t, k, festivus) }

@@ -416,7 +416,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<OfflineRoute> {
             OfflineScreen(
                 repository = container.server,
-                screens = enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> p.screenLabel to { nav.navigate(PluginScreenRoute(p.pluginId)) } },
+                screens = enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> androidx.compose.ui.res.stringResource(p.screenLabel) to { nav.navigate(PluginScreenRoute(p.pluginId)) } },
                 onPlugins = { nav.navigate(PluginsRoute) },
                 onServers = { nav.navigate(ServerAddressesRoute) },
                 onOnline = {

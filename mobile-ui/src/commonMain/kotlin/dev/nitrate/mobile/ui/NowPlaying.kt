@@ -61,7 +61,8 @@ import dev.nitrate.mobile.ui.res.now_playing_bookmarks
 import dev.nitrate.mobile.ui.res.now_playing_chapter_numbered
 import dev.nitrate.mobile.ui.res.now_playing_chapters
 import dev.nitrate.mobile.ui.res.now_playing_download
-import dev.nitrate.mobile.ui.res.now_playing_download_this
+import dev.nitrate.mobile.ui.res.now_playing_download_album
+import dev.nitrate.mobile.ui.res.now_playing_download_playlist
 import dev.nitrate.mobile.ui.res.now_playing_downloaded
 import dev.nitrate.mobile.ui.res.now_playing_downloading
 import dev.nitrate.mobile.ui.res.now_playing_keep
@@ -78,7 +79,8 @@ import dev.nitrate.mobile.ui.res.now_playing_previous_song
 import dev.nitrate.mobile.ui.res.now_playing_queue
 import dev.nitrate.mobile.ui.res.now_playing_remove
 import dev.nitrate.mobile.ui.res.now_playing_remove_bookmark
-import dev.nitrate.mobile.ui.res.now_playing_remove_downloads
+import dev.nitrate.mobile.ui.res.now_playing_remove_downloads_album
+import dev.nitrate.mobile.ui.res.now_playing_remove_downloads_playlist
 import dev.nitrate.mobile.ui.res.now_playing_remove_from_queue
 import dev.nitrate.mobile.ui.res.now_playing_remove_text
 import dev.nitrate.mobile.ui.res.now_playing_remove_title
@@ -314,7 +316,7 @@ fun NowPlayingScreen(
  * removes them.
  */
 @Composable
-fun MusicDownloadButton(actions: AppActions, songs: List<dev.nitrate.core.model.MediaItem>, what: String) {
+fun MusicDownloadButton(actions: AppActions, songs: List<dev.nitrate.core.model.MediaItem>, playlist: Boolean) {
     val records by actions.container.downloads.downloads.collectAsState(emptyList())
     val ids = remember(songs) { songs.map { it.id }.toSet() }
     val mine = records.filter { it.itemId in ids }
@@ -329,7 +331,7 @@ fun MusicDownloadButton(actions: AppActions, songs: List<dev.nitrate.core.model.
     PillButton(label, NitrateIcons.Download, primary = false, onClick = {
         if (done == songs.size) confirming = true
         else scope.launch { actions.container.downloads.enqueue(songs, dev.nitrate.core.downloads.DownloadQuality.ORIGINAL, hevc = false) }
-    }, modifier = Modifier.labelled(if (done == songs.size) stringResource(Res.string.now_playing_remove_downloads, what) else stringResource(Res.string.now_playing_download_this, what)))
+    }, modifier = Modifier.labelled(if (done == songs.size) stringResource(if (playlist) Res.string.now_playing_remove_downloads_playlist else Res.string.now_playing_remove_downloads_album) else stringResource(if (playlist) Res.string.now_playing_download_playlist else Res.string.now_playing_download_album)))
     if (confirming) NitrateDialog(
         onDismissRequest = { confirming = false },
         title = { Text(stringResource(Res.string.now_playing_remove_title)) },
