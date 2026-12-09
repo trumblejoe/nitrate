@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
 import kotlinx.serialization.Serializable
 
 /**
@@ -42,7 +43,7 @@ data class CheckedClip(
     /** Your own profile 7 file: the way it was played ([PlaybackTest.profile7Sample]). */
     val profile7: Profile7Playback? = null,
     /** What happened, in words, where the outcome alone doesn't say ("Drawn for 1 of 2 lines"). */
-    val detail: String? = null,
+    val detail: Words? = null,
 )
 
 /**

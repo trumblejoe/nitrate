@@ -66,7 +66,7 @@ object DevicePlays {
                 kind.picture -> words("devplays_sub_media3_pictures")
                 else -> words("devplays_sub_media3_text")
             }
-            val checks = r?.let { words("devplays_test", it.detail?.let { d -> Words.plain(d.replaceFirstChar { c -> c.lowercase() }) } ?: if (drawn == true) words("devplays_drawn_on_time") else words("devplays_not_drawn")) }
+            val checks = r?.let { words("devplays_test", it.detail ?: if (drawn == true) words("devplays_drawn_on_time") else words("devplays_not_drawn")) }
             var row = Row(
                 subtitleId(kind), words("devplays_kind_subtitles", kind.label), Group.SUBTITLES, android, null, checks,
                 if (burned) Override.NEVER else null,

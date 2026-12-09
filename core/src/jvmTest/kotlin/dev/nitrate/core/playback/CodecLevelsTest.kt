@@ -134,8 +134,8 @@ class CodecLevelsTest {
 
     @Test fun aSlow4k60ClipDoesntLimitHevcTo1080p() {
         val results = listOf(
-            ClipResult(PlaybackTest.CLIPS.first { it.label == "HEVC 1080p" }, Outcome.PASSED, "c2.vendor", ""),
-            ClipResult(PlaybackTest.CLIPS.first { it.label == "HEVC 4K 60 fps" }, Outcome.SLOW, "c2.vendor", ""),
+            ClipResult(PlaybackTest.CLIPS.first { it.label == "HEVC 1080p" }, Outcome.PASSED, "c2.vendor", dev.nitrate.core.words.Words.plain("")),
+            ClipResult(PlaybackTest.CLIPS.first { it.label == "HEVC 4K 60 fps" }, Outcome.SLOW, "c2.vendor", dev.nitrate.core.words.Words.plain("")),
         )
         assertTrue(PlaybackTest.suggestions(results, box(), PlaybackSettings()).none { "1080p" in it.description })
     }

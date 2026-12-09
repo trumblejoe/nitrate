@@ -1199,9 +1199,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ptest_your_he_aac_file">Your HE-AAC file played here</string>
     <string name="ptest_your_he_aac_file_2">Your HE-AAC file did not play here</string>
     <string name="ptest_hardest_failed">Device check: your hardest %1$s file did not play here; Server converts suits it</string>
-    <string name="ptest_have_server_burn_subtitles">Have the server burn in %1$s subtitles here: %2$s</string>
-    <string name="ptest_have_server_convert_above">Have the server convert %1$s above 1080p here: %2$s: %3$s</string>
-    <string name="ptest_have_server_convert_here">Have the server convert %1$s here: %2$s: %3$s</string>
+    <string name="ptest_have_server_burn_subtitles">Have the server burn in %1$s subtitles here: this device did not draw them</string>
+    <string name="ptest_have_server_convert_above">Have the server convert %1$s above 1080p here: %2$s %3$s</string>
+    <string name="ptest_have_server_convert_here">Have the server convert %1$s here: %2$s %3$s</string>
     <string name="ptest_have_server_convert_even">Have the server convert %1$s: even %2$s %3$s</string>
     <string name="ptest_play_device_plays_even">Play %1$s on this device: it plays even though the TV does not report it</string>
     <string name="ptest_limit_p">Limit %1$s to %2$sp: %3$s %4$s</string>
@@ -4124,4 +4124,31 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="widget_sign_in">Open Nitrate to sign in</string>
     <!-- Widgets -->
     <string name="widget_unreachable">Cannot reach your server.</string>
+    <!-- The playback test's clips and results -->
+    <string name="ptest_clip_he_aac">Your HE-AAC file (%1$s)</string>
+    <string name="ptest_clip_he_aac_lower">your HE-AAC file (%1$s)</string>
+    <string name="ptest_clip_profile7">Your Dolby Vision profile 7 file (%1$s)</string>
+    <string name="ptest_clip_profile7_lower">your Dolby Vision profile 7 file (%1$s)</string>
+    <string name="ptest_clip_hardest">Your hardest %1$s file (%2$s)</string>
+    <string name="ptest_clip_hardest_lower">your hardest %1$s file (%2$s)</string>
+    <string name="ptest_clip_p7_way">%1$s (%2$s)</string>
+    <string name="ptest_p7_way_native">as Dolby Vision 7</string>
+    <string name="ptest_p7_way_converted">converted</string>
+    <string name="ptest_p7_way_base">base layer</string>
+    <string name="ptest_clip_disc_like">%1$s, disc-like</string>
+    <string name="ptd_timed_out">Timed out without finishing</string>
+    <string name="ptd_played_to_end">Played to the end</string>
+    <string name="ptd_no_frames">No frames shown</string>
+    <string name="ptd_dropped_frames">Dropped %1$d of %2$d frames</string>
+    <string name="ptd_dv_wrong_colours">Decoded without Dolby Vision, so the colours are wrong</string>
+    <string name="ptd_dv_base_layer">No Dolby Vision decoder used; showed the HDR10 base layer</string>
+    <string name="ptd_showed_frames">Showed %1$d frames</string>
+    <string name="ptd_showed_frames_dropped">Showed %1$d frames, dropped %2$d</string>
+    <string name="ptd_not_subtitle_clip">Not a subtitle clip</string>
+    <string name="ptd_no_preview">No preview to draw on</string>
+    <string name="ptd_did_not_open">Did not open</string>
+    <string name="ptd_track_not_offered">Its track was not offered</string>
+    <string name="ptd_saw_black">No picture: you saw it stay black (%1$s)</string>
+    <string name="ptd_saw_picture">%1$s; you saw a picture</string>
+    <string name="ptd_saw_unsure">%1$s; you were not sure about the picture</string>
 </resources>

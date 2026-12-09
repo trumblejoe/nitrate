@@ -18,6 +18,6 @@ fun caps(
 
 fun clip(label: String) = PlaybackTest.CLIPS.first { it.label == label }
 
-fun pass(label: String) = ClipResult(clip(label), Outcome.PASSED, "c2.vendor", "")
-fun fail(label: String) = ClipResult(clip(label), Outcome.FAILED, null, "decoder init failed")
-fun slow(label: String) = ClipResult(clip(label), Outcome.SLOW, "c2.android.x", "dropped 80%")
+fun pass(label: String) = ClipResult(clip(label), Outcome.PASSED, "c2.vendor", dev.nitrate.core.words.Words.plain(""))
+fun fail(label: String) = ClipResult(clip(label), Outcome.FAILED, null, dev.nitrate.core.words.Words.plain("decoder init failed"))
+fun slow(label: String) = ClipResult(clip(label), Outcome.SLOW, "c2.android.x", dev.nitrate.core.words.Words.plain("dropped 80%"))

@@ -315,7 +315,7 @@ object PlaybackPredictor {
                 .filter { (c, _) -> c.kind == ClipKind.VIDEO && c.codec == codec }
                 .sortedWith(compareBy({ (c, _) -> if (c.height >= height) 0 else 1 }, { (c, _) -> if (c.tenBit == tenBit) 0 else 1 }, { (c, _) -> if (c.hdr == hdr) 0 else 1 }, { (c, _) -> kotlin.math.abs(c.height - height) }))
                 .firstOrNull()
-            match?.let { (c, r) -> add(r.decoder?.let { words("predict_clip_outcome_by", c.label, r.outcome.lower, it) } ?: words("predict_clip_outcome", c.label, r.outcome.lower)) }
+            match?.let { (c, r) -> add(r.decoder?.let { words("predict_clip_outcome_by", c.shown, r.outcome.lower, it) } ?: words("predict_clip_outcome", c.shown, r.outcome.lower)) }
         }
         // What the user saw at the TV and receiver for this kind of file (the TV & receiver check).
         val hdrKind = fileRange?.let { r -> when { r.startsWith("DOVI") -> "DOVI"; r.startsWith("HDR10") -> "HDR10"; r == "HLG" -> "HLG"; else -> null } }
@@ -326,7 +326,7 @@ object PlaybackPredictor {
         if (audioCodec != null) {
             // The format's plain clip before its 5.1 walk.
             check.clips.entries.filter { (asset, _) -> clips[asset]?.let { it.kind == ClipKind.AUDIO && it.codec == audioCodec } == true }.minByOrNull { (asset, _) -> clips.getValue(asset).channels }?.let { (asset, r) ->
-                val label = clips.getValue(asset).label
+                val label = clips.getValue(asset).shown
                 add(when {
                     r.outcome != Outcome.PASSED -> words("predict_clip_outcome", label, r.outcome.lower)
                     r.passthrough == true -> words("predict_went_out_untouched", label)

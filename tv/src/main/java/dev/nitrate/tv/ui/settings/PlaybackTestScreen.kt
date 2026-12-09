@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
 import dev.nitrate.tv.ui.components.fadingEdges
@@ -231,7 +232,7 @@ fun PlaybackTestScreen(
         if (clip.kind == ClipKind.AUDIO && result.ok && audioEncoding in PCM_ENCODINGS) {
             val channels = tap.channels.takeIf { it > 0 }
             result = result.copy(channels = channels, placement = if (clip.channels > 2) dev.nitrate.core.playback.ChannelPlacement.judge(tap.levels()) else null)
-            if (clip.channels > 2) result = result.copy(detail = result.detail + "; " + dev.nitrate.core.playback.ChannelPlacement.words(result.placement, channels, inSentence = true).string())
+            if (clip.channels > 2) result = result.copy(detail = listOf(result.detail, dev.nitrate.core.playback.ChannelPlacement.words(result.placement, channels, inSentence = true)).joined(dev.nitrate.core.words.words("words_semicolon")))
         }
         if (clip.profile7 != null && result.outcome != Outcome.FAILED) {
             val waiting = kotlinx.coroutines.CompletableDeferred<dev.nitrate.core.playback.Answer>()
@@ -466,9 +467,9 @@ fun PlaybackTestScreen(
 
 /** A profile 7 clip's result after the user said whether the preview showed a picture. */
 internal fun sawPicture(context: android.content.Context, result: ClipResult, said: dev.nitrate.core.playback.Answer): ClipResult = when (said) {
-    dev.nitrate.core.playback.Answer.NO -> result.copy(outcome = Outcome.FAILED, detail = context.getString(R.string.playback_test_saw_black, result.detail.replaceFirstChar { it.lowercase() }))
-    dev.nitrate.core.playback.Answer.YES -> result.copy(detail = context.getString(R.string.playback_test_saw_picture, result.detail))
-    dev.nitrate.core.playback.Answer.UNSURE -> result.copy(detail = context.getString(R.string.playback_test_saw_unsure, result.detail))
+    dev.nitrate.core.playback.Answer.NO -> result.copy(outcome = Outcome.FAILED, detail = dev.nitrate.core.words.words("ptd_saw_black", result.detail))
+    dev.nitrate.core.playback.Answer.YES -> result.copy(detail = dev.nitrate.core.words.words("ptd_saw_picture", result.detail))
+    dev.nitrate.core.playback.Answer.UNSURE -> result.copy(detail = dev.nitrate.core.words.words("ptd_saw_unsure", result.detail))
 }
 
 /**
@@ -487,7 +488,7 @@ internal fun PictureQuestion(clip: TestClip, onAnswer: (dev.nitrate.core.playbac
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.playback_test_picture_question), style = MaterialTheme.typography.titleMedium)
         Text(
-            clip.label,
+            clip.shown.text(),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -525,14 +526,14 @@ private fun ResultRow(clip: TestClip, result: ClipResult?, claimed: Boolean, act
     ListItem(
         selected = active,
         onClick = {},
-        headlineContent = { Text(clip.label) },
+        headlineContent = { Text(clip.shown.text()) },
         supportingContent = {
             Column {
                 if (clip.kind != ClipKind.SUBTITLE) Text(if (claimed) stringResource(R.string.playback_test_reports_supported) else stringResource(R.string.playback_test_reports_unsupported), style = MaterialTheme.typography.bodySmall)
                 result?.let {
                     val decoderNote = it.decoder?.let { d -> " · " + if (it.softwareDecoder) stringResource(R.string.playback_test_decoder_software, d) else d }.orEmpty() +
                         when (it.toneMapped) { true -> " · " + stringResource(R.string.playback_test_tone_mapped); false -> " · " + stringResource(R.string.playback_test_not_tone_mapped); null -> "" }
-                    Text(it.detail + decoderNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(it.detail.text() + decoderNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (mismatch) {
                     Text(
@@ -600,12 +601,12 @@ private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, context: andr
         }
     }
 
-    if (finished == null) return ClipResult(clip, Outcome.FAILED, decoderName(), context.getString(R.string.playback_test_timed_out))
+    if (finished == null) return ClipResult(clip, Outcome.FAILED, decoderName(), dev.nitrate.core.words.words("ptd_timed_out"))
     (finished.exceptionOrNull() as? PlaybackException)?.let {
-        return ClipResult(clip, Outcome.FAILED, decoderName(), it.errorCodeName)
+        return ClipResult(clip, Outcome.FAILED, decoderName(), dev.nitrate.core.words.Words.plain(it.errorCodeName))
     }
 
-    if (clip.kind == ClipKind.AUDIO) return ClipResult(clip, Outcome.PASSED, decoderName(), context.getString(R.string.playback_test_played_to_end))
+    if (clip.kind == ClipKind.AUDIO) return ClipResult(clip, Outcome.PASSED, decoderName(), dev.nitrate.core.words.words("ptd_played_to_end"))
 
     val counters = videoDecoderCounters?.also { it.ensureUpdated() }
     // Profile 8.1 falls back to plain HEVC without a Dolby Vision decoder; that isn't Dolby Vision.
@@ -618,13 +619,13 @@ private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, context: andr
     val dropped = (counters?.droppedBufferCount ?: 0) + if (clip.fromLibrary != null) 0 else (counters?.skippedOutputBufferCount ?: 0)
     val total = rendered + dropped
     return when {
-        rendered < 5 -> ClipResult(clip, Outcome.FAILED, decoderName(), context.getString(R.string.playback_test_no_frames), rendered, dropped)
+        rendered < 5 -> ClipResult(clip, Outcome.FAILED, decoderName(), dev.nitrate.core.words.words("ptd_no_frames"), rendered, dropped)
         total > 0 && dropped.toDouble() / total > (if (clip.fromLibrary != null) PlaybackTest.LIBRARY_MAX_DROPPED_SHARE else MAX_DROPPED_SHARE) ->
-            ClipResult(clip, Outcome.SLOW, decoderName(), context.getString(R.string.playback_test_dropped_frames, dropped, total), rendered, dropped)
+            ClipResult(clip, Outcome.SLOW, decoderName(), dev.nitrate.core.words.words("ptd_dropped_frames", dropped, total), rendered, dropped)
         dvFallback && clip.dolbyVisionProfile == 5 ->
-            ClipResult(clip, Outcome.FAILED, decoderName(), context.getString(R.string.playback_test_dv_wrong_colours), rendered, dropped)
-        dvFallback -> ClipResult(clip, Outcome.FALLBACK, decoderName(), context.getString(R.string.playback_test_dv_base_layer), rendered, dropped)
-        else -> ClipResult(clip, Outcome.PASSED, decoderName(), if (dropped > 0) context.getString(R.string.playback_test_showed_frames_dropped, rendered, dropped) else context.getString(R.string.playback_test_showed_frames, rendered), rendered, dropped)
+            ClipResult(clip, Outcome.FAILED, decoderName(), dev.nitrate.core.words.words("ptd_dv_wrong_colours"), rendered, dropped)
+        dvFallback -> ClipResult(clip, Outcome.FALLBACK, decoderName(), dev.nitrate.core.words.words("ptd_dv_base_layer"), rendered, dropped)
+        else -> ClipResult(clip, Outcome.PASSED, decoderName(), if (dropped > 0) dev.nitrate.core.words.words("ptd_showed_frames_dropped", rendered, dropped) else dev.nitrate.core.words.words("ptd_showed_frames", rendered), rendered, dropped)
     }
 }
 
@@ -637,8 +638,8 @@ private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, context: andr
  */
 @OptIn(UnstableApi::class)
 private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.content.Context, view: PlayerView?): ClipResult {
-    val kind = clip.subtitle ?: return ClipResult(clip, Outcome.FAILED, null, context.getString(R.string.playback_test_not_subtitle_clip))
-    if (view == null) return ClipResult(clip, Outcome.FAILED, null, context.getString(R.string.playback_test_no_preview))
+    val kind = clip.subtitle ?: return ClipResult(clip, Outcome.FAILED, null, dev.nitrate.core.words.words("ptd_not_subtitle_clip"))
+    if (view == null) return ClipResult(clip, Outcome.FAILED, null, dev.nitrate.core.words.words("ptd_no_preview"))
     val libass = kind == dev.nitrate.core.playback.SubtitleKind.ASS && dev.nitrate.android.playback.AssSubtitleView.isAvailable
     stop()
     clearMediaItems()
@@ -650,7 +651,7 @@ private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.c
     val tracks = withTimeoutOrNull(CLIP_TIMEOUT_MS) {
         while (currentTracks.groups.none { it.type == androidx.media3.common.C.TRACK_TYPE_TEXT }) kotlinx.coroutines.delay(50)
         currentTracks
-    } ?: return ClipResult(clip, Outcome.FAILED, null, playerError?.errorCodeName ?: context.getString(R.string.playback_test_did_not_open))
+    } ?: return ClipResult(clip, Outcome.FAILED, null, playerError?.errorCodeName?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("ptd_did_not_open"))
     val ass = view.assSubtitles()
     if (libass) {
         val script = context.assets.open("testclips/${PlaybackTest.SUBTITLE_CLIP.removeSuffix(".mkv")}.ass").use { it.readBytes() }
@@ -658,7 +659,7 @@ private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.c
         ass.setTrack(dev.nitrate.android.playback.AssTrack("playback-test", script, emptyList()))
     } else {
         val group = tracks.groups.firstOrNull { g -> g.type == androidx.media3.common.C.TRACK_TYPE_TEXT && g.mediaTrackGroup.getFormat(0).label == kind.trackTitle }
-            ?: return ClipResult(clip, Outcome.FAILED, null, context.getString(R.string.playback_test_track_not_offered))
+            ?: return ClipResult(clip, Outcome.FAILED, null, dev.nitrate.core.words.words("ptd_track_not_offered"))
         trackSelectionParameters = trackSelectionParameters.buildUpon()
             .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
     }
@@ -683,7 +684,7 @@ private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.c
     }
     if (libass) ass.setTrack(null)
     trackSelectionParameters = trackSelectionParameters.buildUpon().clearOverrides().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
-    playerError?.let { return ClipResult(clip, Outcome.FAILED, null, it.errorCodeName) }
+    playerError?.let { return ClipResult(clip, Outcome.FAILED, null, dev.nitrate.core.words.Words.plain(it.errorCodeName)) }
     val verdict = dev.nitrate.core.playback.SubtitleCheck.judge(kind, samples)
-    return ClipResult(clip, verdict.outcome, null, verdict.detail.string(), drawer = verdict.drawer)
+    return ClipResult(clip, verdict.outcome, null, verdict.detail, drawer = verdict.drawer)
 }

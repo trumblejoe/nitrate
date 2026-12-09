@@ -391,8 +391,8 @@ class ScreenshotTest {
     @Test fun devicePlaysSubtitles() = shoot("phone-device-plays-subtitles", setup = { c ->
         val clips = dev.nitrate.core.playback.PlaybackTest.CLIPS
         c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, clips = mapOf(
-            clips.first { k -> k.subtitle == dev.nitrate.core.playback.SubtitleKind.PGS }.key to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED, detail = "Drawn on time by Media3's picture drawing"),
-            clips.first { k -> k.subtitle == dev.nitrate.core.playback.SubtitleKind.VOBSUB }.key to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.FAILED, detail = "Never drawn"),
+            clips.first { k -> k.subtitle == dev.nitrate.core.playback.SubtitleKind.PGS }.key to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED, detail = dev.nitrate.core.words.Words.plain("Drawn on time by Media3's picture drawing")),
+            clips.first { k -> k.subtitle == dev.nitrate.core.playback.SubtitleKind.VOBSUB }.key to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.FAILED, detail = dev.nitrate.core.words.Words.plain("Never drawn")),
         ))) }
     }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("⚠ VobSub (DVD pictures) subtitles"))

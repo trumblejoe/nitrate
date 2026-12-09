@@ -107,8 +107,8 @@ class FormatGapsTest {
     // Suggestions
 
     @Test fun `a subtitle kind not drawn offers burning it in, once`() {
-        val notDrawn = ClipResult(subtitle(SubtitleKind.VOBSUB), Outcome.FAILED, null, "Never drawn")
-        val s = applyAll(listOf(notDrawn, ClipResult(subtitle(SubtitleKind.PGS), Outcome.PASSED, null, "Drawn on time")))
+        val notDrawn = ClipResult(subtitle(SubtitleKind.VOBSUB), Outcome.FAILED, null, dev.nitrate.core.words.Words.plain("Never drawn"))
+        val s = applyAll(listOf(notDrawn, ClipResult(subtitle(SubtitleKind.PGS), Outcome.PASSED, null, dev.nitrate.core.words.Words.plain("Drawn on time"))))
         assertEquals(setOf("vobsub"), s.burnInSubtitles)
         assertTrue(PlaybackTest.suggestions(listOf(notDrawn), caps(), s).isEmpty())
         // Nothing else follows from a subtitle result: no format is converted for it.
@@ -116,7 +116,7 @@ class FormatGapsTest {
     }
 
     @Test fun `Opus 5_1 with the centre misplaced offers the server converting Opus`() {
-        val r = ClipResult(clip("Opus 5.1"), Outcome.PASSED, "c2.android.opus.decoder", "Played to the end", channels = 6,
+        val r = ClipResult(clip("Opus 5.1"), Outcome.PASSED, "c2.android.opus.decoder", dev.nitrate.core.words.Words.plain("Played to the end"), channels = 6,
             placement = Placement(false, listOf(dev.nitrate.core.words.words("placement_from", dev.nitrate.core.words.words("speaker_centre"), dev.nitrate.core.words.words("speaker_front_left")))))
         val out = PlaybackTest.suggestions(listOf(pass("Opus stereo"), r), caps(audio = mapOf("opus" to true)), PlaybackSettings())
         assertEquals(listOf("Have the server convert Opus: in Opus 5.1, speakers in the wrong place: Centre from Front left"), out.map { it.description })
@@ -146,7 +146,7 @@ class FormatGapsTest {
         assertEquals("library:hevc:dv7", p7.key)
         assertEquals(20 * 60_000L, heAac.startMs)
         assertEquals(7, p7.dolbyVisionProfile)
-        val out = PlaybackTest.suggestions(listOf(ClipResult(heAac, Outcome.FAILED, null, "x"), ClipResult(p7, Outcome.FAILED, null, "x")), caps(), PlaybackSettings())
+        val out = PlaybackTest.suggestions(listOf(ClipResult(heAac, Outcome.FAILED, null, dev.nitrate.core.words.Words.plain("x")), ClipResult(p7, Outcome.FAILED, null, dev.nitrate.core.words.Words.plain("x"))), caps(), PlaybackSettings())
         assertTrue(out.isEmpty())
     }
 
@@ -163,12 +163,12 @@ class FormatGapsTest {
 
     @Test fun `subtitles show once tested, and one not drawn offers burning it in`() {
         val check = DeviceCheck(1, "Box", clips = mapOf(
-            subtitle(SubtitleKind.PGS).key to CheckedClip(Outcome.PASSED, drawer = SubtitleDrawer.PICTURES, detail = "Drawn on time by Media3's picture drawing"),
-            subtitle(SubtitleKind.VOBSUB).key to CheckedClip(Outcome.FAILED, detail = "Never drawn"),
+            subtitle(SubtitleKind.PGS).key to CheckedClip(Outcome.PASSED, drawer = SubtitleDrawer.PICTURES, detail = dev.nitrate.core.words.Words.plain("Drawn on time by Media3's picture drawing")),
+            subtitle(SubtitleKind.VOBSUB).key to CheckedClip(Outcome.FAILED, detail = dev.nitrate.core.words.Words.plain("Never drawn")),
         ))
         val rows = DevicePlays.rows(caps(), PlaybackSettings(deviceCheck = check)).filter { it.group == DevicePlays.Group.SUBTITLES }
         assertEquals(listOf("sub:pgs", "sub:vobsub"), rows.map { it.id })
-        assertEquals("Playback test: drawn on time by Media3's picture drawing", rows[0].checks)
+        assertEquals("Playback test: Drawn on time by Media3's picture drawing", rows[0].checks)
         assertNull(rows[0].disagreement)
         val vob = rows[1]
         assertEquals(SettingsChange.BurnInSubtitles("vobsub"), vob.fix)

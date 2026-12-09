@@ -3904,10 +3904,10 @@ class TvScreenshotTest {
         fun key(kind: dev.nitrate.core.playback.SubtitleKind) = clips.first { it.subtitle == kind }.key
         val O = dev.nitrate.core.playback.Outcome.PASSED
         c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, clips = mapOf(
-            key(dev.nitrate.core.playback.SubtitleKind.SRT) to dev.nitrate.core.playback.CheckedClip(O, drawer = dev.nitrate.core.playback.SubtitleDrawer.TEXT, detail = "Drawn on time by Media3's text drawing"),
-            key(dev.nitrate.core.playback.SubtitleKind.ASS) to dev.nitrate.core.playback.CheckedClip(O, drawer = dev.nitrate.core.playback.SubtitleDrawer.LIBASS, detail = "Drawn on time by libass, styled"),
-            key(dev.nitrate.core.playback.SubtitleKind.PGS) to dev.nitrate.core.playback.CheckedClip(O, drawer = dev.nitrate.core.playback.SubtitleDrawer.PICTURES, detail = "Drawn on time by Media3's picture drawing"),
-            key(dev.nitrate.core.playback.SubtitleKind.VOBSUB) to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.FAILED, detail = "Never drawn"),
+            key(dev.nitrate.core.playback.SubtitleKind.SRT) to dev.nitrate.core.playback.CheckedClip(O, drawer = dev.nitrate.core.playback.SubtitleDrawer.TEXT, detail = dev.nitrate.core.words.Words.plain("Drawn on time by Media3's text drawing")),
+            key(dev.nitrate.core.playback.SubtitleKind.ASS) to dev.nitrate.core.playback.CheckedClip(O, drawer = dev.nitrate.core.playback.SubtitleDrawer.LIBASS, detail = dev.nitrate.core.words.Words.plain("Drawn on time by libass, styled")),
+            key(dev.nitrate.core.playback.SubtitleKind.PGS) to dev.nitrate.core.playback.CheckedClip(O, drawer = dev.nitrate.core.playback.SubtitleDrawer.PICTURES, detail = dev.nitrate.core.words.Words.plain("Drawn on time by Media3's picture drawing")),
+            key(dev.nitrate.core.playback.SubtitleKind.VOBSUB) to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.FAILED, detail = dev.nitrate.core.words.Words.plain("Never drawn")),
             "opus_stereo.webm" to dev.nitrate.core.playback.CheckedClip(O, "c2.android.opus.decoder"),
             "opus_51.mka" to dev.nitrate.core.playback.CheckedClip(O, "ffmpeg6.1-opus", channels = 6, placement = dev.nitrate.core.playback.Placement(true)),
             "aac_51.m4a" to dev.nitrate.core.playback.CheckedClip(O, "c2.android.aac.decoder", channels = 6, placement = dev.nitrate.core.playback.Placement(false, listOf(dev.nitrate.core.words.words("placement_from", dev.nitrate.core.words.words("speaker_centre"), dev.nitrate.core.words.words("speaker_front_left"))))),

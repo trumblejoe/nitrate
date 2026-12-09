@@ -91,7 +91,7 @@ class Profile7ChoiceTest {
 
     @Test fun profile7ClipsNeverBecomeSuggestedSettings() {
         val caps = caps()
-        val failed = PlaybackTest.profile7Clips(false).map { ClipResult(it, Outcome.FAILED, "OMX.MTK.VIDEO.DECODER.HEVC", "No frames shown") }
+        val failed = PlaybackTest.profile7Clips(false).map { ClipResult(it, Outcome.FAILED, "OMX.MTK.VIDEO.DECODER.HEVC", dev.nitrate.core.words.Words.plain("No frames shown")) }
         assertTrue(PlaybackTest.suggestions(failed, caps, PlaybackSettings()).isEmpty())
     }
 }

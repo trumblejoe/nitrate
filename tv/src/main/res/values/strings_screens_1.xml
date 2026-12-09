@@ -502,9 +502,6 @@
     <string name="playback_test_own_files_note">Tested when your library has them · requires the Nitrate Companion</string>
     <string name="playback_test_profile7">Dolby Vision profile 7</string>
     <string name="playback_test_decoder">Decoder: %1$s</string>
-    <string name="playback_test_saw_black">No picture: you saw it stay black (%1$s)</string>
-    <string name="playback_test_saw_picture">%1$s; you saw a picture</string>
-    <string name="playback_test_saw_unsure">%1$s; you were not sure about the picture</string>
     <string name="playback_test_picture_question">Is the preview showing a picture?</string>
     <string name="playback_test_picture_yes">Yes, a picture</string>
     <string name="playback_test_picture_no">No, the screen is black</string>
@@ -526,18 +523,6 @@
     <string name="playback_test_mismatch_claimed">Reported as supported, but does not play properly</string>
     <string name="playback_test_mismatch_unclaimed">Plays, although the TV does not report it</string>
     <string name="playback_test_testing">Testing…</string>
-    <string name="playback_test_timed_out">Timed out without finishing</string>
-    <string name="playback_test_played_to_end">Played to the end</string>
-    <string name="playback_test_no_frames">No frames shown</string>
-    <string name="playback_test_dropped_frames">Dropped %1$d of %2$d frames</string>
-    <string name="playback_test_dv_wrong_colours">Decoded without Dolby Vision, so the colours are wrong</string>
-    <string name="playback_test_dv_base_layer">No Dolby Vision decoder used; showed the HDR10 base layer</string>
-    <string name="playback_test_showed_frames">Showed %1$d frames</string>
-    <string name="playback_test_showed_frames_dropped">Showed %1$d frames, dropped %2$d</string>
-    <string name="playback_test_not_subtitle_clip">Not a subtitle clip</string>
-    <string name="playback_test_no_preview">No preview to draw on</string>
-    <string name="playback_test_did_not_open">Did not open</string>
-    <string name="playback_test_track_not_offered">Its track was not offered</string>
 
     <!-- FamilyScreen -->
     <string name="family_lock_off">Off</string>

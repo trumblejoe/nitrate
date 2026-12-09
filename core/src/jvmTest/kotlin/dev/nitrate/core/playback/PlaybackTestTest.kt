@@ -84,11 +84,11 @@ class PlaybackTestTest {
         val software = caps(video = listOf(VideoCodecCaps("h264", "video/avc", "c2.h264", true, 3840, 2160, true), VideoCodecCaps("vc1", "video/wvc1", "nitrate.ffmpeg.vc1", false, 1920, 1080, false)))
         assertEquals(listOf("vc1"), PlaybackTest.softwareOnly(software))
 
-        val slow = ClipResult(sample, Outcome.SLOW, "nitrate.ffmpeg.vc1", "Dropped 90 of 480 frames", 390, 90)
+        val slow = ClipResult(sample, Outcome.SLOW, "nitrate.ffmpeg.vc1", dev.nitrate.core.words.Words.plain("Dropped 90 of 480 frames"), 390, 90)
         val s = applyAll(listOf(slow), software)
         assertEquals(Override.NEVER, s.overrides["vc1"])
         // Smooth: Automatic stays (no suggestion), and nothing narrower is guessed from it.
-        val smooth = ClipResult(sample, Outcome.PASSED, "nitrate.ffmpeg.vc1", "Showed 480 frames", 480, 0)
+        val smooth = ClipResult(sample, Outcome.PASSED, "nitrate.ffmpeg.vc1", dev.nitrate.core.words.Words.plain("Showed 480 frames"), 480, 0)
         assertTrue(PlaybackTest.suggestions(listOf(smooth), software, PlaybackSettings()).isEmpty())
 
         val check = DeviceCheck(0, "Stick", clips = mapOf(sample.key to CheckedClip(Outcome.SLOW, shown = 390, dropped = 90)))
@@ -99,7 +99,7 @@ class PlaybackTestTest {
 
 class DolbyVisionAdviceTest {
     private val dvCaps = caps().copy(hdr = setOf("HDR10", "HLG", "DOVI"), dolbyVisionProfiles = setOf(5, 8))
-    private fun result(label: String, outcome: Outcome) = ClipResult(clip(label), outcome, null, "")
+    private fun result(label: String, outcome: Outcome) = ClipResult(clip(label), outcome, null, dev.nitrate.core.words.Words.plain(""))
     private fun advice(vararg results: ClipResult, c: DeviceCapabilities = dvCaps) =
         PlaybackTest.suggestions(listOf(pass("HEVC 1080p"), pass("HEVC 4K 10-bit")) + results, c, PlaybackSettings())
             .fold(PlaybackSettings()) { s, x -> x.apply(s) }
@@ -141,7 +141,7 @@ class DolbyVisionAdviceTest {
         assertTrue(PlaybackTest.worthSampling(box, HeaviestFile("hevc", "c", 3840, 2160, 23.976, 80_000_000)))
         assertTrue(!PlaybackTest.worthSampling(box, HeaviestFile("h264", "d", 1920, 1080, 23.976, 20_000_000)))
         val sample = PlaybackTest.librarySample(HeaviestFile("hevc", "a", 3840, 2160, 29.97, 40_000_000, runTimeMs = 6_000_000))
-        val slow = ClipResult(sample, Outcome.SLOW, "c2.vendor.hevc", "Dropped 60 of 600 frames", 540, 60)
+        val slow = ClipResult(sample, Outcome.SLOW, "c2.vendor.hevc", dev.nitrate.core.words.Words.plain("Dropped 60 of 600 frames"), 540, 60)
         val s = PlaybackTest.suggestions(listOf(slow), box, PlaybackSettings()).fold(PlaybackSettings()) { acc, x -> x.apply(acc) }
         assertEquals(1080, s.codecMaxHeight["hevc"])
         assertEquals(null, s.overrides["hevc"])
