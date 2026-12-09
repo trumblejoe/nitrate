@@ -115,7 +115,7 @@ fun MediaCard(
                     // Logo cards: the title's logo low on the picture, over a soft shade.
                     if (logoUrl != null && !logoFailed) {
                         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.55f)
-                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xB0000000)))))
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, dev.nitrate.tv.ui.theme.scrim(0.69f)))))
                         AsyncImage(
                             logoUrl, contentDescription = null, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                             onError = { logoFailed = true },
@@ -142,7 +142,7 @@ fun MediaCard(
                 }
                 if (showProgress && progress != null && progress > 0f) {
                     if (prefs.progress == dev.nitrate.core.pages.ProgressStyle.CIRCLE) ProgressCircle(progress, Modifier.align(Alignment.BottomEnd).padding(7.dp))
-                    else Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
+                    else Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(dev.nitrate.tv.ui.theme.scrim(0.60f))) {
                         Box(Modifier.fillMaxWidth(progress).height(4.dp).background(MaterialTheme.colorScheme.primary))
                     }
                 }
@@ -152,7 +152,7 @@ fun MediaCard(
                             it,
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White,
-                            modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Color(0xAA000000), MaterialTheme.shapes.small).padding(horizontal = 5.dp),
+                            modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(dev.nitrate.tv.ui.theme.scrim(0.67f), MaterialTheme.shapes.small).padding(horizontal = 5.dp),
                         )
                     }
                 }
@@ -161,15 +161,15 @@ fun MediaCard(
                 dev.nitrate.core.partners.TogetherRow.cardLine(item, LocalPartnersInfo.current, LocalGroupStandings.current, LocalInTogetherRow.current)?.let { st ->
                     androidx.compose.foundation.layout.Column(
                         Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp, end = 6.dp)
-                            .background(Color(0xCC000000), MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
+                            .background(dev.nitrate.tv.ui.theme.scrim(0.80f), MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
                         Text(
                             st.word.text(),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                            color = if (st.catchUp) Color.Black else Color.White,
+                            color = if (st.catchUp) androidx.tv.material3.MaterialTheme.colorScheme.onPrimary else Color.White,
                             maxLines = 1,
-                            modifier = Modifier.background(if (st.catchUp) Color(0xFFFFC94D) else Color.Transparent, MaterialTheme.shapes.small).padding(horizontal = 4.dp),
+                            modifier = Modifier.background(if (st.catchUp) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small).padding(horizontal = 4.dp),
                         )
                         st.partners.text().takeIf { it.isNotEmpty() }?.let { partners -> Text(partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
@@ -208,7 +208,7 @@ fun MediaCard(
                             dev.nitrate.tv.ui.partners.GroupIcon, null,
                             tint = if (groupLit) MaterialTheme.colorScheme.onPrimary else Color.White,
                             modifier = Modifier
-                                .background(if (groupLit) MaterialTheme.colorScheme.primary else Color(0xAA000000), MaterialTheme.shapes.small)
+                                .background(if (groupLit) MaterialTheme.colorScheme.primary else dev.nitrate.tv.ui.theme.scrim(0.67f), MaterialTheme.shapes.small)
                                 .padding(horizontal = 4.dp, vertical = 1.dp).size(18.dp),
                         )
                     }
@@ -315,9 +315,10 @@ fun cardFocusLook(style: dev.nitrate.core.pages.FocusStyle, square: Boolean = fa
 @Composable
 fun ProgressCircle(fraction: Float, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
+    val middle = dev.nitrate.tv.ui.theme.scrim(0.69f)
     androidx.compose.foundation.Canvas(modifier.size(24.dp)) {
         val stroke = 3.dp.toPx()
-        drawCircle(Color(0xB0000000))
+        drawCircle(middle)
         val inset = stroke / 2 + 2.dp.toPx()
         val arc = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
         val at = androidx.compose.ui.geometry.Offset(inset, inset)

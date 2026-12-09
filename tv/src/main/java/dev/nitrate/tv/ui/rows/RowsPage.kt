@@ -669,7 +669,7 @@ private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.n
                     st.partners.text().takeIf { it.isNotEmpty() }?.let { append("  ·  " + it) }
                 },
                 style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (st.catchUp) Color(0xFFFFC94D) else Color(0xDDFFFFFF),
+                color = if (st.catchUp) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color(0xDDFFFFFF),
             )
         }
         // Compact and Minimal leave the description out, as a caption does.

@@ -121,11 +121,11 @@ fun MiniPlayer(actions: AppActions, modifier: Modifier = Modifier, onShown: (Boo
     val song = state.current ?: return
     val position = rememberPosition(listening)
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .pressable({ actions.nav.navigate(NowPlayingRoute) }),
     ) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.08f))) {
+            Box(Modifier.fillMaxHeight().aspectRatio(1f).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.08f))) {
                 actions.server.imageUrl(song, ImageKind.PRIMARY, 160)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

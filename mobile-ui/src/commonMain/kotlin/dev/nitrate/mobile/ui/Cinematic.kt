@@ -246,9 +246,9 @@ fun GlassNavBar(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, modi
         modifier
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 16.dp, vertical = 10.dp)
-            .clip(RoundedCornerShape(32.dp))
+            .clip(pillShape())
             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f))
-            .border(1.dp, pageWash(0.09f), RoundedCornerShape(32.dp))
+            .border(1.dp, pageWash(0.09f), pillShape())
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -259,7 +259,7 @@ fun GlassNavBar(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, modi
             val fg by animateColorAsState(if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant, label = "tabFg")
             val pad by animateDpAsState(if (isSelected) 16.dp else 12.dp, label = "tabPad")
             Row(
-                Modifier.clip(RoundedCornerShape(26.dp)).background(bg).clickable(role = Role.Tab) { onSelect(i) }.padding(horizontal = pad, vertical = 10.dp),
+                Modifier.clip(pillShape()).background(bg).clickable(role = Role.Tab) { onSelect(i) }.padding(horizontal = pad, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(tab.icon, tab.label, tint = fg, modifier = Modifier.size(22.dp))
@@ -292,8 +292,8 @@ fun GlassChip(text: String, modifier: Modifier = Modifier) {
         text,
         style = MaterialTheme.typography.labelMedium,
         color = onPage(),
-        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(pageWash(0.14f))
-            .border(1.dp, pageWash(0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier = modifier.clip(MaterialTheme.shapes.small).background(pageWash(0.14f))
+            .border(1.dp, pageWash(0.12f), MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 

@@ -122,9 +122,9 @@ fun MediaCard(
                 .fillMaxWidth()
                 .aspectRatio(shape.ratio)
                 .sharedArtwork(sharedKey)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp)),
+                .border(1.dp, Color.White.copy(alpha = 0.06f), MaterialTheme.shapes.medium),
         ) {
             if (imageUrl != null) {
                 AsyncImage(
@@ -141,16 +141,17 @@ fun MediaCard(
                 if (prefs.progress == dev.nitrate.core.pages.ProgressStyle.CIRCLE) {
                     // A small ring in the corner.
                     val ring = accentColor()
+                    val middle = scrim(0.69f)
                     androidx.compose.foundation.Canvas(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(22.dp)) {
                         val stroke = 3.dp.toPx()
-                        drawCircle(Color(0xB0000000))
+                        drawCircle(middle)
                         val inset = stroke / 2 + 2.dp.toPx()
                         val arc = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
                         val at = androidx.compose.ui.geometry.Offset(inset, inset)
                         drawArc(Color(0x55FFFFFF), 0f, 360f, false, at, arc, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
                         drawArc(ring, -90f, 360f * progress.coerceIn(0f, 1f), false, at, arc, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                     }
-                } else Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x99000000))) {
+                } else Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(scrim(0.60f))) {
                     Box(Modifier.fillMaxWidth(progress).height(4.dp).background(accentColor()))
                 }
             }
@@ -162,7 +163,7 @@ fun MediaCard(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
-                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Color(0xAA000000), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(scrim(0.67f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
                     )
                 }
             }
@@ -183,7 +184,7 @@ fun MediaCard(
                             Icons.Default.Check,
                             contentDescription = stringResource(Res.string.components_watched),
                             tint = Color.White,
-                            modifier = Modifier.background(Color(0xAA000000), RoundedCornerShape(50)).padding(3.dp).size(14.dp),
+                            modifier = Modifier.background(scrim(0.67f), pillShape()).padding(3.dp).size(14.dp),
                         )
                     } else if (prefs.unwatchedCounts && !item.user.played) {
                         item.user.unplayedCount?.takeIf { it > 0 && item.kind == ItemKind.SERIES }?.let {
@@ -192,7 +193,7 @@ fun MediaCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = contentOn(accentColor()),
-                                modifier = Modifier.background(accentColor(), RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp),
+                                modifier = Modifier.background(accentColor(), pillShape()).padding(horizontal = 6.dp, vertical = 1.dp),
                             )
                         }
                     }
@@ -200,7 +201,7 @@ fun MediaCard(
                 if (grouped || withAGroup) androidx.compose.material3.Icon(
                     NitrateIcons.Group, stringResource(Res.string.components_group),
                     tint = Color.White,
-                    modifier = Modifier.background(Color(0xAA000000), RoundedCornerShape(50)).padding(3.dp).size(14.dp),
+                    modifier = Modifier.background(scrim(0.67f), pillShape()).padding(3.dp).size(14.dp),
                 )
             }
         }

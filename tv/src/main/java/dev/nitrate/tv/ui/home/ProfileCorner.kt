@@ -140,18 +140,18 @@ private fun CornerButton(onClick: () -> Unit, spoken: String, modifier: Modifier
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Black.copy(alpha = 0.45f),
+            containerColor = dev.nitrate.tv.ui.theme.scrim(0.45f),
             contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
+            focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+            focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White)),
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, dev.nitrate.tv.ui.theme.LocalThemeTokens.current.let { androidx.compose.ui.graphics.Color(it.focus) })),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
         modifier = modifier.size(46.dp).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = spoken },
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content(if (focused) Color.Black else Color.White) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content(if (focused) androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface else Color.White) }
     }
 }
 
@@ -162,7 +162,7 @@ internal fun Avatar(account: CornerAccount, size: Dp) {
         Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
         contentAlignment = Alignment.Center,
     ) {
-        Text(account.initial, style = if (size > 50.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = Color.Black)
+        Text(account.initial, style = if (size > 50.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = androidx.tv.material3.MaterialTheme.colorScheme.onPrimary)
         if (account.imageUrl != null) coil3.compose.AsyncImage(account.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }

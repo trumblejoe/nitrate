@@ -269,7 +269,7 @@ private fun DoubleBill(row: MediaRow, left: MediaItem, right: MediaItem, reposit
             }
         }
         // Above both sides, even the focused one (TV surfaces rise when focused).
-        Box(Modifier.fillMaxSize().zIndex(2f).background(Brush.verticalGradient(listOf(Color(0x88000000), Color.Transparent, Color(0x99000000)))))
+        Box(Modifier.fillMaxSize().zIndex(2f).background(Brush.verticalGradient(listOf(dev.nitrate.tv.ui.theme.scrim(0.53f), Color.Transparent, dev.nitrate.tv.ui.theme.scrim(0.60f)))))
         Canvas(Modifier.fillMaxSize().zIndex(2f)) { drawBolt(accent, highlightRight = lit) }
         Column(Modifier.align(Alignment.TopStart).zIndex(2f).padding(22.dp).fillMaxWidth(0.5f)) {
             Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -293,7 +293,7 @@ private fun SingleBill(row: MediaRow, item: MediaItem, repository: MediaServer, 
         modifier = Modifier.cardFx(item.id).returnFocus(item.id).size(640.dp, 340.dp).onFocusChanged { if (it.isFocused) actions.onFocus(item) }.onPlayKey { actions.onPlay(item) },
     ) {
         AsyncImage(repository.artwork(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xCC000000))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to dev.nitrate.tv.ui.theme.scrim(0.80f))))
         Text(item.displayTitle.uppercase(), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomStart).padding(22.dp))
     }
 }
@@ -328,8 +328,8 @@ fun CressidaRow(row: MediaRow, repository: MediaServer, actions: RowActions, dis
                         colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
                         modifier = Modifier.fillMaxSize().spoilerBlur(item).clip(GenericShape { s, _ -> addPath(RowArtDrawing.cressidaMarked(s.width, s.height)) }),
                     )
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(RowArt.CRESSIDA_SPLIT).background(Brush.horizontalGradient(listOf(Color(0xCC000000), Color(0x22000000)))))
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0xAA000000))))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(RowArt.CRESSIDA_SPLIT).background(Brush.horizontalGradient(listOf(dev.nitrate.tv.ui.theme.scrim(0.80f), dev.nitrate.tv.ui.theme.scrim(0.13f)))))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to dev.nitrate.tv.ui.theme.scrim(0.67f))))
                     Canvas(Modifier.fillMaxSize()) { drawCressidaInk(inkColor, display.ink) }
                     Text(
                         item.displayTitle.uppercase(), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp,

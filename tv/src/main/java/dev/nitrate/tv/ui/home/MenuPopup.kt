@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.home
 
+import dev.nitrate.showviews.look.surfaceEdge
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -142,10 +143,10 @@ internal fun MenuPopup(
 
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // Only the dimming fades; the card itself is solid from the first frame, so the page never shows through it.
-        Box(Modifier.matchParentSize().graphicsLayer { alpha = appear.value }.background(Color.Black.copy(alpha = if (black) 0.8f else 0.62f)))
+        Box(Modifier.matchParentSize().graphicsLayer { alpha = appear.value }.background(if (black) Color.Black.copy(alpha = 0.8f) else dev.nitrate.tv.ui.theme.scrim(0.62f)))
         val cardWidth = min(maxWidth - 80.dp, 1040.dp)
         val cardHeight = maxHeight - 48.dp
-        val shape = RoundedCornerShape(28.dp)
+        val shape = RoundedCornerShape((dev.nitrate.tv.ui.theme.LocalThemeTokens.current.cornerLarge * 7 / 6).dp)
         val cardColour = if (black) Color.Black else androidx.tv.material3.MaterialTheme.colorScheme.background // the theme's ground
         Row(
             modifier
@@ -154,7 +155,8 @@ internal fun MenuPopup(
                 .graphicsLayer { val s = 0.9f + 0.1f * appear.value; scaleX = s; scaleY = s }
                 .clip(shape)
                 .background(cardColour)
-                .border(1.dp, Color.White.copy(alpha = if (black) 0.18f else 0.1f), shape)
+                // The theme's edge (Velvet's double line, Poster board's outline...); a black menu keeps its faint white one.
+                .then(if (black) Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), shape) else Modifier.surfaceEdge(dev.nitrate.tv.ui.theme.LocalThemeTokens.current, shape, dev.nitrate.core.look.DarkGlass.EDGE.map { Color(it) }))
                 // Back in the tiles steps back to their line (the menu's own Back closes it from the list).
                 .onPreviewKeyEvent { e ->
                     if (e.key != Key.Back || !inTiles || !listUsed) return@onPreviewKeyEvent false
@@ -372,12 +374,12 @@ private fun StopLine(entry: NavEntry, onClick: () -> Unit, onLongClick: (() -> U
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        shape = ClickableSurfaceDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (entry.selected) Color.White.copy(alpha = 0.12f) else Color.Transparent,
             contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
+            focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+            focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
         modifier = modifier.fillMaxWidth().height(RowHeight).semantics { if (entry.selected) stateDescription = hereState },
@@ -425,12 +427,12 @@ private fun SectionPill(label: String, selected: Boolean, onClick: () -> Unit, o
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        shape = ClickableSurfaceDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
             contentColor = Color.White,
             focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-            focusedContentColor = Color.Black,
+            focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         modifier = modifier.height(PillHeight).semantics { if (selected) stateDescription = showingState },
@@ -449,12 +451,12 @@ private fun SectionPill(label: String, selected: Boolean, onClick: () -> Unit, o
 private fun HeaderPill(label: String, modifier: Modifier, spoken: String? = null, onClick: () -> Unit, leading: @Composable () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        shape = ClickableSurfaceDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.White.copy(alpha = 0.08f),
             contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
+            focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+            focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         modifier = modifier.height(40.dp).then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier),

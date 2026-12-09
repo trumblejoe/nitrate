@@ -250,7 +250,7 @@ fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVec
     val bg = if (primary) accent else pageWash(0.14f)
     val fg = if (primary) contentOn(accent) else onPage()
     Row(
-        modifier.clip(RoundedCornerShape(28.dp)).background(bg).pressable(onClick).padding(horizontal = 22.dp, vertical = 12.dp),
+        modifier.clip(pillShape()).background(bg).pressable(onClick).padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -360,7 +360,7 @@ private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDi
             display.styleLabel.text(),
             style = MaterialTheme.typography.labelLarge,
             color = accentColor(),
-            modifier = Modifier.clip(RoundedCornerShape(14.dp)).pressable({ customizing = true }).padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.clip(pillShape()).pressable({ customizing = true }).padding(horizontal = 10.dp, vertical = 6.dp),
         )
         if (customizing) CustomizeSheet(row, panel, actions, onDismiss = { customizing = false })
         return
@@ -373,7 +373,7 @@ private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDi
             display.styleLabel.text(),
             style = MaterialTheme.typography.labelLarge,
             color = accentColor(),
-            modifier = Modifier.clip(RoundedCornerShape(14.dp)).pressable({ open = true }).padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.clip(pillShape()).pressable({ open = true }).padding(horizontal = 10.dp, vertical = 6.dp),
         )
         DropdownMenu(open, onDismissRequest = { open = false }) {
             RowStyle.choices.forEach { style ->
@@ -461,7 +461,7 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
     val server = actions.server
     val prefs = LocalDisplayPrefs.current
     val options = display.showcase
-    Box(Modifier.fillMaxSize().background(Color.Black).cardPress(actions, item) { actions.open(item, sharedKey) }) {
+    Box(Modifier.fillMaxSize().background(scrim()).cardPress(actions, item) { actions.open(item, sharedKey) }) {
         AsyncImage(
             server.fullShowcaseImage(item, portrait),
             contentDescription = null,
@@ -469,7 +469,7 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
             modifier = Modifier.fillMaxSize().sharedArtwork(sharedKey).spoilerBlur(item),
         )
         // Dark at the top for the row's name, and deep at the bottom for the title and buttons.
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.18f to Color.Transparent, 0.45f to Color.Transparent, 1f to Color(0xF2000000))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.60f), 0.18f to Color.Transparent, 0.45f to Color.Transparent, 1f to scrim(0.95f))))
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = ScreenPadding, end = ScreenPadding, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -68,8 +68,8 @@ fun MoreScreen() {
                         colors = ClickableSurfaceDefaults.colors(
                             containerColor = Color.White.copy(alpha = 0.08f),
                             contentColor = Color.White,
-                            focusedContainerColor = Color.White,
-                            focusedContentColor = Color.Black,
+                            focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+                            focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
                         ),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
                         modifier = Modifier.height(140.dp).then(if (i == 0) Modifier.focusRequester(first) else Modifier),

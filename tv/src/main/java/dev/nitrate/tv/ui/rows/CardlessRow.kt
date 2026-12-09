@@ -170,9 +170,10 @@ private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display:
                 .fillMaxWidth()
                 .height(display.size.tvBannerDp().dp)
                 .cardFx(item.id)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
+            val shade = dev.nitrate.tv.ui.theme.scrim(0.8f)
             if (artwork != null) {
                 AsyncImage(
                     artwork,
@@ -181,7 +182,7 @@ private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display:
                     alignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxSize().spoilerBlur(item).drawWithContent {
                         drawContent()
-                        drawRect(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xCC000000)))
+                        drawRect(Brush.verticalGradient(0.4f to Color.Transparent, 1f to shade))
                     },
                 )
             }

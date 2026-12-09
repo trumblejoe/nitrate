@@ -88,7 +88,7 @@ fun PageClock(modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleLarge,
         color = Color.White.copy(alpha = 0.9f),
         modifier = modifier
-            .background(Color(0x66000000), RoundedCornerShape(10.dp))
+            .background(dev.nitrate.tv.ui.theme.scrim(0.4f), RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 4.dp),
     )
 }

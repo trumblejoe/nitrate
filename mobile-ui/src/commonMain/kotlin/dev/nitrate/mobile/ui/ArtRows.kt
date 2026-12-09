@@ -195,7 +195,7 @@ private fun DoubleBill(left: MediaItem, right: MediaItem, actions: AppActions, m
     ) {
         AsyncImage(actions.artwork(left), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(left).clip(GenericShape { s, _ -> addPath(RowArtDrawing.boltSide(s.width, s.height, false)) }))
         AsyncImage(actions.artwork(right), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(right).clip(GenericShape { s, _ -> addPath(RowArtDrawing.boltSide(s.width, s.height, true)) }))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent, Color(0xAA000000)))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(scrim(0.60f), Color.Transparent, scrim(0.67f)))))
         Canvas(Modifier.fillMaxSize()) { drawBolt(accent) }
         Column(Modifier.align(Alignment.TopStart).padding(20.dp).fillMaxWidth(0.55f)) {
             Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TitleOverArt)
@@ -215,7 +215,7 @@ private fun DoubleBill(left: MediaItem, right: MediaItem, actions: AppActions, m
 private fun SingleBill(item: MediaItem, actions: AppActions, modifier: Modifier) {
     Box(modifier.aspectRatio(0.92f).clip(RoundedCornerShape(24.dp)).cardPress(actions, item) { actions.open(item) }) {
         AsyncImage(actions.artwork(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xCC000000))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to scrim(0.80f))))
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
             Text(item.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
             LocalCardLine.current(item)?.let { Text(it.text(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
@@ -254,8 +254,8 @@ fun CressidaCard(item: MediaItem, actions: AppActions, sharedKey: String, displa
             colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
             modifier = Modifier.fillMaxSize().spoilerBlur(item).clip(GenericShape { s, _ -> addPath(RowArtDrawing.cressidaMarked(s.width, s.height)) }),
         )
-        Box(Modifier.fillMaxHeight().fillMaxWidth(RowArt.CRESSIDA_SPLIT).background(Brush.horizontalGradient(listOf(Color(0xCC000000), Color(0x22000000)))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0xAA000000))))
+        Box(Modifier.fillMaxHeight().fillMaxWidth(RowArt.CRESSIDA_SPLIT).background(Brush.horizontalGradient(listOf(scrim(0.80f), scrim(0.13f)))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to scrim(0.67f))))
         Canvas(Modifier.fillMaxSize()) { drawCressidaInk(inkColor, display.ink) }
         // Up the edge, made smaller to fit the card's height (never cut at the top: "SILVER SCREE");
         // a very long title still too long at the smallest size ends in "…".

@@ -220,11 +220,11 @@ fun PlayingElsewhereBar(actions: AppActions, modifier: Modifier = Modifier, onSh
     val item = s.nowPlaying ?: return
     val scope = rememberCoroutineScope()
     Row(
-        modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        modifier.fillMaxWidth().height(64.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .pressable({ actions.nav.navigate(RemoteRoute(s.id)) }).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f))) {
+        Box(Modifier.fillMaxHeight().aspectRatio(1f).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.08f))) {
             actions.server.cardImage(item, CardShape.POSTER, 160)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxHeight().aspectRatio(1f)) }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

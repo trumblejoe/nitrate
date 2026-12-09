@@ -262,6 +262,23 @@ private fun NitrateTheme(dark: Boolean, content: @Composable () -> Unit) {
 @Composable
 fun onPage(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White else MaterialTheme.colorScheme.onBackground
 
+/**
+ * A shade or fade over artwork, in the theme's dark ground rather than plain black (show-views
+ * `OnArt`; Paper's twin's ink): artwork always fades to dark, whatever the page. Words over it stay white.
+ */
+@Composable
+fun scrim(alpha: Float = 1f): Color = dev.nitrate.showviews.look.OnArt.scrim(LocalDisplayPrefs.current.appTheme.darkTokens, alpha)
+
+/**
+ * A pill (chips, big buttons, badges): fully round in the round themes (Glass, Signal, Soft), the
+ * theme's small corner in the others, square in Editorial, Archive and Poster board.
+ */
+@Composable
+fun pillShape(): androidx.compose.ui.graphics.Shape {
+    val corner = LocalDisplayPrefs.current.appTheme.tokens.cornerSmall
+    return if (corner >= 8) androidx.compose.foundation.shape.RoundedCornerShape(50) else androidx.compose.foundation.shape.RoundedCornerShape(corner.dp)
+}
+
 /** The faint fill or edge of glassy buttons and chips on the page: white on dark, ink on light. */
 @Composable
 fun pageWash(alpha: Float): Color = onPage().copy(alpha = alpha)

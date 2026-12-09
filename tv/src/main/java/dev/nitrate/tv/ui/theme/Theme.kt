@@ -218,6 +218,23 @@ fun accentText(): Color =
     if (androidx.tv.material3.LocalContentColor.current.luminance() < 0.4f) MaterialTheme.colorScheme.inversePrimary
     else MaterialTheme.colorScheme.primary
 
+/**
+ * A shade or fade over artwork (the menu over the page, a caption's shade), in the theme's dark ground
+ * rather than plain black: show-views `OnArt`. Words over it stay white.
+ */
+@Composable
+fun scrim(alpha: Float = 1f): Color = dev.nitrate.showviews.look.OnArt.scrim(LocalThemeTokens.current, alpha)
+
+/**
+ * A pill (chips, menu stops, small buttons): fully round in the round themes (Glass, Signal, Soft),
+ * the theme's small corner in the others, square in Editorial, Archive and Poster board.
+ */
+@Composable
+fun pillShape(): androidx.compose.ui.graphics.Shape {
+    val corner = LocalThemeTokens.current.cornerSmall
+    return if (corner >= 8) RoundedCornerShape(50) else RoundedCornerShape(corner.dp)
+}
+
 /** A theme's name on screen. */
 fun themeName(theme: AppTheme): Int = when (theme) {
     AppTheme.GLASS -> dev.nitrate.tv.R.string.theme_glass

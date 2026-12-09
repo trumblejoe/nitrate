@@ -758,6 +758,15 @@ class ScreenshotTest {
 
     @Test fun home() = shoot("phone-home") { MainScreen(it) {} }
 
+    /** Home in Paper (light: paper, ink and red, its showcase fading to the twin's ink) and Poster board (square pills and badges, Anton titles). */
+    @Test fun homePaper() = shoot("phone-home-paper", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER))
+    }) { MainScreen(it) {} }
+
+    @Test fun homePosterBoard() = shoot("phone-home-poster-board", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.POSTER_BOARD))
+    }) { MainScreen(it) {} }
+
     /** A show's page: Play its next episode, then its seasons as cards with how far through each is (no episodes). */
     @Test fun details() {
         shoot("phone-series") { DetailsScreen(it, "series-1", null) }

@@ -134,7 +134,7 @@ internal fun Dial(slots: List<NavEntry?>, onClose: () -> Unit, onCorner: (() -> 
     var groupAt by remember { mutableStateOf(0) }
     group?.let { g ->
         Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.75f))
+            Modifier.fillMaxSize().background(dev.nitrate.tv.ui.theme.scrim(0.75f))
                 .focusRequester(focus)
                 .onPreviewKeyEvent { e ->
                     val down = e.type == KeyEventType.KeyDown
@@ -154,11 +154,11 @@ internal fun Dial(slots: List<NavEntry?>, onClose: () -> Unit, onCorner: (() -> 
                 Text(g.label, style = MaterialTheme.typography.headlineSmall, color = Color.White)
                 g.children.forEachIndexed { i, c ->
                     Row(
-                        Modifier.background(if (i == groupAt) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50)).padding(horizontal = 22.dp, vertical = 10.dp),
+                        Modifier.background(if (i == groupAt) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, dev.nitrate.tv.ui.theme.pillShape()).padding(horizontal = 22.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        StopIcon(c, Modifier.size(22.dp), tint = if (i == groupAt) Color.Black else Color.White)
-                        Text(c.label, style = MaterialTheme.typography.titleMedium, color = if (i == groupAt) Color.Black else Color.White)
+                        StopIcon(c, Modifier.size(22.dp), tint = if (i == groupAt) androidx.tv.material3.MaterialTheme.colorScheme.onPrimary else Color.White)
+                        Text(c.label, style = MaterialTheme.typography.titleMedium, color = if (i == groupAt) androidx.tv.material3.MaterialTheme.colorScheme.onPrimary else Color.White)
                     }
                 }
             }
@@ -173,7 +173,7 @@ internal fun Dial(slots: List<NavEntry?>, onClose: () -> Unit, onCorner: (() -> 
         at = at,
         centre = selected?.let { sel -> menuSections(sel, prefs).size.takeIf { it > 0 }?.let { n -> "${sel.label}\nOK: $n sections" } ?: sel.label } ?: "▲ ▶ ▼ ◀",
         showEmpty = false,
-        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack) 0.94f else 0.6f))
+        modifier = Modifier.fillMaxSize().background(if (dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack) Color.Black.copy(alpha = 0.94f) else dev.nitrate.tv.ui.theme.scrim(0.6f))
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->
                 val dir = Spokes.indexOf(e.key)
@@ -260,8 +260,8 @@ internal fun DialFace(
                         .then(if (e == null) Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape) else Modifier),
                     Alignment.Center,
                 ) {
-                    if (e != null) StopIcon(e, Modifier.size(item * 0.5f), tint = if (on) Color.Black else Color.White, contentDescription = e.label)
-                    else Text("+", color = if (on) Color.Black else Color.White.copy(alpha = 0.5f), style = MaterialTheme.typography.titleMedium)
+                    if (e != null) StopIcon(e, Modifier.size(item * 0.5f), tint = if (on) androidx.tv.material3.MaterialTheme.colorScheme.onPrimary else Color.White, contentDescription = e.label)
+                    else Text("+", color = if (on) androidx.tv.material3.MaterialTheme.colorScheme.onPrimary else Color.White.copy(alpha = 0.5f), style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

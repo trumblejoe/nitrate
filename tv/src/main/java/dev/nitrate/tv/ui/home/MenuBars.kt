@@ -130,13 +130,13 @@ internal fun SideMenu(
     Box(
         Modifier.fillMaxSize()
             // The overlay dims the whole page; the rail only shades its own column.
-            .then(if (large) Modifier.background(Color.Black.copy(alpha = if (black) 0.8f else 0.55f)) else Modifier),
+            .then(if (large) Modifier.background(if (black) Color.Black.copy(alpha = 0.8f) else dev.nitrate.tv.ui.theme.scrim(0.55f)) else Modifier),
         contentAlignment = if (end) Alignment.TopEnd else Alignment.TopStart,
     ) {
         // A soft shade along the rail's open edge, so it reads as lying over the page.
         if (!large) Box(
             Modifier.fillMaxHeight().padding(start = if (end) 0.dp else 280.dp, end = if (end) 280.dp else 0.dp).width(56.dp)
-                .background(Brush.horizontalGradient(listOf(Color(0x8C000000), Color.Transparent).let { if (end) it.reversed() else it })),
+                .background(Brush.horizontalGradient(listOf(dev.nitrate.tv.ui.theme.scrim(0.55f), Color.Transparent).let { if (end) it.reversed() else it })),
         )
         Column(
             modifier.fillMaxHeight().width(if (large) 440.dp else 280.dp)
@@ -248,8 +248,8 @@ private fun SectionLine(section: NavSection, large: Boolean, depth: Int, onClick
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = Color.Transparent,
                 contentColor = Color.White.copy(alpha = 0.85f),
-                focusedContainerColor = Color.White,
-                focusedContentColor = Color.Black,
+                focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+                focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
             modifier = Modifier.padding(start = 8.dp).fillMaxWidth().then(modifier)
@@ -282,8 +282,8 @@ private fun MenuPanelItem(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (entry.selected) Color.White.copy(alpha = 0.12f) else Color.Transparent,
             contentColor = Color.White.copy(alpha = 0.9f),
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
+            focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+            focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
         modifier = Modifier.padding(start = if (indent) (if (large) 36.dp else 20.dp) else 0.dp).fillMaxWidth().then(modifier),
@@ -322,7 +322,7 @@ internal fun MenuBar(entries: List<NavEntry>, edge: Edge, overlay: Boolean, menu
     if (sections.isEmpty()) return StopsBar(entries, edge, overlay, menuFocus, toContent, modifier, endRoom, toCorner, towardsSections = null, stopsFocus = null)
     val stopsFocus = remember { FocusRequester() }
     val sectionsFocus = remember { FocusRequester() }
-    val shade = Color.Black.copy(alpha = 0.6f)
+    val shade = dev.nitrate.tv.ui.theme.scrim(0.6f)
     val background = when {
         prefs.tvMenuBlack -> Modifier.background(Color.Black)
         !overlay -> Modifier
@@ -397,12 +397,12 @@ private fun SectionsBar(sections: List<NavSection>, edge: Edge, menuFocus: Focus
             itemsIndexed(sections, key = { _, s -> s.id }) { _, section ->
                 Surface(
                     onClick = section.onClick,
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                    shape = ClickableSurfaceDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
                     colors = ClickableSurfaceDefaults.colors(
                         containerColor = if (section.selected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
                         contentColor = Color.White.copy(alpha = 0.85f),
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black,
+                        focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+                        focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
                     ),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
                     modifier = Modifier.then(if (section.selected) Modifier.focusRequester(menuFocus) else Modifier)
@@ -427,7 +427,7 @@ private fun SectionsBar(sections: List<NavSection>, edge: Edge, menuFocus: Focus
 private fun StopsBar(entries: List<NavEntry>, edge: Edge, overlay: Boolean, menuFocus: FocusRequester?, toContent: () -> Unit, modifier: Modifier, endRoom: androidx.compose.ui.unit.Dp, toCorner: (() -> Unit)?, towardsSections: (() -> Unit)?, stopsFocus: FocusRequester?) {
     val ownFocus = remember { FocusRequester() }
     @Suppress("NAME_SHADOWING") val menuFocus = menuFocus ?: ownFocus
-    val shade = Color.Black.copy(alpha = 0.6f)
+    val shade = dev.nitrate.tv.ui.theme.scrim(0.6f)
     val background = when {
         dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack -> Modifier.background(Color.Black)
         !overlay -> Modifier
@@ -517,12 +517,12 @@ internal fun BarItem(entry: NavEntry, emphasis: Boolean = false, modifier: Modif
     Surface(
         onClick = entry.onClick,
         onLongClick = entry.onLongClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        shape = ClickableSurfaceDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (emphasis) Color.White.copy(alpha = 0.12f) else Color.Transparent,
             contentColor = Color.White.copy(alpha = 0.85f),
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
+            focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+            focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         modifier = modifier,

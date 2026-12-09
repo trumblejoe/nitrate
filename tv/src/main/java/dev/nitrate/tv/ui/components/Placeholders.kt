@@ -131,7 +131,7 @@ fun GridPlaceholder(columns: Int = 6, rows: Int = 2, modifier: Modifier = Modifi
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         repeat(rows) {
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                repeat(columns) { Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = LocalPulse.current))) }
+                repeat(columns) { Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(androidx.tv.material3.MaterialTheme.shapes.medium).background(Color.White.copy(alpha = LocalPulse.current))) }
             }
         }
     }

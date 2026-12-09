@@ -82,7 +82,7 @@ fun ArtCaption(
                     st.partners.text().takeIf { it.isNotEmpty() }?.let { append("  ·  " + it) }
                 },
                 style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (st.catchUp) Color(0xFFFFC94D) else Color(0xDDFFFFFF),
+                color = if (st.catchUp) androidx.tv.material3.MaterialTheme.colorScheme.primary else Color(0xDDFFFFFF),
             )
         }
         if (!compact && !minimal && showOverview) dev.nitrate.tv.ui.partners.plotOf(item)?.let {
@@ -109,7 +109,7 @@ fun captionWidth(compact: Boolean): Dp = if (compact) 260.dp else 340.dp
 fun ArtCaptionShade(modifier: Modifier = Modifier, top: Boolean = false, side: Boolean? = null) {
     // With the caption box the words carry their own contrast: the picture stays whole.
     if (LocalDisplayPrefs.current.tvCaptionBox) return
-    val dark = Color.Black.copy(alpha = 0.75f)
+    val dark = dev.nitrate.tv.ui.theme.scrim(0.75f)
     val brush = if (top) Brush.verticalGradient(0f to dark, 0.45f to Color.Transparent, 1f to Color.Transparent)
     else Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to dark)
     Box(modifier.fillMaxSize().background(brush))
