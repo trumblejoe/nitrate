@@ -108,6 +108,10 @@ data class DisplayPrefs(
     val tvMenu: TvMenuStyle = TvMenuStyle.OVERLAY,
     /** Keep the menu invisible until you move onto it (any menu but the dial). */
     val tvMenuAutoHide: Boolean = false,
+    /** The side rail stays in view, as a column of icons at the page's edge, marking the open page; ◀ (or ▶) still opens it whole. */
+    val tvRailStays: Boolean = false,
+    /** How a details page's title and facts are laid out (TV). */
+    val tvDetailsLayout: DetailsLayout = DetailsLayout.STANDARD,
     /** The TV menu (pop-up card, rail, bar or dial) on solid black, so it stands out over page themes and art. */
     val tvMenuBlack: Boolean = false,
     /** The overlay pop-up ([TvMenuStyle.OVERLAY]): which arrow at the page's edge opens it (Menu always does). */
@@ -349,6 +353,13 @@ enum class TvMenuStyle(val label: Words, val detail: Words) {
 enum class PopupKey(val label: Words) { LEFT(words("dp_left")), RIGHT(words("dp_right")), UP(words("dp_up")) }
 
 @Serializable
+/** A details page's layout: the title and its facts at the left (standard), centred like a theatre programme, or with the file's technical facts in a panel of their own. */
+enum class DetailsLayout(val label: Words, val detail: Words) {
+    STANDARD(words("dp_details_standard"), words("dp_details_standard_detail")),
+    CENTRED(words("dp_details_centred"), words("dp_details_centred_detail")),
+    CATALOGUE(words("dp_details_catalogue"), words("dp_details_catalogue_detail")),
+}
+
 enum class CardTitles(val label: Words) { BY_ROW(words("dp_each_row_set")), ALWAYS(words("dp_always")), NEVER(words("dp_never")) }
 
 /** What an episode's card shows. Saved by name: never rename one. */

@@ -2,6 +2,7 @@ package dev.nitrate.tv.ui.details
 
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -120,6 +121,27 @@ internal fun TechnicalLines(item: MediaItem) {
     if (lines.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/**
+ * Catalogue's panel: the file's technical facts (picture, each audio track, subtitles, container and
+ * size) under a heading, on the theme's raised surface. Nothing when the file says nothing.
+ */
+@Composable
+internal fun TechnicalPanel(item: MediaItem, modifier: Modifier = Modifier) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.TECHNICAL)) return
+    val lines = item.facts?.let(DetailsFacts::technical).orEmpty()
+    if (lines.isEmpty()) return
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), shape)
+            .border(1.dp, MaterialTheme.colorScheme.border, shape)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(stringResource(R.string.details_parts_technical), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }
 

@@ -574,6 +574,17 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         }
                     }
                 }
+                // The page's layout: standard, centred, or with the file's facts in a panel (any theme).
+                item(key = "layout") {
+                    val layouts = dev.nitrate.core.pages.DetailsLayout.entries
+                    ListItem(
+                        selected = false,
+                        onClick = { update { it.copy(tvDetailsLayout = layouts[(it.tvDetailsLayout.ordinal + 1) % layouts.size]) } },
+                        headlineContent = { Text(stringResource(R.string.pages_details_layout)) },
+                        supportingContent = { Text(prefs.tvDetailsLayout.detail.text()) },
+                        trailingContent = { Text("${prefs.tvDetailsLayout.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    )
+                }
                 dev.nitrate.core.details.DetailsPageKind.entries.forEach { kind ->
                     val parts = dev.nitrate.core.details.DetailsPart.entries.filter { it.page == kind }
                     item(key = "heading-${kind.name}") { Heading(kind.label.text()) }
@@ -724,6 +735,16 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.menuSettingItems(
                 onClick = { update { it.copy(tvMenu = if (it.tvMenu == TvMenuStyle.RIGHT) TvMenuStyle.LEFT else TvMenuStyle.RIGHT) } },
                 headlineContent = { Text(stringResource(R.string.pages_rail_side)) },
                 trailingContent = { Text("${if (now == TvMenuStyle.RIGHT) stringResource(R.string.pages_right) else stringResource(R.string.pages_left)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+            )
+        }
+        // The rail kept in view as a column of icons beside the page (◀ or ▶ still opens it whole).
+        if (now.rail) item {
+            ListItem(
+                selected = false,
+                onClick = { update { it.copy(tvRailStays = !it.tvRailStays) } },
+                headlineContent = { Text(stringResource(R.string.pages_rail_stays)) },
+                supportingContent = { Text(stringResource(R.string.pages_rail_stays_detail)) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = prefs.tvRailStays, onCheckedChange = null) },
             )
         }
         // The overlay and the rail are hidden until called already; the dial only opens when asked.

@@ -18,7 +18,7 @@ import coil3.compose.AsyncImage
  * Cross-fades when [url] changes.
  */
 @Composable
-fun Backdrop(url: String?, modifier: Modifier = Modifier, strength: Float = 1f) {
+fun Backdrop(url: String?, modifier: Modifier = Modifier, strength: Float = 1f, centred: Boolean = false) {
     val bg = MaterialTheme.colorScheme.background
     Crossfade(targetState = url, animationSpec = tween(400), label = "backdrop", modifier = modifier) { target ->
         if (target != null) {
@@ -29,7 +29,9 @@ fun Backdrop(url: String?, modifier: Modifier = Modifier, strength: Float = 1f) 
                 alignment = Alignment.TopCenter,
                 modifier = Modifier.fillMaxSize().drawWithContent {
                     drawContent()
-                    drawRect(
+                    // Words centred on the page (a centred details page): an even shade instead of one from the left.
+                    if (centred) drawRect(bg.copy(alpha = 0.6f * strength))
+                    else drawRect(
                         Brush.horizontalGradient(
                             0f to bg.copy(alpha = 0.92f * strength),
                             0.55f to bg.copy(alpha = 0.35f * strength),

@@ -529,6 +529,13 @@ class TvScreenshotTest {
         org.junit.Assert.assertFalse("Right leaves the rail", focusedHasText("Home"))
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
 
+    /** The rail kept in view (Signal's layout, any theme): its icons beside the page, Home marked; Left still opens it whole. */
+    @Test fun railStays() = prefsShot("tv-rail-stays", dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT, tvRailStays = true, appTheme = dev.nitrate.core.look.AppTheme.SIGNAL), {
+        press("left")
+        org.junit.Assert.assertTrue("Left still reaches the rail", focusedHasText("Home"))
+        press("right")
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+
     /** Fade in on the Top/Bottom bar: nothing over the art until you move up. */
     @Test fun fadeInBar() = prefsShot("tv-home-fade-hidden", dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP, tvMenuAutoHide = true), {
         press("up")
@@ -4505,6 +4512,18 @@ class TvScreenshotTest {
     @Test fun movieVelvet() = themedMovie(dev.nitrate.core.look.AppTheme.VELVET)
     @Test fun moviePosterBoard() = themedMovie(dev.nitrate.core.look.AppTheme.POSTER_BOARD)
     @Test fun movieDrench() = themedMovie(dev.nitrate.core.look.AppTheme.DRENCH)
+
+    /** Details layouts from the design boards, as Customize choices any theme can use. */
+    @Test fun movieCentredVelvet() = layoutMovie("tv-movie-centred", dev.nitrate.core.look.AppTheme.VELVET, dev.nitrate.core.pages.DetailsLayout.CENTRED)
+    @Test fun episodeCatalogueArchive() = layoutMovie("tv-episode-catalogue", dev.nitrate.core.look.AppTheme.ARCHIVE, dev.nitrate.core.pages.DetailsLayout.CATALOGUE, "s1e3")
+    private fun layoutMovie(name: String, theme: dev.nitrate.core.look.AppTheme, layout: dev.nitrate.core.pages.DetailsLayout, id: String = "m1") = shoot(name, setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme, tvDetailsLayout = layout))
+    }) { c ->
+        dev.nitrate.tv.ui.details.DetailsScreen(
+            c.server, id, null, onPlay = { _, _ -> }, onOpen = {},
+            trackSetup = { c.trackSetup(it) }, pickTrack = { item, setup, kind, index -> c.pickTrack(item, setup, kind, index) },
+        )
+    }
 
     private fun themedMovie(theme: dev.nitrate.core.look.AppTheme) = shoot("tv-movie-${theme.name.lowercase()}", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme))

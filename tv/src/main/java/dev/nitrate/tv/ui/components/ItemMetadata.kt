@@ -60,6 +60,9 @@ fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Bo
     }
 }
 
+/** A details page laid out centred (`DetailsLayout.CENTRED`): its title and paragraphs centre their lines too. */
+val LocalCentred = androidx.compose.runtime.compositionLocalOf { false }
+
 /** Logo image when the server has one, otherwise the title in display type. */
 @Composable
 fun TitleOrLogo(item: MediaItem, logoUrl: String?, modifier: Modifier = Modifier) {
@@ -68,7 +71,7 @@ fun TitleOrLogo(item: MediaItem, logoUrl: String?, modifier: Modifier = Modifier
             model = logoUrl,
             contentDescription = item.displayTitle,
             contentScale = ContentScale.Fit,
-            alignment = Alignment.BottomStart,
+            alignment = if (LocalCentred.current) Alignment.BottomCenter else Alignment.BottomStart,
             modifier = modifier.widthIn(max = 420.dp).heightIn(max = 130.dp),
         )
     } else {
@@ -77,6 +80,7 @@ fun TitleOrLogo(item: MediaItem, logoUrl: String?, modifier: Modifier = Modifier
             style = MaterialTheme.typography.displaySmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            textAlign = if (LocalCentred.current) androidx.compose.ui.text.style.TextAlign.Center else null,
             modifier = modifier,
         )
     }
@@ -87,7 +91,7 @@ fun GenreLine(item: MediaItem, modifier: Modifier = Modifier) {
     if (!LocalDisplayPrefs.current.genres) return
     val genres = item.genres.orEmpty().take(4)
     if (genres.isEmpty()) return
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(genres.joinToString("  /  "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }

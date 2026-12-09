@@ -536,3 +536,32 @@ internal fun BarItem(entry: NavEntry, emphasis: Boolean = false, modifier: Modif
         }
     }
 }
+
+/**
+ * The side rail kept in view: a narrow strip of the stops' icons in the theme's raised colour, the
+ * open page's filled with the focus colour (the theme's "you are here"). Only shown: nothing here
+ * takes focus, so moving off the page still opens the whole rail as before.
+ */
+@Composable
+internal fun RailStrip(stops: List<NavEntry>) {
+    val scheme = androidx.tv.material3.MaterialTheme.colorScheme
+    val black = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack
+    Column(
+        Modifier.fillMaxHeight().width(RailStripWidth).background(if (black) Color.Black else scheme.surface)
+            .padding(top = 40.dp, bottom = 24.dp).verticalScroll(rememberScrollState(), enabled = false),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        stops.forEach { entry ->
+            val here = entry.selected || entry.children.any { it.selected }
+            Box(
+                Modifier.size(40.dp).background(if (here) scheme.inverseSurface else Color.Transparent, androidx.tv.material3.MaterialTheme.shapes.small),
+                contentAlignment = Alignment.Center,
+            ) {
+                StopIcon(entry, Modifier.size(22.dp), tint = if (here) scheme.inverseOnSurface else scheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+internal val RailStripWidth = 72.dp

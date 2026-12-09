@@ -4632,4 +4632,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_update_something_playing">Something is playing; restarting now would stop it.</string>
     <string name="srv_watched_title_count">Send between 1 and %1$s titles.</string>
     <!-- end srv -->
+    <string name="dp_details_standard">Standard</string>
+    <string name="dp_details_standard_detail">The title and its facts at the left, over the picture.</string>
+    <string name="dp_details_centred">Centred</string>
+    <string name="dp_details_centred_detail">The title, its facts and its buttons centred on the page.</string>
+    <string name="dp_details_catalogue">Catalogue</string>
+    <string name="dp_details_catalogue_detail">The file's technical details in a panel beside the title.</string>
 </resources>

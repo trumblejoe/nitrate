@@ -229,6 +229,8 @@ fun TvMenu(
     more: List<NavEntry> = emptyList(),
     /** The overlay: the arrow that opens it past the page's edge (Up past the top, as the dial). */
     opensWith: Key = Key.DirectionUp,
+    /** The side rail: keep a column of its stops' icons in view at its edge, the open page's marked (Customize's "Keep the rail in view"). */
+    railStays: Boolean = false,
     content: @Composable (MenuInsets) -> Unit,
 ) {
     // A hidden menu takes no room of its own: it fades in over the page on every page, not only
@@ -377,7 +379,13 @@ fun TvMenu(
     ) {
         when (style) {
             TvMenuStyle.OVERLAY, TvMenuStyle.LEFT, TvMenuStyle.RIGHT -> Box(Modifier.fillMaxSize()) {
-                page(MenuInsets())
+                // The rail kept in view: its icons in a strip of their own beside the page (shown only;
+                // ◀ or ▶ off the page still opens the whole rail over it, focus on the open page's stop).
+                if (railStays && style.rail) androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+                    if (style == TvMenuStyle.RIGHT) Box(Modifier.weight(1f)) { page(MenuInsets()) }
+                    RailStrip(stops)
+                    if (style != TvMenuStyle.RIGHT) Box(Modifier.weight(1f)) { page(MenuInsets()) }
+                } else page(MenuInsets())
                 // Hidden, the menu has nothing focus could move to: these slivers at the edges are
                 // where moving off the page goes (the page's exit sends it on to the menu or corner).
                 // (The overlay's: on the edge its arrow leads to; along the top for Up.)
@@ -539,7 +547,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     }
     TvMenu(
         style, stops, marked.dial(prefs).map { it?.live() }, overlay, autoHide = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE, corner = corner,
-        more = more,
+        more = more, railStays = prefs.tvRailStays,
     ) { insets ->
         CompositionLocalProvider(LocalSectionHost provides sectionHost) {
             ThemedPage(pageKey, insets, customize) { content(insets) }

@@ -111,9 +111,17 @@ internal fun Header(
 ) {
     // Music pages have more buttons in a row.
     val wideHeader = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
+    // Customize's layout: the title at the left (standard), centred, or with a panel of the file's facts beside it.
+    val layout = LocalDisplayPrefs.current.tvDetailsLayout
+    val centred = layout == dev.nitrate.core.pages.DetailsLayout.CENTRED && !wideHeader
+    val factsPanel = layout == dev.nitrate.core.pages.DetailsLayout.CATALOGUE && !wideHeader && item.isPlayable
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalCentred provides centred) {
     Column(
-        Modifier.padding(start = PagePadding, end = PagePadding, top = 48.dp).fillMaxWidth(if (wideHeader) 0.95f else 0.6f),
+        if (centred) Modifier.padding(start = PagePadding + 96.dp, end = PagePadding + 96.dp, top = 48.dp).fillMaxWidth()
+        else Modifier.padding(start = PagePadding, end = PagePadding, top = 48.dp).fillMaxWidth(if (wideHeader) 0.95f else 0.6f),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Spacer(Modifier.height(24.dp))
         if (item.kind == ItemKind.EPISODE) {
@@ -123,6 +131,7 @@ internal fun Header(
             Text(
                 if (safe.spoiler) safe.name else listOfNotNull(item.indexNumber?.let { "$it." }, item.name).joinToString(" "),
                 style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null,
             )
             EpisodeNeighbours(item, state, onOpen)
         } else if (season != null) {
@@ -152,7 +161,7 @@ internal fun Header(
         }
         val prefs = LocalDisplayPrefs.current
         item.tagline?.takeIf { prefs.tagline && season == null }?.let {
-            Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
+            Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, textAlign = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null)
         }
         // A season's own description when it has one, else the show's. Spoiler hiding goes by what the
         // page is about (the season on a season's page): until it's seen, the description waits.
@@ -212,7 +221,7 @@ internal fun Header(
             // At its own width, past the header's text column when it needs to be: never squeezed, so More
             // and the round buttons always show whole.
             Row(
-                Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
+                Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
@@ -253,7 +262,7 @@ internal fun Header(
             actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             // What Play starts with: sound, subtitles and which version, in one quiet line.
             StartsWithLine(item, playTarget, trackSetup, pickTrack, chat, removeMadeTrack)
-            if (item.isPlayable) TechnicalLines(item)
+            if (item.isPlayable && !factsPanel) TechnicalLines(item)
             if (moreOpen) MorePanel(item, repository, playTarget, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) }, onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) },
                 places = placesOf(item, season, state, onOpen)) { moreOpen = false }
         }
@@ -265,6 +274,10 @@ internal fun Header(
                 style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
             )
         }
+    }
+    }
+    // Catalogue: the file's facts in a panel of their own beside the title.
+    if (factsPanel) TechnicalPanel(item, Modifier.weight(1f).padding(top = 96.dp, end = PagePadding))
     }
 }
 
@@ -665,6 +678,7 @@ private fun Description(text: String, title: String) {
     ) {
         Text(
             text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            textAlign = if (dev.nitrate.tv.ui.components.LocalCentred.current) androidx.compose.ui.text.style.TextAlign.Center else null,
             onTextLayout = { cut = it.hasVisualOverflow },
             modifier = Modifier.padding(vertical = 2.dp),
         )
