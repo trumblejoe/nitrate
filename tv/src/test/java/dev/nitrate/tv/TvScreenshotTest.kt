@@ -219,6 +219,8 @@ class TvScreenshotTest {
     @Test fun homePaperRows() = themedHome(dev.nitrate.core.look.AppTheme.PAPER, dev.nitrate.core.pages.PageArrangement.STACKED)
     @Test fun homeSignalRows() = themedHome(dev.nitrate.core.look.AppTheme.SIGNAL, dev.nitrate.core.pages.PageArrangement.STACKED)
     @Test fun homeVelvetRows() = themedHome(dev.nitrate.core.look.AppTheme.VELVET, dev.nitrate.core.pages.PageArrangement.STACKED)
+    /** Drench: the page's surfaces take the focused title's colour once focus rests (core `look/Drench`). */
+    @Test fun homeDrenchRows() = themedHome(dev.nitrate.core.look.AppTheme.DRENCH, dev.nitrate.core.pages.PageArrangement.STACKED)
     @Test fun homePosterBoardRows() = themedHome(dev.nitrate.core.look.AppTheme.POSTER_BOARD, dev.nitrate.core.pages.PageArrangement.STACKED)
     @Test fun homeMarqueeFullArt() = themedHome(dev.nitrate.core.look.AppTheme.MARQUEE, dev.nitrate.core.pages.PageArrangement.FULL_ART)
 
@@ -4502,6 +4504,7 @@ class TvScreenshotTest {
     /** A movie's page in Velvet and Poster board: the theme's buttons, corners and focus over the title's art. */
     @Test fun movieVelvet() = themedMovie(dev.nitrate.core.look.AppTheme.VELVET)
     @Test fun moviePosterBoard() = themedMovie(dev.nitrate.core.look.AppTheme.POSTER_BOARD)
+    @Test fun movieDrench() = themedMovie(dev.nitrate.core.look.AppTheme.DRENCH)
 
     private fun themedMovie(theme: dev.nitrate.core.look.AppTheme) = shoot("tv-movie-${theme.name.lowercase()}", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme))

@@ -772,6 +772,11 @@ class ScreenshotTest {
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.EDITORIAL))
     }) { DetailsScreen(it, "series-1", null) }
 
+    /** Drench: the page and its sheets in the show's own colour. */
+    @Test fun seriesDrench() = shoot("phone-series-drench", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.DRENCH))
+    }) { DetailsScreen(it, "series-1", null) }
+
     @Test fun seriesPaper() = shoot("phone-series-paper", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER))
     }) { DetailsScreen(it, "series-1", null) }

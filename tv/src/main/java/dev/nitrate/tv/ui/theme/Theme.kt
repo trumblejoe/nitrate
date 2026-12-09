@@ -160,13 +160,16 @@ private fun shapesOf(t: ThemeTokens) = Shapes(
 @Composable
 fun NitrateTheme(content: @Composable () -> Unit) {
     val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
-    val tokens = prefs.appTheme.darkTokens
+    // Drench follows the title in front (show-views `look/Drenching`); the first theme holds the state.
+    val drench = dev.nitrate.showviews.look.LocalDrench.current ?: androidx.compose.runtime.remember { dev.nitrate.showviews.look.DrenchState() }
+    val tokens = dev.nitrate.showviews.look.rememberDrenched(prefs.appTheme, prefs.appTheme.darkTokens, drench)
     val scheme = schemeOf(tokens, prefs.accent.argb?.let { Color(it) }, prefs.trueBlack)
     MaterialTheme(colorScheme = scheme, shapes = shapesOf(tokens), typography = typographyOf(tokens)) {
         // Text outside a tv Surface (most screens, and dialogs) would otherwise default to black.
         CompositionLocalProvider(
             androidx.tv.material3.LocalContentColor provides scheme.onSurface,
             LocalThemeTokens provides tokens,
+            dev.nitrate.showviews.look.LocalDrench provides drench,
             content = content,
         )
     }

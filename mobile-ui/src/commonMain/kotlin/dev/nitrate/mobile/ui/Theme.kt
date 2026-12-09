@@ -233,7 +233,9 @@ private fun shapesOf(t: dev.nitrate.core.look.ThemeTokens) = androidx.compose.ma
 @Composable
 private fun NitrateTheme(dark: Boolean, content: @Composable () -> Unit) {
     val prefs = LocalDisplayPrefs.current
-    val tokens = if (dark) prefs.appTheme.darkTokens else prefs.appTheme.tokens
+    // Drench follows the title in front (show-views `look/Drenching`); the first theme holds the state.
+    val drench = dev.nitrate.showviews.look.LocalDrench.current ?: androidx.compose.runtime.remember { dev.nitrate.showviews.look.DrenchState() }
+    val tokens = dev.nitrate.showviews.look.rememberDrenched(prefs.appTheme, if (dark) prefs.appTheme.darkTokens else prefs.appTheme.tokens, drench)
     var scheme = if (dark) darkSchemeOf(tokens) else lightSchemeOf(tokens)
     prefs.fixedAccent?.let {
         // Selected chips and similar highlights take a muted version of the accent.
@@ -249,6 +251,7 @@ private fun NitrateTheme(dark: Boolean, content: @Composable () -> Unit) {
             androidx.compose.material3.LocalContentColor provides scheme.onSurface,
             // The theme as drawn here (light or dark), for focus marks, edges and fades (show-views `look`).
             dev.nitrate.showviews.look.LocalThemeTokens provides tokens,
+            dev.nitrate.showviews.look.LocalDrench provides drench,
             content = content,
         )
     }

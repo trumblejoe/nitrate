@@ -161,6 +161,8 @@ fun DetailsScreen(
     val tint = dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(item) ?: repository.imageUrl(item, ImageKind.PRIMARY, 360))
     // The same colour gives the show its own subtitle look (smart styling).
     androidx.compose.runtime.LaunchedEffect(tint, item.id) { tint?.let { onArtColor(item, it.toArgb()) } }
+    // Drench takes the title's colour while its page is open.
+    dev.nitrate.showviews.look.DrenchFrom(tint)
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.partners.LocalPartnerProgress provides partnerProgress, dev.nitrate.tv.ui.lists.LocalDialogTint provides tint) {
     Box(Modifier.fillMaxSize()) {
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize())

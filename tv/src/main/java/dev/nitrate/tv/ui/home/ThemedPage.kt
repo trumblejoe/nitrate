@@ -115,6 +115,8 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ni
     val clear = Modifier.padding(start = insets.start, top = insets.top, end = insets.end, bottom = insets.bottom)
     val behind = remember { dev.nitrate.tv.ui.effects.ThemeBehind() }
     val backdrop = pageKey?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
+    // Drench takes the focused title's colour (only read in Drench: the picture's colour costs a small download).
+    if (dev.nitrate.core.look.Drench.moves(prefs.appTheme)) dev.nitrate.showviews.look.DrenchFrom(dev.nitrate.tv.ui.effects.rememberArtColor(behind.artwork))
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.effects.LocalThemeBehind provides behind) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             if (behind.titles > 0 || !backdrop.followsTitle) dev.nitrate.tv.ui.effects.PageBackground(backdrop, behind.artwork, clean = behind.clean)
