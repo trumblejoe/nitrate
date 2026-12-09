@@ -47,7 +47,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 ## Housekeeping
 
 - Translation-ready text, what's left: language names in track lists (`languageName`, an English table in core) and the Companion's messages to the apps (still English sentences) into codes the apps translate.
-- English still built in shared code: desktop mpv's "off (CPU)" in Info; numbers in sizes, dates and frame rates are written the English way (no locale number format); the screenplay transfer page and its HTTP messages (`TransferServer`).
+- English still built in shared code: numbers in sizes, dates and frame rates are written the English way (no locale number format); the screenplay transfer page and its HTTP messages (`TransferServer`).
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).
 - Panes: a stained-glass look for the panes (leaded lines over the pictures) as an alternative to the clear front pane.

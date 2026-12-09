@@ -90,6 +90,7 @@ import dev.nitrate.mobile.platform.DesktopVolume
 import dev.nitrate.mobile.platform.DesktopWindow
 import dev.nitrate.mobile.platform.PlatformBackHandler
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.desktop_player_hwdec_off
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.player_desktop_audio
 import dev.nitrate.mobile.ui.res.player_desktop_back
@@ -852,6 +853,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
     val decoding = remember(mpvRows) { session.player.decoding() }
     val processing = session.soundProcessing.collectAsState().value
     val processingText = processing?.text()
+    val hwdecOff = stringResource(Res.string.desktop_player_hwdec_off)
     // This playback as a report, as the phone's Info sends: what was played and how, with mpv's readings.
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
@@ -886,7 +888,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
             serverReport = session.serverReport.collectAsState().value,
         ).map { s ->
             val rows = s.rows.map { (k, v) -> k.text() to v.text() }
-            if (s.title.key == "info_this_device") thisComputer to rows + listOfNotNull(processingText?.let { p -> audioProcessing to p }) + mpvRows.map { (k, v) -> k.text() to v } else s.title.text() to rows
+            if (s.title.key == "info_this_device") thisComputer to rows + listOfNotNull(processingText?.let { p -> audioProcessing to p }) + mpvRows.map { (k, v) -> k.text() to (if (k.key == "mpvinfo_hardware_decoding" && v == "no") hwdecOff else v) } else s.title.text() to rows
         }
     NitrateDialog(
         onDismissRequest = onDismiss,

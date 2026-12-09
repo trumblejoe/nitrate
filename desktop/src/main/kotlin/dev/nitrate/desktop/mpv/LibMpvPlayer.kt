@@ -232,7 +232,7 @@ class LibMpvPlayer(
         fun s(name: String) = api.getString(name)?.takeIf { it.isNotBlank() }
         return listOfNotNull(
             s("video-codec")?.let { dev.nitrate.core.words.words("mpvinfo_video_decoder") to it },
-            dev.nitrate.core.words.words("mpvinfo_hardware_decoding") to (s("hwdec-current")?.takeIf { it != "no" } ?: "off (CPU)"),
+            dev.nitrate.core.words.words("mpvinfo_hardware_decoding") to (s("hwdec-current") ?: "no"),
             s("current-vo")?.let { dev.nitrate.core.words.words("mpvinfo_video_output") to it },
             listOfNotNull(s("video-params/w"), s("video-params/h")).takeIf { it.size == 2 }?.let { dev.nitrate.core.words.words("mpvinfo_picture") to it.joinToString("×") + (s("video-params/pixelformat")?.let { f -> " · $f" } ?: "") },
             s("video-params/gamma")?.let { g -> dev.nitrate.core.words.words("mpvinfo_colour") to listOfNotNull(s("video-params/primaries"), g).joinToString(" · ") },
