@@ -570,8 +570,8 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                 set { it.copy(captionSize = (it.captionSize ?: dev.nitrate.core.pages.CaptionSize.NORMAL).cycleNext()) }
             }
             if (arrangement != PageArrangement.FULL_ART) {
-                ChoiceItem(stringResource(R.string.customize_panel_focus_style), (look.focusStyle ?: dev.nitrate.core.pages.FocusStyle.GROW).label.text()) {
-                    set { it.copy(focusStyle = (it.focusStyle ?: dev.nitrate.core.pages.FocusStyle.GROW).cycleNext()) }
+                ChoiceItem(stringResource(R.string.customize_panel_focus_style), (look.focusStyle ?: dev.nitrate.core.pages.FocusStyle.THEME).label.text()) {
+                    set { it.copy(focusStyle = (it.focusStyle ?: dev.nitrate.core.pages.FocusStyle.THEME).cycleNext()) }
                 }
                 ChoiceItem(stringResource(R.string.customize_panel_card_corners), (look.cardCorners ?: dev.nitrate.core.pages.CardCorners.ROUNDED).label.text()) {
                     set { it.copy(cardCorners = (it.cardCorners ?: dev.nitrate.core.pages.CardCorners.ROUNDED).cycleNext()) }

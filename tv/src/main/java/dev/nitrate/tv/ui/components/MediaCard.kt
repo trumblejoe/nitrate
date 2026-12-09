@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import dev.nitrate.showviews.look.focusMarkExtras
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -99,6 +100,7 @@ fun MediaCard(
                 .cardFx(item.id).returnFocus(item.id)
                 .fillMaxWidth()
                 .aspectRatio(aspectRatio)
+                .then(if (look.marked) Modifier.focusMarkExtras(focused, look.corners) else Modifier)
                 .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
                 .onPlayKey(onPlay),
         ) {
@@ -241,12 +243,18 @@ fun MediaCard(
 }
 
 
-/** How a card shows focus ([dev.nitrate.core.pages.FocusStyle]): its scale, frame and glow. */
+/**
+ * How a card shows focus ([dev.nitrate.core.pages.FocusStyle]): its scale, frame and glow, and with
+ * the theme's own mark what a frame can't draw ([marked]: put show-views `focusMarkExtras` on the
+ * card with [corners]).
+ */
 class CardFocusLook(
     val shape: androidx.tv.material3.CardShape,
     val scale: androidx.tv.material3.CardScale,
     val border: androidx.tv.material3.CardBorder,
     val glow: androidx.tv.material3.CardGlow,
+    val corners: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape,
+    val marked: Boolean = false,
 )
 
 /** How a card shows focus, and its corners ([square]: the frame follows the square edge too). */
@@ -259,6 +267,22 @@ fun cardFocusLook(style: dev.nitrate.core.pages.FocusStyle, square: Boolean = fa
     val frame = { width: Dp, color: Color -> androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(width, color), shape = corners) }
     val shape = androidx.tv.material3.CardDefaults.shape(shape = corners)
     return when (style) {
+        // The app theme's focus mark (show-views `cardMark`).
+        dev.nitrate.core.pages.FocusStyle.THEME -> {
+            val m = dev.nitrate.showviews.look.cardMark(dev.nitrate.tv.ui.theme.LocalThemeTokens.current)
+            val clear = androidx.compose.ui.graphics.Color.Transparent
+            CardFocusLook(
+                shape,
+                androidx.tv.material3.CardDefaults.scale(focusedScale = m.scale),
+                androidx.tv.material3.CardDefaults.border(
+                    border = if (m.restFrameWidth > 0.dp) frame(m.restFrameWidth, m.restFrameColor) else androidx.tv.material3.Border.None,
+                    focusedBorder = if (m.frameWidth > 0.dp) frame(m.frameWidth, m.frameColor) else frame(0.dp, clear),
+                ),
+                if (m.glowRadius > 0.dp) androidx.tv.material3.CardDefaults.glow(focusedGlow = androidx.tv.material3.Glow(m.glowColor, m.glowRadius))
+                else androidx.tv.material3.CardDefaults.glow(),
+                corners, m.extras,
+            )
+        }
         // The TV's own: grows a little with a frame in the theme's focus colour (the theme's slate border was lost on artwork).
         dev.nitrate.core.pages.FocusStyle.GROW -> CardFocusLook(
             shape, androidx.tv.material3.CardDefaults.scale(),

@@ -2085,6 +2085,13 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.InkColourDialog(dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.CRESSIDA, inkTint = dev.nitrate.core.rows.InkTint.CUSTOM, inkArgb = 0xFF3FC6A0L), onSave = {}, onDismiss = {})
     }
 
+    /** A dialog in Poster board: square, with the theme's thick outline round the dark glass. */
+    @Test fun inkColourDialogPosterBoard() = shoot("phone-ink-colour-poster-board", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.POSTER_BOARD))
+    }) {
+        dev.nitrate.mobile.ui.InkColourDialog(dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.CRESSIDA, inkTint = dev.nitrate.core.rows.InkTint.CUSTOM, inkArgb = 0xFF3FC6A0L), onSave = {}, onDismiss = {})
+    }
+
     @Test fun remote() = shoot("phone-remote") { dev.nitrate.mobile.ui.RemoteScreen(it, "s1") }
 
     /**

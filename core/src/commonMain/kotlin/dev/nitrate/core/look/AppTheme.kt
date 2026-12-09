@@ -113,7 +113,7 @@ enum class AppTheme {
             focus = 0xFFFFE14D, lightAccent = 0xFF6B5A00, alert = 0xFFFF5C39,
             cornerSmall = 0, cornerMedium = 0, cornerLarge = 0,
             titleFont = ThemeFont.ANTON, bodyFont = ThemeFont.WORK_SANS, labelFont = ThemeFont.WORK_SANS,
-            focusMark = FocusMark.JUMP, surfaceStyle = SurfaceStyle.OUTLINED, lineWidth = 2, focusWidth = 8,
+            focusMark = FocusMark.JUMP, surfaceStyle = SurfaceStyle.OUTLINED, lineWidth = 2, focusWidth = 10,
         )
         SOFT -> ThemeTokens(
             ground = 0xFF1E1B2E, raised = 0xFF2A2640, raisedHigh = 0xFF34304D, line = 0xFF423C61,

@@ -245,7 +245,12 @@ private fun NitrateTheme(dark: Boolean, content: @Composable () -> Unit) {
     }
     // Words with no colour of their own follow the scheme too (dark pages inside a light app, and back).
     MaterialTheme(colorScheme = scheme, typography = typographyOf(tokens), shapes = shapesOf(tokens)) {
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onSurface, content = content)
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides scheme.onSurface,
+            // The theme as drawn here (light or dark), for focus marks, edges and fades (show-views `look`).
+            dev.nitrate.showviews.look.LocalThemeTokens provides tokens,
+            content = content,
+        )
     }
 }
 

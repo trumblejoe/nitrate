@@ -121,7 +121,7 @@ data class DisplayPrefs(
     /** Full art: ▲▼ step along the row as ◀▶ do, going to the row above or below only past its first or last title. */
     val tvUpDownAlong: Boolean = false,
     /** How the focused card shows (per page through [PageLook.focusStyle]). */
-    val tvFocusStyle: FocusStyle = FocusStyle.GROW,
+    val tvFocusStyle: FocusStyle = FocusStyle.THEME,
     /** Cards' corners and the gap between them (per page through [PageLook]). */
     val tvCardCorners: CardCorners = CardCorners.ROUNDED,
     val tvCardSpacing: CardSpacing = CardSpacing.NORMAL,
@@ -284,9 +284,13 @@ enum class CardSpacing(val label: Words, val dp: Int) { TIGHT(words("dp_tight"),
 @Serializable
 enum class ProgressStyle(val label: Words) { BAR(words("dp_bar")), CIRCLE(words("dp_circle")), NONE(words("dp_none")) }
 
-/** How the focused card shows on TV. Grow is the TV's own way; the others keep rows still. */
+/**
+ * How the focused card shows on TV. The theme's own (the default) draws the app theme's focus mark
+ * (core `look/FocusMark`); Grow is the TV's own way; the others keep rows still.
+ */
 @Serializable
 enum class FocusStyle(val label: Words, val note: Words) {
+    THEME(words("dp_theme_s_own"), words("dp_focus_as_theme_shows_it")),
     GROW(words("dp_grow"), words("dp_focused_card_grows_little")),
     OUTLINE(words("dp_outline"), words("dp_white_frame_nothing_moves")),
     GLOW(words("dp_glow"), words("dp_soft_glow_accent_colour")),

@@ -2533,6 +2533,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_grow">Grow</string>
     <string name="dp_focused_card_grows_little">The focused card grows a little</string>
     <string name="dp_outline">Outline</string>
+    <string name="dp_focus_as_theme_shows_it">As the theme shows focus: a glow, a frame, a fill or a jump</string>
     <string name="dp_white_frame_nothing_moves">A white frame, nothing moves</string>
     <string name="dp_glow">Glow</string>
     <string name="dp_soft_glow_accent_colour">A soft glow in the accent colour, nothing moves</string>

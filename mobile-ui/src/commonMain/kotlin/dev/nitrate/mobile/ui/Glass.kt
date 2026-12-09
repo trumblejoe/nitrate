@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.showviews.look.surfaceEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -54,19 +55,28 @@ private fun OnGlass(content: @Composable () -> Unit) = AlwaysDark {
     MaterialTheme(colorScheme = scheme.copy(surface = Color.Transparent), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) { content() }
 }
 
-/** Dark glass (core `DarkGlass`), tinted with [LocalDialogTint] where there is one, with its light edge, in [shape]. */
+/**
+ * Dark glass (core `DarkGlass`), tinted with [LocalDialogTint] where there is one, with the theme's
+ * edge (show-views `surfaceEdge`: Glass's light edge, Velvet's double line, Poster board's outline…),
+ * in [shape].
+ */
 @Composable
 fun Modifier.darkGlass(shape: Shape, solid: Boolean = false): Modifier {
     val tint = LocalDialogTint.current
     // The glass in the app theme's own colours.
-    val base = DarkGlass.plainFor(LocalDisplayPrefs.current.appTheme.darkTokens)
+    val tokens = LocalDisplayPrefs.current.appTheme.darkTokens
+    val base = DarkGlass.plainFor(tokens)
     val pane = DarkGlass.tinted(tint?.toArgb()?.toLong()?.and(0xFFFFFFFFL), base).map { Color(it) }
     return this.clip(shape)
         // Over a page's words (a dialog), nothing shows through: sharp text behind would fight its own.
         .then(if (solid) Modifier.background(Color(base[2] or 0xFF000000), shape) else Modifier)
         .background(Brush.verticalGradient(pane), shape)
-        .border(1.dp, Brush.verticalGradient(DarkGlass.EDGE.map { Color(it) }), shape)
+        .surfaceEdge(tokens, shape, DarkGlass.EDGE.map { Color(it) })
 }
+
+/** A dialog's or sheet's corners in the theme: a little rounder than its panels, none in the square themes. */
+@Composable
+fun glassCorner(): androidx.compose.ui.unit.Dp = (LocalDisplayPrefs.current.appTheme.tokens.cornerLarge * 7 / 6).dp
 
 /**
  * Every dialog's frame (in place of Material's `AlertDialog`, the same slots): dark glass, tinted by
@@ -89,7 +99,7 @@ fun NitrateDialog(
     // contents' width followed the window's (a list of switches), and never settle.
     BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier.padding(horizontal = 24.dp, vertical = 24.dp), properties = properties) {
         OnGlass {
-        Column(Modifier.darkGlass(RoundedCornerShape(28.dp), solid = true).padding(24.dp)) {
+        Column(Modifier.darkGlass(RoundedCornerShape(glassCorner()), solid = true).padding(24.dp)) {
             icon?.let {
                 Box(Modifier.padding(bottom = 16.dp).align(Alignment.CenterHorizontally)) {
                     CompositionLocalProvider(LocalContentColor provides accentColor()) { it() }
@@ -137,7 +147,7 @@ fun NitrateSheet(
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
-        Column(Modifier.fillMaxWidth().darkGlass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), solid = solid).windowInsetsPadding(BottomSheetDefaults.windowInsets)) {
+        Column(Modifier.fillMaxWidth().darkGlass(RoundedCornerShape(topStart = glassCorner(), topEnd = glassCorner()), solid = solid).windowInsetsPadding(BottomSheetDefaults.windowInsets)) {
             Box(
                 Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp).size(width = 36.dp, height = 4.dp)
                     .background(Color.White.copy(alpha = 0.35f), RoundedCornerShape(2.dp)),

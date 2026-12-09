@@ -46,6 +46,7 @@ import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.components.fadingEdges
 import dev.nitrate.tv.ui.rows.ignoreHeldSelect
 import kotlinx.coroutines.launch
+import dev.nitrate.showviews.look.surfaceEdge
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 
@@ -118,13 +119,15 @@ fun SidePanel(width: Int, content: @Composable () -> Unit) {
                 androidx.compose.ui.graphics.Color(dev.nitrate.core.look.DarkGlass.tinted(tint?.let { dev.nitrate.tv.ui.effects.argbOf(it) }, base)[0]), label = "glass",
             )
             val pane = dev.nitrate.core.look.DarkGlass.tinted(tint?.let { dev.nitrate.tv.ui.effects.argbOf(it) }, base).map { androidx.compose.ui.graphics.Color(it) }
-            val shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
+            // The theme's panel corners (none in the square themes) and edge (show-views `surfaceEdge`).
+            val tokens = dev.nitrate.tv.ui.theme.LocalThemeTokens.current
+            val shape = RoundedCornerShape(topStart = tokens.cornerLarge.dp, bottomStart = tokens.cornerLarge.dp)
             androidx.compose.foundation.layout.Box(
                 Modifier.width(panel).fillMaxHeight()
                     // Solid underneath: the page's words never show through the panel's own.
                     .background(androidx.compose.ui.graphics.Color(base[2] or 0xFF000000), shape)
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(glass) + pane.drop(1)), shape)
-                    .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(dev.nitrate.core.look.DarkGlass.EDGE.map { androidx.compose.ui.graphics.Color(it) }), shape),
+                    .surfaceEdge(tokens, shape, dev.nitrate.core.look.DarkGlass.EDGE.map { androidx.compose.ui.graphics.Color(it) }, dev.nitrate.showviews.look.OpenSide.START),
             ) { content() }
         }
     }

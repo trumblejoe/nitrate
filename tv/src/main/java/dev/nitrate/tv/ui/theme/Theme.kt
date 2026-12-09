@@ -23,8 +23,11 @@ import dev.nitrate.core.look.AppTheme
 import dev.nitrate.core.look.ThemeFont
 import dev.nitrate.core.look.ThemeTokens
 
-/** The chosen theme's values, for what Material's roles don't cover (the focus frame's colour). */
-val LocalThemeTokens = staticCompositionLocalOf { AppTheme.DEFAULT.tokens }
+/**
+ * The chosen theme's values (its dark tokens), for what Material's roles don't cover: focus marks,
+ * edges, fades. The same local the shared views and the phone read (show-views `look/ThemeMarks`).
+ */
+val LocalThemeTokens = dev.nitrate.showviews.look.LocalThemeTokens
 
 /** The colour of the frame or glow round whatever has focus. */
 val ThemeTokens.focusColor: Color get() = Color(focus)
@@ -40,6 +43,7 @@ private fun schemeOf(t: ThemeTokens, fixedAccent: Color?, trueBlack: Boolean): a
     val raisedHigh = if (trueBlack) Color(0xFF1A1A1E) else Color(t.raisedHigh)
     val ink = Color(t.ink)
     val accent = fixedAccent ?: Color(t.accent)
+    val fills = t.focusMark == dev.nitrate.core.look.FocusMark.FILL || t.focusMark == dev.nitrate.core.look.FocusMark.JUMP
     // Words on the accent: the theme's own pairing, or dark or white on a colour the user fixed.
     val onAccent = when {
         fixedAccent == null -> Color(t.onAccent)
@@ -59,9 +63,10 @@ private fun schemeOf(t: ThemeTokens, fixedAccent: Color?, trueBlack: Boolean): a
         onSecondaryContainer = lerp(ink, accent, 0.2f),
         tertiary = Color(t.inkMuted),
         onTertiary = ground,
-        // Focused surfaces turn to the theme's ink, words on them to its ground.
-        inverseSurface = ink,
-        inverseOnSurface = raised,
+        // Focused buttons and list items turn to the theme's ink, words on them to its ground; where
+        // the theme's focus fills (Signal, Drench, Poster board), to the focus colour.
+        inverseSurface = if (fills) Color(t.focus) else ink,
+        inverseOnSurface = if (fills) Color(t.onAccent) else raised,
         // The accent where it sits on ink (a focused list item's value).
         inversePrimary = lerp(accent, Color.Black, 0.55f),
         borderVariant = lerp(raised, Color(t.line), 0.6f),

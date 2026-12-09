@@ -213,6 +213,13 @@ class TvScreenshotTest {
     @Test fun homeMarqueeRows() = themedHome(dev.nitrate.core.look.AppTheme.MARQUEE, dev.nitrate.core.pages.PageArrangement.STACKED)
     @Test fun homeArchiveRows() = themedHome(dev.nitrate.core.look.AppTheme.ARCHIVE, dev.nitrate.core.pages.PageArrangement.STACKED)
     @Test fun homeSoftRows() = themedHome(dev.nitrate.core.look.AppTheme.SOFT, dev.nitrate.core.pages.PageArrangement.STACKED)
+    // The newer themes' focus marks on the first card: Editorial's ink bar, Paper's red bar and ink frame (its dark twin),
+    // Signal's mint frame, Velvet's traced gold frame, Poster board's jump and yellow shadow.
+    @Test fun homeEditorialRows() = themedHome(dev.nitrate.core.look.AppTheme.EDITORIAL, dev.nitrate.core.pages.PageArrangement.STACKED)
+    @Test fun homePaperRows() = themedHome(dev.nitrate.core.look.AppTheme.PAPER, dev.nitrate.core.pages.PageArrangement.STACKED)
+    @Test fun homeSignalRows() = themedHome(dev.nitrate.core.look.AppTheme.SIGNAL, dev.nitrate.core.pages.PageArrangement.STACKED)
+    @Test fun homeVelvetRows() = themedHome(dev.nitrate.core.look.AppTheme.VELVET, dev.nitrate.core.pages.PageArrangement.STACKED)
+    @Test fun homePosterBoardRows() = themedHome(dev.nitrate.core.look.AppTheme.POSTER_BOARD, dev.nitrate.core.pages.PageArrangement.STACKED)
     @Test fun homeMarqueeFullArt() = themedHome(dev.nitrate.core.look.AppTheme.MARQUEE, dev.nitrate.core.pages.PageArrangement.FULL_ART)
 
     /** Full art in Marquee with the caption box and the menu open: the box, the menu and its glass in the theme's colours. */
@@ -5044,6 +5051,19 @@ class TvScreenshotTest {
         }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }
         compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-panel.png")
     }
+
+    /** The side panel in a theme's edge: Velvet's double line, Poster board's thick outline and square corners. */
+    private fun themedSidePanel(theme: dev.nitrate.core.look.AppTheme) {
+        val name = "tv-panel-${theme.name.lowercase()}"
+        shoot("$name-page", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme)) }, act = {
+            compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("More")), useUnmergedTree = true)
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }
+        compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun sidePanelVelvet() = themedSidePanel(dev.nitrate.core.look.AppTheme.VELVET)
+    @Test fun sidePanelPosterBoard() = themedSidePanel(dev.nitrate.core.look.AppTheme.POSTER_BOARD)
 
     /** The details page's More panel: everything the action row leaves out. */
     @Test fun detailsMore() {

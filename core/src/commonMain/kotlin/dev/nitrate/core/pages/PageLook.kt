@@ -155,15 +155,15 @@ object PageLooks {
 enum class LayoutPreset(val label: Words, val detail: Words, val look: PageLook) {
     CINEMATIC(
         words("plook_cinematic"), words("plook_one_title_fills_screen"),
-        PageLook(PageArrangement.FULL_ART, CaptionCorner.BOTTOM_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.NORMAL),
+        PageLook(PageArrangement.FULL_ART, CaptionCorner.BOTTOM_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.THEME, CardCorners.ROUNDED, CardSpacing.NORMAL),
     ),
     CLASSIC(
         words("plook_classic_rows"), words("plook_rows_stacked_down_page"),
-        PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.NORMAL),
+        PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.THEME, CardCorners.ROUNDED, CardSpacing.NORMAL),
     ),
     SHOWCASE(
         words("plook_showcase"), words("plook_one_row_time_over"),
-        PageLook(PageArrangement.ROWS, CaptionCorner.ALTERNATE, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.PARTIAL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.ROOMY),
+        PageLook(PageArrangement.ROWS, CaptionCorner.ALTERNATE, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.PARTIAL, false, FocusStyle.THEME, CardCorners.ROUNDED, CardSpacing.ROOMY),
     ),
     COMPACT(
         words("plook_compact"), words("plook_stacked_rows_short_captions"),
