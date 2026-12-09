@@ -429,12 +429,12 @@ private fun Deck(args: ShowArgs, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Shuffle and the A–Z above the table (▲ from the deck).
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.tv.material3.OutlinedButton(onClick = {
+            dev.nitrate.tv.ui.theme.OutlinedButton(onClick = {
                 order = args.items.map { it.id }.shuffled()
                 index.intValue = 0
                 runCatching { viewFocus.requestFocus() }
             }) { Text(if (order == null) stringResource(R.string.show_views_shuffle_deck) else stringResource(R.string.show_views_shuffle_again)) }
-            if (order != null) androidx.tv.material3.OutlinedButton(onClick = { order = null; index.intValue = 0; runCatching { viewFocus.requestFocus() } }) { Text(stringResource(R.string.show_views_in_order)) }
+            if (order != null) dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { order = null; index.intValue = 0; runCatching { viewFocus.requestFocus() } }) { Text(stringResource(R.string.show_views_in_order)) }
             ShowLetters(args, vertical = false, onJump = { i -> order = null; index.intValue = i; runCatching { viewFocus.requestFocus() } })
         }
     BoxWithConstraints(

@@ -195,8 +195,8 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                 Text(stringResource(R.string.profile_corner_sign_out_title), style = MaterialTheme.typography.headlineSmall)
                 Text(stringResource(R.string.profile_corner_sign_out_note), style = MaterialTheme.typography.bodyLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    androidx.tv.material3.Button(onClick = { asking = false }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.profile_corner_cancel)) }
-                    androidx.tv.material3.OutlinedButton(onClick = then(actions.onSignOut)) { Text(stringResource(R.string.profile_corner_sign_out)) }
+                    dev.nitrate.tv.ui.theme.Button(onClick = { asking = false }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.profile_corner_cancel)) }
+                    dev.nitrate.tv.ui.theme.OutlinedButton(onClick = then(actions.onSignOut)) { Text(stringResource(R.string.profile_corner_sign_out)) }
                 }
                 LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
                 return@Column

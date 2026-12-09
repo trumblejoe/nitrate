@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
 import dev.nitrate.core.admin.ImageFlawKind
@@ -172,7 +172,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                 }
                 if (o.problems.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // One title after another on Manage → Images, the found pictures it needs open; picking one moves on.
-                    androidx.tv.material3.Button(onClick = {
+                    dev.nitrate.tv.ui.theme.Button(onClick = {
                         val steps = dev.nitrate.core.admin.ImageFixRun.steps(o.problems, onlyType)
                         if (steps.isNotEmpty()) { container.imageFixRun = steps; onFixRun(steps.first().itemId) }
                     }) { Text(stringResource(R.string.images_overview_fix_these)) }

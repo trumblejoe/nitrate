@@ -115,7 +115,7 @@ private fun ComicLoader(container: AppContainer, key: String, load: suspend ((Fl
                 val back = remember { FocusRequester() }
                 Column(Modifier.align(Alignment.Center).width(720.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(error!!, style = MaterialTheme.typography.titleLarge, color = Color.White)
-                    androidx.tv.material3.Button(onClick = onExit, modifier = Modifier.focusRequester(back)) { Text(stringResource(R.string.comic_reader_back)) }
+                    dev.nitrate.tv.ui.theme.Button(onClick = onExit, modifier = Modifier.focusRequester(back)) { Text(stringResource(R.string.comic_reader_back)) }
                 }
                 LaunchedEffect(Unit) { delay(50); runCatching { back.requestFocus() } }
             }

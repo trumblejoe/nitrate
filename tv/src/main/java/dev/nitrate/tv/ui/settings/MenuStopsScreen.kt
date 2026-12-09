@@ -41,7 +41,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
 import dev.nitrate.core.model.MediaItem
@@ -186,7 +186,7 @@ private fun StopsList(
                         Text(stringResource(R.string.menu_stops_create_suggested, s.name), style = MaterialTheme.typography.titleMedium)
                         Text(s.stops.mapNotNull(libraries::get).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    androidx.tv.material3.Button(onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.make(p, s.name, s.stops, arranged) } }, modifier = takeFirst(s == suggestions.first())) { Text(stringResource(R.string.menu_stops_create_group)) }
+                    dev.nitrate.tv.ui.theme.Button(onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.make(p, s.name, s.stops, arranged) } }, modifier = takeFirst(s == suggestions.first())) { Text(stringResource(R.string.menu_stops_create_group)) }
                     OutlinedButton(onClick = { update { p -> p.copy(tvGroupSuggestionsDismissed = p.tvGroupSuggestionsDismissed + s.key) } }) { Text(stringResource(R.string.menu_stops_not_now)) }
                 }
             }
@@ -246,7 +246,7 @@ private fun StopChoices(
             Text(stringResource(R.string.menu_stops_rename_title, group.name), style = MaterialTheme.typography.headlineSmall)
             dev.nitrate.tv.ui.components.TvTextField(name, { name = it }, placeholder = stringResource(R.string.menu_stops_name))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                androidx.tv.material3.Button(enabled = name.isNotBlank(), onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.rename(p, group.id, name.trim()) }; renaming = false }) { Text(stringResource(R.string.menu_stops_save)) }
+                dev.nitrate.tv.ui.theme.Button(enabled = name.isNotBlank(), onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.rename(p, group.id, name.trim()) }; renaming = false }) { Text(stringResource(R.string.menu_stops_save)) }
                 OutlinedButton(onClick = { renaming = false }) { Text(stringResource(R.string.menu_stops_cancel)) }
             }
         }

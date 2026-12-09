@@ -32,11 +32,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Button
+import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import dev.nitrate.core.MediaServer

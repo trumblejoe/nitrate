@@ -60,12 +60,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.tv.material3.Button
+import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.Card
 import coil3.compose.AsyncImage
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.core.MediaServer
 import dev.nitrate.tv.ui.components.Backdrop
@@ -191,7 +191,7 @@ internal fun EpisodeLine(
         onClick = onOpen,
         // Its picture lines up with the page's edge; the focus fill reaches a little past it.
         modifier = modifier.padding(horizontal = PagePadding - 10.dp).fillMaxWidth(0.82f).onPlayKey(onPlay),
-        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.medium),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
@@ -204,14 +204,14 @@ internal fun EpisodeLine(
         Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.width(240.dp).aspectRatio(16f / 9f)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .clip(androidx.tv.material3.MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 if (imageUrl != null) AsyncImage(
                     imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().then(if (blurred) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier),
                 )
-                if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(androidx.compose.ui.graphics.Color(0x99000000))) {
+                if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(dev.nitrate.tv.ui.theme.scrim(0.60f))) {
                     Box(Modifier.fillMaxWidth(progress).height(4.dp).background(MaterialTheme.colorScheme.primary))
                 }
                 if (episode.user.played && prefs.watchedMarks) Text(

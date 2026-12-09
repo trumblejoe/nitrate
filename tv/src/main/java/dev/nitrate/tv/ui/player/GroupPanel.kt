@@ -28,7 +28,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
@@ -128,7 +128,7 @@ fun GroupPanel(
                     Toggle(p.name, p.id in here, if (i == 0) Modifier.focusRequester(first) else Modifier) { here = if (p.id in here) here - p.id else here + p.id }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    androidx.tv.material3.Button(onClick = { onSameRoom(g.id, g.others.map { it.id }.filter { it in here }); page = GroupPage.MAIN }) {
+                    dev.nitrate.tv.ui.theme.Button(onClick = { onSameRoom(g.id, g.others.map { it.id }.filter { it in here }); page = GroupPage.MAIN }) {
                         Text(if (here.isEmpty()) stringResource(R.string.group_panel_nobody_here) else stringResource(R.string.group_panel_done))
                     }
                     OutlinedButton(onClick = { page = GroupPage.MAIN }) { Text(stringResource(R.string.group_panel_back)) }

@@ -767,6 +767,15 @@ class ScreenshotTest {
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.POSTER_BOARD))
     }) { MainScreen(it) {} }
 
+    /** A show's page in Editorial and Paper: the theme's corners, pills and type over the art. */
+    @Test fun seriesEditorial() = shoot("phone-series-editorial", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.EDITORIAL))
+    }) { DetailsScreen(it, "series-1", null) }
+
+    @Test fun seriesPaper() = shoot("phone-series-paper", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER))
+    }) { DetailsScreen(it, "series-1", null) }
+
     /** A show's page: Play its next episode, then its seasons as cards with how far through each is (no episodes). */
     @Test fun details() {
         shoot("phone-series") { DetailsScreen(it, "series-1", null) }

@@ -238,8 +238,8 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 Text(stringResource(R.string.settings_hub_sign_out_title), style = MaterialTheme.typography.headlineSmall)
                 Text(stringResource(R.string.settings_hub_sign_out_body), style = MaterialTheme.typography.bodyLarge)
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                    androidx.tv.material3.Button(onClick = { askSignOut = false }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.cancel)) }
-                    androidx.tv.material3.OutlinedButton(onClick = { askSignOut = false; signOut() }) { Text(stringResource(R.string.settings_hub_sign_out)) }
+                    dev.nitrate.tv.ui.theme.Button(onClick = { askSignOut = false }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.cancel)) }
+                    dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { askSignOut = false; signOut() }) { Text(stringResource(R.string.settings_hub_sign_out)) }
                 }
             }
             LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }

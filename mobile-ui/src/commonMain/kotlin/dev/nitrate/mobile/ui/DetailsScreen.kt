@@ -227,7 +227,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 alpha = 1f - (scrolled / size.height).coerceIn(0f, 1f) * 0.6f
                             },
                         )
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x88000000), 0.25f to Color.Transparent, 1f to Color.Transparent)))
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.53f), 0.25f to Color.Transparent, 1f to Color.Transparent)))
                         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val logo = server.logoUrl(item)?.takeIf { prefs.logos && item.kind != ItemKind.EPISODE }
                             if (season != null) {
@@ -377,7 +377,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) contentOn(accent) else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.clip(RoundedCornerShape(20.dp))
+                                    modifier = Modifier.clip(pillShape())
                                         .background(if (selected) accent else MaterialTheme.colorScheme.surfaceContainerHigh)
                                         .pressable({ vm.selectSeason(i) }).padding(horizontal = 16.dp, vertical = 9.dp),
                                 )
@@ -390,7 +390,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     var picking by remember { mutableStateOf(false) }
                     if (missing.isNotEmpty()) {
                         Row(
-                            Modifier.padding(start = ScreenPadding, top = 10.dp).clip(RoundedCornerShape(20.dp)).pressable({ picking = true }).padding(vertical = 6.dp, horizontal = 2.dp),
+                            Modifier.padding(start = ScreenPadding, top = 10.dp).clip(pillShape()).pressable({ picking = true }).padding(vertical = 6.dp, horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(NitrateIcons.Download, null, tint = accentColor(), modifier = Modifier.size(20.dp))
@@ -589,7 +589,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         }
         IconButton(
             onClick = { actions.nav.popBackStack() },
-            colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0x66000000), contentColor = Color.White),
+            colors = IconButtonDefaults.iconButtonColors(containerColor = scrim(0.40f), contentColor = Color.White),
             modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 8.dp, top = 4.dp),
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.details_screen_back)) }
     }
@@ -660,8 +660,8 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.width(148.dp).aspectRatio(16f / 9f).sharedArtwork("ep-${episode.id}").clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(12.dp)),
+                Modifier.width(148.dp).aspectRatio(16f / 9f).sharedArtwork("ep-${episode.id}").clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, Color.White.copy(alpha = 0.06f), MaterialTheme.shapes.medium),
             ) {
                 val spoiler = spoilerStill(episode)
                 actions.server.cardImage(episode, CardShape.WIDE, 240)?.let {
@@ -669,14 +669,14 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
                 }
                 // Play straight from the list (not an episode the library doesn't have).
                 if (episode.isPlayable) Box(
-                    Modifier.align(Alignment.Center).size(36.dp).clip(CircleShape).background(Color(0x88000000)).pressable({ actions.playFromDetails(episode, false) }),
+                    Modifier.align(Alignment.Center).size(36.dp).clip(CircleShape).background(scrim(0.53f)).pressable({ actions.playFromDetails(episode, false) }),
                     Alignment.Center,
                 ) { Icon(Icons.Default.PlayArrow, stringResource(Res.string.details_screen_play), tint = Color.White) }
                 // Entered from a watch group: the tick and progress are the group's, not the user's own.
                 val shown = groupMarkFor(actions, episode)?.let { dev.nitrate.core.partners.GroupMarks.asGroupSees(it, episode) } ?: episode
                 val pct = shown.user.playedPercentage?.toFloat()?.div(100f)
                 if (pct != null && pct > 0f && !shown.user.played && LocalDisplayPrefs.current.progressBars) {
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x99000000))) {
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(scrim(0.60f))) {
                         Box(Modifier.fillMaxWidth(pct).height(3.dp).background(accentColor()))
                     }
                 }
@@ -727,7 +727,7 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
 
 @Composable
 private fun Badge(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, lit: Boolean = false) {
-    Icon(icon, label, tint = Color.White, modifier = Modifier.background(if (lit) accentColor() else Color(0xAA000000), CircleShape).padding(3.dp).size(14.dp))
+    Icon(icon, label, tint = Color.White, modifier = Modifier.background(if (lit) accentColor() else scrim(0.67f), CircleShape).padding(3.dp).size(14.dp))
 }
 
 
@@ -742,7 +742,7 @@ private fun VersionChooser(item: MediaItem) {
             stringResource(Res.string.details_screen_version, label),
             style = MaterialTheme.typography.labelLarge,
             color = accentTextColor(),
-            modifier = Modifier.clip(RoundedCornerShape(20.dp)).pressable({ open = true }).padding(horizontal = 4.dp, vertical = 6.dp),
+            modifier = Modifier.clip(pillShape()).pressable({ open = true }).padding(horizontal = 4.dp, vertical = 6.dp),
         )
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             (listOf<Pair<String?, String>>(null to stringResource(Res.string.details_screen_version_auto_best)) + item.versions.map { it.id to it.label.text() }).forEach { (id, name) ->
@@ -776,8 +776,8 @@ private fun PlaceButton(text: String, modifier: Modifier = Modifier, onClick: ()
     Text(
         text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = Color.White,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x55000000))
-            .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
+        modifier = modifier.clip(pillShape()).background(scrim(0.33f))
+            .border(1.dp, Color.White.copy(alpha = 0.7f), pillShape())
             .pressable(onClick).padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }

@@ -141,7 +141,7 @@ internal fun EpisodeNeighbours(actions: AppActions, item: MediaItem, state: Deta
 private fun NeighbourButton(text: String, onClick: () -> Unit) {
     Text(
         text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+        modifier = Modifier.clip(pillShape()).border(1.dp, Color.White.copy(alpha = 0.5f), pillShape())
             .pressable(onClick).padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }
@@ -157,7 +157,7 @@ internal fun ChaptersRow(actions: AppActions, item: MediaItem) {
             itemsIndexed(item.chapters) { i, chapter ->
                 val name = if (hidden || chapter.name.isBlank()) stringResource(Res.string.details_parts_chapter, i + 1) else chapter.name
                 Column(Modifier.width(160.dp).pressable({ dev.nitrate.android.playback.ChatChoices.arm(item.id); actions.playFrom(item, chapter.startMs) })) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
                         val url = chapter.imageTag?.let { actions.server.chapterImageUrl(item, i, 320) }
                         if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (hidden) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier))
                         else Text("${i + 1}", style = MaterialTheme.typography.titleLarge)

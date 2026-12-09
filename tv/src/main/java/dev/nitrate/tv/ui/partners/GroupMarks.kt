@@ -21,9 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
+import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
 import dev.nitrate.core.model.MediaItem
@@ -101,7 +101,7 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier) {
     if (groups.isEmpty()) return
     val current = groups.firstOrNull { it.id == viewing.groupId }
     var choosing by remember { mutableStateOf(false) }
-    androidx.tv.material3.OutlinedButton(
+    dev.nitrate.tv.ui.theme.OutlinedButton(
         onClick = { if (groups.size == 1) switch(if (current == null) groups[0].id else null) else choosing = true },
         modifier = modifier,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),

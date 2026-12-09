@@ -24,7 +24,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.core.receiver.ReceiverLink
@@ -425,7 +425,7 @@ internal fun ScreenSheetRow(
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.tv.material3.Button(
+            dev.nitrate.tv.ui.theme.Button(
                 onClick = { sheet?.let { s -> update { it.copy(sheetKept = s.copy(label = label)) } } },
                 modifier = Modifier.focusRequester(first),
             ) { Text(if (kept == null) stringResource(R.string.receiver_settings_keep_reading) else stringResource(R.string.receiver_settings_keep_instead)) }

@@ -37,7 +37,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
@@ -200,7 +200,7 @@ internal fun OccasionDatesDialog(o: Occasion, current: OccasionDates?, today: Da
         }
         Text(stringResource(R.string.effects_settings_covers, spanText(Occasions.current(o, today, chosen))), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.tv.material3.Button(onClick = { onSave(chosen) }) { Text(stringResource(R.string.effects_settings_save)) }
+            dev.nitrate.tv.ui.theme.Button(onClick = { onSave(chosen) }) { Text(stringResource(R.string.effects_settings_save)) }
             if (current != null) OutlinedButton(onClick = { onSave(null) }) { Text(stringResource(R.string.effects_settings_back_to_usual)) }
             OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.effects_settings_cancel)) }
         }

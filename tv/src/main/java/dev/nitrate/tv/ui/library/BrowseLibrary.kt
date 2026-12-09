@@ -63,11 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.tv.material3.Button
+import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -664,7 +664,7 @@ internal fun TabsAndButtons(modifier: Modifier, tabs: @Composable () -> Unit, bu
 internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, accented: Boolean = false, onClick: () -> Unit) {
     // Accented (amber, as chosen chips are) while what it opens is in use: no count needed.
     val filtersOn = stringResource(R.string.browse_library_filters_on)
-    if (accented) androidx.tv.material3.Button(
+    if (accented) dev.nitrate.tv.ui.theme.Button(
         onClick = onClick, enabled = enabled,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
         colors = androidx.tv.material3.ButtonDefaults.colors(

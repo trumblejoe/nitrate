@@ -24,12 +24,14 @@ import androidx.tv.material3.Text
  * focused ([ActionHint]), the last one "More" opening a side panel with everything else.
  */
 
-/** A round icon button for an action row; its name shows under the row while focused (and is read out). */
+/** An icon button for an action row (round, or square in the square themes); its name shows under the row while focused (and is read out). */
 @Composable
 fun RoundAction(icon: ImageVector, label: String, active: Boolean = false, onHint: (String?) -> Unit, onClick: () -> Unit) {
     OutlinedIconButton(
         onClick = onClick,
         modifier = Modifier.onFocusChanged { if (it.isFocused) onHint(label) else onHint(null) },
+        shape = dev.nitrate.tv.ui.theme.themedIconShape(),
+        border = dev.nitrate.tv.ui.theme.themedIconOutline(),
     ) {
         // The button's own colour when off (dark on its light face once focused), the accent when on.
         Icon(icon, contentDescription = label, tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current)
@@ -72,7 +74,7 @@ fun Crumb(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
 /** Where a page belongs (its show, its season): an outlined button that opens that page. */
 @Composable
 fun PlaceButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    androidx.tv.material3.OutlinedButton(
+    dev.nitrate.tv.ui.theme.OutlinedButton(
         onClick = onClick,
         modifier = modifier.height(36.dp),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),

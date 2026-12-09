@@ -39,10 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
+import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import dev.nitrate.core.playback.DeviceCapabilities
@@ -609,8 +609,8 @@ private fun CompanionUpdateRows(container: dev.nitrate.android.AppContainer) {
         Text(stringResource(R.string.playback_settings_restart_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.playback_settings_restart_note))
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.tv.material3.OutlinedButton(onClick = { confirming = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.playback_settings_not_now)) }
-            androidx.tv.material3.Button(onClick = { confirming = false; scope.launch { note = container.restartForCompanionUpdate() ?: restartingNote } }) { Text(stringResource(R.string.playback_settings_restart)) }
+            dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { confirming = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.playback_settings_not_now)) }
+            dev.nitrate.tv.ui.theme.Button(onClick = { confirming = false; scope.launch { note = container.restartForCompanionUpdate() ?: restartingNote } }) { Text(stringResource(R.string.playback_settings_restart)) }
         }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
@@ -749,7 +749,7 @@ internal fun RefreshRateInfo(onDismiss: () -> Unit) {
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 760) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.playback_settings_refresh_info), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            androidx.tv.material3.Button(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.playback_settings_close)) }
+            dev.nitrate.tv.ui.theme.Button(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.playback_settings_close)) }
         }
         // Each part takes focus in turn, so ▲▼ read through it (the dialog scrolls to the focused part).
         @Composable fun Part(title: String, body: String) {

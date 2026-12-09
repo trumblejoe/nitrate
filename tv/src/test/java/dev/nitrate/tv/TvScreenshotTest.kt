@@ -4474,6 +4474,19 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = {}, onOpen = {}, onPlay = {})
     }
 
+    /** A movie's page in Velvet and Poster board: the theme's buttons, corners and focus over the title's art. */
+    @Test fun movieVelvet() = themedMovie(dev.nitrate.core.look.AppTheme.VELVET)
+    @Test fun moviePosterBoard() = themedMovie(dev.nitrate.core.look.AppTheme.POSTER_BOARD)
+
+    private fun themedMovie(theme: dev.nitrate.core.look.AppTheme) = shoot("tv-movie-${theme.name.lowercase()}", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme))
+    }) { c ->
+        dev.nitrate.tv.ui.details.DetailsScreen(
+            c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {},
+            trackSetup = { c.trackSetup(it) }, pickTrack = { item, setup, kind, index -> c.pickTrack(item, setup, kind, index) },
+        )
+    }
+
     @Test fun movieTracks() = shoot("tv-movie-tracks") { c ->
         dev.nitrate.tv.ui.details.DetailsScreen(
             c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {},

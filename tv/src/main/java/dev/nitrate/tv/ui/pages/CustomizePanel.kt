@@ -595,8 +595,8 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                 Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                androidx.tv.material3.OutlinedButton(onClick = { asking = "every" }) { Text(stringResource(R.string.customize_panel_save_default_more)) }
-                if (own) androidx.tv.material3.OutlinedButton(onClick = { asking = "back" }) { Text(stringResource(R.string.customize_panel_reset_default_more)) }
+                dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { asking = "every" }) { Text(stringResource(R.string.customize_panel_save_default_more)) }
+                if (own) dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { asking = "back" }) { Text(stringResource(R.string.customize_panel_reset_default_more)) }
             }
         }
         when (asking) {

@@ -63,12 +63,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.tv.material3.Button
+import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.Card
 import coil3.compose.AsyncImage
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.core.MediaServer
 import dev.nitrate.tv.ui.components.Backdrop
@@ -473,8 +473,8 @@ internal fun StartsWithLine(
                     Text(stringResource(R.string.details_header_start_group_thread), style = MaterialTheme.typography.headlineSmall)
                     val yes = remember { FocusRequester() }
                     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                        androidx.tv.material3.Button(onClick = { asking = null; scope.launch { runCatching { chat.startThread(chatFor, g.groupId) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.details_header_start)) }
-                        androidx.tv.material3.OutlinedButton(onClick = { asking = null }) { Text(stringResource(R.string.details_header_cancel)) }
+                        dev.nitrate.tv.ui.theme.Button(onClick = { asking = null; scope.launch { runCatching { chat.startThread(chatFor, g.groupId) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.details_header_start)) }
+                        dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { asking = null }) { Text(stringResource(R.string.details_header_cancel)) }
                     }
                     LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }
                 }
@@ -483,8 +483,8 @@ internal fun StartsWithLine(
                 Text(stringResource(R.string.details_header_start_individual_thread), style = MaterialTheme.typography.headlineSmall)
                 val yes = remember { FocusRequester() }
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                    androidx.tv.material3.Button(onClick = { askingSolo = false; scope.launch { runCatching { chat.startSolo(chatFor) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.details_header_start)) }
-                    androidx.tv.material3.OutlinedButton(onClick = { askingSolo = false }) { Text(stringResource(R.string.details_header_cancel)) }
+                    dev.nitrate.tv.ui.theme.Button(onClick = { askingSolo = false; scope.launch { runCatching { chat.startSolo(chatFor) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.details_header_start)) }
+                    dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { askingSolo = false }) { Text(stringResource(R.string.details_header_cancel)) }
                 }
                 LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }
             }
@@ -600,7 +600,7 @@ private fun IndividualChatChoices(
                     }
                 }
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                    androidx.tv.material3.Button(
+                    dev.nitrate.tv.ui.theme.Button(
                         enabled = groups.isNotEmpty() || people.isNotEmpty() || typed.isNotBlank(),
                         onClick = {
                             scope.launch {
@@ -610,7 +610,7 @@ private fun IndividualChatChoices(
                             }
                         },
                     ) { Text(stringResource(R.string.details_header_share)) }
-                    androidx.tv.material3.OutlinedButton(onClick = { onPage(null) }) { Text(stringResource(R.string.details_header_back)) }
+                    dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { onPage(null) }) { Text(stringResource(R.string.details_header_back)) }
                 }
             }
             "unshare" -> {
@@ -629,8 +629,8 @@ private fun IndividualChatChoices(
                 Text(stringResource(R.string.details_header_delete_thread), style = MaterialTheme.typography.headlineSmall)
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                     // Cancel first: deleting is never one stray OK away.
-                    androidx.tv.material3.OutlinedButton(onClick = { onPage(null) }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.details_header_cancel)) }
-                    androidx.tv.material3.Button(onClick = { scope.launch { runCatching { chat.delete(t.id) }; onDone(true) } }) { Text(stringResource(R.string.details_header_delete)) }
+                    dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { onPage(null) }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.details_header_cancel)) }
+                    dev.nitrate.tv.ui.theme.Button(onClick = { scope.launch { runCatching { chat.delete(t.id) }; onDone(true) } }) { Text(stringResource(R.string.details_header_delete)) }
                 }
             }
         }
@@ -649,7 +649,7 @@ private fun Description(text: String, title: String) {
     androidx.tv.material3.Surface(
         onClick = { open = true },
         enabled = cut,
-        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,

@@ -12,7 +12,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
@@ -42,7 +42,7 @@ fun WatchInvitePrompt(container: dev.nitrate.android.AppContainer) {
         Text(stringResource(R.string.watch_together_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.watch_together_body, invite.text))
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.tv.material3.Button(onClick = { scope.launch { runCatching { container.joinInvite(invite) } } }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_together_join)) }
+            dev.nitrate.tv.ui.theme.Button(onClick = { scope.launch { runCatching { container.joinInvite(invite) } } }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_together_join)) }
             OutlinedButton(onClick = { scope.launch { container.dismissInvite(invite) } }) { Text(stringResource(R.string.watch_together_not_now)) }
         }
     }

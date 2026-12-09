@@ -54,11 +54,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Button
+import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
+import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.writing.StoryContext
 import dev.nitrate.core.writing.ScriptEdit
@@ -354,7 +354,7 @@ private fun CommentsTv(ctx: StoryContext, on: String) {
                 modifier = Modifier.weight(1f),
             )
             // The visible way to what holding OK on a comment does.
-            androidx.tv.material3.OutlinedButton(onClick = resolve) { Text(if (c.resolved) stringResource(R.string.story_tv_reopen) else stringResource(R.string.story_tv_resolve)) }
+            dev.nitrate.tv.ui.theme.OutlinedButton(onClick = resolve) { Text(if (c.resolved) stringResource(R.string.story_tv_reopen) else stringResource(R.string.story_tv_resolve)) }
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

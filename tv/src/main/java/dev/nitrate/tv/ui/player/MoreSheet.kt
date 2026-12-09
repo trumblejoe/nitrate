@@ -354,7 +354,7 @@ private fun DefaultChip(label: String, selected: Boolean, isDefault: Boolean, mo
 /** Saves what's on now as the device's default (Settings → Picture & Sound). */
 @Composable
 private fun MakeDefault(onClick: () -> Unit) {
-    androidx.tv.material3.OutlinedButton(onClick = onClick, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.more_sheet_set_default)) }
+    dev.nitrate.tv.ui.theme.OutlinedButton(onClick = onClick, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.more_sheet_set_default)) }
 }
 
 /**
@@ -457,7 +457,7 @@ internal fun SubtitleLookPage(
         )
     }
     if (onSave != null) {
-        androidx.tv.material3.OutlinedButton(enabled = saving == null || saving == savedText, onClick = {
+        dev.nitrate.tv.ui.theme.OutlinedButton(enabled = saving == null || saving == savedText, onClick = {
             saving = savingText
             scope.launch { saving = runCatching { onSave() }.fold({ savedText }, { it.said() ?: "" }) }
         }) { Text(stringResource(R.string.subtitle_look_save)) }
