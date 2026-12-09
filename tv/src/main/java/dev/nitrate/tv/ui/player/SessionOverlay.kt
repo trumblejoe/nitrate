@@ -102,7 +102,7 @@ fun SessionNoticeBanner(notice: SessionNotice?, controlsUp: Boolean, modifier: M
         Text(n.text.text(), style = MaterialTheme.typography.titleMedium, color = Color.White)
         n.action?.let { a ->
             Text(
-                if (controlsUp) stringResource(R.string.session_overlay_action_controls_up, a) else stringResource(R.string.session_overlay_action_press_ok, a),
+                if (controlsUp) stringResource(R.string.session_overlay_action_controls_up, a.text()) else stringResource(R.string.session_overlay_action_press_ok, a.text()),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
             )
         }

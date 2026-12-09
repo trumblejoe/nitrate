@@ -1,6 +1,7 @@
 package dev.nitrate.mobile
 
 import android.app.Application
+import dev.nitrate.testing.en
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -135,7 +136,7 @@ class ScriptSyncTest {
         // Written here: now on the server, privately.
         val link = store.link(here)!!
         assertTrue(homePlugin.scripts.getValue(link.sharedId).first.members.isEmpty())
-        assertEquals("Synced", store.docs.value.first { it.id == here }.placeLabel)
+        assertEquals("Synced", store.docs.value.first { it.id == here }.placeLabel.en())
         // Written elsewhere: now here too.
         assertEquals(setOf("Written here", "Written on the phone"), store.docs.value.map { it.title }.toSet())
         // Nothing twice.
@@ -150,7 +151,7 @@ class ScriptSyncTest {
         store.create("Title: Private")
         shared.autoSync()
         assertTrue(awayPlugin.scripts.isEmpty())
-        assertEquals("On this device", store.docs.value.single().placeLabel)
+        assertEquals("On this device", store.docs.value.single().placeLabel.en())
         shared.setSync(away, true)
         shared.autoSync()
         assertEquals(1, awayPlugin.scripts.size)
@@ -175,7 +176,7 @@ class ScriptSyncTest {
         store.account = away
         shared.autoSync()
         assertEquals(listOf("Moving"), awayPlugin.scripts.values.map { it.first.title })
-        assertEquals("Synced", store.docs.value.single().placeLabel)
+        assertEquals("Synced", store.docs.value.single().placeLabel.en())
     }
 
     @Test fun keptOnThisDeviceOnlyItLeavesTheServerAndStaysOff() = runBlocking {
@@ -186,7 +187,7 @@ class ScriptSyncTest {
         shared.move(id, null)
         shared.autoSync()
         assertTrue(homePlugin.scripts.isEmpty())
-        assertEquals("On this device", store.docs.value.single().placeLabel)
+        assertEquals("On this device", store.docs.value.single().placeLabel.en())
         assertFalse(store.docs.value.single().isShared)
     }
 }

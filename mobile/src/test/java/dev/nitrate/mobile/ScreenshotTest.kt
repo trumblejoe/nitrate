@@ -1435,7 +1435,7 @@ class ScreenshotTest {
     @Test fun sessionJoinPrompt() = shoot("phone-session-join") { actions ->
         val s = (actions.server as dev.nitrate.testing.FakeServer).sampleSession(positionMs = 120_000)
         val prompt = dev.nitrate.core.partners.SessionPrompt.of(s, s.serverTimeMs)!!
-        check(prompt.choices.map { it.label } == listOf("Join at 2:00", "Start from the beginning", "Not now")) { prompt.choices.toString() }
+        check(prompt.choices.map { it.label.en() } == listOf("Join at 2:00", "Start from the beginning", "Not now")) { prompt.choices.toString() }
         dev.nitrate.mobile.ui.SessionJoinDialog(prompt, onDismiss = {}, onChoose = {})
     }
 

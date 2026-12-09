@@ -471,7 +471,7 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
         title = { Text(stringResource(Res.string.watch_partners_change_schedule_title)) },
         text = {
             Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.watch_partners_schedule_now, group.schedule?.label ?: stringResource(Res.string.watch_partners_binge)), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(Res.string.watch_partners_schedule_now, group.schedule?.label?.text() ?: stringResource(Res.string.watch_partners_binge)), style = MaterialTheme.typography.bodySmall)
                 SchedulePicker(schedule, lockable(actions), group.titles) { schedule = it }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }

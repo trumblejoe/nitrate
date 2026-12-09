@@ -226,7 +226,7 @@ fun LibraryHealthScreen(actions: AppActions) {
         val files = list.sumOf { it.tagFixes.size }
         NitrateDialog(
             onDismissRequest = { confirmTags = null },
-            title = { Text(if (list.size == 1) stringResource(Res.string.track_fix_tags_title, list.single().label) else stringResource(Res.string.track_fix_all_title)) },
+            title = { Text(if (list.size == 1) stringResource(Res.string.track_fix_tags_title, list.single().label.text()) else stringResource(Res.string.track_fix_all_title)) },
             text = {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Each change once, in words: "English · Full: Forced → not forced".
