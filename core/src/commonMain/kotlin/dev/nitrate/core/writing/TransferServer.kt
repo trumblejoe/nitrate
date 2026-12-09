@@ -131,6 +131,8 @@ class HttpResponse(val status: Int, val contentType: String, val body: ByteArray
 class TransferHandler(
     private val docs: TransferDocs,
     private val pin: String,
+    /** The app's words in its language (the page and every message are worded through it). */
+    private val say: suspend (Words) -> String,
     /** Wrong PINs allowed before every API call is refused. */
     private val maxBadPins: Int = Int.MAX_VALUE,
     /** Told the count after each wrong PIN (the server turns itself off at [maxBadPins]). */
@@ -152,17 +154,17 @@ class TransferHandler(
 
     /** Answers [req]; never throws (a failing store answers 500). */
     suspend fun handle(req: HttpRequest): HttpResponse =
-        try { route(req) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { HttpResponse.text(500, "Something went wrong: ${e.message}") }
+        try { route(req) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { HttpResponse.text(500, say(words("transfer_http_failed", e.message.orEmpty()))) }
 
     private suspend fun route(req: HttpRequest): HttpResponse {
         if (req.method == "GET" && (req.path == "/" || req.path == "/index.html")) {
-            return HttpResponse(200, "text/html; charset=utf-8", PAGE.encodeToByteArray())
+            return HttpResponse(200, "text/html; charset=utf-8", page(say).encodeToByteArray())
         }
-        if (!req.path.startsWith("/api/")) return HttpResponse.text(404, "Not found")
-        if (badPins.load() >= maxBadPins) return HttpResponse.text(403, "Turned off")
+        if (!req.path.startsWith("/api/")) return HttpResponse.text(404, say(words("transfer_http_not_found")))
+        if (badPins.load() >= maxBadPins) return HttpResponse.text(403, say(words("transfer_http_turned_off")))
         if (!pinMatches(req)) {
             onBadPin(badPins.incrementAndFetch())
-            return HttpResponse.text(403, "Incorrect PIN")
+            return HttpResponse.text(403, say(words("transfer_http_bad_pin")))
         }
 
         val download = Regex("^/api/docs/([A-Za-z0-9-]+)\\.(fountain|fadein)$").find(req.path)
@@ -172,7 +174,7 @@ class TransferHandler(
             )
             req.method == "GET" && download != null -> {
                 val (id, ext) = download.destructured
-                val text = docs.read(id) ?: return HttpResponse.text(404, "No such script")
+                val text = docs.read(id) ?: return HttpResponse.text(404, say(words("transfer_http_no_script")))
                 val format = if (ext == "fadein") ExportFormat.FADE_IN else ExportFormat.FOUNTAIN
                 HttpResponse(
                     200, format.mime, format.bytes(text),
@@ -180,12 +182,12 @@ class TransferHandler(
                 )
             }
             req.method == "POST" && req.path == "/api/upload" -> {
-                if (req.body.isEmpty()) return HttpResponse.text(400, "Empty file")
-                val text = runCatching { Scripts.importText(req.body) }.getOrElse { return HttpResponse.text(400, "Could not read that file: ${it.message}") }
+                if (req.body.isEmpty()) return HttpResponse.text(400, say(words("transfer_http_empty")))
+                val text = runCatching { Scripts.importText(req.body) }.getOrElse { return HttpResponse.text(400, say(words("transfer_http_unreadable", it.message.orEmpty()))) }
                 val id = docs.create(text)
                 HttpResponse.json("""{"id":"$id","title":${jsonString(Scripts.titleOf(text))}}""")
             }
-            else -> HttpResponse.text(404, "Not found")
+            else -> HttpResponse.text(404, say(words("transfer_http_not_found")))
         }
     }
 
@@ -208,10 +210,49 @@ class TransferHandler(
     }
 
     companion object {
+        /**
+         * The page in the app's language: [PAGE]'s `{{name}}` marks replaced (HTML-escaped) and its
+         * `{{js:name}}` marks as JavaScript strings.
+         */
+        suspend fun page(say: suspend (Words) -> String): String {
+            val title = html(say(words("transfer_page_title")))
+            val choose = """<label class="button">${html(say(words("transfer_page_choose")))}<input id="file" type="file" multiple accept=".fadein,.fountain,.txt" hidden></label>"""
+            val marks = mapOf(
+                "{{lang}}" to html(say(words("transfer_page_lang"))),
+                "{{title}}" to title,
+                "{{intro}}" to html(say(words("transfer_page_intro"))),
+                "{{pin}}" to html(say(words("transfer_page_pin"))),
+                "{{open}}" to html(say(words("transfer_page_open"))),
+                "{{drop}}" to html(say(words("transfer_page_drop", CHOOSE_MARK))).replace(CHOOSE_MARK, choose),
+                "{{js:empty}}" to jsString(html(say(words("transfer_page_empty")))),
+                "{{js:sent}}" to jsString(say(words("transfer_page_sent", "{title}"))),
+                "{{js:bad_pin}}" to jsString(say(words("transfer_http_bad_pin"))),
+            )
+            return marks.entries.fold(PAGE) { page, (mark, text) -> page.replace(mark, text) }
+        }
+
+        /** Where the "choose files" button goes inside the drop line's sentence. */
+        private const val CHOOSE_MARK = "\u0001"
+
+        private fun html(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
+        /** [s] as a single-quoted JavaScript string, safe inside a script element. */
+        private fun jsString(s: String) = buildString {
+            append('\'')
+            for (c in s) when {
+                c == '\'' -> append("\\'")
+                c == '\\' -> append("\\\\")
+                c == '<' -> append("\\u003c")
+                c < ' ' -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
+                else -> append(c)
+            }
+            append('\'')
+        }
+
         /** Self-contained page: lists scripts with download links, and uploads dropped or chosen files. */
-        val PAGE = """
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nitrate scripts</title>
+        private val PAGE = """
+<!doctype html><html lang="{{lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
 <style>
 :root{color-scheme:light dark;--bg:#0b0d12;--fg:#ece6dc;--muted:#b9b2a6;--accent:#e8a33d;--on-accent:#1e1404;--card:#161a22}
 @media (prefers-color-scheme:light){:root{--bg:#faf8f4;--fg:#1b1a17;--muted:#5d574d;--card:#fff;--accent:#9a5d08;--on-accent:#fff}}
@@ -225,21 +266,21 @@ li span{flex:1;min-width:12em}li a{color:var(--accent);font-weight:600}
 #drop{border:2px dashed var(--muted);border-radius:12px;padding:24px;text-align:center;margin-top:16px}
 #drop.over{border-color:var(--accent)}#msg{min-height:1.5em;color:var(--accent)}
 </style></head><body><main>
-<h1>Nitrate scripts</h1><p>Download scripts from your TV, or send scripts to it. Enter the PIN shown on the TV.</p>
-<form id="login"><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"> <button>Open</button></form>
+<h1>{{title}}</h1><p>{{intro}}</p>
+<form id="login"><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="{{pin}}"> <button>{{open}}</button></form>
 <div id="app" hidden>
 <ul id="list"></ul>
-<div id="drop">Drop .fadein or .fountain files here, or <label class="button">choose files<input id="file" type="file" multiple accept=".fadein,.fountain,.txt" hidden></label></div>
+<div id="drop">{{drop}}</div>
 <p id="msg"></p></div>
 <script>
 let pin=sessionStorage.getItem('pin')||'';
 const byId=id=>document.getElementById(id);
-async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{'X-Nitrate-Pin':pin,...(opts.headers||{})}});if(r.status===403){sessionStorage.removeItem('pin');byId('app').hidden=true;byId('login').hidden=false;throw new Error('Incorrect PIN');}if(!r.ok)throw new Error(await r.text());return r;}
+async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{'X-Nitrate-Pin':pin,...(opts.headers||{})}});if(r.status===403){sessionStorage.removeItem('pin');byId('app').hidden=true;byId('login').hidden=false;throw new Error({{js:bad_pin}});}if(!r.ok)throw new Error(await r.text());return r;}
 async function load(){const docs=await (await api('/api/docs')).json();byId('login').hidden=true;byId('app').hidden=false;
-const list=byId('list');list.textContent='';if(!docs.length){list.innerHTML='<li><span>No scripts on the TV yet.</span></li>';}
+const list=byId('list');list.textContent='';if(!docs.length){list.innerHTML='<li><span>'+{{js:empty}}+'</span></li>';}
 for(const d of docs){const li=document.createElement('li');const s=document.createElement('span');s.textContent=d.title+' — '+new Date(d.modified).toLocaleString();li.append(s);
 for(const ext of ['fadein','fountain']){const a=document.createElement('a');a.href='/api/docs/'+d.id+'.'+ext+'?pin='+encodeURIComponent(pin);a.textContent='.'+ext;li.append(a);}list.append(li);}}
-async function upload(files){for(const f of files){try{const r=await api('/api/upload',{method:'POST',body:f});const j=await r.json();byId('msg').textContent='Sent “'+j.title+'”';}catch(e){byId('msg').textContent=f.name+': '+e.message;}}load();}
+async function upload(files){for(const f of files){try{const r=await api('/api/upload',{method:'POST',body:f});const j=await r.json();byId('msg').textContent={{js:sent}}.replace('{title}',j.title);}catch(e){byId('msg').textContent=f.name+': '+e.message;}}load();}
 byId('login').onsubmit=e=>{e.preventDefault();pin=byId('pin').value.trim();sessionStorage.setItem('pin',pin);load().catch(e=>byId('msg').textContent=e.message);};
 byId('file').onchange=e=>upload(e.target.files);
 const drop=byId('drop');drop.ondragover=e=>{e.preventDefault();drop.classList.add('over');};drop.ondragleave=()=>drop.classList.remove('over');
@@ -254,7 +295,7 @@ if(pin)load().catch(()=>{});
  * A small web server on the local network, on only while the user has it switched on.
  * Turns itself off after [IDLE_MS] without requests or [MAX_BAD_PINS] wrong PINs.
  */
-class TransferServer(private val docs: TransferDocs) {
+class TransferServer(private val docs: TransferDocs, private val say: suspend (Words) -> String) {
     data class State(val running: Boolean = false, val address: String? = null, val pin: String? = null, val note: Words? = null)
 
     private val _state = MutableStateFlow(State())
@@ -281,7 +322,7 @@ class TransferServer(private val docs: TransferDocs) {
             socket = server
             lastRequest = TimeSource.Monotonic.markNow()
             val pin = newPin()
-            val handler = TransferHandler(docs, pin, MAX_BAD_PINS) { count ->
+            val handler = TransferHandler(docs, pin, say, MAX_BAD_PINS) { count ->
                 if (count >= MAX_BAD_PINS) stop(words("transfer_bad_pins", MAX_BAD_PINS))
             }
             val port = (server.localAddress as? InetSocketAddress)?.port
@@ -308,10 +349,10 @@ class TransferServer(private val docs: TransferDocs) {
             val input = client.openReadChannel()
             val head = HttpRequest.readHead(input)
             val response = when {
-                head == null -> HttpResponse.text(413, "Request too large or malformed")
+                head == null -> HttpResponse.text(413, say(words("transfer_http_too_large")))
                 // Refused before its body is read (no PIN, wrong PIN, turned off): nothing it sends is kept.
                 !handler.admits(head) -> handler.handle(head)
-                else -> HttpRequest.readBody(input, head)?.let { handler.handle(it) } ?: HttpResponse.text(400, "The upload stopped before it finished")
+                else -> HttpRequest.readBody(input, head)?.let { handler.handle(it) } ?: HttpResponse.text(400, say(words("transfer_http_upload_stopped")))
             }
             lastRequest = TimeSource.Monotonic.markNow()
             val out = client.openWriteChannel(autoFlush = false)

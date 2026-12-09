@@ -4209,4 +4209,23 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="pwatch_needs_companion">Requires the Nitrate Companion on your server</string>
     <string name="pwatch_nothing_new">Nothing new to check</string>
     <string name="pwatch_nothing_here">Nothing to check here</string>
+    <!-- Screenplay transfer page and its messages -->
+    <string name="transfer_page_lang">en</string>
+    <string name="transfer_page_title">Nitrate scripts</string>
+    <string name="transfer_page_intro">Download scripts from your TV, or send scripts to it. Enter the PIN shown on the TV.</string>
+    <string name="transfer_page_pin">PIN</string>
+    <string name="transfer_page_open">Open</string>
+    <string name="transfer_page_drop">Drop .fadein or .fountain files here, or %1$s</string>
+    <string name="transfer_page_choose">choose files</string>
+    <string name="transfer_page_empty">No scripts on the TV yet.</string>
+    <string name="transfer_page_sent">Sent “%1$s”</string>
+    <string name="transfer_http_failed">Something went wrong: %1$s</string>
+    <string name="transfer_http_not_found">Not found</string>
+    <string name="transfer_http_turned_off">Sharing has been turned off</string>
+    <string name="transfer_http_bad_pin">Incorrect PIN</string>
+    <string name="transfer_http_no_script">Script not found</string>
+    <string name="transfer_http_empty">The file is empty</string>
+    <string name="transfer_http_unreadable">Could not read that file: %1$s</string>
+    <string name="transfer_http_too_large">The request is too large or malformed</string>
+    <string name="transfer_http_upload_stopped">The upload stopped before it finished</string>
 </resources>

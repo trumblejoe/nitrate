@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.android.words.string
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -158,7 +159,7 @@ actual fun fullScreenDialog() = DialogProperties(usePlatformDefaultWidth = false
 actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore): ScriptTransfer? {
     val context = LocalContext.current
     return remember(store) {
-        val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs())
+        val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs()) { it.string() }
         val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate)
         object : ScriptTransfer {
             override val state = kotlinx.coroutines.flow.MutableStateFlow(TransferState()).also { out ->

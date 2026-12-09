@@ -1,5 +1,6 @@
 package dev.nitrate.tv.plugins.writing
 
+import dev.nitrate.android.words.string
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
@@ -292,7 +293,7 @@ fun WritingEditor(
     }
 
     // Computer transfer: off unless switched on here, and always off once the editor closes.
-    val transfer = remember(store) { TransferServer(store.asTransferDocs()) }
+    val transfer = remember(store) { TransferServer(store.asTransferDocs()) { it.string() } }
     DisposableEffect(transfer) { onDispose { transfer.stop() } }
     val transferState by transfer.state.collectAsState()
 

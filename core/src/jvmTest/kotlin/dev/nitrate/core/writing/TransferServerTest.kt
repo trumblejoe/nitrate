@@ -51,7 +51,7 @@ class TransferServerTest {
     }
 
     private val docs = FakeDocs()
-    private val handler = TransferHandler(docs, "424242")
+    private val handler = TransferHandler(docs, "424242", { it.english() })
 
     private fun call(method: String, path: String, pin: String? = "424242", body: ByteArray = ByteArray(0)) = runBlocking {
         handler.handle(HttpRequest(method, path, emptyMap(), pin?.let { mapOf("x-nitrate-pin" to it) }.orEmpty(), body))
@@ -92,7 +92,7 @@ class TransferServerTest {
     @Test
     fun `wrong PINs are reported to the server so it can lock out`() {
         var bad = 0
-        val h = TransferHandler(docs, "424242") { bad++ }
+        val h = TransferHandler(docs, "424242", { it.english() }) { bad++ }
         runBlocking { repeat(3) { h.handle(HttpRequest("GET", "/api/docs", mapOf("pin" to "1"), emptyMap(), ByteArray(0))) } }
         assertEquals(3, bad)
     }
@@ -104,14 +104,14 @@ class TransferServerTest {
             override suspend fun read(id: String): String? = error("disk gone")
             override suspend fun create(text: String): String = error("disk full")
         }
-        val h = TransferHandler(broken, "424242")
+        val h = TransferHandler(broken, "424242", { it.english() })
         val upload = runBlocking { h.handle(HttpRequest("POST", "/api/upload", emptyMap(), mapOf("x-nitrate-pin" to "424242"), "EXT. PIER\n".toByteArray())) }
         assertEquals(500, upload.status)
     }
 
     @Test
     fun `wrong PINs are refused before the body is read, and the lockout holds`() {
-        val h = TransferHandler(docs, "424242", maxBadPins = 2)
+        val h = TransferHandler(docs, "424242", { it.english() }, maxBadPins = 2)
         fun head(pin: String?) = HttpRequest("POST", "/api/upload", emptyMap(), pin?.let { mapOf("x-nitrate-pin" to it, "content-length" to "26000000") }.orEmpty(), ByteArray(0))
         assertTrue("the page needs no PIN", h.admits(HttpRequest("GET", "/", emptyMap(), emptyMap(), ByteArray(0))))
         assertFalse(h.admits(head(null)))
@@ -142,7 +142,7 @@ class TransferServerTest {
 
     @Test
     fun `serves over a real socket and turns off after too many wrong PINs`() {
-        val server = TransferServer(FakeDocs())
+        val server = TransferServer(FakeDocs()) { it.english() }
         server.start("127.0.0.1")
         try {
             // Listening a moment after start.

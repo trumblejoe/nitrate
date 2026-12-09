@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.android.words.string
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import dev.nitrate.android.writing.asTransferDocs
@@ -271,7 +272,7 @@ internal fun lanAddress(): String? = runCatching {
 /** The transfer page, served from this PC (the same small server every app uses). */
 @Composable
 actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore): ScriptTransfer? = remember(store) {
-    val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs())
+    val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs()) { it.string() }
     val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
     object : ScriptTransfer {
         override val state = kotlinx.coroutines.flow.MutableStateFlow(TransferState()).also { out ->
