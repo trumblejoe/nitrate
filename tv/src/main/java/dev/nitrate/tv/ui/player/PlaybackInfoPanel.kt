@@ -63,7 +63,7 @@ fun PlaybackInfoPanel(
         modifier
             .fillMaxWidth()
             .heightIn(max = 492.dp)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), androidx.tv.material3.MaterialTheme.shapes.medium)
             .focusRequester(focus)
             .onKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent false

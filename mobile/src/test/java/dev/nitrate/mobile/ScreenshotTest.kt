@@ -1145,6 +1145,25 @@ class ScreenshotTest {
         }
     }
 
+    /** The same overlays in Poster board under the player's dark wrapper: square pills and panels over the picture. */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun playerOverlaysPosterBoard() = shoot("phone-player-overlays-poster-board", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.POSTER_BOARD))
+    }) { actions ->
+        val server = actions.server
+        val next = MediaItem("s2e5", "Episode title 5", ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 2, indexNumber = 5)
+        val info = TrickplayInfo(320, 180, 2, 2, 4, 10_000)
+        dev.nitrate.mobile.ui.AlwaysDark {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                AsyncImage(server.backdropUrl(MediaItem("series-1", "", ItemKind.SERIES)), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                GestureFeedbackView(GestureFeedback.Seek(-20_000))
+                TrickplayPreview(server, "s2e4", info, positionMs = 21_000, x = 900f, barTop = 1000f)
+                UpNextCard(next, server, seconds = 10, onPlay = {}, onHide = {})
+            }
+        }
+    }
+
     /** A trip's plan: dates, the devices carrying it with what each comes to, and what to pack. */
     @Test
     fun tripPlan() = shoot("phone-trip-plan", setup = { c -> c.trips.register(); c.trips.save(sampleTrip(c)) }) { actions ->

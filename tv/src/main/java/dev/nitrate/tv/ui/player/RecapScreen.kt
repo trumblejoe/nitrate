@@ -73,7 +73,7 @@ fun RecapScreen(container: AppContainer, onPlayOn: (Recap) -> Unit, onClip: (Rec
             recap.cards.forEach { item ->
                 item(key = item.id) {
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.fillMaxWidth(0.8f)) {
-                        Box(Modifier.width(260.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        Box(Modifier.width(260.dp).aspectRatio(16f / 9f).clip(androidx.tv.material3.MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)) {
                             (server.imageUrl(item, ImageKind.PRIMARY, 300) ?: server.backdropUrl(item, 480))?.let {
                                 AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }

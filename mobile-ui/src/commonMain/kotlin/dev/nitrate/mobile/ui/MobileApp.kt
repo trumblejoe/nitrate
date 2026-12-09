@@ -616,6 +616,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         }
                     },
                 ) {
+                // The player is always dark: a light theme (Paper) plays in its dark twin.
+                AlwaysDark {
                 PlayerScreen(
                     actions = actions,
                     itemId = route.itemId,
@@ -635,6 +637,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     },
                     testPlay = if (route.test) { result -> appScope.launch { actions.container.saveTestPlay(result) } } else null,
                 )
+                }
                 }
             }
         }

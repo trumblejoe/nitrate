@@ -118,7 +118,7 @@ fun BoxScope.GestureFeedbackView(feedback: GestureFeedback?, onMiddle: (brightne
             }
         }
         is GestureFeedback.Level -> Column(
-            Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp)).background(Color(0xCC000000)).padding(horizontal = 22.dp, vertical = 16.dp),
+            Modifier.align(Alignment.Center).clip(pillShape()).background(Color(0xCC000000)).padding(horizontal = 22.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(if (feedback.brightness) stringResource(Res.string.player_overlays_brightness) else stringResource(Res.string.player_overlays_volume), color = Color.White, style = MaterialTheme.typography.labelLarge)
@@ -138,7 +138,7 @@ fun BoxScope.GestureFeedbackView(feedback: GestureFeedback?, onMiddle: (brightne
             if (feedback.fill) stringResource(Res.string.player_overlays_fill) else stringResource(Res.string.player_overlays_fit),
             color = Color.White,
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp)).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.align(Alignment.Center).clip(pillShape()).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp),
         )
     }
 }
@@ -154,7 +154,7 @@ fun BoxScope.SkipButton(segment: MediaSegment?, onSkip: (MediaSegment) -> Unit) 
     ) {
         val s = segment ?: return@AnimatedVisibility
         Row(
-            Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).pressable({ onSkip(s) }).padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.clip(pillShape()).background(Color.White).pressable({ onSkip(s) }).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(s.kind.skipLabel.text(), color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
@@ -178,7 +178,7 @@ fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: 
     ) {
         val to = toBps ?: return@AnimatedVisibility
         Row(
-            Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xE6101216)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            Modifier.clip(pillShape()).background(scrim(0.9f)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(headline, color = Color.White, style = MaterialTheme.typography.labelLarge)
@@ -186,7 +186,7 @@ fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: 
             Text(
                 stringResource(Res.string.player_overlays_lower_to, dev.nitrate.core.playback.formatBitrate(to).text()),
                 color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).pressable({ onLower(to) }).padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.clip(pillShape()).background(Color.White).pressable({ onLower(to) }).padding(horizontal = 16.dp, vertical = 10.dp),
             )
             androidx.compose.material3.IconButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, stringResource(Res.string.player_overlays_not_now), tint = Color.White, modifier = Modifier.size(18.dp))
@@ -209,7 +209,7 @@ fun BoxScope.RepackagePrompt(show: Boolean, onRepackage: () -> Unit, onDismiss: 
         modifier = Modifier.align(Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
     ) {
         Row(
-            Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xE6101216)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            Modifier.clip(pillShape()).background(scrim(0.9f)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(Res.string.player_overlays_cannot_skip), color = Color.White, style = MaterialTheme.typography.labelLarge)
@@ -217,7 +217,7 @@ fun BoxScope.RepackagePrompt(show: Boolean, onRepackage: () -> Unit, onDismiss: 
             Text(
                 stringResource(Res.string.player_overlays_repackage),
                 color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).pressable(onRepackage).padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.clip(pillShape()).background(Color.White).pressable(onRepackage).padding(horizontal = 16.dp, vertical = 10.dp),
             )
             androidx.compose.material3.IconButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, stringResource(Res.string.player_overlays_not_now), tint = Color.White, modifier = Modifier.size(18.dp))
@@ -251,11 +251,11 @@ fun BoxScope.UpNextCard(
     val accent = accentColor()
     androidx.compose.animation.AnimatedVisibility(true, enter = slideInHorizontally { it } + fadeIn(), modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 88.dp)) {
         Row(
-            Modifier.width(380.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216))
-                .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(20.dp)).padding(12.dp),
+            Modifier.width(380.dp).clip(MaterialTheme.shapes.large).background(scrim(0.9f))
+                .border(1.dp, Color.White.copy(alpha = 0.1f), MaterialTheme.shapes.large).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(150.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.DarkGray).pressable(onPlay), Alignment.Center) {
+            Box(Modifier.width(150.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).background(Color.DarkGray).pressable(onPlay), Alignment.Center) {
                 server.cardImage(next, CardShape.WIDE, 240)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(next)) }
                 Box(Modifier.fillMaxSize().background(Color(0x55000000)))
                 // Countdown ring around a play icon.
@@ -271,9 +271,9 @@ fun BoxScope.UpNextCard(
                 Text(next.episodeLabel ?: (next.name + (next.productionYear?.let { " ($it)" } ?: "")), color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     Text(stringResource(Res.string.player_overlays_play_now), color = contentOn(accent), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(accent).pressable(onPlay).padding(horizontal = 12.dp, vertical = 6.dp))
+                        modifier = Modifier.clip(pillShape()).background(accent).pressable(onPlay).padding(horizontal = 12.dp, vertical = 6.dp))
                     Text(stringResource(Res.string.player_overlays_hide), color = Color.White, style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.14f)).pressable(onHide).padding(horizontal = 12.dp, vertical = 6.dp))
+                        modifier = Modifier.clip(pillShape()).background(Color.White.copy(alpha = 0.14f)).pressable(onHide).padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
         }
@@ -294,8 +294,8 @@ fun BoxScope.TrickplayPreview(server: MediaServer, itemId: String, info: Trickpl
     Column(Modifier.offset { IntOffset(left.roundToInt(), top.roundToInt()) }, horizontalAlignment = Alignment.CenterHorizontally) {
         if (info != null && tile != null) {
             Canvas(
-                Modifier.width(width).aspectRatio(info.width.toFloat() / info.height).clip(RoundedCornerShape(10.dp))
-                    .background(Color.Black).border(2.dp, Color.White, RoundedCornerShape(10.dp)),
+                Modifier.width(width).aspectRatio(info.width.toFloat() / info.height).clip(MaterialTheme.shapes.small)
+                    .background(Color.Black).border(2.dp, Color.White, MaterialTheme.shapes.small),
             ) {
                 sheet?.let { img ->
                     drawImage(img, srcOffset = IntOffset(tile.column * info.width, tile.row * info.height), srcSize = IntSize(info.width, info.height),
@@ -304,7 +304,7 @@ fun BoxScope.TrickplayPreview(server: MediaServer, itemId: String, info: Trickpl
             }
         }
         Text(formatClock(positionMs), color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC000000)).padding(horizontal = 8.dp, vertical = 3.dp))
+            modifier = Modifier.padding(top = 6.dp).clip(MaterialTheme.shapes.small).background(Color(0xCC000000)).padding(horizontal = 8.dp, vertical = 3.dp))
     }
 }
 
@@ -348,7 +348,7 @@ fun BoxScope.CreditSceneBanner(action: dev.nitrate.core.playback.CreditSkipper.A
             is dev.nitrate.core.playback.CreditSkipper.Action.HeadsUp -> null
         }
         Row(
-            Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xE6101216)).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(24.dp))
+            Modifier.clip(pillShape()).background(scrim(0.9f)).border(1.dp, Color.White.copy(alpha = 0.1f), pillShape())
                 .padding(start = 18.dp, end = if (button != null) 6.dp else 18.dp, top = 6.dp, bottom = 6.dp).heightIn(min = 40.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -357,7 +357,7 @@ fun BoxScope.CreditSceneBanner(action: dev.nitrate.core.playback.CreditSkipper.A
                 Spacer(Modifier.width(12.dp))
                 Text(
                     button, color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).pressable({ onAct(a); onDone() }).padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.clip(pillShape()).background(Color.White).pressable({ onAct(a); onDone() }).padding(horizontal = 16.dp, vertical = 10.dp),
                 )
             }
         }

@@ -48,7 +48,7 @@ fun StillWatchingDialog(
     }
     Dialog(onDismissRequest = onStop) {
         Column(
-            Modifier.width(640.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(32.dp),
+            Modifier.width(640.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.large).padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(stringResource(R.string.still_watching_title), style = MaterialTheme.typography.headlineMedium)

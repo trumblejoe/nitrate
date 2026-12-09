@@ -176,7 +176,7 @@ internal fun TitleCardView(card: TitleCard, onClick: () -> Unit, modifier: Modif
         androidx.tv.material3.Surface(
             onClick = onClick,
             modifier = modifier.width(CHAPTER_WIDTH).height(CHAPTER_WIDTH * 9 / 16).onFocusChanged { focused = it.isFocused },
-            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
             scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
             border = androidx.tv.material3.ClickableSurfaceDefaults.border(
                 border = if (card.now) Border(BorderStroke(2.dp, MaterialTheme.colorScheme.primary)) else Border.None,
@@ -200,7 +200,7 @@ internal fun TitleCardView(card: TitleCard, onClick: () -> Unit, modifier: Modif
                 }
                 if (card.now) {
                     Text(
-                        stringResource(R.string.player_controls_now_badge), style = MaterialTheme.typography.labelSmall, color = Color.Black,
+                        stringResource(R.string.player_controls_now_badge), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 } else if (user.played && prefs.watchedMarks) {
@@ -230,7 +230,7 @@ internal fun CastCard(person: dev.nitrate.core.model.Person, imageUrl: String?, 
         androidx.tv.material3.Surface(
             onClick = onClick,
             modifier = modifier.width(CAST_WIDTH).height(CAST_WIDTH * 4 / 3).onFocusChanged { focused = it.isFocused },
-            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
             scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
             border = androidx.tv.material3.ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), inset = (-3).dp)),
             colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant),
@@ -260,7 +260,7 @@ internal fun ChapterCard(index: Int, chapter: dev.nitrate.core.model.Chapter, ti
         androidx.tv.material3.Surface(
             onClick = onClick,
             modifier = modifier.width(CHAPTER_WIDTH).height(CHAPTER_WIDTH * 9 / 16).onFocusChanged { focused = it.isFocused },
-            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
             scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
             border = androidx.tv.material3.ClickableSurfaceDefaults.border(
                 border = if (playing) Border(BorderStroke(2.dp, MaterialTheme.colorScheme.primary)) else Border.None,
@@ -276,7 +276,7 @@ internal fun ChapterCard(index: Int, chapter: dev.nitrate.core.model.Chapter, ti
                 }
                 if (playing) {
                     Text(
-                        stringResource(R.string.player_controls_now_badge), style = MaterialTheme.typography.labelSmall, color = Color.Black,
+                        stringResource(R.string.player_controls_now_badge), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
@@ -326,10 +326,11 @@ private val focusBorder = Border(BorderStroke(3.dp, Color.White.copy(alpha = 0.9
 private fun playerButtonColors() = ButtonDefaults.colors(
     containerColor = Color.White.copy(alpha = 0.14f),
     contentColor = Color.White,
-    focusedContainerColor = Color.White,
-    focusedContentColor = Color.Black,
-    pressedContainerColor = Color.White.copy(alpha = 0.8f),
-    pressedContentColor = Color.Black,
+    // Focused: the theme's own focused colours (its ink, or its focus colour where it fills).
+    focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+    focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
+    pressedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f),
+    pressedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
     disabledContainerColor = Color.White.copy(alpha = 0.10f),
     disabledContentColor = Color.White.copy(alpha = 0.55f),
 )
@@ -360,11 +361,11 @@ private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit, modifier: Mod
     Button(
         onClick = onClick,
         modifier = modifier.semantics { contentDescription = spoken },
-        shape = ButtonDefaults.shape(CircleShape),
+        shape = ButtonDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
         contentPadding = PaddingValues(12.dp),
         colors = playerButtonColors(),
         scale = ButtonDefaults.scale(focusedScale = 1.15f),
-        border = ButtonDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White.copy(alpha = 0.9f)), inset = (-4).dp, shape = CircleShape)),
+        border = ButtonDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White.copy(alpha = 0.9f)), inset = (-4).dp, shape = dev.nitrate.tv.ui.theme.pillShape())),
     ) {
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
             if (playing) PauseSymbol() else Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(28.dp))

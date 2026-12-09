@@ -45,7 +45,7 @@ fun CreditSceneBanner(action: CreditSkipper.Action, onAct: (CreditSkipper.Action
         onDone()
     }
     Row(
-        modifier.clip(RoundedCornerShape(20.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 24.dp, end = if (button != null) 10.dp else 24.dp, top = 10.dp, bottom = 10.dp),
+        modifier.clip(androidx.tv.material3.MaterialTheme.shapes.large).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 24.dp, end = if (button != null) 10.dp else 24.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(CreditSkipper.message(action).text(), style = MaterialTheme.typography.titleMedium, color = Color.White)
@@ -77,7 +77,7 @@ fun SecondSubtitleLine(session: dev.nitrate.android.playback.PlaybackSession, sc
         Text(
             it, color = Color.White, style = MaterialTheme.typography.headlineSmall.copy(fontSize = MaterialTheme.typography.headlineSmall.fontSize * scale),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = modifier.padding(top = below).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = modifier.padding(top = below).clip(androidx.tv.material3.MaterialTheme.shapes.small).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 6.dp),
         )
     }
 }

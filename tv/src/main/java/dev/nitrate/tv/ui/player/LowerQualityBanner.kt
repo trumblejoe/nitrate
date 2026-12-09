@@ -34,7 +34,7 @@ import dev.nitrate.tv.R
 fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modifier: Modifier = Modifier, headline: String = stringResource(R.string.lower_quality_banner_buffering)) {
     val focus = rememberPromptFocus(toBps, takeFocus)
     Row(
-        modifier.clip(RoundedCornerShape(20.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        modifier.clip(androidx.tv.material3.MaterialTheme.shapes.large).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(headline, style = MaterialTheme.typography.titleMedium, color = Color.White)
@@ -54,7 +54,7 @@ fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modi
 fun RepackageBanner(takeFocus: Boolean, onRepackage: () -> Unit, modifier: Modifier = Modifier) {
     val focus = rememberPromptFocus("repackage", takeFocus)
     Row(
-        modifier.clip(RoundedCornerShape(20.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        modifier.clip(androidx.tv.material3.MaterialTheme.shapes.large).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.lower_quality_banner_cannot_skip), style = MaterialTheme.typography.titleMedium, color = Color.White)

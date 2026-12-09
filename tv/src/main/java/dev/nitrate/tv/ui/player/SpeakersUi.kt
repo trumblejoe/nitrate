@@ -93,7 +93,7 @@ fun SpeakersQuestionDialog(
     val focus = remember { FocusRequester() }
     Dialog(onDismissRequest = onLater) {
         Column(
-            Modifier.width(1040.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(32.dp),
+            Modifier.width(1040.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.large).padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -135,7 +135,7 @@ fun SpeakersBanner(output: SoundOutput, onDone: () -> Unit, modifier: Modifier =
         style = MaterialTheme.typography.bodyMedium,
         color = androidx.compose.ui.graphics.Color.White,
         modifier = modifier.width(520.dp)
-            .background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f), RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
+            .background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f), androidx.tv.material3.MaterialTheme.shapes.medium).padding(horizontal = 18.dp, vertical = 12.dp),
     )
 }
 

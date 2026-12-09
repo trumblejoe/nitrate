@@ -68,11 +68,11 @@ fun UpNextCard(
     val heading = upNextHeading(seconds?.let { left }, playlist, next).text().uppercase()
     val name = shownNext.episodeLabel ?: (shownNext.name + (shownNext.productionYear?.let { " ($it)" } ?: ""))
     Row(
-        modifier.clip(RoundedCornerShape(20.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        modifier.clip(androidx.tv.material3.MaterialTheme.shapes.large).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.width(96.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant)) {
+        Box(Modifier.width(96.dp).aspectRatio(16f / 9f).clip(androidx.tv.material3.MaterialTheme.shapes.medium).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant)) {
             upNextPicture(next, shownNext.spoiler, server)?.let {
                 AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }

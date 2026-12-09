@@ -109,13 +109,13 @@ private fun TabChip(label: String, selected: Boolean, modifier: Modifier, onFocu
     androidx.tv.material3.Surface(
         onClick = onFocus,
         modifier = modifier.onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() },
-        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Color.White else Color.White.copy(alpha = 0.10f),
-            contentColor = if (selected) Color.Black else Color.White.copy(alpha = 0.8f),
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
+            containerColor = if (selected) androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface else Color.White.copy(alpha = 0.10f),
+            contentColor = if (selected) androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface else Color.White.copy(alpha = 0.8f),
+            focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+            focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(
             focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, MaterialTheme.colorScheme.primary), inset = (-4).dp),

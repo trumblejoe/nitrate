@@ -76,17 +76,17 @@ fun PersonDialog(server: MediaServer, person: Person, current: MediaItem?, onDis
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.width(900.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(28.dp),
+            Modifier.width(900.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.large).padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Box(
-                    Modifier.width(160.dp).height(213.dp).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)),
+                    Modifier.width(160.dp).height(213.dp).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant, androidx.tv.material3.MaterialTheme.shapes.medium),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(initials(person.name), style = MaterialTheme.typography.headlineMedium, color = Color.White.copy(alpha = 0.45f))
                     server.personImageUrl(person)?.let { url ->
-                        AsyncImage(url, person.name, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().background(Color.Transparent, RoundedCornerShape(10.dp)))
+                        AsyncImage(url, person.name, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().background(Color.Transparent, androidx.tv.material3.MaterialTheme.shapes.medium))
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -128,7 +128,7 @@ private fun Biography(details: MediaItem?, loaded: Boolean, focus: FocusRequeste
             .padding(top = 8.dp)
             .fillMaxWidth()
             .heightIn(max = 200.dp)
-            .then(if (focused && scroll.maxValue > 0) Modifier.border(2.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(8.dp)) else Modifier)
+            .then(if (focused && scroll.maxValue > 0) Modifier.border(2.dp, Color.White.copy(alpha = 0.5f), androidx.tv.material3.MaterialTheme.shapes.small) else Modifier)
             .focusRequester(focus)
             .onFocusChanged { focused = it.isFocused }
             .onKeyEvent { e ->
@@ -161,7 +161,7 @@ private fun AlsoCard(item: MediaItem, imageUrl: String?) {
         Surface(
             onClick = {},
             modifier = Modifier.width(96.dp).height(144.dp),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
+            shape = ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), inset = (-3).dp)),
         ) {

@@ -2726,6 +2726,19 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.player.PlayerScreen(withIntro, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
     }
 
+    /** The player's controls in Signal and Poster board: focused buttons fill with the theme's focus colour, square in Poster board. */
+    @Test fun playerSignal() = themedPlayer(dev.nitrate.core.look.AppTheme.SIGNAL)
+    @Test fun playerPosterBoard() = themedPlayer(dev.nitrate.core.look.AppTheme.POSTER_BOARD)
+
+    private fun themedPlayer(theme: dev.nitrate.core.look.AppTheme) = shoot("tv-player-${theme.name.lowercase()}", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme))
+    }) { c ->
+        val withIntro = object : dev.nitrate.core.MediaServer by c.server {
+            override suspend fun mediaSegments(itemId: String) = listOf(dev.nitrate.core.model.MediaSegment(dev.nitrate.core.model.SegmentKind.INTRO, 0, 90_000))
+        }
+        dev.nitrate.tv.ui.player.PlayerScreen(withIntro, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
+    }
+
     /** The remote's menu key hides the controls, and shows them again with focus on play/pause. */
     @Test fun playerMenuKey() = shoot("tv-player-menu-key", act = {
         press("right")
