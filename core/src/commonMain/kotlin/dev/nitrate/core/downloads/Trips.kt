@@ -103,8 +103,8 @@ data class DeviceShare(val device: TripDevice, val quality: DownloadQuality, val
 
     /** "9.4 GB of 40 GB at 720p", "Too big: 52 GB of 40 GB even at 360p". */
     fun describe(): Words {
-        val size = roomBytes?.let { words("trip_size_of_room", DownloadSizing.formatBytes(bytes), DownloadSizing.formatBytes(it)) } ?: Words.plain(DownloadSizing.formatBytes(bytes))
-        val at = if (device.quality == null) words("trip_quality_fits", quality.label) else Words.plain(quality.label)
+        val size = roomBytes?.let { words("trip_size_of_room", DownloadSizing.formatBytes(bytes), DownloadSizing.formatBytes(it)) } ?: DownloadSizing.formatBytes(bytes)
+        val at = if (device.quality == null) words("trip_quality_fits", quality.label) else quality.label
         return if (fits) plural("trip_share_fits", titles, titles, size, at)
         else words("trip_share_too_big", size, quality.label)
     }

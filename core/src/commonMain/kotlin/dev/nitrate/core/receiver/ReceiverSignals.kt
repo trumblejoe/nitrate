@@ -71,9 +71,9 @@ object ReceiverSignals {
     fun channelLabel(channels: Int): String = when (channels) {
         8 -> "7.1"
         6 -> "5.1"
-        2 -> "stereo"
-        1 -> "mono"
-        else -> "$channels channels"
+        2 -> "2.0"
+        1 -> "1.0"
+        else -> "$channels ch"
     }
 
     /** A signal from a receiver's words. */

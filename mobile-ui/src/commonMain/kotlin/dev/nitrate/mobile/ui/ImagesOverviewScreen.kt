@@ -224,7 +224,7 @@ fun ImagesOverviewScreen(actions: AppActions) {
 @Composable
 private fun Summary(o: ImageOverview, onReadAgain: () -> Unit) {
     Column(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(dev.nitrate.core.admin.bytesLabel(o.bytes), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        Text(dev.nitrate.core.admin.bytesLabel(o.bytes).text(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
         Text(o.summary.text(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             if (o.opaque > 0) stringResource(Res.string.images_overview_summary_opaque, o.complete, o.items, o.missing, o.small, o.misshapen, o.gone, o.opaque) else stringResource(Res.string.images_overview_summary, o.complete, o.items, o.missing, o.small, o.misshapen, o.gone),

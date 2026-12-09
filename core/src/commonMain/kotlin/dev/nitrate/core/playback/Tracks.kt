@@ -41,7 +41,7 @@ sealed interface TrackPill {
     data class Mark(val mark: TrackMark) : TrackPill
 
     /** The format and, for audio, the channels, as the field names them ("SRT", "EAC3", "5.1"). */
-    data class Format(val text: String) : TrackPill
+    data class Format(val text: Words) : TrackPill
 }
 
 /** What the apps say about a track, each in their strings files' words. */
@@ -130,7 +130,7 @@ fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
             if (labels.markUnread && known != null && !known.fromContents && !known.made) add(TrackPill.Mark(TrackMark.NOT_SCANNED))
             if (known?.made == true) add(TrackPill.Mark(TrackMark.NITRATE))
             if (s.isExternal) add(TrackPill.Mark(TrackMark.EXTERNAL))
-            formatName(s.codec)?.let { add(TrackPill.Format(it)) }
+            formatName(s.codec)?.let { add(TrackPill.Format(Words.plain(it))) }
         }
         TrackChoice(
             s.index,
@@ -213,7 +213,7 @@ private val LANGUAGES = mapOf(
 
 private fun MediaStream.toChoice(): TrackChoice {
     val marks = listOfNotNull(TrackMark.DEFAULT.takeIf { isDefault }, TrackMark.FORCED.takeIf { isForced }, TrackMark.EXTERNAL.takeIf { isExternal })
-    val formats = listOfNotNull(formatName(codec), channelLayout?.let { if (it.equals("stereo", true)) "Stereo" else if (it.equals("mono", true)) "Mono" else it })
+    val formats = listOfNotNull(formatName(codec)?.let { Words.plain(it) }, channelLayout?.let { if (it.equals("stereo", true)) words("track_stereo") else if (it.equals("mono", true)) words("track_mono") else Words.plain(it) })
     return TrackChoice(
         index, (title ?: language)?.let { Words.plain(it) } ?: words("track_number", index),
         languagePill(this) + marks.map { TrackPill.Mark(it) } + formats.map { TrackPill.Format(it) },

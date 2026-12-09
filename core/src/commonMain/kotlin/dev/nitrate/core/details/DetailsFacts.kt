@@ -335,7 +335,7 @@ object DetailsFacts {
         0L -> words("df_today")
         1L -> words("df_yesterday")
         in 2L..6L -> words("df_days_ago", days)
-        else -> Words.plain(AirDates.full(ms + offsetMs))
+        else -> AirDates.full(ms + offsetMs)
     }
 
     // ---- Finish time ----

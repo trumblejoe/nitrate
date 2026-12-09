@@ -1,20 +1,37 @@
 package dev.nitrate.core.model
 
+import dev.nitrate.core.words.Weekday
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+
 /** Labels for episodes the library doesn't have yet. */
 object AirDates {
-    private val DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    /** A month's short name ([month] 1 to 12). */
+    fun month(month: Int): Words = when (month) {
+        1 -> words("month_short_1")
+        2 -> words("month_short_2")
+        3 -> words("month_short_3")
+        4 -> words("month_short_4")
+        5 -> words("month_short_5")
+        6 -> words("month_short_6")
+        7 -> words("month_short_7")
+        8 -> words("month_short_8")
+        9 -> words("month_short_9")
+        10 -> words("month_short_10")
+        11 -> words("month_short_11")
+        else -> words("month_short_12")
+    }
 
     /** "Fri 21 Nov", from a date (air dates are whole days, kept in UTC). */
-    fun short(epochMs: Long): String {
+    fun short(epochMs: Long): Words {
         val (_, month, day, weekday) = civil(epochMs)
-        return "${DAYS[weekday]} $day ${MONTHS[month - 1]}"
+        return words("airdate_short", Weekday((weekday + 1) % 7, short = true), day, month(month))
     }
 
     /** "4 Mar 2018". */
-    fun full(epochMs: Long): String {
+    fun full(epochMs: Long): Words {
         val (year, month, day) = civil(epochMs)
-        return "$day ${MONTHS[month - 1]} $year"
+        return words("airdate_full", day, month(month), year)
     }
 
     /** The year of a date. */

@@ -125,7 +125,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
         val o = overview?.takeIf { available } ?: return@LazyColumn
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                Text(bytesLabel(o.bytes), style = MaterialTheme.typography.displaySmall)
+                Text(bytesLabel(o.bytes).text(), style = MaterialTheme.typography.displaySmall)
                 Column(Modifier.weight(1f)) {
                     Text(o.summary.text())
                     Text(

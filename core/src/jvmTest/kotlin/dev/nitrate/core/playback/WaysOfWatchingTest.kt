@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.model.MediaStream
 import dev.nitrate.core.model.StreamKind
@@ -269,16 +270,16 @@ class WaysOfWatchingTest {
         val subs = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original, markUnread = true))
         fun of(i: Int) = subs.single { it.index == i }
         // A full track tagged forced: Full and Forced, its own title underneath.
-        assertEquals(listOf(TrackPill.Language("eng"), TrackPill.Kind(SubtitleContent.FULL), TrackPill.Mark(TrackMark.FORCED), TrackPill.Format("SRT")), pills(of(3)))
+        assertEquals(listOf(TrackPill.Language("eng"), TrackPill.Kind(SubtitleContent.FULL), TrackPill.Mark(TrackMark.FORCED), TrackPill.Format(Words.plain("SRT"))), pills(of(3)))
         assertEquals("English [Forced]", of(3).name)
         // Every title is shown as it is, the language-only one too.
         assertEquals("Latin America", of(4).name)
         assertEquals("Spanish", of(5).name)
         // A short track whose kind isn't known says Forced, once, and not "signs" or "foreign lines".
-        assertEquals(listOf(TrackPill.Language("eng"), TrackPill.Mark(TrackMark.FORCED), TrackPill.Format("SRT")), pills(of(6)))
+        assertEquals(listOf(TrackPill.Language("eng"), TrackPill.Mark(TrackMark.FORCED), TrackPill.Format(Words.plain("SRT"))), pills(of(6)))
         // A track Nitrate made as foreign lines, not read yet: its kind is known.
         assertEquals(
-            listOf(TrackPill.Language("eng"), TrackPill.Kind(SubtitleContent.FOREIGN_LINES), TrackPill.Mark(TrackMark.FORCED), TrackPill.Mark(TrackMark.NITRATE), TrackPill.Mark(TrackMark.EXTERNAL), TrackPill.Format("SRT")),
+            listOf(TrackPill.Language("eng"), TrackPill.Kind(SubtitleContent.FOREIGN_LINES), TrackPill.Mark(TrackMark.FORCED), TrackPill.Mark(TrackMark.NITRATE), TrackPill.Mark(TrackMark.EXTERNAL), TrackPill.Format(Words.plain("SRT"))),
             pills(of(8)),
         )
         assertEquals("fx8", of(8).madeFix)
@@ -309,7 +310,7 @@ class WaysOfWatchingTest {
         val (source, facts, original) = anime(streams, emptyList())
         val audio = source.audioChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original))
         fun of(i: Int) = audio.single { it.index == i }
-        assertEquals(listOf(TrackPill.Language("jpn"), TrackPill.Mark(TrackMark.ORIGINAL), TrackPill.Mark(TrackMark.DEFAULT), TrackPill.Format("EAC3"), TrackPill.Format("5.1")), pills(of(1)))
+        assertEquals(listOf(TrackPill.Language("jpn"), TrackPill.Mark(TrackMark.ORIGINAL), TrackPill.Mark(TrackMark.DEFAULT), TrackPill.Format(Words.plain("EAC3")), TrackPill.Format(Words.plain("5.1"))), pills(of(1)))
         assertEquals("Japanese - Dolby Digital Plus + Dolby Atmos", of(1).name)
         assertEquals(TrackPill.Mark(TrackMark.DUB), pills(of(2))[1])
         assertTrue(TrackPill.Mark(TrackMark.COMMENTARY) in pills(of(3)))

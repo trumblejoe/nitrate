@@ -203,7 +203,7 @@ internal fun tripDates(trip: Trip): String =
 internal val ROOMS: List<Long?> = listOf(null, 4_000_000_000, 8_000_000_000, 16_000_000_000, 32_000_000_000, 64_000_000_000, 128_000_000_000)
 
 @Composable
-internal fun roomWords(room: Long?) = room?.let { DownloadSizing.formatBytes(it) } ?: stringResource(Res.string.trips_screen_all_free_space)
+internal fun roomWords(room: Long?) = room?.let { DownloadSizing.formatBytes(it).text() } ?: stringResource(Res.string.trips_screen_all_free_space)
 
 /** Quality choices for a device: Auto (the best that fits), then each quality. */
 internal val TRIP_QUALITIES: List<DownloadQuality?> = listOf(null) + DownloadQuality.entries
@@ -380,7 +380,7 @@ private fun DeviceLine(packer: Packer, device: TripDevice?, trip: Trip, isHere: 
             leadingContent = { Checkbox(checked = device != null, onCheckedChange = null) },
             headlineContent = { Text(if (isHere) stringResource(Res.string.trips_screen_packer_here, packer.name, packer.kind) else packer.name) },
             supportingContent = {
-                val free = packer.freeBytes?.let { stringResource(Res.string.trips_screen_free, DownloadSizing.formatBytes(it)) } ?: stringResource(Res.string.trips_screen_free_unknown)
+                val free = packer.freeBytes?.let { stringResource(Res.string.trips_screen_free, DownloadSizing.formatBytes(it).text()) } ?: stringResource(Res.string.trips_screen_free_unknown)
                 Column {
                     Text("${packer.kind.replaceFirstChar { it.uppercase() }} · $free")
                     device?.let { d ->

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile
 
+import dev.nitrate.testing.en
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,9 +33,9 @@ class TrackPicksTest {
                 // Opening the film again (a new screen): Japanese with the signs track.
                 val again = c.trackSetup(film)
                 assertEquals(2 to 4, again.audioIndex to again.subtitleIndex)
-                assertEquals("Japanese · stereo", again.audioName)
+                assertEquals("Japanese · stereo", again.audioName.en())
                 // A short track whose kind isn't known from its contents says Forced, not a guessed kind.
-                assertEquals("English · Forced", again.subtitleName)
+                assertEquals("English · Forced", again.subtitleName.en())
                 // An episode's pick carries to the next episode of the show.
                 val ep1 = MediaItem("e1", "One", ItemKind.EPISODE, seriesId = "s1")
                 c.pickTrack(ep1, c.trackSetup(ep1), StreamKind.AUDIO, 2)

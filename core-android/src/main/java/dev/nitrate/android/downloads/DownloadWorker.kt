@@ -1,5 +1,6 @@
 package dev.nitrate.android.downloads
 
+import dev.nitrate.android.words.string
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -102,17 +103,17 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         return if (result == QueueResult.RETRY) Result.retry() else Result.success()
     }
 
-    override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo("Downloading", null, null, 0, 0)
+    override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(applicationContext.getString(dev.nitrate.android.R.string.download_notify_downloading), null, null, 0, 0)
 
-    private fun foregroundInfo(title: String, subtitle: String?, progress: Float?, bytes: Long, queued: Int): ForegroundInfo {
+    private suspend fun foregroundInfo(title: String, subtitle: String?, progress: Float?, bytes: Long, queued: Int): ForegroundInfo {
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL) == null) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, applicationContext.getString(dev.nitrate.android.R.string.download_notify_channel), NotificationManager.IMPORTANCE_LOW))
         }
         val open = applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)?.let {
             PendingIntent.getActivity(applicationContext, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
-        val detail = listOfNotNull(subtitle, DownloadSizing.formatBytes(bytes), if (queued > 0) "$queued more queued" else null).joinToString(" · ")
+        val detail = listOfNotNull(subtitle, DownloadSizing.formatBytes(bytes).string(), if (queued > 0) applicationContext.resources.getQuantityString(dev.nitrate.android.R.plurals.download_notify_queued, queued, queued) else null).joinToString(" · ")
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(title)

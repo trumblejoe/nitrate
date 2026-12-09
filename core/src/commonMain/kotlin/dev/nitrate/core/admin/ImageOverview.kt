@@ -39,7 +39,7 @@ data class ImageTypeTotals(
     /** "404 images · 760 MB · 1 small · 1 file gone". */
     val detail: Words get() = listOfNotNull(
         plural("img_count", count, count),
-        Words.plain(bytesLabel(bytes)),
+        bytesLabel(bytes),
         words("img_detail_small", small).takeIf { small > 0 },
         words("img_detail_shape", misshapen).takeIf { misshapen > 0 },
         words("img_detail_gone", gone).takeIf { gone > 0 },
@@ -106,7 +106,7 @@ data class BigImageFile(val itemId: String, val title: Words, val kind: ItemKind
     val detail: Words get() = listOfNotNull(
         ImageGuide.label(type, typeName, kind).let { if (index > 0) words("img_numbered", it, index + 1) else it },
         RemoteImages.size(width, height)?.let(Words::plain),
-        Words.plain(bytesLabel(bytes)),
+        bytesLabel(bytes),
     ).joined()
 }
 
@@ -133,7 +133,7 @@ data class ImageOverview(
 }
 
 /** "2.5 GB", "760 MB", "820 KB". */
-fun bytesLabel(bytes: Long): String = dev.nitrate.core.downloads.DownloadSizing.formatBytes(bytes)
+fun bytesLabel(bytes: Long): Words = dev.nitrate.core.downloads.DownloadSizing.formatBytes(bytes)
 
 /** What to ask the overview for: a library (null for all) and which problems to list. */
 data class ImageOverviewAsk(val libraryId: String?, val only: ImageFlawKind? = null, val onlyType: ImageType? = null, val limit: Int = 300)

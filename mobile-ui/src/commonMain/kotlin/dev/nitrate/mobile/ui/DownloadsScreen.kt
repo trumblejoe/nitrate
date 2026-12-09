@@ -219,7 +219,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(Res.string.downloads_title), style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
                     Text(
-                        stringResource(Res.string.downloads_space, DownloadSizing.formatBytes(used), DownloadSizing.formatBytes(free)),
+                        stringResource(Res.string.downloads_space, DownloadSizing.formatBytes(used).text(), DownloadSizing.formatBytes(free).text()),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -237,7 +237,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
                     Text(stringResource(Res.string.downloads_follow_title), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
                 Text(
-                    pluralStringResource(Res.plurals.downloads_follow_offer, settings.followCount, settings.followCount, if (settings.wifiOnly) stringResource(Res.string.downloads_follow_wifi_only) else stringResource(Res.string.downloads_follow_any_network), DownloadSizing.formatBytes(settings.keepLimitBytes)),
+                    pluralStringResource(Res.plurals.downloads_follow_offer, settings.followCount, settings.followCount, if (settings.wifiOnly) stringResource(Res.string.downloads_follow_wifi_only) else stringResource(Res.string.downloads_follow_any_network), DownloadSizing.formatBytes(settings.keepLimitBytes).text()),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -265,7 +265,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
         }
         if (settings.follow || rules.isNotEmpty()) item {
             Text(
-                stringResource(Res.string.downloads_kept_used, DownloadSizing.formatBytes(keptUsed), DownloadSizing.formatBytes(settings.keepLimitBytes)) +
+                stringResource(Res.string.downloads_kept_used, DownloadSizing.formatBytes(keptUsed).text(), DownloadSizing.formatBytes(settings.keepLimitBytes).text()) +
                     (status?.heldBack?.takeIf { it > 0 }?.let { " · " + pluralStringResource(Res.plurals.downloads_kept_more_need_room, it, it) } ?: ""),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = ScreenPadding),
@@ -278,7 +278,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
             val src = sources.firstOrNull { it.key == dev.nitrate.core.downloads.Keeping.showKey(rule.seriesId) }
             KeptLine(
                 rule.seriesName,
-                listOfNotNull(stringResource(Res.string.downloads_kept_next, rule.keep), rule.quality.label, stringResource(Res.string.downloads_kept_keeps_watched).takeIf { !rule.deleteWatched }, src?.heldBack?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.downloads_kept_need_room, it, it) }).joinToString(" · "),
+                listOfNotNull(stringResource(Res.string.downloads_kept_next, rule.keep), rule.quality.label.text(), stringResource(Res.string.downloads_kept_keeps_watched).takeIf { !rule.deleteWatched }, src?.heldBack?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.downloads_kept_need_room, it, it) }).joinToString(" · "),
                 action = stringResource(Res.string.downloads_kept_change),
             ) { changing = MediaItem(rule.seriesId, rule.seriesName, ItemKind.SERIES) }
         }
@@ -375,7 +375,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
 @Composable
 private fun followWords(s: DownloadSettings) = listOfNotNull(
     stringResource(Res.string.downloads_kept_next, s.followCount),
-    stringResource(Res.string.downloads_follow_up_to, DownloadSizing.formatBytes(s.keepLimitBytes)),
+    stringResource(Res.string.downloads_follow_up_to, DownloadSizing.formatBytes(s.keepLimitBytes).text()),
     when {
         s.followPlaylists && s.followGroups -> stringResource(Res.string.downloads_follow_playlists_groups_too)
         s.followPlaylists -> stringResource(Res.string.downloads_follow_playlists_too)
@@ -441,9 +441,9 @@ private fun FollowOptionsSheet(actions: AppActions, settings: DownloadSettings, 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 dev.nitrate.core.downloads.Keeping.EPISODE_CHOICES.forEach { n -> FilterChip(selected = settings.followCount == n, onClick = { save { it.copy(followCount = n) } }, label = { Text("$n") }) }
             }
-            Text(stringResource(Res.string.downloads_options_room, DownloadSizing.formatBytes(settings.keepLimitBytes)), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.downloads_options_room, DownloadSizing.formatBytes(settings.keepLimitBytes).text()), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                dev.nitrate.core.downloads.Keeping.LIMITS.forEach { b -> FilterChip(selected = settings.keepLimitBytes == b, onClick = { save { it.copy(keepLimitBytes = b) } }, label = { Text(DownloadSizing.formatBytes(b)) }) }
+                dev.nitrate.core.downloads.Keeping.LIMITS.forEach { b -> FilterChip(selected = settings.keepLimitBytes == b, onClick = { save { it.copy(keepLimitBytes = b) } }, label = { Text(DownloadSizing.formatBytes(b).text()) }) }
             }
             SwitchRow(stringResource(Res.string.downloads_options_playlists), null, settings.followPlaylists) { on -> save { it.copy(followPlaylists = on) } }
             if (groupsThere) SwitchRow(stringResource(Res.string.downloads_options_groups), stringResource(Res.string.downloads_options_groups_detail), settings.followGroups) { on -> save { it.copy(followGroups = on) } }
@@ -500,7 +500,7 @@ private fun DownloadSettingsCard(actions: AppActions, settings: DownloadSettings
         Text(stringResource(Res.string.downloads_settings_quality), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DownloadQuality.entries.forEach { q ->
-                FilterChip(selected = settings.quality == q, onClick = { scope.launch { downloads.updateSettings { it.copy(quality = q) } } }, label = { Text(q.label) })
+                FilterChip(selected = settings.quality == q, onClick = { scope.launch { downloads.updateSettings { it.copy(quality = q) } } }, label = { Text(q.label.text()) })
             }
         }
         SwitchRow(stringResource(Res.string.downloads_settings_wifi_only), null, settings.wifiOnly) { on -> scope.launch { downloads.updateSettings { it.copy(wifiOnly = on) } } }
@@ -563,7 +563,7 @@ private fun DoneRow(r: DownloadRecord, actions: AppActions, why: String?, onPlay
         supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r.watchGroupId != null) Icon(NitrateIcons.Group, null, Modifier.padding(end = 4.dp).size(14.dp), tint = accentColor())
-                Text(listOfNotNull(why, r.quality.label, r.totalBytes?.let(DownloadSizing::formatBytes), status, stringResource(Res.string.downloads_row_not_synced).takeIf { r.unsent }).joinToString(" · "))
+                Text(listOfNotNull(why, r.quality.label.text(), r.totalBytes?.let { DownloadSizing.formatBytes(it).text() }, status, stringResource(Res.string.downloads_row_not_synced).takeIf { r.unsent }).joinToString(" · "))
             }
         },
         trailingContent = {
@@ -579,8 +579,8 @@ private fun DoneRow(r: DownloadRecord, actions: AppActions, why: String?, onPlay
 private fun ActiveRow(r: DownloadRecord, actions: AppActions, onRemove: () -> Unit, onPause: () -> Unit, onResume: () -> Unit) {
     val status = when (r.state) {
         DownloadState.DOWNLOADING -> listOfNotNull(
-            DownloadSizing.formatBytes(r.bytesDownloaded),
-            r.totalBytes?.let { if (r.quality.isOriginal) stringResource(Res.string.downloads_row_of, DownloadSizing.formatBytes(it)) else stringResource(Res.string.downloads_row_of_about, DownloadSizing.formatBytes(it)) },
+            DownloadSizing.formatBytes(r.bytesDownloaded).text(),
+            r.totalBytes?.let { if (r.quality.isOriginal) stringResource(Res.string.downloads_row_of, DownloadSizing.formatBytes(it).text()) else stringResource(Res.string.downloads_row_of_about, DownloadSizing.formatBytes(it).text()) },
         ).joinToString(" ")
         DownloadState.QUEUED -> r.error?.text() ?: stringResource(Res.string.downloads_state_queued)
         DownloadState.PAUSED -> stringResource(Res.string.downloads_state_paused)
@@ -599,7 +599,7 @@ private fun ActiveRow(r: DownloadRecord, actions: AppActions, onRemove: () -> Un
                 } else if (r.state == DownloadState.DOWNLOADING) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                Text("${r.quality.label} · $status", color = if (r.state == DownloadState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${r.quality.label.text()} · $status", color = if (r.state == DownloadState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         trailingContent = {
@@ -694,7 +694,7 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
                 }
                 Text(stringResource(Res.string.downloads_smart_quality), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    DownloadQuality.entries.forEach { q -> FilterChip(selected = quality == q, onClick = { quality = q }, label = { Text(q.label) }) }
+                    DownloadQuality.entries.forEach { q -> FilterChip(selected = quality == q, onClick = { quality = q }, label = { Text(q.label.text()) }) }
                 }
                 SwitchRow(stringResource(Res.string.downloads_smart_keep_watched), null, keepWatched) { keepWatched = it }
             }
@@ -764,7 +764,7 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                     options == null -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
                     list == null -> Text(stringResource(Res.string.server_unreachable, options?.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error)
                     else -> list.forEach { o ->
-                        val size = o.estimatedBytes?.let { if (o.quality.isOriginal) DownloadSizing.formatBytes(it) else stringResource(Res.string.downloads_dialog_about, DownloadSizing.formatBytes(it)) }
+                        val size = o.estimatedBytes?.let { if (o.quality.isOriginal) DownloadSizing.formatBytes(it).text() else stringResource(Res.string.downloads_dialog_about, DownloadSizing.formatBytes(it).text()) }
                         val detail = when {
                             !o.worthwhile -> stringResource(Res.string.downloads_dialog_not_smaller)
                             o.quality.isOriginal -> listOfNotNull(size, stringResource(Res.string.downloads_dialog_full_quality)).joinToString(" · ")
@@ -776,7 +776,7 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                         ) {
                             RadioButton(selected = o.quality == selected, onClick = null, enabled = o.worthwhile)
                             Column(Modifier.padding(start = 12.dp)) {
-                                Text(o.quality.label, style = MaterialTheme.typography.bodyLarge, color = if (o.worthwhile) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(o.quality.label.text(), style = MaterialTheme.typography.bodyLarge, color = if (o.worthwhile) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }

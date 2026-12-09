@@ -4159,4 +4159,26 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="together_start_about">Pick a show, film, playlist or collection and the people to watch it with.</string>
     <!-- Versions of a title -->
     <string name="version_n">Version %1$d</string>
+    <!-- Sizes, download quality and dates -->
+    <string name="bytes_gb">%1$s GB</string>
+    <string name="bytes_mb">%1$d MB</string>
+    <string name="bytes_kb">%1$d KB</string>
+    <string name="dq_original">Original</string>
+    <string name="airdate_short">%1$s %2$d %3$s</string>
+    <string name="airdate_full">%1$d %2$s %3$d</string>
+    <string name="month_short_1">Jan</string>
+    <string name="month_short_2">Feb</string>
+    <string name="month_short_3">Mar</string>
+    <string name="month_short_4">Apr</string>
+    <string name="month_short_5">May</string>
+    <string name="month_short_6">Jun</string>
+    <string name="month_short_7">Jul</string>
+    <string name="month_short_8">Aug</string>
+    <string name="month_short_9">Sep</string>
+    <string name="month_short_10">Oct</string>
+    <string name="month_short_11">Nov</string>
+    <string name="month_short_12">Dec</string>
+    <!-- Track pills -->
+    <string name="track_stereo">Stereo</string>
+    <string name="track_mono">Mono</string>
 </resources>

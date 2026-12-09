@@ -26,9 +26,9 @@ class ChaptersTest {
 
 class AirDatesTest {
     @Test fun shortDates() {
-        kotlin.test.assertEquals("Fri 21 Nov", dev.nitrate.core.model.AirDates.short(1_763_683_200_000)) // 2025-11-21
-        kotlin.test.assertEquals("Thu 1 Jan", dev.nitrate.core.model.AirDates.short(0))
-        kotlin.test.assertEquals("Thu 29 Feb", dev.nitrate.core.model.AirDates.short(1_709_164_800_000)) // 2024-02-29
+        kotlin.test.assertEquals("Fri 21 Nov", dev.nitrate.core.model.AirDates.short(1_763_683_200_000).english()) // 2025-11-21
+        kotlin.test.assertEquals("Thu 1 Jan", dev.nitrate.core.model.AirDates.short(0).english())
+        kotlin.test.assertEquals("Thu 29 Feb", dev.nitrate.core.model.AirDates.short(1_709_164_800_000).english()) // 2024-02-29
     }
 
     @Test fun status() {

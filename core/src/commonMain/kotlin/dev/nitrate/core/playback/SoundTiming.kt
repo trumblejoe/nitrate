@@ -21,7 +21,7 @@ data class SoundFile(
     /** "DTS-HD MA 5.1". */
     val describe: String get() = listOfNotNull(
         profile?.takeIf { it.isNotBlank() } ?: codecLabel(codec),
-        channels?.let { n -> when (n) { 6 -> "5.1"; 8 -> "7.1"; 2 -> "stereo"; else -> "$n ch" } },
+        channels?.let { n -> when (n) { 6 -> "5.1"; 8 -> "7.1"; 2 -> "2.0"; else -> "$n ch" } },
     ).joinToString(" ")
 }
 

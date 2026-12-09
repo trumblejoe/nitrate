@@ -2406,9 +2406,9 @@ class TvScreenshotTest {
     private val markedChoices = run {
         listOf(
         dev.nitrate.core.playback.TrackChoice(-1, Words.plain("Off")),
-        dev.nitrate.core.playback.TrackChoice(3, Words.plain("English · Full"), listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format("SRT")), name = "English [Forced]"),
-        dev.nitrate.core.playback.TrackChoice(4, Words.plain("Spanish · Full"), listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format("SRT")), name = "Latin America"),
-        dev.nitrate.core.playback.TrackChoice(8, Words.plain("English · Forced"), listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format("SRT")),
+        dev.nitrate.core.playback.TrackChoice(3, Words.plain("English · Full"), listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format(dev.nitrate.core.words.Words.plain("SRT"))), name = "English [Forced]"),
+        dev.nitrate.core.playback.TrackChoice(4, Words.plain("Spanish · Full"), listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format(dev.nitrate.core.words.Words.plain("SRT"))), name = "Latin America"),
+        dev.nitrate.core.playback.TrackChoice(8, Words.plain("English · Forced"), listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format(dev.nitrate.core.words.Words.plain("SRT"))),
             name = "Nitrate foreign lines", madeFix = "fx0"),
     )
     }
@@ -3679,6 +3679,8 @@ class TvScreenshotTest {
         check(focusedHasText("AVR-S540BT")) { "Denon first for DENON-AVR; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)
+        // The choice is saved on the store's own thread: wait for the line to show it.
+        repeat(40) { if (!focusedHasText("AVR-S540BT")) { Thread.sleep(25); settle(100) } }
         check(focusedHasText("AVR-S540BT")) { "chosen, the line shows it; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)

@@ -347,7 +347,7 @@ object PlaybackPredictor {
         CodecLevels.describeStream(v)?.let { "($it)" },
     ).joinToString(" ")
 
-    internal fun channels(n: Int?) = when (n) { null, 0 -> null; 1 -> "mono"; 2 -> "stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "$n ch" }
+    internal fun channels(n: Int?) = when (n) { null, 0 -> null; 1 -> "1.0"; 2 -> "2.0"; 6 -> "5.1"; 8 -> "7.1"; else -> "$n ch" }
 
     /** 23.976, 24, 59.94. */
     internal fun hz(v: Float): String {

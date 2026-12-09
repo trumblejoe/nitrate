@@ -111,7 +111,7 @@ internal fun pillWords(pill: dev.nitrate.core.playback.TrackPill): String = when
     is dev.nitrate.core.playback.TrackPill.Language -> dev.nitrate.core.playback.languageName(pill.code)
     is dev.nitrate.core.playback.TrackPill.Kind -> stringResource(kindWords(pill.kind))
     is dev.nitrate.core.playback.TrackPill.Mark -> stringResource(trackMarkWords(pill.mark))
-    is dev.nitrate.core.playback.TrackPill.Format -> pill.text
+    is dev.nitrate.core.playback.TrackPill.Format -> pill.text.text()
 }
 
 /** A track's labels in one line, for places with room for only a line (chips). */

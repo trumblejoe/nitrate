@@ -19,8 +19,8 @@ data class TranscodeSpec(
  * downloads), so a phone gets a file a fraction of the original's size.
  */
 @Serializable
-enum class DownloadQuality(val label: String, val height: Int?, private val width: Int?, private val videoBitrate: Int?, private val audioBitrate: Int) {
-    ORIGINAL("Original", null, null, null, 0),
+enum class DownloadQuality(private val name_: String?, val height: Int?, private val width: Int?, private val videoBitrate: Int?, private val audioBitrate: Int) {
+    ORIGINAL(null, null, null, null, 0),
     HIGH("1080p", 1080, 1920, 8_000_000, 192_000),
     MEDIUM("720p", 720, 1280, 4_000_000, 160_000),
     LOW("480p", 480, 854, 1_500_000, 128_000),
@@ -28,6 +28,9 @@ enum class DownloadQuality(val label: String, val height: Int?, private val widt
     ;
 
     val isOriginal get() = this == ORIGINAL
+
+    /** "Original", "1080p". */
+    val label: dev.nitrate.core.words.Words get() = name_?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("dq_original")
 
     /**
      * True when this preset is bigger than the source both ways (1080p for a 720p file). One
@@ -78,10 +81,10 @@ object DownloadSizing {
         if (bitrate == null || runtimeMs == null || runtimeMs <= 0) null else bitrate.toLong() * runtimeMs / 8_000
 
     /** "1.4 GB", "820 MB". */
-    fun formatBytes(bytes: Long): String = when {
-        bytes >= 1_000_000_000 -> formatTenths(bytes / 100_000_000.0) + " GB"
-        bytes >= 1_000_000 -> "${(bytes + 500_000) / 1_000_000} MB"
-        else -> "${(bytes + 500) / 1_000} KB"
+    fun formatBytes(bytes: Long): dev.nitrate.core.words.Words = when {
+        bytes >= 1_000_000_000 -> dev.nitrate.core.words.words("bytes_gb", formatTenths(bytes / 100_000_000.0))
+        bytes >= 1_000_000 -> dev.nitrate.core.words.words("bytes_mb", (bytes + 500_000) / 1_000_000)
+        else -> dev.nitrate.core.words.words("bytes_kb", (bytes + 500) / 1_000)
     }
 
     private fun formatTenths(tenths: Double): String {

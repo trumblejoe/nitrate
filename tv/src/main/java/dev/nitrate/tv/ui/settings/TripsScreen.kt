@@ -154,7 +154,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                     },
                     headlineContent = { Text(packer.name) },
                     supportingContent = {
-                        val free = packer.freeBytes?.let { stringResource(R.string.trips_screen_free, DownloadSizing.formatBytes(it)) } ?: stringResource(R.string.trips_screen_free_unknown)
+                        val free = packer.freeBytes?.let { stringResource(R.string.trips_screen_free, DownloadSizing.formatBytes(it).text()) } ?: stringResource(R.string.trips_screen_free_unknown)
                         val share = device?.let { TripPlanner.share(trip, it, packer.freeBytes, computer = packer.kind == "computer") }
                         Text("${packer.kind.replaceFirstChar { it.uppercase() }} · $free" + (share?.let { "\n" + it.describe().text() } ?: ""))
                     },
@@ -166,14 +166,14 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                     ListItem(
                         selected = false, onClick = { change(trip.copy(devices = trip.devices.map { if (it.deviceId == device.deviceId) it.copy(quality = QUALITIES.after(it.quality)) else it })) },
                         headlineContent = { Text(stringResource(R.string.trips_screen_quality_on, packer.name)) },
-                        trailingContent = { Text(device.quality?.label ?: stringResource(R.string.trips_screen_quality_auto)) }, modifier = Modifier.padding(start = 32.dp),
+                        trailingContent = { Text(device.quality?.label?.text() ?: stringResource(R.string.trips_screen_quality_auto)) }, modifier = Modifier.padding(start = 32.dp),
                     )
                 }
                 item(key = "r-${packer.deviceId}") {
                     ListItem(
                         selected = false, onClick = { change(trip.copy(devices = trip.devices.map { if (it.deviceId == device.deviceId) it.copy(roomBytes = ROOMS.after(it.roomBytes)) else it })) },
                         headlineContent = { Text(stringResource(R.string.trips_screen_space_on, packer.name)) },
-                        trailingContent = { Text(device.roomBytes?.let { DownloadSizing.formatBytes(it) } ?: stringResource(R.string.trips_screen_all_free_space)) }, modifier = Modifier.padding(start = 32.dp),
+                        trailingContent = { Text(device.roomBytes?.let { DownloadSizing.formatBytes(it).text() } ?: stringResource(R.string.trips_screen_all_free_space)) }, modifier = Modifier.padding(start = 32.dp),
                     )
                 }
             }
