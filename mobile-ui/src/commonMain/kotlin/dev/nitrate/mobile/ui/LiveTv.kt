@@ -128,7 +128,7 @@ private fun OnNowRow(actions: AppActions, channel: LiveChannel, programs: List<T
     val now = channel.now ?: programs.firstOrNull { it.isAiring(nowMs) }
     val next = Guide.next(programs, now, nowMs)
     Row(Modifier.fillMaxWidth().pressable(onPlay).padding(horizontal = ScreenPadding, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.width(96.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f)), Alignment.Center) {
+        Box(Modifier.width(96.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).background(pageWash(0.08f)), Alignment.Center) {
             Text(channel.number ?: "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             actions.server.imageUrl(channel.item, ImageKind.PRIMARY, 120)?.let { AsyncImage(it, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp)) }
         }
@@ -182,8 +182,8 @@ private fun GuideGrid(
                             val airing = cell.program.isAiring(nowMs)
                             Box(
                                 Modifier.offset(x = totalWidth * cell.startFraction).width(totalWidth * cell.widthFraction).fillMaxSize().padding(2.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (airing) accentColor().copy(alpha = 0.28f) else Color.White.copy(alpha = 0.07f))
+                                    .clip(MaterialTheme.shapes.small)
+                                    .background(if (airing) accentColor().copy(alpha = 0.28f) else pageWash(0.07f))
                                     .pressable({ onProgram(ch, cell.program) })
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                             ) {

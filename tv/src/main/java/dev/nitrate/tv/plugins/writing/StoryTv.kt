@@ -450,7 +450,7 @@ private fun VersionView(ctx: StoryContext, activity: Activity, onDone: () -> Uni
             text?.let(Outline::stripMarkers) ?: stringResource(R.string.story_tv_loading),
             fontFamily = FontFamily.Monospace, fontSize = 15.sp,
             modifier = Modifier.weight(1f).fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable()
-                .border(if (focused) 2.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)).padding(8.dp)
+                .border(if (focused) 2.dp else 0.dp, MaterialTheme.colorScheme.primary, androidx.tv.material3.MaterialTheme.shapes.small).padding(8.dp)
                 .verticalScroll(rememberScrollState()),
         )
     }
@@ -503,8 +503,8 @@ private fun MapTv(ctx: StoryContext, onOpen: (Ref) -> Unit) {
         )
         Canvas(
             Modifier.weight(1f).fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                .border(if (mapFocused) 2.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), androidx.tv.material3.MaterialTheme.shapes.medium)
+                .border(if (mapFocused) 2.dp else 0.dp, MaterialTheme.colorScheme.primary, androidx.tv.material3.MaterialTheme.shapes.medium)
                 .focusRequester(mapFocus)
                 .onFocusChanged { mapFocused = it.isFocused }
                 // Said as the map and the entry chosen on it, which the arrows move between.

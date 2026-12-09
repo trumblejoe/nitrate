@@ -143,7 +143,7 @@ internal suspend fun gather(container: AppContainer, catalog: MenuCatalog?, pref
 @Composable
 internal fun SetupFrame(content: @Composable () -> Unit) {
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF0B0D12)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(androidx.tv.material3.MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.widthIn(max = 1100.dp).fillMaxWidth().padding(horizontal = 72.dp, vertical = 48.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),

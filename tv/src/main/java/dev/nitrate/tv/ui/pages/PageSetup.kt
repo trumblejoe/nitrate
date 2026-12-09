@@ -412,7 +412,7 @@ internal fun BackgroundItem(choice: dev.nitrate.core.effects.PageBackdrop?, onCl
 /** A small sample of a background (the smart ones in a stand-in colour). */
 @Composable
 private fun Swatch(choice: dev.nitrate.core.effects.PageBackdrop) {
-    Box(Modifier.size(width = 54.dp, height = 32.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF2A2D36))) {
+    Box(Modifier.size(width = 54.dp, height = 32.dp).clip(androidx.tv.material3.MaterialTheme.shapes.small).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant)) {
         when (choice.kind) {
             dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK -> Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF6B4A2B), Color(0xFF24324A)))))
             dev.nitrate.core.effects.PageBackdrop.Kind.SMART_GRADIENT -> Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF7A3B52), Color(0xFF2E1520), Color(0xFF050608)))))

@@ -331,7 +331,7 @@ fun ManageItemScreen(actions: AppActions, itemId: String, images: Boolean = fals
                 ManageTab.entries.forEach { t -> NitrateTab(tab == t, onClick = { tab = t }, text = { Text(stringResource(t.label)) }) }
             }
             if (fixRun.isNotEmpty()) Row(
-                Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp).background(accentColor().copy(alpha = 0.14f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp).background(accentColor().copy(alpha = 0.14f), MaterialTheme.shapes.small).padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -601,8 +601,8 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
             list != null && list.isEmpty() -> Text(stringResource(Res.string.manage_item_no_matches), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding))
             list != null -> LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(list) { r ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable { applying = r }.padding(10.dp)) {
-                        Box(Modifier.width(70.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).clickable { applying = r }.padding(10.dp)) {
+                        Box(Modifier.width(70.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
                             r.imageUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                         }
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
@@ -708,21 +708,21 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(ofType, key = { "${it.type}-${it.index}" }) { img ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Box(Modifier.height(140.dp).aspectRatio(img.width?.let { w -> img.height?.let { h -> w.toFloat() / h } } ?: 1f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                Box(Modifier.height(140.dp).aspectRatio(img.width?.let { w -> img.height?.let { h -> w.toFloat() / h } } ?: 1f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
                                     AsyncImage(img.url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                     val short = dev.nitrate.core.admin.RemoteImages.shortfall(type, img.width, img.height, episode)
                                     val small = short != null
                                     Text(
                                         listOfNotNull(dev.nitrate.core.admin.RemoteImages.size(img.width, img.height), short?.let { stringResource(Res.string.manage_item_image_small, it) }, stringResource(Res.string.manage_item_image_main).takeIf { several && (img.index ?: 0) == 0 }).joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall, color = if (small) Color(0xFFFFC266) else Color.White,
-                                        modifier = Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 2.dp),
+                                        modifier = Modifier.align(Alignment.BottomStart).background(scrim(0.6f)).padding(horizontal = 6.dp, vertical = 2.dp),
                                     )
                                     IconButton(onClick = {
                                         scope.launch {
                                             runCatching { server.deleteImage(item.id, img.type, img.index) }.onSuccess { reload++ }.onFailure { notify(getString(Res.string.manage_item_delete_failed, it.said().toString())) }
                                         }
                                     }, modifier = Modifier.align(Alignment.TopEnd)) {
-                                        Icon(Icons.Default.Delete, stringResource(Res.string.manage_item_delete), tint = Color.White, modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(4.dp))
+                                        Icon(Icons.Default.Delete, stringResource(Res.string.manage_item_delete), tint = Color.White, modifier = Modifier.background(scrim(0.6f), androidx.compose.foundation.shape.CircleShape).padding(4.dp))
                                     }
                                 }
                                 val index = img.index
@@ -761,7 +761,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     dev.nitrate.core.admin.ImagePlacement.entries.forEach { p ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { placing = null; place(type, p, add) }.padding(vertical = 10.dp, horizontal = 8.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { placing = null; place(type, p, add) }.padding(vertical = 10.dp, horizontal = 8.dp)) {
                             Text(p.label.text(), style = MaterialTheme.typography.titleSmall)
                             Text(p.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -835,14 +835,14 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
                         val small = dev.nitrate.core.admin.RemoteImages.isSmall(type, img.width, img.height, episode) || dev.nitrate.core.admin.RemoteImages.isOpaque(type, img)
                         // Logos and clear art are seen first over the title's own picture.
                         Column(Modifier.pressable({ if (type in dev.nitrate.core.admin.RemoteImages.PREVIEWED && img.url !in picked) previewing = img else pick(img) })) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(img.width?.let { w -> img.height?.let { h -> w.toFloat() / h } } ?: 1f).clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp))) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(img.width?.let { w -> img.height?.let { h -> w.toFloat() / h } } ?: 1f).clip(MaterialTheme.shapes.small)
+                                .background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, pageWash(0.06f), MaterialTheme.shapes.small)) {
                                 AsyncImage(img.thumbnailUrl ?: img.url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 if (img.url in picked) Text(stringResource(Res.string.manage_item_picked), style = MaterialTheme.typography.labelMedium, color = Color.White,
-                                    modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
+                                    modifier = Modifier.align(Alignment.Center).background(scrim(0.8f), MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp))
                                 Text(dev.nitrate.core.admin.RemoteImages.band(type, img, episode).text(), style = MaterialTheme.typography.labelSmall,
                                     color = if (small) Color(0xFFFFC266) else Color.White, maxLines = 2,
-                                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xCC000000)).padding(horizontal = 6.dp, vertical = 4.dp))
+                                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(scrim(0.8f)).padding(horizontal = 6.dp, vertical = 4.dp))
                             }
                         }
                     }
@@ -877,7 +877,7 @@ private fun FromLink(actions: AppActions, item: MediaItem, type: ImageType, onUs
                 androidx.compose.material3.OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(stringResource(Res.string.manage_item_image_address)) }, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth())
                 if (url.isNotEmpty() && problem != null) Text(problem.text(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (problem == null) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(shown.width?.let { w -> shown.height?.let { h -> (w.toFloat() / h).coerceIn(0.5f, 3f) } } ?: 1.5f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(shown.width?.let { w -> shown.height?.let { h -> (w.toFloat() / h).coerceIn(0.5f, 3f) } } ?: 1.5f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
                         AsyncImage(url, stringResource(Res.string.manage_item_image_at_address, type.lower.text()), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                     }
                     Text(if (facts == null) stringResource(Res.string.manage_item_reading_it) else dev.nitrate.core.admin.RemoteImages.band(type, shown, episode, source = false).text(), style = MaterialTheme.typography.bodySmall)
@@ -905,7 +905,7 @@ fun LogoPreview(actions: AppActions, item: MediaItem, type: ImageType, img: Remo
                 IconButton(onClick = onBack) { Icon(Icons.Default.Close, stringResource(Res.string.manage_item_back)) }
                 Text(stringResource(Res.string.manage_item_how_it_looks, type.lower.text()), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).background(Color.Black)) {
                 AsyncImage(actions.server.backdropUrl(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x99000000), Color.Transparent))))
                 AsyncImage(img.url, stringResource(Res.string.manage_item_the_image, type.lower.text()), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
@@ -915,7 +915,7 @@ fun LogoPreview(actions: AppActions, item: MediaItem, type: ImageType, img: Remo
                 listOf(stringResource(Res.string.manage_item_on_dark) to Color(0xFF101114), stringResource(Res.string.manage_item_on_light) to Color(0xFFE9E6E0)).forEach { (label, bg) ->
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(bg).padding(10.dp)) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).background(bg).padding(10.dp)) {
                             AsyncImage(img.url, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                         }
                     }

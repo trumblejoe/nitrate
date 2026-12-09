@@ -80,7 +80,7 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
     }
 
     Column(
-        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)).padding(16.dp),
+        Modifier.fillMaxWidth().padding(top = 16.dp).clip(MaterialTheme.shapes.large).background(pageWash(0.08f)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(Res.string.remote_session_title), style = MaterialTheme.typography.labelLarge, color = accentColor())

@@ -229,7 +229,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
         // Offered once: keep the next episodes of what the user's watching.
         if (!settings.follow && !settings.followOffered) item {
             Column(
-                Modifier.padding(ScreenPadding).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
+                Modifier.padding(ScreenPadding).fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -494,7 +494,7 @@ private fun DownloadSettingsCard(actions: AppActions, settings: DownloadSettings
     val scope = rememberCoroutineScope()
     val hevcCapable = remember { "hevc" in actions.container.capabilities.video }
     Column(
-        Modifier.padding(ScreenPadding).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
+        Modifier.padding(ScreenPadding).fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(Res.string.downloads_settings_quality), style = MaterialTheme.typography.titleSmall)
@@ -529,7 +529,7 @@ private fun SwitchRow(title: String, detail: String?, checked: Boolean, modifier
 @Composable
 private fun Thumb(r: DownloadRecord, actions: AppActions) {
     val local = actions.container.downloads.imagePath(r, poster = true)
-    Box(Modifier.width(56.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(Modifier.width(56.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
         val model: Any? = local?.let { okio.Path.Companion.run { it.toPath() } } ?: actions.server.cardImage(r.item, CardShape.POSTER, 200)
         if (model != null) AsyncImage(model, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }

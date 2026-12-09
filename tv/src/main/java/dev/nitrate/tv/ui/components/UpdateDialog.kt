@@ -131,7 +131,7 @@ internal fun ReleaseNotes(notes: List<String>, focus: FocusRequester = remember 
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxHeight.dp)
-                .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(10.dp))
+                .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, androidx.tv.material3.MaterialTheme.shapes.small)
                 .focusRequester(focus)
                 .onFocusChanged { focused = it.isFocused }
                 .onKeyEvent { e ->
@@ -162,7 +162,7 @@ private fun Panel(title: String, onDismiss: () -> Unit, choices: List<Choice>, u
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.width(600.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(24.dp),
+            Modifier.width(600.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp))

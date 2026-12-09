@@ -201,7 +201,7 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
 @Composable
 private fun CatalogCover(container: AppContainer, catalog: ComicCatalog, url: String?) {
     val path by produceState<String?>(null, catalog, url) { value = url?.let { container.catalogs.image(catalog, it, container.platform.cacheDir) } }
-    Box(Modifier.fillMaxSize().background(Color(0xFF22252B))) {
+    Box(Modifier.fillMaxSize().background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant)) {
         path?.let { AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
     }
 }

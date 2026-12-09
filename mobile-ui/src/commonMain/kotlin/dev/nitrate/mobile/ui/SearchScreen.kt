@@ -158,7 +158,7 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                                 Text(
                                     q,
                                     style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    modifier = Modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                         .pressable({ query = q }).padding(horizontal = 14.dp, vertical = 8.dp),
                                 )
                             }
@@ -229,8 +229,8 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
 private fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusRequester, loading: Boolean, onSubmit: () -> Unit) {
     val accent = accentColor()
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(1.dp, if (query.isNotEmpty()) accent.copy(alpha = 0.5f) else pageWash(0.08f), RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, if (query.isNotEmpty()) accent.copy(alpha = 0.5f) else pageWash(0.08f), MaterialTheme.shapes.large)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -315,7 +315,7 @@ private fun EpisodeResult(found: MediaItem, actions: AppActions, onClick: () -> 
     // Spoiler-safe as every screen shows episodes: an unseen one "Episode 5", its still blurred.
     val ep = spoilerSafe(found)
     Row(Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = ScreenPadding, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(132.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        Box(Modifier.width(132.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
             actions.server.cardImage(ep, CardShape.WIDE, 240)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(ep)) }
         }
         Column(Modifier.padding(start = 12.dp)) {
@@ -374,7 +374,7 @@ fun PersonScreen(actions: AppActions, personId: String, name: String, studio: St
 private fun SaidInResult(line: dev.nitrate.core.lines.SpokenLine, onPlay: () -> Unit) {
     val accent = accentColor()
     Row(
-        Modifier.padding(horizontal = ScreenPadding).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        Modifier.padding(horizontal = ScreenPadding).fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .pressable(onPlay).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

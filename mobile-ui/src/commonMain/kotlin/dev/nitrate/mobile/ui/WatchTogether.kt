@@ -145,7 +145,7 @@ fun SessionOverlay(playback: SessionPlayback?, container: AppContainer, modifier
 fun SessionCountdown(seconds: Int?, waiting: String?, onStartNow: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     if (seconds == null && waiting == null) return
     Column(
-        modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xE6101216)).padding(horizontal = 28.dp, vertical = 20.dp)
+        modifier.widthIn(max = 420.dp).clip(MaterialTheme.shapes.large).background(scrim(0.9f)).padding(horizontal = 28.dp, vertical = 20.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -166,7 +166,7 @@ fun SessionCountdown(seconds: Int?, waiting: String?, onStartNow: (() -> Unit)? 
 fun SessionNoticeCard(notice: SessionNotice?, onAct: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val n = notice ?: return
     Row(
-        modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216)).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+        modifier.clip(MaterialTheme.shapes.large).background(scrim(0.9f)).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {

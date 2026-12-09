@@ -130,9 +130,9 @@ fun CustomPagesSection(actions: AppActions) {
 private fun PageTile(title: String, onClick: () -> Unit, isNew: Boolean = false) {
     val accent = accentColor()
     Box(
-        Modifier.width(170.dp).aspectRatio(16f / 10f).clip(RoundedCornerShape(16.dp))
+        Modifier.width(170.dp).aspectRatio(16f / 10f).clip(MaterialTheme.shapes.medium)
             .background(if (isNew) Brush.linearGradient(listOf(pageWash(0.06f), pageWash(0.06f))) else Brush.linearGradient(listOf(accent.copy(alpha = 0.55f), accent.copy(alpha = 0.12f))))
-            .border(1.dp, if (isNew) pageWash(0.2f) else accent.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            .border(1.dp, if (isNew) pageWash(0.2f) else accent.copy(alpha = 0.4f), MaterialTheme.shapes.medium)
             .pressable(onClick).padding(14.dp),
         contentAlignment = Alignment.BottomStart,
     ) {

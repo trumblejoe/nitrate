@@ -78,7 +78,7 @@ internal fun CatalogsEntry(actions: AppActions) {
     val catalogs by produceState(emptyList<ComicCatalog>()) { value = runCatching { actions.container.catalogs.catalogs() }.getOrDefault(emptyList()) }
     if (catalogs.isEmpty()) return
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
             .pressable({ actions.nav.navigate(CatalogsRoute) }).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -116,7 +116,7 @@ fun CatalogsScreen(actions: AppActions) {
         items(list.size) { i ->
             val c = list[i]
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                     .pressable({ actions.nav.navigate(CatalogFeedRoute(c.id)) }).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -189,7 +189,7 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
         // Sections across the width, books as covers.
         items(items.filter { !it.isBook }, key = { "s" + it.id }, span = { GridItemSpan(maxLineSpan) }) { s ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     .pressable({ s.target?.let { actions.nav.navigate(CatalogFeedRoute(catalogId, it)) } }).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -202,7 +202,7 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
         }
         items(items.filter { it.isBook }, key = { "b" + it.id }) { b ->
             Column(Modifier.pressable({ b.book?.let { actions.nav.navigate(CatalogBookRoute(catalogId, catalogJson.encodeToString(CatalogBook.serializer(), it))) } })) {
-                CatalogCover(actions, c, b.cover, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)))
+                CatalogCover(actions, c, b.cover, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small))
                 Text(b.title.text(), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 b.subtitle?.let { Text(it.text(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }

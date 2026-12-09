@@ -123,7 +123,7 @@ internal fun ScopeTag(scope: dev.nitrate.core.settings.SettingScope, profile: St
         color = accentColor(),
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .background(accentColor().copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .background(accentColor().copy(alpha = 0.12f), MaterialTheme.shapes.small)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }

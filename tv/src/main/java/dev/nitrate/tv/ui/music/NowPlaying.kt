@@ -86,7 +86,7 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
     LaunchedEffect(Unit) { delay(80); runCatching { play.requestFocus() } }
 
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF0E0F13))
+        Modifier.fillMaxSize().background(androidx.tv.material3.MaterialTheme.colorScheme.background)
             .onKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (e.key) {
@@ -101,11 +101,11 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
         server.imageUrl(song, ImageKind.PRIMARY, 600)?.let {
             AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().androidBlur())
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE6000000), Color(0xB3000000)))))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(dev.nitrate.tv.ui.theme.scrim(0.9f), dev.nitrate.tv.ui.theme.scrim(0.7f)))))
         Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 40.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
             Column(Modifier.width(420.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(168.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f))) {
+                    Box(Modifier.size(168.dp).clip(androidx.tv.material3.MaterialTheme.shapes.medium).background(Color.White.copy(alpha = 0.06f))) {
                         server.imageUrl(song, ImageKind.PRIMARY, 500)?.let { AsyncImage(it, song.album ?: song.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     }
                     Column(Modifier.padding(start = 20.dp)) {

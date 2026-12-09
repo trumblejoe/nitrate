@@ -115,7 +115,7 @@ private fun ServerCard(actions: AppActions, server: SavedServer, onChanged: () -
     var message by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.06f), RoundedCornerShape(16.dp)).animateContentSize().padding(16.dp),
+        Modifier.fillMaxWidth().background(pageWash(0.06f), MaterialTheme.shapes.medium).animateContentSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth().pressable({ open = !open }), verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +179,7 @@ private fun AddressField(actions: AppActions, serverUrl: String, label: String, 
                 },
             ) { Text(if (testing) stringResource(Res.string.servers_testing) else stringResource(Res.string.servers_test)) }
             result?.let { r ->
-                Text(r.summary().text(), color = if (r.ok) Color(0xFF4CC38A) else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text(r.summary().text(), color = if (r.ok) okColor() else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             }
         }
     }

@@ -228,7 +228,7 @@ fun ServerAdminScreen(actions: AppActions) {
 @Composable
 private fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) { content() }
@@ -332,7 +332,7 @@ private fun ActivityPane(actions: AppActions) {
                 Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(
                     when (e.severity) {
                         "Error", "Critical" -> MaterialTheme.colorScheme.error
-                        "Warning" -> Color(0xFFE8A33D)
+                        "Warning" -> warnColor()
                         else -> accentColor()
                     },
                 ))
@@ -362,7 +362,7 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val np = s.nowPlaying
                     if (np != null) {
-                        Box(Modifier.width(56.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        Box(Modifier.width(56.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
                             actions.server.cardImage(np, CardShape.POSTER, 200)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                         }
                     }

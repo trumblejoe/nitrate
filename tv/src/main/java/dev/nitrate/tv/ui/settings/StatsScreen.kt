@@ -151,7 +151,7 @@ private fun Stop(content: @Composable () -> Unit) {
             .onFocusChanged { focused = it.isFocused }
             .semantics(mergeDescendants = true) {}
             .focusable()
-            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(20.dp))
+            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else Color.Transparent, androidx.tv.material3.MaterialTheme.shapes.large)
             .padding(12.dp),
     ) { content() }
 }
@@ -179,7 +179,7 @@ private fun Tops(s: WatchStats) {
 
 @Composable
 private fun Big(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(20.dp)) {
+    Column(modifier.clip(androidx.tv.material3.MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant).padding(20.dp)) {
         Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
         Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -194,7 +194,7 @@ private fun Months(months: List<Int>) {
         Row(Modifier.fillMaxWidth(0.7f).height(110.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
             months.forEachIndexed { i, n ->
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f * n / most + 0.02f).clip(RoundedCornerShape(6.dp))
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f * n / most + 0.02f).clip(androidx.tv.material3.MaterialTheme.shapes.small)
                         .background(if (n > 0) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.08f)))
                     Text(monthNames[i], style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                 }

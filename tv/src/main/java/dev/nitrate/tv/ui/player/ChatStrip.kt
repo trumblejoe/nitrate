@@ -244,7 +244,7 @@ fun ChatStrip(
 private fun EmojiList(groups: List<EmojiGroup>, first: FocusRequester, onPick: (String) -> Unit) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         androidx.compose.foundation.lazy.grid.GridCells.Fixed(10),
-        Modifier.width(640.dp).heightIn(max = 300.dp).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f), RoundedCornerShape(16.dp)).padding(12.dp),
+        Modifier.width(640.dp).heightIn(max = 300.dp).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f), androidx.tv.material3.MaterialTheme.shapes.medium).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -273,7 +273,7 @@ private fun ChatSoFar(chat: TimelineChat, modifier: Modifier) {
     val list = rememberLazyListState()
     LaunchedEffect(history.size) { if (history.isNotEmpty()) list.scrollToItem(history.size - 1) }
     Column(
-        modifier.width(460.dp).heightIn(max = 260.dp).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f), RoundedCornerShape(16.dp)).padding(16.dp),
+        modifier.width(460.dp).heightIn(max = 260.dp).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f), androidx.tv.material3.MaterialTheme.shapes.medium).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(R.string.chat_strip_so_far_title), style = MaterialTheme.typography.titleSmall, color = Color.White)

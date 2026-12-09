@@ -45,8 +45,8 @@ internal fun YourSetupSection(c: dev.nitrate.android.AppContainer, playback: Pla
                     Text(
                         v.mark, style = MaterialTheme.typography.titleLarge,
                         color = when (v.state) {
-                            YourSetup.State.GOOD -> Color(0xFF81C784)
-                            YourSetup.State.FIX -> Color(0xFFFFB74D)
+                            YourSetup.State.GOOD -> okColor()
+                            YourSetup.State.FIX -> warnColor()
                             YourSetup.State.NOT_SURE -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )

@@ -192,7 +192,7 @@ private fun GroupsBody(s: dev.nitrate.core.stats.SplitStats) {
 
 @Composable
 private fun BigNumber(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(16.dp)) {
+    Column(modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(16.dp)) {
         Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = accentColor())
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -207,8 +207,8 @@ private fun Months(months: List<Int>) {
             months.forEachIndexed { i, n ->
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                     Box(
-                        Modifier.fillMaxWidth().fillMaxHeight(0.8f * n / most + 0.02f).clip(RoundedCornerShape(6.dp))
-                            .background(if (n > 0) accentColor() else Color.White.copy(alpha = 0.08f)),
+                        Modifier.fillMaxWidth().fillMaxHeight(0.8f * n / most + 0.02f).clip(MaterialTheme.shapes.small)
+                            .background(if (n > 0) accentColor() else pageWash(0.08f)),
                     )
                     Text(stringResource(MONTHS[i]), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }

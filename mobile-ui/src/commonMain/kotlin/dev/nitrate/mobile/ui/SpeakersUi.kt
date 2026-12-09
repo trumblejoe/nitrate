@@ -134,8 +134,8 @@ fun androidx.compose.foundation.layout.BoxScope.SpeakersBanner(output: SoundOutp
         onDone()
     }
     Row(
-        Modifier.align(Alignment.TopStart).padding(16.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-            .background(androidx.compose.ui.graphics.Color(0xE6101216)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        Modifier.align(Alignment.TopStart).padding(16.dp).clip(MaterialTheme.shapes.medium)
+            .background(scrim(0.9f)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(Res.string.speakers_ui_new_output, output.label.text()), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)

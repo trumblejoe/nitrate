@@ -903,7 +903,7 @@ private fun LetterJump(current: String, onJump: (String) -> Unit) {
             val on = l == current
             Box(
                 Modifier.size(width = 32.dp, height = 36.dp)
-                    .background(if (on) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                    .background(if (on) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.shapes.small)
                     .clickable(role = androidx.compose.ui.semantics.Role.Button) { onJump(l) }
                     .semantics { contentDescription = if (l == "#") numbersLabel else l; selected = on },
                 contentAlignment = Alignment.Center,
@@ -938,11 +938,11 @@ private fun PosterPicks(actions: AppActions, items: List<MediaItem>, isPicked: (
 private fun PosterPick(actions: AppActions, item: MediaItem, on: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     val spoken = listOfNotNull(item.name, item.productionYear?.toString(), dev.nitrate.core.partners.TogetherRow.kindLabel(item)?.text()).joinToString(", ")
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.medium
     Column(modifier.toggleable(on, role = androidx.compose.ui.semantics.Role.Checkbox) { onClick() }.semantics { contentDescription = spoken }) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
-                .then(if (on) Modifier.border(3.dp, accent, shape) else Modifier.border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f), shape)),
+                .then(if (on) Modifier.border(3.dp, accent, shape) else Modifier.border(1.dp, pageWash(0.06f), shape)),
         ) {
             val url = actions.container.server.imageUrl(item, dev.nitrate.core.model.ImageKind.PRIMARY, 480)
             if (url != null) coil3.compose.AsyncImage(

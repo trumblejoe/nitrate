@@ -114,12 +114,12 @@ fun PagesScreen(container: AppContainer, onOpen: (String, Boolean) -> Unit) {
 private fun PageTile(title: String, note: String?, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     androidx.tv.material3.Surface(
         onClick = onClick,
-        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.medium),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = Color.White.copy(alpha = 0.08f),
             contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
+            focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
+            focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         modifier = modifier.height(140.dp),

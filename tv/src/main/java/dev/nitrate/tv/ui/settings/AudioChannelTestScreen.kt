@@ -271,8 +271,8 @@ private fun RoomMap(
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(
         modifier
-            .background(colors.surface, RoundedCornerShape(20.dp))
-            .border(1.dp, colors.border, RoundedCornerShape(20.dp)),
+            .background(colors.surface, androidx.tv.material3.MaterialTheme.shapes.large)
+            .border(1.dp, colors.border, androidx.tv.material3.MaterialTheme.shapes.large),
     ) {
         val w = maxWidth
         val h = maxHeight

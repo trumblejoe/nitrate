@@ -811,7 +811,7 @@ private fun LetterJump(current: String, onJump: (String) -> Unit) {
                     contentDescription = if (l == "#") numbersAndSymbols else l
                     selected = on
                 },
-                shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
+                shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
                 colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
                     containerColor = if (on) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent,
                     contentColor = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,

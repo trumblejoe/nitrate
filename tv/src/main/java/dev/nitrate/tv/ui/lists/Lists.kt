@@ -303,7 +303,7 @@ fun ScrollBox(maxHeight: Int = 400, takeFocus: Boolean = false, content: @Compos
         Modifier
             .fillMaxWidth()
             .heightIn(max = maxHeight.dp)
-            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(10.dp))
+            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, androidx.tv.material3.MaterialTheme.shapes.small)
             .focusRequester(focus)
             .onFocusChanged { focused = it.isFocused }
             .onKeyEvent { e ->

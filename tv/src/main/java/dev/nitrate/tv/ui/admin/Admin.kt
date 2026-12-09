@@ -397,7 +397,7 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                                 val small = shortfall != null
                                 Text(
                                     listOfNotNull(dev.nitrate.core.admin.RemoteImages.size(img.width, img.height), shortfall?.let { stringResource(R.string.admin_image_small, it) }, stringResource(R.string.admin_image_main).takeIf { several && (img.index ?: 0) == 0 }).joinToString(" · "),
-                                    Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(4.dp),
+                                    Modifier.align(Alignment.BottomStart).background(dev.nitrate.tv.ui.theme.scrim(0.6f)).padding(4.dp),
                                     style = MaterialTheme.typography.labelSmall, color = if (small) Color(0xFFFFC266) else Color.White,
                                 )
                             }
@@ -457,7 +457,7 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
         }
         val first = remember { FocusRequester() }
         Dialog(onDismissRequest = { browsing = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.width(1000.dp).height(600.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.width(1000.dp).height(600.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.admin_from_providers, type.label.text()), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                     OutlinedButton(onClick = { browsing = null }, modifier = Modifier.focusRequester(first)) { Text(if (type == ImageType.BACKDROP) stringResource(R.string.admin_done) else stringResource(R.string.close)) }
@@ -492,11 +492,11 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                                 }, modifier = Modifier.height(280.dp).aspectRatio(img.width?.let { w -> img.height?.let { h -> w.toFloat() / h } } ?: 0.67f)) {
                                     Box {
                                         AsyncImage(img.thumbnailUrl ?: img.url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                        if (img.url in added) Text(stringResource(R.string.admin_picked), Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp), color = Color.White)
+                                        if (img.url in added) Text(stringResource(R.string.admin_picked), Modifier.align(Alignment.Center).background(dev.nitrate.tv.ui.theme.scrim(0.8f), androidx.tv.material3.MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp), color = Color.White)
                                         // Its source, language (or Textless) and size on a band inside the picture: it grows with it, never covered.
                                         Text(
                                             dev.nitrate.core.admin.RemoteImages.band(type, img, episode).text(),
-                                            Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xCC000000)).padding(horizontal = 8.dp, vertical = 6.dp),
+                                            Modifier.align(Alignment.BottomStart).fillMaxWidth().background(dev.nitrate.tv.ui.theme.scrim(0.8f)).padding(horizontal = 8.dp, vertical = 6.dp),
                                             style = MaterialTheme.typography.labelMedium, color = if (small) Color(0xFFFFC266) else Color.White, maxLines = 2,
                                         )
                                     }
@@ -881,10 +881,10 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
 internal fun LogoPreview(repository: MediaServer, item: MediaItem, type: ImageType, img: RemoteImage, episode: Boolean, onUse: () -> Unit, onBack: () -> Unit) {
     val use = remember { FocusRequester() }
     Dialog(onDismissRequest = onBack, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(940.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.width(940.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.admin_logo_preview_title, type.lower.text()), style = MaterialTheme.typography.headlineSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.width(600.dp).height(338.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black)) {
+                Box(Modifier.width(600.dp).height(338.dp).clip(androidx.tv.material3.MaterialTheme.shapes.small).background(Color.Black)) {
                     AsyncImage(repository.backdropUrl(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x99000000), Color.Transparent))))
                     AsyncImage(img.url, stringResource(R.string.admin_image_description, type.lower.text()), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
@@ -893,7 +893,7 @@ internal fun LogoPreview(repository: MediaServer, item: MediaItem, type: ImageTy
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(stringResource(R.string.admin_on_dark) to Color(0xFF101114), stringResource(R.string.admin_on_light) to Color(0xFFE9E6E0)).forEach { (label, bg) ->
                         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Box(Modifier.width(250.dp).height(135.dp).clip(RoundedCornerShape(8.dp)).background(bg).padding(12.dp)) {
+                        Box(Modifier.width(250.dp).height(135.dp).clip(androidx.tv.material3.MaterialTheme.shapes.small).background(bg).padding(12.dp)) {
                             AsyncImage(img.url, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                         }
                     }
@@ -927,13 +927,13 @@ private fun FromLink(repository: MediaServer, item: MediaItem, type: ImageType, 
     val shown = dev.nitrate.core.admin.RemoteImages.sized(RemoteImage(url, null, "Link", null, null, null, null), facts)
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.width(900.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.width(900.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.admin_from_link_title, type.label.text()), style = MaterialTheme.typography.headlineSmall)
             Text(".jpg · .png · .webp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             dev.nitrate.tv.ui.components.TvTextField(text, { text = it }, "https://…", Modifier.fillMaxWidth().focusRequester(first))
             if (url.isNotEmpty() && problem != null) Text(problem.text(), color = MaterialTheme.colorScheme.error)
             if (problem == null) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.height(220.dp).aspectRatio(shown.width?.let { w -> shown.height?.let { h -> w.toFloat() / h } } ?: 1f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF202330))) {
+                Box(Modifier.height(220.dp).aspectRatio(shown.width?.let { w -> shown.height?.let { h -> w.toFloat() / h } } ?: 1f).clip(androidx.tv.material3.MaterialTheme.shapes.small).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant)) {
                     AsyncImage(url, stringResource(R.string.admin_image_at_address, type.lower.text()), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -955,7 +955,7 @@ private fun FromLink(repository: MediaServer, item: MediaItem, type: ImageType, 
 private fun FixRunBar(at: Int, run: List<dev.nitrate.core.admin.FixStep>, onSkip: () -> Unit) {
     val step = run.getOrNull(at)
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), androidx.tv.material3.MaterialTheme.shapes.small).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(

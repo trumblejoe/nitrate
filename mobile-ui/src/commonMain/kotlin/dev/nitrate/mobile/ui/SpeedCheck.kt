@@ -59,10 +59,11 @@ import dev.nitrate.mobile.ui.res.speed_check_what_it_shows
 
 private const val TOTAL_STEPS = 7
 
+@androidx.compose.runtime.Composable
 private fun ratingColor(r: Rating): Color = when (r) {
-    Rating.GOOD -> Color(0xFF7BD88F)
-    Rating.OK -> Color(0xFFE8C35A)
-    Rating.SLOW, Rating.FAILED -> Color(0xFFFF7A6B)
+    Rating.GOOD -> okColor()
+    Rating.OK -> warnColor()
+    Rating.SLOW, Rating.FAILED -> MaterialTheme.colorScheme.error
 }
 
 /** Settings row: opens the server speed check. */

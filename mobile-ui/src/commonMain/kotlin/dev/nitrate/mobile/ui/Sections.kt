@@ -99,7 +99,7 @@ fun SectionTitle(name: String, section: String?, onClick: (() -> Unit)?, modifie
     val accent = accentColor()
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.sections_change), onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(name, section).joinToString(", ") }
             .padding(horizontal = 4.dp, vertical = 2.dp),
@@ -162,7 +162,7 @@ fun SectionColumn(sections: List<PageSection>, current: String?, onChoose: (Stri
         sections.forEach { s ->
             val on = s.id == current
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
                     .background(if (on) accent.copy(alpha = 0.22f) else Color.Transparent)
                     .selectable(selected = on, role = Role.Tab, onClick = { onChoose(s.id) })
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -372,7 +372,7 @@ fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: S
             val on = i == selected
             val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (on) accent.copy(alpha = 0.22f) else Color.Transparent)
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(if (on) accent.copy(alpha = 0.22f) else Color.Transparent)
                     .focusRing(source, 24.dp)
                     .selectable(selected = on, interactionSource = source, indication = androidx.compose.material3.ripple(), role = Role.Tab, onClick = { onSelect(i) })
                     .padding(horizontal = 14.dp, vertical = 11.dp),
@@ -388,7 +388,7 @@ fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: S
                 Row(Modifier.padding(start = 30.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(2.dp).fillMaxHeight().background(accent.copy(alpha = 0.5f)))
                     Row(
-                        Modifier.padding(start = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        Modifier.padding(start = 6.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium)
                             .focusRing(sectionSource, 16.dp)
                             .selectable(selected = here, interactionSource = sectionSource, indication = androidx.compose.material3.ripple(), role = Role.Tab, onClick = { host.onSelect(s.id) })
                             .padding(horizontal = 12.dp, vertical = 8.dp),

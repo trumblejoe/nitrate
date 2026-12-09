@@ -954,7 +954,7 @@ internal fun RemoteTargets(actions: AppActions) {
 @Composable
 internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle, onChange: (dev.nitrate.core.playback.SubtitleStyle) -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.fillMaxWidth().height(90.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(Color(0xFF2B3240)), Alignment.BottomCenter) {
+        Box(Modifier.fillMaxWidth().height(90.dp).clip(MaterialTheme.shapes.medium).background(Color(0xFF2B3240)), Alignment.BottomCenter) {
             val bg = when (style.background) {
                 dev.nitrate.core.playback.SubtitleBackground.NONE -> Color.Transparent
                 dev.nitrate.core.playback.SubtitleBackground.SHADED -> Color(0x99000000)

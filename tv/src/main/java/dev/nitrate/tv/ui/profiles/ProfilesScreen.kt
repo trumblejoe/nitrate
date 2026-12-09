@@ -166,7 +166,7 @@ private fun Tile(name: String, detail: String?, imageUrl: String?, badge: String
         detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         badge?.let {
             Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+                modifier = Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.primary, androidx.tv.material3.MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 2.dp))
         }
     }
 }
@@ -184,7 +184,7 @@ private fun ManageProfile(container: AppContainer, account: SavedAccount, hasPin
         else -> Dialog(onDismissRequest = onDismiss) {
             val focus = remember { FocusRequester() }
             Column(
-                Modifier.width(560.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(24.dp),
+                Modifier.width(560.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(account.userName, style = MaterialTheme.typography.headlineSmall)
@@ -249,7 +249,7 @@ fun PinPad(
     }
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(28.dp),
+            Modifier.background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium).padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

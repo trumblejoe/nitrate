@@ -417,7 +417,7 @@ private fun PlaylistEntry(
                     modifier = Modifier.padding(end = 14.dp))
                 Box(
                     Modifier.height(48.dp).aspectRatio(if (audio) 1f else 16f / 9f)
-                        .clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                        .clip(androidx.tv.material3.MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     if (thumb != null) AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
                 }

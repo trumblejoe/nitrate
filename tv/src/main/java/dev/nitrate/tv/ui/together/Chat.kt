@@ -83,7 +83,7 @@ fun NoteToasts(popups: Flow<TimelineNote>, modifier: Modifier = Modifier) {
         for (n in shown) {
             androidx.compose.runtime.key(n.id) {
                 Row(
-                    Modifier.background(Color(0xD9101014), RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.background(dev.nitrate.tv.ui.theme.scrim(0.85f), dev.nitrate.tv.ui.theme.pillShape()).padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

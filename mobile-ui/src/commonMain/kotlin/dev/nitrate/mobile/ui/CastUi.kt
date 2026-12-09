@@ -96,7 +96,7 @@ fun CastDeviceList(cast: CastControl, busy: String?, onPick: (CastDevice) -> Uni
     devices.forEach { d ->
         val connected = state.connected?.name == d.name
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(enabled = busy == null) { onPick(d) }.padding(vertical = 12.dp, horizontal = 4.dp),
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(enabled = busy == null) { onPick(d) }.padding(vertical = 12.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(NitrateIcons.Cast, null, tint = accentColor(), modifier = Modifier.padding(end = 14.dp))
@@ -133,7 +133,7 @@ fun CastBar(actions: AppActions, cast: CastControl?, modifier: Modifier = Modifi
     val at = status?.positionAt(now - state.statusAtMs) ?: 0
     fun send(command: CastCommand, value: Long? = null) { actions.server.castCommand(command, value)?.let(cast::send) }
     Row(
-        modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        modifier.fillMaxWidth().height(64.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             // The whole remote: seeking, tracks, chapters, episodes.
             .pressable({ actions.nav.navigate(RemoteRoute(CAST_REMOTE)) }).padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

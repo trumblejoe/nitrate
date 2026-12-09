@@ -189,7 +189,7 @@ fun MovieNightScreen(actions: AppActions) {
             val url = state.guestUrl
             if (!easy && night != null && url != null) item {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(16.dp),
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(16.dp),
                     verticalArrangement = gap,
                 ) {
                     Text(stringResource(Res.string.movie_night_guests), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -347,7 +347,7 @@ fun MovieNightEntry(actions: AppActions) {
     val joined by actions.container.movieNights.joined.collectAsState()
     val j = joined
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
             .pressable({ actions.nav.navigate(if (j != null) JoinedNightRoute else MovieNightRoute) }).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -333,7 +333,7 @@ private fun DialEditor(slots: List<String?>, lookup: (String) -> dev.nitrate.tv.
         centre = "${spotName(androidx.compose.ui.platform.LocalContext.current.resources, at.second * MenuStops.SPOKES + at.first, true)}\n${selected?.label ?: stringResource(R.string.menu_stops_empty)}",
         showEmpty = true,
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.4f), androidx.tv.material3.MaterialTheme.shapes.large)
             .focusRequester(focus)
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { e ->

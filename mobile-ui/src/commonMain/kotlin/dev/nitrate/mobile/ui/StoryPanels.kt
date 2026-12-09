@@ -223,7 +223,7 @@ private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, on
     val commentCount = pluralStringResource(Res.plurals.story_panels_comment_count, comments, comments)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium)
             .clickable(onClick = onDetails),
     ) {
         Box(Modifier.width(6.dp).height(84.dp).background(Color(StoryColors.SCENE[meta?.color ?: 0]).takeIf { (meta?.color ?: 0) > 0 } ?: Color.Transparent, RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)))
@@ -508,7 +508,7 @@ fun CommentThread(ctx: StoryContext, on: String, quote: String? = null) {
             if (resolved > 0) TextButton(onClick = { showResolved = !showResolved }) { Text(if (showResolved) stringResource(Res.string.story_panels_hide_resolved) else stringResource(Res.string.story_panels_resolved_count, resolved)) }
         }
         top.filter { showResolved || !it.resolved }.forEach { c ->
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp)).padding(10.dp)) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small).padding(10.dp)) {
                 Text("${c.authorName ?: someone} · ${whenText(c.createdAt)}", style = MaterialTheme.typography.labelSmall, color = accentColor())
                 c.quote?.let { Text("“$it”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Text(c.text, style = MaterialTheme.typography.bodyMedium)
@@ -681,7 +681,7 @@ fun MapPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
             FilterChip(filter.hideLoose, { filter = filter.copy(hideLoose = !filter.hideLoose) }, label = { Text(stringResource(Res.string.story_panels_map_only_joined)) })
         }
         Box(
-            Modifier.weight(1f).fillMaxWidth().padding(8.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp))
+            Modifier.weight(1f).fillMaxWidth().padding(8.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
                 .pointerInput(Unit) {
                     detectTransformGestures { _, p, zoom, _ ->
                         scale = (scale * zoom).coerceIn(0.5f, 4f)

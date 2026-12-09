@@ -282,6 +282,14 @@ fun pillShape(): androidx.compose.ui.graphics.Shape {
     return if (corner >= 8) androidx.compose.foundation.shape.RoundedCornerShape(50) else androidx.compose.foundation.shape.RoundedCornerShape(corner.dp)
 }
 
+/** "Good" in a check's result (speed, setup, servers): green, deeper on a light page so it reads. */
+@Composable
+fun okColor(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF7BD88F) else Color(0xFF2E7D32)
+
+/** "Could be better" in a check's result: amber, deeper on a light page so it reads. */
+@Composable
+fun warnColor(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFFFB74D) else Color(0xFF9A5B00)
+
 /** The faint fill or edge of glassy buttons and chips on the page: white on dark, ink on light. */
 @Composable
 fun pageWash(alpha: Float): Color = onPage().copy(alpha = alpha)

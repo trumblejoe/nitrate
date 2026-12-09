@@ -67,7 +67,7 @@ internal fun HomeCorner(s: ChildTime.State) {
     Box(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp), contentAlignment = Alignment.BottomEnd) {
         Text(
             label, style = MaterialTheme.typography.labelLarge, color = Color(0xFFF5B942),
-            modifier = Modifier.background(Color(0xCC1C2236), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.background(dev.nitrate.tv.ui.theme.scrim(0.8f), dev.nitrate.tv.ui.theme.pillShape()).padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
 }
@@ -81,7 +81,7 @@ internal fun WarnNote(s: ChildTime.State) {
     val minutes = s.status.minutesToStop ?: return
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.TopEnd) {
         Column(
-            Modifier.widthIn(max = 420.dp).background(Color(0xEE1C2236), RoundedCornerShape(12.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.widthIn(max = 420.dp).background(dev.nitrate.tv.ui.theme.scrim(0.93f), androidx.tv.material3.MaterialTheme.shapes.medium).padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
             Text(if (s.status.reason == StopReason.BEDTIME) pluralStringResource(R.plurals.child_time_host_bedtime_in, minutes, minutes) else pluralStringResource(R.plurals.child_time_host_minutes_left, minutes, minutes),
                 style = MaterialTheme.typography.titleMedium, color = Color.White)

@@ -91,7 +91,7 @@ private fun ServerSection(container: AppContainer, server: SavedServer, headerMo
     val savedText = stringResource(R.string.servers_screen_saved)
     val savedUnreachableText = stringResource(R.string.servers_screen_saved_unreachable)
     Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f), androidx.tv.material3.MaterialTheme.shapes.medium).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ListItem(

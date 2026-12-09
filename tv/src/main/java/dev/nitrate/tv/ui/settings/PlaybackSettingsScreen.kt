@@ -558,7 +558,7 @@ fun ScopeTag(scope: dev.nitrate.core.settings.SettingScope, profile: String? = n
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), androidx.tv.material3.MaterialTheme.shapes.small)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
@@ -758,7 +758,7 @@ internal fun RefreshRateInfo(onDismiss: () -> Unit) {
                 Modifier.fillMaxWidth()
                     .onFocusChanged { focused = it.isFocused }
                     .focusable()
-                    .background(if (focused) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(10.dp))
+                    .background(if (focused) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent, androidx.tv.material3.MaterialTheme.shapes.small)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)

@@ -236,14 +236,14 @@ private fun TvComicPages(container: AppContainer, book: ComicBook, onExit: () ->
                 else -> ComicProgress.label(page, book.pageCount)
             },
             style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.7f),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).background(Color(0x99000000), MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).background(dev.nitrate.tv.ui.theme.scrim(0.6f), MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp),
         )
         val n = nextIssue
         if (!strip && atEnd && n != null) Text(
             if (direction == ReadingDirection.RIGHT_TO_LEFT) stringResource(R.string.comic_reader_next_issue_left, dev.nitrate.core.comics.ComicSeries.label(n))
             else stringResource(R.string.comic_reader_next_issue_right, dev.nitrate.core.comics.ComicSeries.label(n)),
             style = MaterialTheme.typography.titleMedium, color = Color.White,
-            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(0xCC000000), MaterialTheme.shapes.small).padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).background(dev.nitrate.tv.ui.theme.scrim(0.8f), MaterialTheme.shapes.small).padding(horizontal = 14.dp, vertical = 8.dp),
         )
         AnimatedVisibility(strip, modifier = Modifier.align(Alignment.BottomCenter)) {
             PageStrip(
@@ -288,7 +288,7 @@ private fun PageStrip(
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
     val here = remember { FocusRequester() }
     Column(
-        Modifier.fillMaxWidth().background(Color(0xE6000000)).padding(vertical = 16.dp).onPreviewKeyEvent { e ->
+        Modifier.fillMaxWidth().background(dev.nitrate.tv.ui.theme.scrim(0.9f)).padding(vertical = 16.dp).onPreviewKeyEvent { e ->
             if (e.type == KeyEventType.KeyDown && (e.key == Key.Back || e.key == Key.Menu)) { onClose(); true } else false
         },
         verticalArrangement = Arrangement.spacedBy(12.dp),

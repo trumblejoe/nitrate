@@ -185,7 +185,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                     Text(e.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(e.prediction.summary.text(), style = MaterialTheme.typography.bodySmall)
                     e.prediction.reasons.firstOrNull()?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
-                    tests[e.item.id]?.let { t -> Text(stringResource(Res.string.playback_overview_tested, t.summary.text()), style = MaterialTheme.typography.bodySmall, color = if (t.ok) accentColor() else androidx.compose.ui.graphics.Color(0xFFFFB74D)) }
+                    tests[e.item.id]?.let { t -> Text(stringResource(Res.string.playback_overview_tested, t.summary.text()), style = MaterialTheme.typography.bodySmall, color = if (t.ok) accentColor() else warnColor()) }
                 }
             }
         }
@@ -199,7 +199,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                 Column(Modifier.heightIn(max = 480.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     e.prediction.rows().forEach { (label, text) -> Text("$label: $text", style = MaterialTheme.typography.bodyMedium) }
                     tests[e.item.id]?.let { t ->
-                        Text(stringResource(Res.string.playback_overview_last_test, t.summary), style = MaterialTheme.typography.bodyMedium, color = if (t.ok) accentColor() else androidx.compose.ui.graphics.Color(0xFFFFB74D), modifier = Modifier.padding(top = 6.dp))
+                        Text(stringResource(Res.string.playback_overview_last_test, t.summary), style = MaterialTheme.typography.bodyMedium, color = if (t.ok) accentColor() else warnColor(), modifier = Modifier.padding(top = 6.dp))
                         TextButton(onClick = { detail = null; showTrail = t }) { Text(stringResource(Res.string.playback_overview_see_what_happened)) }
                     }
                     if (dev.nitrate.mobile.platform.canTestPlay) TextButton(onClick = { detail = null; startTests(listOf(e.item.id)) }) { Text(stringResource(Res.string.playback_overview_test_play)) }
@@ -241,7 +241,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                     finished.forEach { t ->
                         Column(Modifier.fillMaxWidth().clickable { showTrail = t }.padding(vertical = 6.dp)) {
                             Text(t.name, style = MaterialTheme.typography.titleSmall)
-                            Text(t.summary.text(), style = MaterialTheme.typography.bodySmall, color = if (t.ok) accentColor() else androidx.compose.ui.graphics.Color(0xFFFFB74D))
+                            Text(t.summary.text(), style = MaterialTheme.typography.bodySmall, color = if (t.ok) accentColor() else warnColor())
                         }
                     }
                 }

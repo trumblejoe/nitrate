@@ -237,7 +237,7 @@ fun CustomizePanel(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         // A fixed size: the stops page is a lazy list, which can't sit in an endlessly tall column.
-        Box(Modifier.size(width = 1000.dp, height = 640.dp).background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
+        Box(Modifier.size(width = 1000.dp, height = 640.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium)) {
             dev.nitrate.tv.ui.settings.MenuStopsScreen(container)
         }
     }
@@ -363,7 +363,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
             ) {
                 androidx.compose.foundation.layout.Box(
                     Modifier.size(width = 900.dp, height = 600.dp)
-                        .background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
+                        .background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium),
                 ) {
                     if (owner == PageKeys.HOME) HomeSetupScreen(container) else LibraryTabsScreen(container, libraryId!!)
                 }
@@ -505,7 +505,7 @@ private fun LazyListScope.everywhereSection(container: AppContainer, first: Focu
         ) {
             androidx.compose.foundation.layout.Box(
                 Modifier.size(width = 820.dp, height = 600.dp)
-                    .background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(8.dp),
+                    .background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium).padding(8.dp),
             ) { DisplaySettingsScreen(container, page = DisplayPage.SHOWN) }
         }
     }

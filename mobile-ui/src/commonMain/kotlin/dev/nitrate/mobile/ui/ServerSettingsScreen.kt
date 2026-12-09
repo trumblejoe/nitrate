@@ -100,7 +100,7 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
                                     Text(
                                         s.note?.let { stringResource(Res.string.server_settings_reach_note, s.reach.label.text(), it.text()) } ?: s.reach.label.text(),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (s.reach == SettingReach.JELLYFIN_APPS) Color(0xFF9AA0A6) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (s.reach == SettingReach.JELLYFIN_APPS) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }

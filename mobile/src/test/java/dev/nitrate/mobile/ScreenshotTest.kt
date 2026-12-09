@@ -566,6 +566,10 @@ class ScreenshotTest {
     /** The overview of every title, as read earlier (All titles chosen). */
     @Test fun playbackOverview() = shoot("phone-playback-overview", setup = { c -> c.playbackOverview(null, "All libraries") }) { dev.nitrate.mobile.ui.PlaybackOverviewScreen(it) }
 
+    @Test fun playbackOverviewPaper() = shoot("phone-playback-overview-paper", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER)); c.playbackOverview(null, "All libraries")
+    }) { dev.nitrate.mobile.ui.PlaybackOverviewScreen(it) }
+
     /** Opened fresh, nothing is read until a letter is chosen; N reads only the titles filed under N. */
     @Test fun playbackOverviewByLetter() = shoot("phone-playback-overview-letter", act = {
         compose.onNodeWithText("Choose a letter to read the titles filed under it", substring = true).assertExists()
@@ -753,6 +757,11 @@ class ScreenshotTest {
     @Test fun licenses() = shoot("phone-licenses") { dev.nitrate.mobile.ui.LicensesScreen() }
 
     @Test fun serverAddresses() = shoot("phone-servers") { dev.nitrate.mobile.ui.ServersScreen(it) }
+
+    /** Paper (light): the servers page's panels and results take the page's ink, never white on paper. */
+    @Test fun serversPaper() = shoot("phone-servers-paper", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER))
+    }) { dev.nitrate.mobile.ui.ServersScreen(it) }
 
     @Test fun login() = shoot("phone-login") { LoginScreen(it, "http://192.168.1.20:8096", "Home") {} }
 
