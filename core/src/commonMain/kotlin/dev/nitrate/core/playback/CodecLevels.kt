@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.joined
 /**
  * Codec levels as Jellyfin keeps them (ffprobe's numbers) and as Android's decoders report them
  * (bit flags in `MediaCodecInfo.CodecProfileLevel`), and what a level means for a decoder.
@@ -79,17 +80,30 @@ object CodecLevels {
      * A file's level and (H.264) reference frames, for debugging: "level 4.1 · 16 ref frames (need
      * 5.1)" when its reference frames need more than its label says; null when it says neither.
      */
-    fun describeStream(v: dev.nitrate.core.model.MediaStream): String? {
+    fun describeStream(v: dev.nitrate.core.model.MediaStream, levelWord: Boolean = true): dev.nitrate.core.words.Words? {
         val codec = v.codec?.lowercase()
-        val level = v.level?.let { "level ${label(codec, it)}" }
+        val level = v.level?.let { if (levelWord) dev.nitrate.core.words.words("lvl_level", label(codec, it)) else dev.nitrate.core.words.Words.plain(label(codec, it)) }
         val refs = v.refFrames?.takeIf { codec == "h264" || codec == "avc" }?.let { r ->
             val needs = if (v.width != null && v.height != null) h264LevelForRefs(r, v.width, v.height) else null
-            "$r ref frames" + (needs?.takeIf { n -> v.level == null || n > v.level }?.let { " (need ${label("h264", it)})" } ?: "")
+            needs?.takeIf { n -> v.level == null || n > v.level }?.let { dev.nitrate.core.words.plural("lvl_ref_frames_need", r, r, label("h264", it)) }
+                ?: dev.nitrate.core.words.plural("lvl_ref_frames", r, r)
         }
-        return listOfNotNull(level, refs).joinToString(" · ").ifEmpty { null }
+        return listOfNotNull(level, refs).takeIf { it.isNotEmpty() }?.joined()
     }
 
-    /** A decoder's level and the rates it sustains: "level 5.1 · 4K up to 30 fps · 1080p up to 120 fps (declared)"; null when it says neither. */
+    /** [describeDecoder] for the screen. */
+    fun decoderWords(c: VideoCodecCaps): dev.nitrate.core.words.Words? {
+        val parts = listOfNotNull(
+            c.maxLevel?.let { dev.nitrate.core.words.words("lvl_level", label(c.codec, it)) },
+            c.fps4k?.let { dev.nitrate.core.words.words("lvl_4k_up_to", formatFps(it)) },
+            c.fps1080?.let { dev.nitrate.core.words.words("lvl_1080_up_to", formatFps(it)) },
+        )
+        if (parts.isEmpty()) return null
+        val source = c.rateSource?.takeIf { c.fps4k != null || c.fps1080 != null }?.let { if (it == "measured") dev.nitrate.core.words.words("lvl_measured") else dev.nitrate.core.words.words("lvl_declared") }
+        return source?.let { dev.nitrate.core.words.words("lvl_with_source", parts.joined(), it) } ?: parts.joined()
+    }
+
+    /** A decoder's level and the rates it sustains, for reports (English): "level 5.1 · 4K up to 30 fps · 1080p up to 120 fps (declared)"; null when it says neither. */
     fun describeDecoder(c: VideoCodecCaps): String? {
         val parts = listOfNotNull(
             c.maxLevel?.let { "level ${label(c.codec, it)}" },

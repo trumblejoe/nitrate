@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import dev.nitrate.core.words.joinedAll
@@ -142,7 +143,7 @@ object PlaybackPredictor {
                 sdrOut -> words("predict_converted_sdr", describe(v), codecLabel(outCodec))
                 else -> words("predict_converted", describe(v), codecLabel(outCodec))
             }
-            else Words.plain(describe(v))
+            else describe(v)
         }
         val (tier, decoderName) = when {
             video == null -> DecoderTier.NONE to null
@@ -338,14 +339,14 @@ object PlaybackPredictor {
         }
     }
 
-    internal fun describe(v: MediaStream): String = listOfNotNull(
-        codecLabel(v.codec),
-        v.height?.let { h -> when { h >= 2000 -> "4K"; h >= 1000 -> "1080" + if (v.isInterlaced) "i" else "p"; h >= 700 -> "720p"; else -> "${h}" + if (v.isInterlaced) "i" else "p" } },
-        v.bitDepth?.takeIf { it > 8 }?.let { "$it-bit" },
-        v.rangeType?.takeIf { it != "SDR" && it != "Unknown" }?.let { r -> when { r.startsWith("DOVI") -> "Dolby Vision"; r == "HDR10Plus" -> "HDR10+"; else -> r } },
-        v.frameRate?.let { "${hz(it)} fps" },
-        CodecLevels.describeStream(v)?.let { "($it)" },
-    ).joinToString(" ")
+    internal fun describe(v: MediaStream): Words = listOfNotNull(
+        Words.plain(codecLabel(v.codec)),
+        v.height?.let { h -> Words.plain(when { h >= 2000 -> "4K"; h >= 1000 -> "1080" + if (v.isInterlaced) "i" else "p"; h >= 700 -> "720p"; else -> "${h}" + if (v.isInterlaced) "i" else "p" }) },
+        v.bitDepth?.takeIf { it > 8 }?.let { Words.plain("$it-bit") },
+        v.rangeType?.takeIf { it != "SDR" && it != "Unknown" }?.let { r -> Words.plain(when { r.startsWith("DOVI") -> "Dolby Vision"; r == "HDR10Plus" -> "HDR10+"; else -> r }) },
+        v.frameRate?.let { words("lvl_fps", hz(it)) },
+        CodecLevels.describeStream(v)?.let { words("lvl_in_brackets", it) },
+    ).joined(words("words_space"))
 
     internal fun channels(n: Int?) = when (n) { null, 0 -> null; 1 -> "1.0"; 2 -> "2.0"; 6 -> "5.1"; 8 -> "7.1"; else -> "$n ch" }
 

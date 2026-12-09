@@ -47,7 +47,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 ## Housekeeping
 
 - Translation-ready text, what's left: language names in track lists (`languageName`, an English table in core) and the Companion's messages to the apps (still English sentences) into codes the apps translate.
-- English still built in shared code: technical descriptions (`CodecLevels.describeStream`/`describeDecoder` "level"/"ref frames", `PlaybackPrediction.describe`, desktop mpv's "off (CPU)"; sizes and dates take the language's words but not its number format); stored labels (Checkup's `VersionStamp` labels, `DisplayProfiles.MIGRATED_NAME`, the "This device" name fallbacks); text the TV sends a phone (`PhoneWatch.WENT_QUIET`, the player's prompts) in the TV's language; the screenplay transfer page and its HTTP messages (`TransferServer`); `DolbyVisionLayers.label`.
+- English still built in shared code: desktop mpv's "off (CPU)" in Info; numbers in sizes, dates and frame rates are written the English way (no locale number format); stored labels (Checkup's `VersionStamp` labels, `DisplayProfiles.MIGRATED_NAME`, the "This device" name fallbacks); text the TV sends a phone (`PhoneWatch.WENT_QUIET`, the player's prompts) in the TV's language; the screenplay transfer page and its HTTP messages (`TransferServer`); `DolbyVisionLayers.label`.
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).
 - Panes: a stained-glass look for the panes (leaded lines over the pictures) as an alternative to the clear front pane.

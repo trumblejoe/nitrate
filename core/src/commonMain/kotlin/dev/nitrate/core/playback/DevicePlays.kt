@@ -145,7 +145,7 @@ object DevicePlays {
             val android = v?.let {
                 val bits = words("audiopath_bits", if (it.tenBit) 10 else 8)
                 val kind = if (it.hardware) words("devplays_hardware") else words("devplays_software")
-                CodecLevels.describeDecoder(it)?.let { d -> words("devplays_android_caps_decoder", it.maxHeight, bits, kind, d) } ?: words("devplays_android_caps", it.maxHeight, bits, kind)
+                CodecLevels.decoderWords(it)?.let { d -> words("devplays_android_caps_decoder", it.maxHeight, bits, kind, d) } ?: words("devplays_android_caps", it.maxHeight, bits, kind)
             } ?: words("devplays_no")
             val checks = listOfNotNull(
                 test?.let { words("devplays_test", it.lower) },

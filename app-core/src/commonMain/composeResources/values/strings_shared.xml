@@ -4181,4 +4181,23 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Track pills -->
     <string name="track_stereo">Stereo</string>
     <string name="track_mono">Mono</string>
+    <!-- Levels, reference frames and decoder rates -->
+    <string name="lvl_level">level %1$s</string>
+    <string name="lvl_4k_up_to">4K up to %1$s fps</string>
+    <string name="lvl_1080_up_to">1080p up to %1$s fps</string>
+    <string name="lvl_measured">measured</string>
+    <string name="lvl_declared">declared</string>
+    <string name="lvl_with_source">%1$s (%2$s)</string>
+    <string name="lvl_fps">%1$s fps</string>
+    <string name="lvl_in_brackets">(%1$s)</string>
+    <string name="lvl_decoder_up_to">decoder up to %1$s</string>
+    <string name="lvl_software_decoder">Nitrate's software decoder</string>
+    <plurals name="lvl_ref_frames">
+        <item quantity="one">%1$d ref frame</item>
+        <item quantity="other">%1$d ref frames</item>
+    </plurals>
+    <plurals name="lvl_ref_frames_need">
+        <item quantity="one">%1$d ref frame (needs %2$s)</item>
+        <item quantity="other">%1$d ref frames (need %2$s)</item>
+    </plurals>
 </resources>

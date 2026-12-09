@@ -474,11 +474,12 @@ class PlaybackSession(
     }
 
     /** The file's level and reference frames, and the decoder's rating (Nitrate's software decoder has none), for Info. */
-    private fun levelLine(s: dev.nitrate.core.model.MediaStream): String? {
-        val file = dev.nitrate.core.playback.CodecLevels.describeStream(s)?.removePrefix("level ") ?: return null
+    private fun levelLine(s: dev.nitrate.core.model.MediaStream): dev.nitrate.core.words.Words? {
+        val file = dev.nitrate.core.playback.CodecLevels.describeStream(s, levelWord = false) ?: return null
         val software = _videoDecoder.value?.startsWith(dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER) == true
         val rated = capabilities().video[s.codec?.lowercase()]?.takeIf { !software }?.maxLevel?.let { dev.nitrate.core.playback.CodecLevels.label(s.codec, it) }
-        return file + (rated?.let { " · decoder up to $it" } ?: if (software) " · Nitrate's software decoder" else "")
+        val decoder = rated?.let { dev.nitrate.core.words.words("lvl_decoder_up_to", it) } ?: if (software) dev.nitrate.core.words.words("lvl_software_decoder") else null
+        return listOfNotNull(file, decoder).joined()
     }
 
     /** How the chosen subtitle is drawn, in plain words. */
