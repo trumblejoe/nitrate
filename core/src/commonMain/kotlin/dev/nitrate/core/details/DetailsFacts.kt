@@ -229,7 +229,7 @@ object DetailsFacts {
         if (tracks.size > 3) add(plural("df_more_audio", tracks.size - 3, tracks.size - 3))
         val subs = f.subtitles.map(::languageName).distinct()
         if (subs.isNotEmpty()) {
-            val shown = subs.take(4).joinToString(", ")
+            val shown = subs.take(4).joined(words("words_comma"))
             add(if (subs.size > 4) words("df_subtitles_more", shown, subs.size - 4) else words("df_subtitles", shown))
         }
         listOfNotNull(

@@ -42,7 +42,7 @@ class TrackTagHealthTest {
         assertTrue(found.none { "Secret" in it.label })
         // Fix tags sets each episode's full track to not forced; the run of episodes is fixed together.
         assertEquals(setOf("e2-5", "e2-6", "e2-7"), forced.tagFixes.keys)
-        assertEquals(TagChange(3, forced = false, label = listOf(Words.plain("English"), words("subcontent_full")).joined()), forced.tagFixes.getValue("e2-6").single())
+        assertEquals(TagChange(3, forced = false, label = listOf(words("lang_english"), words("subcontent_full")).joined()), forced.tagFixes.getValue("e2-6").single())
         assertEquals("Forced → not forced", forced.tagFixes.getValue("e2-6").single().describe.english())
         assertTrue(HealthFix.FIX_TAGS in forced.fixes)
     }

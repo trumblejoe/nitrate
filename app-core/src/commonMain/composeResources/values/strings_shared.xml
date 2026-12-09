@@ -4228,4 +4228,23 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="transfer_http_unreadable">Could not read that file: %1$s</string>
     <string name="transfer_http_too_large">The request is too large or malformed</string>
     <string name="transfer_http_upload_stopped">The upload stopped before it finished</string>
+    <!-- Language names -->
+    <string name="lang_english">English</string>
+    <string name="lang_japanese">Japanese</string>
+    <string name="lang_spanish">Spanish</string>
+    <string name="lang_french">French</string>
+    <string name="lang_german">German</string>
+    <string name="lang_italian">Italian</string>
+    <string name="lang_portuguese">Portuguese</string>
+    <string name="lang_korean">Korean</string>
+    <string name="lang_chinese">Chinese</string>
+    <string name="lang_russian">Russian</string>
+    <string name="lang_dutch">Dutch</string>
+    <string name="lang_swedish">Swedish</string>
+    <string name="lang_norwegian">Norwegian</string>
+    <string name="lang_danish">Danish</string>
+    <string name="lang_finnish">Finnish</string>
+    <string name="lang_polish">Polish</string>
+    <string name="lang_hindi">Hindi</string>
+    <string name="lang_arabic">Arabic</string>
 </resources>

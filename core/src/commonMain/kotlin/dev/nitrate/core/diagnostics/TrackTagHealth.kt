@@ -44,7 +44,7 @@ object TrackTagHealth {
             if (Languages.normal(original) == null && perFile.any { TrackKinds.hasSoundChoice(it.second) }) {
                 val sounds = perFile.flatMap { TrackKinds.mainAudio(it.second) }.mapNotNull { Languages.normal(it.language) }.distinct()
                 out += HealthFinding(
-                    HealthCheck.ORIGINAL_UNKNOWN, t.item, words("tth_audio_in", sounds.joinToString(", ") { languageName(it) }),
+                    HealthCheck.ORIGINAL_UNKNOWN, t.item, words("tth_audio_in", sounds.map { languageName(it) }.joined(words("words_comma"))),
                     fixes = listOf(HealthFix.FIND_METADATA, HealthFix.OPEN),
                     instead = words("tth_original_instead"),
                 )
@@ -53,7 +53,7 @@ object TrackTagHealth {
         return out
     }
 
-    private fun lang(s: MediaStream): Words = s.language?.let { Languages.normal(it) }?.let(::languageName)?.let { Words.plain(it) } ?: words("tth_untagged")
+    private fun lang(s: MediaStream): Words = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: words("tth_untagged")
 
     private fun fileFindings(file: MediaItem, source: MediaSource, kinds: Map<Int, KnownSubtitle>, original: String?, languages: AccountLanguages): List<HealthFinding> {
         val out = mutableListOf<HealthFinding>()
@@ -120,7 +120,7 @@ object TrackTagHealth {
             if (lacking.isEmpty() || kinds.values.any { it.fromContents && it.kind.dialogue && (SIGNS_TITLE.containsMatchIn(it.stream.title.orEmpty()) || it.stream.isForced) }) return@mapNotNull null
             val from = kinds.values.firstOrNull { it.kind == SubtitleContent.FULL && Languages.same(it.stream.language, lacking.first()) && it.stream.codec?.lowercase() !in PICTURE_CODECS }?.stream?.index
             HealthFinding(
-                HealthCheck.SIGNS_TRACK, file, words("tth_missing_signs", lacking.joinToString("/") { languageName(it) }),
+                HealthCheck.SIGNS_TRACK, file, words("tth_missing_signs", lacking.map { languageName(it) }.joined(Words.plain("/"))),
                 fixes = listOfNotNull(HealthFix.MAKE_SIGNS.takeIf { from != null }, HealthFix.HOW_IT_PLAYS, HealthFix.OPEN),
                 signsFrom = from?.let { mapOf(file.id to it) }.orEmpty(),
                 instead = words("tth_missing_signs_instead"),

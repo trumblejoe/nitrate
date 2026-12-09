@@ -119,7 +119,7 @@ fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
     return told(listOf(off) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { s ->
         val known = labels.kinds[s.index]
         val kind = known?.kind
-        val language = s.language?.let { Languages.normal(it) }?.let(::languageName)?.let { Words.plain(it) } ?: s.title?.let { Words.plain(it) } ?: words("track_number", s.index)
+        val language = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: s.title?.let { Words.plain(it) } ?: words("track_number", s.index)
         // A partial track says "Forced" (Jellyfin's word) unless Nitrate knows what it holds (it made it as one kind).
         val shownKind = kind?.takeIf { !it.partial || known.partialKnown }
         val forced = s.isForced || (kind?.partial == true && shownKind == null)
@@ -192,15 +192,38 @@ fun MediaSource.trackName(index: Int?): Words {
     if (index == null) return words("track_default")
     if (index < 0) return words("track_off")
     val s = streams.firstOrNull { it.index == index } ?: return words("track_number", index)
-    val language = s.language?.let(::languageName)
-    val base = (language ?: s.title)?.let { Words.plain(it) } ?: words("track_number", index)
+    val language = s.language?.let(::englishLanguageName)
+    val base = s.language?.let(::languageName) ?: s.title?.let { Words.plain(it) } ?: words("track_number", index)
     val extra = listOfNotNull(s.title?.takeIf { language != null && !it.equals(language, ignoreCase = true) && !it.contains(language, ignoreCase = true) }?.let { Words.plain(it) }, words("track_forced").takeIf { s.isForced })
     val named = if (extra.isEmpty()) base else words("track_with_extra", base, extra.joined(words("words_comma")))
     return s.channelLayout?.let { listOf(named, Words.plain(it)).joined() } ?: named
 }
 
-/** "jpn"/"ja" → "Japanese" for the common ones; anything else as it is. */
-fun languageName(code: String): String = LANGUAGES[code.lowercase()] ?: code
+/** "jpn"/"ja" → "Japanese" (in the app's language) for the common ones; anything else as it is. */
+fun languageName(code: String): Words = when (LANGUAGES[code.lowercase()]) {
+    "English" -> words("lang_english")
+    "Japanese" -> words("lang_japanese")
+    "Spanish" -> words("lang_spanish")
+    "French" -> words("lang_french")
+    "German" -> words("lang_german")
+    "Italian" -> words("lang_italian")
+    "Portuguese" -> words("lang_portuguese")
+    "Korean" -> words("lang_korean")
+    "Chinese" -> words("lang_chinese")
+    "Russian" -> words("lang_russian")
+    "Dutch" -> words("lang_dutch")
+    "Swedish" -> words("lang_swedish")
+    "Norwegian" -> words("lang_norwegian")
+    "Danish" -> words("lang_danish")
+    "Finnish" -> words("lang_finnish")
+    "Polish" -> words("lang_polish")
+    "Hindi" -> words("lang_hindi")
+    "Arabic" -> words("lang_arabic")
+    else -> Words.plain(code)
+}
+
+/** The language's English name, for matching track titles (written in English by most files); the code as it is when unknown. */
+internal fun englishLanguageName(code: String): String = LANGUAGES[code.lowercase()] ?: code
 
 private val LANGUAGES = mapOf(
     "eng" to "English", "en" to "English", "jpn" to "Japanese", "ja" to "Japanese", "spa" to "Spanish", "es" to "Spanish",

@@ -285,7 +285,7 @@ fun MakeTracksDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit
                             ListItem(
                                 modifier = Modifier.selectable(selected = language == l, role = Role.RadioButton) { language = l },
                                 leadingContent = { RadioButton(selected = language == l, onClick = null) },
-                                headlineContent = { Text(stringResource(Res.string.make_tracks_language, dev.nitrate.core.playback.languageName(l))) },
+                                headlineContent = { Text(stringResource(Res.string.make_tracks_language, dev.nitrate.core.playback.languageName(l).text())) },
                             )
                         }
                         Text(pluralStringResource(Res.plurals.make_tracks_count, list.size, list.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

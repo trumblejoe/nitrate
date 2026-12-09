@@ -46,7 +46,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 ## Housekeeping
 
-- Translation-ready text, what's left: language names in track lists (`languageName`, an English table in core) and the Companion's messages to the apps (still English sentences) into codes the apps translate.
+- Translation-ready text, what's left: the Companion's messages to the apps (still English sentences) into codes the apps translate; language names beyond the 18 common ones in `languageName` show their code.
 - English still built in shared code: numbers in sizes, dates and frame rates are written the English way (no locale number format).
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).

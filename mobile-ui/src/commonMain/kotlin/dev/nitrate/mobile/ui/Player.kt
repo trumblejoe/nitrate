@@ -146,7 +146,7 @@ fun trackSecondLine(choice: dev.nitrate.core.playback.TrackChoice): String? {
 /** One pill's words: a language by name, a kind or mark from the strings file, a format as it is. */
 @Composable
 fun pillWords(pill: dev.nitrate.core.playback.TrackPill): String = when (pill) {
-    is dev.nitrate.core.playback.TrackPill.Language -> dev.nitrate.core.playback.languageName(pill.code)
+    is dev.nitrate.core.playback.TrackPill.Language -> dev.nitrate.core.playback.languageName(pill.code).text()
     is dev.nitrate.core.playback.TrackPill.Kind -> stringResource(kindWords(pill.kind))
     is dev.nitrate.core.playback.TrackPill.Mark -> stringResource(trackMarkWords(pill.mark))
     is dev.nitrate.core.playback.TrackPill.Format -> pill.text.text()

@@ -92,7 +92,7 @@ internal fun MakeTracksPanel(container: AppContainer, item: MediaItem, onDismiss
                             modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                             selected = language == l,
                             onClick = { language = l },
-                            headlineContent = { Text(stringResource(R.string.make_tracks_language, languageName(l))) },
+                            headlineContent = { Text(stringResource(R.string.make_tracks_language, languageName(l).text())) },
                             trailingContent = if (language == l) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         )
                     }
