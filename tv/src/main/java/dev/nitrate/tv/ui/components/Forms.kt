@@ -129,8 +129,11 @@ fun TvTextField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(field)
-                    // Stop typing when focus leaves (not on the first report, before it arrives).
-                    .onFocusChanged { if (it.isFocused) hadFocus = true else if (hadFocus && editing) { hadFocus = false; editing = false } }
+                    // Stop typing when focus leaves (not on the first report, before it arrives). Leaving
+                    // by a key goes through stop() first; anything else took focus away (Fire TV's
+                    // keyboard closed with Back throws it onto a card further down), so it comes back
+                    // to the field, where the person still is.
+                    .onFocusChanged { if (it.isFocused) hadFocus = true else if (hadFocus && editing) { hadFocus = false; backToButton = true; editing = false } }
                     .onPreviewKeyEvent { e ->
                         val dir = when (e.key) {
                             Key.DirectionDown -> FocusDirection.Down
