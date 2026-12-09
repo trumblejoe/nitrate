@@ -580,7 +580,7 @@ internal fun JumpRow(stops: List<dev.nitrate.core.pages.JumpStop>, current: Stri
 private fun LetterKey(stop: dev.nitrate.core.pages.JumpStop, lit: Boolean, modifier: Modifier, small: Boolean = false, roomy: Boolean = false, onClick: () -> Unit) {
     val spoken = stop.spoken.text()
     Surface(
-        onClick = onClick, shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
+        onClick = onClick, shape = ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
         // No box round each stop until it's focused: a quiet strip; the chosen title's stop in the accent.
         colors = if (small) ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = if (lit) MaterialTheme.colorScheme.primary else Color.White) else ClickableSurfaceDefaults.colors(),
         modifier = modifier.semantics { contentDescription = spoken },
@@ -686,7 +686,7 @@ internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boo
  */
 @Composable
 internal fun GridShade(details: Boolean) {
-    val dark = Color.Black
+    val dark = dev.nitrate.tv.ui.theme.scrim()
     val brush = if (details) androidx.compose.ui.graphics.Brush.verticalGradient(
         0f to dark.copy(alpha = 0.55f), 0.3f to dark.copy(alpha = 0.25f), 0.45f to dark.copy(alpha = 0.55f), 1f to dark.copy(alpha = 0.88f),
     ) else androidx.compose.ui.graphics.Brush.verticalGradient(0f to dark.copy(alpha = 0.6f), 1f to dark.copy(alpha = 0.85f))
@@ -870,17 +870,17 @@ internal fun ListCard(repository: MediaServer, item: MediaItem, modifier: Modifi
     val prefs = LocalDisplayPrefs.current
     // The page's card corners, see-through over the picture behind, framed when focused.
     val square = prefs.tvCardCorners == dev.nitrate.core.pages.CardCorners.SQUARE
-    val shape = if (square) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(12.dp)
+    val shape = if (square) androidx.compose.ui.graphics.RectangleShape else androidx.tv.material3.MaterialTheme.shapes.medium
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), contentColor = Color.White, focusedContainerColor = Color(0x33FFFFFF), focusedContentColor = Color.White),
-        border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, Color.White), shape = shape)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = if (prefs.tvFocusStyle == dev.nitrate.core.pages.FocusStyle.GROW) 1.02f else 1f),
+        border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.focusWidth.dp, Color(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.focus)), shape = shape)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = when (prefs.tvFocusStyle) { dev.nitrate.core.pages.FocusStyle.GROW -> 1.02f; dev.nitrate.core.pages.FocusStyle.THEME -> dev.nitrate.showviews.look.cardMark(dev.nitrate.tv.ui.theme.LocalThemeTokens.current).scale.coerceAtMost(1.02f); else -> 1f }),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.width(90.dp).aspectRatio(2f / 3f).clip(if (square) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))) {
+            Box(Modifier.width(90.dp).aspectRatio(2f / 3f).clip(if (square) androidx.compose.ui.graphics.RectangleShape else androidx.tv.material3.MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.08f))) {
                 repository.imageUrl(item, ImageKind.PRIMARY, 270)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item)) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

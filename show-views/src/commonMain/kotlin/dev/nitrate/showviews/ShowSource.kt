@@ -168,10 +168,12 @@ internal fun rememberChoice(source: ShowSource): MutableIntState {
 
 /** A title's poster (or a picture of [kind]), its name on a plain card until (or unless) it loads ([named]: a picture behind words named elsewhere goes without). */
 @Composable
-internal fun Picture(item: MediaItem, server: MediaServer, style: ShowStyle, modifier: Modifier, kind: ImageKind = ImageKind.PRIMARY, heightPx: Int = 600, corner: Int = 8, named: Boolean = true) {
+internal fun Picture(item: MediaItem, server: MediaServer, style: ShowStyle, modifier: Modifier, kind: ImageKind = ImageKind.PRIMARY, heightPx: Int = 600, corner: Int? = null, named: Boolean = true) {
+    // The theme's card corner unless the view draws its own (0 for pictures that fill a shape).
+    @Suppress("NAME_SHADOWING") val corner = corner ?: dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium
     // A title that would give something away: its picture blurred, the same strength as every screen's.
     val blur = if (item.spoiler) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier
-    Box(modifier.clip(RoundedCornerShape(corner.dp)).background(Color(0xFF2A2E3A)), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(corner.dp)).background(Color(dev.nitrate.showviews.look.LocalThemeTokens.current.raisedHigh)), contentAlignment = Alignment.Center) {
         if (named) BasicText(item.name, style = style.label.copy(color = Color(0xCCFFFFFF)), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
         val url = if (kind == ImageKind.BACKDROP) server.backdropUrl(item, heightPx * 16 / 9) else server.imageUrl(item, kind, heightPx)
         AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(blur))

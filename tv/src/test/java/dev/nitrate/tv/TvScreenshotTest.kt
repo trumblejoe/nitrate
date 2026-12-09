@@ -1092,8 +1092,8 @@ class TvScreenshotTest {
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
     /** A library's All tab in [view]: Down from the bar into it, then Right twice; something in it keeps focus. */
-    private fun showViewShot(view: dev.nitrate.core.pages.BrowseView, downs: Int = 2, rights: Int = 2, then: List<String> = emptyList(), name: String = view.name.lowercase(), lines: dev.nitrate.core.pages.CollageLines? = null, composition: dev.nitrate.core.pages.Composition? = null, check: (() -> Unit)? = null) = shoot("tv-library-view-$name", setup = { c ->
-        c.displaySettings.savePrefs("user-1", rowsLibrary)
+    private fun showViewShot(view: dev.nitrate.core.pages.BrowseView, downs: Int = 2, rights: Int = 2, then: List<String> = emptyList(), name: String = view.name.lowercase(), lines: dev.nitrate.core.pages.CollageLines? = null, composition: dev.nitrate.core.pages.Composition? = null, theme: dev.nitrate.core.look.AppTheme? = null, check: (() -> Unit)? = null) = shoot("tv-library-view-$name", setup = { c ->
+        c.displaySettings.savePrefs("user-1", if (theme == null) rowsLibrary else rowsLibrary.copy(appTheme = theme))
         c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(
             dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL),
             dev.nitrate.core.pages.LibraryTab("recommended", dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED),
@@ -1244,6 +1244,10 @@ class TvScreenshotTest {
     /** Composition, Phi grid: the third title chosen in the centre column, named under it; the two before on the left, the two after on the right. */
     @Test fun libraryCompositionPhi() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 2, name = "composition-phi", composition = dev.nitrate.core.pages.Composition.PHI_GRID)
     /** Composition, Fibonacci spiral: the second title chosen, filling the largest square with its words; the next ones winding inward. */
+    /** Shared views in contrasting themes: Poster board's square places and yellow focus, Velvet's gold over Vortex. */
+    @Test fun libraryCompositionPosterBoard() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 1, name = "composition-poster-board", theme = dev.nitrate.core.look.AppTheme.POSTER_BOARD)
+    @Test fun libraryVortexVelvet() = showViewShot(dev.nitrate.core.pages.BrowseView.VORTEX, name = "vortex-velvet", theme = dev.nitrate.core.look.AppTheme.VELVET)
+
     @Test fun libraryCompositionSpiral() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 1, name = "composition-spiral", composition = dev.nitrate.core.pages.Composition.SPIRAL)
     /**
      * The spiral turning: each title's picture is asked for at one size only (its square's size
@@ -4350,6 +4354,14 @@ class TvScreenshotTest {
     }
 
     @Test fun browseList() = shoot("tv-browse-list", { c ->
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.LIST, sort = dev.nitrate.core.pages.QuerySort.DATE_ADDED, descending = true, decade = 1990))
+    }) { c ->
+        dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = { androidx.tv.material3.Text("Movies", style = androidx.tv.material3.MaterialTheme.typography.headlineMedium, modifier = androidx.compose.ui.Modifier.padding(start = 58.dp, top = 24.dp, bottom = 8.dp)) }, onOpen = {}, onPlay = {})
+    }
+
+    /** The list view in Paper's dark twin: the theme's corners, its red focus frame. */
+    @Test fun browseListPaper() = shoot("tv-browse-list-paper", { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER))
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.LIST, sort = dev.nitrate.core.pages.QuerySort.DATE_ADDED, descending = true, decade = 1990))
     }) { c ->
         dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = { androidx.tv.material3.Text("Movies", style = androidx.tv.material3.MaterialTheme.typography.headlineMedium, modifier = androidx.compose.ui.Modifier.padding(start = 58.dp, top = 24.dp, bottom = 8.dp)) }, onOpen = {}, onPlay = {})

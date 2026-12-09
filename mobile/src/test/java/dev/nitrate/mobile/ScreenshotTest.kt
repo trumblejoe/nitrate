@@ -1515,6 +1515,9 @@ class ScreenshotTest {
     private val moviesLibrary = dev.nitrate.core.model.MediaItem("lib-movies", "Movies", dev.nitrate.core.model.ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.MOVIES)
 
     @Test fun browseGrid() = shoot("phone-browse-grid") { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+    @Test fun browseGridPosterBoard() = shoot("phone-browse-grid-poster-board", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.POSTER_BOARD))
+    }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     @Test fun browseList() = shoot("phone-browse-list", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.LIST, watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, genres = listOf("Drama")))

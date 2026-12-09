@@ -132,7 +132,7 @@ internal fun ShowLetters(args: ShowArgs, vertical: Boolean, onJump: (Int) -> Uni
     val key: @Composable (String, Modifier) -> Unit = { letter, m ->
         Surface(
             onClick = { onLetter?.invoke(letter) ?: scope.launch { at(letter)?.let(onJump) } },
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
+            shape = ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
             modifier = m,
         ) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(letter, style = if (vertical) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge) } }
     }
@@ -204,7 +204,7 @@ private val Card: Color @Composable get() = androidx.tv.material3.MaterialTheme.
 /** A poster (or square cover), its title on a plain card when there's no picture. */
 @Composable
 private fun Poster(item: MediaItem, args: ShowArgs, modifier: Modifier = Modifier, height: Int = 480) {
-    Box(modifier.clip(RoundedCornerShape(10.dp)).background(Card), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(androidx.tv.material3.MaterialTheme.shapes.medium).background(Card), contentAlignment = Alignment.Center) {
         Text(item.name, color = Color(0xB3FFFFFF), fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
         AsyncImage(args.repository.imageUrl(item, ImageKind.PRIMARY, height), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
     }
@@ -384,7 +384,7 @@ private fun Rolodex(args: ShowArgs, modifier: Modifier) {
                     .background(Brush.verticalGradient(listOf(Color(0xFFF4EEDF), Color(0xFFE2D8C2))), RoundedCornerShape(12.dp))
                     // Cards tipped away are in the drum's shade.
                     .drawWithContent { drawContent(); if (abs(d) > 0.05f) drawRect(Color.Black.copy(alpha = (abs(d) * 0.45f).coerceAtMost(0.7f))) }
-                    .then(if (abs(d) < 0.5f && focused) Modifier.border(3.dp, Color.White, RoundedCornerShape(12.dp)) else Modifier)
+                    .then(if (abs(d) < 0.5f && focused) Modifier.border(3.dp, Color(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.focus), RoundedCornerShape(12.dp)) else Modifier)
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
@@ -486,7 +486,7 @@ private fun Deck(args: ShowArgs, modifier: Modifier) {
                         }
                     }
                     .background(Color(0xFFF7F2E7), RoundedCornerShape(14.dp))
-                    .then(if (abs(d) < 0.5f && focused) Modifier.border(3.dp, Color.White, RoundedCornerShape(14.dp)) else Modifier)
+                    .then(if (abs(d) < 0.5f && focused) Modifier.border(3.dp, Color(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.focus), RoundedCornerShape(14.dp)) else Modifier)
                     .drawWithContent { drawContent(); if (d <= -0.5f) drawRect(Color.Black.copy(alpha = 0.35f)) }
                     .padding(8.dp),
             ) { Poster(items[i], args, Modifier.fillMaxSize()) }
@@ -495,7 +495,7 @@ private fun Deck(args: ShowArgs, modifier: Modifier) {
         current?.let {
             Column(
                 Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.42f).zIndex(10f)
-                    .background(Brush.horizontalGradient(listOf(Color(0x80080A10), Color(0xF2080A10), Color(0xF2080A10))), RoundedCornerShape(14.dp))
+                    .background(Brush.horizontalGradient(listOf(dev.nitrate.tv.ui.theme.scrim(0.5f), dev.nitrate.tv.ui.theme.scrim(0.95f), dev.nitrate.tv.ui.theme.scrim(0.95f))), RoundedCornerShape(14.dp))
                     .padding(start = 36.dp, end = 24.dp, top = 18.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -562,8 +562,8 @@ private fun Starfield(args: ShowArgs, modifier: Modifier) {
             Row(Modifier.align(Alignment.CenterStart).padding(start = 28.dp).fillMaxWidth(0.62f), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Poster(it, args, Modifier.height(big).width(if (args.music) big else big * 2f / 3f)
                     .graphicsLayer { val s = 0.35f + 0.65f * arrive.value; scaleX = s; scaleY = s; alpha = arrive.value }
-                    .then(if (focused) Modifier.border(3.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier))
-                Details(it, args, Modifier.weight(1f).background(Brush.horizontalGradient(listOf(Color(0xCC02030A), Color(0x9902030A), Color.Transparent)), RoundedCornerShape(12.dp)).padding(14.dp), lines = 5)
+                    .then(if (focused) Modifier.border(3.dp, Color(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.focus), RoundedCornerShape(10.dp)) else Modifier))
+                Details(it, args, Modifier.weight(1f).background(Brush.horizontalGradient(listOf(dev.nitrate.tv.ui.theme.scrim(0.8f), dev.nitrate.tv.ui.theme.scrim(0.6f), Color.Transparent)), RoundedCornerShape(12.dp)).padding(14.dp), lines = 5)
             }
         }
     }
@@ -620,7 +620,7 @@ private fun Timeline(args: ShowArgs, modifier: Modifier) {
             Poster(byYear[i], args, Modifier.offset { IntOffset((x - spacing * 0.65f).roundToInt(), y.roundToInt()) }.width(posterW).height(posterH)
                 .zIndex(if (chosen) 1f else 0f)
                 .graphicsLayer { val s = if (chosen) 1.18f else 0.9f; scaleX = s; scaleY = s; alpha = if (chosen) 1f else 0.7f }
-                .then(if (chosen && focused) Modifier.border(3.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier), height = 240)
+                .then(if (chosen && focused) Modifier.border(3.dp, Color(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.focus), RoundedCornerShape(10.dp)) else Modifier), height = 240)
             }
         }
         current?.let { Details(it, args, Modifier.align(Alignment.TopStart).fillMaxWidth(0.5f), lines = 2) }
@@ -692,7 +692,7 @@ private fun Spine(item: MediaItem, i: Int, chosen: Boolean, focused: Boolean, wi
         Modifier.width(width).height(tall)
             .graphicsLayer { translationY = -lift * 26f * density }
             .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.85f), color, color.copy(red = color.red * 0.7f, green = color.green * 0.7f, blue = color.blue * 0.7f))), RoundedCornerShape(3.dp))
-            .then(if (chosen && focused) Modifier.border(2.dp, Color.White, RoundedCornerShape(3.dp)) else Modifier),
+            .then(if (chosen && focused) Modifier.border(2.dp, Color(dev.nitrate.tv.ui.theme.LocalThemeTokens.current.focus), RoundedCornerShape(3.dp)) else Modifier),
     ) {
         // Gilt bands top and bottom, the title running up the spine.
         Box(Modifier.align(Alignment.TopCenter).padding(top = 10.dp).fillMaxWidth().height(2.dp).background(Color(0xCCD9B45A)))
@@ -749,7 +749,7 @@ private fun WallOfArt(args: ShowArgs, modifier: Modifier) {
                     onLongClick = null,
                     interactionSource = interaction,
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
-                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+                    shape = ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
                     modifier = Modifier.width(rowH * (if (wide) 2.4f else 16f / 9f)).fillMaxHeight()
                         .then(if (i == args.chosen?.intValue) Modifier.focusRequester(jumpFocus) else Modifier)
                         .onFocusChanged { if (it.isFocused) args.chosen?.intValue = i }
@@ -761,7 +761,7 @@ private fun WallOfArt(args: ShowArgs, modifier: Modifier) {
                         Text(item.name, color = Color(0x99FFFFFF), modifier = Modifier.align(Alignment.Center).padding(8.dp), maxLines = 2)
                         AsyncImage(args.repository.imageUrl(item, ImageKind.THUMB, 360) ?: args.repository.backdropUrl(item, 720), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
                         if (isFocused) {
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xD9000000))))
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to dev.nitrate.tv.ui.theme.scrim(0.85f))))
                             Text(args.titleOf(item), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
                         }

@@ -196,15 +196,15 @@ internal fun Vortex(source: ShowSource, style: ShowStyle, host: ShowHost, modifi
                         },
                 ) {
                     Picture(item, source.server, style, Modifier.fillMaxSize()
-                        .then(if (chosen && (focused || !source.tv)) Modifier.border(3.dp, if (p > 0.5f) style.accent else Color.White, RoundedCornerShape(10.dp)) else Modifier),
-                        heightPx = 600, corner = 10)
-                    if (depthShade > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF07080C).copy(alpha = depthShade), RoundedCornerShape(10.dp)))
+                        .then(if (chosen && (focused || !source.tv)) Modifier.border(3.dp, if (p > 0.5f) style.accent else Color(dev.nitrate.showviews.look.LocalThemeTokens.current.focus), RoundedCornerShape(dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium.dp)) else Modifier),
+                        heightPx = 600, corner = dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium)
+                    if (depthShade > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF07080C).copy(alpha = depthShade), RoundedCornerShape(dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium.dp)))
                 }
                 }
             }
             if (current != null && p > 0.02f) {
                 // A shade over the tunnel so the words read.
-                Box(Modifier.fillMaxSize().zIndex(50f).background(Color.Black.copy(alpha = 0.55f * p)))
+                Box(Modifier.fillMaxSize().zIndex(50f).background(dev.nitrate.showviews.look.OnArt.scrim(dev.nitrate.showviews.look.LocalThemeTokens.current, 0.55f * p)))
                 PeelDetails(
                     current, source, style, button, dark = true,
                     modifier = (if (wide) Modifier.align(Alignment.CenterEnd).width(maxWidth * 0.48f).padding(end = 40.dp)

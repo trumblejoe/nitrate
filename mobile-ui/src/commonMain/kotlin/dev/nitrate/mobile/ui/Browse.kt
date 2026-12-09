@@ -311,7 +311,7 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
                 ) {
                     if (!pinned) item(key = "top", span = { GridItemSpan(maxLineSpan) }, contentType = "top") { scrollingTop() }
                     items(safeItems, key = { it.id }) { item ->
-                        Box(if (item.id == jumpedTo) Modifier.border(2.dp, accentColor(), RoundedCornerShape(14.dp)) else Modifier) {
+                        Box(if (item.id == jumpedTo) Modifier.border(2.dp, accentColor(), MaterialTheme.shapes.medium) else Modifier) {
                             // Home's card: the same titles, marks and progress, and the same hold.
                             MediaCard(
                                 item = item,
@@ -406,9 +406,9 @@ private fun BarPill(label: String, onClick: () -> Unit, active: Boolean = false,
     val accent = accentColor()
     val fg = if (active) accentTextColor() else onPage()
     Row(
-        Modifier.clip(RoundedCornerShape(16.dp))
+        Modifier.clip(MaterialTheme.shapes.large)
             .background(if (active) accent.copy(alpha = 0.22f) else pageWash(0.10f))
-            .border(1.dp, pageWash(0.10f), RoundedCornerShape(16.dp))
+            .border(1.dp, pageWash(0.10f), MaterialTheme.shapes.large)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier)
             .heightIn(min = 32.dp)
@@ -440,7 +440,7 @@ private fun ListRow(actions: AppActions, item: MediaItem, onClick: () -> Unit = 
     @Suppress("NAME_SHADOWING") val item = spoilerSafe(item)
     val prefs = LocalDisplayPrefs.current
     Row(Modifier.fillMaxWidth().pressable(onClick), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.width(72.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))) {
+        Box(Modifier.width(72.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.08f))) {
             actions.server.imageUrl(item, ImageKind.PRIMARY, 240)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item)) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -460,10 +460,10 @@ private fun ListRow(actions: AppActions, item: MediaItem, onClick: () -> Unit = 
 @Composable
 private fun SelectMark(on: Boolean, modifier: Modifier) {
     Box(
-        modifier.size(26.dp).background(if (on) accentColor() else Color.Black.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape)
+        modifier.size(26.dp).background(if (on) accentColor() else scrim(0.5f), androidx.compose.foundation.shape.CircleShape)
             .border(2.dp, Color.White, androidx.compose.foundation.shape.CircleShape),
         Alignment.Center,
-    ) { if (on) Icon(Icons.Default.Check, stringResource(Res.string.browse_selected), tint = Color.Black, modifier = Modifier.size(16.dp)) }
+    ) { if (on) Icon(Icons.Default.Check, stringResource(Res.string.browse_selected), tint = contentOn(accentColor()), modifier = Modifier.size(16.dp)) }
 }
 
 /**

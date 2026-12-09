@@ -195,7 +195,7 @@ internal fun Pavement(source: ShowSource, style: ShowStyle, host: ShowHost, modi
                         },
                 ) {
                     Picture(items[i], source.server, style, Modifier.fillMaxSize()
-                        .then(if (chosen && (focused || !source.tv)) Modifier.border(3.dp, Color.White, RoundedCornerShape(2.dp)) else Modifier), corner = 2)
+                        .then(if (chosen && (focused || !source.tv)) Modifier.border(3.dp, Color(dev.nitrate.showviews.look.LocalThemeTokens.current.focus), RoundedCornerShape(2.dp)) else Modifier), corner = 2)
                     // Paper catching the low sun.
                     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Sun.copy(alpha = 0.18f), Color.Transparent, Color.Black.copy(alpha = 0.12f)))))
                 }

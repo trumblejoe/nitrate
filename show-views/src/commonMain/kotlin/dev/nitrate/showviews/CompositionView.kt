@@ -303,7 +303,8 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
     val y = slot.y * hPx
     val w = slot.w * wPx
     val h = slot.h * hPx
-    val shape = RoundedCornerShape(10.dp)
+    val corner = dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium.dp
+    val shape = RoundedCornerShape(corner)
     // The picture's size asked of the server: fixed for a title as it moves ([askPx]), else its place's,
     // in steps, so a place's size changing by a little never asks again.
     val ask = askPx ?: ((h / 120f).roundToInt().coerceAtLeast(1) * 120)
@@ -315,10 +316,10 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
         when (slot.kind) {
             SlotKind.FEATURE -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
                 // Its name is written on it, so no stand-in name while the picture loads.
-                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = ask.coerceIn(240, 1080), corner = 10, named = false)
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = ask.coerceIn(240, 1080), corner = dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium, named = false)
                 Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000))), RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, dev.nitrate.showviews.look.OnArt.scrim(dev.nitrate.showviews.look.LocalThemeTokens.current, 0.87f))), RoundedCornerShape(bottomStart = corner, bottomEnd = corner))
                         .padding(horizontal = 24.dp, vertical = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -330,24 +331,24 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
             SlotKind.BARE -> Picture(
                 item, source.server, style,
                 Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier),
-                heightPx = ask.coerceIn(200, 900), corner = 10,
+                heightPx = ask.coerceIn(200, 900), corner = dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium,
             )
             SlotKind.PANEL -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
-                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = ask.coerceIn(240, 1080), corner = 10, named = false)
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = ask.coerceIn(240, 1080), corner = dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium, named = false)
                 BasicText(
                     source.titleOf(item), style = style.title.copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))), RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, dev.nitrate.showviews.look.OnArt.scrim(dev.nitrate.showviews.look.LocalThemeTokens.current, 0.8f))), RoundedCornerShape(bottomStart = corner, bottomEnd = corner))
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
             SlotKind.ARTWORK -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
                 // A stand-in name only where there's room for it to read (not on the spiral's small squares).
-                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = ask.coerceIn(240, 1080), corner = 10, named = w > 240f * density.density && !chosen)
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = ask.coerceIn(240, 1080), corner = dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium, named = w > 240f * density.density && !chosen)
                 // The chosen one darkens at its foot for its name and facts.
                 if (chosen) Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9000000))), RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, dev.nitrate.showviews.look.OnArt.scrim(dev.nitrate.showviews.look.LocalThemeTokens.current, 0.85f))), RoundedCornerShape(bottomStart = corner, bottomEnd = corner))
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -360,7 +361,7 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
                 Picture(
                     item, source.server, style,
                     Modifier.fillMaxWidth().weight(1f).then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier),
-                    heightPx = ask.coerceIn(200, 900), corner = 10,
+                    heightPx = ask.coerceIn(200, 900), corner = dev.nitrate.showviews.look.LocalThemeTokens.current.cornerMedium,
                 )
                 // A medium poster is always named; a small one while chosen (its room kept, so nothing moves).
                 val words = if (medium) 1f else if (chosen) 1f else 0f

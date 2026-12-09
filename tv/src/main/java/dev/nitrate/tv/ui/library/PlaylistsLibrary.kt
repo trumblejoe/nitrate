@@ -349,12 +349,12 @@ private fun TileImage(url: String) {
 private fun StylizedArt(url: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(24.dp))
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+        Box(Modifier.fillMaxSize().background(dev.nitrate.tv.ui.theme.scrim(0.45f)))
         AsyncImage(
             url,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxHeight(0.8f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)),
+            modifier = Modifier.fillMaxHeight(0.8f).aspectRatio(1f).clip(androidx.tv.material3.MaterialTheme.shapes.small),
         )
     }
 }

@@ -127,7 +127,7 @@ fun BounceBox(args: ShowArgs, modifier: Modifier = Modifier) {
 /** The chosen (or first) title large beside the box, with its details. */
 @Composable
 private fun Featured(item: MediaItem, args: ShowArgs, modifier: Modifier) {
-    Column(modifier.background(Color(0x99080A10), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.background(dev.nitrate.tv.ui.theme.scrim(0.6f), androidx.tv.material3.MaterialTheme.shapes.large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // As large as the room left by the text allows, at the poster's own shape.
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.fillMaxHeight().aspectRatio(if (args.music) 1f else 2f / 3f, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(12.dp)).background(androidx.tv.material3.MaterialTheme.colorScheme.surfaceVariant)) {

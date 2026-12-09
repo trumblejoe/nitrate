@@ -504,7 +504,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                         // A mouse's right-click offers the same as the long press.
                         .then(if (!editing && !audio && video) Modifier.secondaryClick { menuFor = item } else Modifier),
                     leadingContent = {
-                        Box(Modifier.height(48.dp).aspectRatio(if (audio) 1f else 16f / 9f).clip(RoundedCornerShape(6.dp))) {
+                        Box(Modifier.height(48.dp).aspectRatio(if (audio) 1f else 16f / 9f).clip(MaterialTheme.shapes.small)) {
                             if (thumb != null) AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
                         }
                     },

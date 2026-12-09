@@ -114,7 +114,7 @@ internal fun LibrariesPane(actions: AppActions, notify: (String) -> Unit) {
         else -> LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(list, key = { it.libraryId }) { lib ->
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable { editing = lib }.padding(14.dp),
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer).clickable { editing = lib }.padding(14.dp),
                 ) {
                     Text(lib.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(

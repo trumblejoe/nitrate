@@ -210,7 +210,7 @@ internal fun Corridor(source: ShowSource, style: ShowStyle, host: ShowHost, modi
                 }
             }
             if (current != null && p > 0.02f) {
-                Box(Modifier.fillMaxSize().zIndex(50f).background(Color.Black.copy(alpha = 0.55f * p)))
+                Box(Modifier.fillMaxSize().zIndex(50f).background(dev.nitrate.showviews.look.OnArt.scrim(dev.nitrate.showviews.look.LocalThemeTokens.current, 0.55f * p)))
                 PeelDetails(
                     current, source, style, button, dark = true,
                     modifier = (if (wide) Modifier.align(Alignment.CenterEnd).width(maxWidth * 0.5f).padding(end = 40.dp)
