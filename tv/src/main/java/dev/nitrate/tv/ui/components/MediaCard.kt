@@ -118,7 +118,7 @@ fun MediaCard(
                             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, dev.nitrate.tv.ui.theme.scrim(0.69f)))))
                         AsyncImage(
                             logoUrl, contentDescription = null, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
-                            onError = { logoFailed = true },
+                            onError = { logoFailed = true }, onSuccess = { if (unreadableLogo(it)) logoFailed = true },
                             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(0.62f).fillMaxHeight(0.36f),
                         )
                     }

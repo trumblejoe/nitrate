@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -64,9 +66,11 @@ fun ArtCaption(
         horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
         label?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1) }
-        if (logoUrl != null && prefs.logos) {
+        var logoFailed by androidx.compose.runtime.remember(logoUrl) { androidx.compose.runtime.mutableStateOf(false) }
+        if (logoUrl != null && prefs.logos && !logoFailed) {
             AsyncImage(
                 logoUrl, item.displayTitle, contentScale = ContentScale.Fit,
+                onSuccess = { if (unreadableLogo(it)) logoFailed = true }, onError = { logoFailed = true },
                 alignment = if (centred) Alignment.BottomCenter else if (end) Alignment.BottomEnd else Alignment.BottomStart,
                 modifier = Modifier.padding(vertical = 4.dp).widthIn(max = if (compact) 220.dp else 300.dp).heightIn(max = if (compact) 56.dp else 76.dp),
             )
@@ -112,8 +116,11 @@ fun ArtCaptionShade(modifier: Modifier = Modifier, top: Boolean = false, side: B
     // With the caption box the words carry their own contrast: the picture stays whole.
     if (LocalDisplayPrefs.current.tvCaptionBox) return
     val dark = dev.nitrate.tv.ui.theme.scrim(0.75f)
-    val brush = if (top) Brush.verticalGradient(0f to dark, 0.45f to Color.Transparent, 1f to Color.Transparent)
-    else Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to dark)
+    // Reaching up past the caption's top line (its row label sits about 60% down), so the label stays
+    // readable over light pictures too.
+    val mid = dev.nitrate.tv.ui.theme.scrim(0.42f)
+    val brush = if (top) Brush.verticalGradient(0f to dark, 0.38f to mid, 0.6f to Color.Transparent, 1f to Color.Transparent)
+    else Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color.Transparent, 0.62f to mid, 1f to dark)
     Box(modifier.fillMaxSize().background(brush))
     side?.let { end ->
         val b = if (end) Brush.horizontalGradient(0f to Color.Transparent, 0.6f to Color.Transparent, 1f to dark.copy(alpha = 0.6f))

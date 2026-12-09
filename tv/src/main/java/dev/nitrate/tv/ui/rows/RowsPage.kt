@@ -655,6 +655,7 @@ private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.n
         var logoFailed by remember(logoUrl) { mutableStateOf(false) }
         if (logoUrl != null && LocalDisplayPrefs.current.logos && !logoFailed) coil3.compose.AsyncImage(
             model = logoUrl, contentDescription = item.displayTitle, onError = { logoFailed = true },
+            onSuccess = { if (dev.nitrate.tv.ui.components.unreadableLogo(it)) logoFailed = true },
             alignment = Alignment.BottomStart, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             modifier = Modifier.height(64.dp).fillMaxWidth(0.6f),
         )

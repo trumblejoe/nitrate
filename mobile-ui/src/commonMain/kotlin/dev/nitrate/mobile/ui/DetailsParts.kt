@@ -191,3 +191,7 @@ internal fun ChaptersRow(actions: AppActions, item: MediaItem) {
         }
     }
 }
+
+/** A loaded logo too small to read (core `look/Logos`): the title shows in words instead. */
+internal fun unreadableLogo(state: coil3.compose.AsyncImagePainter.State.Success): Boolean =
+    !dev.nitrate.core.look.Logos.readable(state.result.image.width, state.result.image.height)

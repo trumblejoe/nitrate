@@ -132,6 +132,10 @@ object OpenSource {
         OpenSourceComponent("AndroidX Media3 (ExoPlayer, FFmpeg extension)", APACHE, "Apache-2.0.txt", "https://github.com/androidx/media"),
         OpenSourceComponent("AndroidX and Jetpack Compose", APACHE, "Apache-2.0.txt", "https://developer.android.com/jetpack/androidx"),
         OpenSourceComponent(
+            "Material Icons", APACHE, "Apache-2.0.txt", "https://github.com/google/material-design-icons",
+            note = "Google's icon shapes: Compose's core set, and a few more drawn from the same set for the TV menu (film, TV, live TV, music, photos).",
+        ),
+        OpenSourceComponent(
             "Readium Kotlin Toolkit (Android)", "BSD 3-Clause License", "BSD-3-Readium.txt", "https://github.com/readium/kotlin-toolkit",
             note = "Opens and lays out EPUB books on Android phones, tablets and TVs (3.4.0, with Readium CSS). Its own " +
                 "dependencies keep their licences (jsoup: MIT; AndroidX: Apache 2.0).",

@@ -474,9 +474,12 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = ScreenPadding, end = ScreenPadding, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val logo = server.logoUrl(item)?.takeIf { prefs.logos && options.showLogo }
+            var logoFailed by remember(item.id) { mutableStateOf(false) }
+            val logo = server.logoUrl(item)?.takeIf { prefs.logos && options.showLogo && !logoFailed }
             if (logo != null) {
-                AsyncImage(logo, item.displayTitle, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart, modifier = Modifier.widthIn(max = 280.dp).heightIn(max = 96.dp))
+                AsyncImage(logo, item.displayTitle, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                    onSuccess = { if (unreadableLogo(it)) logoFailed = true }, onError = { logoFailed = true },
+                    modifier = Modifier.widthIn(max = 280.dp).heightIn(max = 96.dp))
             } else {
                 Text(item.displayTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }

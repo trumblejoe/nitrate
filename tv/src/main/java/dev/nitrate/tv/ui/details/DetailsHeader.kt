@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import androidx.compose.foundation.layout.widthIn
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
@@ -352,7 +353,13 @@ internal fun StartsWithLine(
     var open by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    Crumb(parts.joinToString("   ·   "), Modifier.offset(x = (-10).dp)) { open = true }
+    // Free to run a little past the column (whose width the paragraphs keep), so a long line isn't cut short.
+    val centred = dev.nitrate.tv.ui.components.LocalCentred.current
+    Crumb(
+        parts.joinToString("   ·   "),
+        Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true)
+            .widthIn(max = 880.dp).offset(x = if (centred) 0.dp else (-10).dp),
+    ) { open = true }
     if (open) {
         val first = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ open = false }) {

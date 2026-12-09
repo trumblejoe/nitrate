@@ -31,10 +31,14 @@ fun Backdrop(url: String?, modifier: Modifier = Modifier, strength: Float = 1f, 
                     drawContent()
                     // Words centred on the page (a centred details page): an even shade instead of one from the left.
                     if (centred) drawRect(bg.copy(alpha = 0.6f * strength))
+                    // Held dark across the words' column (they run to about 60% of the width), so grey facts
+                    // stay readable over bright skies too, then clearing over the picture's right third.
                     else drawRect(
                         Brush.horizontalGradient(
                             0f to bg.copy(alpha = 0.92f * strength),
-                            0.55f to bg.copy(alpha = 0.35f * strength),
+                            0.4f to bg.copy(alpha = 0.84f * strength),
+                            0.62f to bg.copy(alpha = 0.55f * strength),
+                            0.82f to bg.copy(alpha = 0.12f * strength),
                             1f to Color.Transparent,
                         ),
                     )

@@ -193,10 +193,19 @@ fun MediaSource.trackName(index: Int?): Words {
     if (index < 0) return words("track_off")
     val s = streams.firstOrNull { it.index == index } ?: return words("track_number", index)
     val language = s.language?.let(::englishLanguageName)
-    val base = s.language?.let(::languageName) ?: s.title?.let { Words.plain(it) } ?: words("track_number", index)
+    // Without a language: the track's own title, else its format ("AAC"), never the server's made-up
+    // label ("AAC - Stereo - Default (Forced)"), which repeats the channels and marks shown elsewhere.
+    val base = s.language?.let(::languageName) ?: (s.fileTitle ?: formatName(s.codec))?.let { Words.plain(it) } ?: words("track_number", index)
     val extra = listOfNotNull(s.title?.takeIf { language != null && !it.equals(language, ignoreCase = true) && !it.contains(language, ignoreCase = true) }?.let { Words.plain(it) }, words("track_forced").takeIf { s.isForced })
     val named = if (extra.isEmpty()) base else words("track_with_extra", base, extra.joined(words("words_comma")))
-    return s.channelLayout?.let { listOf(named, Words.plain(it)).joined() } ?: named
+    return s.channelLayout?.let { listOf(named, layoutName(it)).joined() } ?: named
+}
+
+/** "stereo" and "mono" in the app's words ("Stereo"); other layouts ("5.1", "7.1(side)") as the file has them. */
+private fun layoutName(layout: String): Words = when {
+    layout.equals("stereo", ignoreCase = true) -> words("track_stereo")
+    layout.equals("mono", ignoreCase = true) -> words("track_mono")
+    else -> Words.plain(layout)
 }
 
 /** "jpn"/"ja" → "Japanese" (in the app's language) for the common ones; anything else as it is. */
@@ -236,7 +245,7 @@ private val LANGUAGES = mapOf(
 
 private fun MediaStream.toChoice(): TrackChoice {
     val marks = listOfNotNull(TrackMark.DEFAULT.takeIf { isDefault }, TrackMark.FORCED.takeIf { isForced }, TrackMark.EXTERNAL.takeIf { isExternal })
-    val formats = listOfNotNull(formatName(codec)?.let { Words.plain(it) }, channelLayout?.let { if (it.equals("stereo", true)) words("track_stereo") else if (it.equals("mono", true)) words("track_mono") else Words.plain(it) })
+    val formats = listOfNotNull(formatName(codec)?.let { Words.plain(it) }, channelLayout?.let(::layoutName))
     return TrackChoice(
         index, (title ?: language)?.let { Words.plain(it) } ?: words("track_number", index),
         languagePill(this) + marks.map { TrackPill.Mark(it) } + formats.map { TrackPill.Format(it) },

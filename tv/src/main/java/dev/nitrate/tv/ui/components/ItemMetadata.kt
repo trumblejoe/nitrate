@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import dev.nitrate.android.words.text
 import dev.nitrate.core.pages.facts
 import android.text.format.DateFormat
@@ -63,13 +65,16 @@ fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Bo
 /** A details page laid out centred (`DetailsLayout.CENTRED`): its title and paragraphs centre their lines too. */
 val LocalCentred = androidx.compose.runtime.compositionLocalOf { false }
 
-/** Logo image when the server has one, otherwise the title in display type. */
+/** Logo image when the server has a readable one (core `look/Logos`), otherwise the title in display type. */
 @Composable
 fun TitleOrLogo(item: MediaItem, logoUrl: String?, modifier: Modifier = Modifier) {
-    if (logoUrl != null && LocalDisplayPrefs.current.logos) {
+    var logoFailed by androidx.compose.runtime.remember(logoUrl) { androidx.compose.runtime.mutableStateOf(false) }
+    if (logoUrl != null && LocalDisplayPrefs.current.logos && !logoFailed) {
         AsyncImage(
             model = logoUrl,
             contentDescription = item.displayTitle,
+            onSuccess = { if (unreadableLogo(it)) logoFailed = true },
+            onError = { logoFailed = true },
             contentScale = ContentScale.Fit,
             alignment = if (LocalCentred.current) Alignment.BottomCenter else Alignment.BottomStart,
             modifier = modifier.widthIn(max = 420.dp).heightIn(max = 130.dp),
@@ -85,6 +90,10 @@ fun TitleOrLogo(item: MediaItem, logoUrl: String?, modifier: Modifier = Modifier
         )
     }
 }
+
+/** A loaded logo too small to read (core `look/Logos`): the title shows in words instead. */
+fun unreadableLogo(state: coil3.compose.AsyncImagePainter.State.Success): Boolean =
+    !dev.nitrate.core.look.Logos.readable(state.result.image.width, state.result.image.height)
 
 @Composable
 fun GenreLine(item: MediaItem, modifier: Modifier = Modifier) {

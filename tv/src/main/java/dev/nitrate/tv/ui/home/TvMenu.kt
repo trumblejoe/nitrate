@@ -162,21 +162,37 @@ object NavIcons {
     val together = Icons.Filled.Face
     val settings = Icons.Filled.Settings
     val profile = Icons.Filled.AccountCircle
-    val channels = Icons.Filled.DateRange
+    val channels by lazy { drawn("LiveTv", LIVE_TV) }
     val tonight = Icons.Filled.ThumbUp
     val comics = Icons.Filled.Star
-    val music = Icons.Filled.PlayArrow
+    val music by lazy { drawn("MusicNote", MUSIC_NOTE) }
     val more = Icons.Filled.MoreVert
     val playlist = Icons.AutoMirrored.Filled.List
 
+    private val movie by lazy { drawn("Movie", MOVIE) }
+    private val tv by lazy { drawn("Tv", TV) }
+    private val photo by lazy { drawn("Photo", PHOTO) }
+
     fun library(item: MediaItem): ImageVector = when (item.collection) {
-        CollectionKind.TV_SHOWS -> Icons.Filled.DateRange
-        CollectionKind.MUSIC, CollectionKind.MUSIC_VIDEOS -> Icons.Filled.Favorite
-        CollectionKind.LIVE_TV -> Icons.Filled.Notifications
+        CollectionKind.TV_SHOWS -> tv
+        CollectionKind.MUSIC, CollectionKind.MUSIC_VIDEOS -> music
+        CollectionKind.LIVE_TV -> channels
         CollectionKind.BOX_SETS, CollectionKind.PLAYLISTS -> Icons.AutoMirrored.Filled.List
-        CollectionKind.PHOTOS, CollectionKind.HOME_VIDEOS -> Icons.Filled.Star
-        else -> Icons.Filled.PlayArrow
+        CollectionKind.PHOTOS, CollectionKind.HOME_VIDEOS -> photo
+        else -> movie
     }
+
+    // Material Icons (Apache 2.0, as Compose's core set) not in that core set: their 24 × 24 shapes.
+    private const val MOVIE = "M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4z"
+    private const val TV = "M21,3H3c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h5v2h8v-2h5c1.1,0 1.99,-0.9 1.99,-2L23,5c0,-1.1 -0.9,-2 -2,-2zM21,17H3V5h18v12z"
+    private const val LIVE_TV = "M21,6h-7.59l3.29,-3.29L16,2l-4,4 -4,-4 -0.71,0.71L10.59,6H3c-1.1,0 -2,0.89 -2,2v12c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.9 2,-2V8c0,-1.11 -0.9,-2 -2,-2zM21,20H3V8h18v12zM9,10v8l7,-4z"
+    private const val MUSIC_NOTE = "M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"
+    private const val PHOTO = "M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2zM8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z"
+
+    private fun drawn(name: String, path: String): ImageVector =
+        ImageVector.Builder("Filled.$name", 24.dp, 24.dp, 24f, 24f)
+            .addPath(androidx.compose.ui.graphics.vector.addPathNodes(path), fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black))
+            .build()
 }
 
 /**

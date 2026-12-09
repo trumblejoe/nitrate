@@ -197,7 +197,8 @@ fun FullArtPage(
         // or two, in a bottom corner that alternates side from one title to the next.
         val corner = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner
         val (capTop, capEnd) = corner.resolve(current)
-        dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop)
+        // From below (or above) and from the caption's own side, so light pictures keep it readable.
+        dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (corner.centred) null else capEnd)
         AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.id },
             modifier = Modifier.fillMaxSize()) { it ->
             Box(Modifier.fillMaxSize()) {

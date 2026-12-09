@@ -239,7 +239,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
                         ) {
-                            val logo = server.logoUrl(item)?.takeIf { prefs.logos && item.kind != ItemKind.EPISODE }
+                            var logoFailed by remember(item.id) { mutableStateOf(false) }
+                            val logo = server.logoUrl(item)?.takeIf { prefs.logos && item.kind != ItemKind.EPISODE && !logoFailed }
                             if (season != null) {
                                 ShowCrumb(actions, item)
                                 Text(season.name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
@@ -254,6 +255,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 )
                             } else if (logo != null) {
                                 AsyncImage(logo, item.displayTitle, contentScale = ContentScale.Fit, alignment = if (centred) Alignment.BottomCenter else Alignment.BottomStart,
+                                    onSuccess = { if (unreadableLogo(it)) logoFailed = true }, onError = { logoFailed = true },
                                     modifier = Modifier.widthIn(max = 280.dp).heightIn(max = 100.dp))
                             } else {
                                 Text(item.displayTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = align)
