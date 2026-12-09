@@ -4151,4 +4151,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ptd_saw_black">No picture: you saw it stay black (%1$s)</string>
     <string name="ptd_saw_picture">%1$s; you saw a picture</string>
     <string name="ptd_saw_unsure">%1$s; you were not sure about the picture</string>
+    <!-- Spoiler-safe names -->
+    <string name="spoiler_episode_n">Episode %1$d</string>
+    <string name="spoiler_episode">Episode</string>
+    <!-- The Watching together row's start card -->
+    <string name="together_start_name">Watch with someone</string>
+    <string name="together_start_about">Pick a show, film, playlist or collection and the people to watch it with.</string>
+    <!-- Versions of a title -->
+    <string name="version_n">Version %1$d</string>
 </resources>

@@ -94,7 +94,7 @@ internal fun ItemDto.toMediaItem(): MediaItem {
         people = people.orEmpty().map { Person(normalizeId(it.id), it.name.orEmpty(), it.role, it.primaryImageTag, it.type) },
         badges = badges(),
         premiereDateMs = premiereDate?.let(::parseDateMs),
-        versions = mediaSources.orEmpty().takeIf { it.size > 1 }?.mapIndexedNotNull { i, s -> s.id?.let { MediaVersion(it, s.name?.takeIf { n -> n.isNotBlank() } ?: "Version ${i + 1}") } }.orEmpty(),
+        versions = mediaSources.orEmpty().takeIf { it.size > 1 }?.mapIndexedNotNull { i, s -> s.id?.let { MediaVersion(it, s.name?.takeIf { n -> n.isNotBlank() }, i + 1) } }.orEmpty(),
         partCount = partCount?.takeIf { it > 1 },
         video3D = dev.nitrate.core.playback.Video3D.fromJellyfin(video3DFormat),
         chapters = chapters.orEmpty().map { Chapter(it.startPositionTicks.ticksToMs(), it.name.orEmpty(), it.imageTag) },

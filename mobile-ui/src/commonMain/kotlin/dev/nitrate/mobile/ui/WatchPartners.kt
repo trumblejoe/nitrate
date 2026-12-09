@@ -182,14 +182,29 @@ fun descriptionHidden(item: MediaItem): Boolean {
  * away named "Episode 5", without its description and blurred; a film's description held back. Rows,
  * details pages, the player and playlists all show these, so none can skip the rule.
  */
+/** Stands in for the episode number while the name is written ([spoilerSafe]). */
+private const val NUMBER_MARK = 987654321
+
 @Composable
 fun spoilerSafe(items: List<MediaItem>): List<MediaItem> {
     val prefs = LocalDisplayPrefs.current
     val info = LocalPartnersInfo.current
     val standings = LocalGroupStandings.current
     val progress = WatchPartners.spoilerProgress(LocalPartnerProgress.current, info)
-    return androidx.compose.runtime.remember(items, prefs, info, standings, progress) {
-        items.map { i -> dev.nitrate.core.partners.Spoilers.safe(i, prefs, progress, info, blurs = dev.nitrate.mobile.platform.pictureBlurWorks) { dev.nitrate.core.partners.PartLock.of(it, info, standings) != null } }
+    // A hidden episode's name, written here once: "Episode 5" with the number put in.
+    val numbered = dev.nitrate.core.words.words("spoiler_episode_n", NUMBER_MARK).text()
+    val plain = dev.nitrate.core.words.words("spoiler_episode").text()
+    val startName = dev.nitrate.core.partners.TogetherRow.START_NAME.text()
+    val startAbout = dev.nitrate.core.partners.TogetherRow.START_ABOUT.text()
+    val written: (dev.nitrate.core.words.Words) -> String = { w ->
+        when (w) {
+            dev.nitrate.core.partners.TogetherRow.START_NAME -> startName
+            dev.nitrate.core.partners.TogetherRow.START_ABOUT -> startAbout
+            else -> (w.args.firstOrNull() as? Int)?.let { numbered.replace(NUMBER_MARK.toString(), it.toString()) } ?: plain
+        }
+    }
+    return androidx.compose.runtime.remember(items, prefs, info, standings, progress, numbered, plain, startName) {
+        items.map { i -> dev.nitrate.core.partners.Spoilers.safe(i, prefs, progress, info, blurs = dev.nitrate.mobile.platform.pictureBlurWorks, written = written) { dev.nitrate.core.partners.PartLock.of(it, info, standings) != null } }
     }
 }
 

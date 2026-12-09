@@ -1814,13 +1814,13 @@ class JellyfinClient(
             .filter { it.kind == StreamKind.SUBTITLE && it.delivery == SubtitleDelivery.EXTERNAL && it.deliveryUrl != null }
             .mapNotNull { s ->
                 val mime = subtitleMimeType(s.codec) ?: return@mapNotNull null
-                ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), mime, s.language, s.title ?: s.language ?: "Subtitle ${s.index}")
+                ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), mime, s.language, s.title ?: s.language)
             }
 
         // PGS handed out as a .sup file (while the video is converted): not for Media3's side-loading, drawn by the player's layer.
         val pictures = streams
             .filter { it.kind == StreamKind.SUBTITLE && it.delivery == SubtitleDelivery.EXTERNAL && it.deliveryUrl != null && it.codec?.lowercase() in setOf("pgssub", "pgs", "hdmv_pgs_subtitle", "sup") }
-            .map { s -> ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), "application/pgs", s.language, s.title ?: s.language ?: "Subtitle ${s.index}") } +
+            .map { s -> ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), "application/pgs", s.language, s.title ?: s.language) } +
             listOfNotNull(
                 burnt?.let { s ->
                     ExternalSubtitle(
@@ -1828,7 +1828,7 @@ class JellyfinClient(
                         url("Nitrate", "Subtitles", itemId, s.index.toString(), "Pictures"),
                         pictureSubtitleMime(s.codec)!!,
                         s.language,
-                        s.title ?: s.language ?: "Subtitle ${s.index}",
+                        s.title ?: s.language,
                     )
                 },
             )

@@ -134,7 +134,12 @@ object TogetherRow {
     const val START_ID = "nitrate-together-start"
 
     /** The last card: picks a title and people. Not a server item (no art; the card shows its name). */
-    val start = MediaItem(START_ID, "Watch with someone", ItemKind.OTHER, overview = "Pick a show, film, playlist or collection and the people to watch it with.")
+    /** Named where screens show it ([Spoilers.safe]: [START_NAME], [START_ABOUT]). */
+    val start = MediaItem(START_ID, "", ItemKind.OTHER)
+
+    /** The start card's name and description. */
+    val START_NAME = dev.nitrate.core.words.words("together_start_name")
+    val START_ABOUT = dev.nitrate.core.words.words("together_start_about")
 
     fun isStart(item: MediaItem) = item.id == START_ID
 

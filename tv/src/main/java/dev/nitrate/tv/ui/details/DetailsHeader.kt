@@ -330,7 +330,7 @@ internal fun StartsWithLine(
     val versions = item.versions.size > 1
     val s = setup?.takeIf { it.hasChoices }
     if (s == null && !versions && chatFor == null) return
-    val versionName = item.versions.firstOrNull { it.id == version }?.name ?: stringResource(R.string.details_header_auto)
+    val versionName = item.versions.firstOrNull { it.id == version }?.label?.text() ?: stringResource(R.string.details_header_auto)
     val tracksShown = s != null
     val parts = listOfNotNull(
         s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_audio_line, it.audioName.text()) }, s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_subtitles_line, it.subtitleName.text()) }, if (versions) stringResource(R.string.details_header_version_line, versionName) else null,
@@ -499,7 +499,7 @@ internal fun StartsWithLine(
             val first = remember { FocusRequester() }
             dev.nitrate.tv.ui.lists.TvDialog({ picking = null }) {
                 Text(stringResource(R.string.details_header_which_version), style = MaterialTheme.typography.headlineSmall)
-                val choices = listOf<Pair<String?, String>>(null to stringResource(R.string.details_header_auto_best)) + item.versions.map { it.id to it.name }
+                val choices = listOf<Pair<String?, String>>(null to stringResource(R.string.details_header_auto_best)) + item.versions.map { it.id to it.label.text() }
                 choices.forEachIndexed { i, (id, name) ->
                     ListItem(
                         selected = id == version,

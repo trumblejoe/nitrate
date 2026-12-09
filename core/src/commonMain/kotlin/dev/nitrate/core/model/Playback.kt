@@ -106,7 +106,7 @@ fun pictureSubtitleMime(codec: String?): String? = when (codec?.lowercase()) {
 fun isDrawnPictureSubtitle(codec: String?): Boolean = pictureSubtitleMime(codec) != null
 
 /** A subtitle file served separately from the video, side-loaded into the player. */
-data class ExternalSubtitle(val streamIndex: Int, val url: String, val mimeType: String, val language: String?, val label: String)
+data class ExternalSubtitle(val streamIndex: Int, val url: String, val mimeType: String, val language: String?, val label: String?)
 
 /** How an item will be played, as negotiated with the server. */
 data class PlaybackPlan(

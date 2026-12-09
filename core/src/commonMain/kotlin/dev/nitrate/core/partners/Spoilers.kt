@@ -56,8 +56,8 @@ object Spoilers {
     /** What a description can give away for: a season's or a show's tells what happens in it too. */
     private val DESCRIBED = setOf(ItemKind.EPISODE, ItemKind.MOVIE, ItemKind.SEASON, ItemKind.SERIES)
 
-    /** The name a hidden episode goes by: "Episode 5" (just "Episode" without a number). */
-    fun name(item: MediaItem): String = item.indexNumber?.let { "Episode $it" } ?: "Episode"
+    /** The name a hidden episode goes by, in words: "Episode 5" (just "Episode" without a number); [safe] takes them written. */
+    fun name(item: MediaItem): dev.nitrate.core.words.Words = item.indexNumber?.let { dev.nitrate.core.words.words("spoiler_episode_n", it) } ?: dev.nitrate.core.words.words("spoiler_episode")
 
     /**
      * [item] as screens show it: a hidden episode named "Episode 5", without its description and marked
@@ -68,12 +68,15 @@ object Spoilers {
         item: MediaItem, prefs: DisplayPrefs, progress: List<PartnerProgress>, info: PartnersInfo?,
         /** Whether pictures can be blurred here: where they can't (Android before 12), a spoiler shows the show's picture or none. */
         blurs: Boolean = true,
+        /** [name], [TogetherRow.START_NAME] and [TogetherRow.START_ABOUT] written in the app's language. */
+        written: (dev.nitrate.core.words.Words) -> String,
         locked: (MediaItem) -> Boolean,
     ): MediaItem {
+        if (TogetherRow.isStart(item)) return item.copy(name = written(TogetherRow.START_NAME), overview = written(TogetherRow.START_ABOUT))
         if (item.spoiler) return item
         val lock = locked(item)
         return when {
-            picture(prefs, item, progress, info, lock) -> item.copy(name = name(item), overview = null, spoiler = true).let { if (blurs) it else it.unblurredSpoiler() }
+            picture(prefs, item, progress, info, lock) -> item.copy(name = written(name(item)), overview = null, spoiler = true).let { if (blurs) it else it.unblurredSpoiler() }
             item.overview != null && description(prefs, item, progress, info, lock) -> item.copy(overview = null)
             else -> item
         }

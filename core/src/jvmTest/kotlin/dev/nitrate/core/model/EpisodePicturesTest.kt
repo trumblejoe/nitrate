@@ -1,5 +1,6 @@
 package dev.nitrate.core.model
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.pages.DisplayPrefs
 import dev.nitrate.core.pages.EpisodePictures
 import dev.nitrate.core.pages.cardPicture
@@ -37,13 +38,13 @@ class EpisodePicturesTest {
     @Test fun aSpoilerWithoutBlurNeverShowsItsOwnPicture() {
         val on = DisplayPrefs(hideSpoilers = true)
         val unseen = withShowPoster.copy(indexNumber = 5)
-        val safe = Spoilers.safe(unseen, on, emptyList(), null, blurs = false) { false }
+        val safe = Spoilers.safe(unseen, on, emptyList(), null, blurs = false, written = { it.english() }) { false }
         assertTrue(safe.spoiler)
         assertNull(safe.images.primary)
         assertEquals("poster", safe.images.seriesPrimary)
         // Where blur works the spoiler keeps its own (blurred) picture.
-        assertEquals("still", Spoilers.safe(unseen, on, emptyList(), null) { false }.images.primary)
-        val bare = Spoilers.safe(noShowPoster.copy(indexNumber = 5), on, emptyList(), null, blurs = false) { false }
+        assertEquals("still", Spoilers.safe(unseen, on, emptyList(), null, written = { it.english() }) { false }.images.primary)
+        val bare = Spoilers.safe(noShowPoster.copy(indexNumber = 5), on, emptyList(), null, blurs = false, written = { it.english() }) { false }
         assertTrue(bare.spoiler)
         assertTrue(bare.images.primary == null && bare.images.thumb == null, "no picture at all rather than its own")
     }

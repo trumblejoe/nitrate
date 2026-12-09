@@ -641,7 +641,7 @@ class DownloadManager(
         val dir = dirFor(record)
         val subtitles = record.subtitles.mapNotNull { s ->
             val mime = subtitleMimeType(s.codec) ?: "application/pgs".takeIf { isPgs(s.codec) } ?: return@mapNotNull null
-            ExternalSubtitle(s.streamIndex, Path(dir, s.file).toString(), mime, s.language, s.title ?: s.language ?: "Subtitle ${s.streamIndex}")
+            ExternalSubtitle(s.streamIndex, Path(dir, s.file).toString(), mime, s.language, s.title ?: s.language)
         }
         val (audioIndex, subtitleIndex) = DownloadTracks.pick(source)
         val assScripts = record.assFiles.mapValues { (_, f) -> Path(dir, f).toString() }

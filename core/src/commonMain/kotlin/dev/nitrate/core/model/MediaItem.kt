@@ -189,7 +189,10 @@ data class LibraryFilters(
 
 /** One copy of a title, as a choice of version. */
 @Serializable
-data class MediaVersion(val id: String, val name: String)
+data class MediaVersion(val id: String, val name: String?, val number: Int = 1) {
+    /** Its name, or "Version 2" when the server gives none. */
+    val label: dev.nitrate.core.words.Words get() = name?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("version_n", number)
+}
 
 /** A chapter mark: where it starts, its name and picture. */
 @Serializable

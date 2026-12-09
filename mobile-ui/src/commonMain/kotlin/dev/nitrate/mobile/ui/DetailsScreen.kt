@@ -736,7 +736,7 @@ private fun Badge(icon: androidx.compose.ui.graphics.vector.ImageVector, label: 
 private fun VersionChooser(item: MediaItem) {
     var chosen by remember(item.id) { mutableStateOf(dev.nitrate.android.playback.VersionChoices[item.id]) }
     var open by remember { mutableStateOf(false) }
-    val label = item.versions.firstOrNull { it.id == chosen }?.name ?: stringResource(Res.string.details_screen_version_auto)
+    val label = item.versions.firstOrNull { it.id == chosen }?.label?.text() ?: stringResource(Res.string.details_screen_version_auto)
     Box {
         Text(
             stringResource(Res.string.details_screen_version, label),
@@ -745,7 +745,7 @@ private fun VersionChooser(item: MediaItem) {
             modifier = Modifier.clip(RoundedCornerShape(20.dp)).pressable({ open = true }).padding(horizontal = 4.dp, vertical = 6.dp),
         )
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            (listOf<Pair<String?, String>>(null to stringResource(Res.string.details_screen_version_auto_best)) + item.versions.map { it.id to it.name }).forEach { (id, name) ->
+            (listOf<Pair<String?, String>>(null to stringResource(Res.string.details_screen_version_auto_best)) + item.versions.map { it.id to it.label.text() }).forEach { (id, name) ->
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(name) },
                     trailingIcon = if (id == chosen) ({ Icon(Icons.Default.Check, null) }) else null,
