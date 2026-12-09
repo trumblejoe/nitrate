@@ -612,7 +612,6 @@
     <string name="page_setup_its_own">Its own</string>
 
     <!-- Settings: TV and receiver check -->
-    <string name="tv_check_stopped_on_tv">Stopped on the TV</string>
     <string name="tv_check_closed">The TV check closed</string>
     <string name="tv_check_requires_companion">Requires the Nitrate Companion on your server</string>
     <string name="tv_check_section_picture_switch">Picture: does the TV switch?</string>

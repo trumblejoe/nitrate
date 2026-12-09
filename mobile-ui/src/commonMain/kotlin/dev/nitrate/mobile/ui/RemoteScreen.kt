@@ -2,6 +2,16 @@ package dev.nitrate.mobile.ui
 
 import dev.nitrate.mobile.ui.res.remote_prompt_locked
 import dev.nitrate.mobile.ui.res.remote_prompt_locked_detail
+import dev.nitrate.mobile.ui.res.remote_prompt_skip_to_it
+import dev.nitrate.mobile.ui.res.remote_prompt_watch_credits
+import dev.nitrate.mobile.ui.res.remote_prompt_stop
+import dev.nitrate.mobile.ui.res.remote_prompt_go_back
+import dev.nitrate.mobile.ui.res.remote_prompt_keep_watching
+import dev.nitrate.mobile.ui.res.remote_prompt_not_now
+import dev.nitrate.mobile.ui.res.remote_prompt_play_now
+import dev.nitrate.mobile.ui.res.remote_prompt_still_watching
+import dev.nitrate.mobile.ui.res.remote_prompt_up_next_episode
+import dev.nitrate.mobile.ui.res.remote_prompt_up_next
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -364,19 +374,39 @@ private fun PromptCard(prompt: RemotePrompt, onChoice: (String) -> Unit) {
         Text(prompt.shownTitle(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         prompt.shownDetail()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-            prompt.choices.forEachIndexed { i, c -> Chip(c.label, selected = i == 0) { onChoice(c.id) } }
+            prompt.choices.forEachIndexed { i, c -> Chip(prompt.choiceLabel(c.id), selected = i == 0) { onChoice(c.id) } }
         }
     }
 }
 
 /** The question's title as shown: the phone words a locked title's question itself (the TV sends only the rating). */
 @Composable
-internal fun RemotePrompt.shownTitle(): String =
-    if (kind == RemotePrompt.Kind.LOCKED_ON_TV) stringResource(Res.string.remote_prompt_locked, title) else title
+internal fun RemotePrompt.shownTitle(): String = when (kind) {
+    RemotePrompt.Kind.LOCKED_ON_TV -> stringResource(Res.string.remote_prompt_locked, title)
+    RemotePrompt.Kind.UP_NEXT -> stringResource(Res.string.remote_prompt_up_next, title)
+    RemotePrompt.Kind.STILL_WATCHING -> stringResource(Res.string.remote_prompt_still_watching)
+    RemotePrompt.Kind.CREDIT_SCENE -> dev.nitrate.core.playback.CreditSkipper.messageOf(title)?.text() ?: title
+    RemotePrompt.Kind.CHECK_WITH_PHONE -> title
+}
 
 @Composable
-private fun RemotePrompt.shownDetail(): String? =
-    if (kind == RemotePrompt.Kind.LOCKED_ON_TV) stringResource(Res.string.remote_prompt_locked_detail) else detail
+private fun RemotePrompt.shownDetail(): String? = when (kind) {
+    RemotePrompt.Kind.LOCKED_ON_TV -> stringResource(Res.string.remote_prompt_locked_detail)
+    RemotePrompt.Kind.STILL_WATCHING -> detail?.let { stringResource(Res.string.remote_prompt_up_next_episode, title, it) } ?: stringResource(Res.string.remote_prompt_up_next, title)
+    else -> detail
+}
+
+/** A choice's words, from the question's kind and the choice's id (the TV sends no words). */
+@Composable
+private fun RemotePrompt.choiceLabel(id: String): String = when (id) {
+    "play" -> stringResource(Res.string.remote_prompt_play_now)
+    "hide" -> stringResource(Res.string.remote_prompt_not_now)
+    "keep" -> stringResource(Res.string.remote_prompt_keep_watching)
+    "back" -> stringResource(Res.string.remote_prompt_go_back)
+    "stop" -> stringResource(Res.string.remote_prompt_stop)
+    "act" -> if (title.startsWith("skip_")) stringResource(Res.string.remote_prompt_watch_credits) else stringResource(Res.string.remote_prompt_skip_to_it)
+    else -> id
+}
 
 /** Arrows, OK, Back and Home for the TV's menus. */
 @Composable

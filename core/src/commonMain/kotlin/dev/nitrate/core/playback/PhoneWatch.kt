@@ -109,7 +109,23 @@ object PhoneWatch {
     const val FORGET_MS = 30_000L
 
     /** Why the TV ends a phone's watching when it hasn't heard from it for [FORGET_MS] (told in UNWATCH, in case it's still there). */
-    const val WENT_QUIET = "The TV stopped hearing from your phone"
+    const val WENT_QUIET = "went_quiet"
+
+    /** UNWATCH's reasons beside [WENT_QUIET] and [dev.nitrate.core.setup.PhoneCheck]'s: codes, so each device words them in its own language ([reason]). */
+    const val STOPPED_ON_TV = "stopped_on_tv"
+    const val STOPPED_ON_PHONE = "stopped_on_phone"
+    const val NEEDS_COMPANION = "needs_companion"
+
+    /** An UNWATCH reason ([dev.nitrate.core.remote.RemoteSync.error]) in words; a code this build doesn't know reads as it is. */
+    fun reason(code: String): Words = when (code) {
+        WENT_QUIET -> words("pwatch_went_quiet")
+        STOPPED_ON_TV -> words("pwatch_stopped_on_tv")
+        STOPPED_ON_PHONE -> words("pwatch_stopped_on_phone")
+        NEEDS_COMPANION -> words("pwatch_needs_companion")
+        dev.nitrate.core.setup.PhoneCheck.NOTHING_NEW -> words("pwatch_nothing_new")
+        dev.nitrate.core.setup.PhoneCheck.NOTHING_HERE -> words("pwatch_nothing_here")
+        else -> Words.plain(code)
+    }
 
     /** How long the TV waits for the phone's SEEN after a clip ends before asking the person. */
     const val SEEN_WAIT_MS = 8_000L

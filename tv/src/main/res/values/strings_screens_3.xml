@@ -958,17 +958,7 @@
     <string name="player_screen_sending_log">Sending the playback log…</string>
     <string name="player_screen_log_saved">Playback log saved on your server as %1$s (Jellyfin Dashboard → Logs).</string>
     <string name="player_screen_log_failed">Could not send the log: %1$s</string>
-    <string name="player_screen_up_next">Up next: %1$s</string>
-    <string name="player_screen_up_next_episode">Up next: %1$s · %2$s</string>
-    <string name="player_screen_play_now">Play now</string>
-    <string name="player_screen_not_now">Not now</string>
-    <string name="player_screen_still_watching">Still watching?</string>
-    <string name="player_screen_keep_watching">Keep watching</string>
-    <string name="player_screen_go_back">Go back</string>
-    <string name="player_screen_stop">Stop</string>
     <string name="player_screen_keeps_buffering">Playback keeps buffering</string>
-    <string name="player_screen_watch_credits">Watch credits</string>
-    <string name="player_screen_skip_to_it">Skip to it</string>
     <string name="player_screen_test_play_left">Test play · %1$d s left</string>
     <string name="player_screen_test_play_starting">Test play · starting…</string>
 </resources>

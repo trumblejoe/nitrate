@@ -4202,4 +4202,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     </plurals>
     <!-- Display profiles -->
     <string name="profile_migrated_name">My settings</string>
+    <!-- Why a phone stops watching a TV check -->
+    <string name="pwatch_went_quiet">The TV stopped hearing from your phone</string>
+    <string name="pwatch_stopped_on_tv">Stopped on the TV</string>
+    <string name="pwatch_stopped_on_phone">Stopped on the phone</string>
+    <string name="pwatch_needs_companion">Requires the Nitrate Companion on your server</string>
+    <string name="pwatch_nothing_new">Nothing new to check</string>
+    <string name="pwatch_nothing_here">Nothing to check here</string>
 </resources>

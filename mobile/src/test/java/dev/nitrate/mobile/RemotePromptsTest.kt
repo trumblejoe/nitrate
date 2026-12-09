@@ -43,7 +43,7 @@ class RemotePromptsTest {
         override fun events() = events
     }
 
-    private val prompt = RemotePrompt("p1", RemotePrompt.Kind.UP_NEXT, "tv-1", "Up next: Pilot", null, listOf(RemotePrompt.Choice("play", "Play now")))
+    private val prompt = RemotePrompt("p1", RemotePrompt.Kind.UP_NEXT, "tv-1", "Pilot", null, listOf(RemotePrompt.Choice("play")))
 
     @Test fun onlyTheUsersOwnPhonesAreAskedAndAnswersComeBack() = runBlocking {
         val server = Server()

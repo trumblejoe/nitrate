@@ -16,6 +16,11 @@ data class RemotePrompt(
     val kind: Kind,
     /** The asking device's id (the phone matches it to the session it's controlling). */
     val deviceId: String,
+    /**
+     * Data, never sentences (the phone words the question in its own language): UP_NEXT and
+     * STILL_WATCHING the next title's name, [detail] its episode label; CREDIT_SCENE the scene's
+     * [dev.nitrate.core.playback.CreditSkipper.code]; LOCKED_ON_TV the rating; CHECK_WITH_PHONE the TV's name.
+     */
     val title: String,
     val detail: String? = null,
     val choices: List<Choice>,
@@ -29,8 +34,8 @@ data class RemotePrompt(
     /** LOCKED_ON_TV: a locked title waits for the parent PIN on the TV (no choices: the PIN never leaves the TV). */
     enum class Kind { STILL_WATCHING, UP_NEXT, CREDIT_SCENE, CHECK_WITH_PHONE, LOCKED_ON_TV }
 
-    /** [label]: empty where the phone words the choice itself (CHECK_WITH_PHONE). */
-    @Serializable data class Choice(val id: String, val label: String = "")
+    /** A choice by its id; the phone words it from the prompt's kind (so each device shows its own language). */
+    @Serializable data class Choice(val id: String)
 
     companion object {
         const val PROMPT = "Nitrate.Prompt"

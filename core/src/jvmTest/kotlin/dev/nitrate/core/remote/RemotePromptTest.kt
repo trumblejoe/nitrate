@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 class RemotePromptTest {
     @Test fun aPromptAndItsAnswerTravelAsText() {
-        val p = RemotePrompt("p1", RemotePrompt.Kind.UP_NEXT, "tv", "Up next: Pilot", null, listOf(RemotePrompt.Choice("play", "Play now")))
+        val p = RemotePrompt("p1", RemotePrompt.Kind.UP_NEXT, "tv", "Pilot", null, listOf(RemotePrompt.Choice("play")))
         assertEquals(p, RemotePrompt.decode(RemotePrompt.encode(p)))
         assertEquals("p1" to "play", RemotePrompt.readAnswer(RemotePrompt.answer("p1", "play")))
         assertNull(RemotePrompt.readAnswer("garbage"))

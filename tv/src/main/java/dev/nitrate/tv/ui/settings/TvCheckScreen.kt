@@ -232,7 +232,7 @@ fun TvCheckScreen(
     /** The person stopped the run (Back): the phone, if watching it, is told. */
     fun stopRun() {
         queue = emptyList()
-        if (watchedRun) endWatching(context.getString(R.string.tv_check_stopped_on_tv))
+        if (watchedRun) endWatching(PhoneWatch.STOPPED_ON_TV)
     }
 
     /** A clip that isn't decoded ended: wait for the phone's sighting where it watches, else ask. */
@@ -338,7 +338,7 @@ fun TvCheckScreen(
         if (list.isEmpty()) {
             if (watcher != null) endWatching(
                 when {
-                    all.isEmpty() -> context.getString(R.string.tv_check_requires_companion)
+                    all.isEmpty() -> PhoneWatch.NEEDS_COMPANION
                     fresh -> dev.nitrate.core.setup.PhoneCheck.NOTHING_NEW
                     else -> dev.nitrate.core.setup.PhoneCheck.NOTHING_HERE
                 },
@@ -379,7 +379,7 @@ fun TvCheckScreen(
                 watcher?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(listOfNotNull(stringResource(R.string.tv_check_phone_watching), phoneName).joinToString(" · "), style = MaterialTheme.typography.titleMedium, color = Green)
-                        OutlinedButton(onClick = { endWatching(context.getString(R.string.tv_check_stopped_on_tv)) }) { Text(stringResource(R.string.tv_check_stop_watching)) }
+                        OutlinedButton(onClick = { endWatching(PhoneWatch.STOPPED_ON_TV) }) { Text(stringResource(R.string.tv_check_stop_watching)) }
                     }
                 }
             }

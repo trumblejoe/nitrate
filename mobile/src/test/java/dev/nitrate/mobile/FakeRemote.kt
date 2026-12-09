@@ -17,8 +17,8 @@ class FakeRemote : RemoteTarget {
         seasonNumber = 2, indexNumber = 4, runtimeMs = 2_700_000,
     )
     private var prompt: RemotePrompt? = RemotePrompt(
-        "p1", RemotePrompt.Kind.STILL_WATCHING, "d1", "Still watching?", "Up next: Episode title 5 · S2:E5",
-        listOf(RemotePrompt.Choice("keep", "Keep watching"), RemotePrompt.Choice("back", "Go back"), RemotePrompt.Choice("stop", "Stop")),
+        "p1", RemotePrompt.Kind.STILL_WATCHING, "d1", "Episode title 5", "S2:E5",
+        listOf(RemotePrompt.Choice("keep"), RemotePrompt.Choice("back"), RemotePrompt.Choice("stop")),
     )
 
     override suspend fun view() = RemoteView("Living room TV", episode, 1_380_000, paused = true, audioIndex = 1, subtitleIndex = -1, navigable = true, prompt = prompt)

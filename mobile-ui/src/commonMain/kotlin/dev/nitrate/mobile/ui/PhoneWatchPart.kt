@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.string
 import dev.nitrate.core.words.Words
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Column
@@ -145,7 +146,7 @@ class WatchPart(
                     }
                     RemoteSync.Kind.UNWATCH -> {
                         byTv = true
-                        ended = m.error ?: getString(Res.string.phone_watch_part_done)
+                        ended = m.error?.let { PhoneWatch.reason(it).string() } ?: getString(Res.string.phone_watch_part_done)
                         finished = PhoneCheck.goesOn(m.error)
                         true
                     }
@@ -161,7 +162,7 @@ class WatchPart(
             if (!byTv) {
                 ended = withContext(NonCancellable) { getString(Res.string.phone_watch_part_stopped) }
                 withContext(NonCancellable) {
-                    runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.UNWATCH, run, error = "Stopped on the phone")) }
+                    runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.UNWATCH, run, error = PhoneWatch.STOPPED_ON_PHONE)) }
                 }
             }
         }

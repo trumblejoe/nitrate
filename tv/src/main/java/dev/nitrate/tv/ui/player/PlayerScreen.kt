@@ -861,8 +861,8 @@ fun PlayerScreen(
             val ask = remember(nextUp.id) {
                 dev.nitrate.core.remote.RemotePrompt(
                     "upnext-${nextUp.id}-${System.currentTimeMillis()}", dev.nitrate.core.remote.RemotePrompt.Kind.UP_NEXT, repository.deviceId.orEmpty(),
-                    context.getString(R.string.player_screen_up_next, nextUp.displayTitle), nextUp.episodeLabel,
-                    listOf(dev.nitrate.core.remote.RemotePrompt.Choice("play", context.getString(R.string.player_screen_play_now)), dev.nitrate.core.remote.RemotePrompt.Choice("hide", context.getString(R.string.player_screen_not_now))),
+                    nextUp.displayTitle, nextUp.episodeLabel,
+                    listOf(dev.nitrate.core.remote.RemotePrompt.Choice("play"), dev.nitrate.core.remote.RemotePrompt.Choice("hide")),
                 )
             }
             AskPhones(remote, ask) { choice -> if (choice == "play") onPlayNext?.invoke(nextUp) else { upNextHidden = true; refocus() } }
@@ -920,11 +920,11 @@ fun PlayerScreen(
             val ask = remember(next.id) {
                 dev.nitrate.core.remote.RemotePrompt(
                     "still-${next.id}-${System.currentTimeMillis()}", dev.nitrate.core.remote.RemotePrompt.Kind.STILL_WATCHING, repository.deviceId.orEmpty(),
-                    context.getString(R.string.player_screen_still_watching), next.episodeLabel?.let { context.getString(R.string.player_screen_up_next_episode, next.displayTitle, it) } ?: context.getString(R.string.player_screen_up_next, next.displayTitle),
+                    next.displayTitle, next.episodeLabel,
                     listOfNotNull(
-                        dev.nitrate.core.remote.RemotePrompt.Choice("keep", context.getString(R.string.player_screen_keep_watching)),
-                        dev.nitrate.core.remote.RemotePrompt.Choice("back", context.getString(R.string.player_screen_go_back)).takeIf { rewind != null },
-                        dev.nitrate.core.remote.RemotePrompt.Choice("stop", context.getString(R.string.player_screen_stop)),
+                        dev.nitrate.core.remote.RemotePrompt.Choice("keep"),
+                        dev.nitrate.core.remote.RemotePrompt.Choice("back").takeIf { rewind != null },
+                        dev.nitrate.core.remote.RemotePrompt.Choice("stop"),
                     ),
                 )
             }
@@ -973,17 +973,11 @@ fun PlayerScreen(
 
         creditAction?.takeIf { !showUpNext }?.let { a ->
             // The banner's button on the phone too.
-            val actLabel = when (a) {
-                is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> stringResource(R.string.player_screen_watch_credits)
-                is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> stringResource(R.string.player_screen_skip_to_it)
-                else -> null
-            }
-            val creditMessage = dev.nitrate.core.playback.CreditSkipper.message(a).text()
-            val ask = remember(a, creditMessage) {
-                actLabel?.let {
+            val ask = remember(a) {
+                (a is dev.nitrate.core.playback.CreditSkipper.Action.Skip || a is dev.nitrate.core.playback.CreditSkipper.Action.Offer).takeIf { it }?.let {
                     dev.nitrate.core.remote.RemotePrompt(
                         "credits-${System.currentTimeMillis()}", dev.nitrate.core.remote.RemotePrompt.Kind.CREDIT_SCENE, repository.deviceId.orEmpty(),
-                        creditMessage, null, listOf(dev.nitrate.core.remote.RemotePrompt.Choice("act", it)),
+                        dev.nitrate.core.playback.CreditSkipper.code(a), null, listOf(dev.nitrate.core.remote.RemotePrompt.Choice("act")),
                     )
                 }
             }

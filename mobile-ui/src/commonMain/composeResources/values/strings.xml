@@ -206,4 +206,14 @@
     <string name="search_screen_artist_album">%1$s · %2$s</string>
     <string name="remote_prompt_locked">Locked: %1$s</string>
     <string name="remote_prompt_locked_detail">Enter the parent PIN on the TV.</string>
+    <string name="remote_prompt_up_next">Up next: %1$s</string>
+    <string name="remote_prompt_up_next_episode">Up next: %1$s · %2$s</string>
+    <string name="remote_prompt_still_watching">Still watching?</string>
+    <string name="remote_prompt_play_now">Play now</string>
+    <string name="remote_prompt_not_now">Not now</string>
+    <string name="remote_prompt_keep_watching">Keep watching</string>
+    <string name="remote_prompt_go_back">Go back</string>
+    <string name="remote_prompt_stop">Stop</string>
+    <string name="remote_prompt_watch_credits">Watch credits</string>
+    <string name="remote_prompt_skip_to_it">Skip to it</string>
 </resources>

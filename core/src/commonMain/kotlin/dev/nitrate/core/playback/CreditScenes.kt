@@ -525,6 +525,29 @@ class CreditSkipper(private val info: CreditScenesInfo, private val autoSkip: Bo
         /** A skip happens when its credits start (seeking past that start doesn't trigger it late). */
         const val WINDOW_MS = 5_000L
 
+        /** [action]'s message as a code, for a phone to word ([messageOf]); a skip's code starts "skip_", an offer's "offer_". */
+        fun code(action: Action): String = when (action) {
+            is Action.Skip -> if (action.afterCredits) "skip_after" else "skip_during"
+            is Action.Offer -> if (action.afterCredits) "offer_after" else "offer_during"
+            is Action.HeadsUp -> when {
+                action.during && action.after -> "stay_both"
+                action.during -> "stay_during"
+                else -> "stay_after"
+            }
+        }
+
+        /** A [code]'s message; null for one this build doesn't know. */
+        fun messageOf(code: String): Words? = when (code) {
+            "skip_after" -> words("cscene_skip_after")
+            "skip_during" -> words("cscene_skip_during")
+            "offer_after" -> words("cscene_offer_after")
+            "offer_during" -> words("cscene_offer_during")
+            "stay_both" -> words("cscene_stay_both")
+            "stay_during" -> words("cscene_stay_during")
+            "stay_after" -> words("cscene_stay_after")
+            else -> null
+        }
+
         fun message(action: Action): Words = when (action) {
             is Action.Skip -> if (action.afterCredits) words("cscene_skip_after") else words("cscene_skip_during")
             is Action.Offer -> if (action.afterCredits) words("cscene_offer_after") else words("cscene_offer_during")

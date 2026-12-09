@@ -44,10 +44,10 @@ object PhoneCheck {
     const val CHOICE_LATER = "later"
 
     /** Why the TV ends a phone's New ones only at once ([dev.nitrate.core.remote.RemoteSync.onlyNew]): everything is answered there already, so the phone goes on to its next part. */
-    const val NOTHING_NEW = "Nothing new to check"
+    const val NOTHING_NEW = "nothing_new"
 
     /** Why the TV ends a phone's watching at once when it has no clip to check at all (every answer known from its own report). */
-    const val NOTHING_HERE = "Nothing to check here"
+    const val NOTHING_HERE = "nothing_here"
 
     /**
      * Whether the sitting goes on to audio sync after the TV ended the TV & receiver check with
