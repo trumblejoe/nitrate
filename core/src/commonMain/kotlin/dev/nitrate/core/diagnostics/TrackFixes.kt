@@ -1,5 +1,6 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.companion.said
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import dev.nitrate.core.words.joined
@@ -88,7 +89,10 @@ data class TagChangeMade(val index: Int, val defaultBefore: Boolean, val forcedB
 
 /** One line a track would have: when it shows, its words, why it was picked (the Companion's words), and what it is ([PreviewGroup]'s codes). */
 @Serializable
-data class TrackPreviewLine(val startMs: Long, val endMs: Long, val text: String, val why: String, val group: String = "") {
+data class TrackPreviewLine(val startMs: Long, val endMs: Long, val text: String, val why: List<dev.nitrate.core.companion.SaidDto> = emptyList(), val group: String = "") {
+    /** Why it was picked, in words ("reads like a sign, no voice under it"). */
+    val reason: Words get() = why.said(words("words_comma")) ?: Words.NONE
+
     /** What the line is, when the apps know the code. */
     val kind: PreviewGroup? get() = PreviewGroup.entries.firstOrNull { it.code == group }
 }
@@ -118,8 +122,12 @@ data class TrackPreview(
     val id: String,
     val lines: List<TrackPreviewLine> = emptyList(),
     val evidence: Map<String, Int> = emptyMap(),
-    val note: String? = null,
-)
+    /** What the admin should know, a sentence each. */
+    val notes: List<dev.nitrate.core.companion.SaidDto> = emptyList(),
+) {
+    /** [notes] as one paragraph; null when there are none. */
+    val note: Words? get() = notes.said()
+}
 
 /** A change made to a file, or a track made beside it (`GET /Nitrate/TrackFixes`). */
 @Serializable

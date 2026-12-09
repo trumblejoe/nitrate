@@ -80,6 +80,33 @@ public static partial class TrackPicking
     private static readonly string[] EarlierMade = ["Signs and songs", "Foreign lines"];
 
     /// <summary>Whether a track of [lines] lines is partial beside a full one of [fullLines] (<see cref="PartialShare"/>).</summary>
+    /// <summary>
+    /// A picked line's reason (<see cref="PickedCue.Why"/>, kept as English for the evidence counts
+    /// and logs) coded for the apps: one Said per part ("reads like a sign, no voice under it").
+    /// </summary>
+    public static IReadOnlyList<Said> SaidOf(string why) => why.Split(", ").Select(PartSaid).ToList();
+
+    private static Said PartSaid(string part) => part switch
+    {
+        "song" => Said.It("pick_song", "song"),
+        "sign style" => Said.It("pick_sign_style", "sign style"),
+        "placed on screen" => Said.It("pick_placed", "placed on screen"),
+        "placed at the top" => Said.It("pick_placed_top", "placed at the top"),
+        "shown beside another line" => Said.It("pick_beside", "shown beside another line"),
+        "reads like a sign" => Said.It("pick_reads_like_sign", "reads like a sign"),
+        "with writing on screen" => Said.It("pick_with_writing", "with writing on screen"),
+        FromForcedTrack => Said.It("pick_from_forced", "matches an existing forced track"),
+        HeardForeign => Said.It("pick_heard_foreign", "heard as another language"),
+        NoVoice => Said.It("pick_no_voice", "no voice under it"),
+        SdhUntranslated => Said.It("pick_sdh_untranslated", "untranslated in the hearing-impaired track"),
+        "marked forced in the track" => Said.It("pick_marked_forced", "marked forced in the track"),
+        _ when MarkedAs().Match(part) is { Success: true } m => Said.It("pick_marked_as", part, m.Groups[1].Value),
+        _ => Said.It("pick_other", part, part),
+    };
+
+    [System.Text.RegularExpressions.GeneratedRegex("^marked as (.+) in the hearing-impaired track$")]
+    private static partial System.Text.RegularExpressions.Regex MarkedAs();
+
     public static bool Partial(int lines, int fullLines) => fullLines > 0 && lines < fullLines * PartialShare;
 
     /// <summary>

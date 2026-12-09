@@ -1,6 +1,8 @@
 package dev.nitrate.core.companion
 
 import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.words
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -36,18 +38,30 @@ object CompanionSaid {
     }
 
     /** A refusal already read as JSON. */
-    fun of(o: JsonObject): Words? = of(
-        o.ci("code")?.text(),
-        (o.ci("args") as? JsonArray)?.map { it.text().orEmpty() },
-        (o.ci("message") ?: o.ci("detail") ?: o.ci("title"))?.text(),
-    )
+    fun of(o: JsonObject): Words? {
+        // Sentences that follow it (`Said.More`), each a Said; its English already holds them.
+        val more = (o.ci("more") as? JsonArray).orEmpty().mapNotNull { m ->
+            (m as? JsonObject)?.let { of(it.ci("code")?.text(), (it.ci("args") as? JsonArray)?.map { a -> a.text().orEmpty() }, it.ci("english")?.text()) }
+        }
+        val first = of(
+            o.ci("code")?.text(),
+            (o.ci("args") as? JsonArray)?.map { it.text().orEmpty() },
+            (o.ci("message") ?: o.ci("detail") ?: o.ci("title"))?.text(),
+            more = more.isNotEmpty(),
+        ) ?: return null
+        return if (more.isEmpty()) first else (listOf(first) + more).joined(words("words_space"))
+    }
 
     /** A refusal from its parts ([code] and [args] for the apps, [english] for an app without the code); null when it says nothing. */
-    fun of(code: String?, args: List<String>?, english: String?): Words? {
+    fun of(code: String?, args: List<String>?, english: String?, more: Boolean = false): Words? {
         val said = english?.takeIf { it.isNotBlank() }
         val known = code?.takeIf { CODE.matches(it) } ?: return said?.let(Words::plain)
-        return Words("srv_$known", args.orEmpty(), otherwise = said)
+        // With sentences following, the English fallback would say them twice: the code's own only.
+        return Words("srv_$known", args.orEmpty().map(::value), otherwise = if (more) null else said)
     }
+
+    /** A value for a placeholder: "lang:jpn" is a language, named in the app's language; anything else as it is. */
+    private fun value(arg: String): Any = if (arg.startsWith("lang:")) dev.nitrate.core.playback.languageName(arg.removePrefix("lang:")) else arg
 
     private val CODE = Regex("[a-z0-9_]+")
 
@@ -62,3 +76,6 @@ data class SaidDto(val code: String? = null, val english: String? = null, val ar
     /** As words: `srv_<code>`, or the English. */
     fun words(): Words = CompanionSaid.of(code, args, english) ?: Words.NONE
 }
+
+/** Several Saids in a row as one line ([separator] between them); null when there are none. */
+fun List<SaidDto>.said(separator: Words = words("words_space")): Words? = takeIf { it.isNotEmpty() }?.map { it.words() }?.joined(separator)

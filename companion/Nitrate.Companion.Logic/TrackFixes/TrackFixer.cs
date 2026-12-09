@@ -67,14 +67,14 @@ public record MadeTrackOut(int Index, string Kind, string? FixId = null);
 
 /// <summary>One line a track would have: when it shows, its words (styling removed) and why it was picked.</summary>
 /// <param name="Group">What the line is: "sign", "song", "foreign" (spoken in another language) or "forced" (a picture track's own forced subtitle).</param>
-public record PreviewLineOut(long StartMs, long EndMs, string Text, string Why, string Group = TrackPicking.GroupSign);
+public record PreviewLineOut(long StartMs, long EndMs, string Text, IReadOnlyList<Said> Why, string Group = TrackPicking.GroupSign);
 
 /// <summary>
 /// The lines a track would have, before anything is written: its id makes the track from these
 /// same lines (kept an hour), with how many lines each reason gave and anything the admin should
 /// know (lines left out as untranslated, audio that could not be listened to).
 /// </summary>
-public record TrackPreviewOut(string Id, IReadOnlyList<PreviewLineOut> Lines, IReadOnlyDictionary<string, int> Evidence, string? Note);
+public record TrackPreviewOut(string Id, IReadOnlyList<PreviewLineOut> Lines, IReadOnlyDictionary<string, int> Evidence, IReadOnlyList<Said> Notes);
 
 /// <summary>Why a fix could not be made: shown to the admin as it is.</summary>
 public class TrackFixException : SaidException
@@ -426,9 +426,9 @@ public class TrackFixer
         _previews[id] = picking;
         return new TrackPreviewOut(
             id,
-            picking.Picked.Select(p => new PreviewLineOut(p.Cue.StartMs, p.Cue.EndMs, TrackPicking.Plain(p.Cue.Text), p.Why, p.Group)).ToList(),
+            picking.Picked.Select(p => new PreviewLineOut(p.Cue.StartMs, p.Cue.EndMs, TrackPicking.Plain(p.Cue.Text), TrackPicking.SaidOf(p.Why), p.Group)).ToList(),
             picking.Picked.GroupBy(p => p.Why).ToDictionary(g => g.Key, g => g.Count()),
-            picking.Note);
+            picking.Notes);
     }
 
     /// <summary>
@@ -457,7 +457,7 @@ public class TrackFixer
             }
         }
 
-        var (item, path, full, picked, listeningNote) = (picking.Item, picking.Path, picking.Full, picking.Picked, picking.Note);
+        var (item, path, full, picked, notes) = (picking.Item, picking.Path, picking.Full, picking.Picked, picking.Notes);
         var made = picking.Sup != null
             ? TrackPicking.MadeNames(path, MadeLanguage(picking.SourceLanguage), kind, "sup")[0]
             : MadePath(path, picking.SourceLanguage, kind, full.IsAss);
@@ -503,7 +503,7 @@ public class TrackFixer
         Keep(fix);
         Rescan(item);
         RereadAfterRescan(item.Id, made, present: true);
-        _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines){Listening}{Copies}", user, made, picked.Count, listeningNote == null ? string.Empty : "; " + listeningNote, copyNote == null ? string.Empty : "; " + copyNote);
+        _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines){Listening}{Copies}", user, made, picked.Count, notes.Count == 0 ? string.Empty : "; " + string.Join(" ", notes.Select(n => n.English)), copyNote == null ? string.Empty : "; " + copyNote);
         return fix;
     }
 
@@ -595,7 +595,7 @@ public class TrackFixer
             .Any(File.Exists);
 
     /// <summary>The lines picked for a track, kept between a preview and making it.</summary>
-    private sealed record Picking(Guid ItemId, string Kind, int SourceIndex, BaseItem Item, string Path, RawSubtitles Full, IReadOnlyList<PickedCue> Picked, string? Note, string? SourceLanguage, DateTimeOffset At, int SourceLines, byte[]? Sup = null, int? AudioIndex = null);
+    private sealed record Picking(Guid ItemId, string Kind, int SourceIndex, BaseItem Item, string Path, RawSubtitles Full, IReadOnlyList<PickedCue> Picked, IReadOnlyList<Said> Notes, string? SourceLanguage, DateTimeOffset At, int SourceLines, byte[]? Sup = null, int? AudioIndex = null);
 
     /// <summary>Picture subtitle codecs a forced track can be taken from (Blu-ray PGS).</summary>
     private static readonly HashSet<string> PgsCodecs = new(StringComparer.OrdinalIgnoreCase) { "pgssub", "hdmv_pgs_subtitle", "pgs", "sup" };
@@ -638,9 +638,10 @@ public class TrackFixer
 
         var all = PgsForced.Read(sup).Count(s => s.Type == PgsForced.Pcs && PgsForced.Objects(s.Payload).Count > 0);
         var picked = shown.Select(s => new PickedCue(new RawCue(s.StartMs, s.EndMs, string.Empty), ForcedPicture, Group: TrackPicking.GroupForced)).ToList();
-        var note = TrackPicking.Partial(picked.Count, all)
-            ? null
-            : $"The track marks {(int)Math.Round(100.0 * picked.Count / Math.Max(1, all))}% of its subtitles as forced, so this is close to a copy of it. Check it before making it.";
+        var share = (int)Math.Round(100.0 * picked.Count / Math.Max(1, all));
+        IReadOnlyList<Said> note = TrackPicking.Partial(picked.Count, all)
+            ? []
+            : [Said.It("pick_note_forced_copy", $"The track marks {share}% of its subtitles as forced, so this is close to a copy of it. Check it before making it.", share)];
         return new Picking(itemId, "forced", source.Index, item, path, new RawSubtitles(Array.Empty<RawCue>(), null), picked, note, source.Language, _time.GetUtcNow(), all, forced);
     }
 
@@ -715,7 +716,7 @@ public class TrackFixer
         if (audio == null && Language3(language) != null && audioKnown)
         {
             // With only audio in other languages every line needs translating: the full track is the one to show.
-            throw new TrackFixException(Said.It("trackfix_forced_no_audio", $"This title has no {EnglishName(language)} audio track, so a forced track would have nothing to go with. With its other audio, the full {EnglishName(language)} track is the one to use.", EnglishName(language)));
+            throw new TrackFixException(Said.It("trackfix_forced_no_audio", $"This title has no {EnglishName(language)} audio track, so a forced track would have nothing to go with. With its other audio, the full {EnglishName(language)} track is the one to use.", "lang:" + Language3(language)));
         }
 
         audio ??= streams.Where(s => s.Type == MediaStreamType.Audio).OrderByDescending(s => s.IsDefault).FirstOrDefault();
@@ -760,11 +761,11 @@ public class TrackFixer
         // the other spoken lines (foreign when heard as another language).
         var songs = signs.Where(p => p.Group == TrackPicking.GroupSong).ToList();
         var toListen = TrackPicking.ToListen(full.Cues, foreign.Concat(signs).Concat(unsure).ToList());
-        string? listeningNote = null;
+        Said? listeningNote = null;
         IReadOnlyList<(RawCue Cue, Nitrate.Companion.Hosting.Heard Heard)>? heard = null;
         if (audio == null || heardAs == null)
         {
-            listeningNote = "The audio was not listened to: the language of its audio track is not known.";
+            listeningNote = Said.It("pick_note_language_unknown", "The audio was not listened to: the language of its audio track is not known.");
         }
         else
         {
@@ -817,49 +818,48 @@ public class TrackFixer
         var (keptForeign, sdhLeftOut, sdhJudged) = TrackPicking.SdhDecides(shown, hearingImpaired, Language3(language), EnglishName(language));
         var picked = signs.Concat(keptForeign).GroupBy(p => p.Cue).Select(g => g.First()).OrderBy(p => p.Cue.StartMs).ToList();
 
-        var note = string.Join(" ", new[]
+        var kept = (int)Math.Round(100.0 * picked.Count / Math.Max(1, full.Cues.Count));
+        IReadOnlyList<Said> note = new[]
         {
             untranslated switch
             {
                 0 => null,
-                1 => "1 line in another language was left out: the subtitles show it untranslated, so it is not meant to be understood.",
-                _ => $"{untranslated} lines in another language were left out: the subtitles show them untranslated, so they are not meant to be understood.",
+                1 => Said.It("pick_note_untranslated_one", "1 line in another language was left out: the subtitles show it untranslated, so it is not meant to be understood."),
+                _ => Said.It("pick_note_untranslated", $"{untranslated} lines in another language were left out: the subtitles show them untranslated, so they are not meant to be understood.", untranslated),
             },
             burnedIn switch
             {
                 0 => null,
-                1 => "1 line in another language was left out: its translation is already shown in the picture.",
-                _ => $"{burnedIn} lines in another language were left out: their translation is already shown in the picture.",
+                1 => Said.It("pick_note_burned_in_one", "1 line in another language was left out: its translation is already shown in the picture."),
+                _ => Said.It("pick_note_burned_in", $"{burnedIn} lines in another language were left out: their translation is already shown in the picture.", burnedIn),
             },
             hearingImpaired != null && !sdhJudged && shown.Any(p => p.Why != TrackPicking.FromForcedTrack)
-                ? "The hearing-impaired track never translates lines in another language, so it was not used to judge them."
+                ? Said.It("pick_note_sdh_never_translates", "The hearing-impaired track never translates lines in another language, so it was not used to judge them.")
                 : null,
             sdhLeftOut switch
             {
                 0 => null,
-                1 => "1 line in another language was left out: the hearing-impaired track leaves it untranslated, so the audience is not meant to follow it.",
-                _ => $"{sdhLeftOut} lines in another language were left out: the hearing-impaired track leaves them untranslated, so the audience is not meant to follow them.",
+                1 => Said.It("pick_note_sdh_left_out_one", "1 line in another language was left out: the hearing-impaired track leaves it untranslated, so the audience is not meant to follow it."),
+                _ => Said.It("pick_note_sdh_left_out", $"{sdhLeftOut} lines in another language were left out: the hearing-impaired track leaves them untranslated, so the audience is not meant to follow them.", sdhLeftOut),
             },
             songsLeftOut switch
             {
                 0 => null,
-                1 => $"1 song line was left out: it is sung in the audio's language.",
-                _ => $"{songsLeftOut} song lines were left out: they are sung in the audio's language.",
+                1 => Said.It("pick_note_songs_one", "1 song line was left out: it is sung in the audio's language."),
+                _ => Said.It("pick_note_songs", $"{songsLeftOut} song lines were left out: they are sung in the audio's language.", songsLeftOut),
             },
             listeningNote,
             TrackPicking.Partial(picked.Count, full.Cues.Count) || picked.Count == 0
                 ? null
-                : $"This keeps {(int)Math.Round(100.0 * picked.Count / Math.Max(1, full.Cues.Count))}% of the full track's lines, so it is close to a copy of it. Check the lines before making it.",
-        }.Where(n => n != null));
+                : Said.It("pick_note_copy", $"This keeps {kept}% of the full track's lines, so it is close to a copy of it. Check the lines before making it.", kept),
+        }.OfType<Said>().ToList();
         if (picked.Count == 0)
         {
-            throw new TrackFixException(note.Length == 0
-                ? Said.It("trackfix_no_signs_found", "No signs, songs or lines in another language could be identified for this audio.")
-                : Said.It("trackfix_no_signs_found_note", "No signs, songs or lines in another language could be identified for this audio. " + note, note));
+            throw new TrackFixException(Said.It("trackfix_no_signs_found", "No signs, songs or lines in another language could be identified for this audio.").Then(note));
         }
 
         KeepHeard(itemId, sourceIndex, keptForeign);
-        return new Picking(itemId, kind, sourceIndex, item, path, full, picked, note.Length == 0 ? null : note, source.Language, _time.GetUtcNow(), full.Cues.Count, AudioIndex: audioIndex);
+        return new Picking(itemId, kind, sourceIndex, item, path, full, picked, note, source.Language, _time.GetUtcNow(), full.Cues.Count, AudioIndex: audioIndex);
     }
 
     /// <summary>The longest styled script accepted from an app (a feature film's is well under a megabyte).</summary>
@@ -1031,7 +1031,26 @@ public class TrackFixer
     }
 
     /// <summary>What listening gave: each line with what was heard under it, or why nothing was heard.</summary>
-    private sealed record Listened(IReadOnlyList<(RawCue Cue, Nitrate.Companion.Hosting.Heard Heard)>? Heard, string? Note);
+    private sealed record Listened(IReadOnlyList<(RawCue Cue, Nitrate.Companion.Hosting.Heard Heard)>? Heard, Said? Note);
+
+    /// <summary>Why the shell's listening isn't ready (its English, the shell's contract), coded for the apps.</summary>
+    internal static Said ListeningSaid(string why)
+    {
+        var english = "The audio was not listened to. " + why;
+        if (why.StartsWith("The speech engine could not start", StringComparison.Ordinal))
+        {
+            return Said.It("pick_note_engine_failed", english);
+        }
+
+        if (why.Contains("did not match its checksum", StringComparison.Ordinal))
+        {
+            return Said.It("pick_note_model_checksum", english);
+        }
+
+        return why.StartsWith("The speech model could not be downloaded", StringComparison.Ordinal)
+            ? Said.It("pick_note_model_download", english)
+            : Said.It("pick_note_not_listened", english);
+    }
 
     /// <summary>Listens to <paramref name="lines"/> in <paramref name="audio"/> (the shell's speech models; one ffmpeg read of the track).</summary>
     private async Task<Listened> ListenAsync(string path, MediaStream audio, IReadOnlyList<RawCue> lines, string ownLanguage, CancellationToken cancellationToken)
@@ -1043,13 +1062,13 @@ public class TrackFixer
 
         if (_listening == null || _encoder == null)
         {
-            return new Listened(null, "The audio was not listened to: this server's Companion needs a plugin update and a restart first.");
+            return new Listened(null, Said.It("pick_note_needs_update", "The audio was not listened to: this server's Companion needs a plugin update and a restart first."));
         }
 
         var why = await _listening.PrepareAsync(cancellationToken).ConfigureAwait(false);
         if (why != null)
         {
-            return new Listened(null, "The audio was not listened to. " + why);
+            return new Listened(null, ListeningSaid(why));
         }
 
         // Only the stretches under the lines are kept (a whole film's audio would be hundreds of MB).
@@ -1057,7 +1076,7 @@ public class TrackFixer
         var pieces = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => AudioPiecesAsync(path, audio.Index, wanted, cancellationToken), cancellationToken, priority: true).ConfigureAwait(false);
         if (pieces == null)
         {
-            return new Listened(null, "The audio could not be read.");
+            return new Listened(null, Said.It("pick_note_audio_unreadable", "The audio could not be read."));
         }
 
         var heard = await _listening.HearAsync(pieces.Samples, pieces.Stretches, ownLanguage, cancellationToken).ConfigureAwait(false);

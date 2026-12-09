@@ -112,7 +112,7 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                     // What would be written, and why; nothing is written until Make track.
                     val found = preview!!
                     Text(pluralStringResource(R.plurals.make_track_found, found.lines.size, found.lines.size), style = MaterialTheme.typography.titleMedium)
-                    found.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    found.note?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     // Each group in or out at once.
                     found.lines.withIndex().groupBy { it.value.kind }.forEach { (group, lines) ->
                         val places = lines.map { it.index }.toSet()
@@ -153,7 +153,7 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                                 selected = keep,
                                 onClick = { kept = if (keep) kept - i else kept + i },
                                 headlineContent = { Text(stringResource(R.string.make_track_line_heading, previewTime(line.startMs), groupWords(line.kind))) },
-                                supportingContent = { Text(if (showWords) line.text else line.why, maxLines = 2) },
+                                supportingContent = { Text(if (showWords) line.text else line.reason.text(), maxLines = 2) },
                                 trailingContent = { Text(stringResource(if (keep) R.string.make_track_line_kept else R.string.make_track_line_left_out), color = if (keep) dev.nitrate.tv.ui.theme.accentText() else MaterialTheme.colorScheme.onSurfaceVariant) },
                             )
                         }

@@ -147,7 +147,7 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                     finding -> { CircularProgressIndicator(); Text(stringResource(Res.string.make_track_finding)) }
                     found != null -> {
                         Text(pluralStringResource(Res.plurals.make_track_found, found.lines.size, found.lines.size), style = MaterialTheme.typography.titleSmall)
-                        found.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        found.note?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         // Each group in or out at once.
                         found.lines.withIndex().groupBy { it.value.kind }.forEach { (group, lines) ->
                             val places = lines.map { it.index }.toSet()
@@ -173,7 +173,7 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                                     modifier = Modifier.toggleable(value = keep, role = Role.Checkbox) { kept = if (keep) kept - i else kept + i },
                                     leadingContent = { Checkbox(checked = keep, onCheckedChange = null) },
                                     headlineContent = { Text(stringResource(Res.string.make_track_line_heading, previewTime(line.startMs), groupWords(line.kind))) },
-                                    supportingContent = { Text(if (showWords) line.text else line.why, maxLines = 2) },
+                                    supportingContent = { Text(if (showWords) line.text else line.reason.text(), maxLines = 2) },
                                 )
                             }
                         }

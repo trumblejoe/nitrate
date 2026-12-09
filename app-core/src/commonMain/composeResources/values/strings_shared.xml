@@ -4283,6 +4283,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="epub_no_chapters">This EPUB has no chapters.</string>
     <!-- Channels: a guide entry whose title has left the library. -->
     <string name="channels_gone_from_library">No longer in the library</string>
+    <!-- Credits check: the file could not be read. -->
+    <string name="creport_unreadable">The file could not be read: %1$s.</string>
     <!-- The Nitrate Companion's words (its Said.It codes: refusals and words in its answers; core companion/CompanionSaid, CompanionRefusalsTest). -->
     <string name="srv_catalog_address_not_catalogs_server">That address is not on the catalog's server.</string>
     <string name="srv_catalog_book_status">The catalog responded with %1$s for this book.</string>
@@ -4484,6 +4486,38 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_tonights_group_watch_session_off">Tonight's Group Watch Session is off.</string>
     <string name="srv_partner_tonights_group_watch_session_started">Tonight's Group Watch Session has started.</string>
     <string name="srv_partner_too_many_requests_once_try">Too many requests at once. Try again in a minute.</string>
+    <string name="srv_pick_beside">shown beside another line</string>
+    <string name="srv_pick_from_forced">matches an existing forced track</string>
+    <string name="srv_pick_heard_foreign">heard as another language</string>
+    <string name="srv_pick_marked_as">marked as %1$s in the hearing-impaired track</string>
+    <string name="srv_pick_marked_forced">marked forced in the track</string>
+    <string name="srv_pick_no_voice">no voice under it</string>
+    <string name="srv_pick_note_audio_unreadable">The audio could not be read.</string>
+    <string name="srv_pick_note_burned_in">%1$s lines in another language were left out: their translation is already shown in the picture.</string>
+    <string name="srv_pick_note_burned_in_one">1 line in another language was left out: its translation is already shown in the picture.</string>
+    <string name="srv_pick_note_copy">This keeps %1$s% of the full track's lines, so it is close to a copy of it. Check the lines before making it.</string>
+    <string name="srv_pick_note_engine_failed">The audio was not listened to: the speech engine could not start on this server.</string>
+    <string name="srv_pick_note_forced_copy">The track marks %1$s% of its subtitles as forced, so this is close to a copy of it. Check it before making it.</string>
+    <string name="srv_pick_note_language_unknown">The audio was not listened to: the language of its audio track is not known.</string>
+    <string name="srv_pick_note_model_checksum">The audio was not listened to: the speech model downloaded from GitHub did not match its checksum, so it was not used.</string>
+    <string name="srv_pick_note_model_download">The audio was not listened to: the speech model could not be downloaded from GitHub.</string>
+    <string name="srv_pick_note_needs_update">The audio was not listened to: this server's Companion needs a plugin update and a restart first.</string>
+    <string name="srv_pick_note_not_listened">The audio was not listened to.</string>
+    <string name="srv_pick_note_sdh_left_out">%1$s lines in another language were left out: the hearing-impaired track leaves them untranslated, so the audience is not meant to follow them.</string>
+    <string name="srv_pick_note_sdh_left_out_one">1 line in another language was left out: the hearing-impaired track leaves it untranslated, so the audience is not meant to follow it.</string>
+    <string name="srv_pick_note_sdh_never_translates">The hearing-impaired track never translates lines in another language, so it was not used to judge them.</string>
+    <string name="srv_pick_note_songs">%1$s song lines were left out: they are sung in the audio's language.</string>
+    <string name="srv_pick_note_songs_one">1 song line was left out: it is sung in the audio's language.</string>
+    <string name="srv_pick_note_untranslated">%1$s lines in another language were left out: the subtitles show them untranslated, so they are not meant to be understood.</string>
+    <string name="srv_pick_note_untranslated_one">1 line in another language was left out: the subtitles show it untranslated, so it is not meant to be understood.</string>
+    <string name="srv_pick_other">%1$s</string>
+    <string name="srv_pick_placed">placed on screen</string>
+    <string name="srv_pick_placed_top">placed at the top</string>
+    <string name="srv_pick_reads_like_sign">reads like a sign</string>
+    <string name="srv_pick_sdh_untranslated">untranslated in the hearing-impaired track</string>
+    <string name="srv_pick_sign_style">sign style</string>
+    <string name="srv_pick_song">song</string>
+    <string name="srv_pick_with_writing">with writing on screen</string>
     <string name="srv_read_cannot_decode_audio">the server's ffmpeg cannot decode its audio</string>
     <string name="srv_read_cannot_decode_picture">the server's ffmpeg cannot decode its picture</string>
     <string name="srv_read_cannot_decode_subtitles">the server's ffmpeg cannot decode its subtitles</string>
@@ -4574,7 +4608,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_trackfix_no_permission_folder">Jellyfin does not have permission to write to this title's folder.</string>
     <string name="srv_trackfix_no_permission_remove">Jellyfin does not have permission to remove the track.</string>
     <string name="srv_trackfix_no_signs_found">No signs, songs or lines in another language could be identified for this audio.</string>
-    <string name="srv_trackfix_no_signs_found_note">No signs, songs or lines in another language could be identified for this audio. %1$s</string>
     <string name="srv_trackfix_no_such_change">No such change.</string>
     <string name="srv_trackfix_no_such_title">No such title.</string>
     <string name="srv_trackfix_no_track_in_file">The title has no track %1$s inside its file.</string>
@@ -4598,6 +4631,4 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_update_something_playing">Something is playing; restarting now would stop it.</string>
     <string name="srv_watched_title_count">Send between 1 and %1$s titles.</string>
     <!-- end srv -->
-    <!-- Credits check: the file could not be read. -->
-    <string name="creport_unreadable">The file could not be read: %1$s.</string>
 </resources>

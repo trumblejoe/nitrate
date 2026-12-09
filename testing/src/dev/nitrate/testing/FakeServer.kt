@@ -214,14 +214,14 @@ class FakeServer : MediaServer {
     var trackPreview = dev.nitrate.core.diagnostics.TrackPreview(
         "pv1",
         listOf(
-            dev.nitrate.core.diagnostics.TrackPreviewLine(41_000, 43_000, "Harbour Master", "sign style", "sign"),
-            dev.nitrate.core.diagnostics.TrackPreviewLine(95_000, 99_500, "The tide will carry us home", "song", "song"),
-            dev.nitrate.core.diagnostics.TrackPreviewLine(312_000, 315_500, "We ride at dawn. Tell no one.", "heard as another language", "foreign"),
-            dev.nitrate.core.diagnostics.TrackPreviewLine(1_204_000, 1_207_000, "The horses are ready.", "marked as Dothraki in the hearing-impaired track", "foreign"),
-            dev.nitrate.core.diagnostics.TrackPreviewLine(2_610_000, 2_612_500, "Leave him. He is not one of us.", "heard as another language", "foreign"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(41_000, 43_000, "Harbour Master", listOf(dev.nitrate.core.companion.SaidDto("pick_sign_style", "sign style")), "sign"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(95_000, 99_500, "The tide will carry us home", listOf(dev.nitrate.core.companion.SaidDto("pick_song", "song")), "song"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(312_000, 315_500, "We ride at dawn. Tell no one.", listOf(dev.nitrate.core.companion.SaidDto("pick_heard_foreign", "heard as another language")), "foreign"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(1_204_000, 1_207_000, "The horses are ready.", listOf(dev.nitrate.core.companion.SaidDto("pick_marked_as", "marked as Dothraki in the hearing-impaired track", listOf("Dothraki"))), "foreign"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(2_610_000, 2_612_500, "Leave him. He is not one of us.", listOf(dev.nitrate.core.companion.SaidDto("pick_heard_foreign", "heard as another language")), "foreign"),
         ),
         mapOf("sign style" to 1, "song" to 1, "heard as another language" to 2, "marked as Dothraki in the hearing-impaired track" to 1),
-        "1 line in another language was left out: the hearing-impaired track leaves it untranslated, so the audience is not meant to follow it.",
+        listOf(dev.nitrate.core.companion.SaidDto("pick_note_sdh_left_out_one", "1 line in another language was left out: the hearing-impaired track leaves it untranslated, so the audience is not meant to follow it.")),
     )
     /** The audio the last preview was asked for. */
     var previewAudio: Int? = null

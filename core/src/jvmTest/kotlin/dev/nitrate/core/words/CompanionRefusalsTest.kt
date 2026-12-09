@@ -67,6 +67,13 @@ class CompanionRefusalsTest {
         assertEquals("HDR10 · 4K", said.otherwise)
     }
 
+    @Test fun sentencesThatFollowAndLanguagesAreWorded() {
+        val body = """{"Code":"trackfix_no_signs_found","Args":[],"Message":"No signs… The audio was not listened to.","More":[{"Code":"pick_note_not_listened","English":"The audio was not listened to.","Args":[]}]}"""
+        assertEquals("No signs, songs or lines in another language could be identified for this audio. The audio was not listened to.", CompanionSaid.said(body)!!.english())
+        val lang = """{"Code":"trackfix_forced_no_audio","Args":["lang:jpn"],"Message":"This title has no Japanese audio track…"}"""
+        assertTrue(CompanionSaid.said(lang)!!.english().startsWith("This title has no Japanese audio track"))
+    }
+
     @Test fun refusalsReadAsTheirCode() {
         val w = CompanionSaid.said("""{"Code":"partner_already_in_group","Args":["Sam"],"Message":"Sam is already in this group."}""")
         assertEquals("Sam is already in this group.", w?.english())
