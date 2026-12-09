@@ -288,7 +288,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     if (item.genres.isNotEmpty() && prefs.genres && season == null) Text(item.genres.take(4).joinToString("  •  "), color = accentTextColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, textAlign = align)
                     // The parts each user can turn off: a show's airing, network and progress; an episode's
                     // neighbours; a film's or episode's credits and history.
-                    if (item.kind == ItemKind.SERIES && season == null) ShowFacts(item, state)
+                    if (item.kind == ItemKind.SERIES && season == null) ShowFacts(item, state, centred)
                     if (item.kind == ItemKind.EPISODE) EpisodeNeighbours(actions, item, state)
                     if (item.isPlayable) { CreditsLine(item); HistoryLine(item) }
                     val music = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST

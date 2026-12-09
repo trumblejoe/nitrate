@@ -58,9 +58,9 @@ private fun offset(): Long = dev.nitrate.mobile.platform.timeZoneOffsetMs()
 
 /** A show page's lines: airing and the next new episode, network and creators, how far through it the user is. */
 @Composable
-internal fun ShowFacts(show: MediaItem, state: DetailsState) {
+internal fun ShowFacts(show: MediaItem, state: DetailsState, centred: Boolean = false) {
     val prefs = LocalDisplayPrefs.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
         if (prefs.shows(DetailsPart.AIRING)) {
             DetailsFacts.airingLine(show, state.seasons)?.let { Quiet(it.text()) }
             DetailsFacts.nextAiringLine(state.nextAiring)?.let { Text(it.text(), style = MaterialTheme.typography.labelLarge, color = accentTextColor(), fontWeight = FontWeight.SemiBold) }
