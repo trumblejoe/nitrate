@@ -1,5 +1,6 @@
 package dev.nitrate.android.storage
 
+import dev.nitrate.android.words.string
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -36,7 +37,7 @@ class DisplaySettingsStore(
     /** Which built-in profile this device starts on. */
     val deviceKind: DeviceKind = DeviceKind.PHONE,
     /** Name for a profile started by a change made on a built-in one. */
-    private val deviceName: String = "This device",
+    private val deviceName: String,
 ) {
     @PublishedApi
     // An option from a newer version (a new row style or ink) reads as the default instead of
@@ -154,10 +155,11 @@ class DisplaySettingsStore(
     /** Moves settings saved before profiles into "My settings" (once; nothing happens after that). */
     suspend fun migrateLocal(userId: String): Boolean {
         var migrated = false
+        val name = dev.nitrate.core.words.words("profile_migrated_name").string()
         store.edit { prefs ->
             val current = entries(prefs, userId)
             if (!DisplayProfiles.isLegacy(current)) return@edit
-            val next = DisplayProfiles.migrate(current) { old -> sharedFromLegacy(old[PREFS]) }
+            val next = DisplayProfiles.migrate(current, name) { old -> sharedFromLegacy(old[PREFS]) }
             current.keys.forEach { prefs.remove(prefKey(userId, it)) }
             next.forEach { (n, raw) -> prefs[prefKey(userId, n)] = raw }
             migrated = true

@@ -1688,7 +1688,7 @@ class AppContainer(
         val link = playbackSettings.current().receiver
         val firmware = link?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { receivers.firmware(it) }.getOrNull() } }
         val before = playbackSettings.current()
-        var after = dev.nitrate.core.setup.Checkup.noteVersion(before, dev.nitrate.core.setup.Checkup.VERSION_SYSTEM, system, "This device", nowMs())
+        var after = dev.nitrate.core.setup.Checkup.noteVersion(before, dev.nitrate.core.setup.Checkup.VERSION_SYSTEM, system, "", nowMs())
         if (link != null) after = dev.nitrate.core.setup.Checkup.noteVersion(after, dev.nitrate.core.setup.Checkup.VERSION_RECEIVER, firmware, link.name.ifBlank { link.brand.label }, nowMs())
         if (after.versions == before.versions) return
         playbackSettings.update { it.copy(versions = after.versions) }

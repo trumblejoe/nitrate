@@ -28,7 +28,6 @@ object DisplayProfiles {
     const val SHARED = "shared"
     /** The profile made from settings saved before profiles existed. */
     const val MIGRATED_ID = "migrated"
-    const val MIGRATED_NAME = "My settings"
 
     private const val ROWS = "rows"
     private const val PREFS = "prefs"
@@ -69,15 +68,15 @@ object DisplayProfiles {
     fun isLegacy(entries: Map<String, String>) = PROFILES !in entries && entries.keys.any { !it.startsWith("p:") && !isShared(it) }
 
     /**
-     * Turns settings saved before profiles into the "My settings" profile: profile settings move
+     * Turns settings saved before profiles into one profile named [name] ("My settings" in English): profile settings move
      * under its prefix, shared ones stay; [hideSpoilers] (read from the old prefs) becomes shared.
      */
-    fun migrate(entries: Map<String, String>, sharedJson: (Map<String, String>) -> String?): Map<String, String> {
+    fun migrate(entries: Map<String, String>, name: String, sharedJson: (Map<String, String>) -> String?): Map<String, String> {
         if (!isLegacy(entries)) return entries
         val out = mutableMapOf<String, String>()
         entries.forEach { (name, raw) -> if (isShared(name) || name.startsWith("p:")) out[name] = raw else out[prefix(MIGRATED_ID) + name] = raw }
         sharedJson(entries)?.let { out[SHARED] = it }
-        out[PROFILES] = profilesJson(listOf(DisplayProfile(MIGRATED_ID, MIGRATED_NAME)))
+        out[PROFILES] = profilesJson(listOf(DisplayProfile(MIGRATED_ID, name)))
         return out
     }
 

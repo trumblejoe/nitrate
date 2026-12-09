@@ -1,5 +1,6 @@
 package dev.nitrate.android.sync
 
+import dev.nitrate.android.words.string
 import dev.nitrate.android.storage.DisplaySettingsStore
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.pages.DisplayProfiles
@@ -68,7 +69,7 @@ class SettingsSync(
             if (local.isEmpty()) {
                 val old = runCatching { repository.loadCustomPrefs() }.getOrNull().orEmpty()
                 if (old.isNotEmpty()) {
-                    local = DisplayProfiles.migrate(old) { o ->
+                    local = DisplayProfiles.migrate(old, dev.nitrate.core.words.words("profile_migrated_name").string()) { o ->
                         o["prefs"]?.let { runCatching { kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<dev.nitrate.core.pages.DisplayPrefs>(it) }.getOrNull() }
                             ?.let { """{"hideSpoilers":${it.hideSpoilers}}""" }
                     }

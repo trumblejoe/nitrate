@@ -12,7 +12,7 @@ internal val Context.profilesDataStore by preferencesDataStore(name = "profiles"
 internal val Context.displayDataStore by preferencesDataStore(name = "display_settings")
 
 /** Display settings in the file Android has always used. */
-fun DisplaySettingsStore(context: Context, deviceKind: dev.nitrate.core.pages.DeviceKind = dev.nitrate.core.pages.DeviceKind.PHONE, deviceName: String = "This device") =
+fun DisplaySettingsStore(context: Context, deviceKind: dev.nitrate.core.pages.DeviceKind = dev.nitrate.core.pages.DeviceKind.PHONE, deviceName: String) =
     DisplaySettingsStore(context.applicationContext.displayDataStore, deviceKind, deviceName)
 
 /** Last time's screens, in the app's cache folder. */

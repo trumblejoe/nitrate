@@ -4200,4 +4200,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">%1$d ref frame (needs %2$s)</item>
         <item quantity="other">%1$d ref frames (need %2$s)</item>
     </plurals>
+    <!-- Display profiles -->
+    <string name="profile_migrated_name">My settings</string>
 </resources>

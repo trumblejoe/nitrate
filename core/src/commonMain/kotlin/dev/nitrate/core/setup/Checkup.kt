@@ -78,7 +78,8 @@ data class HdmiStamp(
  * A software version the Checkup watches ([Checkup.VERSION_SYSTEM]: this device's system build;
  * [Checkup.VERSION_RECEIVER]: the networked receiver's firmware; [Checkup.VERSION_SAID]: the user
  * said the TV or receiver was updated) and since when it's been this one ([sinceMs] 0: the first
- * reading, when nothing is known to have changed).
+ * reading, when nothing is known to have changed). [label] is the receiver's name, shown in the
+ * Checkup's reason; empty for the others.
  */
 @Serializable
 data class VersionStamp(val version: String, val label: String, val sinceMs: Long = 0)
@@ -363,7 +364,7 @@ object Checkup {
     fun noteAsked(settings: PlaybackSettings, askedAtMs: Long?): PlaybackSettings {
         val at = askedAtMs?.takeIf { it > 0 } ?: return settings
         if ((settings.versions[VERSION_ASKED]?.sinceMs ?: 0) >= at) return settings
-        return settings.copy(versions = settings.versions + (VERSION_ASKED to VersionStamp(at.toString(), "Your server's admin asked", sinceMs = at)))
+        return settings.copy(versions = settings.versions + (VERSION_ASKED to VersionStamp(at.toString(), "", sinceMs = at)))
     }
 
     /**
@@ -379,7 +380,7 @@ object Checkup {
 
     /** The user said the TV or receiver was updated (one the box can't read): its timing checks come due. */
     fun saidUpdated(settings: PlaybackSettings, nowMs: Long): PlaybackSettings =
-        settings.copy(versions = settings.versions + (VERSION_SAID to VersionStamp(nowMs.toString(), "TV or receiver updated", sinceMs = nowMs)))
+        settings.copy(versions = settings.versions + (VERSION_SAID to VersionStamp(nowMs.toString(), "", sinceMs = nowMs)))
 
     /** A reading that isn't the HDMI report counts once it's seen again at least this long after. */
     const val CONFIRM_MS = 60_000L

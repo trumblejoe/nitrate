@@ -21,7 +21,7 @@ class DisplayProfilesTest {
     @Test
     fun oldSettingsBecomeMySettings() {
         val old = mapOf("rows" to "R", "prefs" to "P", "pages" to "G", "tracks" to "T", "layout:home" to "H", "layout:custom/x" to "C")
-        val m = DisplayProfiles.migrate(old) { """{"hideSpoilers":true}""" }
+        val m = DisplayProfiles.migrate(old, "My settings") { """{"hideSpoilers":true}""" }
         assertEquals(
             mapOf(
                 "p:migrated:rows" to "R", "p:migrated:prefs" to "P", "p:migrated:layout:home" to "H",
@@ -32,7 +32,7 @@ class DisplayProfilesTest {
             m,
         )
         assertFalse(DisplayProfiles.isLegacy(m))
-        assertEquals(m, DisplayProfiles.migrate(m) { null })
+        assertEquals(m, DisplayProfiles.migrate(m, "My settings") { null })
     }
 
     @Test
