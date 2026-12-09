@@ -817,7 +817,7 @@ class FakeServer : MediaServer {
         runtimeMs = 7_200_000, startMs = 5_040_000,
         skips = listOf(dev.nitrate.core.playback.CreditSkip(6_600_000, 7_020_000, afterCredits = true, spoken = true)),
         outroStartMs = null, outroRejected = false, dialogueLines = 412,
-        vetoed = listOf(dev.nitrate.core.playback.VetoedStretch(5_700_000, 5_820_000, "15 lines of dialogue over 1:54")),
+        vetoed = listOf(dev.nitrate.core.playback.VetoedStretch(5_700_000, 5_820_000, dev.nitrate.core.words.Words.plain("15 lines of dialogue over 1:54"))),
         rows = 2160, reading = false, note = null,
         json = "{\"RuntimeMs\":7200000,\"Rows\":[[5040,0.91,0.02,0.03,0.012,1.2,0.83,3,0.9,0.8,0.95,0.9,2.1,3,0,0,1.1,\"C\"]]}",
     )

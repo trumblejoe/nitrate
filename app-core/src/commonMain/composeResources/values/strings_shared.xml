@@ -4389,6 +4389,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_comic_books_comicinfo_xml_no_content">The book's ComicInfo.xml has no content.</string>
     <string name="srv_comic_only_cbz_books_changed_here">Only CBZ books can be changed here. Convert CBR and others to CBZ first (CLU can convert a whole library).</string>
     <string name="srv_comic_unknown_field">"%1$s" is not a ComicInfo field that Nitrate changes.</string>
+    <string name="srv_credits_dialogue">%1$s lines of dialogue over %2$s</string>
+    <string name="srv_credits_few_lines">%1$s lines: a song at most</string>
+    <string name="srv_credits_italic_lines">lines all in italics: lyrics</string>
+    <string name="srv_credits_no_dialogue">no dialogue</string>
+    <string name="srv_credits_song_cluster">%1$s lines within %2$s s: a song</string>
+    <string name="srv_credits_too_little_text">too little text in it</string>
+    <string name="srv_creport_reading_now">Reading the end of the title now</string>
+    <string name="srv_creport_too_short">Too short (or no file) to have credits worth reading</string>
     <string name="srv_device_device_id_required">A device id is required.</string>
     <string name="srv_device_summary_must_json_object">The summary must be a JSON object.</string>
     <string name="srv_device_summary_too_large">The summary is too large.</string>
@@ -4590,4 +4598,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_update_something_playing">Something is playing; restarting now would stop it.</string>
     <string name="srv_watched_title_count">Send between 1 and %1$s titles.</string>
     <!-- end srv -->
+    <!-- Credits check: the file could not be read. -->
+    <string name="creport_unreadable">The file could not be read: %1$s.</string>
 </resources>

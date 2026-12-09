@@ -21,6 +21,7 @@ namespace Nitrate.Companion.Credits;
 /// <param name="Rows">One per frame: its time (s, to the hundredth), the rounded features, then the verdict code.</param>
 /// <param name="Reading">The title is being read now: ask again in a few minutes.</param>
 /// <param name="Note">Why there are no rows, when there aren't.</param>
+/// <param name="Failure">Why the file couldn't be read, when that's why.</param>
 /// <param name="ReadMs">How long reading the title took (null: read before this was kept).</param>
 /// <param name="Frames">Frames decoded and measured.</param>
 /// <param name="ReadFromMs">How far back it read (where decoding started).</param>
@@ -40,11 +41,12 @@ public record CreditReport(
     IReadOnlyList<string> Columns,
     IReadOnlyList<IReadOnlyList<object>> Rows,
     bool Reading = false,
-    string? Note = null,
+    Said? Note = null,
     long? ReadMs = null,
     int? Frames = null,
     long? ReadFromMs = null,
-    string? Hardware = null)
+    string? Hardware = null,
+    Said? Failure = null)
 {
     /// <summary>The rows' columns.</summary>
     public static readonly IReadOnlyList<string> ColumnNames = new[]
@@ -57,14 +59,14 @@ public record CreditReport(
     /// The report for [itemId] from its kept [frames] (null: not read the current way yet, so
     /// [reading] says whether a read was started), its [result] and [dialogue].
     /// </summary>
-    public static CreditReport Build(Guid itemId, long runtimeMs, CreditResult? result, CreditFrameSet? frames, IReadOnlyList<DialogueLine>? dialogue, bool reading = false, string? note = null)
+    public static CreditReport Build(Guid itemId, long runtimeMs, CreditResult? result, CreditFrameSet? frames, IReadOnlyList<DialogueLine>? dialogue, bool reading = false, Said? note = null, Said? failure = null)
     {
         if (frames == null)
         {
             return new CreditReport(
                 itemId, runtimeMs, (long)(runtimeMs * CreditFinder.CreditsFrom), CreditScanJob.IntervalMs, result?.Checked, result?.Format ?? 0,
                 result?.Skips ?? Array.Empty<CreditSkip>(), result?.OutroStartMs, result?.OutroRejected ?? false, null,
-                Array.Empty<VetoedStretch>(), ColumnNames, Array.Empty<IReadOnlyList<object>>(), reading, note);
+                Array.Empty<VetoedStretch>(), ColumnNames, Array.Empty<IReadOnlyList<object>>(), reading, note, Failure: failure);
         }
 
         var features = frames.Frames();
@@ -88,7 +90,7 @@ public record CreditReport(
             decision.Skips, decision.OutroStartMs, result?.OutroRejected ?? false,
             dialogue?.Select(l => new[] { l.StartMs, l.EndMs, (l.Sung ? 1L : 0) | (l.Italic ? 2L : 0) }).ToList(),
             decision.Vetoed, ColumnNames, rows, reading, note,
-            frames.ReadMs, frames.Decoded, frames.Times == null ? null : frames.StartMs, frames.Hardware);
+            frames.ReadMs, frames.Decoded, frames.Times == null ? null : frames.StartMs, frames.Hardware, failure);
     }
 
     private static double R(double value, int digits = 3) => Math.Round(value, digits);

@@ -37,7 +37,7 @@ public class CreditScanJob : IScheduledTask
 
     private static readonly string[] Stingers = { "aftercreditsstinger", "duringcreditsstinger" };
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> Reading = new();
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (DateTimeOffset At, string Why)> Failed = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (DateTimeOffset At, Said Why)> Failed = new();
     private readonly CreditStore _store;
     private readonly ILibraryManager _library;
     private readonly IMediaEncoder _encoder;
@@ -219,7 +219,7 @@ public class CreditScanJob : IScheduledTask
     public static bool IsReading(Guid itemId) => Reading.ContainsKey(itemId);
 
     /// <summary>Why a read for a report failed in the last 10 minutes (not tried again meanwhile), if it did.</summary>
-    public static string? RecentFailure(Guid itemId) =>
+    public static Said? RecentFailure(Guid itemId) =>
         Failed.TryGetValue(itemId, out var f) && DateTimeOffset.UtcNow - f.At < TimeSpan.FromMinutes(10) ? f.Why : null;
 
     /// <inheritdoc />
@@ -248,7 +248,7 @@ public class CreditScanJob : IScheduledTask
             }
             catch (Exception e)
             {
-                Failed[item.Id] = (DateTimeOffset.UtcNow, e.Message);
+                Failed[item.Id] = (DateTimeOffset.UtcNow, Nitrate.Companion.Scanning.ReadFailedException.Of(e));
                 _log.LogWarning("Credit scenes: couldn't read {Name}: {Message}", item.Name, e.Message);
             }
             finally

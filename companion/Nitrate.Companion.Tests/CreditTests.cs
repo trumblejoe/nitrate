@@ -244,7 +244,8 @@ public class CreditTests
         Assert.Empty(d.Skips);
         var vetoed = Assert.Single(d.Vetoed);
         Assert.Equal(Start + 180_000, vetoed.StartMs);
-        Assert.Contains("15 lines of dialogue", vetoed.Why, StringComparison.Ordinal);
+        Assert.Contains("15 lines of dialogue", vetoed.Why.English, StringComparison.Ordinal);
+        Assert.Equal("credits_dialogue", vetoed.Why.Code);
         Assert.Contains('d', d.Verdicts);
         Assert.Equal(Start + 390_000, d.OutroStartMs);
     }
@@ -390,7 +391,7 @@ public class CreditTests
         Assert.True(json.Length < 150_000);
 
         // Not read the current way yet.
-        var waiting = CreditReport.Build(item, Runtime, null, null, null, reading: true, note: "Reading");
+        var waiting = CreditReport.Build(item, Runtime, null, null, null, reading: true, note: Said.It("creport_reading_now", "Reading"));
         Assert.True(waiting.Reading);
         Assert.Empty(waiting.Rows);
     }

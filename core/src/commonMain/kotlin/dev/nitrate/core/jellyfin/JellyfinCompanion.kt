@@ -157,7 +157,7 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
  */
 @kotlinx.serialization.Serializable internal data class CreditSkipDto(val creditsStartMs: Long, val sceneStartMs: Long, val afterCredits: Boolean, val spoken: Boolean = false)
 @kotlinx.serialization.Serializable internal data class CreditsDto(val skips: List<CreditSkipDto> = emptyList())
-@kotlinx.serialization.Serializable internal data class VetoedStretchDto(val startMs: Long, val endMs: Long, val why: String = "")
+@kotlinx.serialization.Serializable internal data class VetoedStretchDto(val startMs: Long, val endMs: Long, val why: dev.nitrate.core.companion.SaidDto = dev.nitrate.core.companion.SaidDto())
 @kotlinx.serialization.Serializable internal data class CreditReportDto(
     val runtimeMs: Long = 0,
     val startMs: Long = 0,
@@ -168,7 +168,8 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
     val vetoed: List<VetoedStretchDto> = emptyList(),
     val rows: List<kotlinx.serialization.json.JsonArray> = emptyList(),
     val reading: Boolean = false,
-    val note: String? = null,
+    val note: dev.nitrate.core.companion.SaidDto? = null,
+    val failure: dev.nitrate.core.companion.SaidDto? = null,
     val readMs: Long? = null,
     val frames: Int? = null,
     val readFromMs: Long? = null,
@@ -454,10 +455,10 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             outroStartMs = dto.outroStartMs,
             outroRejected = dto.outroRejected,
             dialogueLines = dto.dialogue?.size,
-            vetoed = dto.vetoed.map { dev.nitrate.core.playback.VetoedStretch(it.startMs, it.endMs, it.why) },
+            vetoed = dto.vetoed.map { dev.nitrate.core.playback.VetoedStretch(it.startMs, it.endMs, it.why.words()) },
             rows = dto.rows.size,
             reading = dto.reading,
-            note = dto.note,
+            note = dto.failure?.let { dev.nitrate.core.words.words("creport_unreadable", it.words()) } ?: dto.note?.words(),
             json = text,
             readMs = dto.readMs,
             framesDecoded = dto.frames,

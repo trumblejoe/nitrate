@@ -221,7 +221,7 @@ class CreditScenesTest {
             runtimeMs = runtime, startMs = 84 * min,
             skips = listOf(CreditSkip(110 * min, 117 * min, afterCredits = true, spoken = true)),
             outroStartMs = null, outroRejected = false, dialogueLines = 412,
-            vetoed = listOf(VetoedStretch(95 * min, 97 * min, "15 lines of dialogue over 1:54")),
+            vetoed = listOf(VetoedStretch(95 * min, 97 * min, dev.nitrate.core.words.Words.plain("15 lines of dialogue over 1:54"))),
             rows = 2160, reading = false, note = null, json = "{}",
         )
         assertEquals(
@@ -230,7 +230,7 @@ class CreditScenesTest {
         )
         assertEquals("No credits found after 1:24:00. No subtitles indexed: the picture alone decided.", r.copy(skips = emptyList(), vetoed = emptyList(), dialogueLines = null).summary().english())
         assertTrue(r.copy(reading = true, rows = 0).summary().english().startsWith("Reading the end of the title"))
-        assertEquals("Too short", r.copy(rows = 0, note = "Too short").summary().english())
+        assertEquals("Too short", r.copy(rows = 0, note = dev.nitrate.core.words.Words.plain("Too short")).summary().english())
         // How it was read, when the server says.
         val read = r.copy(skips = emptyList(), vetoed = emptyList(), dialogueLines = null, readMs = 9_400, framesDecoded = 312, readFromMs = runtime - 11 * min, hardware = "vaapi")
         assertEquals("No credits found after 1:24:00. No subtitles indexed: the picture alone decided. Read 11 min back in 9 s, 312 frames, hardware (vaapi).", read.summary().english())

@@ -18,7 +18,7 @@ public record DialogueLine(long StartMs, long EndMs, bool Sung = false, bool Ita
 /// <param name="StartMs">Where it starts.</param>
 /// <param name="EndMs">Where it ends.</param>
 /// <param name="Why">In a few words.</param>
-public record VetoedStretch(long StartMs, long EndMs, string Why);
+public record VetoedStretch(long StartMs, long EndMs, Said Why);
 
 /// <summary>What the reader decided about a title's last part.</summary>
 /// <param name="Verdicts">One letter per frame (<see cref="CreditFinder"/>'s verdict codes).</param>
@@ -240,11 +240,11 @@ public static class CreditFinder
             // Shares by time, not by frames: frames are irregular.
             var length = At(end) - At(start);
             var text = Enumerable.Range(start, end - start).Where(i => v[i] is 'C' or 'S').Sum(timeline.Span);
-            string? why = null;
+            Said? why = null;
             char code = 'f';
             if (text < length * MinTextShare)
             {
-                why = "too little text in it";
+                why = Said.It("credits_too_little_text", "too little text in it");
             }
             else if (dialogue != null && Enumerable.Range(start, end - start).Where(i => frames[i].Scrolled).Sum(timeline.Span) < length * ScrollSure)
             {
@@ -292,26 +292,27 @@ public static class CreditFinder
     /// off screen) and don't veto; a few lines, or a cluster shorter than that, are a song over the
     /// credits.
     /// </summary>
-    public static (bool Veto, string Why) DialogueVote(IReadOnlyList<DialogueLine> lines, long fromMs, long toMs)
+    public static (bool Veto, Said Why) DialogueVote(IReadOnlyList<DialogueLine> lines, long fromMs, long toMs)
     {
         var spoken = lines.Where(l => !l.Sung && l.StartMs >= fromMs && l.StartMs < toMs).OrderBy(l => l.StartMs).ToList();
         if (spoken.Count < DialogueVetoLines)
         {
-            return (false, spoken.Count == 0 ? "no dialogue" : $"{spoken.Count} lines: a song at most");
+            return (false, spoken.Count == 0 ? Said.It("credits_no_dialogue", "no dialogue") : Said.It("credits_few_lines", $"{spoken.Count} lines: a song at most", spoken.Count));
         }
 
         if (spoken.All(l => l.Italic))
         {
-            return (false, "lines all in italics: lyrics");
+            return (false, Said.It("credits_italic_lines", "lines all in italics: lyrics"));
         }
 
         var spread = spoken[^1].StartMs - spoken[0].StartMs;
         if (spread < LyricClusterMs)
         {
-            return (false, $"{spoken.Count} lines within {spread / 1000} s: a song");
+            return (false, Said.It("credits_song_cluster", $"{spoken.Count} lines within {spread / 1000} s: a song", spoken.Count, spread / 1000));
         }
 
-        return (true, $"{spoken.Count} lines of dialogue over {spread / 60_000}:{spread / 1000 % 60:00}");
+        var over = $"{spread / 60_000}:{spread / 1000 % 60:00}";
+        return (true, Said.It("credits_dialogue", $"{spoken.Count} lines of dialogue over {over}", spoken.Count, over));
     }
 
     /// <summary>

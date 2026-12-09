@@ -77,7 +77,7 @@ public class CreditsController : ControllerBase
         var result = _store.Get(itemId);
         if (runtimeMs < CreditScanJob.MinRuntimeMs || string.IsNullOrEmpty(item.Path))
         {
-            return Ok(CreditReport.Build(itemId, runtimeMs, result, null, null, note: "Too short (or no file) to have credits worth reading"));
+            return Ok(CreditReport.Build(itemId, runtimeMs, result, null, null, note: Said.It("creport_too_short", "Too short (or no file) to have credits worth reading")));
         }
 
         var version = CreditScanJob.VersionOf(item);
@@ -86,11 +86,11 @@ public class CreditsController : ControllerBase
         {
             if (CreditScanJob.RecentFailure(itemId) is { } why)
             {
-                return Ok(CreditReport.Build(itemId, runtimeMs, result, null, null, note: "Could not read the file: " + why));
+                return Ok(CreditReport.Build(itemId, runtimeMs, result, null, null, failure: why));
             }
 
             var reading = CreditScanJob.IsReading(itemId) || _scanner.ReadSoon(item);
-            return StatusCode(StatusCodes.Status202Accepted, CreditReport.Build(itemId, runtimeMs, result, null, null, reading, "Reading the end of the title now"));
+            return StatusCode(StatusCodes.Status202Accepted, CreditReport.Build(itemId, runtimeMs, result, null, null, reading, Said.It("creport_reading_now", "Reading the end of the title now")));
         }
 
         return Ok(CreditReport.Build(itemId, runtimeMs, result, frames, _scanner.Dialogue(itemId, frames.StartMs, runtimeMs)));

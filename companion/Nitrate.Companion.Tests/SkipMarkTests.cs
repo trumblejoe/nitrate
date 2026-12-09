@@ -22,7 +22,8 @@ public class SkipMarkTests
             "Error opening output file -.",
             "Error opening output files: Invalid argument",
         };
-        Assert.Equal("no sound track ffmpeg can read (ffmpeg: Output file does not contain any stream)", FfmpegErrors.Reason(noSound, 234, "sound"));
+        Assert.Equal("no audio track ffmpeg can read (ffmpeg: Output file does not contain any stream)", FfmpegErrors.Reason(noSound, 234, "audio"));
+        Assert.Equal(("read_no_track_audio", 0), (FfmpegErrors.Said(noSound, 234, "audio").Code, FfmpegErrors.Said(noSound, 234, "audio").Args.Count));
 
         var gone = new[] { "[in#0 @ 0x5600] Error opening input: No such file or directory", "Error opening input file /tv/X/x.mkv.", "Error opening input files: No such file or directory" };
         Assert.Equal("the file is not on disk (ffmpeg: Error opening input: No such file or directory)", FfmpegErrors.Reason(gone, 254, "sound"));

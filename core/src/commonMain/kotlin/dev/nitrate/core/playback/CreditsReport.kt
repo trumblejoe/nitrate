@@ -7,7 +7,7 @@ import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.formatClock
 
 /** A stretch that looked like credits and wasn't counted, and why (the server's words). */
-data class VetoedStretch(val startMs: Long, val endMs: Long, val why: String)
+data class VetoedStretch(val startMs: Long, val endMs: Long, val why: Words)
 
 /**
  * The Companion's Credits check for one title (admins; `GET /Nitrate/Credits/{itemId}/Report`,
@@ -31,7 +31,7 @@ data class CreditsReport(
     /** Being read on the server now: ask again in a few minutes. */
     val reading: Boolean,
     /** Why there are no rows, when there aren't. */
-    val note: String?,
+    val note: Words?,
     val json: String,
     /** How long the server took to read it (null: read before it kept this). */
     val readMs: Long? = null,
@@ -45,7 +45,7 @@ data class CreditsReport(
     /** In a few words: where the credits start, any scene during or after them, and why. */
     fun summary(): Words {
         if (reading) return words("creport_reading")
-        if (rows == 0) return note?.let { Words.plain(it) } ?: words("creport_not_read")
+        if (rows == 0) return note ?: words("creport_not_read")
         val parts = mutableListOf<Words>()
         val creditsStart = (skips.map { it.creditsStartMs } + listOfNotNull(outroStartMs)).minOrNull()
         parts += if (creditsStart == null) words("creport_none_after", formatClock(startMs)) else words("creport_start", formatClock(creditsStart))
