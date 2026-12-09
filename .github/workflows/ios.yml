@@ -30,9 +30,10 @@ jobs:
           xcodebuild -version
           brew install xcodegen
       - name: Kotlin framework
-        # The release link is Kotlin/Native's heaviest step and runs in Gradle's own process: it gets
-        # most of the Mac's 7 GB, one task at a time (4 GB with modules side by side ran out).
-        run: ./gradlew :ios-app:linkReleaseFrameworkIosArm64 --console=plain --no-parallel "-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8"
+        # The release link is Kotlin/Native's heaviest step. The compiler runs in its own process with
+        # most of the Mac's 7 GB, apart from Gradle's own heap (sharing 6 GB inside Gradle ran out once
+        # the themes landed; 4 GB with modules side by side ran out before), one task at a time.
+        run: ./gradlew :ios-app:linkReleaseFrameworkIosArm64 --console=plain --no-parallel "-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8" -Pkotlin.native.disableCompilerDaemon=true "-Pkotlin.native.jvmArgs=-Xmx6g"
       - name: App
         working-directory: iosApp
         run: |
