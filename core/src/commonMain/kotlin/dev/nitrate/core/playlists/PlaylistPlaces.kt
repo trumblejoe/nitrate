@@ -7,7 +7,7 @@ import dev.nitrate.core.model.MediaItem
 data class PlaylistStatus(val watched: Int, val total: Int, val next: MediaItem?, val resuming: Boolean) {
     val share: Float get() = if (total == 0) 0f else watched / total.toFloat()
     /** "34 of 52 watched". */
-    val line: dev.nitrate.core.words.Words get() = if (total == 0) dev.nitrate.core.words.words("playlist_nothing_yet") else if (watched == total) dev.nitrate.core.words.words("playlist_all_watched", total) else dev.nitrate.core.words.words("season_seen_of", watched, total)
+    val line: dev.nitrate.core.words.Words get() = if (total == 0) dev.nitrate.core.words.words("playlist_nothing_yet") else if (watched == total) dev.nitrate.core.words.plural("playlist_all_watched", total, total) else dev.nitrate.core.words.words("season_seen_of", watched, total)
 }
 
 /**

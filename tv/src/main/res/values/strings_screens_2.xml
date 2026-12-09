@@ -43,7 +43,7 @@
     <string name="device_plays_hdmi_report">HDMI report: %1$s</string>
     <string name="device_plays_fix">OK: %1$s</string>
     <plurals name="device_plays_disagree">
-        <item quantity="one">Warning: %1$d disagree</item>
+        <item quantity="one">Warning: %1$d disagrees</item>
         <item quantity="other">Warning: %1$d disagree</item>
     </plurals>
 
@@ -271,7 +271,7 @@
     <string name="speed_check_time_again">Time them again</string>
     <string name="speed_check_listener_times">%1$s · slowest %2$s</string>
     <plurals name="speed_check_saves">
-        <item quantity="one">%1$d saves</item>
+        <item quantity="one">%1$d save</item>
         <item quantity="other">%1$d saves</item>
     </plurals>
 

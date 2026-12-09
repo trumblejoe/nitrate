@@ -94,6 +94,7 @@ import dev.nitrate.mobile.ui.res.now_playing_sleep_off
 import dev.nitrate.mobile.ui.res.now_playing_speed
 import dev.nitrate.mobile.ui.res.now_playing_title
 import dev.nitrate.mobile.ui.res.now_playing_up_next
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The listening player's full screen. */
@@ -336,7 +337,7 @@ fun MusicDownloadButton(actions: AppActions, songs: List<dev.nitrate.core.model.
     if (confirming) NitrateDialog(
         onDismissRequest = { confirming = false },
         title = { Text(stringResource(Res.string.now_playing_remove_title)) },
-        text = { Text(stringResource(Res.string.now_playing_remove_text, songs.size)) },
+        text = { Text(pluralStringResource(Res.plurals.now_playing_remove_text, songs.size, songs.size)) },
         confirmButton = { TextButton(onClick = { confirming = false; scope.launch { songs.forEach { actions.container.downloads.remove(it.id) } } }) { Text(stringResource(Res.string.now_playing_remove)) } },
         dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(Res.string.now_playing_keep)) } },
     )

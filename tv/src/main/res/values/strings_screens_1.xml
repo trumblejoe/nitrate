@@ -365,7 +365,7 @@
     <string name="bulk_edit_lock_whole">Lock whole item</string>
     <string name="bulk_edit_unlock_whole">Unlock whole item</string>
     <plurals name="bulk_edit_review_intro">
-        <item quantity="one">This will, for each of the %1$d title:</item>
+        <item quantity="one">This will, for this title:</item>
         <item quantity="other">This will, for each of the %1$d titles:</item>
     </plurals>
     <string name="bulk_edit_names_and_more">%1$s and %2$d more</string>

@@ -61,6 +61,7 @@ import dev.nitrate.mobile.ui.res.player_shared_matches_file
 import dev.nitrate.mobile.ui.res.player_shared_no_devices
 import dev.nitrate.mobile.ui.res.player_shared_no_subtitles
 import dev.nitrate.mobile.ui.res.player_shared_search_failed
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Languages offered for subtitle search (ISO 639-2), most common first. */
@@ -117,7 +118,7 @@ internal fun SubtitleSearch(server: MediaServer, itemId: String?, onDone: (Strin
                         Text(sub.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                         Text(
                             listOfNotNull(
-                                sub.provider, sub.format?.uppercase(), stringResource(Res.string.player_shared_matches_file).takeIf { sub.hashMatch }, sub.downloads?.let { stringResource(Res.string.player_shared_downloads, it) },
+                                sub.provider, sub.format?.uppercase(), stringResource(Res.string.player_shared_matches_file).takeIf { sub.hashMatch }, sub.downloads?.let { pluralStringResource(Res.plurals.player_shared_downloads, it, it) },
                                 stringResource(Res.string.player_shared_forced).takeIf { sub.forced }, "SDH".takeIf { sub.hearingImpaired }, stringResource(Res.string.player_shared_machine_translated).takeIf { sub.machineTranslated },
                                 stringResource(Res.string.player_shared_downloading).takeIf { downloading == sub.id },
                             ).joinToString(" · "),

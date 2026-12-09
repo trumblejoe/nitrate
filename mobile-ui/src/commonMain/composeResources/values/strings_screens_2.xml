@@ -507,7 +507,7 @@
         <item quantity="other">Edit %1$d titles</item>
     </plurals>
     <plurals name="bulk_edit_for_each">
-        <item quantity="one">For each of the %1$d title:</item>
+        <item quantity="one">For this title:</item>
         <item quantity="other">For each of the %1$d titles:</item>
     </plurals>
     <string name="bulk_edit_names_and_more">%1$s and %2$d more</string>

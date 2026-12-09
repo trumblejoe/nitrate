@@ -90,7 +90,10 @@
     <!-- StoryPanels.kt: a shared script's scenes, lists, comments, history and map -->
     <string name="story_panels_someone">someone</string>
     <string name="story_panels_changed_by">Changed by %1$s · %2$s</string>
-    <string name="story_panels_scene_count">%1$d scenes</string>
+    <plurals name="story_panels_scene_count">
+        <item quantity="one">%1$d scene</item>
+        <item quantity="other">%1$d scenes</item>
+    </plurals>
     <string name="story_panels_add_scene">Add scene</string>
     <plurals name="story_panels_scenes_getting_ready">
         <item quantity="one">Getting %1$d new scene ready…</item>
@@ -374,7 +377,10 @@
     <string name="now_playing_download_album">Download this album</string>
     <string name="now_playing_download_playlist">Download this playlist</string>
     <string name="now_playing_remove_title">Remove the downloaded songs?</string>
-    <string name="now_playing_remove_text">%1$d songs · they stay on your server</string>
+    <plurals name="now_playing_remove_text">
+        <item quantity="one">%1$d song · it stays on your server</item>
+        <item quantity="other">%1$d songs · they stay on your server</item>
+    </plurals>
     <string name="now_playing_remove">Remove</string>
     <string name="now_playing_keep">Keep</string>
     <string name="now_playing_speed">Speed</string>
@@ -427,7 +433,10 @@
     <string name="player_shared_search_failed">Search failed. The server requires a subtitle provider plugin (e.g. OpenSubtitles). %1$s</string>
     <string name="player_shared_no_subtitles">No subtitles found in that language.</string>
     <string name="player_shared_matches_file">Matches this file</string>
-    <string name="player_shared_downloads">%1$d downloads</string>
+    <plurals name="player_shared_downloads">
+        <item quantity="one">%1$d download</item>
+        <item quantity="other">%1$d downloads</item>
+    </plurals>
     <string name="player_shared_forced">Forced</string>
     <string name="player_shared_machine_translated">Machine translated</string>
     <string name="player_shared_downloading">Downloading…</string>

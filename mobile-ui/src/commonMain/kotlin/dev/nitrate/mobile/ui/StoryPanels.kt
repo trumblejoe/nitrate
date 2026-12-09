@@ -202,7 +202,7 @@ fun ScenesPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(Res.string.story_panels_scene_count, ctx.scenes.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(pluralStringResource(Res.plurals.story_panels_scene_count, ctx.scenes.size, ctx.scenes.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = { adding = null; addingAt = true }) { Text(stringResource(Res.string.story_panels_add_scene)) }
             }
             if (unmarked > 0) Text(pluralStringResource(Res.plurals.story_panels_scenes_getting_ready, unmarked, unmarked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))

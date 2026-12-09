@@ -1683,7 +1683,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="avsync_recorder_failed">The camera or microphone could not be used</string>
     <string name="avsync_not_every_flash">Could not see every flash: point the camera at the screen</string>
     <plurals name="avsync_all_speakers_heard">
-        <item quantity="one">All %1$d speakers heard</item>
+        <item quantity="one">The speaker was heard</item>
         <item quantity="other">All %1$d speakers heard</item>
     </plurals>
     <!-- Wiring guide: the steps for each wiring -->
@@ -3203,7 +3203,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="df_fridays">Fridays</string>
     <string name="df_saturdays">Saturdays</string>
     <string name="df_next_airing">Next: %1$s · %2$s</string>
-    <string name="df_all_watched">All %1$d watched</string>
+    <plurals name="df_all_watched">
+        <item quantity="one">Watched</item>
+        <item quantity="other">All %1$d watched</item>
+    </plurals>
     <string name="df_some_watched">%1$d of %2$d watched</string>
     <string name="df_left">%1$s left</string>
     <string name="df_created_by">Created by %1$s</string>
@@ -3953,7 +3956,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="widget_next_up">Next up</string>
     <string name="widget_next_up_empty">No next episodes</string>
     <string name="playlist_nothing_yet">Nothing to watch yet</string>
-    <string name="playlist_all_watched">All %1$d watched</string>
+    <plurals name="playlist_all_watched">
+        <item quantity="one">Watched</item>
+        <item quantity="other">All %1$d watched</item>
+    </plurals>
     <string name="upnext_in_playlist">Next in %1$s</string>
     <string name="upnext_episode">Next episode</string>
     <string name="upnext_in_collection">Next in the collection</string>

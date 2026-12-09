@@ -88,7 +88,7 @@ object DetailsFacts {
 
     /** "34 of 62 watched", "All 62 watched", "62 episodes" (none yet). */
     fun progressLine(p: Progress): Words = when {
-        p.all -> words("df_all_watched", p.total)
+        p.all -> plural("df_all_watched", p.total, p.total)
         p.watched == 0 -> plural("df_episodes", p.total, p.total)
         else -> words("df_some_watched", p.watched, p.total)
     }
