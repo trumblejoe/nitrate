@@ -16,11 +16,11 @@ public enum ChannelError
 }
 
 /// <summary>A refused channel request.</summary>
-public class ChannelException : Exception
+public class ChannelException : SaidException
 {
     /// <summary>Initializes a new instance of the <see cref="ChannelException"/> class.</summary>
-    public ChannelException(ChannelError error, string message)
-        : base(message) => Error = error;
+    public ChannelException(ChannelError error, Said said)
+        : base(said) => Error = error;
 
     /// <summary>Gets why.</summary>
     public ChannelError Error { get; }
@@ -276,24 +276,24 @@ public class ChannelHub
     {
         if (string.IsNullOrWhiteSpace(e.Name))
         {
-            throw new ChannelException(ChannelError.Invalid, "A channel needs a name.");
+            throw new ChannelException(ChannelError.Invalid, Said.It("channel_channel_needs_name", "A channel needs a name."));
         }
 
         if (e.Sources.Count == 0 && (e.Blocks ?? Array.Empty<ChannelBlock>()).All(b => b.Sources.Count == 0))
         {
-            throw new ChannelException(ChannelError.Invalid, "Add something for the channel to play.");
+            throw new ChannelException(ChannelError.Invalid, Said.It("channel_add_something_channel_play", "Add something for the channel to play."));
         }
 
         if (e.AlignMinutes is < 0 or > 60 || (e.AlignMinutes > 0 && 60 % e.AlignMinutes != 0))
         {
-            throw new ChannelException(ChannelError.Invalid, "Programs can start on 5, 10, 15, 30 or 60-minute marks.");
+            throw new ChannelException(ChannelError.Invalid, Said.It("channel_programs_start_5_10_15", "Programs can start on 5, 10, 15, 30 or 60-minute marks."));
         }
 
         foreach (var b in e.Blocks ?? Array.Empty<ChannelBlock>())
         {
             if (b.Days.Count == 0 || b.Days.Any(d => d is < 0 or > 6) || b.StartMinute is < 0 or >= 1440 || b.EndMinute is < 0 or > 1440)
             {
-                throw new ChannelException(ChannelError.Invalid, $"The time slot \"{b.Name}\" needs days and a time of day.");
+                throw new ChannelException(ChannelError.Invalid, Said.It("channel_slot_needs_days", $"The time slot \"{b.Name}\" needs days and a time of day.", b.Name));
             }
         }
     }
@@ -302,9 +302,9 @@ public class ChannelHub
     {
         if (!admin)
         {
-            throw new ChannelException(ChannelError.NotAdmin, "Only administrators can change channels.");
+            throw new ChannelException(ChannelError.NotAdmin, Said.It("channel_only_administrators_change_channels", "Only administrators can change channels."));
         }
     }
 
-    private static ChannelException NotFound() => new(ChannelError.NotFound, "No such channel.");
+    private static ChannelException NotFound() => new(ChannelError.NotFound, Said.It("channel_no_such_channel", "No such channel."));
 }

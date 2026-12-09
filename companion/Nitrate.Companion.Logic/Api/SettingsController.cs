@@ -99,7 +99,7 @@ public class SettingsController : ControllerBase
         }
         catch (Exception e) when (e is FormatException or InvalidOperationException)
         {
-            return BadRequest("A setting has a value of the wrong kind.");
+            return BadRequest(Said.It("settings_wrong_kind", "A setting has a value of the wrong kind.").Body);
         }
 
         _chats.Save(settings);

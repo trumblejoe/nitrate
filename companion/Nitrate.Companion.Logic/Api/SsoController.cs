@@ -55,7 +55,7 @@ public class SsoController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(body.DeviceId))
         {
-            return BadRequest("A device id is required.");
+            return BadRequest(Said.It("device_device_id_required", "A device id is required.").Body);
         }
 
         try
@@ -63,9 +63,9 @@ public class SsoController : ControllerBase
             var p = _sso.Start(new SsoDevice(body.DeviceId.Trim(), Clip(body.DeviceName, "Device"), Clip(body.App, "Nitrate"), Clip(body.AppVersion, "0")));
             return new SsoStarted(Pretty(p.Code), p.Secret, BaseUrl() + "/Nitrate/Sso/Login/" + p.Code, (long)SsoService.Lifetime.TotalMilliseconds);
         }
-        catch (InvalidOperationException e)
+        catch (SsoException e)
         {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, e.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, e.Said.Body);
         }
     }
 
@@ -78,9 +78,13 @@ public class SsoController : ControllerBase
         {
             return await _sso.Poll(body.Code ?? string.Empty, body.Secret ?? string.Empty).ConfigureAwait(false);
         }
+        catch (SsoException e)
+        {
+            return SsoPoll.Refused(SsoState.Failed, e.Said);
+        }
         catch (InvalidOperationException e)
         {
-            return new SsoPoll(SsoState.Failed, e.Message);
+            return SsoPoll.Refused(SsoState.Failed, Said.It("sso_failed", "The sign-in failed: " + e.Message, e.Message));
         }
     }
 
@@ -111,7 +115,7 @@ public class SsoController : ControllerBase
         {
             return Redirect(await _sso.AuthorizeUrl(code, RedirectUri(), HttpContext.RequestAborted).ConfigureAwait(false));
         }
-        catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (Exception e) when (e is SsoException or InvalidOperationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
             return Page("Could not sign in", $"<p>{WebUtility.HtmlEncode(e.Message)}</p>");
         }
@@ -133,7 +137,7 @@ public class SsoController : ControllerBase
 
         return p.User is { } user
             ? Page("Signed in", $"<p>You are signed in as <b>{WebUtility.HtmlEncode(user.Name)}</b> on {WebUtility.HtmlEncode(p.Device.DeviceName)}.</p><p>You can close this page and go back to Nitrate.</p>")
-            : Page("Could not sign in", $"<p>{WebUtility.HtmlEncode(p.Error ?? "Something went wrong.")}</p><p>Start again on your device.</p>");
+            : Page("Could not sign in", $"<p>{WebUtility.HtmlEncode(p.Error?.English ?? "Something went wrong.")}</p><p>Start again on your device.</p>");
     }
 
     private static string Clip(string? s, string fallback) =>

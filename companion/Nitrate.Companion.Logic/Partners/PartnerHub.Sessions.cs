@@ -14,7 +14,7 @@ public partial class PartnerHub
         lock (_lock)
         {
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             titles = g.Titles.Select(t => t.Id).ToList();
             result = (g.Id, g.Members.ToList(), g.TitleNames);
         }
@@ -22,7 +22,7 @@ public partial class PartnerHub
         // Outside the lock: it reads the library.
         if (!Holds(titles, itemId, user))
         {
-            throw new PartnerException(PartnerError.Invalid, "Only what is in the group's titles can be watched in its Group Watch Session.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_what_groups_titles_watched", "Only what is in the group's titles can be watched in its Group Watch Session."));
         }
 
         return result;

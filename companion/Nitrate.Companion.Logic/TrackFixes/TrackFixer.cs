@@ -77,22 +77,11 @@ public record PreviewLineOut(long StartMs, long EndMs, string Text, string Why, 
 public record TrackPreviewOut(string Id, IReadOnlyList<PreviewLineOut> Lines, IReadOnlyDictionary<string, int> Evidence, string? Note);
 
 /// <summary>Why a fix could not be made: shown to the admin as it is.</summary>
-public class TrackFixException : Exception
+public class TrackFixException : SaidException
 {
     /// <summary>Initializes a new instance of the <see cref="TrackFixException"/> class.</summary>
-    public TrackFixException(string message)
-        : base(message)
-    {
-    }
-
-    /// <summary>Initializes a new instance of the <see cref="TrackFixException"/> class.</summary>
-    public TrackFixException()
-    {
-    }
-
-    /// <summary>Initializes a new instance of the <see cref="TrackFixException"/> class.</summary>
-    public TrackFixException(string message, Exception innerException)
-        : base(message, innerException)
+    public TrackFixException(Said said)
+        : base(said)
     {
     }
 }
@@ -181,14 +170,14 @@ public class TrackFixer
     {
         if (kind != "forced")
         {
-            throw new TrackFixException("Unknown kind of track.");
+            throw new TrackFixException(Said.It("trackfix_unknown_kind_track", "Unknown kind of track."));
         }
 
         lock (_batchLock)
         {
             if (_batch is { Running: true })
             {
-                throw new TrackFixException("Tracks are already being made for other titles. Wait for those to finish first.");
+                throw new TrackFixException(Said.It("trackfix_tracks_already_being_made_other", "Tracks are already being made for other titles. Wait for those to finish first."));
             }
 
             _batch = new TrackBatchOut(true, kind, language, items.Count, 0, 0, null, Array.Empty<BatchRefusalOut>(), _time.GetUtcNow().ToUnixTimeMilliseconds());
@@ -203,7 +192,7 @@ public class TrackFixer
                 string? refused = null;
                 try
                 {
-                    var source = SourceFor(itemId, language) ?? throw new TrackFixException("It has no full text subtitle track in that language.");
+                    var source = SourceFor(itemId, language) ?? throw new TrackFixException(Said.It("trackfix_no_full_text_subtitle_track", "It has no full text subtitle track in that language."));
                     using var limit = new CancellationTokenSource(MakeTrackLimit);
                     await MakeTrackAsync(user, itemId, kind, source, limit.Token).ConfigureAwait(false);
                 }
@@ -365,22 +354,22 @@ public class TrackFixer
         var (item, path) = VideoOf(itemId);
         if (!path.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase))
         {
-            throw new TrackFixException("Only MKV files can be changed in place.");
+            throw new TrackFixException(Said.It("trackfix_only_mkv_files_changed_place", "Only MKV files can be changed in place."));
         }
 
         if (changes.Count == 0)
         {
-            throw new TrackFixException("No changes were asked for.");
+            throw new TrackFixException(Said.It("trackfix_no_changes_were_asked", "No changes were asked for."));
         }
 
         var streams = _sources.GetMediaStreams(itemId).Where(s => !s.IsExternal).ToList();
         var mkv = Guard(() => MkvTags.Read(path));
         foreach (var change in changes)
         {
-            var stream = streams.FirstOrDefault(s => s.Index == change.Index) ?? throw new TrackFixException($"The title has no track {change.Index} inside its file.");
+            var stream = streams.FirstOrDefault(s => s.Index == change.Index) ?? throw new TrackFixException(Said.It("trackfix_no_track_in_file", $"The title has no track {change.Index} inside its file.", change.Index));
             if (change.Index >= mkv.Count || !SameTrack(stream, mkv[change.Index]))
             {
-                throw new TrackFixException("The file's tracks do not match what the server lists. Scan the library, then try again.");
+                throw new TrackFixException(Said.It("trackfix_files_tracks_do_not_match", "The file's tracks do not match what the server lists. Scan the library, then try again."));
             }
         }
 
@@ -458,13 +447,13 @@ public class TrackFixer
         {
             if (picking.Sup != null)
             {
-                throw new TrackFixException("Lines cannot be left out of a picture track's forced subtitles.");
+                throw new TrackFixException(Said.It("trackfix_lines_cannot_left_out_picture", "Lines cannot be left out of a picture track's forced subtitles."));
             }
 
             picking = picking with { Picked = picking.Picked.Where((_, i) => !leaveOut.Contains(i)).ToList() };
             if (picking.Picked.Count == 0)
             {
-                throw new TrackFixException("Every line was left out, so there is nothing to make.");
+                throw new TrackFixException(Said.It("trackfix_every_line_left_out_nothing", "Every line was left out, so there is nothing to make."));
             }
         }
 
@@ -474,7 +463,7 @@ public class TrackFixer
             : MadePath(path, picking.SourceLanguage, kind, full.IsAss);
         if (MadeAlready(path, picking.SourceLanguage, kind))
         {
-            throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
+            throw new TrackFixException(Said.It("trackfix_track_made_earlier_already_beside", "A track made earlier is already beside this video. Undo it first to make it again."));
         }
 
         try
@@ -493,7 +482,7 @@ public class TrackFixer
         }
         catch (UnauthorizedAccessException)
         {
-            throw new TrackFixException("Jellyfin does not have permission to write to this title's folder.");
+            throw new TrackFixException(Said.It("trackfix_no_permission_folder", "Jellyfin does not have permission to write to this title's folder."));
         }
 
         var (copies, copyNote) = CopyToVersions(item, path, made, picking.SourceLanguage, kind);
@@ -538,7 +527,7 @@ public class TrackFixer
         var (item, _) = VideoOf(itemId);
         var streams = _sources.GetMediaStreams(itemId).ToList();
         var source = streams.FirstOrDefault(s => s.Index == index && s.Type == MediaStreamType.Subtitle && s.IsTextSubtitleStream)
-            ?? throw new TrackFixException("The title has no such text subtitle track.");
+            ?? throw new TrackFixException(Said.It("trackfix_title_no_such_text_subtitle", "The title has no such text subtitle track."));
         var key = $"{itemId:N}:{index}";
         var version = string.Join(';', new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(streams.Select(s => $"{s.Index}:{s.Codec}:{s.Path}")));
         var kept = _db.Record(LinesKind, Owner, key) is { } json ? JsonSerializer.Deserialize<LinesRecord>(json, Json) : null;
@@ -622,12 +611,12 @@ public class TrackFixer
     {
         if (!PgsCodecs.Contains(source.Codec ?? string.Empty))
         {
-            throw new TrackFixException("Forced subtitles can only be taken from a Blu-ray picture track (PGS).");
+            throw new TrackFixException(Said.It("trackfix_forced_subtitles_only_taken_blu", "Forced subtitles can only be taken from a Blu-ray picture track (PGS)."));
         }
 
         if (MadeAlready(path, source.Language, "forced"))
         {
-            throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
+            throw new TrackFixException(Said.It("trackfix_track_made_earlier_already_beside", "A track made earlier is already beside this video. Undo it first to make it again."));
         }
 
         byte[] sup;
@@ -638,13 +627,13 @@ public class TrackFixer
         else
         {
             sup = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ExtractSupAsync(path, source.Index, cancellationToken), cancellationToken, priority: true).ConfigureAwait(false)
-                ?? throw new TrackFixException("The picture subtitles could not be read from the file.");
+                ?? throw new TrackFixException(Said.It("trackfix_picture_subtitles_could_not_read", "The picture subtitles could not be read from the file."));
         }
 
         var (forced, shown) = PgsForced.ForcedOnly(sup);
         if (shown.Count == 0)
         {
-            throw new TrackFixException("This track marks none of its subtitles as forced.");
+            throw new TrackFixException(Said.It("trackfix_track_marks_none_subtitles_as", "This track marks none of its subtitles as forced."));
         }
 
         var all = PgsForced.Read(sup).Count(s => s.Type == PgsForced.Pcs && PgsForced.Objects(s.Payload).Count > 0);
@@ -687,13 +676,13 @@ public class TrackFixer
     {
         if (kind != "forced")
         {
-            throw new TrackFixException("Unknown kind of track.");
+            throw new TrackFixException(Said.It("trackfix_unknown_kind_track", "Unknown kind of track."));
         }
 
         var (item, path) = VideoOf(itemId);
         var streams = _sources.GetMediaStreams(itemId).ToList();
         var source = streams.FirstOrDefault(s => s.Index == sourceIndex && s.Type == MediaStreamType.Subtitle)
-            ?? throw new TrackFixException("The title has no such subtitle track.");
+            ?? throw new TrackFixException(Said.It("trackfix_title_no_such_subtitle_track", "The title has no such subtitle track."));
         if (PgsCodecs.Contains(source.Codec ?? string.Empty))
         {
             return await PickForcedAsync(itemId, item, path, source, cancellationToken).ConfigureAwait(false);
@@ -701,19 +690,19 @@ public class TrackFixer
 
         if (!source.IsTextSubtitleStream)
         {
-            throw new TrackFixException("Tracks can only be made from text subtitles or Blu-ray picture subtitles.");
+            throw new TrackFixException(Said.It("trackfix_tracks_only_made_text_subtitles", "Tracks can only be made from text subtitles or Blu-ray picture subtitles."));
         }
 
         if (IsMade(source) || All().Any(f => !f.Undone && f.MadeFile != null && string.Equals(f.MadeFile, source.Path, StringComparison.Ordinal)))
         {
-            throw new TrackFixException("This track was made by Nitrate. Make tracks from the title's own full subtitle track.");
+            throw new TrackFixException(Said.It("trackfix_track_made_by_nitrate_make", "This track was made by Nitrate. Make tracks from the title's own full subtitle track."));
         }
 
         var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, source, cancellationToken, priority: true).ConfigureAwait(false);
         var full = TrackPicking.Read(text, extension);
         if (MadeAlready(path, source.Language, kind))
         {
-            throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
+            throw new TrackFixException(Said.It("trackfix_track_made_earlier_already_beside", "A track made earlier is already beside this video. Undo it first to make it again."));
         }
 
         // The audio the track goes with: chosen by the admin, else the audio in the subtitles' own
@@ -721,12 +710,12 @@ public class TrackFixer
         var language = source.Language;
         var audioKnown = streams.Where(s => s.Type == MediaStreamType.Audio).All(s => Language3(s.Language) != null);
         var audio = audioIndex is { } chosen
-            ? streams.FirstOrDefault(s => s.Type == MediaStreamType.Audio && s.Index == chosen) ?? throw new TrackFixException("The title has no such audio track.")
+            ? streams.FirstOrDefault(s => s.Type == MediaStreamType.Audio && s.Index == chosen) ?? throw new TrackFixException(Said.It("trackfix_title_no_such_audio_track", "The title has no such audio track."))
             : streams.Where(s => s.Type == MediaStreamType.Audio && Language3(s.Language) != null && Language3(s.Language) == Language3(language)).OrderByDescending(s => s.IsDefault).FirstOrDefault();
         if (audio == null && Language3(language) != null && audioKnown)
         {
             // With only audio in other languages every line needs translating: the full track is the one to show.
-            throw new TrackFixException($"This title has no {EnglishName(language)} audio track, so a forced track would have nothing to go with. With its other audio, the full {EnglishName(language)} track is the one to use.");
+            throw new TrackFixException(Said.It("trackfix_forced_no_audio", $"This title has no {EnglishName(language)} audio track, so a forced track would have nothing to go with. With its other audio, the full {EnglishName(language)} track is the one to use.", EnglishName(language)));
         }
 
         audio ??= streams.Where(s => s.Type == MediaStreamType.Audio).OrderByDescending(s => s.IsDefault).FirstOrDefault();
@@ -864,7 +853,9 @@ public class TrackFixer
         }.Where(n => n != null));
         if (picked.Count == 0)
         {
-            throw new TrackFixException("No signs, songs or lines in another language could be identified for this audio." + (note.Length == 0 ? string.Empty : " " + note));
+            throw new TrackFixException(note.Length == 0
+                ? Said.It("trackfix_no_signs_found", "No signs, songs or lines in another language could be identified for this audio.")
+                : Said.It("trackfix_no_signs_found_note", "No signs, songs or lines in another language could be identified for this audio. " + note, note));
         }
 
         KeepHeard(itemId, sourceIndex, keptForeign);
@@ -883,22 +874,22 @@ public class TrackFixer
     {
         if (string.IsNullOrWhiteSpace(script) || !script.TrimStart().StartsWith("[Script Info]", StringComparison.OrdinalIgnoreCase))
         {
-            throw new TrackFixException("That is not a subtitle script.");
+            throw new TrackFixException(Said.It("trackfix_not_subtitle_script", "That is not a subtitle script."));
         }
 
         if (script.Length > MaxStyledScript)
         {
-            throw new TrackFixException("The subtitle script is too large.");
+            throw new TrackFixException(Said.It("trackfix_subtitle_script_too_large", "The subtitle script is too large."));
         }
 
         var (item, path) = VideoOf(itemId);
         var source = _sources.GetMediaStreams(itemId).FirstOrDefault(s => s.Index == sourceIndex && s.Type == MediaStreamType.Subtitle)
-            ?? throw new TrackFixException("The title has no such subtitle track.");
+            ?? throw new TrackFixException(Said.It("trackfix_title_no_such_subtitle_track", "The title has no such subtitle track."));
         var language3 = string.IsNullOrWhiteSpace(source.Language) ? "und" : source.Language.ToLowerInvariant();
         var made = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, $"{System.IO.Path.GetFileNameWithoutExtension(path)}.{language3}.Styled.ass");
         if (File.Exists(made))
         {
-            throw new TrackFixException("A styled track made earlier is already beside this video. Undo it first to save it again.");
+            throw new TrackFixException(Said.It("trackfix_styled_track_made_earlier_already", "A styled track made earlier is already beside this video. Undo it first to save it again."));
         }
 
         try
@@ -907,7 +898,7 @@ public class TrackFixer
         }
         catch (UnauthorizedAccessException)
         {
-            throw new TrackFixException("Jellyfin does not have permission to write to this title's folder.");
+            throw new TrackFixException(Said.It("trackfix_no_permission_folder", "Jellyfin does not have permission to write to this title's folder."));
         }
 
         var lines = script.Split('\n').Count(l => l.StartsWith("Dialogue:", StringComparison.Ordinal));
@@ -923,23 +914,23 @@ public class TrackFixer
     /// <summary>Undoes change [id]: puts the tags back (only if the file is unchanged since), or removes the made track.</summary>
     public async Task<TrackFixOut> UndoAsync(string user, string id, CancellationToken cancellationToken)
     {
-        var fix = All().FirstOrDefault(f => f.Id == id) ?? throw new TrackFixException("No such change.");
+        var fix = All().FirstOrDefault(f => f.Id == id) ?? throw new TrackFixException(Said.It("trackfix_no_such_change", "No such change."));
         if (fix.Undone)
         {
-            throw new TrackFixException("This change has already been undone.");
+            throw new TrackFixException(Said.It("trackfix_change_already_been_undone", "This change has already been undone."));
         }
 
         if (fix.Kind == "tags")
         {
             if (!File.Exists(fix.Path))
             {
-                throw new TrackFixException("The file is no longer there.");
+                throw new TrackFixException(Said.It("trackfix_file_no_longer", "The file is no longer there."));
             }
 
             var info = new FileInfo(fix.Path);
             if (info.Length != fix.FileLength || new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeMilliseconds() != fix.FileWritten)
             {
-                throw new TrackFixException("The file has changed since, so the earlier tags cannot be put back safely.");
+                throw new TrackFixException(Said.It("trackfix_file_changed_since_earlier_tags", "The file has changed since, so the earlier tags cannot be put back safely."));
             }
 
             await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(
@@ -962,7 +953,7 @@ public class TrackFixer
             }
             catch (UnauthorizedAccessException)
             {
-                throw new TrackFixException("Jellyfin does not have permission to remove the track.");
+                throw new TrackFixException(Said.It("trackfix_no_permission_remove", "Jellyfin does not have permission to remove the track."));
             }
         }
 
@@ -997,10 +988,10 @@ public class TrackFixer
 
     private (BaseItem Item, string Path) VideoOf(Guid itemId)
     {
-        var item = _library.GetItemById(itemId) ?? throw new TrackFixException("No such title.");
+        var item = _library.GetItemById(itemId) ?? throw new TrackFixException(Said.It("trackfix_no_such_title", "No such title."));
         if (item is not Video || string.IsNullOrEmpty(item.Path) || !File.Exists(item.Path))
         {
-            throw new TrackFixException("The title's file could not be found on the server.");
+            throw new TrackFixException(Said.It("trackfix_titles_file_could_not_found", "The title's file could not be found on the server."));
         }
 
         return (item, item.Path);
@@ -1178,15 +1169,15 @@ public class TrackFixer
         }
         catch (MkvTagException e)
         {
-            throw new TrackFixException(e.Message);
+            throw new TrackFixException(e.Said);
         }
         catch (UnauthorizedAccessException)
         {
-            throw new TrackFixException("Jellyfin does not have permission to change this file.");
+            throw new TrackFixException(Said.It("trackfix_no_permission_change", "Jellyfin does not have permission to change this file."));
         }
         catch (IOException e)
         {
-            throw new TrackFixException("The file could not be changed: " + e.Message);
+            throw new TrackFixException(Said.It("trackfix_file_not_changed", "The file could not be changed: " + e.Message, e.Message));
         }
     }
 

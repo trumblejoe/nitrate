@@ -64,9 +64,11 @@ public class CatalogsController : ControllerBase
             if (!response.IsSuccessStatusCode)
             {
                 // The app's own sign-in is fine: a refusal is the catalog's, said in words.
-                return Problem(
-                    status is 401 or 403 ? "The catalog did not accept the sign-in details set up on the server." : $"The catalog responded with {status}.",
-                    statusCode: status == 404 ? 404 : 502);
+                return StatusCode(
+                    status == 404 ? 404 : 502,
+                    (status is 401 or 403
+                        ? Said.It("catalog_sign_in_refused", "The catalog did not accept the sign-in details set up on the server.")
+                        : Said.It("catalog_status", $"The catalog responded with {status}.", status)).Body);
             }
 
             Response.Headers.CacheControl = "private, max-age=600";
@@ -80,7 +82,7 @@ public class CatalogsController : ControllerBase
         }
         catch (CatalogFetchException e)
         {
-            return Problem(e.Message, statusCode: e.Status);
+            return StatusCode(e.Status, e.Said.Body);
         }
     }
 
@@ -102,11 +104,11 @@ public class CatalogsController : ControllerBase
         }
         catch (CatalogFetchException e)
         {
-            return Problem(e.Message, statusCode: e.Status);
+            return StatusCode(e.Status, e.Said.Body);
         }
         catch (Exception e) when (e is InvalidDataException or IOException or InvalidOperationException or NotSupportedException)
         {
-            return Problem("The book's file could not be read: " + e.Message, statusCode: StatusCodes.Status422UnprocessableEntity);
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, Said.It("comic_book_unreadable", "The book's file could not be read: " + e.Message, e.Message).Body);
         }
     }
 
@@ -134,7 +136,7 @@ public class CatalogsController : ControllerBase
         }
         catch (CatalogFetchException e)
         {
-            return Problem(e.Message, statusCode: e.Status);
+            return StatusCode(e.Status, e.Said.Body);
         }
     }
 
@@ -156,7 +158,7 @@ public class CatalogsController : ControllerBase
         }
         catch (CatalogFetchException e)
         {
-            return Problem(e.Message, statusCode: e.Status);
+            return StatusCode(e.Status, e.Said.Body);
         }
     }
 

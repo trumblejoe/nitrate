@@ -9,10 +9,12 @@ package dev.nitrate.core.words
  * [args] are names and numbers (from the server, the file or the user), more [Words] (put into words
  * first), a [Clock] or a [Weekday] (written the platform's way for the user's language). With a
  * [count] the entry is a plural (`<plurals>`), chosen by it. A [key] that's empty joins its [args]
- * as they are ([plain], [joined]). They can be stored as JSON ([WordsSerializer]).
+ * as they are ([plain], [joined]). [otherwise] is shown where the strings file has no [key] (words
+ * whose code came from elsewhere: the Companion's refusals, `srv_` entries, from a newer Companion).
+ * They can be stored as JSON ([WordsSerializer]).
  */
 @kotlinx.serialization.Serializable(with = WordsSerializer::class)
-data class Words(val key: String, val args: List<Any> = emptyList(), val count: Int? = null) {
+data class Words(val key: String, val args: List<Any> = emptyList(), val count: Int? = null, val otherwise: String? = null) {
     companion object {
         /** Text that's already words (a library's name, a title): shown as it is, in every language. */
         fun plain(text: String) = Words("", listOf(text))

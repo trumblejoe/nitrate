@@ -182,7 +182,7 @@ public class SsoTests
         Assert.Equal(Ann, back!.User!.Value.Id);
         var (_, unverified, _) = await SignIn(_ => new() { ["preferred_username"] = "annie", ["email"] = "ann@example.com", ["email_verified"] = false });
         Assert.Null(unverified!.User);
-        Assert.Contains("No Jellyfin account matches annie", unverified.Error, StringComparison.Ordinal);
+        Assert.Contains("No Jellyfin account matches annie", unverified.Error!.English, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public class SsoTests
         var start = _sso.Start(Tv);
         var asked = Query(await _sso.AuthorizeUrl(start.Code, "https://jf.example/cb"));
         var back = await _sso.Callback(asked["state"], null, "access_denied", "User cancelled");
-        Assert.Contains("User cancelled", back!.Error, StringComparison.Ordinal);
+        Assert.Contains("User cancelled", back!.Error!.English, StringComparison.Ordinal);
         Assert.Equal(SsoState.Failed, (await _sso.Poll(start.Code, start.Secret)).State);
     }
 
@@ -257,6 +257,6 @@ public class SsoTests
     public void NothingStartsWhenSwitchedOff()
     {
         _settings = _settings with { Enabled = false };
-        Assert.Throws<InvalidOperationException>(() => _sso.Start(Tv));
+        Assert.Throws<SsoException>(() => _sso.Start(Tv));
     }
 }

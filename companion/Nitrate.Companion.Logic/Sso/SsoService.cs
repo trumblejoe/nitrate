@@ -50,7 +50,7 @@ public class PendingSignIn
     public (Guid Id, string Name)? User { get; set; }
 
     /// <summary>Gets or sets why it failed.</summary>
-    public string? Error { get; set; }
+    public Said? Error { get; set; }
 }
 
 /// <summary>Where a sign-in is, as the device sees it.</summary>
@@ -69,8 +69,21 @@ public enum SsoState
     Expired,
 }
 
-/// <summary>A sign-in's state, as the device collects it.</summary>
-public record SsoPoll(SsoState State, string? Message = null, string? AccessToken = null, Guid? UserId = null, string? UserName = null);
+/// <summary>A sign-in's state, as the device collects it; when it failed or lapsed, why (<see cref="Message"/> in English, <see cref="Code"/> and <see cref="Args"/> for the apps, as in <see cref="Refusal"/>).</summary>
+public record SsoPoll(SsoState State, string? Message = null, string? AccessToken = null, Guid? UserId = null, string? UserName = null)
+{
+    /// <summary>Gets the apps' strings entry for why, without its <c>srv_</c> prefix.</summary>
+    public string? Code { get; init; }
+
+    /// <summary>Gets the values for its placeholders.</summary>
+    public IReadOnlyList<string>? Args { get; init; }
+
+    /// <summary>A sign-in that failed or lapsed, and why.</summary>
+    /// <param name="state">Failed or lapsed.</param>
+    /// <param name="why">Why.</param>
+    /// <returns>The state.</returns>
+    public static SsoPoll Refused(SsoState state, Said why) => new(state, why.English) { Code = why.Code, Args = why.Args };
+}
 
 /// <summary>
 /// Signing in to Jellyfin with an OpenID Connect provider. A device starts a sign-in and shows
@@ -111,7 +124,7 @@ public class SsoService
 
     /// <summary>The sign-ins under way, for the next logic.</summary>
     public IReadOnlyList<PendingSignInState> ExportState() => _pending.Values.Select(p => new PendingSignInState(
-        p.Code, p.Secret, p.Device, p.Expires, p.State, p.Nonce, p.Verifier, p.RedirectUri, p.User?.Id, p.User?.Name, p.Error)).ToList();
+        p.Code, p.Secret, p.Device, p.Expires, p.State, p.Nonce, p.Verifier, p.RedirectUri, p.User?.Id, p.User?.Name, p.Error?.English, p.Error)).ToList();
 
     /// <summary>Takes the sign-ins the previous logic had under way.</summary>
     public void ImportState(IEnumerable<PendingSignInState> pending)
@@ -129,7 +142,7 @@ public class SsoService
                 Verifier = p.Verifier,
                 RedirectUri = p.RedirectUri,
                 User = p.UserId is { } id ? (id, p.UserName ?? string.Empty) : null,
-                Error = p.Error,
+                Error = p.Why ?? (p.Error is { } e ? Said.It("sso_failed", "The sign-in failed: " + e, e) : null),
             };
         }
     }
@@ -139,13 +152,13 @@ public class SsoService
     {
         if (!Settings.Ready)
         {
-            throw new InvalidOperationException("Single sign-on is not set up on this server.");
+            throw new SsoException(Said.It("sso_not_set_up", "Single sign-on is not set up on this server."));
         }
 
         Prune();
         if (_pending.Count >= MaxPending)
         {
-            throw new InvalidOperationException("Too many sign-ins are waiting. Try again in a few minutes.");
+            throw new SsoException(Said.It("sso_too_many_waiting", "Too many sign-ins are waiting. Try again in a few minutes."));
         }
 
         while (true)
@@ -175,7 +188,7 @@ public class SsoService
     /// <summary>Where to send the browser to sign in at the provider, for the sign-in <paramref name="code"/>.</summary>
     public async Task<string> AuthorizeUrl(string code, string redirectUri, CancellationToken ct = default)
     {
-        var p = Find(code) ?? throw new InvalidOperationException("This sign-in has lapsed. Start again on your device.");
+        var p = Find(code) ?? throw new SsoException(Said.It("sso_lapsed_on_device", "This sign-in has lapsed. Start again on your device."));
         var s = Settings;
         var meta = await Discovery(s, ct).ConfigureAwait(false);
         var endpoint = meta.GetProperty("authorization_endpoint").GetString()!;
@@ -216,7 +229,9 @@ public class SsoService
         p.State = null;
         if (error is not null || code is null)
         {
-            p.Error = "The sign-in was refused: " + (errorDescription ?? error ?? "no code was returned");
+            p.Error = (errorDescription ?? error) is { } refused
+                ? Said.It("sso_refused_because", "The sign-in was refused: " + refused, refused)
+                : Said.It("sso_refused_no_code", "The sign-in was refused: no code was returned");
             return p;
         }
 
@@ -225,9 +240,13 @@ public class SsoService
             var claims = await Exchange(p, code, ct).ConfigureAwait(false);
             p.User = Match(claims);
         }
-        catch (Exception e) when (e is TokenException or HttpRequestException or InvalidOperationException or JsonException or KeyNotFoundException or TaskCanceledException)
+        catch (SsoException e)
         {
-            p.Error = e.Message;
+            p.Error = e.Said;
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or JsonException or KeyNotFoundException or TaskCanceledException)
+        {
+            p.Error = Said.It("sso_failed", "The sign-in failed: " + e.Message, e.Message);
         }
 
         return p;
@@ -242,13 +261,13 @@ public class SsoService
         var p = Find(code);
         if (p is null || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(p.Secret), Encoding.ASCII.GetBytes(secret)))
         {
-            return new SsoPoll(SsoState.Expired, "This sign-in has lapsed. Start again.");
+            return SsoPoll.Refused(SsoState.Expired, Said.It("sso_lapsed", "This sign-in has lapsed. Start again."));
         }
 
         if (p.Error is not null)
         {
             _pending.TryRemove(p.Code, out _);
-            return new SsoPoll(SsoState.Failed, p.Error);
+            return SsoPoll.Refused(SsoState.Failed, p.Error);
         }
 
         if (p.User is not { } user || !_pending.TryRemove(p.Code, out _))
@@ -274,7 +293,7 @@ public class SsoService
                 : new List<string>();
             if (!groups.Contains(s.RequiredGroup, StringComparer.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException($"Your account is not in the \"{s.RequiredGroup}\" group this server requires.");
+                throw new SsoException(Said.It("sso_not_in_group", $"Your account is not in the \"{s.RequiredGroup}\" group this server requires.", s.RequiredGroup));
             }
         }
 
@@ -301,8 +320,10 @@ public class SsoService
             return byEmail;
         }
 
-        throw new InvalidOperationException(
-            $"No Jellyfin account matches {username ?? email ?? subject ?? "you"}. Ask the server's administrator to add one or to link yours.");
+        var who = username ?? email ?? subject;
+        throw new SsoException(who is null
+            ? Said.It("sso_no_account", "No Jellyfin account matches you. Ask the server's administrator to add one or to link yours.")
+            : Said.It("sso_no_account_for", $"No Jellyfin account matches {who}. Ask the server's administrator to add one or to link yours.", who));
     }
 
     private async Task<JsonElement> Exchange(PendingSignIn p, string code, CancellationToken ct)
@@ -330,14 +351,14 @@ public class SsoService
         var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException($"The provider refused the sign-in ({(int)response.StatusCode}): {Short(body)}");
+            throw new SsoException(Said.It("sso_provider_refused_status", $"The provider refused the sign-in ({(int)response.StatusCode}): {Short(body)}", (int)response.StatusCode, Short(body)));
         }
 
         var tokens = JsonDocument.Parse(body).RootElement;
         var idToken = tokens.TryGetProperty("id_token", out var it) ? it.GetString() : null;
         if (idToken is null)
         {
-            throw new TokenException("The provider sent no id token (is \"openid\" among the scopes?)");
+            throw new SsoException(Said.It("sso_provider_sent_no_id_token", "The provider sent no id token (is \"openid\" among the scopes?)"));
         }
 
         var claims = await Validate(idToken, p.Nonce!, meta, s, ct).ConfigureAwait(false);
@@ -392,13 +413,13 @@ public class SsoService
 
         if (!verified)
         {
-            throw new TokenException("The id token's signature is not valid.");
+            throw new SsoException(Said.It("sso_id_tokens_signature_not_valid", "The id token's signature is not valid."));
         }
 
         var issuer = meta.TryGetProperty("issuer", out var iss) ? iss.GetString() : s.Issuer;
         if (Str(claims, "iss") is not { } tokenIssuer || tokenIssuer.TrimEnd('/') != issuer?.TrimEnd('/'))
         {
-            throw new TokenException("The id token is from another issuer.");
+            throw new SsoException(Said.It("sso_id_token_another_issuer", "The id token is from another issuer."));
         }
 
         var audiences = claims.TryGetProperty("aud", out var aud)
@@ -406,28 +427,28 @@ public class SsoService
             : new List<string?>();
         if (!audiences.Contains(s.ClientId) || (audiences.Count > 1 && Str(claims, "azp") is { } azp && azp != s.ClientId))
         {
-            throw new TokenException("The id token is for another application.");
+            throw new SsoException(Said.It("sso_id_token_another_application", "The id token is for another application."));
         }
 
         var now = _time.GetUtcNow();
         if (!claims.TryGetProperty("exp", out var exp) || DateTimeOffset.FromUnixTimeSeconds(exp.GetInt64()) + Skew < now)
         {
-            throw new TokenException("The id token has expired.");
+            throw new SsoException(Said.It("sso_id_token_expired", "The id token has expired."));
         }
 
         if (claims.TryGetProperty("iat", out var iat) && DateTimeOffset.FromUnixTimeSeconds(iat.GetInt64()) - Skew > now)
         {
-            throw new TokenException("The id token is from the future (check the server's clock).");
+            throw new SsoException(Said.It("sso_id_token_future_check_servers", "The id token is from the future (check the server's clock)."));
         }
 
         if (Str(claims, "nonce") != nonce)
         {
-            throw new TokenException("The id token was not issued for this sign-in.");
+            throw new SsoException(Said.It("sso_id_token_not_issued_sign", "The id token was not issued for this sign-in."));
         }
 
         if (Str(claims, "sub") is null)
         {
-            throw new TokenException("The id token does not name a user.");
+            throw new SsoException(Said.It("sso_id_token_does_not_name", "The id token does not name a user."));
         }
 
         return claims;
@@ -453,7 +474,7 @@ public class SsoService
             var doc = JsonDocument.Parse(body).RootElement.Clone();
             if (!doc.TryGetProperty("authorization_endpoint", out _) || !doc.TryGetProperty("token_endpoint", out _))
             {
-                throw new InvalidOperationException("The provider's discovery document has no sign-in addresses.");
+                throw new SsoException(Said.It("sso_discovery_no_addresses", "The provider's discovery document has no sign-in addresses."));
             }
 
             _discovery = (s.Issuer, doc, now);

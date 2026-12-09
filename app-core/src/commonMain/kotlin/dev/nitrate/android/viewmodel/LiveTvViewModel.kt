@@ -52,7 +52,7 @@ class LiveTvViewModel(private val server: MediaServer, private val now: () -> Lo
                     _state.update { it.copy(channels = channels, error = null, nowMs = now()) }
                     loadGuide()
                 }
-                .onFailure { e -> _state.update { it.copy(channels = it.channels ?: emptyList(), error = e.message ?: "Could not load the channels") } }
+                .onFailure { e -> val why = e.said() ?: words("channels_failed_to_load").string(); _state.update { it.copy(channels = it.channels ?: emptyList(), error = why) } }
             _state.update { it.copy(recordings = runCatching { server.recordings() }.getOrDefault(emptyList())) }
         }
     }

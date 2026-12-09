@@ -196,15 +196,15 @@ public class MovieNightTests
         var (nights, _, _) = Setup();
         var n = nights.Start(Joe, Tv, new GuestRules(new[] { Films }));
         string Message(Action a) => Assert.Throws<PartnerException>(a).Message;
-        Assert.Equal(MovieNights.Ended, Message(() => nights.GuestGet("not-a-code", null)));
-        Assert.Equal(MovieNights.Ended, Message(() => nights.GuestAdd(n.Code!, Guid.NewGuid(), Arrival)));
+        Assert.Equal(MovieNights.Ended.English, Message(() => nights.GuestGet("not-a-code", null)));
+        Assert.Equal(MovieNights.Ended.English, Message(() => nights.GuestAdd(n.Code!, Guid.NewGuid(), Arrival)));
         _time.Advance(MovieNights.Lasts);
-        Assert.Equal(MovieNights.Ended, Message(() => nights.GuestGet(n.Code!, null)));
-        Assert.Equal(MovieNights.Ended, Message(() => nights.Get(Joe, n.Id)));
+        Assert.Equal(MovieNights.Ended.English, Message(() => nights.GuestGet(n.Code!, null)));
+        Assert.Equal(MovieNights.Ended.English, Message(() => nights.Get(Joe, n.Id)));
 
         var again = nights.Start(Joe, Tv, null);
         nights.End(Joe, again.Id);
-        Assert.Equal(MovieNights.Ended, Message(() => nights.GuestGet(again.Code!, null)));
+        Assert.Equal(MovieNights.Ended.English, Message(() => nights.GuestGet(again.Code!, null)));
     }
 
     [Fact]

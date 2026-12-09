@@ -123,11 +123,11 @@ public enum EditOutcome
 public record EditsPage(IReadOnlyList<StoredEdit> Edits, long Version, IReadOnlyList<Presence> Presence, long Stamp);
 
 /// <summary>Why a request about a script was refused.</summary>
-public class ScriptException : Exception
+public class ScriptException : SaidException
 {
     /// <summary>Initializes a new instance of the <see cref="ScriptException"/> class.</summary>
-    public ScriptException(ScriptError error, string message)
-        : base(message) => Error = error;
+    public ScriptException(ScriptError error, Said said)
+        : base(said) => Error = error;
 
     /// <summary>Gets what went wrong.</summary>
     public ScriptError Error { get; }

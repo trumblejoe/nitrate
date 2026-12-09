@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.library
 
+import dev.nitrate.android.words.saidText
 import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
@@ -79,7 +80,7 @@ fun LibraryScreen(
     val lib = library?.getOrNull()
     if (lib == null) {
         val failed = library?.exceptionOrNull()
-        if (failed != null) Box(Modifier.fillMaxSize(), Alignment.Center) { Text(failed.message ?: stringResource(R.string.library_screen_could_not_open)) }
+        if (failed != null) Box(Modifier.fillMaxSize(), Alignment.Center) { Text(failed.saidText() ?: stringResource(R.string.library_screen_could_not_open)) }
         else dev.nitrate.tv.ui.components.RowsPlaceholder()
         return
     }

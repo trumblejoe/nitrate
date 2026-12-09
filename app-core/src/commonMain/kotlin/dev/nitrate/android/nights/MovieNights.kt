@@ -167,7 +167,7 @@ class MovieNights(
             if (!nightsOn()) return@launch
             runCatching { server.startNight(rulesOf(stateFlow.value, open = true)) }
                 .onSuccess { n -> update { it.copy(night = n, guestUrl = n.code?.let(server::nightGuestUrl)) } }
-                .onFailure { e -> update { it.copy(error = e.message) } }
+                .onFailure { e -> val why = e.said(); update { it.copy(error = why) } }
         }
     }
 
@@ -404,7 +404,7 @@ class MovieNights(
         scope.launch {
             runCatching { call() }
                 .onSuccess { n -> update { s -> s.copy(night = n, people = withKinds(s.people, n), here = s.here + n.here.map { it.id }, error = null) } }
-                .onFailure { e -> update { it.copy(error = e.message) } }
+                .onFailure { e -> val why = e.said(); update { it.copy(error = why) } }
         }
     }
 

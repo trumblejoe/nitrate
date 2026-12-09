@@ -57,7 +57,7 @@ public class ScriptHub
         var body = text ?? string.Empty;
         if (body.Length > MaxLength)
         {
-            throw new ScriptException(ScriptError.Invalid, "The script is too long to share.");
+            throw new ScriptException(ScriptError.Invalid, Said.It("script_script_too_long_share", "The script is too long to share."));
         }
 
         var now = _time.GetUtcNow();
@@ -93,7 +93,7 @@ public class ScriptHub
         var list = members.Where(m => m != ownerId && m != Guid.Empty).Distinct().ToList();
         if (list.Count > MaxMembers)
         {
-            throw new ScriptException(ScriptError.Invalid, $"A script can be shared with at most {MaxMembers} people.");
+            throw new ScriptException(ScriptError.Invalid, Said.It("script_too_many_people", $"A script can be shared with at most {MaxMembers} people.", MaxMembers));
         }
 
         lock (_lock)
@@ -101,7 +101,7 @@ public class ScriptHub
             var live = Find(id, ownerId);
             if (live.Script.OwnerId != ownerId)
             {
-                throw new ScriptException(ScriptError.NotOwner, "Only the script's owner can change who it is shared with.");
+                throw new ScriptException(ScriptError.NotOwner, Said.It("script_only_scripts_owner_change_who", "Only the script's owner can change who it is shared with."));
             }
 
             live.Script.Members = list;
@@ -119,7 +119,7 @@ public class ScriptHub
             var live = Find(id, userId);
             if (live.Script.OwnerId == userId)
             {
-                throw new ScriptException(ScriptError.Invalid, "The owner cannot leave their own script; delete it instead, or keep it.");
+                throw new ScriptException(ScriptError.Invalid, Said.It("script_owner_cannot_leave_their_own", "The owner cannot leave their own script; delete it instead, or keep it."));
             }
 
             live.Script.Members.Remove(userId);
@@ -137,7 +137,7 @@ public class ScriptHub
             var live = Find(id, ownerId);
             if (live.Script.OwnerId != ownerId)
             {
-                throw new ScriptException(ScriptError.NotOwner, "Only the script's owner can delete it.");
+                throw new ScriptException(ScriptError.NotOwner, Said.It("script_only_scripts_owner_delete", "Only the script's owner can delete it."));
             }
 
             _scripts.Remove(id);
@@ -158,13 +158,13 @@ public class ScriptHub
     {
         if (string.IsNullOrWhiteSpace(editId) || editId.Length > 64)
         {
-            throw new ScriptException(ScriptError.Invalid, "A change requires an id.");
+            throw new ScriptException(ScriptError.Invalid, Said.It("script_change_requires_id", "A change requires an id."));
         }
 
         var hasText = ops is { ValueKind: JsonValueKind.Array };
         if (!hasText && records is not { Count: > 0 })
         {
-            throw new ScriptException(ScriptError.Invalid, "The change has no effect.");
+            throw new ScriptException(ScriptError.Invalid, Said.It("script_change_no_effect", "The change has no effect."));
         }
 
         lock (_lock)
@@ -179,7 +179,7 @@ public class ScriptHub
 
             if (baseVersion > script.Version || baseVersion < 0)
             {
-                throw new ScriptException(ScriptError.Invalid, "No such version.");
+                throw new ScriptException(ScriptError.Invalid, Said.It("script_no_such_version", "No such version."));
             }
 
             if (hasText && baseVersion != script.Version)
@@ -202,12 +202,12 @@ public class ScriptHub
                 }
                 catch (ArgumentException e)
                 {
-                    throw new ScriptException(ScriptError.Invalid, e.Message);
+                    throw new ScriptException(ScriptError.Invalid, Said.It("script_change_unreadable", "The change could not be applied: " + e.Message, e.Message));
                 }
 
                 if (text.Length > MaxLength)
                 {
-                    throw new ScriptException(ScriptError.Invalid, "The script would be too long.");
+                    throw new ScriptException(ScriptError.Invalid, Said.It("script_script_would_too_long", "The script would be too long."));
                 }
 
                 sceneId = SceneAt(text, ops!.Value);
@@ -264,7 +264,7 @@ public class ScriptHub
             script = Find(id, userId).Script;
             if (version < 0 || version > script.Version)
             {
-                throw new ScriptException(ScriptError.Invalid, "No such version.");
+                throw new ScriptException(ScriptError.Invalid, Said.It("script_no_such_version", "No such version."));
             }
         }
 
@@ -276,7 +276,7 @@ public class ScriptHub
             var page = _storage.ReadLog(id, from, 2_000);
             if (page.Count == 0)
             {
-                throw new ScriptException(ScriptError.Gone, "That version's history is not kept.");
+                throw new ScriptException(ScriptError.Gone, Said.It("script_versions_history_not_kept", "That version's history is not kept."));
             }
 
             foreach (var e in page.TakeWhile(e => e.Version <= version))
@@ -305,12 +305,12 @@ public class ScriptHub
         {
             if (string.IsNullOrWhiteSpace(c.Id) || c.Id.Length > 100 || string.IsNullOrWhiteSpace(c.Type) || c.Type.Length > 40)
             {
-                throw new ScriptException(ScriptError.Invalid, "A story change requires an id and a type.");
+                throw new ScriptException(ScriptError.Invalid, Said.It("script_story_change_requires_id_type", "A story change requires an id and a type."));
             }
 
             if (c.Set?.Values.Any(v => v?.Length > MaxFieldLength) == true || c.Set?.Count > 100)
             {
-                throw new ScriptException(ScriptError.Invalid, "That story change is too large.");
+                throw new ScriptException(ScriptError.Invalid, Said.It("script_story_change_too_large", "That story change is too large."));
             }
 
             if (!records.TryGetValue(c.Id, out var old))
@@ -322,7 +322,7 @@ public class ScriptHub
 
                 if (records.Count >= MaxRecords)
                 {
-                    throw new ScriptException(ScriptError.Invalid, "This script has too many story items.");
+                    throw new ScriptException(ScriptError.Invalid, Said.It("script_script_too_many_story_items", "This script has too many story items."));
                 }
 
                 old = new StoredRecord { Id = c.Id, Type = c.Type, CreatedBy = by, CreatedAt = at };
@@ -457,13 +457,13 @@ public class ScriptHub
         var script = live.Script;
         if (after > script.Version || after < 0)
         {
-            throw new ScriptException(ScriptError.Invalid, "No such version.");
+            throw new ScriptException(ScriptError.Invalid, Said.It("script_no_such_version", "No such version."));
         }
 
         var oldestKept = script.Edits.Count > 0 ? script.Edits[0].Version : script.Version + 1;
         if (after < script.Version && after + 1 < oldestKept)
         {
-            throw new ScriptException(ScriptError.Gone, "Those changes are no longer kept; load the script again.");
+            throw new ScriptException(ScriptError.Gone, Said.It("script_those_changes_no_longer_kept", "Those changes are no longer kept; load the script again."));
         }
 
         var now = _time.GetUtcNow();
@@ -477,7 +477,7 @@ public class ScriptHub
         Load();
         if (!_scripts.TryGetValue(id, out var live) || !live.Script.CanWrite(userId))
         {
-            throw new ScriptException(ScriptError.NotFound, "No such shared script.");
+            throw new ScriptException(ScriptError.NotFound, Said.It("script_no_such_shared_script", "No such shared script."));
         }
 
         return live;

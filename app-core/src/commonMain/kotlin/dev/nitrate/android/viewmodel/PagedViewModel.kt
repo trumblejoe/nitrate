@@ -1,5 +1,8 @@
 package dev.nitrate.android.viewmodel
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.string
+import dev.nitrate.core.words.words
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.nitrate.core.model.MediaItem
@@ -23,7 +26,7 @@ class PagedViewModel(private val load: suspend (startIndex: Int, limit: Int) -> 
         loading = viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Paged list")) {
             runCatching { load(start, 100) }
                 .onSuccess { (items, total) -> _state.update { it.copy(items = it.items + items, total = total, error = null) } }
-                .onFailure { e -> _state.update { it.copy(error = e.message ?: "Failed to load") } }
+                .onFailure { e -> val why = e.said() ?: words("rows_failed_to_load").string(); _state.update { it.copy(error = why) } }
         }
     }
 }

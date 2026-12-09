@@ -4,12 +4,12 @@ using System.Text.Json;
 
 namespace Nitrate.Companion.Sso;
 
-/// <summary>Why an id token was refused.</summary>
-public class TokenException : Exception
+/// <summary>Why a single sign-on was refused (the id token, the provider, the account or the server).</summary>
+public class SsoException : SaidException
 {
-    /// <summary>Initializes a new instance of the <see cref="TokenException"/> class.</summary>
-    public TokenException(string message)
-        : base(message)
+    /// <summary>Initializes a new instance of the <see cref="SsoException"/> class.</summary>
+    public SsoException(Said said)
+        : base(said)
     {
     }
 }
@@ -39,7 +39,7 @@ public static class Jwt
         var parts = token.Split('.');
         if (parts.Length != 3)
         {
-            throw new TokenException("Not a signed token");
+            throw new SsoException(Said.It("sso_not_signed_token", "The token is not signed."));
         }
 
         try
@@ -50,7 +50,7 @@ public static class Jwt
         }
         catch (Exception e) when (e is FormatException or JsonException)
         {
-            throw new TokenException("The token could not be read");
+            throw new SsoException(Said.It("sso_token_could_not_read", "The token could not be read."));
         }
     }
 
@@ -90,7 +90,7 @@ public static class Jwt
             "RS256" or "PS256" or "ES256" => HashAlgorithmName.SHA256,
             "RS384" or "PS384" or "ES384" => HashAlgorithmName.SHA384,
             "RS512" or "PS512" or "ES512" => HashAlgorithmName.SHA512,
-            _ => throw new TokenException($"Unsupported signature ({alg ?? "none"})"),
+            _ => throw new SsoException(Said.It("sso_unsupported_signature", $"The token's signature type ({alg ?? "none"}) is not supported.", alg ?? "none")),
         };
 
         if (!jwks.TryGetProperty("keys", out var keys) || keys.ValueKind != JsonValueKind.Array)
@@ -134,7 +134,7 @@ public static class Jwt
                         "P-256" => ECCurve.NamedCurves.nistP256,
                         "P-384" => ECCurve.NamedCurves.nistP384,
                         "P-521" => ECCurve.NamedCurves.nistP521,
-                        _ => throw new TokenException("Unsupported key curve"),
+                        _ => throw new SsoException(Said.It("sso_unsupported_key_curve", "The token's key curve is not supported.")),
                     };
                     using var ec = ECDsa.Create(new ECParameters
                     {

@@ -120,7 +120,7 @@ public class SessionsController : ControllerBase
         }
         catch (PartnerException e)
         {
-            return e.Error == PartnerError.NotFound ? NotFound(e.Message) : BadRequest(e.Message);
+            return e.Error == PartnerError.NotFound ? NotFound(e.Said.Body) : BadRequest(e.Said.Body);
         }
     }
 

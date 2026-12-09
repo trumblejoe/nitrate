@@ -34,10 +34,10 @@ public class JellyfinSsoAccounts : ISsoAccounts
     /// <inheritdoc />
     public async Task<string> SignIn(Guid userId, SsoDevice device)
     {
-        var user = _users.GetUserById(userId) ?? throw new InvalidOperationException("That account no longer exists.");
+        var user = _users.GetUserById(userId) ?? throw new SsoException(Said.It("sso_account_gone", "That account no longer exists."));
         if (user.HasPermission(PermissionKind.IsDisabled))
         {
-            throw new InvalidOperationException("That account is disabled.");
+            throw new SsoException(Said.It("sso_account_disabled", "That account is disabled."));
         }
 
         // As a password sign-in does: this device's earlier sign-in for the same user ends.

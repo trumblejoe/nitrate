@@ -1,5 +1,6 @@
 package dev.nitrate.android.partners
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.words
 import dev.nitrate.android.words.string
 import dev.nitrate.core.MediaServer
@@ -99,7 +100,7 @@ class WatchParties(
             }
         }
         if (result.isSuccess) dismiss()
-        return result.getOrElse { PartyOutcome.Failed(it.message ?: words("partners_error_party").string()) }
+        return result.getOrElse { PartyOutcome.Failed(it.said() ?: words("partners_error_party").string()) }
     }
 
     private suspend fun join(news: PartyNews): PartyOutcome {

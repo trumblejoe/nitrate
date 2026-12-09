@@ -15,13 +15,13 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** [this] in the app's language, from the shared strings file (core `Words`); the code itself if the file has no such entry. */
+/** [this] in the app's language, from the shared strings file (core `Words`); else its `otherwise`, else the code itself. */
 @Composable
 fun Words.text(): String {
     val parts = args.map { arg -> if (arg is Words) arg.text() else written(arg) }
     if (key.isEmpty()) return parts.joinToString("")
-    count?.let { n -> return Res.allPluralStringResources[key]?.let { pluralStringResource(it, n, *parts.toTypedArray()) } ?: key }
-    val entry = Res.allStringResources[key] ?: return key
+    count?.let { n -> return Res.allPluralStringResources[key]?.let { pluralStringResource(it, n, *parts.toTypedArray()) } ?: otherwise ?: key }
+    val entry = Res.allStringResources[key] ?: return otherwise ?: key
     return stringResource(entry, *parts.toTypedArray())
 }
 
@@ -29,8 +29,8 @@ fun Words.text(): String {
 suspend fun Words.string(): String {
     val parts = args.map { arg -> if (arg is Words) arg.string() else written(arg) }
     if (key.isEmpty()) return parts.joinToString("")
-    count?.let { n -> return Res.allPluralStringResources[key]?.let { getPluralString(it, n, *parts.toTypedArray()) } ?: key }
-    val entry = Res.allStringResources[key] ?: return key
+    count?.let { n -> return Res.allPluralStringResources[key]?.let { getPluralString(it, n, *parts.toTypedArray()) } ?: otherwise ?: key }
+    val entry = Res.allStringResources[key] ?: return otherwise ?: key
     return getString(entry, *parts.toTypedArray())
 }
 
@@ -77,7 +77,7 @@ private fun Words.fill(templates: Map<String, String>): String {
     val parts = args.map { arg -> if (arg is Words) arg.fill(templates) else written(arg).toString() }
     if (key.isEmpty()) return parts.joinToString("")
     if (count != null) return ""
-    val template = templates[key] ?: return ""
+    val template = templates[key] ?: return otherwise.orEmpty()
     return PLACEHOLDER.replace(template) { m -> parts.getOrNull(m.groupValues[1].toInt() - 1) ?: m.value }
 }
 

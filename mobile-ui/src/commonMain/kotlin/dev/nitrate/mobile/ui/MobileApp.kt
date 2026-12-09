@@ -439,7 +439,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                                 container.playTurnedDown(item)
                                 val ok = CompletableDeferred<GuardAction>()
                                 pending = dev.nitrate.core.plugins.GuardDecision.Ask(
-                                    Words.plain(getString(Res.string.mobile_app_start_failed)), Words.plain(failed.message ?: getString(Res.string.mobile_app_start_failed_hint)),
+                                    Words.plain(getString(Res.string.mobile_app_start_failed)), (failed as? dev.nitrate.core.words.WordsException)?.words ?: Words.plain(failed.message ?: getString(Res.string.mobile_app_start_failed_hint)),
                                     listOf(dev.nitrate.core.plugins.GuardChoice(Words.plain(getString(Res.string.mobile_app_ok)), GuardAction.Cancel)),
                                 ) to ok
                                 ok.await().also { pending = null }

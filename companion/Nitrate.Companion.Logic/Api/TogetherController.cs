@@ -57,7 +57,7 @@ public class TogetherController : ControllerBase
         }
         catch (ArgumentException e)
         {
-            return BadRequest(e.Message);
+            return BadRequest(Said.It("request_not_valid", "The request is not valid: " + e.Message, e.Message).Body);
         }
     }
 

@@ -95,9 +95,9 @@ public class ChannelsController : ControllerBase
         {
             return e.Error switch
             {
-                ChannelError.NotFound => NotFound(e.Message),
-                ChannelError.NotAdmin => StatusCode(StatusCodes.Status403Forbidden, e.Message),
-                _ => BadRequest(e.Message),
+                ChannelError.NotFound => NotFound(e.Said.Body),
+                ChannelError.NotAdmin => StatusCode(StatusCodes.Status403Forbidden, e.Said.Body),
+                _ => BadRequest(e.Said.Body),
             };
         }
     }

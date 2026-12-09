@@ -236,13 +236,13 @@ public class ScriptsController : ControllerBase
         }
     }
 
-    private ObjectResult Refuse(ScriptException e) => Problem(e.Message, statusCode: e.Error switch
+    private ObjectResult Refuse(ScriptException e) => StatusCode(e.Error switch
     {
         ScriptError.NotFound => StatusCodes.Status404NotFound,
         ScriptError.NotOwner => StatusCodes.Status403Forbidden,
         ScriptError.Gone => StatusCodes.Status410Gone,
         _ => StatusCodes.Status400BadRequest,
-    });
+    }, e.Said.Body);
 
     private Guid? Me()
     {

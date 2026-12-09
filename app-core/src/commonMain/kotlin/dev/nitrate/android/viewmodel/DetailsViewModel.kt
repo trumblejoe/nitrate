@@ -81,7 +81,7 @@ class DetailsViewModel(
     fun load() {
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
             val item = runCatching { repository.getItem(itemId) }
-                .getOrElse { e -> _state.update { it.copy(error = e.message ?: "Failed to load") }; return@launch }
+                .getOrElse { e -> val why = e.said() ?: words("rows_failed_to_load").string(); _state.update { it.copy(error = why) }; return@launch }
             _state.update { it.copy(item = item, error = null) }
 
             if (item.kind == ItemKind.SERIES) loadSeries(item.id)
@@ -177,7 +177,7 @@ class DetailsViewModel(
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
             runCatching { repository.removeFromCollection(itemId, listOf(member.id)) }
                 .onSuccess { _state.update { s -> s.copy(contents = s.contents.filterNot { it.id == member.id }) } }
-                .onFailure { e -> _state.update { it.copy(error = e.message ?: "Could not remove it") } }
+                .onFailure { e -> val why = e.said() ?: words("details_collection_remove_failed").string(); _state.update { it.copy(error = why) } }
         }
     }
 

@@ -161,7 +161,7 @@ public class TracksController : ControllerBase
             .Select(i => Guid.TryParse(i, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().ToList();
         if (list.Count > MaxIds)
         {
-            return BadRequest($"At most {MaxIds} titles at once.");
+            return BadRequest(Said.It("tracks_too_many_titles", $"At most {MaxIds} titles at once.", MaxIds).Body);
         }
 
         var output = new List<TrackFactsOut>();

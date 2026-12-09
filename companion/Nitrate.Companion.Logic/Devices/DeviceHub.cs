@@ -55,7 +55,7 @@ public class FileDeviceReportStorage : IDeviceReportStorage
 }
 
 /// <summary>A report was refused.</summary>
-public class DeviceReportException(string message) : Exception(message);
+public class DeviceReportException(Said said) : SaidException(said);
 
 /// <summary>
 /// Household devices: each signed-in device sends its latest playback summary (one per person and
@@ -86,17 +86,17 @@ public class DeviceHub
     {
         if (string.IsNullOrWhiteSpace(deviceId) || deviceId.Length > 200)
         {
-            throw new DeviceReportException("A device id is required.");
+            throw new DeviceReportException(Said.It("device_device_id_required", "A device id is required."));
         }
 
         if (summary.ValueKind != JsonValueKind.Object)
         {
-            throw new DeviceReportException("The summary must be a JSON object.");
+            throw new DeviceReportException(Said.It("device_summary_must_json_object", "The summary must be a JSON object."));
         }
 
         if (summary.GetRawText().Length > MaxSummaryBytes)
         {
-            throw new DeviceReportException("The summary is too large.");
+            throw new DeviceReportException(Said.It("device_summary_too_large", "The summary is too large."));
         }
 
         var report = new DeviceReport(userId, userName, deviceId, deviceName.Length > 200 ? deviceName[..200] : deviceName, _time.GetUtcNow().ToUnixTimeMilliseconds(), summary.Clone());

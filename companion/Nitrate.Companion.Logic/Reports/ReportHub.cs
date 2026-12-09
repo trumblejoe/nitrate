@@ -27,7 +27,7 @@ public record ReportPost(string Number, string DeviceId, string DeviceName, stri
 public record ReportNumber(string Number);
 
 /// <summary>A report was refused.</summary>
-public class ReportException(string message) : Exception(message);
+public class ReportException(Said said) : SaidException(said);
 
 /// <summary>
 /// Problem reports: any signed-in person's device sends one from a single button (after a crash,
@@ -67,12 +67,12 @@ public class ReportHub
     {
         if (string.IsNullOrWhiteSpace(post.Text))
         {
-            throw new ReportException("The report is empty.");
+            throw new ReportException(Said.It("report_report_empty", "The report is empty."));
         }
 
         if (post.Text.Length > MaxTextChars)
         {
-            throw new ReportException($"The report is larger than {MaxTextChars} characters.");
+            throw new ReportException(Said.It("report_too_large", $"The report is larger than {MaxTextChars} characters.", MaxTextChars));
         }
 
         var now = _time.GetUtcNow();

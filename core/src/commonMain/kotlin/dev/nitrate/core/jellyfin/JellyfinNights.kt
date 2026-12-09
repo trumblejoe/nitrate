@@ -110,8 +110,8 @@ internal class JellyfinNights(private val client: JellyfinClient) {
     private suspend fun call(block: suspend () -> HttpResponse): HttpResponse = try {
         block()
     } catch (e: ClientRequestException) {
-        val why = runCatching { e.response.bodyAsText().trim().trim('"') }.getOrNull()
-        error(why?.takeIf { it.isNotBlank() && !it.startsWith("{") } ?: "The server refused the request (${e.response.status.value}).")
+        val why = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+        throw dev.nitrate.core.words.WordsException(why ?: dev.nitrate.core.words.words("server_refused_request", e.response.status.value))
     }
 
     private suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())

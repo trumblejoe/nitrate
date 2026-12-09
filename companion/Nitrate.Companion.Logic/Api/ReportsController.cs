@@ -49,7 +49,7 @@ public class ReportsController : ControllerBase
         }
         catch (ReportException e)
         {
-            return BadRequest(e.Message);
+            return BadRequest(e.Said.Body);
         }
     }
 

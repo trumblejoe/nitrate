@@ -51,7 +51,7 @@ public partial class PartnerHub
         lock (_lock)
         {
             g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             stub = PartyStub(g, user, _time.GetUtcNow(), said);
             record = g.Watched.ToList();
         }
@@ -70,14 +70,14 @@ public partial class PartnerHub
         {
             if (n.Skipped || n.StartedBy is not null || now >= PartyRules.Start(n.At, n))
             {
-                throw new PartnerException(PartnerError.Invalid, "Tonight's Group Watch Session cannot be moved now.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_cannot", "Tonight's Group Watch Session cannot be moved now."));
             }
 
             if (minutes == 15)
             {
                 if (n.Pushed.Contains(user))
                 {
-                    throw new PartnerException(PartnerError.Invalid, "You have already pushed it back once tonight.");
+                    throw new PartnerException(PartnerError.Invalid, Said.It("partner_have_already_pushed_back_once", "You have already pushed it back once tonight."));
                 }
 
                 n.Minutes += 15;
@@ -89,7 +89,7 @@ public partial class PartnerHub
 
             if (!PartyRules.Asks.Contains(minutes))
             {
-                throw new PartnerException(PartnerError.Invalid, "Push it back 15, 30 or 60 minutes.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_push_back_15_30_60", "Push it back 15, 30 or 60 minutes."));
             }
 
             Ask(g, n, user, PartyRequest.Later, minutes, now, said);
@@ -109,7 +109,7 @@ public partial class PartnerHub
 
             if (n.StartedBy is not null)
             {
-                throw new PartnerException(PartnerError.Invalid, "Tonight's Group Watch Session has started.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_started", "Tonight's Group Watch Session has started."));
             }
 
             Ask(g, n, user, PartyRequest.Skip, 0, now, said);
@@ -138,7 +138,7 @@ public partial class PartnerHub
     {
         Night(user, groupId, (g, n, now, said) =>
         {
-            var r = n.Request is { } x && x.Id == requestId ? x : throw new PartnerException(PartnerError.NotFound, "That request has been settled or has lapsed.");
+            var r = n.Request is { } x && x.Id == requestId ? x : throw new PartnerException(PartnerError.NotFound, Said.It("partner_request_been_settled_lapsed", "That request has been settled or has lapsed."));
             r.Yes.Remove(user);
             r.No.Remove(user);
             (yes ? r.Yes : r.No).Add(user);
@@ -162,12 +162,12 @@ public partial class PartnerHub
         {
             if (n.Skipped)
             {
-                throw new PartnerException(PartnerError.Invalid, "Tonight's Group Watch Session is off.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_tonights_group_watch_session_off", "Tonight's Group Watch Session is off."));
             }
 
             if (now < PartyRules.Start(n.At, n) - EarlyJoin)
             {
-                throw new PartnerException(PartnerError.Invalid, "It is not yet time for the Group Watch Session.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_not_yet_time_group_watch", "It is not yet time for the Group Watch Session."));
             }
 
             n.CantMake.Remove(user);
@@ -192,7 +192,7 @@ public partial class PartnerHub
         {
             if (n.StartedBy != user)
             {
-                throw new PartnerException(PartnerError.Invalid, "Someone else started tonight's Group Watch Session.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_someone_else_started_tonights_group", "Someone else started tonight's Group Watch Session."));
             }
 
             n.SessionId = sessionId;
@@ -284,9 +284,9 @@ public partial class PartnerHub
             var now = _time.GetUtcNow();
             PruneNights(now);
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             var t = PartyRules.Tonight(g.Schedule, g.Id, _state.Parties, now)
-                ?? throw new PartnerException(PartnerError.Invalid, "This group has no Group Watch Session time.");
+                ?? throw new PartnerException(PartnerError.Invalid, Said.It("partner_group_no_group_watch_session", "This group has no Group Watch Session time."));
             var n = t.Night ?? NewNight(g.Id, t.At);
             SettleNight(g, n, now, said);
             change(g, n, now, said);
@@ -308,7 +308,7 @@ public partial class PartnerHub
     {
         if (n.Request is { } waiting && waiting.From != user)
         {
-            throw new PartnerException(PartnerError.Invalid, $"{_directory.NameOf(waiting.From) ?? "Someone"}'s request is waiting: answer that one first.");
+            throw new PartnerException(PartnerError.Invalid, _directory.NameOf(waiting.From) is { } waiter ? Said.It("partner_request_waiting_from", $"{waiter}'s request is waiting: answer that one first.", waiter) : Said.It("partner_request_waiting", "Another request is waiting: answer that one first."));
         }
 
         n.Request = new PartyRequest { Id = Guid.NewGuid(), From = user, Kind = kind, Minutes = minutes, Yes = new() { user } };

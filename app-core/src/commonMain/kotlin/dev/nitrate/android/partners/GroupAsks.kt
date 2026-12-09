@@ -1,5 +1,6 @@
 package dev.nitrate.android.partners
 
+import dev.nitrate.android.words.said
 import dev.nitrate.core.words.words
 import dev.nitrate.android.words.string
 import dev.nitrate.core.MediaServer
@@ -67,7 +68,7 @@ class GroupAsks(private val server: MediaServer, private val scope: CoroutineSco
 
     /** Asks [groupId] to watch [itemId] together, now (0) or 15, 30 or 60 minutes later. An error, if any. */
     suspend fun ask(groupId: String, itemId: String, laterMinutes: Int): String? =
-        runCatching { server.askToWatch(groupId, itemId, laterMinutes) }.exceptionOrNull()?.let { it.message ?: words("partners_error_ask").string() }
+        runCatching { server.askToWatch(groupId, itemId, laterMinutes) }.exceptionOrNull()?.let { it.said() ?: words("partners_error_ask").string() }
 
     /** "Start it": this user hosts it (now: [starts] at once; later: [due] at its time). An error, if any. */
     suspend fun take(a: WatchAsk): String? {
@@ -75,7 +76,7 @@ class GroupAsks(private val server: MediaServer, private val scope: CoroutineSco
         askingState.value = null
         return runCatching { server.answerAsk(a.id, take = true) }
             .onSuccess { if (!it.later) startState.tryEmit(it) }
-            .exceptionOrNull()?.let { it.message ?: words("partners_error_take").string() }
+            .exceptionOrNull()?.let { it.said() ?: words("partners_error_take").string() }
     }
 
     /** Not now (the asker is told). */

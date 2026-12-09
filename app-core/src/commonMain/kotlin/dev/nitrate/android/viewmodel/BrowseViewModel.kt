@@ -1,5 +1,8 @@
 package dev.nitrate.android.viewmodel
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.string
+import dev.nitrate.core.words.words
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.nitrate.android.storage.DisplaySettingsStore
@@ -97,7 +100,7 @@ class BrowseViewModel(
         loading = viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Library all")) {
             runCatching { server.queryPage(current.options.query(library.id, library.collection), current.items.size, PAGE_SIZE) }
                 .onSuccess { (items, total) -> _state.update { if (it.options == current.options) it.copy(items = it.items + items, total = if (total >= 0) total else it.total, error = null) else it } }
-                .onFailure { e -> _state.update { it.copy(error = e.message ?: "Failed to load") } }
+                .onFailure { e -> val why = e.said() ?: words("rows_failed_to_load").string(); _state.update { it.copy(error = why) } }
         }
     }
 

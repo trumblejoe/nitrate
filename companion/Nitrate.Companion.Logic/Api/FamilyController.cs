@@ -76,7 +76,7 @@ public class FamilyController : ControllerBase
             return Forbid();
         }
 
-        return _family.SetLimits(user, profileId, new ChildProfile(body.Name, body.Limits)) ? NoContent() : BadRequest("Those limits cannot be saved.");
+        return _family.SetLimits(user, profileId, new ChildProfile(body.Name, body.Limits)) ? NoContent() : BadRequest(Said.It("family_limits_not_saved", "Those limits cannot be saved.").Body);
     }
 
     /// <summary>A display profile isn't a child's any more (admins).</summary>

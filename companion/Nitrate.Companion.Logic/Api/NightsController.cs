@@ -195,7 +195,7 @@ public class NightsController : ControllerBase
         catch (PartnerException e)
         {
             // A wrong code and an ended night read alike.
-            return e.Error == PartnerError.NotFound ? new NotFoundObjectResult(MovieNights.Ended) : new BadRequestObjectResult(e.Message);
+            return e.Error == PartnerError.NotFound ? new NotFoundObjectResult(MovieNights.Ended.Body) : new BadRequestObjectResult(e.Said.Body);
         }
     }
 
@@ -218,7 +218,7 @@ public class NightsController : ControllerBase
         }
         catch (PartnerException e)
         {
-            return e.Error == PartnerError.NotFound ? NotFound(e.Message) : BadRequest(e.Message);
+            return e.Error == PartnerError.NotFound ? NotFound(e.Said.Body) : BadRequest(e.Said.Body);
         }
     }
 

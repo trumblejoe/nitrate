@@ -38,4 +38,4 @@ data class CompanionUpdates(
 }
 
 /** Why the server wasn't restarted for the Companion's update. */
-class RestartRefused(message: String) : Exception(message)
+class RestartRefused(why: dev.nitrate.core.words.Words) : dev.nitrate.core.words.WordsException(why)

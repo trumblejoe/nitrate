@@ -1,5 +1,8 @@
 package dev.nitrate.android.viewmodel
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.string
+import dev.nitrate.core.words.words
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.nitrate.core.MediaServer
@@ -56,7 +59,7 @@ class LibraryGridViewModel(
         loading = viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Library grid")) {
             runCatching { repository.libraryPage(library, _state.value.sort, start, PAGE_SIZE, includeTags) }
                 .onSuccess { (items, total) -> _state.update { it.copy(items = it.items + items, total = if (total >= 0) total else it.total, error = null) } }
-                .onFailure { e -> _state.update { it.copy(error = e.message ?: "Failed to load") } }
+                .onFailure { e -> val why = e.said() ?: words("rows_failed_to_load").string(); _state.update { it.copy(error = why) } }
         }
     }
 

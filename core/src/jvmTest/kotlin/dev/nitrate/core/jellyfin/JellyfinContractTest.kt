@@ -161,7 +161,7 @@ class JellyfinContractTest {
         assertEquals(playlistAsks, asked.count { it.contains("/Playlists/") })
         // Not found either way (a library the account lacks, a parental rating): said in words, not as a 404.
         val e = runCatching { c.getItem("00000000-0000-0000-0000-000000000001") }.exceptionOrNull()
-        assertTrue("$e", e is dev.nitrate.core.ItemUnavailable && e.message!!.startsWith("You cannot open this on this server"))
+        assertTrue("$e", e is dev.nitrate.core.ItemUnavailable && e.words.english().startsWith("You cannot open this on this server"))
     }
 
     @Test

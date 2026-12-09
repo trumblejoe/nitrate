@@ -1242,7 +1242,7 @@ class AppContainer(
     /** "Check for updates now": the Companion looks and installs a newer version at once. Returns an error, if any. */
     suspend fun checkCompanionUpdates(): String? {
         if (!canSeeCompanionUpdates()) return words("companion_update_admin_only").string()
-        return runCatching { server.checkCompanionUpdates() }.fold({ companionUpdatesState.value = it; null }, { it.message ?: "Could not check for updates" })
+        return runCatching { server.checkCompanionUpdates() }.fold({ companionUpdatesState.value = it; null }, { it.said() ?: words("companion_updates_not_checked").string() })
     }
 
     /** "Restart now": restarts the server to finish the Companion's update. Returns why it didn't, if it didn't. */
@@ -1863,7 +1863,7 @@ class AppContainer(
             val label = files[itemId]?.let { dev.nitrate.core.diagnostics.HealthLabels.of(it) } ?: finding.label
             runCatching { server.fixTags(itemId, changes) }
                 .onSuccess { done += it }
-                .onFailure { refused += label to (it.message?.let { m -> dev.nitrate.core.words.Words.plain(m) } ?: dev.nitrate.core.words.words("health_server_refused_change")) }
+                .onFailure { refused += label to ((it as? dev.nitrate.core.words.WordsException)?.words ?: dev.nitrate.core.words.words("health_server_refused_change")) }
         }
         return dev.nitrate.core.diagnostics.TrackFixOutcome(done, refused)
     }
@@ -1877,7 +1877,7 @@ class AppContainer(
             val label = files[itemId]?.let { dev.nitrate.core.diagnostics.HealthLabels.of(it) } ?: finding.label
             runCatching { server.makeTrack(itemId, dev.nitrate.core.diagnostics.TrackFixes.FORCED, source) }
                 .onSuccess { done += it }
-                .onFailure { refused += label to (it.message?.let { m -> dev.nitrate.core.words.Words.plain(m) } ?: dev.nitrate.core.words.words("health_server_refused_track")) }
+                .onFailure { refused += label to ((it as? dev.nitrate.core.words.WordsException)?.words ?: dev.nitrate.core.words.words("health_server_refused_track")) }
         }
         return dev.nitrate.core.diagnostics.TrackFixOutcome(done, refused)
     }
@@ -1963,7 +1963,7 @@ class AppContainer(
         var removed = 0
         var refusal: String? = null
         for (fix in server.trackFixes().filter { it.flagged }) {
-            runCatching { server.undoTrackFix(fix.id) }.onSuccess { removed++ }.onFailure { e -> if (refusal == null) refusal = e.message }
+            runCatching { server.undoTrackFix(fix.id) }.onSuccess { removed++ }.onFailure { e -> if (refusal == null) refusal = e.said() }
         }
         return removed to refusal
     }

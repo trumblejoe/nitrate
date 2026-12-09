@@ -6,11 +6,11 @@ using System.Text;
 namespace Nitrate.Companion.Catalogs;
 
 /// <summary>A catalog refused, couldn't be reached, or answered something it shouldn't.</summary>
-public class CatalogFetchException : Exception
+public class CatalogFetchException : SaidException
 {
     /// <summary>Initializes a new instance of the <see cref="CatalogFetchException"/> class.</summary>
-    public CatalogFetchException(string message, int status = 502)
-        : base(message) => Status = status;
+    public CatalogFetchException(Said said, int status = 502)
+        : base(said) => Status = status;
 
     /// <summary>Gets the HTTP status to answer the app with.</summary>
     public int Status { get; }
@@ -60,7 +60,7 @@ public sealed class CatalogFetcher
         {
             if (!CatalogAccess.Allows(catalog, current, out var target))
             {
-                throw new CatalogFetchException("That address is not on the catalog's server.", 400);
+                throw new CatalogFetchException(Said.It("catalog_address_not_catalogs_server", "That address is not on the catalog's server."), 400);
             }
 
             using var request = new HttpRequestMessage(HttpMethod.Get, target);
@@ -76,11 +76,11 @@ public sealed class CatalogFetcher
             }
             catch (HttpRequestException e)
             {
-                throw new CatalogFetchException("The catalog could not be reached: " + e.Message);
+                throw new CatalogFetchException(Said.It("catalog_unreachable", "The catalog could not be reached: " + e.Message, e.Message));
             }
             catch (TaskCanceledException) when (!cancel.IsCancellationRequested)
             {
-                throw new CatalogFetchException("The catalog took too long to respond.", 504);
+                throw new CatalogFetchException(Said.It("catalog_catalog_took_too_long_respond", "The catalog took too long to respond."), 504);
             }
 
             var status = (int)response.StatusCode;
@@ -89,7 +89,7 @@ public sealed class CatalogFetcher
                 response.Dispose();
                 if (hop >= MaxRedirects)
                 {
-                    throw new CatalogFetchException("The catalog redirected the request in a loop.");
+                    throw new CatalogFetchException(Said.It("catalog_catalog_redirected_request_loop", "The catalog redirected the request in a loop."));
                 }
 
                 current = new Uri(target, location).ToString();
@@ -127,7 +127,7 @@ public sealed class CatalogFetcher
             using var response = await GetAsync(catalog, url, cancel).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                throw new CatalogFetchException($"The catalog responded with {(int)response.StatusCode} for this book.", (int)response.StatusCode is 401 or 403 or 404 ? (int)response.StatusCode : 502);
+                throw new CatalogFetchException(Said.It("catalog_book_status", $"The catalog responded with {(int)response.StatusCode} for this book.", (int)response.StatusCode), (int)response.StatusCode is 401 or 403 or 404 ? (int)response.StatusCode : 502);
             }
 
             var part = file + ".part";

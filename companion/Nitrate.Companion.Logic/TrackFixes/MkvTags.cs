@@ -15,22 +15,11 @@ public record MkvTrack(int Ordinal, int Type, string? Language, bool Default, bo
 public record MkvTagChange(int Ordinal, bool? Default, bool? Forced);
 
 /// <summary>Why a Matroska file's tags could not be changed in place.</summary>
-public class MkvTagException : Exception
+public class MkvTagException : SaidException
 {
     /// <summary>Initializes a new instance of the <see cref="MkvTagException"/> class.</summary>
-    public MkvTagException(string message)
-        : base(message)
-    {
-    }
-
-    /// <summary>Initializes a new instance of the <see cref="MkvTagException"/> class.</summary>
-    public MkvTagException()
-    {
-    }
-
-    /// <summary>Initializes a new instance of the <see cref="MkvTagException"/> class.</summary>
-    public MkvTagException(string message, Exception innerException)
-        : base(message, innerException)
+    public MkvTagException(Said said)
+        : base(said)
     {
     }
 }
@@ -93,14 +82,14 @@ public static class MkvTags
         var before = entries.Select((e, i) => ToTrack(file, e, i)).ToList();
         if (tracks.Children(file).Any(c => c.Id == Crc32) || entries.Any(e => e.Children(file).Any(c => c.Id == Crc32)))
         {
-            throw new MkvTagException("The file's track list carries a checksum, so it cannot be changed in place.");
+            throw new MkvTagException(Said.It("mkv_files_track_list_carries_checksum", "The file's track list carries a checksum, so it cannot be changed in place."));
         }
 
         foreach (var change in changes)
         {
             if (change.Ordinal < 0 || change.Ordinal >= entries.Count)
             {
-                throw new MkvTagException($"The file has no track {change.Ordinal}.");
+                throw new MkvTagException(Said.It("mkv_no_track", $"The file has no track {change.Ordinal}.", change.Ordinal));
             }
         }
 
@@ -123,7 +112,7 @@ public static class MkvTags
                 {
                     if (existing.Size < 1 || existing.Size > 8)
                     {
-                        throw new MkvTagException("A track's tag has an unexpected size, so the file is left as it is.");
+                        throw new MkvTagException(Said.It("mkv_tracks_tag_unexpected_size_file", "A track's tag has an unexpected size, so the file is left as it is."));
                     }
 
                     var bytes = new byte[existing.Size];
@@ -188,7 +177,7 @@ public static class MkvTags
             var left = room - list.Length;
             if (left < 0)
             {
-                throw new MkvTagException("The file has no spare room in its track list for the new tag, so it cannot be changed in place.");
+                throw new MkvTagException(Said.It("mkv_file_no_spare_room_track", "The file has no spare room in its track list for the new tag, so it cannot be changed in place."));
             }
 
             if (left == 1)
@@ -233,7 +222,7 @@ public static class MkvTags
             var t = after[change.Ordinal];
             if ((change.Default is { } d && t.Default != d) || (change.Forced is { } f && t.Forced != f))
             {
-                throw new MkvTagException("The change did not read back as written.");
+                throw new MkvTagException(Said.It("mkv_change_did_not_read_back", "The change did not read back as written."));
             }
         }
 
@@ -250,10 +239,10 @@ public static class MkvTags
             var at = DataStart;
             while (at < End)
             {
-                var child = ReadElement(file, at) ?? throw new MkvTagException("The file's track list could not be read.");
+                var child = ReadElement(file, at) ?? throw new MkvTagException(Said.It("mkv_track_list_unreadable", "The file's track list could not be read."));
                 if (child.End > End)
                 {
-                    throw new MkvTagException("The file's track list could not be read.");
+                    throw new MkvTagException(Said.It("mkv_track_list_unreadable", "The file's track list could not be read."));
                 }
 
                 list.Add(child);
@@ -269,13 +258,13 @@ public static class MkvTags
         var header = ReadElement(file, 0);
         if (header?.Id != EbmlHeader)
         {
-            throw new MkvTagException("This is not a Matroska (MKV) file.");
+            throw new MkvTagException(Said.It("mkv_not_matroska_mkv_file", "This is not a Matroska (MKV) file."));
         }
 
         var segment = ReadElement(file, header.End, allowUnknownSize: true);
         if (segment?.Id != Segment)
         {
-            throw new MkvTagException("The file's segment could not be found.");
+            throw new MkvTagException(Said.It("mkv_files_segment_could_not_found", "The file's segment could not be found."));
         }
 
         var at = segment.DataStart;
@@ -296,9 +285,9 @@ public static class MkvTags
             at = el.End;
         }
 
-        throw new MkvTagException("The file's track list could not be found before its first audio and video.");
+        throw new MkvTagException(Said.It("mkv_track_list_not_found", "The file's track list could not be found before its first audio and video."));
 
-        static El Unreadable() => throw new MkvTagException("The file could not be read.");
+        static El Unreadable() => throw new MkvTagException(Said.It("mkv_file_could_not_read", "The file could not be read."));
     }
 
     private static El? Next(Stream file, El el) => el.End < file.Length ? ReadElement(file, el.End) : null;
@@ -488,6 +477,6 @@ public static class MkvTags
             }
         }
 
-        throw new MkvTagException("The padding could not be written.");
+        throw new MkvTagException(Said.It("mkv_padding_could_not_written", "The padding could not be written."));
     }
 }

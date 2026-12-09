@@ -173,7 +173,7 @@ internal fun PlaybackDecisionDialog(repository: MediaServer, item: MediaItem, on
         val p = plan
         when {
             p == null -> Text(stringResource(R.string.details_more_contacting))
-            p.isFailure -> Text(p.exceptionOrNull()?.message ?: stringResource(R.string.details_more_failed), color = MaterialTheme.colorScheme.error)
+            p.isFailure -> Text(p.exceptionOrNull()?.saidText() ?: stringResource(R.string.details_more_failed), color = MaterialTheme.colorScheme.error)
             else -> PlaybackInfoPanel(p.getOrThrow(), videoDecoder = null, audioDecoder = null, modifier = Modifier.focusable())
         }
     }

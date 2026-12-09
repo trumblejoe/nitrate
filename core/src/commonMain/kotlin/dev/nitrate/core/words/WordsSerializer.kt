@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
@@ -23,7 +24,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
- * [Words] kept as JSON (in stored results and reports): `{"k": key, "a": [args], "n": count}`, an
+ * [Words] kept as JSON (in stored results and reports): `{"k": key, "a": [args], "n": count, "o": otherwise}`, an
  * argument a string or number as it is, more words as `{"w": …}`, a [Clock] as `{"clock": [h, m]}`
  * and a [Weekday] as `{"day": d, "short": true}`; a plain string reads as [Words.plain]. JSON only.
  */
@@ -49,12 +50,14 @@ object WordsSerializer : KSerializer<Words> {
         put("k", w.key)
         if (w.args.isNotEmpty()) put("a", JsonArray(w.args.map(::argToJson)))
         w.count?.let { put("n", it) }
+        w.otherwise?.let { put("o", it) }
     }
 
     fun fromJson(o: JsonObject): Words = Words(
         key = o["k"]?.jsonPrimitive?.content.orEmpty(),
         args = o["a"]?.jsonArray?.map(::argFromJson).orEmpty(),
         count = o["n"]?.jsonPrimitive?.intOrNull,
+        otherwise = o["o"]?.jsonPrimitive?.contentOrNull,
     )
 
     private fun argToJson(a: Any): JsonElement = when (a) {

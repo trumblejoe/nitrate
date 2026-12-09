@@ -232,7 +232,7 @@ public class WatchSessions
             var s = Visible(user, sessionId, now);
             if (s.Ended is not null)
             {
-                throw new PartnerException(PartnerError.Invalid, "That Group Watch Session has ended.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_group_watch_session_ended", "That Group Watch Session has ended."));
             }
 
             var together = s.StartAt is null || now < s.StartAt;
@@ -264,7 +264,7 @@ public class WatchSessions
             {
                 if (!In(s, user))
                 {
-                    throw new PartnerException(PartnerError.Invalid, "Join the Group Watch Session first.");
+                    throw new PartnerException(PartnerError.Invalid, Said.It("partner_join_group_watch_session_first", "Join the Group Watch Session first."));
                 }
 
                 SetStart(s, now, user);
@@ -342,7 +342,7 @@ public class WatchSessions
 
             if (s.StartedBy != user && In(s, s.StartedBy))
             {
-                throw new PartnerException(PartnerError.Invalid, "Only the person who started it can end it for everyone. Leave it instead.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_person_who_started_end", "Only the person who started it can end it for everyone. Leave it instead."));
             }
 
             End(s, now, user);
@@ -500,7 +500,7 @@ public class WatchSessions
         Due(now);
         if (!_sessions.TryGetValue(sessionId, out var s) || !(_partners.MembersOf(s.GroupId).Contains(user) || s.Members.ContainsKey(user)))
         {
-            throw new PartnerException(PartnerError.NotFound, "No such Group Watch Session.");
+            throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group_watch_session", "No such Group Watch Session."));
         }
 
         return s;

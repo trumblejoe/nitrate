@@ -58,7 +58,7 @@ public class ComicsController : ControllerBase
         }
         catch (Exception e) when (e is InvalidDataException or IOException or InvalidOperationException or NotSupportedException)
         {
-            return Problem("The book's file could not be read: " + e.Message, statusCode: StatusCodes.Status422UnprocessableEntity);
+            return StatusCode(StatusCodes.Status422UnprocessableEntity, Said.It("comic_book_unreadable", "The book's file could not be read: " + e.Message, e.Message).Body);
         }
     }
 
@@ -115,11 +115,11 @@ public class ComicsController : ControllerBase
         }
         catch (ComicInfoException e)
         {
-            return Problem(e.Message, statusCode: StatusCodes.Status400BadRequest);
+            return BadRequest(e.Said.Body);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException or InvalidDataException)
         {
-            return Problem("The book could not be changed: " + e.Message, statusCode: StatusCodes.Status409Conflict);
+            return StatusCode(StatusCodes.Status409Conflict, Said.It("comic_book_not_changed", "The book could not be changed: " + e.Message, e.Message).Body);
         }
     }
 

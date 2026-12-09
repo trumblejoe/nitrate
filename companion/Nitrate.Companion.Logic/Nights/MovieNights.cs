@@ -172,7 +172,7 @@ public class QueuedState
 public class MovieNights
 {
     /// <summary>What a wrong, ended or expired code or night reads.</summary>
-    public const string Ended = "This movie night has ended.";
+    public static readonly Said Ended = Said.It("partner_night_ended", "This movie night has ended.");
 
     /// <summary>Told when asked to join.</summary>
     public const string EventAsked = "asked";
@@ -340,7 +340,7 @@ public class MovieNights
     {
         if (n.Host == user)
         {
-            throw new PartnerException(PartnerError.Invalid, "The host cannot leave; end the night instead.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_host_cannot_leave_end_night", "The host cannot leave; end the night instead."));
         }
 
         n.Here.Remove(user);
@@ -369,7 +369,7 @@ public class MovieNights
     {
         if (itemIds.Count > 3)
         {
-            throw new PartnerException(PartnerError.Invalid, "Choose three titles at most.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_three_titles_most", "Choose three titles at most."));
         }
 
         n.Picks = itemIds.Distinct().ToList();
@@ -391,7 +391,7 @@ public class MovieNights
     public NightView Add(Guid user, Guid nightId, Guid itemId) => Change(user, nightId, n =>
     {
         InIt(n, user);
-        var title = _library.Title(n.Host, itemId, null) ?? throw new PartnerException(PartnerError.NotFound, "That title is not on this server.");
+        var title = _library.Title(n.Host, itemId, null) ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_title_not_server", "That title is not on this server."));
         AddIn(n, Key(user), title);
     }, hostOnly: false);
 
@@ -471,12 +471,12 @@ public class MovieNights
             var n = ByCode(code);
             if (!n.Rules.Open)
             {
-                throw new PartnerException(PartnerError.Invalid, "The host is not letting guests join right now.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_host_not_letting_guests_join", "The host is not letting guests join right now."));
             }
 
             if (n.Guests.Count >= MaxGuests)
             {
-                throw new PartnerException(PartnerError.Invalid, "This movie night is full.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_movie_night_full", "This movie night is full."));
             }
 
             id = Guid.NewGuid();
@@ -512,11 +512,11 @@ public class MovieNights
         var key = GuestKey(guestId);
         if (n.Queue.Count(q => q.AddedBy == key) >= MaxAddsPerGuest)
         {
-            throw new PartnerException(PartnerError.Invalid, $"You can add up to {MaxAddsPerGuest} titles.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_night_add_limit", $"You can add up to {MaxAddsPerGuest} titles.", MaxAddsPerGuest));
         }
 
         var title = n.Rules.LibraryIds.Count == 0 ? null : _library.Title(n.Host, itemId, n.Rules);
-        AddIn(n, key, title ?? throw new PartnerException(PartnerError.NotFound, "That title cannot be added tonight."));
+        AddIn(n, key, title ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_title_cannot_added_tonight", "That title cannot be added tonight.")));
     });
 
     /// <summary>A guest votes a queued title up, or takes it back.</summary>
@@ -555,7 +555,7 @@ public class MovieNights
         kept = string.Join(' ', kept.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         if (kept.Length == 0)
         {
-            throw new PartnerException(PartnerError.Invalid, "Enter your first name.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_enter_first_name", "Enter your first name."));
         }
 
         return kept.Length > MaxName ? kept[..MaxName].Trim() : kept;
@@ -573,7 +573,7 @@ public class MovieNights
     {
         if (!n.Picks.Contains(itemId))
         {
-            throw new PartnerException(PartnerError.Invalid, "That is not one of tonight's three choices.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_not_one_tonights_three_choices", "That is not one of tonight's three choices."));
         }
 
         n.Votes[voter] = itemId;
@@ -581,7 +581,7 @@ public class MovieNights
 
     private static void UpIn(NightState n, string voter, Guid itemId, bool up)
     {
-        var q = n.Queue.FirstOrDefault(x => x.Title.Id == itemId) ?? throw new PartnerException(PartnerError.NotFound, "That title is not in the queue.");
+        var q = n.Queue.FirstOrDefault(x => x.Title.Id == itemId) ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_title_not_queue", "That title is not in the queue."));
         if (up)
         {
             q.Ups.Add(voter);
@@ -716,7 +716,7 @@ public class MovieNights
 
             if (calls.Count >= GuestCallsPerMinute)
             {
-                throw new PartnerException(PartnerError.Invalid, "Too many requests at once. Try again in a minute.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_too_many_requests_once_try", "Too many requests at once. Try again in a minute."));
             }
 
             calls.Enqueue(now);

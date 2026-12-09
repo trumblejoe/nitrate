@@ -31,7 +31,7 @@ class CompanionUpdatesTest {
         val json = headersOf(HttpHeaders.ContentType, "application/json")
         when {
             path == "/Nitrate/Updates/Restart" && request.method == HttpMethod.Post ->
-                if (playing > 0) respond("\"Something is playing; restarting now would stop it.\"", HttpStatusCode.Conflict, json)
+                if (playing > 0) respond("""{"Code":"update_something_playing","Args":[],"Message":"Something is playing; restarting now would stop it."}""", HttpStatusCode.Conflict, json)
                 else respond("", HttpStatusCode.Accepted)
             path.startsWith("/Nitrate/Updates") -> respond(
                 """{"Running":"0.1.0.71","Waiting":"0.1.0.72","RestartNeeded":true,"Playing":$playing,
@@ -65,7 +65,7 @@ class CompanionUpdatesTest {
         try {
             c.restartForCompanionUpdate(); fail("should be refused")
         } catch (e: RestartRefused) {
-            assertEquals("Something is playing; restarting now would stop it.", e.message)
+            assertEquals("Something is playing; restarting now would stop it.", e.words.english())
         }
         playing = 0
         assertTrue(c.companionUpdates().canRestart)

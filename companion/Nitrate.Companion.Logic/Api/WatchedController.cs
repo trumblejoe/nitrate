@@ -48,7 +48,7 @@ public class WatchedController : ControllerBase
         var ids = body.ItemIds ?? Array.Empty<Guid>();
         if (ids.Count == 0 || ids.Count > WatchedQueue.MaxPerRequest)
         {
-            return BadRequest("Between 1 and " + WatchedQueue.MaxPerRequest + " titles");
+            return BadRequest(Said.It("watched_title_count", "Send between 1 and " + WatchedQueue.MaxPerRequest + " titles.", WatchedQueue.MaxPerRequest).Body);
         }
 
         return new WatchedAnswer(_queue.Press(me, ids, body.Played));

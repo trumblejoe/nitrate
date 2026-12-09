@@ -3,11 +3,11 @@ using System.Globalization;
 namespace Nitrate.Companion.Chat;
 
 /// <summary>Thrown when a message can't be accepted; the text says why.</summary>
-public class ChatRejectedException : Exception
+public class ChatRejectedException : SaidException
 {
     /// <summary>Initializes a new instance of the <see cref="ChatRejectedException"/> class.</summary>
-    public ChatRejectedException(string message, bool tooFast = false)
-        : base(message) => TooFast = tooFast;
+    public ChatRejectedException(Said said, bool tooFast = false)
+        : base(said) => TooFast = tooFast;
 
     /// <summary>Gets a value indicating whether the sender should slow down (rather than change the message).</summary>
     public bool TooFast { get; }
@@ -60,7 +60,7 @@ public class ChatHub
             var recent = room.Messages.Count(m => m.Message.UserId == userId && now - m.Message.SentAt < BurstWindow);
             if (recent >= BurstLimit)
             {
-                throw new ChatRejectedException("You are sending messages too quickly.", tooFast: true);
+                throw new ChatRejectedException(Said.It("chat_sending_messages_too_quickly", "You are sending messages too quickly."), tooFast: true);
             }
         }
 
@@ -119,17 +119,17 @@ public class ChatHub
         var body = (text ?? string.Empty).Trim();
         if (body.Length == 0)
         {
-            throw new ChatRejectedException("The message is empty.");
+            throw new ChatRejectedException(Said.It("chat_message_empty", "The message is empty."));
         }
 
         if (kind == ChatKind.Reaction && new StringInfo(body).LengthInTextElements > 2)
         {
-            throw new ChatRejectedException("A reaction is a single emoji.");
+            throw new ChatRejectedException(Said.It("chat_reaction_single_emoji", "A reaction is a single emoji."));
         }
 
         if (body.Length > MaxLength)
         {
-            throw new ChatRejectedException($"Messages are at most {MaxLength} characters.");
+            throw new ChatRejectedException(Said.It("chat_too_long", $"Messages are at most {MaxLength} characters.", MaxLength));
         }
 
         return body;

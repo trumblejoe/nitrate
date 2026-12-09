@@ -76,7 +76,7 @@ public class PlaylistsController : ControllerBase
         }
         catch (ArgumentException e)
         {
-            return BadRequest(e.Message);
+            return BadRequest(Said.It("request_not_valid", "The request is not valid: " + e.Message, e.Message).Body);
         }
     }
 
@@ -103,7 +103,7 @@ public class PlaylistsController : ControllerBase
 
         if (body.Before is null)
         {
-            return BadRequest("Your own state from before the playback is required.");
+            return BadRequest(Said.It("partner_own_state_before_playback_required", "Your own state from before the playback is required.").Body);
         }
 
         // A Watched/Unwatched still waiting is saved first, and is what's put back afterwards.

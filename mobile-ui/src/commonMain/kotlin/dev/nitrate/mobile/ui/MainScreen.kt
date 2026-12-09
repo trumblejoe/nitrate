@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.saidText
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -220,7 +221,7 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier) {
     if (arranging) result?.getOrNull()?.let { ArrangeLibrariesSheet(actions, it, prefs) { arranging = false } }
     when {
         result == null -> Loading(modifier)
-        result.isFailure -> ErrorMessage(result.exceptionOrNull()?.message ?: stringResource(Res.string.main_screen_libraries_failed), modifier = modifier)
+        result.isFailure -> ErrorMessage(result.exceptionOrNull()?.saidText() ?: stringResource(Res.string.main_screen_libraries_failed), modifier = modifier)
         else -> LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 220.dp),
             contentPadding = PaddingValues(ScreenPadding),

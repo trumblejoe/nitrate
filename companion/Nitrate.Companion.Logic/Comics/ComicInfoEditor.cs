@@ -4,11 +4,11 @@ using System.Xml.Linq;
 namespace Nitrate.Companion.Comics;
 
 /// <summary>A book whose ComicInfo can't be changed here (not a CBZ), with why.</summary>
-public class ComicInfoException : Exception
+public class ComicInfoException : SaidException
 {
     /// <summary>Initializes a new instance of the <see cref="ComicInfoException"/> class.</summary>
-    public ComicInfoException(string message)
-        : base(message)
+    public ComicInfoException(Said said)
+        : base(said)
     {
     }
 }
@@ -37,13 +37,13 @@ public static class ComicInfoEditor
     {
         if (ComicStore.Format(path) != "zip")
         {
-            throw new ComicInfoException("Only CBZ books can be changed here. Convert CBR and others to CBZ first (CLU can convert a whole library).");
+            throw new ComicInfoException(Said.It("comic_only_cbz_books_changed_here", "Only CBZ books can be changed here. Convert CBR and others to CBZ first (CLU can convert a whole library)."));
         }
 
         var unknown = changes.Keys.FirstOrDefault(k => !Fields.Contains(k));
         if (unknown is not null)
         {
-            throw new ComicInfoException($"\"{unknown}\" is not a ComicInfo field that Nitrate changes.");
+            throw new ComicInfoException(Said.It("comic_unknown_field", $"\"{unknown}\" is not a ComicInfo field that Nitrate changes.", unknown));
         }
 
         var temp = path + ".nitrate-tmp";
@@ -71,7 +71,7 @@ public static class ComicInfoEditor
                     entry.Delete();
                 }
 
-                var root = doc.Root ?? throw new ComicInfoException("The book's ComicInfo.xml has no content.");
+                var root = doc.Root ?? throw new ComicInfoException(Said.It("comic_books_comicinfo_xml_no_content", "The book's ComicInfo.xml has no content."));
                 foreach (var (name, value) in changes)
                 {
                     var element = root.Elements().FirstOrDefault(e => e.Name.LocalName == name);

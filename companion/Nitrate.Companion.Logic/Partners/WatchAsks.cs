@@ -116,13 +116,13 @@ public class WatchAsks
     {
         if (laterMinutes != 0 && !LaterSteps.Contains(laterMinutes))
         {
-            throw new PartnerException(PartnerError.Invalid, "Ask for now, or in 15, 30 or 60 minutes.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_ask_now_15_30_60", "Ask for now, or in 15, 30 or 60 minutes."));
         }
 
         var group = _partners.SessionGroup(user, groupId, itemId);
         if (group.Members.Count <= 1)
         {
-            throw new PartnerException(PartnerError.Invalid, "There is nobody else in the group to ask.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_nobody_else_group_ask", "There is nobody else in the group to ask."));
         }
 
         AskAnnouncement told;
@@ -177,12 +177,12 @@ public class WatchAsks
             var a = Visible(user, askId, now);
             if (a.From == user)
             {
-                throw new PartnerException(PartnerError.Invalid, "Someone else in the group must start what you asked for.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_someone_else_group_must_start", "Someone else in the group must start what you asked for."));
             }
 
             if (a.State != Open)
             {
-                throw new PartnerException(PartnerError.Invalid, a.State == Taken ? $"{_partners.NameOf(a.TakenBy!.Value) ?? "Someone"} is already starting it." : "That request is no longer open.");
+                throw new PartnerException(PartnerError.Invalid, a.State != Taken ? Said.It("partner_request_closed", "That request is no longer open.") : _partners.NameOf(a.TakenBy!.Value) is { } starter ? Said.It("partner_request_taken_by", $"{starter} is already starting it.", starter) : Said.It("partner_request_taken", "Someone is already starting it."));
             }
 
             a.State = Taken;
@@ -238,7 +238,7 @@ public class WatchAsks
             var a = Visible(user, askId, now);
             if (a.From != user)
             {
-                throw new PartnerException(PartnerError.Invalid, "Only the person who asked can cancel it.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_person_who_asked_cancel", "Only the person who asked can cancel it."));
             }
 
             if (a.State is not (Open or Taken))
@@ -331,7 +331,7 @@ public class WatchAsks
         Due(now);
         if (!_asks.TryGetValue(askId, out var a) || !(a.From == user || _partners.MembersOf(a.GroupId).Contains(user)))
         {
-            throw new PartnerException(PartnerError.NotFound, "No such ask.");
+            throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_ask", "No such ask."));
         }
 
         return a;

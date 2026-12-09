@@ -173,15 +173,8 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
 
     private suspend fun refusal(response: HttpResponse): MetadataEditRefused {
         val status = response.status.value
-        val text = runCatching { response.bodyAsText() }.getOrNull().orEmpty().trim()
-        val said = runCatching {
-            when (val e = JellyfinJson.parseToJsonElement(text)) {
-                is JsonObject -> (e.ci("message") ?: e.ci("detail") ?: e.ci("title"))?.jsonPrimitive?.contentOrNull
-                is JsonPrimitive -> e.contentOrNull
-                else -> null
-            }
-        }.getOrNull() ?: text.takeIf { it.isNotEmpty() && it.length < 200 && !it.startsWith("<") && !it.startsWith("{") }
-        return MetadataEditRefused(said?.takeIf { it.isNotBlank() }?.let { dev.nitrate.core.words.Words.plain(it) } ?: MetadataEditRefused.defaultMessage(status), status)
+        val said = runCatching { dev.nitrate.core.companion.Refusals.said(response.bodyAsText()) }.getOrNull()
+        return MetadataEditRefused(said ?: MetadataEditRefused.defaultMessage(status), status)
     }
 
     private fun jsonBody(e: JsonElement) = TextContent(e.toString(), ContentType.Application.Json)

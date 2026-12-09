@@ -58,7 +58,7 @@ public class DevicesController : ControllerBase
         }
         catch (DeviceReportException e)
         {
-            return BadRequest(e.Message);
+            return BadRequest(e.Said.Body);
         }
     }
 

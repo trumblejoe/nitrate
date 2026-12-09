@@ -250,7 +250,7 @@ public class CompanionController : ControllerBase
         }
         catch (ChatRejectedException e)
         {
-            return Problem(e.Message, statusCode: e.TooFast ? StatusCodes.Status429TooManyRequests : StatusCodes.Status400BadRequest);
+            return StatusCode(e.TooFast ? StatusCodes.Status429TooManyRequests : StatusCodes.Status400BadRequest, e.Said.Body);
         }
     }
 

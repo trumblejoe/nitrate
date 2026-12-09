@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.saidText
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.core.model.ItemKind
@@ -221,7 +222,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
             if (editingSections && lib != null) EditSectionsSheet(actions, lib, saved, hasRecommended, music) { editingSections = false }
             when {
                 library == null -> Loading()
-                lib == null -> ErrorMessage(library?.exceptionOrNull()?.message ?: stringResource(Res.string.library_screens_load_failed))
+                lib == null -> ErrorMessage(library?.exceptionOrNull()?.saidText() ?: stringResource(Res.string.library_screens_load_failed))
                 lib.collection == CollectionKind.LIVE_TV -> Box(Modifier.fillMaxSize()) { LiveTvScreen(actions) }
                 lib.collection == CollectionKind.PLAYLISTS -> LibraryGrid(actions, lib)
                 section == null || tab == null -> Loading()

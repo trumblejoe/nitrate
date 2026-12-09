@@ -101,9 +101,9 @@ internal class JellyfinChannels(private val client: JellyfinClient) {
     private suspend fun call(block: suspend () -> HttpResponse): HttpResponse = try {
         block()
     } catch (e: ClientRequestException) {
-        // The plugin says why in plain words (a 400/403/404 body).
-        val why = runCatching { e.response.bodyAsText().trim().trim('"') }.getOrNull()
-        error(why?.takeIf { it.isNotBlank() && !it.startsWith("{") } ?: "The server refused the request (${e.response.status.value}).")
+        // The plugin says why (a 400/403/404 body: its Refusal).
+        val why = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+        throw dev.nitrate.core.words.WordsException(why ?: dev.nitrate.core.words.words("server_refused_request", e.response.status.value))
     }
 
     private suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())

@@ -11,11 +11,11 @@ public enum PartnerError
 }
 
 /// <summary>A refused watch-group request.</summary>
-public class PartnerException : Exception
+public class PartnerException : SaidException
 {
     /// <summary>Initializes a new instance of the <see cref="PartnerException"/> class.</summary>
-    public PartnerException(PartnerError error, string message)
-        : base(message) => Error = error;
+    public PartnerException(PartnerError error, Said said)
+        : base(said) => Error = error;
 
     /// <summary>Gets why.</summary>
     public PartnerError Error { get; }
@@ -405,18 +405,18 @@ public partial class PartnerHub
             if (groupId is { } gid && gid != Guid.Empty)
             {
                 group = _state.Groups.FirstOrDefault(g => g.Id == gid && g.Members.Contains(from))
-                    ?? throw new PartnerException(PartnerError.NotFound, "You are no longer in that group.");
+                    ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_longer_group", "You are no longer in that group."));
                 wanted = group.Titles.Select(t => new GroupTitle { Id = t.Id, Name = t.Name }).ToList();
             }
 
             if (wanted.Count == 0)
             {
-                throw new PartnerException(PartnerError.Invalid, "Choose something to watch together.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_something_watch_together", "Choose something to watch together."));
             }
 
             if (_state.Requests.Count(r => r.From == from) >= MaxOutgoing)
             {
-                throw new PartnerException(PartnerError.Invalid, "You have too many invites waiting. Cancel some first.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_have_too_many_invites_waiting", "You have too many invites waiting. Cancel some first."));
             }
 
             Guid to;
@@ -437,13 +437,13 @@ public partial class PartnerHub
             }
             else
             {
-                throw new PartnerException(PartnerError.Invalid, "Choose who to watch with, or type their user name.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_who_watch_type_their", "Choose who to watch with, or type their user name."));
             }
 
             // Already in that group: say so only when the caller knows them anyway (they're a member).
             if (group is not null && to != Guid.Empty && group.Members.Contains(to))
             {
-                throw new PartnerException(PartnerError.Invalid, $"{label} is already in this group.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_already_in_group", $"{label} is already in this group.", label));
             }
 
             var gidOrEmpty = group?.Id ?? Guid.Empty;
@@ -519,7 +519,7 @@ public partial class PartnerHub
         {
             Prune();
             var r = _state.Requests.FirstOrDefault(x => x.Id == requestId && x.To == user && !x.Declined)
-                ?? throw new PartnerException(PartnerError.NotFound, "That invite has lapsed.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_invite_lapsed", "That invite has lapsed."));
             _state.Requests.Remove(r);
             WatchGroup group;
             if (r.GroupId == Guid.Empty && BatchGroup(r) is { } made)
@@ -551,7 +551,7 @@ public partial class PartnerHub
             {
                 // The inviter must still be in it, or the invite no longer stands.
                 group = _state.Groups.FirstOrDefault(g => g.Id == r.GroupId && g.Members.Contains(r.From))
-                    ?? throw new PartnerException(PartnerError.NotFound, "That group no longer exists.");
+                    ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_group_no_longer_exists", "That group no longer exists."));
                 if (!group.Members.Contains(user))
                 {
                     group.Members.Add(user);
@@ -574,7 +574,7 @@ public partial class PartnerHub
         lock (_lock)
         {
             var r = _state.Requests.FirstOrDefault(x => x.Id == requestId && x.To == user && !x.Declined)
-                ?? throw new PartnerException(PartnerError.NotFound, "That invite has lapsed.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_invite_lapsed", "That invite has lapsed."));
             r.Declined = true;
             _storage.Save(_state);
         }
@@ -587,7 +587,7 @@ public partial class PartnerHub
         {
             if (_state.Requests.RemoveAll(x => x.Id == requestId && x.From == user) == 0)
             {
-                throw new PartnerException(PartnerError.NotFound, "No such invite.");
+                throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_invite", "No such invite."));
             }
 
             _storage.Save(_state);
@@ -640,10 +640,10 @@ public partial class PartnerHub
         lock (_lock)
         {
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             if (titleId == Guid.Empty)
             {
-                throw new PartnerException(PartnerError.Invalid, "Choose something to add.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_something_add", "Choose something to add."));
             }
 
             if (g.HasTitle(titleId))
@@ -667,15 +667,15 @@ public partial class PartnerHub
         lock (_lock)
         {
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             if (!g.HasTitle(titleId))
             {
-                throw new PartnerException(PartnerError.NotFound, "That is not one of the group's titles.");
+                throw new PartnerException(PartnerError.NotFound, Said.It("partner_not_one_groups_titles", "That is not one of the group's titles."));
             }
 
             if (g.Titles.Count == 1)
             {
-                throw new PartnerException(PartnerError.Invalid, "A group must keep at least one title; leave the group instead.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_group_must_keep_least_one", "A group must keep at least one title; leave the group instead."));
             }
 
             g.Titles.RemoveAll(t => t.Id == titleId);
@@ -697,10 +697,10 @@ public partial class PartnerHub
         {
             PruneChanges();
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             if (g.Pending is { } p && p.From != user)
             {
-                throw new PartnerException(PartnerError.Invalid, "Another change is waiting for votes: answer that one first.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_another_change_waiting_votes_answer", "Another change is waiting for votes: answer that one first."));
             }
 
             var change = new ScheduleChange { Id = Guid.NewGuid(), From = user, Proposed = Valid(schedule), Yes = new() { user }, At = _time.GetUtcNow() };
@@ -723,8 +723,8 @@ public partial class PartnerHub
         {
             PruneChanges();
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
-            var p = g.Pending is { } c && c.Id == changeId ? c : throw new PartnerException(PartnerError.NotFound, "That change has been settled or has lapsed.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
+            var p = g.Pending is { } c && c.Id == changeId ? c : throw new PartnerException(PartnerError.NotFound, Said.It("partner_change_been_settled_lapsed", "That change has been settled or has lapsed."));
             p.Yes.Remove(user);
             p.No.Remove(user);
             (yes ? p.Yes : p.No).Add(user);
@@ -796,7 +796,7 @@ public partial class PartnerHub
         if (v.Cadence is not (GroupSchedule.Binge or GroupSchedule.Days2 or GroupSchedule.Days3 or GroupSchedule.Weekly
             or GroupSchedule.Daily or GroupSchedule.EveryFewDays or GroupSchedule.Monthly))
         {
-            throw new PartnerException(PartnerError.Invalid, "Choose binge, daily, every few days, weekly or monthly.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_binge_daily_every_few", "Choose binge, daily, every few days, weekly or monthly."));
         }
 
         v.Day = Math.Clamp(v.Day, 0, 6);
@@ -820,7 +820,7 @@ public partial class PartnerHub
         lock (_lock)
         {
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             g.Members.Remove(user);
             g.Watched.RemoveAll(w => w.Member == user);
             g.Resume.RemoveAll(r => r.Member == user);
@@ -881,14 +881,14 @@ public partial class PartnerHub
         lock (_lock)
         {
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             titles = g.Titles.Select(t => t.Id).ToList();
         }
 
         // Outside the lock: it reads the library.
         if (positionMs > 0 && !Holds(titles, itemId, user))
         {
-            throw new PartnerException(PartnerError.Invalid, "Only what is in the group's titles can be resumed for it.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_what_groups_titles_resumed", "Only what is in the group's titles can be resumed for it."));
         }
 
         lock (_lock)
@@ -929,19 +929,19 @@ public partial class PartnerHub
         SeedRecords();
         if (itemIds.Count == 0)
         {
-            throw new PartnerException(PartnerError.Invalid, "Choose what to mark.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_what_mark", "Choose what to mark."));
         }
 
         if (groupIds.Count == 0)
         {
-            throw new PartnerException(PartnerError.Invalid, "Choose a group to mark it for.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_group_mark", "Choose a group to mark it for."));
         }
 
         List<(Guid Id, List<Guid> Titles)> groups;
         lock (_lock)
         {
             groups = groupIds.Distinct().Select(id => _state.Groups.FirstOrDefault(g => g.Id == id && g.Members.Contains(user))
-                    ?? throw new PartnerException(PartnerError.NotFound, "No such group."))
+                    ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group.")))
                 .Select(g => (g.Id, g.Titles.Select(t => t.Id).ToList())).ToList();
         }
 
@@ -950,7 +950,7 @@ public partial class PartnerHub
         {
             if (itemIds.Any(i => !Holds(g.Titles, i, user)))
             {
-                throw new PartnerException(PartnerError.Invalid, "Only what is in the group's titles can be marked for it.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_what_groups_titles_marked", "Only what is in the group's titles can be marked for it."));
             }
         }
 
@@ -1002,7 +1002,7 @@ public partial class PartnerHub
 
         if (!Holds(titles, itemId, user))
         {
-            throw new PartnerException(PartnerError.Invalid, "Only what is in a group's titles can be marked together.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_group_titles_marked_together", "Only what is in a group's titles can be marked together."));
         }
 
         Count(groupId, others.Append(user).ToList(), new[] { itemId });
@@ -1018,14 +1018,14 @@ public partial class PartnerHub
     {
         if (string.IsNullOrWhiteSpace(sessionId))
         {
-            throw new PartnerException(PartnerError.Invalid, "Choose a session.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_session", "Choose a session."));
         }
 
         lock (_lock)
         {
             if (!_state.Groups.Any(g => g.Id == groupId && g.Members.Contains(user)))
             {
-                throw new PartnerException(PartnerError.NotFound, "No such group.");
+                throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             }
 
             var now = _time.GetUtcNow();
@@ -1143,16 +1143,16 @@ public partial class PartnerHub
         lock (_lock)
         {
             var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
-                ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
             if (itemIds.Count == 0)
             {
-                throw new PartnerException(PartnerError.Invalid, "Choose what you watched.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_choose_what_watched", "Choose what you watched."));
             }
 
             here = present.Append(user).Distinct().ToList();
             if (here.Any(m => !g.Members.Contains(m)))
             {
-                throw new PartnerException(PartnerError.Invalid, "Only people in the group can be counted as present.");
+                throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_people_group_counted_as", "Only people in the group can be counted as present."));
             }
 
             titles = g.Titles.Select(t => t.Id).ToList();
@@ -1161,7 +1161,7 @@ public partial class PartnerHub
         // Outside the lock: it reads the library.
         if (itemIds.Any(i => !Holds(titles, i, user)))
         {
-            throw new PartnerException(PartnerError.Invalid, "Only what is in a group's titles can be marked together.");
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_group_titles_marked_together", "Only what is in a group's titles can be marked together."));
         }
 
         Count(groupId, here, itemIds);

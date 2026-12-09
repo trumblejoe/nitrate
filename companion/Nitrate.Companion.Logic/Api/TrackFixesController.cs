@@ -38,10 +38,6 @@ public record MakeTrackIn(Guid ItemId, string? Kind, int SourceIndex, string? Pr
 /// <summary>Tracks to make for many titles at once: their ids, the kind, and the subtitles' language (null: any).</summary>
 public record TrackBatchIn(IReadOnlyList<Guid>? ItemIds, string? Kind, string? Language);
 
-/// <summary>Why a fix could not be made, in words for the admin.</summary>
-/// <param name="Message">The reason.</param>
-public record TrackFixProblem(string Message);
-
 /// <summary>
 /// Admin tools that change files (feature <c>trackfixes</c>): fix an MKV file's default and forced
 /// tags in place, make a signs and songs or foreign-language lines track beside a video, list the
@@ -191,7 +187,7 @@ public class TrackFixesController : ControllerBase
         }
         catch (TrackFixException e)
         {
-            return StatusCode(StatusCodes.Status409Conflict, new TrackFixProblem(e.Message));
+            return StatusCode(StatusCodes.Status409Conflict, e.Said.Body);
         }
     }
 

@@ -60,10 +60,13 @@ public class UpdatesController : ControllerBase
         return _updater.RestartNow() switch
         {
             RestartAnswer.Restarting => Accepted(),
-            RestartAnswer.SomethingPlaying => Conflict("Something is playing; restarting now would stop it."),
-            _ => Conflict("No update is waiting for a restart."),
+            RestartAnswer.SomethingPlaying => Conflict(Refused("update_something_playing", "Something is playing; restarting now would stop it.")),
+            _ => Conflict(Refused("update_nothing_waiting", "No update is waiting for a restart.")),
         };
     }
+
+    // A refusal as the apps read the logic's (its Refusal: a code they put into their language, and the English).
+    private static object Refused(string code, string english) => new { Code = code, Args = Array.Empty<string>(), Message = english };
 
     private ActionResult? Admin()
     {

@@ -4,7 +4,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** Every code the code uses (`words("…")`) has its entry in the shared strings file, and every entry is used. */
+/** Every code the code uses (`words("…")`) has its entry in the shared strings file, and every entry is used (the Companion's `srv_` ones by it: [CompanionRefusalsTest]). */
 class SharedStringsTest {
     private val root = SharedStrings.file.parentFile.parentFile.parentFile.parentFile.parentFile.parentFile
     private val sources = listOf("core/src/commonMain", "app-core/src", "tv/src/main", "mobile-ui/src", "show-views/src", "core-android/src/main", "desktop/src/main", "ios-app/src", "mobile/src/main")
@@ -24,7 +24,8 @@ class SharedStringsTest {
     }
 
     @Test fun everyEntryIsUsed() {
-        val unused = SharedStrings.entries.keys + SharedStrings.plurals.keys - used
+        // srv_ entries are the Companion's codes (CompanionRefusalsTest).
+        val unused = (SharedStrings.entries.keys + SharedStrings.plurals.keys - used).filterNot { it.startsWith("srv_") }
         assertTrue(unused.isEmpty(), "strings_shared.xml has entries nothing uses: ${unused.sorted()}")
     }
 

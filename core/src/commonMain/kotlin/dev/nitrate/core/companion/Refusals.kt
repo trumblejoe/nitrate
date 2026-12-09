@@ -1,0 +1,56 @@
+package dev.nitrate.core.companion
+
+import dev.nitrate.core.words.Words
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Why the Companion refused something, as words. It answers a refusal with its `Refusal` body
+ * (`{"Code": …, "Args": […], "Message": …}`): the code is the shared strings' entry `srv_<code>`
+ * (the Companion's `Said.It` codes and those entries are kept in step by `CompanionRefusalsTest`), its
+ * values go into the placeholders, and the English is shown where this app's strings have no such
+ * entry (a Companion newer than the app). Other answers read as the server's own text: a problem's
+ * `detail`/`title`, a `message`, a JSON string, or short plain text.
+ */
+object Refusals {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** What [body] (a refusal's answer) says, or null when it says nothing usable. */
+    fun said(body: String?): Words? {
+        val text = body?.trim().orEmpty()
+        if (text.isEmpty()) return null
+        if (text.startsWith("{") || text.startsWith("\"")) {
+            return when (val e = runCatching { json.parseToJsonElement(text) }.getOrNull()) {
+                is JsonObject -> of(e)
+                is JsonPrimitive -> e.contentOrNull?.takeIf { it.isNotBlank() }?.let(Words::plain)
+                else -> null
+            }
+        }
+        return text.takeIf { it.length < 300 && !it.startsWith("<") && !it.startsWith("[") }?.let(Words::plain)
+    }
+
+    /** A refusal already read as JSON. */
+    fun of(o: JsonObject): Words? = of(
+        o.ci("code")?.text(),
+        (o.ci("args") as? JsonArray)?.map { it.text().orEmpty() },
+        (o.ci("message") ?: o.ci("detail") ?: o.ci("title"))?.text(),
+    )
+
+    /** A refusal from its parts ([code] and [args] for the apps, [english] for an app without the code); null when it says nothing. */
+    fun of(code: String?, args: List<String>?, english: String?): Words? {
+        val said = english?.takeIf { it.isNotBlank() }
+        val known = code?.takeIf { CODE.matches(it) } ?: return said?.let(Words::plain)
+        return Words("srv_$known", args.orEmpty(), otherwise = said)
+    }
+
+    private val CODE = Regex("[a-z0-9_]+")
+
+    private fun JsonObject.ci(name: String): JsonElement? = entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+
+    private fun JsonElement.text(): String? = (this as? JsonPrimitive)?.contentOrNull
+}

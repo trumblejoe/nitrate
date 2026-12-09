@@ -489,7 +489,7 @@ public sealed class MetadataEditorTests : IDisposable
         Assert.Equal(status, o.StatusCode);
         if (message is not null)
         {
-            Assert.Equal(message, Assert.IsType<JsonElement>(o.Value).GetProperty("message").GetString());
+            Assert.Equal(message, Assert.IsType<Refusal>(o.Value).Message);
         }
     }
 

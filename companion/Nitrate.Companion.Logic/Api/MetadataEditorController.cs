@@ -58,10 +58,10 @@ public class MetadataEditorController : ControllerBase
     public const int MaxImageBytes = 20 * 1024 * 1024;
 
     /// <summary>Refused: not an editor, or the title's library is outside their scope.</summary>
-    public const string CantEdit = "You cannot edit this title";
+    public const string CantEdit = "You cannot edit this title.";
 
     /// <summary>Refused: over the editor's limits.</summary>
-    public const string TooMany = "Too many changes: try again in a minute";
+    public const string TooMany = "Too many changes. Try again in a minute.";
 
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly IUserManager _users;
@@ -142,7 +142,7 @@ public class MetadataEditorController : ControllerBase
         }
         catch (Exception e) when (e is FormatException or InvalidOperationException or OverflowException)
         {
-            return Message(StatusCodes.Status400BadRequest, e.Message);
+            return Message(StatusCodes.Status400BadRequest, Said.It("request_not_valid", "The request is not valid: " + e.Message, e.Message));
         }
 
         return NoContent();
@@ -177,7 +177,7 @@ public class MetadataEditorController : ControllerBase
         var limited = !IsAdmin(user);
         if (limited && !_limits.TryRefresh(user.Id, item!.Id, _server.Refreshing, inline: true))
         {
-            return Message(StatusCodes.Status429TooManyRequests, TooMany);
+            return Message(StatusCodes.Status429TooManyRequests, Said.It("meta_too_many_changes", TooMany));
         }
 
         try
@@ -221,7 +221,7 @@ public class MetadataEditorController : ControllerBase
         var user = Caller()!;
         if (!IsAdmin(user) && !_limits.TryRefresh(user.Id, item!.Id, _server.Refreshing))
         {
-            return Message(StatusCodes.Status429TooManyRequests, TooMany);
+            return Message(StatusCodes.Status429TooManyRequests, Said.It("meta_too_many_changes", TooMany));
         }
 
         _server.QueueRefresh(item!, new RefreshRequest(metadataRefreshMode, imageRefreshMode, replaceAllMetadata, replaceAllImages, regenerateTrickplay));
@@ -262,7 +262,7 @@ public class MetadataEditorController : ControllerBase
 
         if (type == ImageType.Chapter || !WebAddress(imageUrl, out var url))
         {
-            return Message(StatusCodes.Status400BadRequest, "Only images from the web can be added");
+            return Message(StatusCodes.Status400BadRequest, Said.It("meta_web_images_only", "Only images from the web can be added."));
         }
 
         if (Limit() is { } limited)
@@ -292,7 +292,7 @@ public class MetadataEditorController : ControllerBase
 
         if (type == ImageType.Chapter || index < 0 || newIndex < 0)
         {
-            return Message(StatusCodes.Status400BadRequest, "This image cannot be moved");
+            return Message(StatusCodes.Status400BadRequest, Said.It("meta_image_not_moved", "This image cannot be moved."));
         }
 
         if (Limit() is { } limited)
@@ -306,7 +306,7 @@ public class MetadataEditorController : ControllerBase
         }
         catch (ArgumentException e)
         {
-            return Message(StatusCodes.Status400BadRequest, e.Message);
+            return Message(StatusCodes.Status400BadRequest, Said.It("request_not_valid", "The request is not valid: " + e.Message, e.Message));
         }
 
         _store.Log(Caller()!.Id, item!.Id, item.Name ?? string.Empty, "image", $"{type} {index} moved to {newIndex}", null);
@@ -330,7 +330,7 @@ public class MetadataEditorController : ControllerBase
 
         if (type == ImageType.Chapter || index < 0)
         {
-            return Message(StatusCodes.Status400BadRequest, "This image cannot be removed");
+            return Message(StatusCodes.Status400BadRequest, Said.It("meta_image_not_removed", "This image cannot be removed."));
         }
 
         if (Limit() is { } limited)
@@ -362,13 +362,13 @@ public class MetadataEditorController : ControllerBase
 
         if (type == ImageType.Chapter)
         {
-            return Message(StatusCodes.Status400BadRequest, "This image cannot be added");
+            return Message(StatusCodes.Status400BadRequest, Said.It("meta_image_not_added", "This image cannot be added."));
         }
 
         var mime = ImageKind(Request.ContentType);
         if (mime is null)
         {
-            return Message(StatusCodes.Status415UnsupportedMediaType, "Only JPEG, PNG or WebP images are accepted");
+            return Message(StatusCodes.Status415UnsupportedMediaType, Said.It("meta_image_types", "Only JPEG, PNG or WebP images are accepted."));
         }
 
         var (bytes, problem) = await ReadImageAsync(Request.Body, mime, cancellationToken).ConfigureAwait(false);
@@ -437,7 +437,7 @@ public class MetadataEditorController : ControllerBase
         {
             if (!Guid.TryParse(l, out var library))
             {
-                return Message(StatusCodes.Status400BadRequest, "A library id is not valid");
+                return Message(StatusCodes.Status400BadRequest, Said.It("meta_library_id_invalid", "A library id is not valid."));
             }
 
             libraries.Add(library);
@@ -491,7 +491,7 @@ public class MetadataEditorController : ControllerBase
 
         if (!CanUndo(edit))
         {
-            return Message(StatusCodes.Status400BadRequest, "Only changes to details can be undone, and only once");
+            return Message(StatusCodes.Status400BadRequest, Said.It("meta_undo_details_once", "Only changes to details can be undone, and only once."));
         }
 
         if (_server.Find(edit.ItemId, null) is not { } item)
@@ -577,7 +577,7 @@ public class MetadataEditorController : ControllerBase
         {
             if (text.Length + read > most)
             {
-                return (null, Message(StatusCodes.Status413PayloadTooLarge, "Images can be at most 20 MB"));
+                return (null, Message(StatusCodes.Status413PayloadTooLarge, Said.It("meta_image_too_large", "Images can be at most 20 MB.")));
             }
 
             text.Write(buffer, 0, read);
@@ -596,15 +596,15 @@ public class MetadataEditorController : ControllerBase
         }
         catch (FormatException)
         {
-            return (null, Message(StatusCodes.Status400BadRequest, "The image is not base64-encoded"));
+            return (null, Message(StatusCodes.Status400BadRequest, Said.It("meta_image_not_base64", "The image is not base64-encoded.")));
         }
 
         if (bytes.Length > MaxImageBytes)
         {
-            return (null, Message(StatusCodes.Status413PayloadTooLarge, "Images can be at most 20 MB"));
+            return (null, Message(StatusCodes.Status413PayloadTooLarge, Said.It("meta_image_too_large", "Images can be at most 20 MB.")));
         }
 
-        return Looks(bytes, mime) ? (bytes, null) : (null, Message(StatusCodes.Status415UnsupportedMediaType, "Only JPEG, PNG or WebP images are accepted"));
+        return Looks(bytes, mime) ? (bytes, null) : (null, Message(StatusCodes.Status415UnsupportedMediaType, Said.It("meta_image_types", "Only JPEG, PNG or WebP images are accepted.")));
     }
 
     // The picture is what it says it is (its first bytes).
@@ -616,8 +616,7 @@ public class MetadataEditorController : ControllerBase
         _ => false,
     };
 
-    private static ObjectResult Message(int status, string message) =>
-        new(JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["message"] = message })) { StatusCode = status };
+    private static ObjectResult Message(int status, Said said) => new(said.Body) { StatusCode = status };
 
     private static bool IsAdmin(User user) => user.HasPermission(PermissionKind.IsAdministrator);
 
@@ -650,7 +649,7 @@ public class MetadataEditorController : ControllerBase
     private ActionResult? Limit()
     {
         var user = Caller()!;
-        return IsAdmin(user) || _limits.TryChange(user.Id) ? null : Message(StatusCodes.Status429TooManyRequests, TooMany);
+        return IsAdmin(user) || _limits.TryChange(user.Id) ? null : Message(StatusCodes.Status429TooManyRequests, Said.It("meta_too_many_changes", TooMany));
     }
 
     /// <summary>
@@ -680,6 +679,6 @@ public class MetadataEditorController : ControllerBase
             return (item, null);
         }
 
-        return (null, Message(StatusCodes.Status403Forbidden, CantEdit));
+        return (null, Message(StatusCodes.Status403Forbidden, Said.It("meta_cannot_edit", CantEdit)));
     }
 }

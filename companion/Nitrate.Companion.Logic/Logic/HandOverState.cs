@@ -102,7 +102,8 @@ namespace Nitrate.Companion.Sso
         string? RedirectUri,
         Guid? UserId,
         string? UserName,
-        string? Error);
+        string? Error,
+        Said? Why = null);
 }
 
 namespace Nitrate.Companion.Logic

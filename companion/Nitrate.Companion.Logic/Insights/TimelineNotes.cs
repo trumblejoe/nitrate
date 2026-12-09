@@ -140,7 +140,7 @@ public class TimelineNoteBook
         var shares = mineGroups.Select(g => new NoteShare(g.Id, g.Members.ToList())).ToList();
         if (shares.Count == 0 && session is null)
         {
-            throw new ChatRejectedException("You are not in a watch group for this title.");
+            throw new ChatRejectedException(Said.It("chat_not_watch_group_title", "You are not in a watch group for this title."));
         }
 
         var now = _time.GetUtcNow();
@@ -224,7 +224,7 @@ public class TimelineNoteBook
         mine.RemoveAll(t => now - t >= ChatHub.BurstWindow);
         if (mine.Count >= ChatHub.BurstLimit)
         {
-            throw new ChatRejectedException("You are sending messages too quickly.", tooFast: true);
+            throw new ChatRejectedException(Said.It("chat_sending_messages_too_quickly", "You are sending messages too quickly."), tooFast: true);
         }
 
         mine.Add(now);
