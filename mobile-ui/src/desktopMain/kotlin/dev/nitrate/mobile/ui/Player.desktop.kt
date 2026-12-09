@@ -886,7 +886,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
             serverReport = session.serverReport.collectAsState().value,
         ).map { s ->
             val rows = s.rows.map { (k, v) -> k.text() to v.text() }
-            if (s.title.key == "info_this_device") thisComputer to rows + listOfNotNull(processingText?.let { p -> audioProcessing to p }) + mpvRows else s.title.text() to rows
+            if (s.title.key == "info_this_device") thisComputer to rows + listOfNotNull(processingText?.let { p -> audioProcessing to p }) + mpvRows.map { (k, v) -> k.text() to v } else s.title.text() to rows
         }
     NitrateDialog(
         onDismissRequest = onDismiss,

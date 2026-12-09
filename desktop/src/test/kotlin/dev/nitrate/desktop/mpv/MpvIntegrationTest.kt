@@ -56,7 +56,7 @@ class MpvIntegrationTest {
                 waitUntil(timeoutMillis = 5_000) { player.state.value.paused }
                 player.seek(4.0)
                 waitUntil(timeoutMillis = 5_000) { player.state.value.positionSeconds in 3.5..4.5 }
-                assertTrue(player.describe().any { it.first == "Video decoder" })
+                assertTrue(player.describe().any { it.first.key == "mpvinfo_video_decoder" })
             }
         } finally {
             player.release()

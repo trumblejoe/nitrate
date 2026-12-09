@@ -37,6 +37,6 @@ class FakeMpvPlayer : MpvPlayer {
     override fun setAudioDelay(ms: Int) { calls += "audio-delay=$ms" }
     override fun setSubtitleDelay(ms: Int) { calls += "sub-delay=$ms" }
     override fun setAudioFilter(filter: String, channels: Int?) { calls += "af=$filter channels=$channels" }
-    override fun describe() = listOf("Video decoder" to "h264", "Hardware decoding" to "d3d11va")
+    override fun describe() = listOf(dev.nitrate.core.words.words("mpvinfo_video_decoder") to "h264", dev.nitrate.core.words.words("mpvinfo_hardware_decoding") to "d3d11va")
     override fun release() { released = true }
 }

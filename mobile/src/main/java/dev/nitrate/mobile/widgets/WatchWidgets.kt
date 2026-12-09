@@ -117,13 +117,13 @@ private suspend fun load(context: Context, kind: WidgetKind): Shown =
     loadCards(context, kind).also { it.title = kind.title.string(); it.empty = kind.empty.string() }
 
 private suspend fun loadCards(context: Context, kind: WidgetKind): Shown = withContext(Dispatchers.IO) {
-    val container = (context.applicationContext as? AppContainer.Owner)?.container ?: return@withContext Shown(emptyList(), "Open Nitrate")
+    val container = (context.applicationContext as? AppContainer.Owner)?.container ?: return@withContext Shown(emptyList(), dev.nitrate.core.words.words("widget_open_app").string())
     val dir = File(context.cacheDir, "widgets").apply { mkdirs() }
     val kept = File(dir, "${kind.name}.json")
     val fresh = runCatching {
         // Started by the system with the app closed: load the saved sign-in first.
         if (container.server.userId == null) container.server.restoreSession()
-        if (container.server.userId == null) return@withContext Shown(emptyList(), "Open Nitrate to sign in")
+        if (container.server.userId == null) return@withContext Shown(emptyList(), dev.nitrate.core.words.words("widget_sign_in").string())
         val items = WidgetCards.items(kind, dev.nitrate.core.diagnostics.withQueryOrigin("Widgets") { container.server.watchingRows() })
         items.map { item ->
             val card = WidgetCards.card(item)
@@ -137,7 +137,7 @@ private suspend fun loadCards(context: Context, kind: WidgetKind): Shown = withC
     }
     // Offline: what it showed last time.
     val old = runCatching { json.decodeFromString(ListSerializer(WidgetCardJson.serializer()), kept.readText()) }.getOrNull().orEmpty()
-    Shown(old.map { c -> c.card() to File(dir, "${c.itemId}.png").takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }, if (old.isEmpty()) "Cannot reach your server" else null)
+    Shown(old.map { c -> c.card() to File(dir, "${c.itemId}.png").takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }, if (old.isEmpty()) dev.nitrate.core.words.words("widget_unreachable").string() else null)
 }
 
 /** A small copy of the picture, kept beside the cards so the widget still shows it offline. */

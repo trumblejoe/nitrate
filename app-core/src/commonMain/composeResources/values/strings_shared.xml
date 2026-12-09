@@ -4101,4 +4101,21 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="player_start_failed">Could not start playback.</string>
     <!-- Test plays -->
     <string name="testplay_did_not_start">It did not get going within two minutes.</string>
+    <!-- The desktop player's Info -->
+    <string name="mpvinfo_video_decoder">Video decoder</string>
+    <string name="mpvinfo_hardware_decoding">Hardware decoding</string>
+    <string name="mpvinfo_video_output">Video output</string>
+    <string name="mpvinfo_picture">Picture</string>
+    <string name="mpvinfo_colour">Colour</string>
+    <string name="mpvinfo_frame_rate">Frame rate</string>
+    <string name="mpvinfo_dropped_frames">Dropped frames</string>
+    <string name="mpvinfo_audio_decoder">Audio decoder</string>
+    <string name="mpvinfo_audio_from_file">Audio from the file</string>
+    <string name="mpvinfo_audio_output">Audio output</string>
+    <string name="mpvinfo_buffered">Buffered</string>
+    <string name="mpvinfo_last_message">Last message</string>
+    <string name="widget_open_app">Open Nitrate</string>
+    <string name="widget_sign_in">Open Nitrate to sign in</string>
+    <!-- Widgets -->
+    <string name="widget_unreachable">Cannot reach your server.</string>
 </resources>

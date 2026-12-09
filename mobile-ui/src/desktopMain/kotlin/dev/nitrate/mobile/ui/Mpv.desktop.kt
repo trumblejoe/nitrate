@@ -85,7 +85,7 @@ interface MpvPlayer {
     fun setStyledSubtitle(path: String?, trackId: Int) {}
 
     /** What mpv says about the playback for the Info panel: label to value, in order. */
-    fun describe(): List<Pair<String, String>>
+    fun describe(): List<Pair<dev.nitrate.core.words.Words, String>>
 
     /** Who decodes, from mpv's own properties (for Info's plain "Picture decoder"/"Sound decoder"). */
     fun decoding(): dev.nitrate.core.playback.MpvDecoding = dev.nitrate.core.playback.MpvDecoding()

@@ -575,7 +575,7 @@ class DesktopPlayerSession(
             plan = _plan.value,
             videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, getString(Res.string.desktop_player_session_graphics_card))?.string(),
             audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding)?.string(),
-            events = player.describe().map { (k, v) -> "mpv · $k: $v" } + listOfNotNull(_soundProcessing.value?.let { "Sound processing: ${it.string()}" }),
+            events = player.describe().map { (k, v) -> "mpv · ${k.key.removePrefix("mpvinfo_")}: $v" } + listOfNotNull(_soundProcessing.value?.let { "Sound processing: ${it.string()}" }),
             error = _error.value?.let { dev.nitrate.core.words.Words.plain(it) },
         )
     }

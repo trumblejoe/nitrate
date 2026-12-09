@@ -228,21 +228,21 @@ class LibMpvPlayer(
 
     override fun decoding() = dev.nitrate.core.playback.MpvDecoding.read { api.getString(it) }
 
-    override fun describe(): List<Pair<String, String>> {
+    override fun describe(): List<Pair<dev.nitrate.core.words.Words, String>> {
         fun s(name: String) = api.getString(name)?.takeIf { it.isNotBlank() }
         return listOfNotNull(
-            s("video-codec")?.let { "Video decoder" to it },
-            "Hardware decoding" to (s("hwdec-current")?.takeIf { it != "no" } ?: "off (CPU)"),
-            s("current-vo")?.let { "Video output" to it },
-            listOfNotNull(s("video-params/w"), s("video-params/h")).takeIf { it.size == 2 }?.let { "Picture" to it.joinToString("×") + (s("video-params/pixelformat")?.let { f -> " · $f" } ?: "") },
-            s("video-params/gamma")?.let { g -> "Colour" to listOfNotNull(s("video-params/primaries"), g).joinToString(" · ") },
-            s("estimated-vf-fps")?.let { "Frame rate" to it.take(6) },
-            s("frame-drop-count")?.let { "Dropped frames" to it },
-            s("audio-codec")?.let { "Audio decoder" to it },
-            s("audio-params/channels")?.let { "Audio from the file" to it },
-            s("audio-out-params/format")?.let { f -> "Audio output" to listOfNotNull(f, s("audio-out-params/channels"), s("current-ao")).joinToString(" · ") },
-            s("demuxer-cache-duration")?.let { "Buffered" to (it.toDoubleOrNull()?.let { d -> "${d.toInt()} s" } ?: it) },
-            lastLog()?.let { "Last message" to it },
+            s("video-codec")?.let { dev.nitrate.core.words.words("mpvinfo_video_decoder") to it },
+            dev.nitrate.core.words.words("mpvinfo_hardware_decoding") to (s("hwdec-current")?.takeIf { it != "no" } ?: "off (CPU)"),
+            s("current-vo")?.let { dev.nitrate.core.words.words("mpvinfo_video_output") to it },
+            listOfNotNull(s("video-params/w"), s("video-params/h")).takeIf { it.size == 2 }?.let { dev.nitrate.core.words.words("mpvinfo_picture") to it.joinToString("×") + (s("video-params/pixelformat")?.let { f -> " · $f" } ?: "") },
+            s("video-params/gamma")?.let { g -> dev.nitrate.core.words.words("mpvinfo_colour") to listOfNotNull(s("video-params/primaries"), g).joinToString(" · ") },
+            s("estimated-vf-fps")?.let { dev.nitrate.core.words.words("mpvinfo_frame_rate") to it.take(6) },
+            s("frame-drop-count")?.let { dev.nitrate.core.words.words("mpvinfo_dropped_frames") to it },
+            s("audio-codec")?.let { dev.nitrate.core.words.words("mpvinfo_audio_decoder") to it },
+            s("audio-params/channels")?.let { dev.nitrate.core.words.words("mpvinfo_audio_from_file") to it },
+            s("audio-out-params/format")?.let { f -> dev.nitrate.core.words.words("mpvinfo_audio_output") to listOfNotNull(f, s("audio-out-params/channels"), s("current-ao")).joinToString(" · ") },
+            s("demuxer-cache-duration")?.let { dev.nitrate.core.words.words("mpvinfo_buffered") to (it.toDoubleOrNull()?.let { d -> "${d.toInt()} s" } ?: it) },
+            lastLog()?.let { dev.nitrate.core.words.words("mpvinfo_last_message") to it },
         )
     }
 
