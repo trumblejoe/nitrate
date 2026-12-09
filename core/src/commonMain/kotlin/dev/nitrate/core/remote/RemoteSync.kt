@@ -61,6 +61,8 @@ data class RemoteSync(
     val watch: dev.nitrate.core.playback.WatchKind? = null,
     /** LOOK: the clip's title and format (for the phone's words, [checkClip]). */
     val clipTitle: String? = null,
+    /** LOOK: the clip's title as the screen shows it. */
+    val clipWords: dev.nitrate.core.words.Words? = null,
     val format: String? = null,
     /** SEEN: what the phone measured, a [dev.nitrate.core.playback.PhoneSeen] as JSON ([phoneSeen]). */
     val seen: String? = null,
@@ -83,7 +85,7 @@ data class RemoteSync(
     fun checkClip(): dev.nitrate.core.playback.CheckClip? {
         val id = clipId ?: return null
         val w = watch ?: return null
-        return dev.nitrate.core.playback.CheckClip(id, clipTitle ?: id, if (w == dev.nitrate.core.playback.WatchKind.SOUND) "Sound" else "Look", format.orEmpty(), "")
+        return dev.nitrate.core.playback.CheckClip(id, clipTitle ?: id, if (w == dev.nitrate.core.playback.WatchKind.SOUND) "Sound" else "Look", format.orEmpty(), "", titleWords = clipWords ?: dev.nitrate.core.words.Words.plain(clipTitle ?: id))
     }
 
     companion object {
@@ -104,7 +106,7 @@ data class RemoteSync(
 
         /** TV → phone: look at [clip] while it plays, for [durationMs]. */
         fun look(run: String, clip: dev.nitrate.core.playback.CheckClip, watch: dev.nitrate.core.playback.WatchKind, durationMs: Long) =
-            RemoteSync(Kind.LOOK, run, clipId = clip.id, durationMs = durationMs, watch = watch, clipTitle = clip.title, format = clip.format)
+            RemoteSync(Kind.LOOK, run, clipId = clip.id, durationMs = durationMs, watch = watch, clipTitle = clip.title, clipWords = clip.titleWords, format = clip.format)
 
         /** Phone → TV: what it saw of a clip. */
         fun seen(run: String, seen: dev.nitrate.core.playback.PhoneSeen) =

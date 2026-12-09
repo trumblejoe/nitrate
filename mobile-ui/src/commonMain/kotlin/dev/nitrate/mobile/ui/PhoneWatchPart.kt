@@ -180,7 +180,7 @@ fun WatchRunning(part: WatchPart, tvName: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
-        Text(n.clip.title, style = MaterialTheme.typography.titleLarge)
+        Text(n.clip.titleWords.text(), style = MaterialTheme.typography.titleLarge)
         Text(n.kind.pointAt.text(), style = MaterialTheme.typography.titleMedium)
         part.live?.let { Text(watchReadingText(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
@@ -203,7 +203,7 @@ private fun SeenLine(w: WatchedClip) {
         else -> "?"
     }
     Column {
-        Text(w.clip.title, style = MaterialTheme.typography.titleSmall)
+        Text(w.clip.titleWords.text(), style = MaterialTheme.typography.titleSmall)
         Text(
             "$mark ${PhoneWatch.say(w.clip, w.seen).text()}",
             style = MaterialTheme.typography.bodyMedium,

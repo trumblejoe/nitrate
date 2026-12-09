@@ -82,7 +82,7 @@ class PlaybackTrailTest {
         val sd = film.copy(streams = listOf(MediaStream(0, StreamKind.VIDEO, codec = "h264", width = 720, height = 480), MediaStream(1, StreamKind.AUDIO, codec = "ac3", channels = 6, isDefault = true)))
         val sample = TestPlay.sample(listOf(entry("a", film), entry("b", film), entry("c", sd), entry("d", sd)))
         assertEquals(2, sample.size)
-        assertEquals("MKV · HEVC 4K 10-bit Dolby Vision · Dolby TrueHD 7.1", TestPlay.describe(film))
+        assertEquals("MKV · HEVC 4K 10-bit Dolby Vision · Dolby TrueHD 7.1", TestPlay.describe(film).english())
     }
 
     @Test fun answersLeadToTheRightAdvice() {

@@ -6,6 +6,18 @@ namespace Nitrate.Companion.Tests;
 public class TestClipTests
 {
     [Fact]
+    public void ClipWordsAreSentAsCodes()
+    {
+        var clip = TestClipCatalog.All().First(c => c.Id == "hdr10");
+        var json = System.Text.Json.JsonSerializer.Serialize(clip);
+        var title = System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("Title");
+        Assert.Equal("clip_hdr10", title.GetProperty("Code").GetString());
+        Assert.Equal("HDR10 · 4K", title.GetProperty("English").GetString());
+        Assert.Equal(0, title.GetProperty("Args").GetArrayLength());
+        Assert.DoesNotContain("Body", json);
+    }
+
+    [Fact]
     public void EveryCheckClipShipsAndOpens()
     {
         var clips = TestClipCatalog.All();

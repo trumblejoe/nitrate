@@ -621,7 +621,7 @@ class JellyfinClient(
         val started = try {
             post<SsoStartDto>("Nitrate", "Sso", "Start", body = SsoStartDto(identity.deviceId, identity.deviceName, identity.clientName, identity.version)).decode<SsoStartedDto>()
         } catch (e: io.ktor.client.plugins.ResponseException) {
-            throw WordsException(runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull() ?: words("sso_unavailable"))
+            throw WordsException(runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull() ?: words("sso_unavailable"))
         }
         return dev.nitrate.core.model.SsoRequest(started.code, started.secret, started.url, started.expiresInMs)
     }
@@ -639,8 +639,8 @@ class JellyfinClient(
                 finishLogin(AuthenticationResultDto(me, token))
                 dev.nitrate.core.model.SsoStatus.Done
             }
-            "Expired" -> dev.nitrate.core.model.SsoStatus.Failed(dev.nitrate.core.companion.Refusals.of(poll.code, poll.args, poll.message) ?: words("sso_expired"), expired = true)
-            else -> dev.nitrate.core.model.SsoStatus.Failed(dev.nitrate.core.companion.Refusals.of(poll.code, poll.args, poll.message) ?: words("sso_refused"))
+            "Expired" -> dev.nitrate.core.model.SsoStatus.Failed(dev.nitrate.core.companion.CompanionSaid.of(poll.code, poll.args, poll.message) ?: words("sso_expired"), expired = true)
+            else -> dev.nitrate.core.model.SsoStatus.Failed(dev.nitrate.core.companion.CompanionSaid.of(poll.code, poll.args, poll.message) ?: words("sso_refused"))
         }
     }
 
@@ -1645,7 +1645,7 @@ class JellyfinClient(
         try {
             return block()
         } catch (e: io.ktor.client.plugins.ResponseException) {
-            val why = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+            val why = runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
             throw WordsException(why?.let { words("server_said_why", e.response.status.value, e.response.status.description, it) } ?: words("server_said", e.response.status.value, e.response.status.description))
         }
     }

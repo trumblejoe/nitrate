@@ -1,6 +1,6 @@
 package dev.nitrate.core.words
 
-import dev.nitrate.core.companion.Refusals
+import dev.nitrate.core.companion.CompanionSaid
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
  * The Companion's refusals and the apps' words for them agree: every code it sends (`Said.It("code"`,
  * and the shell's `Refused("code"`) has its `srv_<code>` entry in the shared strings file, every
  * `srv_` entry is a code it sends, each entry's English is the Companion's where that's a plain
- * sentence, and [Refusals] reads its answers.
+ * sentence, and [CompanionSaid] reads its answers.
  */
 class CompanionRefusalsTest {
     private val companion = File(SharedStrings.file.parentFile.parentFile.parentFile.parentFile.parentFile.parentFile, "companion")
@@ -60,17 +60,24 @@ class CompanionRefusalsTest {
         assertTrue(found.isEmpty(), "Refusals the apps can't translate (answer with Said.It(\"code\", \"English\").Body):\n" + found.joinToString("\n"))
     }
 
+    @Test fun saidInsideAnAnswerReadsAsItsCode() {
+        val json = """{"Code":"clip_hdr10","English":"HDR10 · 4K","Args":[]}"""
+        val said = dev.nitrate.core.jellyfin.JellyfinJson.decodeFromString<dev.nitrate.core.companion.SaidDto>(json).words()
+        assertEquals("srv_clip_hdr10", said.key)
+        assertEquals("HDR10 · 4K", said.otherwise)
+    }
+
     @Test fun refusalsReadAsTheirCode() {
-        val w = Refusals.said("""{"Code":"partner_already_in_group","Args":["Sam"],"Message":"Sam is already in this group."}""")
+        val w = CompanionSaid.said("""{"Code":"partner_already_in_group","Args":["Sam"],"Message":"Sam is already in this group."}""")
         assertEquals("Sam is already in this group.", w?.english())
         assertEquals("Sam is already in this group.", w?.otherwise)
         // A code this app doesn't know falls back to the English it was sent.
-        assertEquals(Words("srv_from_a_newer_companion", emptyList(), otherwise = "Something new."), Refusals.said("""{"code":"from_a_newer_companion","args":[],"message":"Something new."}"""))
+        assertEquals(Words("srv_from_a_newer_companion", emptyList(), otherwise = "Something new."), CompanionSaid.said("""{"code":"from_a_newer_companion","args":[],"message":"Something new."}"""))
         // Other answers read as the server's own text.
-        assertEquals(Words.plain("No such group."), Refusals.said("\"No such group.\""))
-        assertEquals(Words.plain("Gone."), Refusals.said("""{"title":"Not Found","detail":"Gone."}""".replace("\"title\":\"Not Found\",", "")))
-        assertEquals(Words.plain("Plain words"), Refusals.said("Plain words"))
-        assertNull(Refusals.said(""))
-        assertNull(Refusals.said("<html>error</html>"))
+        assertEquals(Words.plain("No such group."), CompanionSaid.said("\"No such group.\""))
+        assertEquals(Words.plain("Gone."), CompanionSaid.said("""{"title":"Not Found","detail":"Gone."}""".replace("\"title\":\"Not Found\",", "")))
+        assertEquals(Words.plain("Plain words"), CompanionSaid.said("Plain words"))
+        assertNull(CompanionSaid.said(""))
+        assertNull(CompanionSaid.said("<html>error</html>"))
     }
 }

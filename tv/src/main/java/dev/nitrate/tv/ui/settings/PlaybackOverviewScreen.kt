@@ -211,7 +211,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
             }
             list.forEach { e ->
                 Column(Modifier.padding(vertical = 2.dp)) {
-                    Text(e.source?.let(dev.nitrate.core.playback.TestPlay::describe) ?: e.name, style = MaterialTheme.typography.bodyMedium)
+                    Text(e.source?.let(dev.nitrate.core.playback.TestPlay::describe)?.text() ?: e.name, style = MaterialTheme.typography.bodyMedium)
                     Text("${e.name} · ${e.prediction.delivery.label.text()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

@@ -102,7 +102,7 @@ internal class JellyfinChannels(private val client: JellyfinClient) {
         block()
     } catch (e: ClientRequestException) {
         // The plugin says why (a 400/403/404 body: its Refusal).
-        val why = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+        val why = runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
         throw dev.nitrate.core.words.WordsException(why ?: dev.nitrate.core.words.words("server_refused_request", e.response.status.value))
     }
 

@@ -178,7 +178,7 @@ fun TvCheckScreen(
 
     fun answer(clip: CheckClip, a: Answer, fromReceiver: String? = null, phoneWords: dev.nitrate.core.words.Words? = null, played: CheckClip = clip) {
         val record = SeenClip(
-            answer = a, format = clip.format, title = clip.title, atMs = System.currentTimeMillis(),
+            answer = a, format = clip.format, title = clip.title, titleWords = clip.titleWords, atMs = System.currentTimeMillis(),
             passthrough = encoding?.let { it !in PCM }?.takeIf { !played.isPicture && !played.isDecode && !played.isLook },
             displayHdr = dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr?.takeIf { clip.isPicture },
             receiver = fromReceiver,
@@ -407,9 +407,9 @@ fun TvCheckScreen(
                         else { askedFrom = clip.id; askPhone = clip }
                     },
                     modifier = if (askedFrom == clip.id) Modifier.focusRequester(askedLine) else Modifier,
-                    headlineContent = { Text(clip.title) },
+                    headlineContent = { Text(clip.titleWords.text()) },
                     supportingContent = {
-                        Text(listOfNotNull(clip.lookFor, if (watcher == null && PhoneWatch.isPhoneOnly(clip)) stringResource(R.string.tv_check_requires_phone) else null).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                        Text(listOfNotNull(clip.lookForWords.text(), if (watcher == null && PhoneWatch.isPhoneOnly(clip)) stringResource(R.string.tv_check_requires_phone) else null).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                     },
                     trailingContent = {
                         s?.let {
@@ -466,7 +466,7 @@ fun TvCheckScreen(
             // Only a phone measures it: no going on without one.
             onWithout = null,
             onClose = { askPhone = null; runCatching { askedLine.requestFocus() }.onFailure { runCatching { first.requestFocus() } } },
-            needs = clip.title,
+            needs = clip.titleWords.text(),
         )
     }
 
@@ -573,7 +573,7 @@ fun TvCheckScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
                 Text(
-                    listOfNotNull(clip.title, watcher?.takeIf { PhoneWatch.watchKind(clip) != null }?.let { stringResource(R.string.tv_check_named_phone_watching, phoneName ?: stringResource(R.string.tv_check_your_phone)) }, stringResource(R.string.tv_check_back_to_stop)).joinToString(" · "),
+                    listOfNotNull(clip.titleWords.text(), watcher?.takeIf { PhoneWatch.watchKind(clip) != null }?.let { stringResource(R.string.tv_check_named_phone_watching, phoneName ?: stringResource(R.string.tv_check_your_phone)) }, stringResource(R.string.tv_check_back_to_stop)).joinToString(" · "),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.small).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -598,8 +598,8 @@ fun TvCheckScreen(
 
     asking?.let { clip ->
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { asking = null; stopRun() }, width = 760) {
-            Text(clip.title, style = MaterialTheme.typography.headlineSmall)
-            Text(clip.lookFor, style = MaterialTheme.typography.bodyMedium)
+            Text(clip.titleWords.text(), style = MaterialTheme.typography.headlineSmall)
+            Text(clip.lookForWords.text(), style = MaterialTheme.typography.bodyMedium)
             receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook }?.let { Text(stringResource(R.string.tv_check_receiver, it.label), style = MaterialTheme.typography.bodyMedium) }
             // Why the phone couldn't tell, when it watched.
             phoneNotes[clip.id]?.let { Text(stringResource(R.string.tv_check_phone, it.text()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }

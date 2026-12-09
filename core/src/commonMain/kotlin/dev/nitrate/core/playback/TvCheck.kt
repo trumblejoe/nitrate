@@ -9,14 +9,20 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CheckClip(
     val id: String,
+    /** Its title in English (for reports and matching); shown as [titleWords]. */
     val title: String,
     /** "Picture" (does the TV switch to HDR?), "Sound" (does the receiver show the format?) or "Decode" (does it play here?). */
     val kind: String,
     /** [TvCheck.PICTURES] for pictures; "ac3", "eac3", "truehd", "dts", "pcm" for sound; [TvCheck.DECODE_FORMATS] for decoding; black level and film grain for looks. */
     val format: String,
+    /** What to look for, in English; shown as [lookForWords]. */
     val lookFor: String,
     val contentType: String = "video/mp4",
     val size: Long = 0,
+    /** Its title as the screen shows it (the Companion's code for it). */
+    val titleWords: Words = Words.plain(title),
+    /** What to look for, as the screen shows it. */
+    val lookForWords: Words = Words.plain(lookFor),
 ) {
     val isPicture: Boolean get() = kind.equals("Picture", ignoreCase = true)
     val isDecode: Boolean get() = kind.equals("Decode", ignoreCase = true)
@@ -29,6 +35,7 @@ data class CheckClip(
 data class SeenClip(
     val answer: Answer,
     val format: String,
+    /** The clip's title in English (sorting, reports); on screen [shownTitle]. */
     val title: String,
     val atMs: Long,
     /** Sound: whether it went out untouched (bitstream) rather than decoded here. */
@@ -47,7 +54,12 @@ data class SeenClip(
     val error: String? = null,
     /** Film motion: refresh-rate matching when it was measured; a measurement under another setting says nothing about this one. */
     val frameRateMatch: FrameRateMatch? = null,
+    /** The clip's title as the screen shows it (the Companion's code for it); older results have none. */
+    val titleWords: Words? = null,
 ) {
+    /** The clip's title for the screen. */
+    val shownTitle: Words get() = titleWords ?: Words.plain(title)
+
     /** Who answered: the phone (its words in [phone]), a receiver on the network ([receiver]), else the person. */
     val source: CheckSource get() = when {
         phone != null -> CheckSource.PHONE
@@ -221,18 +233,18 @@ object TvCheck {
                 else SettingsChange.ConvertHere(it.format) to words("tvcheck_server_converts", name)
             add(TestAdvice(
                 listOf(
-                    words("tvcheck_went_out_untouched_but", it.title, receiverShowed(it)),
+                    words("tvcheck_went_out_untouched_but", it.shownTitle, receiverShowed(it)),
                     if (change is SettingsChange.DecodeHere) words("tvcheck_or_decode_here") else words("tvcheck_or_server_converts"),
                 ).joined(words("words_space")),
                 change, label,
             ))
         }
         sounds.filter { it.passthrough == false && it.format in AudioPath.BITSTREAM_CODECS && it.format !in settings.decodeHere }.forEach {
-            add(TestAdvice(words("tvcheck_was_decoded_here_rather", it.title)))
+            add(TestAdvice(words("tvcheck_was_decoded_here_rather", it.shownTitle)))
         }
         // Decoded sound not shown (PCM), or nothing heard at all: nothing to change here, the way to the receiver.
         sounds.filter { it.answer == Answer.NO && it.passthrough != true && (it.format !in AudioPath.BITSTREAM_CODECS || it.phone != null) }.forEach {
-            add(TestAdvice(words("tvcheck_check_sound_goes_receiver", it.title, receiverShowed(it))))
+            add(TestAdvice(words("tvcheck_check_sound_goes_receiver", it.shownTitle, receiverShowed(it))))
         }
         decodeAdvice(answers.filter { it.format in DECODE_FORMATS }, settings)
         grainAdvice(latest[FILM_GRAIN], settings)
@@ -271,20 +283,20 @@ object TvCheck {
 
     private fun MutableList<TestAdvice>.decodeAdvice(decodes: List<SeenClip>, settings: PlaybackSettings) {
         for (s in decodes.sortedBy { it.format }) {
-            val failed = if (s.error != null) words("tvcheck_did_not_play_here", s.title) else words("tvcheck_stuttered_here", s.title)
+            val failed = if (s.error != null) words("tvcheck_did_not_play_here", s.shownTitle) else words("tvcheck_stuttered_here", s.shownTitle)
             when (s.format) {
                 AV1, VP9, MP2 -> when {
                     s.answer == Answer.NO && settings.overrides[s.format] != Override.NEVER ->
-                        add(TestAdvice(failed, SettingsChange.ConvertHere(s.format), words("tvcheck_server_converts", s.title.substringBefore(" ("))))
+                        add(TestAdvice(failed, SettingsChange.ConvertHere(s.format), words("tvcheck_server_converts", s.shownTitle)))
                     s.answer == Answer.YES && settings.overrides[s.format] == Override.NEVER ->
-                        add(TestAdvice(words("tvcheck_played_here_but_set", s.title), SettingsChange.ClearOverride(s.format), words("tvcheck_set_back_automatic", s.title.substringBefore(" ("))))
+                        add(TestAdvice(words("tvcheck_played_here_but_set", s.shownTitle), SettingsChange.ClearOverride(s.format), words("tvcheck_set_back_automatic", s.shownTitle)))
                 }
                 H264_10BIT -> if (s.answer == Answer.NO && "h264" !in settings.eightBitOnly)
                     add(TestAdvice(failed, SettingsChange.EightBitOnly("h264"), words("tvcheck_convert_bit_h")))
                 H264_422 -> if (s.answer == Answer.NO)
                     add(TestAdvice(listOf(failed, words("tvcheck_use_convert_this_time")).joined(words("words_space"))))
                 INTERLACED -> if (s.answer == Answer.NO && !settings.deinterlaceOnServer)
-                    add(TestAdvice(words("tvcheck_looked_combed_here", s.title), SettingsChange.DeinterlaceOnServer, words("tvcheck_server_deinterlaces")))
+                    add(TestAdvice(words("tvcheck_looked_combed_here", s.shownTitle), SettingsChange.DeinterlaceOnServer, words("tvcheck_server_deinterlaces")))
             }
         }
     }
@@ -311,14 +323,14 @@ object TvCheck {
         } }
         audioCodec?.let { c -> latest[c]?.takeIf { c !in NOT_SOUND }?.let { s ->
             add(when {
-                s.phone != null && s.answer == Answer.NO -> words("tvcheck_your_phone_heard_nothing_2", s.title)
-                s.answer == Answer.YES -> s.receiver?.let { r -> words("tvcheck_receiver_showed_reported", s.title, r) } ?: words("tvcheck_receiver_showed_check", s.title)
-                s.answer == Answer.NO -> words("tvcheck_receiver_did_not_show_2", s.title)
-                else -> words("tvcheck_not_sure_what_receiver", s.title)
+                s.phone != null && s.answer == Answer.NO -> words("tvcheck_your_phone_heard_nothing_2", s.shownTitle)
+                s.answer == Answer.YES -> s.receiver?.let { r -> words("tvcheck_receiver_showed_reported", s.shownTitle, r) } ?: words("tvcheck_receiver_showed_check", s.shownTitle)
+                s.answer == Answer.NO -> words("tvcheck_receiver_did_not_show_2", s.shownTitle)
+                else -> words("tvcheck_not_sure_what_receiver", s.shownTitle)
             })
         } }
         if (film) frameRateMatch?.let { now -> filmMotion(seen, now) }?.let { m ->
-            val how = m.seen.phone ?: m.seen.title
+            val how = m.seen.phone ?: m.seen.shownTitle
             add(when {
                 m.stale && m.judders -> words("tvcheck_film_juddered_then", how, m.seen.frameRateMatch?.label ?: "", frameRateMatch.label)
                 m.stale -> words("tvcheck_film_even_then", how, m.seen.frameRateMatch?.label ?: "", frameRateMatch.label)

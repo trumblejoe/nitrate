@@ -10,14 +10,15 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Why the Companion refused something, as words. It answers a refusal with its `Refusal` body
- * (`{"Code": …, "Args": […], "Message": …}`): the code is the shared strings' entry `srv_<code>`
- * (the Companion's `Said.It` codes and those entries are kept in step by `CompanionRefusalsTest`), its
- * values go into the placeholders, and the English is shown where this app's strings have no such
- * entry (a Companion newer than the app). Other answers read as the server's own text: a problem's
- * `detail`/`title`, a `message`, a JSON string, or short plain text.
+ * What the Companion says, as words. It never sends the apps English to show: everything it says
+ * is a `Said` (`{"Code": …, "Args": […], "English": …}` inside an answer, [SaidDto]) or, for a
+ * refusal, its `Refusal` body (`{"Code": …, "Args": […], "Message": …}`). The code is the shared
+ * strings' entry `srv_<code>` (the Companion's `Said.It` codes and those entries are kept in step by
+ * `CompanionRefusalsTest`), its values go into the placeholders, and the English is shown where this
+ * app's strings have no such entry (a Companion newer than the app). Other refusals read as the
+ * server's own text: a problem's `detail`/`title`, a `message`, a JSON string, or short plain text.
  */
-object Refusals {
+object CompanionSaid {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** What [body] (a refusal's answer) says, or null when it says nothing usable. */
@@ -53,4 +54,11 @@ object Refusals {
     private fun JsonObject.ci(name: String): JsonElement? = entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
     private fun JsonElement.text(): String? = (this as? JsonPrimitive)?.contentOrNull
+}
+
+/** A `Said` inside a Companion answer (a clip's title, a note): its code, values and English. */
+@kotlinx.serialization.Serializable
+data class SaidDto(val code: String? = null, val english: String? = null, val args: List<String> = emptyList()) {
+    /** As words: `srv_<code>`, or the English. */
+    fun words(): Words = CompanionSaid.of(code, args, english) ?: Words.NONE
 }

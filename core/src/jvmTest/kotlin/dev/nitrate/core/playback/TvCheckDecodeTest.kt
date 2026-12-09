@@ -48,7 +48,7 @@ class TvCheckDecodeTest {
             changes,
         )
         assertEquals("AV1 did not play here.", advice.first().text)
-        assertEquals("Server converts MP2 sound", advice.first { it.change == SettingsChange.ConvertHere("mp2") }.changeLabel)
+        assertEquals("Server converts MP2 sound (TV recordings)", advice.first { it.change == SettingsChange.ConvertHere("mp2") }.changeLabel)
         assertTrue(advice.any { it.change == null && it.text.startsWith("H.264 4:2:2 stuttered") })
         // Decode clips aren't receiver answers.
         assertTrue(advice.none { "receiver" in it.text })

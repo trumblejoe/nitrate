@@ -173,7 +173,7 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
 
     private suspend fun refusal(response: HttpResponse): MetadataEditRefused {
         val status = response.status.value
-        val said = runCatching { dev.nitrate.core.companion.Refusals.said(response.bodyAsText()) }.getOrNull()
+        val said = runCatching { dev.nitrate.core.companion.CompanionSaid.said(response.bodyAsText()) }.getOrNull()
         return MetadataEditRefused(said ?: MetadataEditRefused.defaultMessage(status), status)
     }
 

@@ -166,13 +166,13 @@ object TestPlay {
             .sortedWith(compareBy({ it.prediction.delivery.ordinal }, { it.name }))
 
     /** A short name for a kind of file, for the sample list: "MKV · HEVC 4K 10-bit Dolby Vision · Dolby TrueHD 7.1". */
-    fun describe(source: MediaSource): String {
+    fun describe(source: MediaSource): Words {
         val v = source.streams.firstOrNull { it.kind == StreamKind.VIDEO }
         val a = PlaybackPredictor.audio(source)
         return listOfNotNull(
-            source.container?.substringBefore(',')?.uppercase(),
+            source.container?.substringBefore(',')?.uppercase()?.let { Words.plain(it) },
             v?.let { PlaybackPredictor.describe(it.copy(frameRate = null)) },
-            a?.let { listOfNotNull(codecLabel(it.codec), PlaybackPredictor.channels(it.channels)).joinToString(" ") },
-        ).joinToString(" · ")
+            a?.let { Words.plain(listOfNotNull(codecLabel(it.codec), PlaybackPredictor.channels(it.channels)).joinToString(" ")) },
+        ).joined()
     }
 }

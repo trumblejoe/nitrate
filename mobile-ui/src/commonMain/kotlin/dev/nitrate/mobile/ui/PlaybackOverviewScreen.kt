@@ -220,7 +220,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     list.forEach { e ->
-                        Text(e.source?.let(dev.nitrate.core.playback.TestPlay::describe) ?: e.name, style = MaterialTheme.typography.bodyMedium)
+                        Text(e.source?.let(dev.nitrate.core.playback.TestPlay::describe)?.text() ?: e.name, style = MaterialTheme.typography.bodyMedium)
                         Text("${e.name} · ${e.prediction.delivery.label.text()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

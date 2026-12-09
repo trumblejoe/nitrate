@@ -215,9 +215,9 @@ data class DeviceSummary(
             seen = settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }.map { s ->
                 SummaryLine(
                     when {
-                        s.format in TvCheck.DECODE_FORMATS -> words("devsum_decode", s.title)
-                        s.format == TvCheck.BLACK_LEVEL || s.format == TvCheck.FILM_GRAIN || s.format == TvCheck.CADENCE -> words("devsum_look", s.title)
-                        else -> Words.plain(s.title)
+                        s.format in TvCheck.DECODE_FORMATS -> words("devsum_decode", s.shownTitle)
+                        s.format == TvCheck.BLACK_LEVEL || s.format == TvCheck.FILM_GRAIN || s.format == TvCheck.CADENCE -> words("devsum_look", s.shownTitle)
+                        else -> s.shownTitle
                     },
                     listOfNotNull(
                         s.passthrough?.let { if (it) words("devsum_answer_sent_untouched", s.answer.label) else words("devsum_answer_decoded", s.answer.label) } ?: s.answer.label,
@@ -247,14 +247,14 @@ data class DeviceSummary(
                 // A format whose check disagrees with Android is said once, as the disagreement (what's set, and why it matters).
                 val disagreed = formats.map { it.label }.toSet()
                 settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }
-                    .filter { it.answer == Answer.NO && Words.plain(it.title) !in disagreed }
+                    .filter { it.answer == Answer.NO && it.shownTitle !in disagreed }
                     .forEach { s ->
                         add(when {
-                            s.format in TvCheck.DECODE_FORMATS -> words("devsum_problem_not_smooth", s.title)
-                            s.format == TvCheck.FILM_GRAIN -> words("devsum_problem_grain", s.title)
-                            s.format == TvCheck.CADENCE -> words("devsum_problem_judders", s.title)
-                            s.format == TvCheck.BLACK_LEVEL -> words("devsum_problem_colour_range", s.title)
-                            else -> words("devsum_problem_not_seen", s.title)
+                            s.format in TvCheck.DECODE_FORMATS -> words("devsum_problem_not_smooth", s.shownTitle)
+                            s.format == TvCheck.FILM_GRAIN -> words("devsum_problem_grain", s.shownTitle)
+                            s.format == TvCheck.CADENCE -> words("devsum_problem_judders", s.shownTitle)
+                            s.format == TvCheck.BLACK_LEVEL -> words("devsum_problem_colour_range", s.shownTitle)
+                            else -> words("devsum_problem_not_seen", s.shownTitle)
                         })
                     }
                 plays.filter { it.problem }.forEach { add(words("devsum_problem", it.label, it.value)) }

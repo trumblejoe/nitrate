@@ -194,7 +194,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         } catch (e: io.ktor.client.plugins.ClientRequestException) {
             // 409: nothing waiting, or something playing; the plugin says which.
             if (e.response.status.value != 409) throw e
-            throw dev.nitrate.core.companion.RestartRefused(runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull() ?: dev.nitrate.core.words.words("companion_not_restarted"))
+            throw dev.nitrate.core.companion.RestartRefused(runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull() ?: dev.nitrate.core.words.words("companion_not_restarted"))
         }
     }
 
@@ -230,7 +230,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             block()
         } catch (e: ClientRequestException) {
             if (e.response.status == HttpStatusCode.Conflict) {
-                val why = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+                val why = runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
                 throw dev.nitrate.core.diagnostics.TrackFixRefused(why ?: dev.nitrate.core.words.words("trackfix_refused"))
             }
             throw e
@@ -400,7 +400,11 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     }
 
     suspend fun checkClips(): List<dev.nitrate.core.playback.CheckClip> = try {
-        JellyfinJson.decodeFromString(client.get("Nitrate", "TestClips").bodyAsText())
+        JellyfinJson.decodeFromString<List<CheckClipDto>>(client.get("Nitrate", "TestClips").bodyAsText()).map {
+            val title = it.title.words()
+            val lookFor = it.lookFor.words()
+            dev.nitrate.core.playback.CheckClip(it.id, it.title.english.orEmpty(), it.kind, it.format, it.lookFor.english.orEmpty(), it.contentType, it.size, title, lookFor)
+        }
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) emptyList() else throw e
     }
@@ -487,7 +491,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
                 setBody(kotlinx.serialization.json.JsonObject(changes.mapValues { (_, v) -> kotlinx.serialization.json.JsonPrimitive(v) }).toString())
             }
         } catch (e: ClientRequestException) {
-            val why = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+            val why = runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
             throw dev.nitrate.core.words.WordsException(why ?: dev.nitrate.core.words.words("server_change_refused", e.response.status.value))
         }
         return JellyfinJson.decodeFromString<ComicInfoOutDto>(response.bodyAsText()).comicInfo
@@ -532,7 +536,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             when (e.response.status) {
                 HttpStatusCode.Forbidden, HttpStatusCode.NotFound -> throw ChatForbidden()
                 HttpStatusCode.BadRequest, HttpStatusCode.TooManyRequests -> {
-                    val why = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+                    val why = runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
                     throw ChatRejected(why ?: dev.nitrate.core.words.words("chat_not_accepted"), tooFast = e.response.status == HttpStatusCode.TooManyRequests)
                 }
                 else -> throw e
@@ -553,7 +557,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             when (e.response.status) {
                 HttpStatusCode.Forbidden, HttpStatusCode.NotFound -> throw ChatForbidden()
                 HttpStatusCode.BadRequest, HttpStatusCode.TooManyRequests -> {
-                    val why = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+                    val why = runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
                     throw ChatRejected(why ?: dev.nitrate.core.words.words("chat_not_accepted"), tooFast = e.response.status == HttpStatusCode.TooManyRequests)
                 }
                 else -> throw e
@@ -640,7 +644,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     private suspend fun call(block: suspend () -> io.ktor.client.statement.HttpResponse): io.ktor.client.statement.HttpResponse = try {
         block()
     } catch (e: ClientRequestException) {
-        val why = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+        val why = runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
         throw when (e.response.status) {
             HttpStatusCode.NotFound -> ScriptUnavailable()
             HttpStatusCode.Forbidden -> NotScriptOwner(why ?: dev.nitrate.core.words.words("script_owner_only"))
@@ -776,7 +780,7 @@ internal class JellyfinCatalogs(private val client: JellyfinClient) {
         } catch (e: ClientRequestException) {
             throw dev.nitrate.core.catalogs.CatalogException(problem(e) ?: dev.nitrate.core.words.words("catalog_returned_error", e.response.status.value))
         } catch (e: io.ktor.client.plugins.ServerResponseException) {
-            throw dev.nitrate.core.catalogs.CatalogException(runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull() ?: dev.nitrate.core.words.words("catalog_unreachable"))
+            throw dev.nitrate.core.catalogs.CatalogException(runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull() ?: dev.nitrate.core.words.words("catalog_unreachable"))
         }
 
         override fun fetchUrl(url: String) = client.url("Nitrate", "Catalogs", id, "Fetch", query = mapOf("url" to url))
@@ -787,7 +791,7 @@ internal class JellyfinCatalogs(private val client: JellyfinClient) {
         } catch (e: ClientRequestException) {
             if (e.response.status.value == 422) null else throw dev.nitrate.core.catalogs.CatalogException(problem(e) ?: dev.nitrate.core.words.words("catalog_book_failed", e.response.status.value))
         } catch (e: io.ktor.client.plugins.ServerResponseException) {
-            throw dev.nitrate.core.catalogs.CatalogException(runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull() ?: dev.nitrate.core.words.words("catalog_unreachable"))
+            throw dev.nitrate.core.catalogs.CatalogException(runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull() ?: dev.nitrate.core.words.words("catalog_unreachable"))
         }
 
         override fun pageUrl(url: String, index: Int) = client.url("Nitrate", "Catalogs", id, "Book", "Pages", index.toString(), query = mapOf("url" to url))
@@ -805,7 +809,7 @@ internal class JellyfinCatalogs(private val client: JellyfinClient) {
             }
         }
 
-        private suspend fun problem(e: ClientRequestException) = runCatching { dev.nitrate.core.companion.Refusals.said(e.response.bodyAsText()) }.getOrNull()
+        private suspend fun problem(e: ClientRequestException) = runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
     }
 }
 
@@ -921,4 +925,12 @@ internal data class MakeTrackDto(val itemId: String, val kind: String, val sourc
 internal data class TrackBatchDto(val itemIds: List<String>, val kind: String, val language: String? = null)
 
 @kotlinx.serialization.Serializable
-internal data class TrackFixProblemDto(val message: String? = null)
+internal data class CheckClipDto(
+    val id: String,
+    val title: dev.nitrate.core.companion.SaidDto,
+    val kind: String,
+    val format: String,
+    val lookFor: dev.nitrate.core.companion.SaidDto,
+    val contentType: String = "video/mp4",
+    val size: Long = 0,
+)

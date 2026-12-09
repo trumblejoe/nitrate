@@ -46,7 +46,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 ## Housekeeping
 
-- Translation-ready text, what's left: the Companion's other words for the apps (not refusals, which are codes now) are still English sentences: the track-making notes (`TrackPicking` notes, `Picking.Note`), credit reports' status lines (`CreditReport`), vetoed stretches' reasons and similar; the language name inside `srv_trackfix_forced_no_audio` is English (send the code); language names beyond the 18 common ones in `languageName` show their code.
+- Translation-ready text, what's left: the Companion's other words for the apps (not refusals, which are codes now) are still English sentences (send them as a `Said`, as the check clips do): the track-making notes (`TrackPicking` notes, `Picking.Note`), credit reports' status lines (`CreditReport`), vetoed stretches' reasons and similar; the language name inside `srv_trackfix_forced_no_audio` is English (send the code); language names beyond the 18 common ones in `languageName` show their code.
 - English still built in shared code: numbers in sizes, dates and frame rates are written the English way (no locale number format).
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).

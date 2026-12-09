@@ -19,7 +19,8 @@ public sealed record Said(string Code, string English, IReadOnlyList<string> Arg
     public static Said It(string code, string english, params object?[] args) =>
         new(code, english, args.Select(a => Convert.ToString(a, CultureInfo.InvariantCulture) ?? string.Empty).ToList());
 
-    /// <summary>Gets the body sent to the apps.</summary>
+    /// <summary>Gets the body sent to the apps when this is a refusal (a Said inside an answer is sent as itself).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public Refusal Body => new(Code, Args, English);
 
     /// <inheritdoc/>
