@@ -50,10 +50,12 @@ fun ArtCaption(
     compact: Boolean = size != CaptionSize.NORMAL,
     /** Minimal: the logo (passed as [logoUrl] when the title has one) and facts, never a description. */
     minimal: Boolean = size == CaptionSize.MINIMAL,
+    /** Centred along the bottom (Caption place: Bottom centre): every line centred. */
+    centred: Boolean = false,
 ) {
     val prefs = LocalDisplayPrefs.current
-    val align = if (end) Alignment.End else Alignment.Start
-    val textAlign = if (end) TextAlign.End else TextAlign.Start
+    val align = if (centred) Alignment.CenterHorizontally else if (end) Alignment.End else Alignment.Start
+    val textAlign = if (centred) TextAlign.Center else if (end) TextAlign.End else TextAlign.Start
     // The caption box (`DisplayPrefs.tvCaptionBox`): the words on a dark, rounded box instead of a shade.
     val boxed = LocalDisplayPrefs.current.tvCaptionBox
     Column(
@@ -65,7 +67,7 @@ fun ArtCaption(
         if (logoUrl != null && prefs.logos) {
             AsyncImage(
                 logoUrl, item.displayTitle, contentScale = ContentScale.Fit,
-                alignment = if (end) Alignment.BottomEnd else Alignment.BottomStart,
+                alignment = if (centred) Alignment.BottomCenter else if (end) Alignment.BottomEnd else Alignment.BottomStart,
                 modifier = Modifier.padding(vertical = 4.dp).widthIn(max = if (compact) 220.dp else 300.dp).heightIn(max = if (compact) 56.dp else 76.dp),
             )
         } else {

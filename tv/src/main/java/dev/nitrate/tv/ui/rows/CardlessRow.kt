@@ -204,15 +204,16 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
 
         // Captioned as the screensaver is: the row and place as a small label, the title, a quiet line
         // or two, in the corner the user chose (alternating side from one title to the next).
-        val (capTop, end) = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner.resolve(index)
+        val corner = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner
+        val (capTop, end) = corner.resolve(index)
         dev.nitrate.tv.ui.components.ArtCaptionShade()
         if (capTop) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
         dev.nitrate.tv.ui.components.ArtCaption(
             item, label = "${row.title.text()}  ·  ${index + 1} / ${row.items.size}", end = end,
             logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, item, size = captionSize).takeIf { options.showLogo }, size = captionSize,
             showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
-            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,
-            modifier = Modifier.align(when { capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
+            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred,
+            modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
                 .padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.id, spark = false),
         )
     }

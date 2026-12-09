@@ -579,10 +579,10 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     val layouts = dev.nitrate.core.pages.DetailsLayout.entries
                     ListItem(
                         selected = false,
-                        onClick = { update { it.copy(tvDetailsLayout = layouts[(it.tvDetailsLayout.ordinal + 1) % layouts.size]) } },
+                        onClick = { update { it.copy(detailsLayout = layouts[(it.detailsLayout.ordinal + 1) % layouts.size]) } },
                         headlineContent = { Text(stringResource(R.string.pages_details_layout)) },
-                        supportingContent = { Text(prefs.tvDetailsLayout.detail.text()) },
-                        trailingContent = { Text("${prefs.tvDetailsLayout.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                        supportingContent = { Text(prefs.detailsLayout.detail.text()) },
+                        trailingContent = { Text("${prefs.detailsLayout.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
                 dev.nitrate.core.details.DetailsPageKind.entries.forEach { kind ->

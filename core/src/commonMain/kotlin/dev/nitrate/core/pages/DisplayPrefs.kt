@@ -110,8 +110,8 @@ data class DisplayPrefs(
     val tvMenuAutoHide: Boolean = false,
     /** The side rail stays in view, as a column of icons at the page's edge, marking the open page; ◀ (or ▶) still opens it whole. */
     val tvRailStays: Boolean = false,
-    /** How a details page's title and facts are laid out (TV). */
-    val tvDetailsLayout: DetailsLayout = DetailsLayout.STANDARD,
+    /** How a details page's title and facts are laid out (both apps). */
+    val detailsLayout: DetailsLayout = DetailsLayout.STANDARD,
     /** The TV menu (pop-up card, rail, bar or dial) on solid black, so it stands out over page themes and art. */
     val tvMenuBlack: Boolean = false,
     /** The overlay pop-up ([TvMenuStyle.OVERLAY]): which arrow at the page's edge opens it (Menu always does). */
@@ -231,7 +231,12 @@ enum class LetterBarPlace(val label: Words) {
 /** The corner of a title's caption on TV; [ALTERNATE] moves it side to side, row by row (or title by title). */
 @Serializable
 enum class CaptionCorner(val label: Words) {
-    ALTERNATE(words("dp_alternate_sides")), TOP_LEFT(words("dp_top_left")), TOP_RIGHT(words("dp_top_right")), BOTTOM_LEFT(words("dp_bottom_left")), BOTTOM_RIGHT(words("dp_bottom_right"));
+    ALTERNATE(words("dp_alternate_sides")), TOP_LEFT(words("dp_top_left")), TOP_RIGHT(words("dp_top_right")), BOTTOM_LEFT(words("dp_bottom_left")), BOTTOM_RIGHT(words("dp_bottom_right")),
+    /** Centred along the bottom, like a theatre programme (full art and showcases; rows one at a time keep it at the bottom left, beside their row). */
+    BOTTOM_CENTRE(words("dp_bottom_centre"));
+
+    /** Centred on the page rather than in a corner (see [BOTTOM_CENTRE]). */
+    val centred: Boolean get() = this == BOTTOM_CENTRE
 
     /** Where it lands for a row (or title) at [place] in the page, with the row at [rowPlace]: (top, right side). */
     fun resolve(place: Int, rowPlace: RowPlace = RowPlace.BOTTOM): Pair<Boolean, Boolean> = when (this) {
@@ -240,6 +245,7 @@ enum class CaptionCorner(val label: Words) {
         TOP_RIGHT -> true to true
         BOTTOM_LEFT -> false to false
         BOTTOM_RIGHT -> false to true
+        BOTTOM_CENTRE -> false to false
     }
 }
 

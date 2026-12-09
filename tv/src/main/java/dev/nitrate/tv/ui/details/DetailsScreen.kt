@@ -165,7 +165,7 @@ fun DetailsScreen(
     dev.nitrate.showviews.look.DrenchFrom(tint)
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.partners.LocalPartnerProgress provides partnerProgress, dev.nitrate.tv.ui.lists.LocalDialogTint provides tint) {
     Box(Modifier.fillMaxSize()) {
-        Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), centred = prefs.tvDetailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
+        Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
 
         // An episode's people are its credits (none while it's a spoiler); a show's, with spoilers
         // hidden, only those met so far ("Cast so far").

@@ -772,6 +772,14 @@ class ScreenshotTest {
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.EDITORIAL))
     }) { DetailsScreen(it, "series-1", null) }
 
+    /** Details layouts from the design boards, any theme: centred (in Velvet) and Catalogue's facts panel (in Archive). */
+    @Test fun seriesCentredVelvet() = shoot("phone-series-centred", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.VELVET, detailsLayout = dev.nitrate.core.pages.DetailsLayout.CENTRED))
+    }) { DetailsScreen(it, "series-1", null) }
+    @Test fun episodeCatalogueArchive() = shoot("phone-episode-catalogue", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.ARCHIVE, detailsLayout = dev.nitrate.core.pages.DetailsLayout.CATALOGUE))
+    }) { DetailsScreen(it, "s1e3", null) }
+
     /** Drench: the page and its sheets in the show's own colour. */
     @Test fun seriesDrench() = shoot("phone-series-drench", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.DRENCH))

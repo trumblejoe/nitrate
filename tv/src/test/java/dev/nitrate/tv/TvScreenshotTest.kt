@@ -4513,11 +4513,16 @@ class TvScreenshotTest {
     @Test fun moviePosterBoard() = themedMovie(dev.nitrate.core.look.AppTheme.POSTER_BOARD)
     @Test fun movieDrench() = themedMovie(dev.nitrate.core.look.AppTheme.DRENCH)
 
+    /** Home's full art with the caption centred along the bottom (Velvet's hero, any theme). */
+    @Test fun homeCaptionCentred() = prefsShot("tv-home-caption-centred", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.VELVET, tvCaptionCorner = dev.nitrate.core.pages.CaptionCorner.BOTTOM_CENTRE), {}) { c ->
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+    }
+
     /** Details layouts from the design boards, as Customize choices any theme can use. */
     @Test fun movieCentredVelvet() = layoutMovie("tv-movie-centred", dev.nitrate.core.look.AppTheme.VELVET, dev.nitrate.core.pages.DetailsLayout.CENTRED)
     @Test fun episodeCatalogueArchive() = layoutMovie("tv-episode-catalogue", dev.nitrate.core.look.AppTheme.ARCHIVE, dev.nitrate.core.pages.DetailsLayout.CATALOGUE, "s1e3")
     private fun layoutMovie(name: String, theme: dev.nitrate.core.look.AppTheme, layout: dev.nitrate.core.pages.DetailsLayout, id: String = "m1") = shoot(name, setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme, tvDetailsLayout = layout))
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme, detailsLayout = layout))
     }) { c ->
         dev.nitrate.tv.ui.details.DetailsScreen(
             c.server, id, null, onPlay = { _, _ -> }, onOpen = {},

@@ -65,4 +65,3 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Themes: Home, Details, Library and the players follow the theme on both apps; move the remaining screens' fixed colours and corners (Settings, admin and diagnostics pages, chat, writing, comics, music) onto the theme's roles (`scrim`, `pillShape`, `MaterialTheme.shapes`) as they're touched.
 - Themes: look at all ten on the real TV and Windows (the new typefaces at a distance, Paper light on a real monitor, Poster board's outlines on a TV that overscans).
 - Themes: try Drench on a real TV: the ease re-themes the whole page for 700 ms after focus rests; if it stutters on low-end boxes, ease fewer steps or only the backdrop.
-- Themes: the details layouts (Centred, Catalogue) on the phone and Windows too; and Centred for Home's full-art caption on TV (`CaptionCorner` has no centre yet).

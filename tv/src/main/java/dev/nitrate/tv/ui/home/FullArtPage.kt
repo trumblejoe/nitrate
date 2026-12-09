@@ -195,7 +195,8 @@ fun FullArtPage(
         val pad = Modifier.padding(start = 58.dp + insets.start, end = 58.dp + insets.end)
         // Captioned as the screensaver is: the row and place as a small label, the title, a quiet line
         // or two, in a bottom corner that alternates side from one title to the next.
-        val (capTop, capEnd) = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner.resolve(current)
+        val corner = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner
+        val (capTop, capEnd) = corner.resolve(current)
         dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop)
         AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.id },
             modifier = Modifier.fillMaxSize()) { it ->
@@ -205,8 +206,8 @@ fun FullArtPage(
                     it, label = "${row.title.text()}  ·  ${current + 1} / ${row.items.size}", end = end,
                     logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, it, showcase.showLogo, captionSize), size = captionSize,
                     showDetails = showcase.showDetails, showRatings = showcase.showRatings, showOverview = showcase.showOverview,
-                    inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,
-                    modifier = Modifier.align(when { capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
+                    inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred,
+                    modifier = Modifier.align(when { corner.centred -> Alignment.BottomCenter; capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
                         .cardFx(it.id, spark = false)
                         .then(pad).padding(top = if (capTop) 84.dp + insets.top else 0.dp, bottom = if (capTop) 0.dp else 56.dp + insets.bottom),
                 )

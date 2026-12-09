@@ -40,6 +40,7 @@ import dev.nitrate.mobile.ui.res.details_parts_chapter
 import dev.nitrate.mobile.ui.res.details_parts_chapters
 import dev.nitrate.mobile.ui.res.details_parts_ends
 import dev.nitrate.mobile.ui.res.details_parts_watched
+import dev.nitrate.mobile.ui.res.details_parts_technical
 import org.jetbrains.compose.resources.stringResource
 
 /*
@@ -122,6 +123,27 @@ internal fun TechnicalLines(item: MediaItem) {
     if (lines.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/**
+ * Catalogue's panel: the file's technical facts (picture, each audio track, subtitles, container and
+ * size) under a heading, on the theme's raised surface. Nothing when the file says nothing.
+ */
+@Composable
+internal fun TechnicalPanel(item: MediaItem) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.TECHNICAL)) return
+    val lines = item.facts?.let(DetailsFacts::technical).orEmpty()
+    if (lines.isEmpty()) return
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(Res.string.details_parts_technical), style = MaterialTheme.typography.labelLarge, color = accentTextColor())
+        lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
     }
 }
 

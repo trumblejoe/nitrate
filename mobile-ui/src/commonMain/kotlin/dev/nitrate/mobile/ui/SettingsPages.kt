@@ -1,6 +1,7 @@
 package dev.nitrate.mobile.ui
 
 import dev.nitrate.android.words.text
+import dev.nitrate.mobile.ui.res.settings_pages_details_layout
 import dev.nitrate.mobile.ui.res.settings_pages_theme
 import dev.nitrate.mobile.ui.res.settings_pages_theme_detail
 import dev.nitrate.mobile.ui.res.settings_theme_glass
@@ -748,6 +749,13 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
 
 /** Display → Details pages: three ready-made sets, then each part on its own, grouped by page. */
 internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
+    // The page's layout: standard, centred, or with the file's facts in a panel (any theme; the TV's too).
+    item(key = "details-layout") {
+        val layouts = dev.nitrate.core.pages.DetailsLayout.entries
+        Choice(stringResource(Res.string.settings_pages_details_layout), prefs.detailsLayout.label.text(), detail = prefs.detailsLayout.detail.text()) {
+            update { it.copy(detailsLayout = layouts[(it.detailsLayout.ordinal + 1) % layouts.size]) }
+        }
+    }
     item(key = "details-presets") {
         val matching = dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)
         androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {

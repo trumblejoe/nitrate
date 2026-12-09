@@ -112,7 +112,7 @@ internal fun Header(
     // Music pages have more buttons in a row.
     val wideHeader = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
     // Customize's layout: the title at the left (standard), centred, or with a panel of the file's facts beside it.
-    val layout = LocalDisplayPrefs.current.tvDetailsLayout
+    val layout = LocalDisplayPrefs.current.detailsLayout
     val centred = layout == dev.nitrate.core.pages.DetailsLayout.CENTRED && !wideHeader
     val factsPanel = layout == dev.nitrate.core.pages.DetailsLayout.CATALOGUE && !wideHeader && item.isPlayable
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {

@@ -212,6 +212,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         // The page's parts: the picture and title, the facts and actions, and the rows below. A wide
         // window (a tablet, a phone on its side at 840 dp and up) puts the first two in a column on the
         // left that stays put, with the rows scrolling beside it; narrower, they're one list.
+        // Display → Details pages → Layout (any theme): centred, or the file's facts in a panel of their own.
+        val centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED && item.kind != ItemKind.MUSIC_ALBUM && item.kind != ItemKind.MUSIC_ARTIST
+        val factsPanel = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CATALOGUE
+        val align = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null
         val hero: @Composable (wide: Boolean) -> Unit = { wide ->
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val heroHeight = if (wide) (maxWidth * 0.62f).coerceIn(240.dp, 420.dp) else (maxWidth * 1.05f).coerceIn(340.dp, 560.dp)
@@ -230,11 +234,15 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                             },
                         )
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.53f), 0.25f to Color.Transparent, 1f to Color.Transparent)))
-                        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            Modifier.align(if (centred) Alignment.BottomCenter else Alignment.BottomStart).padding(horizontal = ScreenPadding),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
+                        ) {
                             val logo = server.logoUrl(item)?.takeIf { prefs.logos && item.kind != ItemKind.EPISODE }
                             if (season != null) {
                                 ShowCrumb(actions, item)
-                                Text(season.name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(season.name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
                             } else if (item.kind == ItemKind.EPISODE) {
                                 WhereItBelongs(actions, item, state.seasons.firstOrNull { it.id == item.seasonId }?.name)
                                 // An episode not seen yet goes by "Episode 5" here too.
@@ -242,12 +250,13 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 Text(
                                     if (safe.spoiler) safe.name else listOfNotNull(item.indexNumber?.let { "$it." }, item.name).joinToString(" "),
                                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                    textAlign = align,
                                 )
                             } else if (logo != null) {
-                                AsyncImage(logo, item.displayTitle, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                                AsyncImage(logo, item.displayTitle, contentScale = ContentScale.Fit, alignment = if (centred) Alignment.BottomCenter else Alignment.BottomStart,
                                     modifier = Modifier.widthIn(max = 280.dp).heightIn(max = 100.dp))
                             } else {
-                                Text(item.displayTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                Text(item.displayTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = align)
                             }
                             if (item.kind != ItemKind.EPISODE) item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White) }
                         }
@@ -260,7 +269,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         val about: @Composable () -> Unit = {
             (season?.overview?.takeIf { it.isNotBlank() } ?: item.overview)?.takeIf { prefs.overview }?.let { overview ->
                 var revealed by remember(item.id, season?.id) { mutableStateOf(false) }
-                if (!descriptionHidden(season ?: item) || revealed) ExpandableText(overview)
+                if (!descriptionHidden(season ?: item) || revealed) ExpandableText(overview, align)
                 else Text(
                     stringResource(Res.string.details_screen_plot_hidden),
                     style = MaterialTheme.typography.bodyMedium, color = accentTextColor(),
@@ -269,11 +278,14 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             }
         }
         val facts: @Composable () -> Unit = {
-                Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(
+                    Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
+                ) {
                     // A season: its own facts line in place of the show's facts.
                     if (season != null) SeasonFactsLine(seasonEpisodes)
-                    else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { factsOf(item).forEach { GlassChip(it) } }
-                    if (item.genres.isNotEmpty() && prefs.genres && season == null) Text(item.genres.take(4).joinToString("  •  "), color = accentTextColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(6.dp)) { factsOf(item).forEach { GlassChip(it) } }
+                    if (item.genres.isNotEmpty() && prefs.genres && season == null) Text(item.genres.take(4).joinToString("  •  "), color = accentTextColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, textAlign = align)
                     // The parts each user can turn off: a show's airing, network and progress; an episode's
                     // neighbours; a film's or episode's credits and history.
                     if (item.kind == ItemKind.SERIES && season == null) ShowFacts(item, state)
@@ -305,9 +317,9 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     if (item.versions.size > 1) VersionChooser(item)
                     // The tracks Play starts with, and a way to change them (a show's page: its next episode).
                     if (!music) (if (item.isPlayable) item else playTarget)?.let { TrackLine(actions, it, chat = actions.container.detailsChat(actions.groupOf(item))) }
-                    if (item.isPlayable && !music) TechnicalLines(item)
+                    if (item.isPlayable && !music) { if (factsPanel) TechnicalPanel(item) else TechnicalLines(item) }
                     // One short row: watched, favourite, the trailer, downloading, playing elsewhere; the rest under More.
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
                         if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, stringResource(Res.string.details_screen_watched), onClick = vm::togglePlayed, active = item.user.played)
                         if (!music) GroupMarkAction(actions, item, marker)
@@ -331,7 +343,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     }
                     // A change the server refused, and why (the marks stay as the server has them).
                     state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                    item.tagline?.takeIf { prefs.tagline }?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White) }
+                    item.tagline?.takeIf { prefs.tagline }?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = align) }
                     // Narrow, the description follows the actions; wide, it heads the column beside them.
                     if (!wide) about()
                 }
@@ -638,7 +650,7 @@ private fun PlaySection(actions: AppActions, item: MediaItem, seriesTarget: Medi
 }
 
 @Composable
-private fun ExpandableText(text: String) {
+private fun ExpandableText(text: String, align: androidx.compose.ui.text.style.TextAlign? = null) {
     var expanded by remember { mutableStateOf(false) }
     Text(
         text,
@@ -646,6 +658,7 @@ private fun ExpandableText(text: String) {
         color = Color.White.copy(alpha = 0.85f),
         maxLines = if (expanded) Int.MAX_VALUE else 4,
         overflow = TextOverflow.Ellipsis,
+        textAlign = align,
         // Tap: more or less; long-press: copy.
         modifier = Modifier.animateContentSize().copyOnLongPress(text) { expanded = !expanded },
     )
