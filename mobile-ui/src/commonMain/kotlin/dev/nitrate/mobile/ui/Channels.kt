@@ -164,7 +164,7 @@ fun ChannelsScreen(actions: AppActions) {
     chosen?.let { (g, p) ->
         NitrateDialog(
             onDismissRequest = { chosen = null },
-            title = { Text(p.title) },
+            title = { Text(p.shownTitle.text()) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     p.subtitle?.let { Text(it) }
@@ -200,7 +200,7 @@ private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: ()
             if (now == null) Text(stringResource(Res.string.channels_off_air), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {
                 val on = now.isOn(nowMs)
-                Text(if (on) stringResource(Res.string.channels_now, now.title) else stringResource(Res.string.channels_next, clock(now.startMs), now.title), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (on) stringResource(Res.string.channels_now, now.shownTitle.text()) else stringResource(Res.string.channels_next, clock(now.startMs), now.shownTitle.text()), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 now.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (on) LinearProgressIndicator(
                     progress = { ((nowMs - now.startMs).toFloat() / (now.endMs - now.startMs).coerceAtLeast(1)).coerceIn(0f, 1f) },
@@ -210,7 +210,7 @@ private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: ()
             later.forEach { p ->
                 Row(Modifier.fillMaxWidth().clickable { onProgram(p) }.padding(vertical = 4.dp)) {
                     Text(clock(p.startMs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
-                    Text(p.title + (p.subtitle?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(p.shownTitle.text() + (p.subtitle?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = if (p.available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

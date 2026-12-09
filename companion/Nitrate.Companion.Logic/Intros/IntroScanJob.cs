@@ -265,7 +265,7 @@ public class IntroScanJob : IScheduledTask
                         _log.LogWarning("Intros: skipped {Episode} ({Path}): it has no sound track", Label(e), e.Path);
                     }
 
-                    _failures.Failed(e.Id, version, why: "no audio track");
+                    _failures.Failed(e.Id, version, why: Said.It("read_no_audio_track", "no audio track"));
                     continue;
                 }
 
@@ -294,7 +294,7 @@ public class IntroScanJob : IScheduledTask
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // One unreadable file never stops the rest of the season.
-                    _failures.Failed(e.Id, version, why: ex.Message);
+                    _failures.Failed(e.Id, version, why: Nitrate.Companion.Scanning.ReadFailedException.Of(ex));
                     _log.LogWarning("Intros: couldn't read {Episode} ({Path}): {Why}", Label(e), e.Path, ex.Message);
                     if (run != null)
                     {
@@ -365,7 +365,7 @@ public class IntroScanJob : IScheduledTask
                         }
                         catch (OperationCanceledException) when (title?.TimedOut == true)
                         {
-                            throw new TimeoutException(title.TimedOutWhy);
+                            throw new Nitrate.Companion.Scanning.ReadFailedException(title.TimedOutWhy);
                         }
 
                         // Kept only for the show's last few episodes, the ones a new episode is compared with.
@@ -386,7 +386,7 @@ public class IntroScanJob : IScheduledTask
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    _failures.Failed(e.Id, VersionOf(e), "whole", ex.Message);
+                    _failures.Failed(e.Id, VersionOf(e), "whole", Nitrate.Companion.Scanning.ReadFailedException.Of(ex));
                     _log.LogWarning("Intros: couldn't read {Episode} ({Path}) for recaps: {Why}", Label(e), e.Path, ex.Message);
                     continue;
                 }
@@ -442,7 +442,7 @@ public class IntroScanJob : IScheduledTask
         var log = await errors.ConfigureAwait(false);
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException(Nitrate.Companion.Scanning.FfmpegErrors.Reason(new[] { log }, process.ExitCode, "audio"));
+            throw new Nitrate.Companion.Scanning.ReadFailedException(Nitrate.Companion.Scanning.FfmpegErrors.Said(new[] { log }, process.ExitCode, "audio"));
         }
 
         var bytes = output.ToArray();

@@ -38,6 +38,7 @@ public record ChannelEdit(
     IReadOnlyList<Guid>? Users);
 
 /// <summary>A program in the guide, for one viewer.</summary>
+/// <remarks>Title is empty when the title is no longer in the library (the apps say so); Kind is a code ("Movie", "Episode", "Unknown").</remarks>
 public record GuideProgram(Guid ItemId, DateTimeOffset Start, DateTimeOffset End, string Title, string? Subtitle, string Kind, string? Block, bool Available);
 
 /// <summary>Where channels are kept.</summary>
@@ -254,7 +255,7 @@ public class ChannelHub
     private GuideProgram Show(ScheduledProgram p, Guid userId)
     {
         var label = _library.Describe(p.ItemId);
-        return new GuideProgram(p.ItemId, p.Start, p.End, label?.Title ?? "No longer in the library", label?.Subtitle, label?.Kind ?? "Unknown", p.Block, label is not null && _library.CanSee(p.ItemId, userId));
+        return new GuideProgram(p.ItemId, p.Start, p.End, label?.Title ?? string.Empty, label?.Subtitle, label?.Kind ?? "Unknown", p.Block, label is not null && _library.CanSee(p.ItemId, userId));
     }
 
     private static bool CanWatch(StoredChannel c, Guid userId, bool admin) => admin || c.Everyone || c.Users.Contains(userId);

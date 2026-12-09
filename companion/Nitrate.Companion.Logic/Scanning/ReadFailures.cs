@@ -6,7 +6,8 @@ namespace Nitrate.Companion.Scanning;
 /// <param name="LastAt">When it last failed.</param>
 /// <param name="Why">Why, in a few words (ffmpeg's reason: <see cref="FfmpegErrors"/>).</param>
 /// <param name="Missing">The file wasn't on disk: looked for again every run (that costs nothing), never counted as a failed read.</param>
-public record ReadFailure(string Version, int Count, DateTimeOffset LastAt, string? Why = null, bool Missing = false);
+/// <param name="Said">The same, coded for the apps (failures kept before it have none).</param>
+public record ReadFailure(string Version, int Count, DateTimeOffset LastAt, string? Why = null, bool Missing = false, Said? Said = null);
 
 /// <summary>
 /// Files a nightly task couldn't read (damaged, unplayable, gone missing for a moment), so they
@@ -48,18 +49,21 @@ public class ReadFailures
     }
 
     /// <summary>Notes that reading failed, and [why].</summary>
-    public void Failed(Guid item, string version, string part = "", string? why = null)
+    public void Failed(Guid item, string version, string part = "", Said? why = null)
     {
         lock (_lock)
         {
             var key = Key(item, part);
             var count = _failures.TryGetValue(key, out var f) && f.Version == version && !f.Missing ? f.Count + 1 : 1;
-            _failures[key] = new ReadFailure(version, count, _time.GetUtcNow(), why);
+            _failures[key] = new ReadFailure(version, count, _time.GetUtcNow(), why?.English, Said: why);
             _db?.PutFailure(_task, key, _failures[key]);
         }
     }
 
     /// <summary>Notes that [item]'s file wasn't on disk (not a failed read: it's looked for again next time).</summary>
+    /// <summary>Why a missing file wasn't read.</summary>
+    public static readonly Said NotOnDisk = Said.It("read_not_on_disk", "the file is not on disk");
+
     public void Missing(Guid item, string version, string part = "")
     {
         lock (_lock)
@@ -70,7 +74,7 @@ public class ReadFailures
                 return;
             }
 
-            _failures[key] = new ReadFailure(version, 0, _time.GetUtcNow(), "the file is not on disk", Missing: true);
+            _failures[key] = new ReadFailure(version, 0, _time.GetUtcNow(), NotOnDisk.English, Missing: true, Said: NotOnDisk);
             _db?.PutFailure(_task, key, _failures[key]);
         }
     }

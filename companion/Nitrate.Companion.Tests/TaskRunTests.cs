@@ -57,7 +57,7 @@ public class TaskRunTests
         using var hung = run.Title("Hung", null, CancellationToken.None, limit: TimeSpan.FromMilliseconds(150));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => gate.RunAsync(() => Task.Delay(TimeSpan.FromSeconds(30), hung.Token), hung.Token));
         Assert.True(hung.TimedOut);
-        Assert.StartsWith("stopped after", hung.TimedOutWhy, StringComparison.Ordinal);
+        Assert.StartsWith("stopped after", hung.TimedOutWhy.English, StringComparison.Ordinal);
         Assert.False(gate.Busy);
     }
 

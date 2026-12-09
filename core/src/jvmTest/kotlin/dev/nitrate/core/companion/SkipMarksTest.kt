@@ -14,14 +14,15 @@ class SkipMarksTest {
              "Seasons":[{"Number":1,"Name":"Season 1","Intros":{"Found":1,"None":1,"NotYet":0,"Missing":0,"Unreadable":0,"Rejected":0,"Alone":0,"Short":0},"Recaps":0,
                "Credits":{"Found":0,"NotYet":2},
                "Episodes":[{"Id":"e1","Season":1,"Number":2,"Name":"Chestnut","RuntimeMs":3600000,
-                 "Intro":{"State":"none","StartMs":null,"EndMs":null,"Why":"no sound shared"},"Recap":{"State":"none"},
-                 "Credits":{"State":"notYet","Why":"waiting"},"Scenes":[{"CreditsStartMs":3500000,"SceneStartMs":3535000,"AfterCredits":false,"Spoken":true},{"CreditsStartMs":3560000,"SceneStartMs":3590000,"AfterCredits":true,"Spoken":false}],"Held":[{"Kind":"Intro","StartMs":612000,"EndMs":722000}],"Path":"/tv/F/x.mkv"}]}],
+                 "Intro":{"State":"none","StartMs":null,"EndMs":null,"Why":{"Code":"skip_no_shared_audio","English":"no sound shared","Args":["10"]}},"Recap":{"State":"none"},
+                 "Credits":{"State":"notYet","Why":{"Code":"skip_waiting_credits","English":"waiting","Args":[]}},"Scenes":[{"CreditsStartMs":3500000,"SceneStartMs":3535000,"AfterCredits":false,"Spoken":true},{"CreditsStartMs":3560000,"SceneStartMs":3590000,"AfterCredits":true,"Spoken":false}],"Held":[{"Kind":"Intro","StartMs":612000,"EndMs":722000}],"Path":"/tv/F/x.mkv"}]}],
              "Film":null}
         """.trimIndent()
         val d = JellyfinJson.decodeFromString<SkipDetail>(json)
         val e = d.seasons.single().episodes.single()
         assertEquals("S1 E2 · Chestnut", SkipMarks.label(e).english())
         assertEquals("None", e.intro!!.words.english())
+        assertEquals("no audio 15 s to 2.5 min long shared with the neighbouring episodes in the first 10 min", e.intro!!.reason!!.english())
         assertEquals("Intro 10:12–12:02", e.held.single().words.english())
         assertEquals("1 of 2 · 1 none", d.seasons.single().intros.summary().english())
         assertEquals(listOf("Scene during the credits at 58:55 · spoken", "Scene after the credits at 59:50"), e.scenes.map { it.words.english() })

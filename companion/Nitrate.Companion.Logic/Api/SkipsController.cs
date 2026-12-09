@@ -101,7 +101,7 @@ public record SkipDetail(Guid Id, string Name, int? Year, bool Show, bool Checki
 /// <param name="AtMs">Where the longest stretch of shared sound starts in it.</param>
 /// <param name="SharedMs">How long it is (an intro needs <see cref="IntroFinder.MinMs"/>).</param>
 /// <param name="Why">In a few words.</param>
-public record SkipHint(Guid EpisodeId, long? AtMs, long? SharedMs, string Why);
+public record SkipHint(Guid EpisodeId, long? AtMs, long? SharedMs, Said Why);
 
 /// <summary>
 /// Skip marks overview (admins): how many episodes have an intro, recap and final credits found,
@@ -322,26 +322,27 @@ public class SkipsController : ControllerBase
             }
 
             var runtimeMs = (e.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
-            var searched = SkipMarks.Minutes(IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000));
+            var searchedMs = IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000);
+            var searched = SkipMarks.Minutes(searchedMs);
             if (prints[i] is not { } print)
             {
-                hints.Add(new SkipHint(e.Id, null, null, "Not read yet"));
+                hints.Add(new SkipHint(e.Id, null, null, Said.It("skip_hint_not_read", "Not read yet")));
                 continue;
             }
 
             var neighbours = new[] { i - 1, i + 1 }.Where(j => j >= 0 && j < group.Count && prints[j] != null).Select(j => prints[j]!).ToList();
             if (neighbours.Count == 0)
             {
-                hints.Add(new SkipHint(e.Id, null, null, "No neighbouring episode has been read yet"));
+                hints.Add(new SkipHint(e.Id, null, null, Said.It("skip_hint_no_neighbour", "No neighbouring episode has been read yet")));
                 continue;
             }
 
             var best = IntroFinder.Closest(print, neighbours);
             hints.Add(best is { } b
                 ? new SkipHint(e.Id, b.StartMs, b.LengthMs, b.LengthMs > IntroFinder.MaxMs
-                    ? "Shares " + Seconds(b.LengthMs) + " at " + Clock(b.StartMs) + ", longer than an intro (2.5 min at most): a two-part episode or a recap?"
-                    : "Closest: " + Seconds(b.LengthMs) + " shared at " + Clock(b.StartMs) + " (an intro needs at least 15 s)")
-                : new SkipHint(e.Id, null, null, "Shares no audio with the neighbouring episodes in the first " + searched + ": the intro may start later, or change in each episode"));
+                    ? Said.It("skip_hint_too_long", "Shares " + Seconds(b.LengthMs) + " at " + Clock(b.StartMs) + ", longer than an intro (2.5 min at most): a two-part episode or a recap?", SecondsNumber(b.LengthMs), Clock(b.StartMs))
+                    : Said.It("skip_hint_closest", "Closest: " + Seconds(b.LengthMs) + " shared at " + Clock(b.StartMs) + " (an intro needs at least 15 s)", SecondsNumber(b.LengthMs), Clock(b.StartMs)))
+                : new SkipHint(e.Id, null, null, Said.It("skip_hint_nothing_shared", "Shares no audio with the neighbouring episodes in the first " + searched + ": the intro may start later, or change in each episode", SkipMarks.MinutesNumber(searchedMs))));
         }
 
         return Ok(hints);
@@ -505,7 +506,9 @@ public class SkipsController : ControllerBase
         }
     }
 
-    private static string Seconds(long ms) => (ms / 1000.0).ToString("0", CultureInfo.InvariantCulture) + " s";
+    private static string Seconds(long ms) => SecondsNumber(ms) + " s";
+
+    private static string SecondsNumber(long ms) => (ms / 1000.0).ToString("0", CultureInfo.InvariantCulture);
 
     private static string Clock(long ms) => TimeSpan.FromMilliseconds(ms).ToString(ms >= 3_600_000 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
 }

@@ -206,7 +206,7 @@ public class CreditScanJob : IScheduledTask
         catch (Exception e)
         {
             // One unreadable file never stops the rest; it waits a day, a week, then a month before another try.
-            _failures.Failed(item.Id, version, why: e.Message);
+            _failures.Failed(item.Id, version, why: Nitrate.Companion.Scanning.ReadFailedException.Of(e));
             _log.LogWarning("Credit scenes: couldn't read {Title} ({Path}): {Why}", Label(item), item.Path, e.Message);
             return ReadOutcome.Failed;
         }
@@ -497,7 +497,7 @@ public class CreditScanJob : IScheduledTask
         {
             lock (errors)
             {
-                throw new InvalidOperationException(Nitrate.Companion.Scanning.FfmpegErrors.Reason(errors, process.ExitCode, "picture"));
+                throw new Nitrate.Companion.Scanning.ReadFailedException(Nitrate.Companion.Scanning.FfmpegErrors.Said(errors, process.ExitCode, "picture"));
             }
         }
 

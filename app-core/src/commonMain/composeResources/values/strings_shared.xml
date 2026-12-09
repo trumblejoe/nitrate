@@ -4281,7 +4281,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="update_no_checksums">The release has no checksums.</string>
     <string name="epub_no_package">This EPUB has no package file.</string>
     <string name="epub_no_chapters">This EPUB has no chapters.</string>
-    <!-- The Nitrate Companion's refusals (its Said.It codes; core companion/Refusals, CompanionRefusalsTest). -->
+    <!-- Channels: a guide entry whose title has left the library. -->
+    <string name="channels_gone_from_library">No longer in the library</string>
+    <!-- The Nitrate Companion's words (its Said.It codes: refusals and words in its answers; core companion/CompanionSaid, CompanionRefusalsTest). -->
     <string name="srv_catalog_address_not_catalogs_server">That address is not on the catalog's server.</string>
     <string name="srv_catalog_book_status">The catalog responded with %1$s for this book.</string>
     <string name="srv_catalog_catalog_redirected_request_loop">The catalog redirected the request in a loop.</string>
@@ -4474,6 +4476,22 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_partner_tonights_group_watch_session_off">Tonight's Group Watch Session is off.</string>
     <string name="srv_partner_tonights_group_watch_session_started">Tonight's Group Watch Session has started.</string>
     <string name="srv_partner_too_many_requests_once_try">Too many requests at once. Try again in a minute.</string>
+    <string name="srv_read_cannot_decode_audio">the server's ffmpeg cannot decode its audio</string>
+    <string name="srv_read_cannot_decode_picture">the server's ffmpeg cannot decode its picture</string>
+    <string name="srv_read_cannot_decode_subtitles">the server's ffmpeg cannot decode its subtitles</string>
+    <string name="srv_read_damaged">the file is damaged or incomplete</string>
+    <string name="srv_read_disk_failed">the disk or network share failed while reading</string>
+    <string name="srv_read_failed">could not be read</string>
+    <string name="srv_read_failed_unsaid">could not be read</string>
+    <string name="srv_read_ffmpeg">ffmpeg: %1$s</string>
+    <string name="srv_read_ffmpeg_stopped">ffmpeg stopped (exit code %1$s)</string>
+    <string name="srv_read_no_audio_track">no audio track</string>
+    <string name="srv_read_no_track_audio">no audio track ffmpeg can read</string>
+    <string name="srv_read_no_track_picture">no picture track ffmpeg can read</string>
+    <string name="srv_read_no_track_subtitles">no subtitle track ffmpeg can read</string>
+    <string name="srv_read_not_allowed">the server is not allowed to read the file</string>
+    <string name="srv_read_not_on_disk">the file is not on disk</string>
+    <string name="srv_read_stopped_after">stopped after %1$s min of reading</string>
     <string name="srv_report_report_empty">The report is empty.</string>
     <string name="srv_report_too_large">The report is larger than %1$s characters.</string>
     <string name="srv_request_not_valid">The request is not valid: %1$s</string>
@@ -4494,6 +4512,19 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_script_too_many_people">A script can be shared with at most %1$s people.</string>
     <string name="srv_script_versions_history_not_kept">That version's history is not kept.</string>
     <string name="srv_settings_wrong_kind">A setting has a value of the wrong kind.</string>
+    <string name="srv_skip_alone">the only episode of its season here: nothing to compare with</string>
+    <string name="srv_skip_hint_closest">Closest: %1$s s shared at %2$s (an intro needs at least 15 s)</string>
+    <string name="srv_skip_hint_no_neighbour">No neighbouring episode has been read yet</string>
+    <string name="srv_skip_hint_not_read">Not read yet</string>
+    <string name="srv_skip_hint_nothing_shared">Shares no audio with the neighbouring episodes in the first %1$s min: the intro may start later, or change in each episode</string>
+    <string name="srv_skip_hint_too_long">Shares %1$s s at %2$s, longer than an intro (2.5 min at most): a two-part episode or a recap?</string>
+    <string name="srv_skip_no_plain_credits">no final credits on a plain background at the end (credits over pictures are not found)</string>
+    <string name="srv_skip_no_shared_audio">no audio 15 s to 2.5 min long shared with the neighbouring episodes in the first %1$s min</string>
+    <string name="srv_skip_reported_wrong">people reported that the one found was wrong</string>
+    <string name="srv_skip_too_short">shorter than 10 min</string>
+    <string name="srv_skip_waiting_credits">waiting for tonight's Find scenes in the credits</string>
+    <string name="srv_skip_waiting_episode_credits">waiting for Find scenes in the credits (episodes: newest first, %1$s h a night)</string>
+    <string name="srv_skip_waiting_intros">waiting for tonight's Find intros</string>
     <string name="srv_sso_account_disabled">That account is disabled.</string>
     <string name="srv_sso_account_gone">That account no longer exists.</string>
     <string name="srv_sso_discovery_no_addresses">The provider's discovery document has no sign-in addresses.</string>

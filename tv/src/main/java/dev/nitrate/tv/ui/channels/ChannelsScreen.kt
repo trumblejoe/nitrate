@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.channels
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -134,7 +135,7 @@ fun ChannelsScreen(
         val focus = remember { FocusRequester() }
         val now = Channels.onNow(g.programs, state.nowMs)
         TvDialog({ chosen = null }, width = 680) {
-            Text(p.title, style = MaterialTheme.typography.headlineSmall)
+            Text(p.shownTitle.text(), style = MaterialTheme.typography.headlineSmall)
             p.subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             Text("${g.channel.name} · ${time(p.startMs)} – ${time(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!p.available) Text(stringResource(R.string.channels_screen_not_available), color = MaterialTheme.colorScheme.error)
@@ -145,7 +146,7 @@ fun ChannelsScreen(
                     onPlayQueue(g.programs.filter { it.startMs >= p.startMs && it.available }.map { it.itemId })
                 }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channels_screen_watch_from_here)) }
                 OutlinedButton(onClick = { chosen = null; tuneIn(g) }, modifier = if (p.available) Modifier else Modifier.focusRequester(focus)) {
-                    Text(now?.let { stringResource(R.string.channels_screen_tune_in_now, it.title) } ?: stringResource(R.string.channels_screen_tune_in))
+                    Text(now?.let { stringResource(R.string.channels_screen_tune_in_now, it.shownTitle.text()) } ?: stringResource(R.string.channels_screen_tune_in))
                 }
                 if (admin) OutlinedButton(onClick = { chosen = null; onEdit(g.channel.id) }) { Text(stringResource(R.string.channels_screen_edit_this)) }
                 OutlinedButton(onClick = { chosen = null }) { Text(stringResource(R.string.channels_screen_close)) }
@@ -210,7 +211,7 @@ private fun ChannelRow(
                     modifier = Modifier.offset(x = total * cell.startFraction).width(total * cell.widthFraction).fillMaxHeight().padding(end = 4.dp),
                 ) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.Center) {
-                        Text(program.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(program.shownTitle.text(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = if (program.available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(program.subtitle ?: "${time(program.startMs)} – ${time(program.endMs)}", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

@@ -26,10 +26,13 @@ data class SkipMark(
     val state: String,
     val startMs: Long? = null,
     val endMs: Long? = null,
-    /** Why there's none, in the server's few words. */
-    val why: String? = null,
+    /** Why there's none, in the server's few words (a code the apps word: [reason]). */
+    val why: dev.nitrate.core.companion.SaidDto? = null,
 ) {
     val found get() = state == FOUND
+
+    /** Why there's none, as words. */
+    val reason: Words? get() = why?.words()
 
     /** What the page shows: "1:32–3:20", "None", "Not read yet", "File not on disk"… */
     val words: Words
@@ -196,7 +199,10 @@ data class SkipDetail(
 
 /** Why an episode has no intro: the closest its opening came to an episode beside it. */
 @Serializable
-data class SkipHint(val episodeId: String, val atMs: Long? = null, val sharedMs: Long? = null, val why: String = "")
+data class SkipHint(val episodeId: String, val atMs: Long? = null, val sharedMs: Long? = null, val why: dev.nitrate.core.companion.SaidDto = dev.nitrate.core.companion.SaidDto()) {
+    /** Why, as words. */
+    val reason: Words get() = why.words()
+}
 
 /** A scene during or after a title's credits. */
 @Serializable

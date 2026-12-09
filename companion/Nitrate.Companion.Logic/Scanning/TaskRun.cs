@@ -249,7 +249,7 @@ public sealed class TitleRead : IDisposable
     public bool TimedOut => _cancel.IsCancellationRequested && !_outer.IsCancellationRequested;
 
     /// <summary>Why the title was stopped, for its failure and the log.</summary>
-    public string TimedOutWhy => "stopped after " + TaskRun.Duration(_limit) + " of reading";
+    public Said TimedOutWhy => Said.It("read_stopped_after", "stopped after " + TaskRun.Duration(_limit) + " of reading", Math.Max(1, (int)Math.Round(_limit.TotalMinutes)));
 
     /// <summary>A read has the gate: the limit's clock runs while it reads.</summary>
     internal void Entered()

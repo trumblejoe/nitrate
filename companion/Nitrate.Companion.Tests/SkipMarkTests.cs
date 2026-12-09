@@ -42,8 +42,9 @@ public class SkipMarkTests
         // Looked for again at once (it costs nothing), and says why meanwhile.
         Assert.True(failures.MayRead(item, "v1"));
         Assert.Equal("the file is not on disk", failures.Get(item)!.Why);
+        Assert.Equal("read_not_on_disk", failures.Get(item)!.Said!.Code);
         // A real failure keeps its reason and waits.
-        failures.Failed(item, "v1", why: "no sound track");
+        failures.Failed(item, "v1", why: Said.It("read_no_audio_track", "no sound track"));
         Assert.False(failures.MayRead(item, "v1"));
         Assert.Equal(1, failures.Get(item)!.Count);
         Assert.Equal("no sound track", failures.Get(item)!.Why);
@@ -58,12 +59,15 @@ public class SkipMarkTests
         Assert.Equal(new SkipMark(SkipMark.Found, 90_000, 180_000), SkipMarks.Intro(new IntroResult("v1", new Intro(90_000, 180_000), DateTimeOffset.UnixEpoch), "v1", null, 10, hour));
         var none = SkipMarks.Intro(new IntroResult("v1", null, DateTimeOffset.UnixEpoch), "v1", null, 10, hour);
         Assert.Equal(SkipMark.None, none.State);
-        Assert.Contains("first 10 min", none.Why);
+        Assert.Contains("first 10 min", none.Why!.English);
+        Assert.Equal(("skip_no_shared_audio", "10"), (none.Why.Code, none.Why.Args[0]));
         Assert.Equal(SkipMark.Rejected, SkipMarks.Intro(new IntroResult("v1", new Intro(1, 20_000), DateTimeOffset.UnixEpoch, IntroRejected: true), "v1", null, 10, hour).State);
         // A changed file is read again: not yet, unless it failed or is gone.
         Assert.Equal(SkipMark.NotYet, SkipMarks.Intro(new IntroResult("v0", null, DateTimeOffset.UnixEpoch), "v1", null, 10, hour).State);
-        var unreadable = SkipMarks.Intro(null, "v1", new ReadFailure("v1", 1, DateTimeOffset.UnixEpoch, "no sound track"), 10, hour);
-        Assert.Equal((SkipMark.Unreadable, "no sound track"), (unreadable.State, unreadable.Why));
+        var unreadable = SkipMarks.Intro(null, "v1", new ReadFailure("v1", 1, DateTimeOffset.UnixEpoch, "no sound track", Said: Said.It("read_no_audio_track", "no sound track")), 10, hour);
+        Assert.Equal((SkipMark.Unreadable, "no sound track"), (unreadable.State, unreadable.Why!.English));
+        // A failure kept before it had a Said still says it could not be read.
+        Assert.Equal("read_failed_unsaid", SkipMarks.Intro(null, "v1", new ReadFailure("v1", 1, DateTimeOffset.UnixEpoch, "old"), 10, hour).Why!.Code);
         Assert.Equal(SkipMark.Missing, SkipMarks.Intro(null, "v1", new ReadFailure("v1", 0, DateTimeOffset.UnixEpoch, "x", Missing: true), 10, hour).State);
         // One episode alone in its season has nothing to be compared with.
         Assert.Equal(SkipMark.Alone, SkipMarks.Intro(null, "v1", null, 1, hour).State);
@@ -78,7 +82,7 @@ public class SkipMarkTests
         Assert.Equal(SkipMark.None, SkipMarks.Credits(new CreditResult("v1", Array.Empty<CreditSkip>(), DateTimeOffset.UnixEpoch, Format: 3), "v1", null, hour, true).State);
         var waiting = SkipMarks.Credits(null, "v1", null, hour, episode: true);
         Assert.Equal(SkipMark.NotYet, waiting.State);
-        Assert.Contains("newest first", waiting.Why);
+        Assert.Contains("newest first", waiting.Why!.English);
         var counts = SkipCounts.Of(new[] { waiting, waiting, new SkipMark(SkipMark.Found), new SkipMark(SkipMark.Missing) });
         Assert.Equal(new SkipCounts(Found: 1, NotYet: 2, Missing: 1), counts);
     }

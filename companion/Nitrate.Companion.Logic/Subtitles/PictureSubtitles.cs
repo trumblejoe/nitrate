@@ -158,7 +158,7 @@ public sealed class PictureSubtitles
             await process.WaitForExitAsync(cancel.Token).ConfigureAwait(false);
             if (process.ExitCode != 0)
             {
-                throw new InvalidOperationException(FfmpegErrors.Reason(new[] { log }, process.ExitCode, "subtitles"));
+                throw new Nitrate.Companion.Scanning.ReadFailedException(Nitrate.Companion.Scanning.FfmpegErrors.Said(new[] { log }, process.ExitCode, "subtitles"));
             }
 
             PicturePack pack;

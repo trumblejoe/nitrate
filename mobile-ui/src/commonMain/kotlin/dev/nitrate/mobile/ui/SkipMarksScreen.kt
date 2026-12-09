@@ -265,10 +265,10 @@ private fun EpisodeMarks(e: SkipEpisode, open: Boolean, hint: SkipHint?, onToggl
         headlineContent = { Text(if (open) SkipMarks.label(e).text() else label) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                e.intro?.let { Text(stringResource(Res.string.skip_marks_intro_mark, it.mark, it.words.text()) + (it.why?.takeIf { _ -> !it.found }?.let { w -> " · $w" } ?: "")) }
-                hint?.let { Text("  " + it.why, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                e.intro?.let { Text(stringResource(Res.string.skip_marks_intro_mark, it.mark, it.words.text()) + (it.reason?.takeIf { _ -> !it.found }?.let { w -> " · " + w.text() } ?: "")) }
+                hint?.let { Text("  " + it.reason.text(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 e.recap?.let { if (it.state != dev.nitrate.core.companion.SkipMark.NONE) Text(stringResource(Res.string.skip_marks_recap_mark, it.mark, it.words.text())) }
-                Text(stringResource(Res.string.skip_marks_credits_mark, e.credits.mark, e.credits.words.text()) + (e.credits.why?.takeIf { !e.credits.found }?.let { " · $it" } ?: ""))
+                Text(stringResource(Res.string.skip_marks_credits_mark, e.credits.mark, e.credits.words.text()) + (e.credits.reason?.takeIf { !e.credits.found }?.let { " · " + it.text() } ?: ""))
                 e.scenes.forEach { Text(it.words.text()) }
                 if (open) {
                     Text(stringResource(Res.string.skip_marks_held, e.held.map { it.words }.joined().text().ifEmpty { stringResource(Res.string.skip_marks_held_nothing) }), style = MaterialTheme.typography.bodySmall)

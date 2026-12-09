@@ -243,11 +243,11 @@ private fun EpisodeMarks(e: SkipEpisode, open: Boolean, hint: SkipHint?, onToggl
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val small = MaterialTheme.typography.bodySmall
-                e.intro?.let { Text(it.why?.takeIf { _ -> !it.found }?.let { w -> stringResource(R.string.skip_marks_intro_why, it.mark, it.words.text(), w) } ?: stringResource(R.string.skip_marks_intro, it.mark, it.words.text()), style = small) }
-                hint?.let { Text("  " + it.why, style = small, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                e.intro?.let { Text(it.reason?.takeIf { _ -> !it.found }?.let { w -> stringResource(R.string.skip_marks_intro_why, it.mark, it.words.text(), w.text()) } ?: stringResource(R.string.skip_marks_intro, it.mark, it.words.text()), style = small) }
+                hint?.let { Text("  " + it.reason.text(), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 e.recap?.let { if (it.state != SkipMark.NONE) Text(stringResource(R.string.skip_marks_recap, it.mark, it.words.text()), style = small) }
                 Text(
-                    e.credits.why?.takeIf { !e.credits.found }?.let { stringResource(R.string.skip_marks_episode_credits_why, e.credits.mark, e.credits.words.text(), it) } ?: stringResource(R.string.skip_marks_episode_credits, e.credits.mark, e.credits.words.text()),
+                    e.credits.reason?.takeIf { !e.credits.found }?.let { stringResource(R.string.skip_marks_episode_credits_why, e.credits.mark, e.credits.words.text(), it.text()) } ?: stringResource(R.string.skip_marks_episode_credits, e.credits.mark, e.credits.words.text()),
                     style = small,
                 )
                 e.scenes.forEach { Text(it.words.text(), style = small) }

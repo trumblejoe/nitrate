@@ -88,6 +88,10 @@ data class ChannelProgram(
     val available: Boolean,
 ) {
     fun isOn(nowMs: Long) = nowMs in startMs until endMs
+
+    /** Its title for the screen (the Companion sends none for a title that's left the library). */
+    val shownTitle: dev.nitrate.core.words.Words
+        get() = if (title.isEmpty()) dev.nitrate.core.words.words("channels_gone_from_library") else dev.nitrate.core.words.Words.plain(title)
 }
 
 /** A channel and its programs in a stretch of time. */

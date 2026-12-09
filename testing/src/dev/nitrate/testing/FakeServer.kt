@@ -884,16 +884,16 @@ class FakeServer : MediaServer {
                     ),
                     dev.nitrate.core.companion.SkipEpisode(
                         "ep-2", 1, 2, "Chestnut", 3_600_000,
-                        intro = dev.nitrate.core.companion.SkipMark("none", why = "no audio 15 s to 2.5 min long shared with the neighbouring episodes in the first 10 min"),
+                        intro = dev.nitrate.core.companion.SkipMark("none", why = dev.nitrate.core.companion.SaidDto("skip_no_shared_audio", "no audio 15 s to 2.5 min long shared with the neighbouring episodes in the first 10 min", listOf("10"))),
                         recap = dev.nitrate.core.companion.SkipMark("none"),
-                        credits = dev.nitrate.core.companion.SkipMark("notYet", why = "waiting for Find scenes in the credits (episodes: newest first, 2 h a night)"),
+                        credits = dev.nitrate.core.companion.SkipMark("notYet", why = dev.nitrate.core.companion.SaidDto("skip_waiting_episode_credits", "waiting for Find scenes in the credits (episodes: newest first, 2 h a night)", listOf("2"))),
                     ),
                 ),
             ),
         ),
     )
     override suspend fun skipDetail(itemId: String) = skipDetailAnswer
-    var skipHintsAnswer = listOf(dev.nitrate.core.companion.SkipHint("ep-2", null, null, "Shares no audio with the neighbouring episodes in the first 10 min: the intro may start later, or change in each episode"))
+    var skipHintsAnswer = listOf(dev.nitrate.core.companion.SkipHint("ep-2", null, null, dev.nitrate.core.companion.SaidDto("skip_hint_nothing_shared", "Shares no audio with the neighbouring episodes in the first 10 min: the intro may start later, or change in each episode", listOf("10"))))
     override suspend fun skipHints(seriesId: String, season: Int?) = skipHintsAnswer
     val skipChecks = mutableListOf<String>()
     override suspend fun checkSkipsNow(itemId: String) { skipChecks += itemId }
