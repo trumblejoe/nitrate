@@ -992,9 +992,15 @@
     <string name="pages_effects">Effects</string>
     <string name="pages_card_titles">Titles under cards</string>
     <string name="pages_theme">Theme</string>
-    <string name="pages_theme_detail">Colours, fonts and corners for every screen. Each page\'s and row\'s own choices stay as they are.</string>
+    <string name="pages_theme_detail">Colours, fonts, corners and focus for every screen. Each page\'s and row\'s own choices stay as they are.</string>
     <string name="theme_glass">Glass</string>
     <string name="theme_marquee">Marquee</string>
+    <string name="theme_editorial">Editorial</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_signal">Signal</string>
+    <string name="theme_drench">Drench</string>
+    <string name="theme_velvet">Velvet</string>
+    <string name="theme_poster_board">Poster board</string>
     <string name="theme_archive">Archive</string>
     <string name="theme_soft">Soft</string>
     <string name="pages_accent">Accent colour</string>

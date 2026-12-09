@@ -228,14 +228,14 @@ class TvScreenshotTest {
     }
 
     /** The Theme choice in Display settings: reached from Easy mode, ◀ to another theme, OK, and the page redraws in it. */
-    @Test fun themeSetting() = shoot("tv-display-theme-marquee", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.SOFT)) }, act = {
+    @Test fun themeSetting() = shoot("tv-display-theme-poster-board", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.SOFT)) }, act = {
         repeat(6) { if (!focusedHasText("Soft")) press("down") }
         check(focusedHasText("Soft")) { "▼ from Easy mode should reach the theme in use; focused: ${focusedNodes()}" }
-        press("left", "left")
-        check(focusedHasText("Marquee")) { "◀ should step through the themes; focused: ${focusedNodes()}" }
+        press("left")
+        check(focusedHasText("Poster board")) { "◀ should step through the themes; focused: ${focusedNodes()}" }
         press("ok")
         settle(400)
-        check(focusedHasText("Marquee")) { "the chosen theme keeps focus as the page redraws in it; focused: ${focusedNodes()}" }
+        check(focusedHasText("Poster board")) { "the chosen theme keeps focus as the page redraws in it; focused: ${focusedNodes()}" }
     }) { c -> DisplaySettingsScreen(c) }
 
     /** A drawn page theme shows over Home itself, not only in the picker's preview. */

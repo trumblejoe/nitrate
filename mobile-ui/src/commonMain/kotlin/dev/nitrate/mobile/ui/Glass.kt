@@ -59,7 +59,7 @@ private fun OnGlass(content: @Composable () -> Unit) = AlwaysDark {
 fun Modifier.darkGlass(shape: Shape, solid: Boolean = false): Modifier {
     val tint = LocalDialogTint.current
     // The glass in the app theme's own colours.
-    val base = DarkGlass.plainFor(LocalDisplayPrefs.current.appTheme.tokens)
+    val base = DarkGlass.plainFor(LocalDisplayPrefs.current.appTheme.darkTokens)
     val pane = DarkGlass.tinted(tint?.toArgb()?.toLong()?.and(0xFFFFFFFFL), base).map { Color(it) }
     return this.clip(shape)
         // Over a page's words (a dialog), nothing shows through: sharp text behind would fight its own.

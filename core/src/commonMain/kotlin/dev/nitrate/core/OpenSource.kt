@@ -61,7 +61,39 @@ object OpenSource {
         ),
         OpenSourceComponent(
             "Inter", "SIL Open Font License 1.1", "OFL-inter.txt", "https://github.com/rsms/inter",
-            note = "Typeface of the Glass and Marquee themes (variable), unchanged.",
+            note = "Typeface of the Glass, Marquee, Editorial and Paper themes (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Space Grotesk", "SIL Open Font License 1.1", "OFL-spacegrotesk.txt", "https://github.com/floriankarsten/space-grotesk",
+            note = "Title and label typeface of the Editorial theme (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Newsreader", "SIL Open Font License 1.1", "OFL-newsreader.txt", "https://github.com/productiontype/Newsreader",
+            note = "Title typeface of the Paper theme (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Manrope", "SIL Open Font License 1.1", "OFL-manrope.txt", "https://github.com/googlefonts/manrope",
+            note = "Typeface of the Signal theme (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Archivo", "SIL Open Font License 1.1", "OFL-archivo.txt", "https://github.com/Omnibus-Type/Archivo",
+            note = "Typeface of the Drench theme (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Cormorant Garamond", "SIL Open Font License 1.1", "OFL-cormorant.txt", "https://github.com/CatharsisFonts/Cormorant",
+            note = "Title typeface of the Velvet theme (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Jost", "SIL Open Font License 1.1", "OFL-jost.txt", "https://github.com/indestructible-type/Jost",
+            note = "Body and label typeface of the Velvet theme (variable), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Anton", "SIL Open Font License 1.1", "OFL-anton.txt", "https://github.com/googlefonts/AntonFont",
+            note = "Title typeface of the Poster board theme (regular), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Work Sans", "SIL Open Font License 1.1", "OFL-worksans.txt", "https://github.com/weiweihuanghuang/Work-Sans",
+            note = "Body and label typeface of the Poster board theme (variable), unchanged.",
         ),
         OpenSourceComponent(
             "Fraunces", "SIL Open Font License 1.1", "OFL-fraunces.txt", "https://github.com/undercasetype/Fraunces",

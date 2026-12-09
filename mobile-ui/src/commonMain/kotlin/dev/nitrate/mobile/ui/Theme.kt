@@ -9,9 +9,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.anton
+import dev.nitrate.mobile.ui.res.archivo
+import dev.nitrate.mobile.ui.res.cormorant
 import dev.nitrate.mobile.ui.res.fraunces
 import dev.nitrate.mobile.ui.res.inter
+import dev.nitrate.mobile.ui.res.jost
+import dev.nitrate.mobile.ui.res.manrope
+import dev.nitrate.mobile.ui.res.newsreader
 import dev.nitrate.mobile.ui.res.nunito
+import dev.nitrate.mobile.ui.res.space_grotesk
+import dev.nitrate.mobile.ui.res.work_sans
 import dev.nitrate.mobile.ui.res.plex_mono_medium
 import dev.nitrate.mobile.ui.res.plex_mono_regular
 import dev.nitrate.mobile.ui.res.plex_mono_semibold
@@ -81,13 +89,20 @@ private val Light = lightColorScheme(
  */
 val LocalForcedDark = androidx.compose.runtime.staticCompositionLocalOf<Boolean?> { null }
 
-/** Follows the system's light/dark setting (unless [LocalForcedDark] says), with the user's accent and true-black choices. */
+/**
+ * Follows the system's light/dark setting (unless [LocalForcedDark] says), with the user's accent and
+ * true-black choices. A light theme (Paper) is light wherever it's chosen, phones in dark mode and
+ * the desktop too: choosing it is choosing light. Pages drawn over artwork stay dark ([AlwaysDark]).
+ */
 @Composable
-fun NitrateTheme(content: @Composable () -> Unit) = NitrateTheme(dark = LocalForcedDark.current ?: isSystemInDarkTheme(), content = content)
+fun NitrateTheme(content: @Composable () -> Unit) = NitrateTheme(
+    dark = if (LocalDisplayPrefs.current.appTheme.tokens.light) false else LocalForcedDark.current ?: isSystemInDarkTheme(),
+    content = content,
+)
 
 /**
  * Dark whatever the system says: pages drawn over artwork (details), whose words sit on the
- * picture and its dark fade, as video apps keep them.
+ * picture and its dark fade, as video apps keep them. A light theme shows its dark twin here.
  */
 @Composable
 fun AlwaysDark(content: @Composable () -> Unit) = NitrateTheme(dark = true, content = content)
@@ -121,7 +136,40 @@ private fun darkSchemeOf(t: dev.nitrate.core.look.ThemeTokens) = Dark.copy(
     inverseOnSurface = Color(t.ink),
 )
 
-private fun lightSchemeOf(t: dev.nitrate.core.look.ThemeTokens) = Light.copy(primary = Color(t.lightAccent), inversePrimary = Color(t.accent))
+/**
+ * The light page: a dark theme keeps the base light colours and takes only its light accent; a light
+ * theme (Paper) is drawn in its own colours throughout.
+ */
+private fun lightSchemeOf(t: dev.nitrate.core.look.ThemeTokens) = if (!t.light) {
+    Light.copy(primary = Color(t.lightAccent), inversePrimary = Color(t.accent))
+} else {
+    Light.copy(
+        primary = Color(t.accent),
+        onPrimary = Color(t.onAccent),
+        primaryContainer = androidx.compose.ui.graphics.lerp(Color(t.ground), Color(t.accent), 0.14f),
+        onPrimaryContainer = Color(t.ink),
+        secondary = Color(t.inkMuted),
+        secondaryContainer = androidx.compose.ui.graphics.lerp(Color(t.ground), Color(t.accent), 0.14f),
+        onSecondaryContainer = Color(t.ink),
+        tertiary = Color(t.inkMuted),
+        background = Color(t.ground),
+        onBackground = Color(t.ink),
+        surface = Color(t.ground),
+        onSurface = Color(t.ink),
+        surfaceVariant = Color(t.raisedHigh),
+        onSurfaceVariant = Color(t.inkMuted),
+        surfaceContainerLowest = Color(t.raised),
+        surfaceContainerLow = androidx.compose.ui.graphics.lerp(Color(t.ground), Color(t.raised), 0.5f),
+        surfaceContainer = Color(t.raised),
+        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(Color(t.raised), Color(t.raisedHigh), 0.5f),
+        surfaceContainerHighest = Color(t.raisedHigh),
+        outline = androidx.compose.ui.graphics.lerp(Color(t.line), Color(t.inkMuted), 0.5f),
+        outlineVariant = Color(t.line),
+        inverseSurface = Color(t.ink),
+        inverseOnSurface = Color(t.ground),
+        inversePrimary = Color(t.lightAccent),
+    )
+}
 
 /** A variable font file as a family: one face per weight, each set on the file's weight axis. */
 @Composable
@@ -141,6 +189,17 @@ private fun dev.nitrate.core.look.ThemeFont.family(): androidx.compose.ui.text.f
     dev.nitrate.core.look.ThemeFont.FRAUNCES -> variable(Res.font.fraunces)
     dev.nitrate.core.look.ThemeFont.PLEX_SANS -> variable(Res.font.plex_sans)
     dev.nitrate.core.look.ThemeFont.NUNITO -> variable(Res.font.nunito)
+    dev.nitrate.core.look.ThemeFont.SPACE_GROTESK -> variable(Res.font.space_grotesk)
+    dev.nitrate.core.look.ThemeFont.NEWSREADER -> variable(Res.font.newsreader)
+    dev.nitrate.core.look.ThemeFont.MANROPE -> variable(Res.font.manrope)
+    dev.nitrate.core.look.ThemeFont.ARCHIVO -> variable(Res.font.archivo)
+    dev.nitrate.core.look.ThemeFont.CORMORANT -> variable(Res.font.cormorant)
+    dev.nitrate.core.look.ThemeFont.JOST -> variable(Res.font.jost)
+    dev.nitrate.core.look.ThemeFont.WORK_SANS -> variable(Res.font.work_sans)
+    // One weight only: every weight asks for that file, so nothing is drawn with a fake bold.
+    dev.nitrate.core.look.ThemeFont.ANTON -> androidx.compose.ui.text.font.FontFamily(
+        listOf(400, 500, 600, 700, 800, 900).map { w -> org.jetbrains.compose.resources.Font(Res.font.anton, androidx.compose.ui.text.font.FontWeight(w)) },
+    )
     dev.nitrate.core.look.ThemeFont.PLEX_MONO -> androidx.compose.ui.text.font.FontFamily(
         org.jetbrains.compose.resources.Font(Res.font.plex_mono_regular, androidx.compose.ui.text.font.FontWeight.Normal),
         org.jetbrains.compose.resources.Font(Res.font.plex_mono_medium, androidx.compose.ui.text.font.FontWeight.Medium),
@@ -174,7 +233,7 @@ private fun shapesOf(t: dev.nitrate.core.look.ThemeTokens) = androidx.compose.ma
 @Composable
 private fun NitrateTheme(dark: Boolean, content: @Composable () -> Unit) {
     val prefs = LocalDisplayPrefs.current
-    val tokens = prefs.appTheme.tokens
+    val tokens = if (dark) prefs.appTheme.darkTokens else prefs.appTheme.tokens
     var scheme = if (dark) darkSchemeOf(tokens) else lightSchemeOf(tokens)
     prefs.fixedAccent?.let {
         // Selected chips and similar highlights take a muted version of the accent.

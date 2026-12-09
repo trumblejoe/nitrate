@@ -1,5 +1,8 @@
 package dev.nitrate.tv.ui.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -84,6 +87,18 @@ private val Inter by lazy { variable(dev.nitrate.tv.R.font.inter) }
 private val Fraunces by lazy { variable(dev.nitrate.tv.R.font.fraunces) }
 private val PlexSans by lazy { variable(dev.nitrate.tv.R.font.plex_sans) }
 private val Nunito by lazy { variable(dev.nitrate.tv.R.font.nunito) }
+private val SpaceGrotesk by lazy { variable(dev.nitrate.tv.R.font.space_grotesk) }
+private val Newsreader by lazy { variable(dev.nitrate.tv.R.font.newsreader) }
+private val Manrope by lazy { variable(dev.nitrate.tv.R.font.manrope) }
+private val Archivo by lazy { variable(dev.nitrate.tv.R.font.archivo) }
+private val Cormorant by lazy { variable(dev.nitrate.tv.R.font.cormorant) }
+private val Jost by lazy { variable(dev.nitrate.tv.R.font.jost) }
+private val WorkSans by lazy { variable(dev.nitrate.tv.R.font.work_sans) }
+
+/** Anton has one weight: every weight asks for that file, so nothing is drawn with a fake bold. */
+private val Anton by lazy {
+    FontFamily(listOf(400, 500, 600, 700, 800, 900).map { w -> androidx.compose.ui.text.font.Font(dev.nitrate.tv.R.font.anton, FontWeight(w)) })
+}
 private val PlexMono by lazy {
     FontFamily(
         androidx.compose.ui.text.font.Font(dev.nitrate.tv.R.font.plex_mono_regular, FontWeight.Normal),
@@ -100,6 +115,14 @@ private fun ThemeFont.family(): FontFamily = when (this) {
     ThemeFont.PLEX_SANS -> PlexSans
     ThemeFont.PLEX_MONO -> PlexMono
     ThemeFont.NUNITO -> Nunito
+    ThemeFont.SPACE_GROTESK -> SpaceGrotesk
+    ThemeFont.NEWSREADER -> Newsreader
+    ThemeFont.MANROPE -> Manrope
+    ThemeFont.ARCHIVO -> Archivo
+    ThemeFont.CORMORANT -> Cormorant
+    ThemeFont.JOST -> Jost
+    ThemeFont.ANTON -> Anton
+    ThemeFont.WORK_SANS -> WorkSans
 }
 
 private fun typographyOf(t: ThemeTokens): Typography {
@@ -125,11 +148,14 @@ private fun shapesOf(t: ThemeTokens) = Shapes(
     extraLarge = RoundedCornerShape(t.cornerLarge.dp * 4 / 3),
 )
 
-/** The chosen theme (Display → Theme), with the user's accent and true-black choices over it. */
+/**
+ * The chosen theme (Display → Theme), with the user's accent and true-black choices over it. The TV
+ * is always dark: a light theme (Paper) shows its dark twin.
+ */
 @Composable
 fun NitrateTheme(content: @Composable () -> Unit) {
     val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
-    val tokens = prefs.appTheme.tokens
+    val tokens = prefs.appTheme.darkTokens
     val scheme = schemeOf(tokens, prefs.accent.argb?.let { Color(it) }, prefs.trueBlack)
     MaterialTheme(colorScheme = scheme, shapes = shapesOf(tokens), typography = typographyOf(tokens)) {
         // Text outside a tv Surface (most screens, and dialogs) would otherwise default to black.
@@ -191,6 +217,26 @@ fun accentText(): Color =
 fun themeName(theme: AppTheme): Int = when (theme) {
     AppTheme.GLASS -> dev.nitrate.tv.R.string.theme_glass
     AppTheme.MARQUEE -> dev.nitrate.tv.R.string.theme_marquee
+    AppTheme.EDITORIAL -> dev.nitrate.tv.R.string.theme_editorial
+    AppTheme.PAPER -> dev.nitrate.tv.R.string.theme_paper
+    AppTheme.SIGNAL -> dev.nitrate.tv.R.string.theme_signal
+    AppTheme.DRENCH -> dev.nitrate.tv.R.string.theme_drench
+    AppTheme.VELVET -> dev.nitrate.tv.R.string.theme_velvet
     AppTheme.ARCHIVE -> dev.nitrate.tv.R.string.theme_archive
+    AppTheme.POSTER_BOARD -> dev.nitrate.tv.R.string.theme_poster_board
     AppTheme.SOFT -> dev.nitrate.tv.R.string.theme_soft
+}
+
+/** A theme in the picker: its accent on its own ground, edged with its line, so black-and-white Editorial shows too. */
+@Composable
+fun ThemeSwatch(theme: AppTheme) {
+    val t = theme.darkTokens
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier.size(16.dp)
+            .background(Color(t.ground), androidx.compose.foundation.shape.CircleShape)
+            .border(1.dp, Color(t.line), androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(8.dp).background(Color(t.accent), androidx.compose.foundation.shape.CircleShape))
+    }
 }

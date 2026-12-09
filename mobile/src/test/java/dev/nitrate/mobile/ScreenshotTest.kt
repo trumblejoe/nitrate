@@ -2256,6 +2256,11 @@ class ScreenshotTest {
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.ARCHIVE))
     }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
 
+    /** Paper, the light theme: light even where the phone is dark, in its paper, ink and red, with all ten themes offered. */
+    @Test fun displaySettingsPaper() = shoot("phone-display-settings-paper", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER))
+    }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
+
     @Test fun displaySettings() = shoot("phone-display-settings", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(accent = AccentMode.TEAL, hideSpoilers = true, criticRating = false))
     }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }

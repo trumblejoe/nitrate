@@ -219,6 +219,7 @@ enum class DisplayPage { LOOK, WATCHING, SHOWN, DETAILS }
 private typealias PrefToggle = Triple<String, (DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>
 
 /** Display settings, in this TV's display profile and synced for the user; [page] picks which. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPage.LOOK, onMenuStops: () -> Unit = {}, onShown: () -> Unit = {}, onDetails: () -> Unit = {}, onPages: () -> Unit = {}, onEffects: () -> Unit = {}, onPrerolls: () -> Unit = {}) {
     val prefs = LocalDisplayPrefs.current
@@ -279,11 +280,12 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.pages_theme), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.pages_theme_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // Ten themes wrap onto two lines on the TV's 960 dp.
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             dev.nitrate.core.look.AppTheme.entries.forEach { t ->
                                 FilterChip(selected = prefs.appTheme == t, onClick = { update { it.copy(appTheme = t) } }) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.width(12.dp).height(12.dp).background(Color(t.tokens.accent), RoundedCornerShape(6.dp)))
+                                        dev.nitrate.tv.ui.theme.ThemeSwatch(t)
                                         Text(stringResource(dev.nitrate.tv.ui.theme.themeName(t)), Modifier.padding(start = 8.dp))
                                     }
                                 }

@@ -7,6 +7,12 @@ import dev.nitrate.mobile.ui.res.settings_theme_glass
 import dev.nitrate.mobile.ui.res.settings_theme_marquee
 import dev.nitrate.mobile.ui.res.settings_theme_archive
 import dev.nitrate.mobile.ui.res.settings_theme_soft
+import dev.nitrate.mobile.ui.res.settings_theme_editorial
+import dev.nitrate.mobile.ui.res.settings_theme_paper
+import dev.nitrate.mobile.ui.res.settings_theme_signal
+import dev.nitrate.mobile.ui.res.settings_theme_drench
+import dev.nitrate.mobile.ui.res.settings_theme_velvet
+import dev.nitrate.mobile.ui.res.settings_theme_poster_board
 import dev.nitrate.mobile.ui.res.subtitle_settings_smart_note
 import dev.nitrate.mobile.ui.res.subtitle_speakers_hide
 import dev.nitrate.mobile.ui.res.subtitle_speakers_show
@@ -54,6 +60,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
@@ -669,7 +676,14 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
                                 selected = prefs.appTheme == t,
                                 onClick = { update { it.copy(appTheme = t) } },
                                 label = { Text(stringResource(themeName(t))) },
-                                leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(t.tokens.accent))) },
+                                // Its accent on its own ground, edged with its line, so black-and-white Editorial shows too.
+                                leadingIcon = {
+                                    Box(
+                                        Modifier.size(16.dp).clip(CircleShape).background(Color(t.tokens.ground))
+                                            .border(1.dp, Color(t.tokens.line), CircleShape),
+                                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                                    ) { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(t.tokens.accent))) }
+                                },
                             )
                         }
                     }
@@ -1232,6 +1246,12 @@ internal fun rememberOutputOrHdmi(c: dev.nitrate.android.AppContainer): dev.nitr
 internal fun themeName(theme: dev.nitrate.core.look.AppTheme): org.jetbrains.compose.resources.StringResource = when (theme) {
     dev.nitrate.core.look.AppTheme.GLASS -> Res.string.settings_theme_glass
     dev.nitrate.core.look.AppTheme.MARQUEE -> Res.string.settings_theme_marquee
+    dev.nitrate.core.look.AppTheme.EDITORIAL -> Res.string.settings_theme_editorial
+    dev.nitrate.core.look.AppTheme.PAPER -> Res.string.settings_theme_paper
+    dev.nitrate.core.look.AppTheme.SIGNAL -> Res.string.settings_theme_signal
+    dev.nitrate.core.look.AppTheme.DRENCH -> Res.string.settings_theme_drench
+    dev.nitrate.core.look.AppTheme.VELVET -> Res.string.settings_theme_velvet
+    dev.nitrate.core.look.AppTheme.POSTER_BOARD -> Res.string.settings_theme_poster_board
     dev.nitrate.core.look.AppTheme.ARCHIVE -> Res.string.settings_theme_archive
     dev.nitrate.core.look.AppTheme.SOFT -> Res.string.settings_theme_soft
 }
