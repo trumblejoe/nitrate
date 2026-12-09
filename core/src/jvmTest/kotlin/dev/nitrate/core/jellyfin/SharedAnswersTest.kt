@@ -104,7 +104,7 @@ class SharedAnswersTest {
         assertEquals(1, nextUps.count { it.outcome == QueryOutcome.FETCHED })
         // Whichever asked first fetched; the other shared it.
         assertEquals(2, nextUps.size)
-        assertEquals(setOf("Home › Next Up", "Custom page"), nextUps.map { it.origin }.toSet())
+        assertEquals(setOf("Home › home/next_up", "Custom page"), nextUps.map { it.origin }.toSet())
     }
 
     /** A watched mark changing elsewhere fixes the kept list in place: nothing asked again. */

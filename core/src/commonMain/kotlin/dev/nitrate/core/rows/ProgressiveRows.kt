@@ -81,7 +81,7 @@ object ProgressiveRows {
                 val mark = TimeSource.Monotonic.markNow()
                 var shown = false
                 val rows = try {
-                    dev.nitrate.core.diagnostics.withQueryOrigin(job.name.code()) { job.showingLoad?.invoke { early ->
+                    dev.nitrate.core.diagnostics.withQueryOrigin(job.key ?: job.name.code()) { job.showingLoad?.invoke { early ->
                         lock.withLock {
                             if (results[i] == null || !shown) {
                                 if (!shown) onTimed(RowTiming(words("rows_first_shown", job.name), mark.elapsedNow().inWholeMilliseconds, false))

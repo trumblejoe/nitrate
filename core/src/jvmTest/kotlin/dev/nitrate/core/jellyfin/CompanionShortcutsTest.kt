@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.pages.ItemQuery
 import dev.nitrate.core.playback.PlaybackSettings
@@ -65,7 +66,7 @@ class CompanionShortcutsTest {
         assertEquals("Part way", rows.first { it.key == "home/continue_watching" }.items.single().name)
         assertEquals("Next", rows.first { it.key == "home/next_up" }.items.single().name)
         val because = rows.first { it.key == "home/because_you_watched_1" }
-        assertEquals("Because you watched Dune", because.title)
+        assertEquals("Because you watched Dune", because.title.english())
         // The app's rules over the facts: watched titles left out.
         assertEquals(listOf("C", "E", "7"), because.items.map { it.name })
         // None of the requests the bundle answers went out on their own.
