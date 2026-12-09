@@ -930,8 +930,8 @@ class AppContainer(
      * the countdown (everyone joining within the first minute starts together).
      */
     private suspend fun startWatchingNow(choice: dev.nitrate.core.partners.TogetherChoice.WatchNow, startMs: Long = 0, gatherMinutes: Int = 0) {
-        if (!sessionsAvailable()) error("Group Watch Sessions require a newer Nitrate Companion on the server")
-        if (choice.groupId.isEmpty()) error("Pick a watch group to watch with")
+        if (!sessionsAvailable()) throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("party_needs_newer_companion"))
+        if (choice.groupId.isEmpty()) throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("party_pick_group"))
         // A part the group's schedule hasn't let out: said before anyone is asked to join.
         watchPartners.refusedInSession(plugins.host, choice.groupId, choice.episode)?.let { error(it.string()) }
         val wasIn = groupSessions.current.value?.id
@@ -939,7 +939,7 @@ class AppContainer(
         // The group's live session is on something else: that one's to join, not this part.
         if (joined.session.itemId != choice.episode.id) {
             if (wasIn != joined.session.id) groupSessions.leave()
-            error("Your group already has a Group Watch Session in progress for another title: join it from the group's card, or end it first")
+            throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("party_other_title_running"))
         }
         // While this device stays in it, what the group hasn't watched plays as watching together (a schedule that doesn't allow playing ahead).
         watchPartners.watchingNow(plugins.host, choice.groupId, joined.session.id)
@@ -986,7 +986,7 @@ class AppContainer(
 
     /** Saves [lastPlaybackLog] of [itemId] in the server's logs (Jellyfin Dashboard → Logs): the file's name. */
     suspend fun sendLastPlaybackLog(itemId: String): Result<String> = runCatching {
-        server.sendClientLog("The last playback's log\n\n" + (lastPlaybackLog(itemId) ?: error("No log kept for this title")))
+        server.sendClientLog("The last playback's log\n\n" + (lastPlaybackLog(itemId) ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("report_no_log_kept"))))
     }
 
     /** What went wrong when the app last closed on an error (written on the device only, Android's `CrashNote`), if it did. */
@@ -996,7 +996,7 @@ class AppContainer(
 
     /** [lastCrash] saved in the user's own server's logs (Jellyfin Dashboard → Logs), for a bug report: the file's name. */
     suspend fun sendLastCrash(): Result<String> = runCatching {
-        server.sendClientLog("Nitrate closed unexpectedly\n\n" + (lastCrash() ?: error("Nothing to send")))
+        server.sendClientLog("Nitrate closed unexpectedly\n\n" + (lastCrash() ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("report_nothing_to_send"))))
     }
 
     /**
@@ -1171,7 +1171,7 @@ class AppContainer(
      * keeps pace with it (held there for the countdown). Returns an error message, if any.
      */
     suspend fun startWatchingNow(item: dev.nitrate.core.model.MediaItem, group: dev.nitrate.core.partners.WatchGroup?, startMs: Long = 0, gatherMinutes: Int = 0): String? = runCatching {
-        val g = group ?: error("Pick a watch group to watch with")
+        val g = group ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("party_pick_group"))
         startWatchingNow(dev.nitrate.core.partners.TogetherChoice.WatchNow(item, g.id, g.others.map { it.id }, dev.nitrate.core.partners.WithChip.nameOf(g)), startMs, gatherMinutes)
     }.exceptionOrNull()?.let { it.said() ?: words("session_start_failed").string() }
 
@@ -1945,7 +1945,7 @@ class AppContainer(
      * then gives [item]'s tracks again once the server's rescan no longer lists it (up to 20 s).
      */
     suspend fun removeMadeTrack(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, choice: dev.nitrate.core.playback.TrackChoice): dev.nitrate.core.playback.TrackSetup {
-        server.undoTrackFix(choice.madeFix ?: error("Not a track Nitrate made"))
+        server.undoTrackFix(choice.madeFix ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("trackfix_not_made_by_nitrate")))
         val before = setup.source.streams.size
         repeat(10) {
             kotlinx.coroutines.delay(2_000)

@@ -32,12 +32,12 @@ object WordsSerializer : KSerializer<Words> {
     override val descriptor: SerialDescriptor = SerialDescriptor("dev.nitrate.core.words.Words", JsonObject.serializer().descriptor)
 
     override fun serialize(encoder: Encoder, value: Words) {
-        val json = encoder as? JsonEncoder ?: error("Words are kept as JSON only")
+        val json = encoder as? JsonEncoder ?: error("Words are kept as JSON only") // English on purpose: an internal fault, for logs
         json.encodeJsonElement(toJson(value))
     }
 
     override fun deserialize(decoder: Decoder): Words {
-        val json = decoder as? JsonDecoder ?: error("Words are kept as JSON only")
+        val json = decoder as? JsonDecoder ?: error("Words are kept as JSON only") // English on purpose: an internal fault, for logs
         // Text kept before it was words (an older build's stored settings) reads as that text.
         return when (val e = json.decodeJsonElement()) {
             is JsonObject -> fromJson(e)

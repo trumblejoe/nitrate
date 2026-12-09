@@ -309,7 +309,7 @@ class JellyfinClient(
         private set
     override val serverUrl: String? get() = baseUrl
 
-    private fun base() = baseUrl ?: error("No server selected")
+    private fun base() = baseUrl ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("signin_no_server"))
 
     internal fun url(vararg segments: String, query: Map<String, Any?> = emptyMap()): String =
         URLBuilder(base()).apply {
@@ -411,7 +411,7 @@ class JellyfinClient(
             contentType(ContentType.Text.Plain)
             setBody(text)
         }
-        return response.decode<ClientLogDocumentResponseDto>().fileName ?: error("The server did not say where it saved the log")
+        return response.decode<ClientLogDocumentResponseDto>().fileName ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("report_log_not_saved"))
     }
 
     override suspend fun servers(): List<SavedServer> {
@@ -827,12 +827,12 @@ class JellyfinClient(
             post<Unit>("QuickConnect", "Authorize", query = mapOf("code" to code.trim())).bodyAsText().trim()
         } catch (e: io.ktor.client.plugins.ClientRequestException) {
             when (e.response.status.value) {
-                404 -> error("No device is waiting with that code. Check it, or start Quick Connect again on the TV.")
-                401, 403 -> error("Quick Connect is switched off on this server.")
+                404 -> throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("qc_no_device"))
+                401, 403 -> throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("qc_switched_off"))
                 else -> throw e
             }
         }
-        if (ok == "false") error("That code was not accepted. Check it and try again.")
+        if (ok == "false") throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("qc_not_accepted"))
     }
 
     override suspend fun finishQuickConnect(serverUrl: String, secret: String) {
@@ -1726,7 +1726,7 @@ class JellyfinClient(
             val audio = streams.firstOrNull { it.index == source?.defaultAudioStreamIndex } ?: streams.firstOrNull { it.type == "Audio" }
             // Always the original file: the point is to send the real bitstream to the receiver.
             val url = streamUrl(normalizeId(item.id), item.type == "Audio", source?.id, null, null)
-            ChannelTest.fromServer(normalizeId(item.id), item.name.orEmpty(), url, audio?.channels, audio?.displayTitle ?: audio?.codec?.uppercase() ?: "Unknown audio")
+            ChannelTest.fromServer(normalizeId(item.id), item.name.orEmpty(), url, audio?.channels, audio?.displayTitle ?: audio?.codec?.uppercase().orEmpty())
         }
     }
 
@@ -1802,7 +1802,7 @@ class JellyfinClient(
         val dto = (if (mediaSourceId != null) info.mediaSources.firstOrNull { it.id == mediaSourceId } else null)
             ?: info.mediaSources.firstOrNull { it.supportsDirectPlay && directPlay }
             ?: info.mediaSources.firstOrNull { it.supportsDirectStream && directStream && it.transcodingUrl != null }
-            ?: info.mediaSources.firstOrNull() ?: error("This item has no playable media")
+            ?: info.mediaSources.firstOrNull() ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("play_no_media"))
         val source = dto.toMediaSource()
 
         val streams = source.streams
@@ -1844,7 +1844,7 @@ class JellyfinClient(
                 val box = dev.nitrate.core.playback.ConversionSize.box(caps.displayWidth, caps.displayHeight, settings.convertSize)
                 dev.nitrate.core.playback.ConversionSize.fit(absoluteUrl(transcodingUrl), video?.width, video?.height, source.bitrate?.toLong(), box, reencoded) to how
             }
-            else -> error("The server offered no way to play this item")
+            else -> throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("play_no_way"))
         }
 
         return PlaybackPlan(
@@ -2746,7 +2746,7 @@ class JellyfinClient(
 
     override suspend fun setShowMissingEpisodes(show: Boolean) {
         // Round-trip the account's own settings, changing only this one.
-        val config = get("Users", "Me").decode<JsonObject>()["Configuration"] as? JsonObject ?: error("No account settings")
+        val config = get("Users", "Me").decode<JsonObject>()["Configuration"] as? JsonObject ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("account_settings_missing"))
         post<JsonObject>("Users", "Configuration", body = JsonObject(config + ("DisplayMissingEpisodes" to JsonPrimitive(show))), query = mapOf("userId" to userId))
     }
 
@@ -2912,7 +2912,7 @@ class JellyfinClient(
     // ---- Downloads ----
 
     override suspend fun mediaSource(itemId: String): MediaSource =
-        get("Items", itemId).decode<ItemDto>().mediaSources?.firstOrNull()?.toMediaSource() ?: error("This item has no media")
+        get("Items", itemId).decode<ItemDto>().mediaSources?.firstOrNull()?.toMediaSource() ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("play_no_media"))
 
     override fun downloadUrl(itemId: String, source: MediaSource, transcode: TranscodeSpec?, audioIndex: Int?, sessionId: String, burnInSubtitle: Int?): String {
         // The original file, with range support so interrupted downloads resume. Honours the

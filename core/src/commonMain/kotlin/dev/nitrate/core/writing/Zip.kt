@@ -38,7 +38,7 @@ internal object Zip {
     /** Reads every entry via the central directory, so sizes are known even with data descriptors. */
     fun read(zip: ByteArray): List<Pair<String, ByteArray>> {
         val eocd = (zip.size - 22 downTo maxOf(0, zip.size - 22 - 65_535)).firstOrNull { zip.u32(it) == 0x06054b50L }
-            ?: error("Not a ZIP file")
+            ?: error("Not a ZIP file") // English on purpose: an internal fault, for logs
         val count = zip.u16(eocd + 10)
         var p = zip.u32(eocd + 16).toInt()
         val out = mutableListOf<Pair<String, ByteArray>>()
@@ -145,7 +145,7 @@ internal object Inflate {
                 0 -> stored(s)
                 1 -> codes(s, fixed.first, fixed.second)
                 2 -> dynamic(s)
-                else -> error("Invalid DEFLATE block type")
+                else -> error("Invalid DEFLATE block type") // English on purpose: an internal fault, for logs
             }
         } while (last == 0)
         val out = s.out.toByteArray()
@@ -188,7 +188,7 @@ internal object Inflate {
             first = (first + count) shl 1
             code = code shl 1
         }
-        error("Invalid Huffman code")
+        error("Invalid Huffman code") // English on purpose: an internal fault, for logs
     }
 
     private fun codes(s: State, lencode: Huffman, distcode: Huffman) {

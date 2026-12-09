@@ -91,6 +91,7 @@ import dev.nitrate.mobile.platform.DesktopWindow
 import dev.nitrate.mobile.platform.PlatformBackHandler
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.desktop_player_hwdec_off
+import dev.nitrate.mobile.ui.res.desktop_player_window_title
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.player_desktop_audio
 import dev.nitrate.mobile.ui.res.player_desktop_back
@@ -670,6 +671,7 @@ fun PlayerOverlayWindow(
 ) {
     val currentArea by rememberUpdatedState(area)
     val currentTakeFocus by rememberUpdatedState(takeFocus)
+    val windowTitle = org.jetbrains.compose.resources.stringResource(Res.string.desktop_player_window_title)
     androidx.compose.ui.awt.SwingDialog(
         visible = true,
         onPreviewKeyEvent = { DesktopWindow.shortcut(it) },
@@ -681,7 +683,7 @@ fun PlayerOverlayWindow(
                 runCatching { isTransparent = true }
                 isResizable = false
                 type = java.awt.Window.Type.UTILITY
-                title = "Nitrate player"
+                title = windowTitle
                 placeOver(owner, area)
             }
         },

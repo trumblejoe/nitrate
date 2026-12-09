@@ -219,7 +219,7 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             if (actual != expected) {
                 file.delete()
-                error("The download didn't match the release (checksum mismatch)")
+                throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("update_checksum_mismatch"))
             }
         }
         return file

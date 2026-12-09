@@ -46,7 +46,7 @@ class SoundTimingRunner(private val context: Context, private val server: MediaS
         lengthMs: Long,
         onProgress: (playedMs: Long, run: TimingRun) -> Unit = { _, _ -> },
     ): TimingRun = withContext(Dispatchers.Main) {
-        val url = server.videoFileUrl(file.itemId) ?: return@withContext TimingRun(error = "No file to play")
+        val url = server.videoFileUrl(file.itemId) ?: return@withContext TimingRun(error = dev.nitrate.core.playback.TimingRun.NO_FILE)
         var encoding: Int? = null
         var underruns = 0
         var error: String? = null
@@ -115,7 +115,7 @@ class SoundTimingRunner(private val context: Context, private val server: MediaS
                 onProgress(playedMs, run)
                 when {
                     error != null -> return@withContext run
-                    startedAt == 0L && t - openedAt > START_LIMIT_MS -> return@withContext run.copy(error = "Didn't start")
+                    startedAt == 0L && t - openedAt > START_LIMIT_MS -> return@withContext run.copy(error = dev.nitrate.core.playback.TimingRun.NOT_STARTED)
                     player.playbackState == Player.STATE_ENDED -> return@withContext run
                     SoundTiming.settled(run) -> return@withContext run
                     playedMs >= lengthMs -> return@withContext run

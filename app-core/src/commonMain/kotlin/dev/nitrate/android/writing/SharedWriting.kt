@@ -138,7 +138,7 @@ class SharedWriting(
         val link = store.link(localId)
         if (link != null) {
             val info = runCatching { info(localId) }.getOrNull()
-            if (info != null && !info.isOwner(server.userId)) error("Only the script's owner can move it.")
+            if (info != null && !info.isOwner(server.userId)) throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("script_owner_only"))
             server.deleteSharedScript(link.sharedId)
             store.unlink(localId)
         }
@@ -274,7 +274,7 @@ class SharedWriting(
         }
     }
 
-    private fun account(): String = server.currentAccountKey ?: error("Not signed in")
+    private fun account(): String = server.currentAccountKey ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("not_signed_in"))
 
     companion object {
         const val FEATURE = "scripts"

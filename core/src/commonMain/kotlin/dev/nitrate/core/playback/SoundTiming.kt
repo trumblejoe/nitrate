@@ -40,9 +40,17 @@ data class TimingRun(
     val underruns: Int = 0,
     /** Whether the sound really went out untouched (passthrough runs); false: the output decoded it. */
     val passedThrough: Boolean = true,
-    /** Why it stopped early, if it did (an error). */
+    /** Why it stopped early, if it did: [NO_FILE], [NOT_STARTED] or the player's own error code. */
     val error: String? = null,
 ) {
+    companion object {
+        /** No file to play. */
+        const val NO_FILE = "no_file"
+
+        /** It never started. */
+        const val NOT_STARTED = "not_started"
+    }
+
     /** Whether the clock misbehaved: any wobble or drift, or the clock jumping more than once. */
     val unsteady: Boolean get() = wobbles > 0 || drifts > 0 || jumps > 1
 }
@@ -171,7 +179,7 @@ object SoundTiming {
 
     /** What it measured, in words, for a run. */
     fun runText(run: TimingRun): Words = when {
-        run.error != null -> words("stiming_stopped", run.error)
+        run.error != null -> words("stiming_stopped", when (run.error) { TimingRun.NO_FILE -> words("stiming_no_file"); TimingRun.NOT_STARTED -> words("stiming_not_started"); else -> Words.plain(run.error) })
         !run.passedThrough -> words("stiming_output_decoded")
         else -> listOfNotNull(
             words("stiming_seconds", run.playedMs / 1000),

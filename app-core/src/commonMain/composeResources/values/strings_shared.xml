@@ -4451,4 +4451,30 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Failures shown on browse pages. -->
     <string name="details_collection_remove_failed">Could not remove it from the collection.</string>
     <string name="channels_failed_to_load">Could not load the channels.</string>
+    <!-- Failures said by shared code (formerly English in the code). -->
+    <string name="playlist_records_unavailable">Playlist records are not available here.</string>
+    <string name="admin_identify_kinds">Only movies, shows, collections and music videos can be identified.</string>
+    <string name="admin_no_user_returned">The server did not return the new account.</string>
+    <string name="signin_no_server">Choose a server first.</string>
+    <string name="report_log_not_saved">The server did not say where it saved the log.</string>
+    <string name="qc_no_device">No device is waiting with that code. Check it, or start Quick Connect again on the TV.</string>
+    <string name="qc_switched_off">Quick Connect is switched off on this server.</string>
+    <string name="qc_not_accepted">That code was not accepted. Check it and try again.</string>
+    <string name="play_no_media">This item has no playable media.</string>
+    <string name="play_no_way">The server offered no way to play this item.</string>
+    <string name="account_settings_missing">The server did not return the account's settings.</string>
+    <string name="fadein_no_screenplay">There is no screenplay inside this .fadein file.</string>
+    <string name="party_needs_newer_companion">Group Watch Sessions require a newer Nitrate Companion on the server.</string>
+    <string name="party_pick_group">Pick a watch group to watch with.</string>
+    <string name="party_other_title_running">Your group already has a Group Watch Session in progress for another title. Join it from the group's card, or end it first.</string>
+    <string name="report_no_log_kept">No log was kept for this title.</string>
+    <string name="report_nothing_to_send">There is nothing to send.</string>
+    <string name="trackfix_not_made_by_nitrate">This is not a track Nitrate made.</string>
+    <string name="not_signed_in">You are not signed in.</string>
+    <string name="stiming_no_file">there was no file to play</string>
+    <string name="stiming_not_started">it did not start</string>
+    <string name="update_checksum_mismatch">The download did not match the release (checksum mismatch).</string>
+    <string name="update_no_checksums">The release has no checksums.</string>
+    <string name="epub_no_package">This EPUB has no package file.</string>
+    <string name="epub_no_chapters">This EPUB has no chapters.</string>
 </resources>

@@ -268,7 +268,7 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
             ItemKind.BOX_SET -> "BoxSet"
             ItemKind.MUSIC_VIDEO -> "MusicVideo"
             ItemKind.PERSON -> "Person"
-            else -> error("Only movies, shows, collections and music videos can be identified")
+            else -> throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("admin_identify_kinds"))
         }
         val body = buildJsonObject {
             put("SearchInfo", buildJsonObject {
@@ -651,7 +651,7 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
             put("Name", name)
             put("Password", password)
         })
-        return JellyfinJson.parseToJsonElement(created.bodyAsText()).jsonObject.toAccount() ?: error("The server returned no user")
+        return JellyfinJson.parseToJsonElement(created.bodyAsText()).jsonObject.toAccount() ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("admin_no_user_returned"))
     }
 
     suspend fun deleteUser(userId: String) {

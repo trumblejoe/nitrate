@@ -782,7 +782,7 @@ class DownloadManager(
     var playlistResume: (playlistId: String, itemId: String) -> Long = { _, _ -> 0L }
 
     /** Sends a sitting played on this device to the playlist's own record (throws when it can't). */
-    var playlistStop: suspend (playlistId: String, itemId: String, positionMs: Long, runtimeMs: Long?, played: Boolean) -> Unit = { _, _, _, _, _ -> error("No playlist records") }
+    var playlistStop: suspend (playlistId: String, itemId: String, positionMs: Long, runtimeMs: Long?, played: Boolean) -> Unit = { _, _, _, _, _ -> throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("playlist_records_unavailable")) }
 
     /** Space used by this user's downloads. */
     fun bytesUsed(): Long = mine(store.data.value).sumOf { r -> listOfNotNull(r.videoFile, r.posterFile, r.backdropFile).plus(r.subtitles.map { it.file }).plus(r.assFiles.values).plus(r.fontFiles).distinct().sumOf { fileSize(Path(dirFor(r), it)) } }

@@ -65,7 +65,7 @@ class TextOperation private constructor(val parts: List<Part>) {
             when {
                 a is Delete -> { b.delete(a.n); first.take(a.n) }
                 c is Insert -> { b.insert(c.text); second.take(c.text.length) }
-                a == null || c == null -> error("Compose ran off the end")
+                a == null || c == null -> error("Compose ran off the end") // English on purpose: an internal fault, for logs
                 else -> {
                     val n = minOf(first.size, second.size)
                     when {
@@ -181,7 +181,7 @@ class TextOperation private constructor(val parts: List<Part>) {
                 when {
                     p is Insert -> { aOut.insert(p.text); bOut.retain(p.text.length); x.take(p.text.length) }
                     q is Insert -> { aOut.retain(q.text.length); bOut.insert(q.text); y.take(q.text.length) }
-                    p == null || q == null -> error("Transform ran off the end")
+                    p == null || q == null -> error("Transform ran off the end") // English on purpose: an internal fault, for logs
                     else -> {
                         val n = minOf(x.size, y.size)
                         when {

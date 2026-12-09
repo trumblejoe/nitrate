@@ -79,6 +79,7 @@ import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.settings_rows_approve
+import dev.nitrate.mobile.ui.res.settings_rows_quick_connect
 import dev.nitrate.mobile.ui.res.settings_rows_approve_failed
 import dev.nitrate.mobile.ui.res.settings_rows_approved
 import dev.nitrate.mobile.ui.res.settings_rows_code
@@ -152,7 +153,7 @@ internal fun QuickConnectRow(actions: AppActions) {
     ListItem(
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text(stringResource(Res.string.settings_rows_sign_in_device)) },
-        supportingContent = { Text("Quick Connect") },
+        supportingContent = { Text(stringResource(Res.string.settings_rows_quick_connect)) },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) QuickConnectDialog(actions) { open = false }

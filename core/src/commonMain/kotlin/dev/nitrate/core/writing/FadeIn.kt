@@ -161,7 +161,7 @@ object FadeIn {
     private fun unzipDocument(bytes: ByteArray): ByteArray {
         val entries = Zip.read(bytes)
         return (entries.firstOrNull { it.first.endsWith("document.xml") } ?: entries.firstOrNull { it.first.endsWith(".xml") })?.second
-            ?: error("No screenplay inside this .fadein file")
+            ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("fadein_no_screenplay"))
     }
 
     private class Para(val style: String, val text: String, val bookmark: String?)

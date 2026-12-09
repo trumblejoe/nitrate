@@ -177,7 +177,7 @@ class DesktopPlatform(
     private companion object {
         fun computerName(): String = System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }
             ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()?.takeIf { it.isNotBlank() && it != "localhost" }
-            ?: "Nitrate desktop"
+            ?: "Nitrate desktop" // English on purpose: the device's name as the server lists it
     }
 }
 

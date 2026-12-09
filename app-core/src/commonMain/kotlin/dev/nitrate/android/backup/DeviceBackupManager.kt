@@ -155,8 +155,8 @@ class DeviceBackupManager(
      * settings and this device's own. Fails, saving nothing, when the profile already has [SavedBackups.MAX].
      */
     suspend fun saveBackup(): Result<SavedBackup> = runCatching {
-        val user = server.userId ?: error("Not signed in")
-        val (profileId, profileName) = currentProfile() ?: error("Not signed in")
+        val user = server.userId ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("not_signed_in"))
+        val (profileId, profileName) = currentProfile() ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("not_signed_in"))
         val taken = cloud.saved(listOf(profileId)).map { it.slot }
         val slot = SavedBackups.freeSlot(taken) ?: error("This profile already has ${SavedBackups.MAX} saved backups. Delete one first.")
         val backup = SavedBackup(

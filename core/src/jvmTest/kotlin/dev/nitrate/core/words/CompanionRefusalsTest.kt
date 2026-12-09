@@ -50,6 +50,16 @@ class CompanionRefusalsTest {
         assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
     }
 
+    @Test fun noRefusalIsPlainEnglish() {
+        val literal = listOf(
+            Regex("""\b(?:BadRequest|NotFound|Conflict|Unauthorized|UnprocessableEntity|Problem)\(\s*\$?""""),
+            Regex("""\bStatusCode\(\s*[^,()]+,\s*\$?""""),
+            Regex("""\bnew SsoPoll\([^,()]+,\s*\$?""""),
+        )
+        val found = sources.flatMap { s -> s.lines().filter { l -> literal.any { it.containsMatchIn(l) } && !l.trimStart().startsWith("//") }.map { it.trim() } }
+        assertTrue(found.isEmpty(), "Refusals the apps can't translate (answer with Said.It(\"code\", \"English\").Body):\n" + found.joinToString("\n"))
+    }
+
     @Test fun refusalsReadAsTheirCode() {
         val w = Refusals.said("""{"Code":"partner_already_in_group","Args":["Sam"],"Message":"Sam is already in this group."}""")
         assertEquals("Sam is already in this group.", w?.english())

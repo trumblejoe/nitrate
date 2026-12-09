@@ -225,12 +225,12 @@ class DesktopUpdater(
             }
         }
         // Only install what the release says it published.
-        val sums = release.sumsUrl ?: error("The release has no checksums")
+        val sums = release.sumsUrl ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("update_no_checksums"))
         val expected = Releases.checksum(fetch(sums), release.apkName) ?: error("The release does not list a checksum for ${release.apkName}")
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         if (actual != expected) {
             file.delete()
-            error("The download did not match the release (checksum mismatch)")
+            throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("update_checksum_mismatch"))
         }
         return file
     }

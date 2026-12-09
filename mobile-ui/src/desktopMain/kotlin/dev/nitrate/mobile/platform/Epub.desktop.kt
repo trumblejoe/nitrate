@@ -72,9 +72,9 @@ private fun unpack(path: String): Pair<EpubPackage, String> {
         }
         fs.write(done) { writeUtf8("1") }
     }
-    val opfPath = Epub.packagePath(fs.read(dir / "META-INF" / "container.xml") { readUtf8() }) ?: error("This EPUB has no package file.")
+    val opfPath = Epub.packagePath(fs.read(dir / "META-INF" / "container.xml") { readUtf8() }) ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("epub_no_package"))
     val book = Epub.parsePackage(fs.read(dir / opfPath) { readUtf8() }, opfPath) { p -> fs.metadataOrNull(dir / p)?.size ?: 1 }
-    if (book.chapters.isEmpty()) error("This EPUB has no chapters.")
+    if (book.chapters.isEmpty()) throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("epub_no_chapters"))
     return book to dir.toString()
 }
 

@@ -217,4 +217,6 @@
     <string name="remote_prompt_watch_credits">Watch credits</string>
     <string name="remote_prompt_skip_to_it">Skip to it</string>
     <string name="desktop_player_hwdec_off">Off (CPU)</string>
+    <string name="settings_rows_quick_connect">Quick Connect</string>
+    <string name="desktop_player_window_title">Nitrate player</string>
 </resources>
