@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Card
 import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import dev.nitrate.android.viewmodel.DetailsState
@@ -73,10 +76,10 @@ internal fun ShowFacts(show: MediaItem, state: DetailsState) {
     }.orEmpty()
     // Nothing watched yet: how many episodes joins the line above; once started, how far is a line of its own, with its bar.
     if (progress == null || progress.watched == 0) {
-        (about + line).takeIf { it.isNotEmpty() }?.let { Quiet(it.joinToString("   ·   "), maxLines = 2) }
+        QuietParts(about + line)
         return
     }
-    if (about.isNotEmpty()) Quiet(about.joinToString("   ·   "), maxLines = 2)
+    QuietParts(about)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (line.isNotEmpty()) Quiet(line.joinToString("   ·   "))
         if (prefs.shows(DetailsPart.PROGRESS) && progress.watched in 1 until progress.total) {
@@ -84,6 +87,23 @@ internal fun ShowFacts(show: MediaItem, state: DetailsState) {
                 Box(Modifier.fillMaxWidth(progress.share).height(4.dp).background(MaterialTheme.colorScheme.primary))
             }
         }
+    }
+}
+
+/**
+ * Parts of one line ("Continuing · Sundays 21:00", "Nitrate Pictures · Created by …"), wrapping only
+ * between parts when they don't fit, so no part is split across two lines. Read out as one line.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun QuietParts(parts: List<String>) {
+    if (parts.isEmpty()) return
+    val whole = parts.joinToString("   ·   ")
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.clearAndSetSemantics { text = androidx.compose.ui.text.AnnotatedString(whole) },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        parts.forEachIndexed { i, part -> Quiet(if (i < parts.lastIndex) "$part   ·   " else part) }
     }
 }
 
@@ -179,6 +199,23 @@ internal fun ChaptersRow(item: MediaItem, repository: MediaServer, onPlayFrom: (
     val hidden = dev.nitrate.tv.ui.partners.spoilerStill(item) || dev.nitrate.tv.ui.partners.spoilerSafe(item).spoiler || dev.nitrate.tv.ui.partners.descriptionHidden(item)
     Column {
         RowTitle(stringResource(R.string.details_parts_chapters))
+        // No chapter has a picture (the server made none): a row of empty frames said nothing, so
+        // each chapter is a small button with its name and where it starts.
+        if (item.chapters.none { it.imageTag != null }) {
+            LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                itemsIndexed(item.chapters) { i, chapter ->
+                    val name = if (hidden || chapter.name.isBlank()) stringResource(R.string.details_parts_chapter_number, i + 1) else chapter.name
+                    OutlinedButton(onClick = { onPlayFrom(item, chapter.startMs) }, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
+                        Column(Modifier.widthIn(max = 240.dp)) {
+                            Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // The button's own colour, faded: readable on its focused fill too.
+                            Text(formatClock(chapter.startMs), style = MaterialTheme.typography.labelSmall, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.72f))
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
         LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(item.chapters) { i, chapter ->
                 val name = if (hidden || chapter.name.isBlank()) stringResource(R.string.details_parts_chapter_number, i + 1) else chapter.name

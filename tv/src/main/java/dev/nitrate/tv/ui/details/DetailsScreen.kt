@@ -237,7 +237,9 @@ fun DetailsScreen(
             // An episode's page: the rest of its season (and the show's other seasons).
             if (item.kind == ItemKind.EPISODE && state.seasons.isNotEmpty()) {
                 item(key = "seasons") {
-                    SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason)
+                    // One season: its name heads the row (a single chip to choose from chose nothing).
+                    if (state.seasons.size > 1) SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason)
+                    else state.seasons.first().let { only -> RowTitle(only.name.ifBlank { stringResource(R.string.details_rows_season_number, only.indexNumber.toString()) }) }
                 }
                 item(key = "episodes") {
                     Column {
