@@ -91,6 +91,24 @@
     <string name="menu_popup_in_section">In %1$s</string>
     <string name="menu_popup_you_are_here">You are here</string>
     <string name="menu_popup_showing_now">Showing now</string>
+    <plurals name="menu_popup_rows">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <plurals name="menu_popup_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="menu_popup_in_progress_count">%1$d in progress</string>
+    <plurals name="menu_popup_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="menu_popup_playlists_many">%1$d+ playlists</string>
+    <string name="menu_preview_in_progress">Continue watching</string>
+    <string name="menu_preview_next_up">Next up</string>
+    <string name="menu_preview_recent">Recently added</string>
+    <string name="menu_preview_why_title">%1$s · %2$s</string>
 
     <!-- ConnectScreen -->
     <string name="connect_screen_unreachable">Could not reach the server</string>

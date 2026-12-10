@@ -119,7 +119,7 @@ data class NavEntry(
     /** A short readout about the page known without asking the server ("412 titles · 3 in progress"). */
     val readout: String? = null,
     /** Titles from across the page's cached rows, for a section with none of its own (the pop-up's preview row). */
-    val preview: List<MediaItem> = emptyList(),
+    val preview: dev.nitrate.core.pages.MenuPreview.Pool = dev.nitrate.core.pages.MenuPreview.Pool(),
     val onClick: () -> Unit,
 )
 
@@ -247,6 +247,8 @@ fun TvMenu(
     opensWith: Key = Key.DirectionUp,
     /** The side rail: keep a column of its stops' icons in view at its edge, the open page's marked (Customize's "Keep the rail in view"). */
     railStays: Boolean = false,
+    /** The overlay: opens a title from its preview row (null: the row only shows). */
+    openTitle: ((MediaItem) -> Unit)? = null,
     content: @Composable (MenuInsets) -> Unit,
 ) {
     // A hidden menu takes no room of its own: it fades in over the page on every page, not only
@@ -490,6 +492,7 @@ fun TvMenu(
                 avatarFocus = avatarFocus,
                 onClose = toContent,
                 modifier = Modifier.onFocusChanged { inMenu = it.hasFocus },
+                openTitle = openTitle,
             )
         } else if (panel && panelOpen) {
             SideMenu(
@@ -539,7 +542,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     fun NavEntry.live(): NavEntry = when {
         id == current && liveSections.size > 1 -> copy(sections = liveSections.map { s ->
             sections.firstOrNull { it.id == s.id }.let { stored ->
-                NavSection(s.id, say(s.label), selected = s.id == liveCurrent, detail = stored?.detail, preview = stored?.preview.orEmpty()) { sectionHost.onSelect(s.id) }
+                NavSection(s.id, say(s.label), selected = s.id == liveCurrent, detail = stored?.detail, preview = stored?.preview ?: dev.nitrate.core.pages.MenuPreview.Pool()) { sectionHost.onSelect(s.id) }
             }
         })
         id == current -> copy(sections = emptyList())
@@ -563,7 +566,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     }
     TvMenu(
         style, stops, marked.dial(prefs).map { it?.live() }, overlay, autoHide = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE, corner = corner,
-        more = more, railStays = prefs.tvRailStays,
+        more = more, railStays = prefs.tvRailStays, openTitle = marked.openTitle,
     ) { insets ->
         CompositionLocalProvider(LocalSectionHost provides sectionHost) {
             ThemedPage(pageKey, insets, customize) { content(insets) }

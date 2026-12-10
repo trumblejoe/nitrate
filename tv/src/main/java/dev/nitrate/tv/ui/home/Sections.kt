@@ -41,7 +41,7 @@ data class NavSection(
     /** A short count when one is known without asking the server ("14 rows"), for the pop-up's tiles. */
     val detail: String? = null,
     /** A few titles from inside it, from what was last loaded (the overlay's preview row); empty when none are known. */
-    val preview: List<dev.nitrate.core.model.MediaItem> = emptyList(),
+    val preview: dev.nitrate.core.pages.MenuPreview.Pool = dev.nitrate.core.pages.MenuPreview.Pool(),
     val onClick: () -> Unit,
 )
 

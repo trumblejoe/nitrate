@@ -72,9 +72,8 @@ import dev.nitrate.tv.R
 
 private val RowHeight = 42.dp
 private val PillHeight = 46.dp
-private val ArtHeight = 300.dp
 /** How many titles the preview row shows. */
-private const val PreviewCount = 6
+private const val PreviewCount = 5
 private val CardPadding = 22.dp
 private val ListWidth = 280.dp
 
@@ -107,6 +106,8 @@ internal fun MenuPopup(
     avatarFocus: FocusRequester,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens a title from the preview row (null: the row only shows). */
+    openTitle: ((dev.nitrate.core.model.MediaItem) -> Unit)? = null,
 ) {
     val black = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack
     val all = stops + more
@@ -129,6 +130,19 @@ internal fun MenuPopup(
         if (e.children.isNotEmpty()) runCatching { firstTile.requestFocus() } else { onClose(); e.onClick() }
     }
     val held: (NavEntry) -> (() -> Unit)? = { e -> e.onLongClick?.let { l -> { onClose(); l() } } }
+    // The first title in the pane's row (its titles, when it has no buttons: Home without sections).
+    val firstTitle = remember { FocusRequester() }
+    // ▶ from a line: its pane's first button (a group's first page), never whichever button is nearest;
+    // without buttons, its first title; else nowhere.
+    val toPane: (NavEntry) -> Modifier = { e ->
+        Modifier.focusProperties {
+            right = when {
+                e.sections.isNotEmpty() || e.children.isNotEmpty() -> firstTile
+                !e.preview.isEmpty && openTitle != null -> firstTitle
+                else -> FocusRequester.Cancel
+            }
+        }
+    }
     var inTiles by remember { mutableStateOf(false) }
     // Back in the tiles steps back to the list only once the list has been used: opened on a tile
     // (the section showing), the first Back closes the menu, as everywhere else.
@@ -176,7 +190,6 @@ internal fun MenuPopup(
             // ---- The menu, one list ----
             Column(
                 Modifier.width(ListWidth).fillMaxHeight()
-                    .focusProperties { right = if (pane != null && (pane.sections.isNotEmpty() || pane.children.isNotEmpty())) firstTile else FocusRequester.Cancel }
                     .focusGroup()
                     .verticalScroll(rememberScrollState())
                     .padding(start = CardPadding, top = CardPadding, bottom = CardPadding, end = 10.dp),
@@ -192,7 +205,7 @@ internal fun MenuPopup(
                 }
                 stops.forEach { entry ->
                     StopLine(entry, onClick = { choose(entry) }, onLongClick = held(entry),
-                        modifier = Modifier.focusRequester(line(entry.id))
+                        modifier = Modifier.focusRequester(line(entry.id)).then(toPane(entry))
                             .then(if (entry == current && startTile == null) Modifier.focusRequester(menuFocus) else Modifier)
                             .onFocusChanged { if (it.isFocused) { paneId = entry.id; inTiles = false; listUsed = true; tileId = entry.sections.firstOrNull { s -> s.selected }?.id } }
                             // Up from the first line: Search (not whichever of the two pills is nearer).
@@ -205,14 +218,15 @@ internal fun MenuPopup(
                     )
                     more.forEach { entry ->
                         StopLine(entry, onClick = { choose(entry) }, onLongClick = held(entry),
-                            modifier = Modifier.focusRequester(line(entry.id))
+                            modifier = Modifier.focusRequester(line(entry.id)).then(toPane(entry))
                                 .then(if (entry == current && startTile == null) Modifier.focusRequester(menuFocus) else Modifier)
                                 .onFocusChanged { if (it.isFocused) { paneId = entry.id; inTiles = false; listUsed = true; tileId = null } })
                     }
                 }
             }
             // ---- The stop in focus ----
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            // Anywhere on the right (buttons or titles): Back steps back to the line.
+            Box(Modifier.weight(1f).fillMaxHeight().onFocusChanged { if (it.hasFocus) inTiles = true }) {
                 if (pane != null) StopPane(
                     pane, cardColour, startTile.takeIf { pane == current },
                     tileId,
@@ -222,6 +236,8 @@ internal fun MenuPopup(
                     onChoose = { action -> onClose(); action() },
                     held = held,
                     shuffle = shuffle,
+                    openTitle = openTitle,
+                    rowFocus = firstTitle,
                 )
             }
         }
@@ -229,9 +245,17 @@ internal fun MenuPopup(
 }
 
 /**
- * The right side for [entry]: its picture faded into the card, its name and readout, then its
- * sections (or a group's members) in one row of pills under its name (a group: a row per page), and a row of titles from the
- * section in focus ([focusedTile]). [showing] is the section the page shows (focus starts there).
+ * The right side for [entry], in three bands so nothing sits over the picture:
+ *
+ * - On top, on the card's own ground: the name and readout, then the buttons. A page's sections in
+ *   one row; a group's pages in one row and, under it, the sections of the page in focus there (the
+ *   same two rows however many pages the group holds). OK on a page opens it; on a section, that.
+ * - The picture: the focused title's, else the first title's; the page's own only where it has no titles.
+ * - What's waiting there (core `MenuPreview`: in progress, next up, recently added, then a few picked
+ *   at random), from what was last loaded for the page or section in focus. Down from the buttons
+ *   reaches them; OK opens the title's page ([openTitle]; without it they only show).
+ *
+ * [showing] is the section the page shows (focus starts there); [focusedTile] the button in focus.
  */
 @Composable
 private fun StopPane(
@@ -245,106 +269,173 @@ private fun StopPane(
     onTile: (String) -> Unit,
     onChoose: (() -> Unit) -> Unit,
     held: (NavEntry) -> (() -> Unit)?,
-    /** This opening's shuffle: the preview row's handful of titles changes each time the menu opens. */
+    /** This opening's shuffle: the titles picked at random change each time the menu opens. */
     shuffle: Int,
+    openTitle: ((dev.nitrate.core.model.MediaItem) -> Unit)?,
+    /** The row's first title (▶ from a line with no buttons, ▼ from the buttons). */
+    rowFocus: FocusRequester,
 ) {
     val server = dev.nitrate.tv.ui.pages.LocalTvContainer.current?.server
-    Box(Modifier.fillMaxSize()) {
-        // The page's own picture, faded into the card from the top and the left.
-        if (entry.art != null) {
-            AsyncImage(entry.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(ArtHeight).graphicsLayer { alpha = 0.6f })
-            Box(Modifier.fillMaxWidth().height(ArtHeight + 2.dp).background(Brush.verticalGradient(listOf(cardColour.copy(alpha = 0.05f), cardColour.copy(alpha = 0.25f), cardColour.copy(alpha = 0.8f), cardColour))))
-            Box(Modifier.width(80.dp).height(ArtHeight + 2.dp).background(Brush.horizontalGradient(listOf(cardColour, Color.Transparent))))
-        }
-        Column(Modifier.fillMaxSize().padding(start = 18.dp, end = CardPadding, top = CardPadding, bottom = CardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.width(4.dp).height(40.dp).background(MaterialTheme.colorScheme.secondary, RoundedCornerShape(2.dp)))
-                Text(entry.label, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val group = entry.children.isNotEmpty()
+    val tileNow = focusedTile ?: showing
+    // A group's page in focus (its own button, or one of its sections), else the one showing, else the first.
+    val member = if (!group) null else entry.children.firstOrNull { m -> tileNow == m.id || tileNow?.startsWith("${m.id}/") == true }
+        ?: entry.children.firstOrNull { it.selected } ?: entry.children.first()
+    val pages = entry.children.map { m -> PaneTile(groupTileId(m, null), m.label, null, m.selected, m.preview, m.onClick, held(m)) }
+    val sections = if (member != null) member.sections.map { sec -> PaneTile(groupTileId(member, sec), sec.label, sec.detail, sec.selected && member.selected, sec.preview, sec.onClick, held(member)) }
+        else entry.sections.map { sec -> PaneTile(sec.id, sec.label, sec.detail, sec.selected, sec.preview, sec.onClick, null) }
+    val allTiles = pages + sections
+    val inFocus = allTiles.firstOrNull { it.id == tileNow }
+    // The titles: the button in focus's, else its page's, else the stop's as a whole.
+    val empty = dev.nitrate.core.pages.MenuPreview.Pool()
+    val pool = (inFocus?.preview ?: empty).or(member?.preview ?: empty).or(entry.preview).or(sections.firstOrNull()?.preview ?: empty)
+    val heading = when {
+        inFocus != null && !inFocus.preview.isEmpty -> inFocus.label
+        member != null && !member.preview.isEmpty -> member.label
+        else -> entry.label
+    }
+    val picks = remember(pool, inFocus?.id, shuffle) { pool.pick(PreviewCount, shuffle xor (inFocus?.id ?: entry.id).hashCode()) }
+    val safe = dev.nitrate.tv.ui.partners.spoilerSafe(picks.map { it.item })
+    // The title in focus in the row (by id), for the picture and the line over the row.
+    var cardFocus by remember(entry.id) { mutableStateOf<String?>(null) }
+    val focusedPick = picks.indexOfFirst { it.item.id == cardFocus }.takeIf { it >= 0 }
+    val pageArt = member?.art ?: entry.art
+    // The title in focus's picture, else the first title's (what's waiting there, not the library's
+    // own fixed artwork); the page's own picture only where it has no titles to show.
+    val pictureItem = focusedPick?.let { picks[it].item } ?: picks.firstOrNull()?.item
+    val picture = pictureItem?.let { server?.backdropUrl(it) } ?: pageArt
+    val canOpen = picks.isNotEmpty() && openTitle != null && server != null
+
+    Column(
+        Modifier.fillMaxSize()
+            .padding(start = 18.dp, end = CardPadding, top = CardPadding, bottom = CardPadding)
+            // Leaving the pane: the picture and the line go back to the page's.
+            .onFocusChanged { if (!it.hasFocus) cardFocus = null }
+            // Off the pane's start goes back to the stop's line on the left.
+            .focusProperties {
+                @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+                exit = { d -> if (d == FocusDirection.Left) lineFocus else FocusRequester.Default }
             }
-            val readout = entry.readout ?: entry.children.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.menu_popup_inside_count, it.size) }
-            if (readout != null) Text(readout, style = Mono(), color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp))
-            Spacer(Modifier.height(4.dp))
-            // Tiles, one size: the page's sections; for a group, each of its pages on a line of its own,
-            // its name over its sections (a page with one section, a single tile), so any section of
-            // any page in the group is one press away.
-            val lines: List<Pair<String?, List<PaneTile>>> = if (entry.children.isNotEmpty()) entry.children.map { m ->
-                m.label to (m.sections.takeIf { it.isNotEmpty() }?.map { sec -> PaneTile(groupTileId(m, sec), sec.label, sec.detail, sec.selected && m.selected, sec.preview, sec.onClick, held(m)) }
-                    ?: listOf(PaneTile(groupTileId(m, null), stringResource(R.string.menu_popup_open_page, m.label), if (m.selected) stringResource(R.string.menu_popup_here_now) else null, m.selected, emptyList(), m.onClick, held(m))))
-            } else listOf(null to entry.sections.map { sec -> PaneTile(sec.id, sec.label, sec.detail, sec.selected, sec.preview, sec.onClick, null) })
-            val allTiles = lines.flatMap { it.second }
-            if (allTiles.isEmpty()) Text(
-                stringResource(R.string.menu_popup_ok_opens, entry.label), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp),
-            ) else Box(Modifier.weight(1f).fillMaxWidth()) {
-                // The pills take what they need from the top; the space under them is the picture's, the
-                // preview row sits at the bottom.
-                Column(
-                    Modifier
-                        .focusProperties {
-                            @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-                            exit = { d -> if (d == FocusDirection.Left) lineFocus else FocusRequester.Default }
-                        }
-                        .focusGroup()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    lines.forEach { (heading, tiles) ->
-                        if (heading != null) Text(
-                            heading.uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold),
-                            color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            .focusGroup(),
+    ) {
+        // ---- The name, the readout and the buttons, on the card's own ground ----
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.width(4.dp).height(32.dp).background(MaterialTheme.colorScheme.secondary, RoundedCornerShape(2.dp)))
+            Text(entry.label, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            val readout = entry.readout ?: member?.readout ?: entry.children.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.menu_popup_inside_count, it.size) }
+            if (readout != null) Text(readout, style = Mono(), color = Color.White.copy(alpha = 0.62f), maxLines = 1)
+        }
+        Spacer(Modifier.height(8.dp))
+        if (allTiles.isEmpty()) Text(
+            stringResource(R.string.menu_popup_ok_opens, entry.label), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+        ) else {
+            val pills: @Composable (List<PaneTile>, Boolean) -> Unit = { tiles, toRow ->
+                PillRow {
+                    tiles.forEach { t ->
+                        SectionPill(
+                            t.label, selected = t.selected,
+                            onClick = { onChoose(t.onClick) },
+                            onLongClick = t.onLongClick,
+                            modifier = Modifier
+                                .then(if (t == allTiles.first()) Modifier.focusRequester(firstTile) else Modifier)
+                                .then(if (t.id == showing) Modifier.focusRequester(menuFocus) else Modifier)
+                                .onFocusChanged { if (it.isFocused) { onTile(t.id); cardFocus = null } }
+                                // Down from the last row of buttons: into the titles, at their start.
+                                .then(if (toRow && canOpen) Modifier.focusProperties { down = rowFocus } else Modifier),
                         )
-                        // One row of pills per page: as many sections as there are, along the row (it
-                        // scrolls sideways, fading at the edge, when they don't all fit).
-                        PillRow {
-                            tiles.forEach { t ->
-                                SectionPill(
-                                    t.label, selected = t.selected,
-                                    onClick = { onChoose(t.onClick) },
-                                    onLongClick = t.onLongClick,
-                                    modifier = Modifier
-                                        .then(if (t == allTiles.first()) Modifier.focusRequester(firstTile) else Modifier)
-                                        .then(if (t.id == showing) Modifier.focusRequester(menuFocus) else Modifier)
-                                        .onFocusChanged { if (it.isFocused) onTile(t.id) },
-                                )
-                            }
-                        }
                     }
-                    // The section in focus and its count, under the pills (when a count is known).
-                    val inFocus = allTiles.firstOrNull { it.id == (focusedTile ?: showing) }
-                    if (inFocus?.detail != null) Text(
-                        "${inFocus.label} · ${inFocus.detail}",
-                        style = Mono(), color = Color.White.copy(alpha = 0.5f), modifier = Modifier.padding(start = 6.dp, top = 2.dp),
+                }
+            }
+            if (group) pills(pages, sections.isEmpty())
+            // A group's second row keeps its place while the page in focus has no sections, so nothing moves.
+            if (sections.isNotEmpty()) pills(sections, true) else if (group) Spacer(Modifier.height(PillHeight + 8.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+
+        // ---- The picture, with nothing over it ----
+        // A page with no picture and no titles (What should we watch?) keeps the space empty.
+        if (picture == null) Spacer(Modifier.weight(1f))
+        else Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.04f))) {
+            androidx.compose.animation.Crossfade(picture to pictureItem, animationSpec = tween(300), label = "menuPicture") { (url, item) ->
+                if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (item != null) Modifier.spoilerBlur(item) else Modifier))
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // ---- What's waiting there ----
+        if (picks.isNotEmpty() && server != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val label = if (focusedPick != null) {
+                    val p = picks[focusedPick]
+                    val why = when (p.why) {
+                        dev.nitrate.core.pages.MenuPreview.Why.IN_PROGRESS -> stringResource(R.string.menu_preview_in_progress)
+                        dev.nitrate.core.pages.MenuPreview.Why.NEXT_UP -> stringResource(R.string.menu_preview_next_up)
+                        dev.nitrate.core.pages.MenuPreview.Why.RECENT -> stringResource(R.string.menu_preview_recent)
+                        dev.nitrate.core.pages.MenuPreview.Why.PICKED -> null
+                    }
+                    val name = safe[focusedPick].let { it.seriesName ?: it.name }
+                    if (why != null) stringResource(R.string.menu_preview_why_title, why, name) else name
+                } else stringResource(R.string.menu_popup_in_section, heading)
+                Text(
+                    label.uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                // The section in focus's count ("14 rows"), when known.
+                inFocus?.detail?.takeIf { focusedPick == null }?.let { Text(it, style = Mono(), color = Color.White.copy(alpha = 0.5f), maxLines = 1) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth()
+                    // Into the row from above: its first title.
+                    .focusProperties {
+                        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+                        enter = { rowFocus }
+                    }
+                    .focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                picks.forEachIndexed { i, p ->
+                    PreviewCard(
+                        safe[i], server.imageUrlWide(p.item), p.why == dev.nitrate.core.pages.MenuPreview.Why.IN_PROGRESS,
+                        onClick = openTitle?.let { open -> { onChoose { open(p.item) } } },
+                        modifier = Modifier.weight(1f)
+                            .then(if (i == 0) Modifier.focusRequester(rowFocus) else Modifier)
+                            .onFocusChanged { if (it.isFocused) cardFocus = p.item.id }
+                            .then(if (i == picks.lastIndex) Modifier.focusProperties { right = FocusRequester.Cancel } else Modifier),
                     )
                 }
-            }
-            // A look inside: a few titles from the section in focus (else the page as a whole), from what was last loaded.
-            val focusedOne = allTiles.firstOrNull { it.id == (focusedTile ?: showing) } ?: allTiles.firstOrNull { it.selected } ?: allTiles.firstOrNull()
-            val section = focusedOne?.let { PreviewOf(it.label, it.preview) }
-            val own = section?.titles.orEmpty()
-            // A different handful each time the menu opens (the same while it's open, so moving back
-            // to a tile shows what it showed): picked from the section's titles, else the page's.
-            val pool = own.ifEmpty { entry.preview.ifEmpty { allTiles.firstOrNull()?.preview.orEmpty() } }
-            val picked = remember(pool, focusedOne?.id, shuffle) {
-                pool.shuffled(kotlin.random.Random(shuffle xor (focusedOne?.id ?: entry.id).hashCode())).take(PreviewCount)
-            }
-            val titles = dev.nitrate.tv.ui.partners.spoilerSafe(picked)
-            if (titles.isNotEmpty() && server != null) {
-                if (allTiles.isEmpty()) Spacer(Modifier.weight(1f))
-                Text(
-                    stringResource(R.string.menu_popup_in_section, if (own.isNotEmpty() && section != null) section.label else entry.label).uppercase(),
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    titles.forEach { item ->
-                        Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f))) {
-                            server.imageUrl(item)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item)) }
-                        }
-                    }
-                    repeat(PreviewCount - titles.size) { Spacer(Modifier.weight(1f)) }
-                }
+                repeat(PreviewCount - picks.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
+}
+
+/** A title's wide picture for the preview row: an episode's still, else its thumb or backdrop, else its poster. */
+private fun dev.nitrate.core.MediaServer.imageUrlWide(item: dev.nitrate.core.model.MediaItem): String? =
+    if (item.isEpisode) imageUrl(item, dev.nitrate.core.model.ImageKind.PRIMARY, 360)
+    else imageUrl(item, dev.nitrate.core.model.ImageKind.THUMB, 360) ?: backdropUrl(item, 640) ?: imageUrl(item, dev.nitrate.core.model.ImageKind.PRIMARY, 360)
+
+/** One title in the preview row: its wide picture (a bar for how far in), said by its spoken title; OK opens it. */
+@Composable
+private fun PreviewCard(item: dev.nitrate.core.model.MediaItem, url: String?, inProgress: Boolean, onClick: (() -> Unit)?, modifier: Modifier) {
+    val content: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.06f))) {
+            if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
+            val done = item.user.playedPercentage?.toFloat()?.div(100f)?.takeIf { inProgress && it > 0f }
+            if (done != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.5f))) {
+                Box(Modifier.fillMaxWidth(done.coerceIn(0f, 1f)).fillMaxHeight().background(MaterialTheme.colorScheme.secondary))
+            }
+        }
+    }
+    val shaped = modifier.aspectRatio(16f / 9f)
+    if (onClick == null) Box(shaped.clip(RoundedCornerShape(8.dp))) { content() }
+    else Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, Color.White))),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+        modifier = shaped.semantics { contentDescription = item.spokenTitle },
+    ) { content() }
 }
 
 /** A tile on the popup's right: a section (or, in a group, a page's section or the page itself). */
@@ -353,7 +444,7 @@ private data class PaneTile(
     val label: String,
     val detail: String?,
     val selected: Boolean,
-    val preview: List<dev.nitrate.core.model.MediaItem>,
+    val preview: dev.nitrate.core.pages.MenuPreview.Pool,
     val onClick: () -> Unit,
     val onLongClick: (() -> Unit)?,
 )

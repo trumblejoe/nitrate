@@ -11,6 +11,7 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.pages.CustomPage
 import dev.nitrate.core.pages.LibraryTabKind
 import dev.nitrate.core.pages.LibraryTabs
+import dev.nitrate.core.pages.MenuPreview
 import dev.nitrate.core.pages.MenuStops
 import dev.nitrate.core.pages.PageKeys
 import dev.nitrate.core.pages.PageSection
@@ -106,37 +107,43 @@ fun rememberMenuSections(
             }.toMap()
         }
     }
-    return remember(base, cached, libraries, playlistPreviews, listPreviews) {
+    val res = androidx.compose.ui.platform.LocalContext.current.resources
+    return remember(base, cached, libraries, playlistPreviews, listPreviews, res) {
         base.mapValues { (stop, v) ->
             val (libraryId, sections) = v
             val lib = libraries.firstOrNull { it.id == libraryId }
             fun page(s: PageSection) = sectionPageKey(libraryId.orEmpty(), s)?.let { cached[it] }
-            // Every title in the section's shown rows (its order and hidden rows respected): the pop-up
-            // picks a different handful from them each time it opens.
-            fun titles(rows: List<dev.nitrate.core.rows.MediaRow>?) = rows.orEmpty().flatMap { it.items }.distinctBy { it.id }.take(PREVIEW_POOL)
-            val details = sections.mapNotNull { s -> page(s)?.count { it.items.isNotEmpty() }?.takeIf { it > 0 }?.let { n -> s.id to (if (n == 1) "1 row" else "$n rows") } }.toMap()
-            val previews = sections.associate { s -> s.id to titles(page(s)) }.filterValues { it.isNotEmpty() }
-            // For sections with no rows of their own (All, Unwatched, Collections): the whole page's.
-            val whole = sections.flatMap { s -> page(s).orEmpty() }.flatMap { it.items }.distinctBy { it.id }.take(PREVIEW_POOL)
-                // Nothing in rows (a Collections library, or a library whose list is all it shows): its list as last kept.
-                .ifEmpty { libraryId?.let { listPreviews[it] }.orEmpty() }
+            // Each section's titles as its rows show them: what's in progress, next up and recently
+            // added leads, the rest picked from (core MenuPreview).
+            val details = sections.mapNotNull { s ->
+                page(s)?.count { it.items.isNotEmpty() }?.takeIf { it > 0 }?.let { n -> s.id to res.getQuantityString(dev.nitrate.tv.R.plurals.menu_popup_rows, n, n) }
+            }.toMap()
+            val previews = sections.associate { s -> s.id to MenuPreview.pool(page(s).orEmpty()) }.filterValues { !it.isEmpty }
+            // For sections with no rows of their own (All, Unwatched, Collections): the whole page's,
+            // else (a Collections library, or a library whose list is all it shows) its list as last kept.
+            val whole = MenuPreview.pool(sections.flatMap { s -> page(s).orEmpty() })
+                .or(MenuPreview.of(libraryId?.let { listPreviews[it] }.orEmpty()))
             val inProgress = sections.firstOrNull()?.let(::page)?.flatMap { it.items }?.filter { it.user.positionMs > 0 && !it.user.played }?.map { it.id }?.distinct()?.size ?: 0
             MenuStopInfo(
                 sections = sections,
                 art = lib?.let { server.backdropUrl(it) ?: server.imageUrl(it) },
                 readout = listOfNotNull(
-                    lib?.childCount?.takeIf { it > 0 }?.let { "$it titles" },
-                    inProgress.takeIf { it > 0 }?.let { "$it in progress" },
+                    lib?.childCount?.takeIf { it > 0 }?.let { res.getQuantityString(dev.nitrate.tv.R.plurals.menu_popup_titles, it, it) },
+                    inProgress.takeIf { it > 0 }?.let { res.getString(dev.nitrate.tv.R.string.menu_popup_in_progress_count, it) },
                 ).joinToString(" · ").ifEmpty { null },
                 details = details,
-                previews = if (whole.isEmpty()) previews else previews + (MenuStopInfo.PAGE_PREVIEW to whole),
+                previews = if (whole.isEmpty) previews else previews + (MenuStopInfo.PAGE_PREVIEW to whole),
             )
         } + playlistLibs.associate { lib ->
+            val count = playlistPreviews[lib.id]?.size ?: 0
             MenuStops.library(lib.id) to MenuStopInfo(
                 sections = emptyList(),
                 art = server.backdropUrl(lib) ?: server.imageUrl(lib),
-                readout = playlistPreviews[lib.id]?.size?.takeIf { it > 0 }?.let { n -> if (n == 1) "1 playlist" else if (n >= dev.nitrate.tv.ui.library.PLAYLIST_PREVIEW_KEPT) "$n+ playlists" else "$n playlists" },
-                previews = playlistPreviews[lib.id]?.takeIf { it.isNotEmpty() }?.let { mapOf(MenuStopInfo.PAGE_PREVIEW to it) }.orEmpty(),
+                readout = count.takeIf { it > 0 }?.let { n ->
+                    if (n >= dev.nitrate.tv.ui.library.PLAYLIST_PREVIEW_KEPT) res.getString(dev.nitrate.tv.R.string.menu_popup_playlists_many, n)
+                    else res.getQuantityString(dev.nitrate.tv.R.plurals.menu_popup_playlists, n, n)
+                },
+                previews = playlistPreviews[lib.id]?.takeIf { it.isNotEmpty() }?.let { mapOf(MenuStopInfo.PAGE_PREVIEW to MenuPreview.of(it)) }.orEmpty(),
             )
         }
     }
@@ -147,6 +154,3 @@ internal fun shownRows(page: dev.nitrate.android.storage.CachedPage, layout: dev
     dev.nitrate.core.pages.PageComposer.entries(page.builtIn.map { it.key }, layout).filterNot { it.hidden }.mapNotNull { e ->
         if (e.isCustom) page.custom[e.id] else page.builtIn.firstOrNull { it.key == e.rowKey }
     }
-
-/** At most this many titles kept per section for the pop-up's preview row to pick from. */
-private const val PREVIEW_POOL = 60

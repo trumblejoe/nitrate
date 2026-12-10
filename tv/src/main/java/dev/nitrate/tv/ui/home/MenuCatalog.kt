@@ -123,6 +123,8 @@ class MenuActions(
     val onSignOut: (() -> Unit)? = null,
     /** A section of a page that isn't open (stop id, section id): opens the page on it. */
     val onSection: (String, String) -> Unit = { _, _ -> },
+    /** A title from the pop-up's preview row: its page. */
+    val onTitle: ((MediaItem) -> Unit)? = null,
 )
 
 /**
@@ -136,9 +138,11 @@ class MenuCatalog(
     val moreDefaults: List<String> = emptyList(),
     /** Signing out, from the profile corner's account panel (null: not offered, e.g. in tests). */
     val signOut: (() -> Unit)? = null,
+    /** Opening a title's page, from the pop-up's preview row (null: the row only shows). */
+    val openTitle: ((MediaItem) -> Unit)? = null,
 ) {
     /** The same stops with [id] underlined as the page you're on. */
-    fun current(id: String) = MenuCatalog(entries.mapValues { (k, e) -> e.copy(selected = k == id) }, defaults, nowPlaying, moreDefaults, signOut)
+    fun current(id: String) = MenuCatalog(entries.mapValues { (k, e) -> e.copy(selected = k == id) }, defaults, nowPlaying, moreDefaults, signOut, openTitle)
 
     /** Stop ids that exist, groups included. */
     fun available(prefs: DisplayPrefs): Set<String> = entries.keys + prefs.tvMenuGroups.map { MenuStops.group(it.id) }
@@ -239,8 +243,8 @@ fun menuCatalog(
         val info = sections[id] ?: return this
         // One section is just the page: nothing to choose between.
         return copy(
-            sections = info.sections.takeIf { it.size > 1 }.orEmpty().map { s -> NavSection(s.id, say(s.label), detail = info.details[s.id], preview = info.previews[s.id].orEmpty()) { actions.onSection(id, s.id) } },
-            art = info.art, readout = info.readout, preview = info.previews[MenuStopInfo.PAGE_PREVIEW].orEmpty(),
+            sections = info.sections.takeIf { it.size > 1 }.orEmpty().map { s -> NavSection(s.id, say(s.label), detail = info.details[s.id], preview = info.previews[s.id] ?: dev.nitrate.core.pages.MenuPreview.Pool()) { actions.onSection(id, s.id) } },
+            art = info.art, readout = info.readout, preview = info.previews[MenuStopInfo.PAGE_PREVIEW] ?: dev.nitrate.core.pages.MenuPreview.Pool(),
         )
     }
     val list = buildList {
@@ -265,6 +269,7 @@ fun menuCatalog(
         nowPlaying = NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_now_playing), NavIcons.music, id = NOW_PLAYING_STOP, onClick = actions.onNowPlaying),
         moreDefaults = MenuStops.defaultMore(list.map { it.id }) { it in listsLike },
         signOut = actions.onSignOut,
+        openTitle = actions.onTitle,
     )
 }
 
@@ -279,7 +284,7 @@ data class MenuStopInfo(
     val readout: String? = null,
     val details: Map<String, String> = emptyMap(),
     /** A few titles per section (by id) from what was last loaded; [PAGE_PREVIEW] for the page as a whole. */
-    val previews: Map<String, List<MediaItem>> = emptyMap(),
+    val previews: Map<String, dev.nitrate.core.pages.MenuPreview.Pool> = emptyMap(),
 ) {
     companion object {
         /** [previews]' key for titles from the page as a whole (shown for a section with none of its own). */

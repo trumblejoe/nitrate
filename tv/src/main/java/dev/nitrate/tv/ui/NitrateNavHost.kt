@@ -205,6 +205,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onNowPlaying = { nav.navigate(NowPlayingRoute) { launchSingleTop = true } },
                 onMore = { nav.navigate(MoreRoute, fromHome) },
                 onPlaylist = { id -> nav.navigate(PlaylistRoute(id), fromHome) },
+                onTitle = { item -> nav.openItem(item) },
                 onSection = { stop, section ->
                     startSection.set(stop, section)
                     if (stop == dev.nitrate.core.pages.MenuStops.HOME) {
