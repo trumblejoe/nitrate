@@ -734,4 +734,13 @@
     <string name="player_desktop_send_log">Send log</string>
     <string name="player_desktop_copied_log">Copied the playback log</string>
     <string name="player_desktop_copy">Copy</string>
+    <string name="layouts_next_up">Next up</string>
+    <string name="layouts_stat_seasons">Seasons</string>
+    <string name="layouts_stat_episodes">Episodes</string>
+    <string name="layouts_stat_rating">Rating</string>
+    <string name="layouts_stat_watched">Watched</string>
+    <string name="layouts_stat_percent">%1$d%</string>
+    <string name="layouts_episode_details">Episode details</string>
+    <string name="layouts_fact_year">Year</string>
+    <string name="layouts_fact_rated">Rated</string>
 </resources>

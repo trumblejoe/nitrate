@@ -2,6 +2,8 @@ package dev.nitrate.mobile.ui
 
 import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.settings_pages_details_layout
+import dev.nitrate.mobile.ui.res.settings_pages_show_layout
+import dev.nitrate.mobile.ui.res.settings_pages_season_layout
 import dev.nitrate.mobile.ui.res.settings_pages_theme
 import dev.nitrate.mobile.ui.res.settings_pages_theme_detail
 import dev.nitrate.mobile.ui.res.settings_theme_glass
@@ -754,6 +756,19 @@ internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((Displa
         val layouts = dev.nitrate.core.pages.DetailsLayout.entries
         Choice(stringResource(Res.string.settings_pages_details_layout), prefs.detailsLayout.label.text(), detail = prefs.detailsLayout.detail.text()) {
             update { it.copy(detailsLayout = layouts[(it.detailsLayout.ordinal + 1) % layouts.size]) }
+        }
+    }
+    // How a show's page and a season's page are arranged (the same choices as the TV's).
+    item(key = "show-layout") {
+        val layouts = dev.nitrate.core.pages.ShowLayout.entries
+        Choice(stringResource(Res.string.settings_pages_show_layout), prefs.showLayout.label.text(), detail = prefs.showLayout.detail.text()) {
+            update { it.copy(showLayout = layouts[(it.showLayout.ordinal + 1) % layouts.size]) }
+        }
+    }
+    item(key = "season-layout") {
+        val layouts = dev.nitrate.core.pages.SeasonLayout.entries
+        Choice(stringResource(Res.string.settings_pages_season_layout), prefs.seasonLayout.label.text(), detail = prefs.seasonLayout.detail.text()) {
+            update { it.copy(seasonLayout = layouts[(it.seasonLayout.ordinal + 1) % layouts.size]) }
         }
     }
     item(key = "details-presets") {

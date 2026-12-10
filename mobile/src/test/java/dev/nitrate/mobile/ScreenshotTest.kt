@@ -847,6 +847,56 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Episodes").onFirst().assertExists()
     }
 
+    /** Display → Details pages → Show pages: the show's page arranged each way. */
+    private fun showLayout(name: String, layout: dev.nitrate.core.pages.ShowLayout, act: () -> Unit = {}) =
+        shoot("phone-series-$name", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(showLayout = layout)) }, act = act) { DetailsScreen(it, "series-1", null) }
+
+    @Test fun seriesCinematic() {
+        showLayout("cinematic", dev.nitrate.core.pages.ShowLayout.CINEMATIC)
+        compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
+    }
+
+    /** Poster and tabs: the poster and its facts beside the title, the rows one at a time under tabs. */
+    @Test fun seriesPosterTabs() {
+        showLayout("poster-tabs", dev.nitrate.core.pages.ShowLayout.POSTER)
+        compose.onAllNodesWithText("SEASONS").onFirst().assertExists()
+        scrollTo("tabs")
+        compose.onNode(androidx.compose.ui.test.hasText("Seasons") and androidx.compose.ui.test.hasClickAction()).assertExists()
+    }
+
+    /** Magazine: the artwork framed, the title large and the show's numbers in a row. */
+    @Test fun seriesMagazine() {
+        showLayout("magazine", dev.nitrate.core.pages.ShowLayout.MAGAZINE)
+        compose.onAllNodesWithText("Seasons").onFirst().assertExists()
+        compose.onAllNodesWithText("Episodes").onFirst().assertExists()
+    }
+
+    /** Display → Details pages → Season pages: the season's page arranged each way, scrolled to its episodes. */
+    private fun seasonLayout(name: String, layout: dev.nitrate.core.pages.SeasonLayout, key: String, tablet: Boolean = false) =
+        shoot((if (tablet) "tablet" else "phone") + "-season-$name", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(seasonLayout = layout)) }, act = { scrollTo(key) }) {
+            DetailsScreen(it, "series-1", "season-2")
+        }
+
+    /** List with preview: Play's episode large (with Episode details), the rest as short lines. */
+    @Test fun seasonListPreview() {
+        seasonLayout("list-preview", dev.nitrate.core.pages.SeasonLayout.LIST, "episode-preview")
+        compose.onAllNodesWithText("Episode details").onFirst().assertExists()
+    }
+
+    /** Timeline: the seasons as one bar, the episodes as large pictures in a row. */
+    @Test fun seasonTimeline() {
+        seasonLayout("timeline", dev.nitrate.core.pages.SeasonLayout.TIMELINE, "episode-strip")
+        compose.onAllNodesWithText("Episode details").onFirst().assertExists()
+    }
+
+    @Test fun seasonGrid() {
+        seasonLayout("grid", dev.nitrate.core.pages.SeasonLayout.GRID, "season-poster")
+        compose.onAllNodesWithText("Episode title 1", substring = true).onFirst().assertExists()
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun tabletSeasonGrid() = seasonLayout("grid", dev.nitrate.core.pages.SeasonLayout.GRID, "season-poster", tablet = true)
+
     /** A tablet's details page: the picture, title and actions on the left, the season's episodes beside them. */
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
     fun tabletEpisode() {

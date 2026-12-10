@@ -220,5 +220,7 @@
     <string name="settings_rows_quick_connect">Quick Connect</string>
     <string name="desktop_player_window_title">Nitrate player</string>
     <string name="settings_pages_details_layout">Layout</string>
+    <string name="settings_pages_show_layout">Show pages</string>
+    <string name="settings_pages_season_layout">Season pages</string>
     <string name="details_parts_technical">Technical details</string>
 </resources>

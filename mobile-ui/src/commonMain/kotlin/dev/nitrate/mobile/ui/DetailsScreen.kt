@@ -216,26 +216,13 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         val centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED && item.kind != ItemKind.MUSIC_ALBUM && item.kind != ItemKind.MUSIC_ARTIST
         val factsPanel = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CATALOGUE
         val align = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null
-        val hero: @Composable (wide: Boolean) -> Unit = { wide ->
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val heroHeight = if (wide) (maxWidth * 0.62f).coerceIn(240.dp, 420.dp) else (maxWidth * 1.05f).coerceIn(340.dp, 560.dp)
-                    Box(Modifier.fillMaxWidth().height(heroHeight)) {
-                        AsyncImage(
-                            backdrop,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            // An episode's own still (no backdrop to show instead) blurs while it would give something away.
-                            modifier = Modifier.fillMaxSize().sharedArtwork(artKey).then(if (headerStill) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier).fadeBottom(0.55f).graphicsLayer {
-                                if (wide) return@graphicsLayer
-                                // Parallax: the picture scrolls at half speed and fades as it leaves.
-                                val scrolled = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else size.height
-                                translationY = scrolled * 0.5f
-                                alpha = 1f - (scrolled / size.height).coerceIn(0f, 1f) * 0.6f
-                            },
-                        )
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.53f), 0.25f to Color.Transparent, 1f to Color.Transparent)))
+        // Display → Details pages → Show pages and Season pages: how a show's and a season's pages are arranged.
+        val showLayout = if (item.kind == ItemKind.SERIES && season == null) prefs.showLayout else dev.nitrate.core.pages.ShowLayout.CLASSIC
+        val seasonLayout = if (season != null) prefs.seasonLayout else dev.nitrate.core.pages.SeasonLayout.CLASSIC
+        val cinematic = showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC
+        // The title: a season's name, an episode's, the show's logo or its name.
+        val heroTitle: @Composable () -> Unit = {
                         Column(
-                            Modifier.align(if (centred) Alignment.BottomCenter else Alignment.BottomStart).padding(horizontal = ScreenPadding),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
                         ) {
@@ -256,15 +243,50 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                             } else if (logo != null) {
                                 AsyncImage(logo, item.displayTitle, contentScale = ContentScale.Fit, alignment = if (centred) Alignment.BottomCenter else Alignment.BottomStart,
                                     onSuccess = { if (unreadableLogo(it)) logoFailed = true }, onError = { logoFailed = true },
-                                    modifier = Modifier.widthIn(max = 280.dp).heightIn(max = 100.dp))
+                                    modifier = Modifier.widthIn(max = if (cinematic) 340.dp else 280.dp).heightIn(max = if (cinematic) 130.dp else 100.dp))
                             } else {
-                                Text(item.displayTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = align)
+                                Text(item.displayTitle, style = if (cinematic) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = align)
                             }
                             if (item.kind != ItemKind.EPISODE) item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White) }
                         }
+        }
+        val hero: @Composable (wide: Boolean) -> Unit = { wide ->
+            when (showLayout) {
+                dev.nitrate.core.pages.ShowLayout.POSTER -> Box(Modifier.fillMaxWidth()) {
+                    // The artwork faint behind the poster and its facts.
+                    AsyncImage(backdrop, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().graphicsLayer { alpha = 0.3f }.fadeBottom(0.4f))
+                    PosterHeader(item, state, server, wide, heroTitle)
+                }
+                dev.nitrate.core.pages.ShowLayout.MAGAZINE -> MagazineHeader(item, state, backdrop, heroTitle)
+                else -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val heroHeight = when {
+                        // Cinematic: the artwork fills most of the screen, the title large over it.
+                        cinematic && wide -> (maxWidth * 0.9f).coerceIn(320.dp, 620.dp)
+                        cinematic -> (maxWidth * 1.5f).coerceIn(460.dp, 760.dp)
+                        wide -> (maxWidth * 0.62f).coerceIn(240.dp, 420.dp)
+                        else -> (maxWidth * 1.05f).coerceIn(340.dp, 560.dp)
+                    }
+                    Box(Modifier.fillMaxWidth().height(heroHeight)) {
+                        AsyncImage(
+                            backdrop,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            // An episode's own still (no backdrop to show instead) blurs while it would give something away.
+                            modifier = Modifier.fillMaxSize().sharedArtwork(artKey).then(if (headerStill) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier).fadeBottom(0.55f).graphicsLayer {
+                                if (wide) return@graphicsLayer
+                                // Parallax: the picture scrolls at half speed and fades as it leaves.
+                                val scrolled = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else size.height
+                                translationY = scrolled * 0.5f
+                                alpha = 1f - (scrolled / size.height).coerceIn(0f, 1f) * 0.6f
+                            },
+                        )
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.53f), 0.25f to Color.Transparent, 1f to Color.Transparent)))
+                        if (cinematic) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to scrim(0.8f))))
+                        Box(Modifier.align(if (centred) Alignment.BottomCenter else Alignment.BottomStart).padding(horizontal = ScreenPadding)) { heroTitle() }
                     }
                 }
             }
+        }
         val wide = wideDetails()
         // A season's own description when it has one, else the show's. Spoiler hiding goes by what
         // the page is about (the season on a season's page): until it's seen, the description waits.
@@ -286,7 +308,9 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 ) {
                     // A season: its own facts line in place of the show's facts.
                     if (season != null) SeasonFactsLine(seasonEpisodes)
-                    else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(6.dp)) { factsOf(item).forEach { GlassChip(it) } }
+                    // Poster and tabs and Magazine give the show's year, rating and numbers in their own headers.
+                    else if (showLayout != dev.nitrate.core.pages.ShowLayout.POSTER && showLayout != dev.nitrate.core.pages.ShowLayout.MAGAZINE)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(6.dp)) { factsOf(item).forEach { GlassChip(it) } }
                     if (item.genres.isNotEmpty() && prefs.genres && season == null) Text(item.genres.take(4).joinToString("  •  "), color = accentTextColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, textAlign = align)
                     // The parts each user can turn off: a show's airing, network and progress; an episode's
                     // neighbours; a film's or episode's credits and history.
@@ -356,12 +380,37 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         val safeAll = spoilerSafe(state.allEpisodes)
         val castSoFar = if (item.kind == ItemKind.SERIES && season == null && prefs.shows(dev.nitrate.core.details.DetailsPart.CAST_SO_FAR) && safeAll.any { it.spoiler })
             dev.nitrate.core.details.DetailsFacts.castSoFar(item, state.allEpisodes, state.episodePeople) { e -> safeAll.firstOrNull { it.id == e.id }?.spoiler == false } else null
+        // Poster and tabs: the show's rows one at a time, under tabs.
+        val tabbed = showLayout == dev.nitrate.core.pages.ShowLayout.POSTER
+        var shownTab by androidx.compose.runtime.saveable.rememberSaveable(item.id) { mutableStateOf(0) }
+        // List with preview and Timeline: the episode shown large (Play's until one is tapped).
+        var chosenId by androidx.compose.runtime.saveable.rememberSaveable(season?.id) { mutableStateOf<String?>(null) }
         fun androidx.compose.foundation.lazy.LazyListScope.rows() {
+            val people = (castSoFar ?: item.people).filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast && !episodeHidden }.orEmpty()
+            val tabs = if (!tabbed) emptyList() else listOfNotNull(
+                ShowTab.SEASONS.takeIf { state.seasons.isNotEmpty() },
+                ShowTab.CAST.takeIf { people.isNotEmpty() },
+                ShowTab.EXTRAS.takeIf { state.extras.isNotEmpty() },
+                ShowTab.SIMILAR.takeIf { state.similar.isNotEmpty() && prefs.similar },
+            )
+            val tab = tabs.firstOrNull { it.ordinal == shownTab } ?: tabs.firstOrNull()
+            fun shows(t: ShowTab) = !tabbed || tab == t
+            if (tabs.isNotEmpty()) item(key = "tabs") {
+                val labels = tabs.map {
+                    when (it) {
+                        ShowTab.SEASONS -> stringResource(Res.string.details_screen_seasons)
+                        ShowTab.CAST -> if (castSoFar != null) stringResource(Res.string.details_screen_cast_so_far) else stringResource(Res.string.details_screen_cast_and_crew)
+                        ShowTab.EXTRAS -> stringResource(Res.string.details_screen_extras)
+                        ShowTab.SIMILAR -> stringResource(Res.string.details_screen_more_like_this)
+                    }
+                }
+                PillTabs(labels, tabs.indexOf(tab), onSelect = { shownTab = tabs[it].ordinal }, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+            }
             // A show's page: its seasons, as cards, each with how far through it the user is.
-            if (item.kind == ItemKind.SERIES && season == null && state.seasons.isNotEmpty()) {
+            if (item.kind == ItemKind.SERIES && season == null && state.seasons.isNotEmpty() && shows(ShowTab.SEASONS)) {
                 item(key = "season-cards") {
                     Column(Modifier.padding(top = 12.dp)) {
-                        SectionHeader(stringResource(Res.string.details_screen_seasons))
+                        if (!tabbed) SectionHeader(stringResource(Res.string.details_screen_seasons))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             // How far through each season goes with "Watched so far" (off: just its size).
                             val progress = prefs.shows(dev.nitrate.core.details.DetailsPart.PROGRESS)
@@ -384,7 +433,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 item(key = "seasons") {
                     Column(Modifier.padding(top = 12.dp)) {
                         SectionHeader(if (item.kind == ItemKind.EPISODE) stringResource(Res.string.details_screen_in_this_season) else stringResource(Res.string.details_screen_episodes))
-                        LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (seasonLayout == dev.nitrate.core.pages.SeasonLayout.TIMELINE) SeasonBar(state.seasons, state.selectedSeason, vm::selectSeason)
+                        else LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(state.seasons.size) { i ->
                                 val selected = i == state.selectedSeason
                                 val accent = accentColor()
@@ -421,7 +471,45 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 }
                 // A season's page: the specials that aired in it among its episodes, where they aired (when wanted).
                 val listed = if (season != null && prefs.shows(dev.nitrate.core.details.DetailsPart.SPECIALS)) dev.nitrate.core.details.DetailsFacts.seasonWithSpecials(season, state.episodes, state.allEpisodes) else state.episodes
-                items(listed, key = { "ep-${it.id}" }) { episode -> EpisodeCard(actions, episode, episode.id in downloaded, thisOne = episode.id == item.id, marker = marker) }
+                val upNextId = playTarget?.id
+                when (seasonLayout) {
+                    // List with preview: the chosen episode large, then every episode as one short line.
+                    dev.nitrate.core.pages.SeasonLayout.LIST -> {
+                        item(key = "episode-preview") {
+                            val safe = spoilerSafe(listed)
+                            (safe.firstOrNull { it.id == chosenId } ?: safe.firstOrNull { it.id == upNextId } ?: safe.firstOrNull())?.let {
+                                EpisodePreview(actions, it, it.id == upNextId, withPicture = true, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp))
+                            }
+                        }
+                        items(listed, key = { "line-${it.id}" }) { episode ->
+                            val shown = chosenId ?: upNextId ?: listed.firstOrNull()?.id
+                            EpisodeLine(actions, spoilerSafe(episode), upNext = episode.id == upNextId, chosen = episode.id == shown, onClick = { chosenId = episode.id })
+                        }
+                    }
+                    // Timeline: large pictures in a row, the chosen one's details under them.
+                    dev.nitrate.core.pages.SeasonLayout.TIMELINE -> item(key = "episode-strip") {
+                        val safe = spoilerSafe(listed)
+                        val chosen = safe.firstOrNull { it.id == chosenId } ?: safe.firstOrNull { it.id == upNextId } ?: safe.firstOrNull()
+                        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            EpisodeStrip(actions, safe, safe.firstOrNull { it.id == upNextId }, chosen, onChoose = { chosenId = it.id }, tileWidth = if (wide) 300.dp else 260.dp)
+                            chosen?.let { EpisodePreview(actions, it, it.id == upNextId, withPicture = false) }
+                        }
+                    }
+                    // Poster and grid: the season's poster and progress, then its episodes in a grid.
+                    dev.nitrate.core.pages.SeasonLayout.GRID -> {
+                        if (season != null) item(key = "season-poster") { SeasonPosterLine(actions, item, season, seasonEpisodes) }
+                        val columns = if (wide) 3 else 2
+                        items(listed.chunked(columns), key = { row -> "grid-${row.first().id}" }) { row ->
+                            Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding - 4.dp, vertical = 4.dp)) {
+                                spoilerSafe(row).forEach { episode ->
+                                    EpisodeTile(actions, episode, upNext = episode.id == upNextId, onClick = { actions.open(episode, "ep-${episode.id}") }, modifier = Modifier.weight(1f))
+                                }
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    else -> items(listed, key = { "ep-${it.id}" }) { episode -> EpisodeCard(actions, episode, episode.id in downloaded, thisOne = episode.id == item.id, marker = marker) }
+                }
             }
             // A film's collection (its saga), in release order, this one marked.
             if (state.collection.isNotEmpty()) {
@@ -449,11 +537,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.nitrate.core.details.DetailsPart.CHAPTERS)) {
                 item(key = "chapters") { ChaptersRow(actions, item) }
             }
-            val people = (castSoFar ?: item.people).filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast && !episodeHidden }.orEmpty()
-            if (people.isNotEmpty()) {
+            if (people.isNotEmpty() && shows(ShowTab.CAST)) {
                 item(key = "cast") {
-                    Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader(if (castSoFar != null) stringResource(Res.string.details_screen_cast_so_far) else if (item.kind == ItemKind.EPISODE) stringResource(Res.string.details_screen_in_this_episode) else stringResource(Res.string.details_screen_cast_and_crew))
+                    Column(Modifier.padding(top = if (tabbed) 12.dp else 28.dp)) {
+                        if (!tabbed) SectionHeader(if (castSoFar != null) stringResource(Res.string.details_screen_cast_so_far) else if (item.kind == ItemKind.EPISODE) stringResource(Res.string.details_screen_in_this_episode) else stringResource(Res.string.details_screen_cast_and_crew))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             itemsIndexed(people, key = { i, it -> "$i:${it.id}" }) { _, person ->
                                 PersonBubble(person, actions) { actions.nav.navigate(PersonRoute(person.id, person.name)) }
@@ -551,10 +638,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     }
                 }
             }
-            if (state.extras.isNotEmpty()) {
+            if (state.extras.isNotEmpty() && shows(ShowTab.EXTRAS)) {
                 item(key = "extras") {
-                    Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader(stringResource(Res.string.details_screen_extras))
+                    Column(Modifier.padding(top = if (tabbed) 12.dp else 28.dp)) {
+                        if (!tabbed) SectionHeader(stringResource(Res.string.details_screen_extras))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(state.extras, key = { it.id }) { x ->
                                 MediaCard(
@@ -567,10 +654,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     }
                 }
             }
-            if (state.similar.isNotEmpty() && prefs.similar) {
+            if (state.similar.isNotEmpty() && prefs.similar && shows(ShowTab.SIMILAR)) {
                 item(key = "similar") {
-                    Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader(stringResource(Res.string.details_screen_more_like_this))
+                    Column(Modifier.padding(top = if (tabbed) 12.dp else 28.dp)) {
+                        if (!tabbed) SectionHeader(stringResource(Res.string.details_screen_more_like_this))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(state.similar, key = { it.id }) { s ->
                                 val key = "similar-${item.id}-${s.id}"
@@ -743,7 +830,7 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
 }
 
 @Composable
-private fun Badge(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, lit: Boolean = false) {
+internal fun Badge(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, lit: Boolean = false) {
     Icon(icon, label, tint = Color.White, modifier = Modifier.background(if (lit) accentColor() else scrim(0.67f), CircleShape).padding(3.dp).size(14.dp))
 }
 
@@ -873,7 +960,7 @@ private fun ShowCrumb(actions: AppActions, show: MediaItem) {
 }
 
 /** Play from a details page: the page's chat pick (Off unless chosen) goes to that one playback. */
-private fun AppActions.playFromDetails(item: MediaItem, fromStart: Boolean) {
+internal fun AppActions.playFromDetails(item: MediaItem, fromStart: Boolean) {
     dev.nitrate.android.playback.ChatChoices.arm(item.id)
     play(item, fromStart)
 }
