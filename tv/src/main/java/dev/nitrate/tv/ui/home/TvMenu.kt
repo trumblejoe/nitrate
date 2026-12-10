@@ -249,6 +249,8 @@ fun TvMenu(
     railStays: Boolean = false,
     /** The overlay: opens a title from its preview row (null: the row only shows). */
     openTitle: ((MediaItem) -> Unit)? = null,
+    /** The overlay: asks for titles for a stop it shows with none kept. */
+    wantPreview: ((String) -> Unit)? = null,
     content: @Composable (MenuInsets) -> Unit,
 ) {
     // A hidden menu takes no room of its own: it fades in over the page on every page, not only
@@ -493,6 +495,7 @@ fun TvMenu(
                 onClose = toContent,
                 modifier = Modifier.onFocusChanged { inMenu = it.hasFocus },
                 openTitle = openTitle,
+                wantPreview = wantPreview,
             )
         } else if (panel && panelOpen) {
             SideMenu(
@@ -566,7 +569,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     }
     TvMenu(
         style, stops, marked.dial(prefs).map { it?.live() }, overlay, autoHide = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE, corner = corner,
-        more = more, railStays = prefs.tvRailStays, openTitle = marked.openTitle,
+        more = more, railStays = prefs.tvRailStays, openTitle = marked.openTitle, wantPreview = marked.wantPreview,
     ) { insets ->
         CompositionLocalProvider(LocalSectionHost provides sectionHost) {
             ThemedPage(pageKey, insets, customize) { content(insets) }

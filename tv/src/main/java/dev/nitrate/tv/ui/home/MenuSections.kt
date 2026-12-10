@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** Whether a library's page has sections at all (Live TV and the playlists library are pages of their own). */
 fun hasSections(lib: MediaItem): Boolean = lib.collection != CollectionKind.LIVE_TV && lib.collection != CollectionKind.PLAYLISTS
@@ -73,9 +74,11 @@ fun rememberMenuSections(
         }
     }
     val account = server.currentAccountKey ?: "${server.serverUrl}|${server.userId}"
+    // Read again whenever something new is kept (a page loading, the menu's own fetch below).
+    val kept by container.dataCache.kept.collectAsState()
     // What was last loaded for each section that's a page of rows, as the page shows it: its rows in
     // the user's order, hidden ones left out (the page's own layout, core PageComposer).
-    val cached by produceState<Map<String, List<dev.nitrate.core.rows.MediaRow>>>(emptyMap(), base, account) {
+    val cached by produceState<Map<String, List<dev.nitrate.core.rows.MediaRow>>>(emptyMap(), base, account, kept) {
         value = withContext(Dispatchers.IO) {
             val keys = base.flatMap { (_, v) -> v.second.mapNotNull { s -> sectionPageKey(v.first.orEmpty(), s) } }.toSet()
             keys.mapNotNull { key ->
@@ -87,12 +90,12 @@ fun rememberMenuSections(
     }
     // A Playlists library has no sections: its preview row is the playlists its page last showed.
     val playlistLibs = remember(libraries) { libraries.filter { it.collection == dev.nitrate.core.model.CollectionKind.PLAYLISTS } }
-    // Read again whenever something new is kept (the Playlists page keeps its list as it loads).
-    val kept by container.dataCache.kept.collectAsState()
     val playlistPreviews by produceState<Map<String, List<MediaItem>>>(emptyMap(), playlistLibs, account, kept) {
         value = withContext(Dispatchers.IO) {
             playlistLibs.mapNotNull { lib ->
-                val page = runCatching { container.dataCache.read(account, dev.nitrate.tv.ui.library.playlistsPreviewKey(lib.id)) }.getOrNull() ?: return@mapNotNull null
+                val page = runCatching { container.dataCache.read(account, dev.nitrate.tv.ui.library.playlistsPreviewKey(lib.id)) }.getOrNull()
+                    ?: runCatching { container.dataCache.read(account, menuPreviewKey(lib.id)) }.getOrNull()
+                    ?: return@mapNotNull null
                 lib.id to page.builtIn.flatMap { it.items }.distinctBy { it.id }
             }.toMap()
         }
@@ -107,8 +110,18 @@ fun rememberMenuSections(
             }.toMap()
         }
     }
+    // What the menu fetched itself for a library with nothing else kept (rememberMenuPreviewFetch):
+    // its newest titles, as a Recently added row.
+    val fetched by produceState<Map<String, List<dev.nitrate.core.rows.MediaRow>>>(emptyMap(), withSections, account, kept) {
+        value = withContext(Dispatchers.IO) {
+            withSections.mapNotNull { lib ->
+                val page = runCatching { container.dataCache.read(account, menuPreviewKey(lib.id)) }.getOrNull() ?: return@mapNotNull null
+                lib.id to page.builtIn
+            }.toMap()
+        }
+    }
     val res = androidx.compose.ui.platform.LocalContext.current.resources
-    return remember(base, cached, libraries, playlistPreviews, listPreviews, res) {
+    return remember(base, cached, libraries, playlistPreviews, listPreviews, fetched, res) {
         base.mapValues { (stop, v) ->
             val (libraryId, sections) = v
             val lib = libraries.firstOrNull { it.id == libraryId }
@@ -123,6 +136,7 @@ fun rememberMenuSections(
             // else (a Collections library, or a library whose list is all it shows) its list as last kept.
             val whole = MenuPreview.pool(sections.flatMap { s -> page(s).orEmpty() })
                 .or(MenuPreview.of(libraryId?.let { listPreviews[it] }.orEmpty()))
+                .or(MenuPreview.pool(libraryId?.let { fetched[it] }.orEmpty()))
             val inProgress = sections.firstOrNull()?.let(::page)?.flatMap { it.items }?.filter { it.user.positionMs > 0 && !it.user.played }?.map { it.id }?.distinct()?.size ?: 0
             MenuStopInfo(
                 sections = sections,
@@ -154,3 +168,36 @@ internal fun shownRows(page: dev.nitrate.android.storage.CachedPage, layout: dev
     dev.nitrate.core.pages.PageComposer.entries(page.builtIn.map { it.key }, layout).filterNot { it.hidden }.mapNotNull { e ->
         if (e.isCustom) page.custom[e.id] else page.builtIn.firstOrNull { it.key == e.rowKey }
     }
+
+/** Where the menu keeps what it fetched itself for a library's pop-up (one Recently added row). */
+fun menuPreviewKey(libraryId: String): String = "menu-preview/$libraryId"
+
+/** How many of a library's newest titles the menu fetches for its pop-up. */
+const val MENU_PREVIEW_FETCHED = 12
+
+/**
+ * Fetches a library's newest titles (a Playlists library's newest playlists) for the menu's pop-up, once, when the pop-up shows a library
+ * with nothing kept on the device (its page never opened here). One small request, made only when
+ * the user lands on that stop and never awaited (the row appears when it arrives), kept with the
+ * device's rows so it is asked for once; opening the library's page replaces it with the page's own.
+ */
+@Composable
+fun rememberMenuPreviewFetch(container: AppContainer, libraries: List<MediaItem>): (String) -> Unit {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val asked = remember { mutableSetOf<String>() }
+    return remember(container, libraries) {
+        { stopId ->
+            val lib = libraries.firstOrNull { MenuStops.library(it.id) == stopId && (hasSections(it) || it.collection == CollectionKind.PLAYLISTS) }
+            if (lib != null && asked.add(lib.id)) scope.launch(Dispatchers.IO) {
+                val server = container.server
+                val account = server.currentAccountKey ?: "${server.serverUrl}|${server.userId}"
+                if (container.dataCache.read(account, menuPreviewKey(lib.id)) != null) return@launch
+                val items = runCatching { server.libraryPage(lib, dev.nitrate.core.LibrarySort.DATE_ADDED, 0, MENU_PREVIEW_FETCHED).first }
+                    .getOrElse { asked.remove(lib.id); return@launch }
+                if (items.isEmpty()) return@launch
+                val row = dev.nitrate.core.rows.MediaRow("library/${lib.id}/recently_added", dev.nitrate.core.words.Words.plain(lib.name.orEmpty()), items, dev.nitrate.core.rows.RowDisplay())
+                runCatching { container.dataCache.write(account, menuPreviewKey(lib.id), dev.nitrate.android.storage.CachedPage(listOf(row))) }
+            }
+        }
+    }
+}

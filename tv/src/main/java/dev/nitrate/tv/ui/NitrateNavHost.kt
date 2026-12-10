@@ -178,11 +178,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     val menuPlaylists = storedPrefs.menuPlaylists
     // Each page's sections (Home's pinned pages, each library's tabs) for the menu, from what's stored.
     val menuSections = dev.nitrate.tv.ui.home.rememberMenuSections(container, libraries, customPages, storedPrefs.homePlaylists)
+    // A library the menu shows with nothing kept fetches its newest titles once, when landed on there.
+    val menuPreviewFetch = dev.nitrate.tv.ui.home.rememberMenuPreviewFetch(container, libraries)
     // A section chosen in the menu for a page that isn't open: that page opens on it.
     val startSection = remember { dev.nitrate.tv.ui.home.StartSection() }
     val resources = androidx.compose.ui.platform.LocalContext.current.resources
     val saySection = dev.nitrate.android.words.rememberSay(*dev.nitrate.core.pages.PageSections.labelKeys)
-    val menuCatalog = remember(libraries, customPages, nav, channelsOn, menuPlaylists, menuSections, saySection) {
+    val menuCatalog = remember(libraries, customPages, nav, channelsOn, menuPlaylists, menuSections, saySection, menuPreviewFetch) {
         dev.nitrate.tv.ui.home.menuCatalog(
             resources, libraries, customPages, playlists = menuPlaylists, sections = menuSections, say = saySection, actions =
             dev.nitrate.tv.ui.home.MenuActions(
@@ -206,6 +208,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onMore = { nav.navigate(MoreRoute, fromHome) },
                 onPlaylist = { id -> nav.navigate(PlaylistRoute(id), fromHome) },
                 onTitle = { item -> nav.openItem(item) },
+                onPreviewWanted = menuPreviewFetch,
                 onSection = { stop, section ->
                     startSection.set(stop, section)
                     if (stop == dev.nitrate.core.pages.MenuStops.HOME) {

@@ -108,6 +108,8 @@ internal fun MenuPopup(
     modifier: Modifier = Modifier,
     /** Opens a title from the preview row (null: the row only shows). */
     openTitle: ((dev.nitrate.core.model.MediaItem) -> Unit)? = null,
+    /** Asks for titles for a stop shown with none kept (its page never opened on this device). */
+    wantPreview: ((String) -> Unit)? = null,
 ) {
     val black = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack
     val all = stops + more
@@ -121,6 +123,14 @@ internal fun MenuPopup(
     // The stop in focus on the left: the right side shows it.
     var paneId by remember { mutableStateOf(current?.id ?: all.firstOrNull()?.id) }
     val pane = all.firstOrNull { it.id == paneId }
+    // A library shown with no titles kept asks for a few, once the stop is settled on (not while
+    // scrolling past it); they appear when they arrive. A group asks for its pages'.
+    LaunchedEffect(paneId) {
+        val want = wantPreview ?: return@LaunchedEffect
+        val p = pane ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(300)
+        (listOf(p) + p.children).filter { it.preview.isEmpty }.forEach { want(it.id) }
+    }
     // The section (or group member) in focus on the right: the preview row shows its titles.
     var tileId by remember { mutableStateOf(startTile) }
     val lines = remember { mutableMapOf<String, FocusRequester>() }
