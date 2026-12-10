@@ -33,7 +33,7 @@ class TrackPicksTest {
                 // Opening the film again (a new screen): Japanese with the signs track.
                 val again = c.trackSetup(film)
                 assertEquals(2 to 4, again.audioIndex to again.subtitleIndex)
-                assertEquals("Japanese · stereo", again.audioName.en())
+                assertEquals("Japanese · Stereo", again.audioName.en())
                 // A short track whose kind isn't known from its contents says Forced, not a guessed kind.
                 assertEquals("English · Forced", again.subtitleName.en())
                 // An episode's pick carries to the next episode of the show.
