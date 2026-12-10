@@ -105,6 +105,7 @@
     <string name="details_rows_season_number">Season %1$s</string>
     <string name="details_rows_seasons">Seasons</string>
     <string name="details_rows_special">Special</string>
+    <string name="details_rows_next_up">Next up</string>
 
     <!-- Library: show views (deck, timeline) -->
     <string name="show_views_shuffle_deck">Shuffle the deck</string>

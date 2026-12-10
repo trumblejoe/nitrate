@@ -182,6 +182,8 @@ internal fun EpisodeLine(
     onOpen: () -> Unit,
     onPlay: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** The episode Play starts on its season's page: marked "Next up". */
+    upNext: Boolean = false,
 ) {
     val prefs = LocalDisplayPrefs.current
     val blurred = dev.nitrate.tv.ui.partners.spoilerStill(episode)
@@ -237,8 +239,14 @@ internal fun EpisodeLine(
                     (dev.nitrate.core.model.AirDates.status(episode, now) ?: episode.runtimeMs?.let(::formatRuntime))?.text(),
                     dev.nitrate.core.details.DetailsFacts.airDate(episode, now)?.text().takeIf { !episode.isMissing && prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
                     dev.nitrate.core.details.DetailsFacts.rating(episode).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.EPISODE_RATINGS) && prefs.communityRating },
-                ).joinToString("  ·  ").ifBlank { null }?.let {
-                    Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ).joinToString("  ·  ").ifBlank { null }.let { facts ->
+                    if (upNext || facts != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (upNext) Text(
+                            stringResource(R.string.details_rows_next_up) + if (facts != null) "  ·  " else "",
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                        )
+                        if (facts != null) Text(facts, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 dev.nitrate.tv.ui.partners.plotOf(episode)?.takeIf { it.isNotBlank() && !hideText && !episode.spoiler }?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

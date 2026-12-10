@@ -5067,6 +5067,16 @@ class TvScreenshotTest {
         check(compose.onAllNodesWithText("Sam Reel").fetchSemanticsNodes().isEmpty()) { "someone not met yet is listed" }
     }
 
+    /** A season under way: the episode Play starts is marked Next up, and coming down into the list lands on it, never on episode 1. */
+    @Test fun seasonLandsOnNextEpisode() = shoot("tv-season-next-up", act = {
+        repeat(6) {
+            if (focusedHasText("Next up")) return@repeat
+            check(!focusedHasText("1. Episode title 1")) { "coming down landed on episode 1; focused: ${focusedNodes()}" }
+            press("down")
+        }
+        check(focusedHasText("Next up") && focusedHasText("4. Episode title 4")) { "coming down should land on episode 4, Next up; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
+
     /** A season's page: its facts, the special that aired before it at the top, air dates and ratings on each episode. */
     @Test fun seasonDetailsParts() {
         shoot("tv-season-parts") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }

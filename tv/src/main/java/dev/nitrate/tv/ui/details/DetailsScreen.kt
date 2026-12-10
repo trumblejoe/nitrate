@@ -51,6 +51,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +90,7 @@ internal val PagePadding = 58.dp
 private const val ScrollDimPx = 360f
 private const val ScrollDimAlpha = 0.74f
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun DetailsScreen(
     repository: MediaServer,
@@ -217,13 +220,27 @@ fun DetailsScreen(
                     // The specials that aired in this season among its episodes, where they aired (when wanted).
                     val season = state.seasons.getOrNull(state.selectedSeason)
                     val listed = if (season != null && prefs.shows(dev.nitrate.core.details.DetailsPart.SPECIALS)) dev.nitrate.core.details.DetailsFacts.seasonWithSpecials(season, state.episodes, state.allEpisodes) else state.episodes
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // The episode Play starts (the next unwatched, else the first), marked once the season
+                    // is under way; coming down into the list lands on it, not on episode 1.
+                    val playable = state.episodes.filter { !it.isMissing }
+                    val target = playable.firstOrNull { !it.user.played } ?: playable.firstOrNull()
+                    val upNext = target?.takeIf { t -> playable.any { it.user.played } || t.user.positionMs > 0 }
+                    val upNextFocus = remember { FocusRequester() }
+                    Column(
+                        Modifier.focusProperties {
+                            enter = { if (upNext != null && it == androidx.compose.ui.focus.FocusDirection.Down) upNextFocus else FocusRequester.Default }
+                        }.focusGroup(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         listed.forEach { episode ->
                             androidx.compose.runtime.key(episode.id) {
+                                val isNext = episode.id == upNext?.id
                                 EpisodeLine(
                                     dev.nitrate.tv.ui.partners.spoilerSafe(episode), repository.imageUrl(episode, ImageKind.PRIMARY, 360),
                                     onOpen = { onOpen(episode) },
                                     onPlay = { onPlay(episode, false) }.takeIf { episode.isPlayable },
+                                    upNext = isNext,
+                                    modifier = if (isNext) Modifier.focusRequester(upNextFocus) else Modifier,
                                 )
                             }
                         }
