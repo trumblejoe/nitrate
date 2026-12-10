@@ -55,6 +55,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -90,7 +91,7 @@ internal val PagePadding = 58.dp
 private const val ScrollDimPx = 360f
 private const val ScrollDimAlpha = 0.74f
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun DetailsScreen(
     repository: MediaServer,
@@ -216,6 +217,11 @@ fun DetailsScreen(
         val peopleTitle = if (soFar != null) stringResource(R.string.details_screen_cast_so_far) else if (item.kind == dev.nitrate.core.model.ItemKind.EPISODE) stringResource(R.string.details_screen_in_this_episode) else stringResource(R.string.details_screen_cast_crew)
         val seasonPlayable = state.episodes.filter { !it.isMissing }
         val currentSeason = state.nextUp?.seasonId ?: (seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull())?.seasonId
+        // TVs scroll focus to a fixed "pivot"; while focus is among List with preview's or Timeline's
+        // episodes (brought whole to the top as focus arrives), the page holds still.
+        val pageScroll = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+        val holdStill = remember(pageScroll) { HoldInSight(pageScroll) }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides holdStill) {
         LazyColumn(
             state = list,
             contentPadding = PaddingValues(bottom = 48.dp),
@@ -272,16 +278,21 @@ fun DetailsScreen(
                 if (state.seasons.size > 1 && seasonLayout != dev.nitrate.core.pages.SeasonLayout.TIMELINE) item(key = "seasons") { SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason) }
                 when (seasonLayout) {
                     dev.nitrate.core.pages.SeasonLayout.LIST -> item(key = "episode-area") {
-                        SeasonListPreview(listed, upNext ?: target, repository, onOpen, onPlay,
-                            Modifier.height(470.dp).padding(top = 24.dp, bottom = 12.dp).onFocusChanged { areaFocused = it.hasFocus })
+                        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides pageScroll) {
+                            SeasonListPreview(listed, upNext ?: target, repository, onOpen, onPlay,
+                                Modifier.height(470.dp).padding(top = 24.dp, bottom = 12.dp).onFocusChanged { areaFocused = it.hasFocus; holdStill.holding = it.hasFocus })
+                        }
                     }
                     dev.nitrate.core.pages.SeasonLayout.TIMELINE -> item(key = "episode-area") {
-                        Box(Modifier.padding(top = 24.dp).onFocusChanged { areaFocused = it.hasFocus }) {
-                            SeasonTimeline(state, listed, upNext ?: target, repository, vm::selectSeason, onOpen, onPlay)
+                        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides pageScroll) {
+                            Box(Modifier.padding(top = 24.dp).onFocusChanged { areaFocused = it.hasFocus; holdStill.holding = it.hasFocus }) {
+                                SeasonTimeline(state, listed, upNext ?: target, repository, vm::selectSeason, onOpen, onPlay)
+                            }
                         }
                     }
                     dev.nitrate.core.pages.SeasonLayout.GRID -> item(key = "episode-grid") {
-                        SeasonGrid(item, season, listed, upNext, repository, onOpen, onPlay)
+                        SeasonGrid(item, season, listed, upNext, repository, onOpen, onPlay,
+                            scrolledPast = { list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "episode-grid" }?.offset?.let { -it } ?: 0 })
                     }
                     else -> item(key = "episode-list") {
                     val upNextFocus = remember { FocusRequester() }
@@ -485,6 +496,19 @@ fun DetailsScreen(
                 item(key = "similar") { SimilarRow(state.similar, repository, onOpen, stringResource(R.string.details_screen_more_like_this)) }
             }
         }
+        }
     }
 }
+}
+
+/**
+ * The page's scrolling, except that while [holding] (focus among List with preview's or Timeline's
+ * episodes, set the moment focus arrives or leaves, before anything asks to be brought into sight)
+ * the page holds still: the episodes scroll only within their own list.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private class HoldInSight(private val usual: androidx.compose.foundation.gestures.BringIntoViewSpec) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    var holding = false
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        if (holding) 0f else usual.calculateScrollDistance(offset, size, containerSize)
 }

@@ -65,4 +65,3 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Themes: look at all ten on Windows (the new typefaces, Paper light on a real monitor); the TV was reviewed on a Fire TV Stick.
 - Themes: try Drench on a real TV: the ease re-themes the whole page for 700 ms after focus rests; if it stutters on low-end boxes, ease fewer steps or only the backdrop.
 - Phone/tablet (and Windows, iOS) versions of the show and season page arrangements (Cinematic, Poster and tabs, Magazine; List with preview, Timeline, Poster and grid): TV has them (`DisplayPrefs.showLayout`/`seasonLayout`); the phone keeps Classic and its Settings don't offer them yet.
-- Try the show and season page arrangements on the Fire Stick: focus moving between the tabs and their rows, Timeline's season bar, and the grid scrolling a focused card fully into view.

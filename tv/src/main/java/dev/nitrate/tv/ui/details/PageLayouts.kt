@@ -40,6 +40,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -299,7 +302,8 @@ internal fun SeasonListPreview(
         LazyColumn(
             state = rememberLazyListState((start - 2).coerceAtLeast(0)),
             verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.weight(0.42f).fillMaxSize().focusRestorer(here),
+            // Its own scrolling stays its own: near the end, what it can't scroll isn't handed on to the page.
+            modifier = Modifier.weight(0.42f).fillMaxSize().nestedScroll(KeepScrollHere).focusRestorer(here),
         ) {
             items(safe, key = { it.id }) { episode ->
                 EpisodeShortLine(
@@ -324,6 +328,12 @@ internal fun SeasonListPreview(
             }
         }
     }
+}
+
+/** Takes whatever scrolling is left over, so a list inside the page never moves the page itself. */
+private object KeepScrollHere : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+    override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource) = available
+    override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity) = available
 }
 
 /** "4   Nitrate Burns   42m   ✓": one episode in List with preview. */
@@ -504,11 +514,22 @@ internal fun SeasonGrid(
     repository: MediaServer,
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem, Boolean) -> Unit,
+    /** How far (px) the grid's top has gone above the page's top: the poster keeps beside what's in view. */
+    scrolledPast: () -> Int = { 0 },
 ) {
     val safe = spoilerSafe(listed)
     val upNextFocus = remember { FocusRequester() }
-    Row(Modifier.padding(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-        Column(Modifier.width(190.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var whole by remember { mutableStateOf(0) }
+    var poster by remember { mutableStateOf(0) }
+    val margin = with(androidx.compose.ui.platform.LocalDensity.current) { 32.dp.toPx() }
+    Row(Modifier.padding(horizontal = PagePadding).onSizeChanged { whole = it.height }, horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+        Column(
+            Modifier.width(190.dp).onSizeChanged { poster = it.height }.graphicsLayer {
+                val past = scrolledPast()
+                translationY = if (past <= 0) 0f else (past + margin).coerceAtMost((whole - poster).coerceAtLeast(0).toFloat())
+            },
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Box(
                 Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceVariant)

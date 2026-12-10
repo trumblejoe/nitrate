@@ -111,11 +111,11 @@ internal fun SeasonSelector(seasons: List<MediaItem>, selected: Int, onSelect: (
 }
 
 @Composable
-internal fun PersonCard(person: Person, imageUrl: String?) {
+internal fun PersonCard(person: Person, imageUrl: String?, modifier: Modifier = Modifier) {
     Column {
         Card(
             onClick = {},
-            modifier = Modifier.padding(bottom = 6.dp).height(150.dp).aspectRatio(2f / 3f),
+            modifier = modifier.padding(bottom = 6.dp).height(150.dp).aspectRatio(2f / 3f),
         ) {
             if (imageUrl != null) {
                 AsyncImage(
@@ -184,8 +184,9 @@ internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: M
 internal fun CastRow(people: List<Person>, repository: MediaServer, title: String?) {
     Column {
         title?.let { RowTitle(it) }
-        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            itemsIndexed(people, key = { i, it -> "$i:${it.id}" }) { _, person -> PersonCard(person, repository.personImageUrl(person)) }
+        val first = remember { FocusRequester() }
+        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.focusRestorer(first)) {
+            itemsIndexed(people, key = { i, it -> "$i:${it.id}" }) { i, person -> PersonCard(person, repository.personImageUrl(person), if (i == 0) Modifier.focusRequester(first) else Modifier) }
         }
     }
 }
@@ -195,9 +196,11 @@ internal fun CastRow(people: List<Person>, repository: MediaServer, title: Strin
 internal fun ExtrasRow(extras: List<MediaItem>, repository: MediaServer, onPlay: (MediaItem, Boolean) -> Unit, title: String?) {
     Column {
         title?.let { RowTitle(it) }
-        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        val first = remember { FocusRequester() }
+        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.focusRestorer(first)) {
             items(extras, key = { it.id }) { x ->
                 MediaCard(
+                    modifier = if (x.id == extras.first().id) Modifier.focusRequester(first) else Modifier,
                     item = x,
                     imageUrl = repository.imageUrl(x, ImageKind.THUMB, 360) ?: repository.backdropUrl(x, 640) ?: repository.imageUrl(x, ImageKind.PRIMARY, 360),
                     width = 260.dp,
@@ -216,9 +219,10 @@ internal fun ExtrasRow(extras: List<MediaItem>, repository: MediaServer, onPlay:
 internal fun SimilarRow(similar: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit, title: String?) {
     Column {
         title?.let { RowTitle(it) }
-        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        val first = remember { FocusRequester() }
+        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.focusRestorer(first)) {
             items(similar, key = { it.id }) { one ->
-                MediaCard(item = one, imageUrl = repository.imageUrl(one, ImageKind.PRIMARY, 360), width = 140.dp, aspectRatio = 2f / 3f, onClick = { onOpen(one) })
+                MediaCard(modifier = if (one.id == similar.first().id) Modifier.focusRequester(first) else Modifier, item = one, imageUrl = repository.imageUrl(one, ImageKind.PRIMARY, 360), width = 140.dp, aspectRatio = 2f / 3f, onClick = { onOpen(one) })
             }
         }
     }
