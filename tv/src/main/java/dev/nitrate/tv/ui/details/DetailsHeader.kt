@@ -665,9 +665,18 @@ private fun IndividualChatChoices(
 private fun Description(text: String, title: String) {
     var cut by remember(text) { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
-    androidx.tv.material3.Surface(
+    val body: @Composable () -> Unit = {
+        Text(
+            text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            textAlign = if (dev.nitrate.tv.ui.components.LocalCentred.current) androidx.compose.ui.text.style.TextAlign.Center else null,
+            onTextLayout = { if (it.hasVisualOverflow) cut = true },
+            modifier = Modifier.padding(vertical = 2.dp),
+        )
+    }
+    // All of it fits: plain words at full strength (a switched-off button drew them faded); only a
+    // cut-off description is a button that opens the rest.
+    if (!cut) body() else androidx.tv.material3.Surface(
         onClick = { open = true },
-        enabled = cut,
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.tv.material3.MaterialTheme.shapes.small),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -681,14 +690,7 @@ private fun Description(text: String, title: String) {
             focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, androidx.compose.ui.graphics.Color.White)),
         ),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
-    ) {
-        Text(
-            text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            textAlign = if (dev.nitrate.tv.ui.components.LocalCentred.current) androidx.compose.ui.text.style.TextAlign.Center else null,
-            onTextLayout = { cut = it.hasVisualOverflow },
-            modifier = Modifier.padding(vertical = 2.dp),
-        )
-    }
+    ) { body() }
     if (open) {
         val close = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ open = false }, width = 640) {
