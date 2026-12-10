@@ -144,19 +144,28 @@ internal fun RowTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = PagePadding, bottom = 12.dp))
 }
 
-/** A show's page: its seasons as cards, each with how far through it the user is; OK opens the season's page. */
+/**
+ * A show's page: its seasons as cards, each with how far through it the user is; OK opens the season's
+ * page. Coming down into the row lands on [current] (the season of the episode Play starts), not
+ * whichever card happens to sit under the button above; after that, on the card last focused there.
+ */
 @Composable
-internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit) {
+internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit, current: String? = null) {
     Column {
         RowTitle(stringResource(R.string.details_rows_seasons))
         // How far through each season goes with "Watched so far" (off: just its size).
         val progress = LocalDisplayPrefs.current.shows(dev.nitrate.core.details.DetailsPart.PROGRESS)
+        val start = seasons.indexOfFirst { it.id == current }.coerceAtLeast(0)
+        val here = remember { FocusRequester() }
         LazyRow(
+            state = androidx.compose.foundation.lazy.rememberLazyListState((start - 1).coerceAtLeast(0)),
             contentPadding = PaddingValues(horizontal = PagePadding),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.focusRestorer(here),
         ) {
             items(seasons, key = { it.id }) { season ->
                 MediaCard(
+                    modifier = if (season.id == seasons[start].id) Modifier.focusRequester(here) else Modifier,
                     item = dev.nitrate.core.details.ShowPages.seasonCard(season, withProgress = progress),
                     imageUrl = repository.imageUrl(season, ImageKind.PRIMARY, 360) ?: repository.imageUrl(show, ImageKind.PRIMARY, 360),
                     width = 150.dp,

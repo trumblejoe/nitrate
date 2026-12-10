@@ -211,7 +211,10 @@ fun DetailsScreen(
 
             // A show's page: its seasons, as cards. A season's page: its episodes, one under another.
             if (item.kind == ItemKind.SERIES && seasonId == null && state.seasons.isNotEmpty()) {
-                item(key = "seasons") { SeasonsRow(item, state.seasons, repository, onOpen) }
+                item(key = "seasons") {
+                    val playable = state.episodes.filter { !it.isMissing }
+                    SeasonsRow(item, state.seasons, repository, onOpen, current = state.nextUp?.seasonId ?: (playable.firstOrNull { !it.user.played } ?: playable.firstOrNull())?.seasonId)
+                }
             }
             if (item.kind == ItemKind.SERIES && seasonId != null) {
                 if (state.seasons.size > 1) item(key = "seasons") { SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason) }

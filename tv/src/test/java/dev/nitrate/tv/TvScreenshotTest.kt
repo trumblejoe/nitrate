@@ -5067,6 +5067,14 @@ class TvScreenshotTest {
         check(compose.onAllNodesWithText("Sam Reel").fetchSemanticsNodes().isEmpty()) { "someone not met yet is listed" }
     }
 
+    /** A show's page: coming down into its seasons lands on the season Play is in (Season 2 here), not the first card. */
+    @Test fun showSeasonsLandOnCurrent() = shoot("tv-series-seasons-current", act = {
+        fun focusedSays() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes()
+            .flatMap { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { null }.orEmpty() + n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }.orEmpty().map { it.text } }
+        repeat(6) { if (focusedSays().none { it.startsWith("Season ") }) press("down") }
+        check(focusedSays().any { it.startsWith("Season 2") }) { "coming down should land on Season 2; focused: ${focusedSays()}" }
+    }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
+
     /** A season under way: the episode Play starts is marked Next up, and coming down into the list lands on it, never on episode 1. */
     @Test fun seasonLandsOnNextEpisode() = shoot("tv-season-next-up", act = {
         repeat(6) {
