@@ -7,6 +7,12 @@ import dev.nitrate.core.model.MediaItem
 
 /** A show's and a season's pages: what Play says, and how far through each season is (no I/O). */
 object ShowPages {
+    /**
+     * A show's seasons as its pages list them: Specials (season 0) after the numbered seasons, since
+     * they're extras rather than where the show starts; the rest in the server's order.
+     */
+    fun specialsLast(seasons: List<MediaItem>): List<MediaItem> = seasons.filter { it.indexNumber != 0 } + seasons.filter { it.indexNumber == 0 }
+
     /** A show's or season's Play: "Continue S2:E4" when that episode is under way, else "Play S2:E4". */
     fun playLabel(target: MediaItem): String {
         val where = "S${target.seasonNumber ?: "?"}:E${target.indexNumber ?: "?"}"

@@ -6,7 +6,7 @@ import dev.nitrate.core.model.MediaItem
 
 /**
  * What Play on a card means for things that aren't played themselves: a show plays its next
- * episode (the server's Next Up for it, resuming), else its first; a season its first episode not
+ * episode (the server's Next Up for it, resuming), else its first season's first (Specials come last); a season its first episode not
  * watched yet, else its first. Anything else plays as it is.
  */
 object PlayTargets {
@@ -15,7 +15,8 @@ object PlayTargets {
 
     suspend fun episodeFor(server: MediaServer, item: MediaItem): MediaItem? = when (item.kind) {
         ItemKind.SERIES -> runCatching { server.nextUpFor(item.id) }.getOrNull()
-            ?: firstOf(server, item.id, runCatching { server.seasons(item.id) }.getOrDefault(emptyList()).firstOrNull()?.id)
+            // Never a special: the first numbered season (Specials only when there's nothing else).
+            ?: firstOf(server, item.id, dev.nitrate.core.details.ShowPages.specialsLast(runCatching { server.seasons(item.id) }.getOrDefault(emptyList())).firstOrNull()?.id)
         ItemKind.SEASON -> {
             val seriesId = item.seriesId ?: return null
             val episodes = runCatching { server.episodes(seriesId, item.id) }.getOrDefault(emptyList()).filterNot { it.isMissing }

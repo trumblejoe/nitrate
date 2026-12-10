@@ -15,6 +15,14 @@ class ShowPagesTest {
     private fun season(total: Int?, left: Int?, played: Boolean = false) =
         MediaItem("s", "Season 1", ItemKind.SEASON, childCount = total, user = UserState(played = played, unplayedCount = left))
 
+    /** Specials go after the numbered seasons, the rest keeping the server's order; a show of only specials keeps them. */
+    @Test fun specialsComeAfterTheNumberedSeasons() {
+        fun s(n: Int) = MediaItem("s$n", "S$n", ItemKind.SEASON, indexNumber = n)
+        assertEquals(listOf("s1", "s2", "s3", "s0"), ShowPages.specialsLast(listOf(s(0), s(1), s(2), s(3))).map { it.id })
+        assertEquals(listOf("s1", "s2"), ShowPages.specialsLast(listOf(s(1), s(2))).map { it.id })
+        assertEquals(listOf("s0"), ShowPages.specialsLast(listOf(s(0))).map { it.id })
+    }
+
     @Test fun playSaysWhichEpisodeAndContinuesOnePartWatched() {
         assertEquals("Play S2:E4", ShowPages.playLabel(episode()))
         assertEquals("Continue S2:E4", ShowPages.playLabel(episode(position = 60_000)))

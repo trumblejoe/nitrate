@@ -186,7 +186,8 @@ class DetailsViewModel(
 
     private suspend fun loadSeries(series: String, ownSeason: String? = null) {
         seriesId = series
-        val seasons = runCatching { repository.seasons(series) }.getOrDefault(emptyList())
+        // Specials after the numbered seasons, so a show not started opens on (and plays) Season 1.
+        val seasons = dev.nitrate.core.details.ShowPages.specialsLast(runCatching { repository.seasons(series) }.getOrDefault(emptyList()))
         val nextUp = if (ownSeason == null) runCatching { repository.nextUpFor(series) }.getOrNull() else null
         val current = _state.value
         // Keep the user's season on reload; otherwise open on the episode's own, the requested or the next-up season.
