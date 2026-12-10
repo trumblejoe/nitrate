@@ -77,7 +77,9 @@ jobs:
   ios:
     needs: ios-check
     if: needs.ios-check.outputs.build == 'true'
-    runs-on: macos-latest
+    # GitHub's Intel Mac: 14 GB against the Apple-chip Mac's 7, which the release link outgrew
+    # (Java heap space at 6 GB, twice in a row). It still builds the iPhone app (arm64) like any Mac.
+    runs-on: macos-15-intel
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -94,17 +96,17 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: konan-${{ runner.os }}-
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
       - name: Xcode
         run: |
           xcodebuild -version
           brew install xcodegen
       - name: Kotlin framework
         # The release link is Kotlin/Native's heaviest step. The compiler runs in its own process with
-        # most of the Mac's 7 GB, apart from Gradle's own heap (sharing 6 GB inside Gradle ran out once
-        # the themes landed; 4 GB with modules side by side ran out before), one task at a time.
-        run: ./gradlew :ios-app:linkReleaseFrameworkIosArm64 --console=plain --no-parallel "-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8" -Pkotlin.native.disableCompilerDaemon=true "-Pkotlin.native.jvmArgs=-Xmx6g"
+        # most of the Mac's 14 GB, apart from Gradle's own heap (6 GB on the 7 GB Mac ran out in
+        # December 2026; sharing 6 GB inside Gradle ran out before that), one task at a time.
+        run: ./gradlew :ios-app:linkReleaseFrameworkIosArm64 --console=plain --no-parallel "-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8" -Pkotlin.native.disableCompilerDaemon=true "-Pkotlin.native.jvmArgs=-Xmx11g"
       - name: App
         working-directory: iosApp
         env:
