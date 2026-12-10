@@ -5085,6 +5085,30 @@ class TvScreenshotTest {
         check(focusedHasText("Next up") && focusedHasText("4. Episode title 4")) { "coming down should land on episode 4, Next up; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
 
+    /** Customize's show-page arrangements: Cinematic and Poster and tabs put the rows under tabs, Magazine adds the numbers. */
+    @Test fun showCinematic() = showLayout("tv-show-cinematic", dev.nitrate.core.pages.ShowLayout.CINEMATIC) { compose.onAllNodesWithText("Season 2").onFirst().assertExists() }
+    @Test fun showPosterTabs() = showLayout("tv-show-poster", dev.nitrate.core.pages.ShowLayout.POSTER) { compose.onAllNodesWithText("Seasons").onFirst().assertExists() }
+    @Test fun showMagazine() = showLayout("tv-show-magazine", dev.nitrate.core.pages.ShowLayout.MAGAZINE) { compose.onAllNodesWithText("Episodes").onFirst().assertExists() }
+    private fun showLayout(name: String, layout: dev.nitrate.core.pages.ShowLayout, check: () -> Unit) {
+        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(showLayout = layout)) }) { c ->
+            dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {})
+        }
+        check()
+    }
+
+    /** Customize's season-page arrangements: each lands on the episode Play starts, coming down into them. */
+    @Test fun seasonListPreview() = seasonLayout("tv-season-list", dev.nitrate.core.pages.SeasonLayout.LIST)
+    @Test fun seasonTimeline() = seasonLayout("tv-season-timeline", dev.nitrate.core.pages.SeasonLayout.TIMELINE)
+    @Test fun seasonGrid() = seasonLayout("tv-season-grid", dev.nitrate.core.pages.SeasonLayout.GRID)
+    private fun seasonLayout(name: String, layout: dev.nitrate.core.pages.SeasonLayout) = shoot(name, setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(seasonLayout = layout))
+    }, act = {
+        fun onFour() = focusedHasText("Episode title 4") || compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes()
+            .any { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { null }.orEmpty().any { it.contains("episode 4", ignoreCase = true) || it.contains("Episode title 4") } }
+        repeat(8) { if (!onFour()) press("down") }
+        check(onFour()) { "coming down should land on episode 4, Next up; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
+
     /** A season's page: its facts, the special that aired before it at the top, air dates and ratings on each episode. */
     @Test fun seasonDetailsParts() {
         shoot("tv-season-parts") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }

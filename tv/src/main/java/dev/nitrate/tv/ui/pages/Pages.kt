@@ -585,6 +585,27 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         trailingContent = { Text("${prefs.detailsLayout.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
+                // How a show's page and a season's page are arranged (any theme).
+                item(key = "show-layout") {
+                    val layouts = dev.nitrate.core.pages.ShowLayout.entries
+                    ListItem(
+                        selected = false,
+                        onClick = { update { it.copy(showLayout = layouts[(it.showLayout.ordinal + 1) % layouts.size]) } },
+                        headlineContent = { Text(stringResource(R.string.pages_show_layout)) },
+                        supportingContent = { Text(prefs.showLayout.detail.text()) },
+                        trailingContent = { Text("${prefs.showLayout.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    )
+                }
+                item(key = "season-layout") {
+                    val layouts = dev.nitrate.core.pages.SeasonLayout.entries
+                    ListItem(
+                        selected = false,
+                        onClick = { update { it.copy(seasonLayout = layouts[(it.seasonLayout.ordinal + 1) % layouts.size]) } },
+                        headlineContent = { Text(stringResource(R.string.pages_season_layout)) },
+                        supportingContent = { Text(prefs.seasonLayout.detail.text()) },
+                        trailingContent = { Text("${prefs.seasonLayout.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    )
+                }
                 dev.nitrate.core.details.DetailsPageKind.entries.forEach { kind ->
                     val parts = dev.nitrate.core.details.DetailsPart.entries.filter { it.page == kind }
                     item(key = "heading-${kind.name}") { Heading(kind.label.text()) }

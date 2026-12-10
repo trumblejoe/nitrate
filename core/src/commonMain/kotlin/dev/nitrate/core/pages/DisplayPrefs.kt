@@ -112,6 +112,10 @@ data class DisplayPrefs(
     val tvRailStays: Boolean = false,
     /** How a details page's title and facts are laid out (both apps). */
     val detailsLayout: DetailsLayout = DetailsLayout.STANDARD,
+    /** How a show's page is arranged below (and around) its title (TV for now). */
+    val showLayout: ShowLayout = ShowLayout.CLASSIC,
+    /** How a season's page shows its episodes (TV for now). */
+    val seasonLayout: SeasonLayout = SeasonLayout.CLASSIC,
     /** The TV menu (pop-up card, rail, bar or dial) on solid black, so it stands out over page themes and art. */
     val tvMenuBlack: Boolean = false,
     /** The overlay pop-up ([TvMenuStyle.OVERLAY]): which arrow at the page's edge opens it (Menu always does). */
@@ -364,6 +368,24 @@ enum class DetailsLayout(val label: Words, val detail: Words) {
     STANDARD(words("dp_details_standard"), words("dp_details_standard_detail")),
     CENTRED(words("dp_details_centred"), words("dp_details_centred_detail")),
     CATALOGUE(words("dp_details_catalogue"), words("dp_details_catalogue_detail")),
+}
+
+/** A show's page: its rows one under another, or one of the arrangements beside. Saved by name: never rename one. */
+@Serializable
+enum class ShowLayout(val label: Words, val detail: Words) {
+    CLASSIC(words("dp_show_classic"), words("dp_show_classic_detail")),
+    CINEMATIC(words("dp_show_cinematic"), words("dp_show_cinematic_detail")),
+    POSTER(words("dp_show_poster"), words("dp_show_poster_detail")),
+    MAGAZINE(words("dp_show_magazine"), words("dp_show_magazine_detail")),
+}
+
+/** A season's page: its episodes one under another, or another arrangement. Saved by name: never rename one. */
+@Serializable
+enum class SeasonLayout(val label: Words, val detail: Words) {
+    CLASSIC(words("dp_season_classic"), words("dp_season_classic_detail")),
+    LIST(words("dp_season_list"), words("dp_season_list_detail")),
+    TIMELINE(words("dp_season_timeline"), words("dp_season_timeline_detail")),
+    GRID(words("dp_season_grid"), words("dp_season_grid_detail")),
 }
 
 enum class CardTitles(val label: Words) { BY_ROW(words("dp_each_row_set")), ALWAYS(words("dp_always")), NEVER(words("dp_never")) }

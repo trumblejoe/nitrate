@@ -150,9 +150,9 @@ internal fun RowTitle(text: String) {
  * whichever card happens to sit under the button above; after that, on the card last focused there.
  */
 @Composable
-internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit, current: String? = null) {
+internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit, current: String? = null, titled: Boolean = true) {
     Column {
-        RowTitle(stringResource(R.string.details_rows_seasons))
+        if (titled) RowTitle(stringResource(R.string.details_rows_seasons))
         // How far through each season goes with "Watched so far" (off: just its size).
         val progress = LocalDisplayPrefs.current.shows(dev.nitrate.core.details.DetailsPart.PROGRESS)
         val start = seasons.indexOfFirst { it.id == current }.coerceAtLeast(0)
@@ -174,6 +174,51 @@ internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: M
                     subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(season) else dev.nitrate.core.details.ShowPages.seasonSize(season)).text().ifEmpty { null },
                     onClick = { onOpen(season.copy(kind = ItemKind.SEASON, seriesId = season.seriesId ?: show.id)) },
                 )
+            }
+        }
+    }
+}
+
+/** The page's people (cast and crew, cast so far, or an episode's), headed by [title] when given. */
+@Composable
+internal fun CastRow(people: List<Person>, repository: MediaServer, title: String?) {
+    Column {
+        title?.let { RowTitle(it) }
+        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            itemsIndexed(people, key = { i, it -> "$i:${it.id}" }) { _, person -> PersonCard(person, repository.personImageUrl(person)) }
+        }
+    }
+}
+
+/** Trailers and other extras; OK plays one. */
+@Composable
+internal fun ExtrasRow(extras: List<MediaItem>, repository: MediaServer, onPlay: (MediaItem, Boolean) -> Unit, title: String?) {
+    Column {
+        title?.let { RowTitle(it) }
+        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            items(extras, key = { it.id }) { x ->
+                MediaCard(
+                    item = x,
+                    imageUrl = repository.imageUrl(x, ImageKind.THUMB, 360) ?: repository.backdropUrl(x, 640) ?: repository.imageUrl(x, ImageKind.PRIMARY, 360),
+                    width = 260.dp,
+                    aspectRatio = 16f / 9f,
+                    title = x.name,
+                    subtitle = listOfNotNull(x.extraType, x.runtimeMs?.let { formatRuntime(it).text() }).joinToString(" · "),
+                    onClick = { onPlay(x, true) },
+                )
+            }
+        }
+    }
+}
+
+/** More like this. */
+@Composable
+internal fun SimilarRow(similar: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit, title: String?) {
+    Column {
+        title?.let { RowTitle(it) }
+        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            items(similar, key = { it.id }) { one ->
+                MediaCard(item = one, imageUrl = repository.imageUrl(one, ImageKind.PRIMARY, 360), width = 140.dp, aspectRatio = 2f / 3f, onClick = { onOpen(one) })
             }
         }
     }

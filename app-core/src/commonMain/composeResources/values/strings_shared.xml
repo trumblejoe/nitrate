@@ -4633,6 +4633,22 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_watched_title_count">Send between 1 and %1$s titles.</string>
     <!-- end srv -->
     <string name="dp_bottom_centre">Bottom centre</string>
+    <string name="dp_show_classic">Classic</string>
+    <string name="dp_show_classic_detail">The title at the top, then seasons, cast, extras and more, one row under another.</string>
+    <string name="dp_show_cinematic">Cinematic</string>
+    <string name="dp_show_cinematic_detail">The artwork fills the screen, with the title low on it and the page's rows under tabs.</string>
+    <string name="dp_show_poster">Poster and tabs</string>
+    <string name="dp_show_poster_detail">The poster and the show's facts beside the title, and the page's rows under tabs.</string>
+    <string name="dp_show_magazine">Magazine</string>
+    <string name="dp_show_magazine_detail">The title in large type, the show's numbers in a row and the artwork framed beside it.</string>
+    <string name="dp_season_classic">Classic</string>
+    <string name="dp_season_classic_detail">The episodes one under another, each with its picture and description.</string>
+    <string name="dp_season_list">List with preview</string>
+    <string name="dp_season_list_detail">A short list of the episodes, with the chosen one's picture and description beside it.</string>
+    <string name="dp_season_timeline">Timeline</string>
+    <string name="dp_season_timeline_detail">The seasons as one bar of how far through you are, and the episodes as large pictures in a row.</string>
+    <string name="dp_season_grid">Poster and grid</string>
+    <string name="dp_season_grid_detail">The season's poster beside its episodes, three to a row.</string>
     <string name="dp_details_standard">Standard</string>
     <string name="dp_details_standard_detail">The title and its facts at the left, over the picture.</string>
     <string name="dp_details_centred">Centred</string>

@@ -109,6 +109,10 @@ internal fun Header(
     season: MediaItem? = null,
     chat: dev.nitrate.android.playback.DetailsChat? = null,
     removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
+    /** How much of the width the title's column takes (null: the usual); a show page's layout sets it when something sits beside it. */
+    fraction: Float? = null,
+    /** Room at the column's left (less when a poster sits there). */
+    start: androidx.compose.ui.unit.Dp = PagePadding,
 ) {
     // Music pages have more buttons in a row.
     val wideHeader = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
@@ -120,7 +124,7 @@ internal fun Header(
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalCentred provides centred) {
     Column(
         if (centred) Modifier.padding(start = PagePadding + 96.dp, end = PagePadding + 96.dp, top = 48.dp).fillMaxWidth()
-        else Modifier.padding(start = PagePadding, end = PagePadding, top = 48.dp).fillMaxWidth(if (wideHeader) 0.95f else 0.6f),
+        else Modifier.padding(start = start, end = PagePadding, top = 48.dp).fillMaxWidth(fraction ?: if (wideHeader) 0.95f else 0.6f),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
     ) {

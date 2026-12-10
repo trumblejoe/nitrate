@@ -172,8 +172,18 @@ fun DetailsScreen(
     // Drench takes the title's colour while its page is open.
     dev.nitrate.showviews.look.DrenchFrom(tint)
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.partners.LocalPartnerProgress provides partnerProgress, dev.nitrate.tv.ui.lists.LocalDialogTint provides tint) {
+    // Customize's arrangements for a show's page and a season's page (others keep the classic one).
+    val showPage = item.kind == ItemKind.SERIES && seasonId == null
+    val seasonPage = item.kind == ItemKind.SERIES && seasonId != null
+    val showLayout = if (showPage) prefs.showLayout else dev.nitrate.core.pages.ShowLayout.CLASSIC
+    val seasonLayout = if (seasonPage) prefs.seasonLayout else dev.nitrate.core.pages.SeasonLayout.CLASSIC
+    val tabbed = showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC || showLayout == dev.nitrate.core.pages.ShowLayout.POSTER
     Box(Modifier.fillMaxSize()) {
-        Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
+        // Cinematic lets the artwork show more; Magazine frames it beside the title, so behind the page
+        // it's only a faint wash; Poster and tabs quietens it so the poster stands out.
+        Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), strength = if (showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC) 0.8f else 1f, centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
+        val wash = when (showLayout) { dev.nitrate.core.pages.ShowLayout.MAGAZINE -> 0.86f; dev.nitrate.core.pages.ShowLayout.POSTER -> 0.5f; else -> 0f }
+        if (wash > 0f) { val ground = MaterialTheme.colorScheme.background; Box(Modifier.fillMaxSize().drawBehind { drawRect(ground.copy(alpha = wash)) }) }
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         // Below the header the page is rows and lines of words (seasons, episodes, cast): the artwork
         // dims as the header scrolls away, so they never sit on a bright picture. Read only in drawing,
@@ -197,6 +207,15 @@ fun DetailsScreen(
         // from the rows), the page sits at its top: the logo and facts whole, never part scrolled away.
         var headerFocused by remember { mutableStateOf(false) }
         LaunchedEffect(headerFocused) { if (headerFocused) runCatching { list.animateScrollToItem(0) } }
+        // List with preview and Timeline: while focus is among the episodes, they sit at the page's top, whole.
+        var areaFocused by remember { mutableStateOf(false) }
+        LaunchedEffect(areaFocused) {
+            if (areaFocused) list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "episode-area" }?.index?.let { runCatching { list.animateScrollToItem(it) } }
+        }
+        val people = (soFar ?: item.people).filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast && !episodeHidden }.orEmpty()
+        val peopleTitle = if (soFar != null) stringResource(R.string.details_screen_cast_so_far) else if (item.kind == dev.nitrate.core.model.ItemKind.EPISODE) stringResource(R.string.details_screen_in_this_episode) else stringResource(R.string.details_screen_cast_crew)
+        val seasonPlayable = state.episodes.filter { !it.isMissing }
+        val currentSeason = state.nextUp?.seasonId ?: (seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull())?.seasonId
         LazyColumn(
             state = list,
             contentPadding = PaddingValues(bottom = 48.dp),
@@ -204,30 +223,67 @@ fun DetailsScreen(
         ) {
             item(key = "header") {
                 Box(Modifier.onFocusChanged { headerFocused = it.hasFocus }) {
-                Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat, removeMadeTrack = removeMadeTrack,
-                    season = if (seasonId != null && item.kind == ItemKind.SERIES) state.seasons.getOrNull(state.selectedSeason) else null)
+                    val header: @Composable (Float?, androidx.compose.ui.unit.Dp) -> Unit = { fraction, start ->
+                        Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat, removeMadeTrack = removeMadeTrack,
+                            season = if (seasonPage) state.seasons.getOrNull(state.selectedSeason) else null, fraction = fraction, start = start)
+                    }
+                    when (showLayout) {
+                        // Cinematic: the artwork has the screen's top to itself; the title sits low on it.
+                        dev.nitrate.core.pages.ShowLayout.CINEMATIC -> Column { Spacer(Modifier.height(36.dp)); header(0.55f, PagePadding) }
+                        // Poster and tabs: the poster and a few facts beside the title.
+                        dev.nitrate.core.pages.ShowLayout.POSTER -> Row {
+                            PosterSide(item, state, repository)
+                            Box(Modifier.weight(1f)) { header(0.92f, 40.dp) }
+                        }
+                        // Magazine: the title, then the show's numbers, with the artwork framed beside them.
+                        dev.nitrate.core.pages.ShowLayout.MAGAZINE -> Row {
+                            Column(Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                                header(1f, PagePadding)
+                                ShowStats(item, state)
+                            }
+                            FramedArt(repository.backdropUrl(item), Modifier.weight(0.42f))
+                        }
+                        else -> header(null, PagePadding)
+                    }
                 }
             }
 
-            // A show's page: its seasons, as cards. A season's page: its episodes, one under another.
-            if (item.kind == ItemKind.SERIES && seasonId == null && state.seasons.isNotEmpty()) {
-                item(key = "seasons") {
-                    val playable = state.episodes.filter { !it.isMissing }
-                    SeasonsRow(item, state.seasons, repository, onOpen, current = state.nextUp?.seasonId ?: (playable.firstOrNull { !it.user.played } ?: playable.firstOrNull())?.seasonId)
+            // A show's page: its seasons, as cards (or, in Cinematic and Poster and tabs, its parts under tabs).
+            if (showPage && tabbed) {
+                item(key = "tabs") {
+                    ShowTabs(
+                        item, state, repository, people, peopleTitle,
+                        first = if (showLayout == dev.nitrate.core.pages.ShowLayout.POSTER) ShowTab.SEASONS else ShowTab.EPISODES,
+                        current = currentSeason, onOpen = onOpen, onPlay = onPlay,
+                    )
                 }
+            } else if (showPage && state.seasons.isNotEmpty()) {
+                item(key = "seasons") { SeasonsRow(item, state.seasons, repository, onOpen, current = currentSeason) }
             }
-            if (item.kind == ItemKind.SERIES && seasonId != null) {
-                if (state.seasons.size > 1) item(key = "seasons") { SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason) }
-                // Spoiler-safe: an episode not seen yet is "Episode 5", blurred, with no description.
-                item(key = "episode-list") {
-                    // The specials that aired in this season among its episodes, where they aired (when wanted).
-                    val season = state.seasons.getOrNull(state.selectedSeason)
-                    val listed = if (season != null && prefs.shows(dev.nitrate.core.details.DetailsPart.SPECIALS)) dev.nitrate.core.details.DetailsFacts.seasonWithSpecials(season, state.episodes, state.allEpisodes) else state.episodes
-                    // The episode Play starts (the next unwatched, else the first), marked once the season
-                    // is under way; coming down into the list lands on it, not on episode 1.
-                    val playable = state.episodes.filter { !it.isMissing }
-                    val target = playable.firstOrNull { !it.user.played } ?: playable.firstOrNull()
-                    val upNext = target?.takeIf { t -> playable.any { it.user.played } || t.user.positionMs > 0 }
+            if (seasonPage) {
+                // The specials that aired in this season among its episodes, where they aired (when wanted).
+                val season = state.seasons.getOrNull(state.selectedSeason)
+                val listed = if (season != null && prefs.shows(dev.nitrate.core.details.DetailsPart.SPECIALS)) dev.nitrate.core.details.DetailsFacts.seasonWithSpecials(season, state.episodes, state.allEpisodes) else state.episodes
+                // The episode Play starts (the next unwatched, else the first), marked once the season
+                // is under way; coming down into the episodes lands on it, not on episode 1.
+                val target = seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull()
+                val upNext = target?.takeIf { t -> seasonPlayable.any { it.user.played } || t.user.positionMs > 0 }
+                // Timeline has its own bar of seasons; the others the chips.
+                if (state.seasons.size > 1 && seasonLayout != dev.nitrate.core.pages.SeasonLayout.TIMELINE) item(key = "seasons") { SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason) }
+                when (seasonLayout) {
+                    dev.nitrate.core.pages.SeasonLayout.LIST -> item(key = "episode-area") {
+                        SeasonListPreview(listed, upNext ?: target, repository, onOpen, onPlay,
+                            Modifier.height(470.dp).padding(top = 24.dp, bottom = 12.dp).onFocusChanged { areaFocused = it.hasFocus })
+                    }
+                    dev.nitrate.core.pages.SeasonLayout.TIMELINE -> item(key = "episode-area") {
+                        Box(Modifier.padding(top = 24.dp).onFocusChanged { areaFocused = it.hasFocus }) {
+                            SeasonTimeline(state, listed, upNext ?: target, repository, vm::selectSeason, onOpen, onPlay)
+                        }
+                    }
+                    dev.nitrate.core.pages.SeasonLayout.GRID -> item(key = "episode-grid") {
+                        SeasonGrid(item, season, listed, upNext, repository, onOpen, onPlay)
+                    }
+                    else -> item(key = "episode-list") {
                     val upNextFocus = remember { FocusRequester() }
                     Column(
                         Modifier.focusProperties {
@@ -247,6 +303,7 @@ fun DetailsScreen(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
@@ -336,21 +393,8 @@ fun DetailsScreen(
                     }
                 }
             }
-            val people = (soFar ?: item.people).filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast && !episodeHidden }.orEmpty()
-            if (people.isNotEmpty()) {
-                item(key = "cast") {
-                    Column {
-                        RowTitle(if (soFar != null) stringResource(R.string.details_screen_cast_so_far) else if (item.kind == dev.nitrate.core.model.ItemKind.EPISODE) stringResource(R.string.details_screen_in_this_episode) else stringResource(R.string.details_screen_cast_crew))
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = PagePadding),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            itemsIndexed(people, key = { i, it -> "$i:${it.id}" }) { _, person ->
-                                PersonCard(person, repository.personImageUrl(person))
-                            }
-                        }
-                    }
-                }
+            if (people.isNotEmpty() && !tabbed) {
+                item(key = "cast") { CastRow(people, repository, peopleTitle) }
             }
 
             if (state.tracks.isNotEmpty()) {
@@ -434,49 +478,11 @@ fun DetailsScreen(
                     }
                 }
             }
-            if (state.extras.isNotEmpty()) {
-                item(key = "extras") {
-                    Column {
-                        RowTitle(stringResource(R.string.details_screen_extras))
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = PagePadding),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        ) {
-                            items(state.extras, key = { it.id }) { x ->
-                                MediaCard(
-                                    item = x,
-                                    imageUrl = repository.imageUrl(x, ImageKind.THUMB, 360) ?: repository.backdropUrl(x, 640) ?: repository.imageUrl(x, ImageKind.PRIMARY, 360),
-                                    width = 260.dp,
-                                    aspectRatio = 16f / 9f,
-                                    title = x.name,
-                                    subtitle = listOfNotNull(x.extraType, x.runtimeMs?.let { dev.nitrate.core.model.formatRuntime(it).text() }).joinToString(" · "),
-                                    onClick = { onPlay(x, true) },
-                                )
-                            }
-                        }
-                    }
-                }
+            if (state.extras.isNotEmpty() && !tabbed) {
+                item(key = "extras") { ExtrasRow(state.extras, repository, onPlay, stringResource(R.string.details_screen_extras)) }
             }
-            if (state.similar.isNotEmpty() && prefs.similar) {
-                item(key = "similar") {
-                    Column {
-                        RowTitle(stringResource(R.string.details_screen_more_like_this))
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = PagePadding),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        ) {
-                            items(state.similar, key = { it.id }) { similar ->
-                                MediaCard(
-                                    item = similar,
-                                    imageUrl = repository.imageUrl(similar, ImageKind.PRIMARY, 360),
-                                    width = 140.dp,
-                                    aspectRatio = 2f / 3f,
-                                    onClick = { onOpen(similar) },
-                                )
-                            }
-                        }
-                    }
-                }
+            if (state.similar.isNotEmpty() && prefs.similar && !tabbed) {
+                item(key = "similar") { SimilarRow(state.similar, repository, onOpen, stringResource(R.string.details_screen_more_like_this)) }
             }
         }
     }

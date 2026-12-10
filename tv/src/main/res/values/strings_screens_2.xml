@@ -1023,6 +1023,17 @@
     <string name="pages_rail_stays">Keep the rail in view</string>
     <string name="pages_rail_stays_detail">A column of icons stays beside the page, marking where you are.</string>
     <string name="pages_details_layout">Layout</string>
+    <string name="pages_show_layout">Show pages</string>
+    <string name="pages_season_layout">Season pages</string>
+    <string name="layouts_episodes">Episodes</string>
+    <string name="layouts_stat_seasons">Seasons</string>
+    <string name="layouts_stat_episodes">Episodes</string>
+    <string name="layouts_stat_rating">Rating</string>
+    <string name="layouts_stat_watched">Watched</string>
+    <string name="layouts_stat_percent">%1$d%%</string>
+    <string name="layouts_episode_details">Episode details</string>
+    <string name="layouts_fact_year">Year</string>
+    <string name="layouts_fact_rated">Rated</string>
     <string name="pages_rail_side">Rail side</string>
     <string name="pages_fade_in">Fade in</string>
     <string name="pages_all_sections">Show every library\'s sections</string>
