@@ -56,19 +56,29 @@ private fun Quiet(text: String, modifier: Modifier = Modifier, maxLines: Int = 1
 @Composable
 internal fun ShowFacts(show: MediaItem, state: DetailsState) {
     val prefs = LocalDisplayPrefs.current
-    if (prefs.shows(DetailsPart.AIRING)) {
-        listOfNotNull(DetailsFacts.airingLine(show, state.seasons), DetailsFacts.nextAiringLine(state.nextAiring)).map { it.text() }.joinToString("   ·   ").ifBlank { null }?.let { Quiet(it) }
+    // Whether it's still airing and where, on one line (each its own line left the header taller
+    // than the screen and pushed the rest down).
+    val about = listOfNotNull(
+        DetailsFacts.airingLine(show, state.seasons).takeIf { prefs.shows(DetailsPart.AIRING) },
+        DetailsFacts.nextAiringLine(state.nextAiring).takeIf { prefs.shows(DetailsPart.AIRING) },
+        DetailsFacts.networkLine(show).takeIf { prefs.shows(DetailsPart.NETWORK) },
+    ).map { it.text() }.filter { it.isNotBlank() }
+    val progress = DetailsFacts.progress(state.allEpisodes)
+    val line = progress?.let { p ->
+        listOfNotNull(
+            DetailsFacts.progressLine(p).takeIf { prefs.shows(DetailsPart.PROGRESS) },
+            DetailsFacts.leftLine(p.leftMs).takeIf { prefs.shows(DetailsPart.TIME_LEFT) && p.watched > 0 },
+            DetailsFacts.lastWatchedLine(p.lastWatchedMs, System.currentTimeMillis(), offset()).takeIf { prefs.shows(DetailsPart.HISTORY) },
+        ).map { w -> w.text() }
+    }.orEmpty()
+    // Nothing watched yet: how many episodes joins the line above; once started, how far is a line of its own, with its bar.
+    if (progress == null || progress.watched == 0) {
+        (about + line).takeIf { it.isNotEmpty() }?.let { Quiet(it.joinToString("   ·   "), maxLines = 2) }
+        return
     }
-    if (prefs.shows(DetailsPart.NETWORK)) DetailsFacts.networkLine(show)?.let { Quiet(it.text()) }
-    val progress = DetailsFacts.progress(state.allEpisodes) ?: return
-    val line = listOfNotNull(
-        DetailsFacts.progressLine(progress).takeIf { prefs.shows(DetailsPart.PROGRESS) },
-        DetailsFacts.leftLine(progress.leftMs).takeIf { prefs.shows(DetailsPart.TIME_LEFT) && progress.watched > 0 },
-        DetailsFacts.lastWatchedLine(progress.lastWatchedMs, System.currentTimeMillis(), offset()).takeIf { prefs.shows(DetailsPart.HISTORY) },
-    )
-    if (line.isEmpty() && !prefs.shows(DetailsPart.PROGRESS)) return
+    if (about.isNotEmpty()) Quiet(about.joinToString("   ·   "), maxLines = 2)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (line.isNotEmpty()) Quiet(line.map { it.text() }.joinToString("   ·   "))
+        if (line.isNotEmpty()) Quiet(line.joinToString("   ·   "))
         if (prefs.shows(DetailsPart.PROGRESS) && progress.watched in 1 until progress.total) {
             Box(Modifier.width(260.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))) {
                 Box(Modifier.fillMaxWidth(progress.share).height(4.dp).background(MaterialTheme.colorScheme.primary))

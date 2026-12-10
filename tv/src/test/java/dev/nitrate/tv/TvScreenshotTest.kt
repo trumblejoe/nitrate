@@ -5032,7 +5032,8 @@ class TvScreenshotTest {
         compose.onAllNodesWithText("Continuing · Sundays 21:00", substring = true).onFirst().assertExists()
         // The next one by number and day only, never its title.
         compose.onAllNodesWithText("Next: S3:E7 · Fri 4 Jan", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("Nitrate Pictures · Created by Lena Frame").onFirst().assertExists()
+        // Where it airs shares the airing line.
+        compose.onAllNodesWithText("Sundays 21:00   ·   Next: S3:E7 · Fri 4 Jan   ·   Nitrate Pictures · Created by Lena Frame", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("7 of 19 watched", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("left", substring = true).onFirst().assertExists()
     }

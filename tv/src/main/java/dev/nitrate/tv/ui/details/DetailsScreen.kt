@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
@@ -82,6 +83,10 @@ import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 
 internal val PagePadding = 58.dp
+
+/** How far the page scrolls (px) before the artwork behind it is fully dimmed, and how dim that is. */
+private const val ScrollDimPx = 360f
+private const val ScrollDimAlpha = 0.74f
 
 @Composable
 fun DetailsScreen(
@@ -166,6 +171,17 @@ fun DetailsScreen(
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.partners.LocalPartnerProgress provides partnerProgress, dev.nitrate.tv.ui.lists.LocalDialogTint provides tint) {
     Box(Modifier.fillMaxSize()) {
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        // Below the header the page is rows and lines of words (seasons, episodes, cast): the artwork
+        // dims as the header scrolls away, so they never sit on a bright picture. Read only in drawing,
+        // so scrolling redraws the shade without rebuilding the page.
+        val dim = remember(list) {
+            androidx.compose.runtime.derivedStateOf {
+                if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / ScrollDimPx).coerceIn(0f, 1f)
+            }
+        }
+        val ground = MaterialTheme.colorScheme.background
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(ground.copy(alpha = ScrollDimAlpha * dim.value)) })
 
         // An episode's people are its credits (none while it's a spoiler); a show's, with spoilers
         // hidden, only those met so far ("Cast so far").
@@ -176,7 +192,6 @@ fun DetailsScreen(
             dev.nitrate.core.details.DetailsFacts.castSoFar(item, state.allEpisodes, state.episodePeople) { e -> safeAll.firstOrNull { it.id == e.id }?.spoiler == false } else null
         // While focus is in the header (Play and the buttons by it, as the page opens or coming back up
         // from the rows), the page sits at its top: the logo and facts whole, never part scrolled away.
-        val list = androidx.compose.foundation.lazy.rememberLazyListState()
         var headerFocused by remember { mutableStateOf(false) }
         LaunchedEffect(headerFocused) { if (headerFocused) runCatching { list.animateScrollToItem(0) } }
         LazyColumn(

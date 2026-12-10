@@ -124,7 +124,8 @@ internal fun Header(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Spacer(Modifier.height(24.dp))
+        // A season's page keeps its header short, so its episodes start on the first screen.
+        if (season == null) Spacer(Modifier.height(24.dp))
         if (item.kind == ItemKind.EPISODE) {
             WhereItBelongs(item, state, onOpen)
             // An episode not seen yet goes by "Episode 5" here too.
@@ -137,11 +138,8 @@ internal fun Header(
             EpisodeNeighbours(item, state, onOpen)
         } else if (season != null) {
             // A season's page: the show (opening its own page), the season, and how far through it the user is.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PlaceButton(item.name) { onOpen(item) }
-                Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
-                Text(season.name, style = MaterialTheme.typography.titleMedium)
-            }
+            // The show above the season's name (the name itself is the heading just under it, not repeated).
+            PlaceButton(item.name) { onOpen(item) }
             Text(season.name.ifBlank { stringResource(R.string.details_header_season_number, "${season.indexNumber}") }, style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             SeasonFactsLine(state.episodes)
         } else {
@@ -231,8 +229,6 @@ internal fun Header(
                     modifier = Modifier.focusRequester(playFocus),
                 ) { Text(playLabel) }
                 if (resumeMs > 0 && playTarget != null) OutlinedButton(onClick = { onPlay(playTarget, true) }) { Text(stringResource(R.string.details_header_from_start)) }
-                // A show or season: when what Play starts would end (a film's or episode's is in its meta line).
-                if (item.kind == ItemKind.SERIES) FinishTime(playTarget)
                 if (trailer != null || item.remoteTrailers.isNotEmpty()) OutlinedButton(onClick = {
                     if (trailer != null) onPlay(trailer, true)
                     else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
@@ -255,6 +251,9 @@ internal fun Header(
                     active = item.user.isFavorite, onHint = { hint = it }, onClick = vm::toggleFavorite,
                 )
                 RoundAction(Icons.Filled.MoreVert, stringResource(R.string.details_header_more), active = false, onHint = { hint = it }, onClick = { moreOpen = true })
+                // A show or season: when what Play starts would end, after the buttons so they stay together
+                // (a film's or episode's is in its meta line).
+                if (item.kind == ItemKind.SERIES) Box(Modifier.padding(start = 8.dp)) { FinishTime(playTarget) }
             }
             // The focused round button's name, in room kept for it so nothing moves.
             dev.nitrate.tv.ui.components.ActionHint(hint)
