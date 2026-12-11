@@ -18,10 +18,12 @@ class SubtitleBarsTest {
         assertTrue(margin < (803 * style.bottomMargin).toInt())
     }
 
-    @Test fun aLineOnItsOwnSitsInTheMiddleOfAShortBar() {
+    @Test fun aLineOnItsOwnSitsJustAboveTheMiddleOfAShortBar() {
         val bars = style.barsAround(viewHeight = 1080, pictureTop = 138, pictureHeight = 803)
         val line = (803 * style.lineShare).roundToInt()
-        assertEquals((139 - line) / 2, bars.oneLine)
+        assertEquals(((139 - line) * ONE_LINE_BENEATH).roundToInt(), bars.oneLine)
+        // More room beneath it than above it, and higher than two lines' lowest.
+        assertTrue(bars.oneLine > 139 - line - bars.oneLine)
         assertTrue(bars.oneLine > bars.margin)
         // Room enough for the user's margin: one line and two sit the same.
         val tall = style.barsAround(viewHeight = 2400, pictureTop = 896, pictureHeight = 608)

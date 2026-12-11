@@ -67,7 +67,7 @@ enum class StyledSubtitles(val label: Words, val detail: Words) {
 /**
  * Where subtitles sit around a picture: [above] and [below] are how far their layer reaches into the
  * black bars beyond it, [margin] is how far the lowest of two or more lines sits above the layer's
- * bottom, and [oneLine] how far a line on its own does (in the middle of a short bar). All in the units
+ * bottom, and [oneLine] how far a line on its own does (just above the middle of a short bar). All in the units
  * the picture was measured in.
  */
 data class SubtitleBars(val above: Int, val below: Int, val margin: Int, val oneLine: Int = margin)
@@ -78,7 +78,7 @@ data class SubtitleBars(val above: Int, val below: Int, val margin: Int, val one
  * way. Nothing when [SubtitleStyle.inBars] is off or the picture doesn't sit inside the view (zoomed to
  * fill). In a bar too short for the margin and two lines (a scope film on a 16:9 screen), the margin
  * shrinks so two lines fit in the bar, never below [MIN_BAR_MARGIN] of the view, and a single line
- * sits in the bar's middle; elsewhere both are the user's [SubtitleStyle.bottomMargin] of the picture's height.
+ * sits just above the bar's middle ([ONE_LINE_BENEATH]); elsewhere both are the user's [SubtitleStyle.bottomMargin] of the picture's height.
  */
 fun SubtitleStyle.barsAround(viewHeight: Int, pictureTop: Int, pictureHeight: Int): SubtitleBars {
     val margin = (bottomMargin * pictureHeight).roundToInt()
@@ -90,13 +90,18 @@ fun SubtitleStyle.barsAround(viewHeight: Int, pictureTop: Int, pictureHeight: In
     val lowest = (viewHeight * MIN_BAR_MARGIN).roundToInt()
     val twoLines = (pictureHeight * twoLinesShare).roundToInt()
     val forTwo = (below - twoLines).coerceIn(minOf(lowest, margin), margin)
-    // A line on its own sits in the middle of the bar, not as low as the second of two.
-    val forOne = ((below - (pictureHeight * lineShare).roundToInt()) / 2).coerceIn(forTwo, margin)
+    // A line on its own sits a little above the bar's middle (where the eye takes the middle to be),
+    // not as low as the second of two.
+    val free = below - (pictureHeight * lineShare).roundToInt()
+    val forOne = (free * ONE_LINE_BENEATH).roundToInt().coerceIn(forTwo, margin)
     return SubtitleBars(above, below, forTwo, forOne)
 }
 
-/** The least margin under subtitles in a black bar, as a share of the view's height (clear of a TV's overscan edge). */
-const val MIN_BAR_MARGIN = 0.015f
+/** The least margin under subtitles in a black bar, as a share of the view's height. */
+const val MIN_BAR_MARGIN = 0.01f
+
+/** How much of a short bar's free room a line on its own leaves beneath it (the rest above it). */
+const val ONE_LINE_BENEATH = 0.65f
 
 /** This style as the player applies it in [look]: My style only shows styled (ASS) files in it too. */
 fun SubtitleStyle.forLook(look: SubtitleLook): SubtitleStyle = if (look == SubtitleLook.MINE) copy(styled = StyledSubtitles.MINE) else this

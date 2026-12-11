@@ -2,8 +2,12 @@ package dev.nitrate.android.playback
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.LineHeightSpan
 import android.view.Gravity
 import android.view.PixelCopy
 import android.view.SurfaceView
@@ -17,6 +21,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
+import androidx.media3.common.text.LanguageFeatureSpan
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
@@ -31,8 +36,9 @@ import kotlin.math.roundToInt
  * the picture subtitles handed out beside a conversion ([PictureSubtitleView]) and libass's (ASS, and
  * the smart looks). Media3 keeps its subtitles inside the picture's frame; here the layers sit beside
  * that frame, over the picture and, with [SubtitleStyle.inBars], reaching into the black bars above
- * and below it ([barsAround]). Lines without a place of their own sit in the bar (a line on its own in
- * the bar's middle, two or more as low as they need to fit), a picture subtitle at the bottom of the
+ * and below it ([barsAround]). Lines without a place of their own sit in the bar (a line on its own
+ * just above the bar's middle, two or more closer together and as low as they need to fit; top lines
+ * in the bar above), a picture subtitle at the bottom of the
  * picture moves down into the bar at its own size, and anything placed elsewhere (signs) stays where
  * the file put it. Sizes and margins stay a share of the picture's height either way.
  *
@@ -185,7 +191,8 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         }
         geometry = Geometry(
             layerTop = top, layerHeight = height, width = frameW, frameTop = frameTop, frameHeight = frameH,
-            pictureTop = picTop, pictureHeight = picH, below = below, margin = bars.margin, lifted = lift > bars.oneLine,
+            pictureTop = picTop, pictureHeight = picH, above = above, below = below, margin = bars.margin,
+            lineHeight = picH * style.lineShare, lifted = lift > bars.oneLine,
         )
         text?.let { lay(it, top, height) }
         pictureView?.let { lay(it, top, height) }
@@ -210,7 +217,9 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         val frameTop: Int, val frameHeight: Int,
         /** The picture, less any bars inside the frame. */
         val pictureTop: Int, val pictureHeight: Int,
-        val below: Int, val margin: Int,
+        val above: Int, val below: Int, val margin: Int,
+        /** One line at the chosen size with its spacing. */
+        val lineHeight: Float,
         /** Controls or a pop-up are up: lines go above them, nothing into the bar. */
         val lifted: Boolean,
     )
@@ -226,19 +235,43 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         val bitmap = cue.bitmap
         if (bitmap != null) return adjustPicture(cue, bitmap, g)
         if (cue.line == Cue.DIMEN_UNSET) {
-            // Two or more lines as low as they fit in the bar; one alone goes by the padding (the bar's middle).
+            // Two or more lines, closer together, as low as they fit in the bar; one alone goes by the padding.
             if (g.below <= 0 || g.lifted) return cue
-            val lines = (cue.text?.toString()?.trim()?.count { it == '\n' } ?: 0) + 1
-            if (lines < 2) return cue
+            if (lineCount(cue) < 2) return cue
             return cue.buildUpon()
+                .setText(tight(cue.text ?: ""))
                 .setLine((g.layerHeight - g.margin).toFloat() / g.layerHeight, Cue.LINE_TYPE_FRACTION)
                 .setLineAnchor(Cue.ANCHOR_TYPE_END)
                 .build()
         }
         if (cue.lineType != Cue.LINE_TYPE_FRACTION) return cue
+        if (isTopLine(cue, g)) {
+            // A top line (an8 in the file, or a top style) moves into the bar above, in its middle when it fits.
+            val lines = lineCount(cue)
+            val need = g.lineHeight * lines * (if (lines > 1) TIGHT_LINES else 1f)
+            val gap = maxOf((g.above - need) / 2, g.margin.toFloat())
+            return cue.buildUpon()
+                .setText(if (lines > 1) tight(cue.text ?: "") else cue.text ?: "")
+                .setLine(gap / g.layerHeight, Cue.LINE_TYPE_FRACTION)
+                .setLineAnchor(Cue.ANCHOR_TYPE_START)
+                .build()
+        }
         // Placed by the file in the video's frame: kept there.
         val y = g.frameTop + cue.line * g.frameHeight
         return cue.buildUpon().setLine((y - g.layerTop) / g.layerHeight, Cue.LINE_TYPE_FRACTION).build()
+    }
+
+    private fun lineCount(cue: Cue): Int = (cue.text?.toString()?.trim()?.count { it == '\n' } ?: 0) + 1
+
+    /**
+     * A line the file puts at the top without a place of its own (its own position, if any, centred):
+     * it sits in the top part of the picture, and there's a bar above to take it.
+     */
+    private fun isTopLine(cue: Cue, g: Geometry): Boolean {
+        if (g.above <= 0 || cue.text.isNullOrBlank() || cue.lineAnchor != Cue.ANCHOR_TYPE_START) return false
+        if (cue.position != Cue.DIMEN_UNSET && kotlin.math.abs(cue.position - 0.5f) > 0.05f) return false
+        val y = g.frameTop + cue.line * g.frameHeight
+        return y <= g.pictureTop + g.pictureHeight * 0.15f
     }
 
     private fun adjustPicture(cue: Cue, bitmap: Bitmap, g: Geometry): Cue {
@@ -335,6 +368,17 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
     private fun area() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.START)
 
     private companion object {
+        /** Lines in a bar sit this much of their usual spacing apart (their letters keep their size). */
+        const val TIGHT_LINES = 0.85f
+
+        /** [text] with its lines closer together ([TightLines]). */
+        fun tight(text: CharSequence): CharSequence {
+            if (text.isEmpty()) return text
+            val spans = SpannableString(text)
+            spans.setSpan(TightLines(TIGHT_LINES), 0, spans.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+            return spans
+        }
+
         /** The small copy: enough rows to place a bar's edge within about half a percent. */
         const val COLS = 64
         const val ROWS = 180
@@ -349,3 +393,20 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
 internal fun PlayerView.subtitlePlacement(): SubtitlePlacement =
     (0 until childCount).map { getChildAt(it) }.filterIsInstance<AssSubtitleView>().firstNotNullOfOrNull { it.placement }
         ?: SubtitlePlacement(this)
+
+/**
+ * Lines closer together, each [share] of its usual height (taken evenly above and below its letters).
+ * A [LanguageFeatureSpan] so that Media3 keeps it when it drops a file's own styling.
+ */
+@OptIn(UnstableApi::class)
+private class TightLines(private val share: Float) : LineHeightSpan, LanguageFeatureSpan {
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        val cut = ((fm.descent - fm.ascent) * (1 - share)).roundToInt()
+        val over = cut / 2
+        val under = cut - over
+        fm.ascent += over
+        fm.top += over
+        fm.descent -= under
+        fm.bottom -= under
+    }
+}
