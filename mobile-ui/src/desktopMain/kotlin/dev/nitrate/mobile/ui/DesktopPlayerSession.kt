@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.playback.marginsInFrame
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import dev.nitrate.android.AppContainer
@@ -180,6 +181,20 @@ class DesktopPlayerSession(
 
     private var tracks: TrackSetup? = null
 
+    /** Black bars inside the playing video, as the Companion measured them (null: none known). */
+    private var bars: dev.nitrate.core.playback.Letterbox? = null
+
+    /** Asks the server for [itemId]'s black bars, and places the subtitles in them when they're known. */
+    private fun askForBars(itemId: String) {
+        bars = null
+        scope.launch {
+            val found = runCatching { server.serverBars(itemId) }.getOrNull() ?: return@launch
+            if (_item.value?.id != itemId) return@launch
+            bars = found
+            applySubtitles()
+        }
+    }
+
     // ---- Smart subtitle styling ----
 
     private val _subtitleLook = MutableStateFlow(dev.nitrate.core.playback.SubtitleLook.SMART)
@@ -251,12 +266,14 @@ class DesktopPlayerSession(
         smartJob = scope.launch {
             val style = container.playbackSettings.current().subtitleStyle
             val look = _subtitleLook.value
-            player.setSubtitleStyle(dev.nitrate.core.playback.MpvSubtitleOptions.of(style, look, if (p.fontFiles.isEmpty()) DesktopSubtitleFonts.dir() else null))
+            // Bars inside the video (a scope film encoded 16:9): mpv draws over the whole frame, so the lines are told where they are.
+            val frame = style.marginsInFrame(bars)
+            player.setSubtitleStyle(dev.nitrate.core.playback.MpvSubtitleOptions.of(style, look, if (p.fontFiles.isEmpty()) DesktopSubtitleFonts.dir() else null, frame))
             val stream = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == p.subtitleIndex }
             val trackId = MpvTracks.subtitleId(p, p.subtitleIndex)
             val smart = look == dev.nitrate.core.playback.SubtitleLook.SMART || look == dev.nitrate.core.playback.SubtitleLook.SMART_MINE
             val own = if (stream == null || !smart || stream.delivery == dev.nitrate.core.model.SubtitleDelivery.ENCODE) null
-            else withContext(Dispatchers.IO) { runCatching { smartScript(p, item, stream, look, style) }.getOrNull() }
+            else withContext(Dispatchers.IO) { runCatching { smartScript(p, item, stream, look, style, frame) }.getOrNull() }
             // The second subtitles drawn in the same script, so they're kept apart from the main ones.
             val second = _second.value?.takeIf { it.index != p.subtitleIndex }
             val merged = if (own != null && second != null) dev.nitrate.core.playback.SmartSubtitles.withSecond(own, second.cues, style.scale) else null
@@ -296,7 +313,7 @@ class DesktopPlayerSession(
     }
 
     /** The script to show for [stream] in a smart look, or null when the track's own shows as it is. */
-    private suspend fun smartScript(p: PlaybackPlan, item: MediaItem, stream: dev.nitrate.core.model.MediaStream, look: dev.nitrate.core.playback.SubtitleLook, style: dev.nitrate.core.playback.SubtitleStyle): String? {
+    private suspend fun smartScript(p: PlaybackPlan, item: MediaItem, stream: dev.nitrate.core.model.MediaStream, look: dev.nitrate.core.playback.SubtitleLook, style: dev.nitrate.core.playback.SubtitleStyle, frame: dev.nitrate.core.playback.FrameMargins? = null): String? {
         val index = stream.index
         if (dev.nitrate.core.playback.isPlainTextSubtitle(stream.codec)) {
             val local = p.externalSubtitles.firstOrNull { it.streamIndex == index && !it.url.startsWith("http") }?.url
@@ -304,7 +321,7 @@ class DesktopPlayerSession(
             val lines = if (download != null) dev.nitrate.core.playback.SmartLines.NONE
             else runCatching { server.smartLines(p.itemId, index) }.getOrDefault(dev.nitrate.core.playback.SmartLines.NONE)
             if (!lines.complete) waitForPicture(p.itemId, index)
-            return dev.nitrate.core.playback.SmartSubtitles.toAss(dev.nitrate.core.playback.SmartSubtitles.parse(text), lines, style, look, container.showLookFor(item))
+            return dev.nitrate.core.playback.SmartSubtitles.toAss(dev.nitrate.core.playback.SmartSubtitles.parse(text), lines, style, look, container.showLookFor(item), frame)
         }
         if (!dev.nitrate.core.playback.isStyledSubtitle(stream.codec)) return null
         val local = p.assScripts[index]
@@ -330,6 +347,7 @@ class DesktopPlayerSession(
             runCatching {
                 val item = server.getItem(itemId)
                 _item.value = item
+                askForBars(item.id)
                 PlayingMarker.titled(item.spokenTitle)
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
                 tracks = runCatching { container.trackSetup(item) }.getOrNull()
@@ -355,6 +373,7 @@ class DesktopPlayerSession(
                 download = record
                 counts = container.downloadCounts(record.item)
                 _item.value = record.item
+                askForBars(record.item.id)
                 PlayingMarker.titled(record.item.spokenTitle)
                 val p = downloads.chosenPlaybackPlan(record) ?: error(getString(Res.string.desktop_player_session_download_file_missing))
                 val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record, counts)

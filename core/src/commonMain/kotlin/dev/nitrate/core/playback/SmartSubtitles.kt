@@ -393,7 +393,7 @@ object SmartSubtitles {
      * their sign (its place, slant and colours, following a slow pan; [typeset]), and lines moved to
      * the top while writing sits low in the picture.
      */
-    fun toAss(original: List<SmartCue>, lines: SmartLines, chosen: SubtitleStyle, look: SubtitleLook, show: ShowLook): String {
+    fun toAss(original: List<SmartCue>, lines: SmartLines, chosen: SubtitleStyle, look: SubtitleLook, show: ShowLook, frame: FrameMargins? = null): String {
         // Sound descriptions as chosen, or by default as the track is (hearing-impaired or not).
         val style = chosen.copy(sounds = chosen.sounds.forTrack(original))
         val mine = look == SubtitleLook.SMART_MINE
@@ -402,7 +402,8 @@ object SmartSubtitles {
             else -> show.font
         }
         val size = (PLAY_RES_Y * SMART_TEXT_SHARE * style.scale).roundToInt()
-        val marginV = (style.bottomMargin * PLAY_RES_Y).roundToInt()
+        // [frame]: the frame carries black bars of its own, and the lines go in them (mpv draws over the whole frame).
+        val marginV = ((frame?.bottom ?: style.bottomMargin) * PLAY_RES_Y).roundToInt()
         val text = style.textColor
         val accent = if (mine) text else show.accent
         val accent2 = if (mine) text else show.accent2
@@ -469,7 +470,14 @@ object SmartSubtitles {
             // The edge softened a little, as fansubs do (not on a box).
             val soft = if (border != 3 && kind != LineKind.SIGN) "\\blur$SMART_BLUR" else ""
             if (top || soft.isNotEmpty()) body = "{$soft${if (top) "\\an8" else ""}}$body"
-            "Dialogue: 0,${assTime(cue.startMs)},${assTime(cue.endMs)},$name,,0,0,0,,$body"
+            // In bars inside the frame: a top line in the bar above, a line on its own higher than two.
+            val ownMargin = when {
+                frame == null -> 0
+                top -> (frame.top * PLAY_RES_Y).roundToInt().coerceAtLeast(1)
+                "\\N" !in body -> (frame.oneLine * PLAY_RES_Y).roundToInt().coerceAtLeast(1)
+                else -> 0
+            }
+            "Dialogue: 0,${assTime(cue.startMs)},${assTime(cue.endMs)},$name,,0,0,$ownMargin,,$body"
         }
         return buildString {
             append("[Script Info]\nScriptType: v4.00+\nPlayResX: $PLAY_RES_X\nPlayResY: $PLAY_RES_Y\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n")
@@ -764,7 +772,8 @@ object MpvSubtitleOptions {
     /** mpv's own size for subtitles at scale 1 (its default, on a 720-line canvas). */
     private const val MPV_SIZE = 55.0
 
-    fun of(style: SubtitleStyle, look: SubtitleLook, fontsDir: String?): List<Pair<String, String>> {
+    /** [frame]: the video carries black bars of its own ([SubtitleStyle.marginsInFrame]): lines go in them. */
+    fun of(style: SubtitleStyle, look: SubtitleLook, fontsDir: String?, frame: FrameMargins? = null): List<Pair<String, String>> {
         fun colour(argb: Long): String {
             val a = ((argb shr 24) and 0xFF).toInt()
             val r = ((argb shr 16) and 0xFF).toInt()
@@ -783,7 +792,7 @@ object MpvSubtitleOptions {
             "sub-back-color" to colour(if (style.background == SubtitleBackground.SOLID) 0xFF000000L else 0x99000000L),
             "sub-border-size" to if (!boxed && style.edge == SubtitleEdge.OUTLINE) "3" else "0",
             "sub-shadow-offset" to if (!boxed && style.edge == SubtitleEdge.SHADOW) "2" else "0",
-            "sub-margin-y" to (style.bottomMargin * 720).toInt().toString(),
+            "sub-margin-y" to ((frame?.bottom ?: style.bottomMargin) * 720).toInt().toString(),
             // Subtitles in the black bars (plain and styled alike), or kept inside the picture.
             "sub-use-margins" to if (style.inBars) "yes" else "no",
             "sub-ass-use-margins" to if (style.inBars) "yes" else "no",

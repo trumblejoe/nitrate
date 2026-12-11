@@ -97,6 +97,34 @@ fun SubtitleStyle.barsAround(viewHeight: Int, pictureTop: Int, pictureHeight: In
     return SubtitleBars(above, below, forTwo, forOne)
 }
 
+/**
+ * Where subtitles sit for a player that draws them over the video's whole frame (mpv), when the
+ * frame carries black bars of its own ([Letterbox]): [bottom] for the lowest of two or more lines,
+ * [oneLine] for a line on its own, and [top] for a line placed at the top, each measured from that
+ * edge of the frame as a share of its height.
+ */
+data class FrameMargins(val bottom: Float, val oneLine: Float, val top: Float)
+
+/**
+ * The [FrameMargins] that put subtitles in the bars inside a frame ([letterbox]), as [barsAround]
+ * places them around a picture; null with the setting off, no bars, or none known.
+ */
+fun SubtitleStyle.marginsInFrame(letterbox: Letterbox?): FrameMargins? {
+    if (!inBars || letterbox == null || (letterbox.top <= 0f && letterbox.bottom <= 0f)) return null
+    val h = FRAME_UNITS
+    val top = (letterbox.top * h).roundToInt()
+    val picture = h - top - (letterbox.bottom * h).roundToInt()
+    if (picture <= 0) return null
+    val bars = barsAround(h, top, picture)
+    if (bars.below <= 0 && bars.above <= 0) return null
+    val line = picture * lineShare
+    // A top line in the middle of the bar above, as a line on its own below.
+    val fromTop = if (bars.above > 0) ((bars.above - line) / 2f).coerceAtLeast(bars.margin.toFloat()) else bars.margin.toFloat()
+    return FrameMargins(bars.margin.toFloat() / h, bars.oneLine.toFloat() / h, fromTop / h)
+}
+
+private const val FRAME_UNITS = 10_000
+
 /** The least margin under subtitles in a black bar, as a share of the view's height. */
 const val MIN_BAR_MARGIN = 0.02f
 

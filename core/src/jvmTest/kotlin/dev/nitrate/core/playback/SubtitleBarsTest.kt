@@ -2,6 +2,8 @@ package dev.nitrate.core.playback
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.math.roundToInt
 
@@ -67,5 +69,34 @@ class SubtitleBarsTest {
         val off = MpvSubtitleOptions.of(style.copy(inBars = false), SubtitleLook.SMART, null).toMap()
         assertEquals("no", off["sub-use-margins"])
         assertEquals("no", off["sub-ass-use-margins"])
+    }
+
+    @Test fun barsInsideTheFrameGiveMpvMarginsInThem() {
+        // A scope film encoded 16:9: 12.8% bars above and below, inside the frame.
+        val box = Letterbox(0.128f, 0.128f)
+        val m = assertNotNull(style.marginsInFrame(box))
+        // Two lines fit the bar; one alone sits higher, still in the bar; a top line sits in the bar above.
+        assertTrue(m.bottom >= MIN_BAR_MARGIN - 0.0001f && m.bottom < 0.128f)
+        assertTrue(m.oneLine > m.bottom && m.oneLine < 0.128f)
+        assertTrue(m.top > 0f && m.top < 0.128f)
+        val options = MpvSubtitleOptions.of(style, SubtitleLook.SMART, null, m).toMap()
+        assertEquals((m.bottom * 720).toInt().toString(), options["sub-margin-y"])
+        // Nothing known, no bars, or the setting off: the user's margin.
+        assertNull(style.marginsInFrame(null))
+        assertNull(style.marginsInFrame(Letterbox(0f, 0f)))
+        assertNull(style.copy(inBars = false).marginsInFrame(box))
+    }
+
+    @Test fun theSmartScriptPutsOneLineHigherThanTwoInTheBar() {
+        val m = assertNotNull(style.marginsInFrame(Letterbox(0.128f, 0.128f)))
+        val cues = listOf(SmartCue(0, 2_000, "Just one line."), SmartCue(3_000, 5_000, "First of two,\nand the second."))
+        val script = SmartSubtitles.toAss(cues, SmartLines.NONE, style, SubtitleLook.SMART, ShowLook.PLAIN, m)
+        val events = script.lines().filter { it.startsWith("Dialogue:") }
+        fun marginOf(line: String) = line.split(",")[7].toInt()
+        assertEquals((m.oneLine * 1080).roundToInt(), marginOf(events.first { "Just one line" in it }))
+        // Two lines take the style's margin (0 on the event): the bar's lowest.
+        assertEquals(0, marginOf(events.first { "First of two" in it }))
+        val dialogueStyle = script.lines().first { it.startsWith("Style: Dialogue,") }
+        assertEquals((m.bottom * 1080).roundToInt(), dialogueStyle.split(",")[21].toInt())
     }
 }

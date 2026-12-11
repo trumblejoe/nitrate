@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.playback.marginsInFrame
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.string
 import dev.nitrate.android.AppContainer
@@ -240,6 +241,30 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         val inBars = if (container.playbackSettings.current().subtitleStyle.inBars) "yes" else "no"
         m.setProperty("sub-use-margins", inBars)
         m.setProperty("sub-ass-use-margins", inBars)
+        placeInBars(m)
+    }
+
+    /** Black bars inside the playing video, as the Companion measured them (null: none known). */
+    private var bars: dev.nitrate.core.playback.Letterbox? = null
+
+    /**
+     * Bars inside the video (a scope film encoded 16:9): mpv draws over the whole frame, so its
+     * lines are lifted into the bottom bar, as low as two lines need; else its own margin.
+     */
+    private suspend fun placeInBars(m: MpvPlayer) {
+        val frame = container.playbackSettings.current().subtitleStyle.marginsInFrame(bars)
+        m.setProperty("sub-margin-y", ((frame?.bottom ?: MPV_MARGIN_SHARE) * 720).toInt().toString())
+    }
+
+    /** Asks the server for [itemId]'s black bars, and places mpv's subtitles in them when they're known. */
+    private fun askForBars(itemId: String) {
+        bars = null
+        scope.launch {
+            val found = runCatching { server.serverBars(itemId) }.getOrNull() ?: return@launch
+            if (_item.value?.id != itemId) return@launch
+            bars = found
+            mpv?.takeIf { usingMpv }?.let { placeInBars(it) }
+        }
     }
 
     /**
@@ -305,6 +330,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             runCatching {
                 val item = server.getItem(itemId)
                 _item.value = item
+                askForBars(item.id)
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
                 tracks = runCatching { container.trackSetup(item) }.getOrNull()
                 play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex)
@@ -337,6 +363,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 download = record
                 counts = container.downloadCounts(record.item)
                 _item.value = record.item
+                askForBars(record.item.id)
                 val p = downloads.chosenPlaybackPlan(record) ?: error(getString(Res.string.apple_player_session_download_file_missing))
                 val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record, counts)
                 val fileContainer = p.source.container.orEmpty().lowercase()
@@ -634,3 +661,6 @@ private fun AVPlayer.positionMs(): Long {
     val seconds = CMTimeGetSeconds(currentTime())
     return if (seconds.isNaN()) 0 else (seconds * 1000).toLong()
 }
+
+/** mpv's own bottom margin for subtitles (22 lines of its 720), used when no bars are known. */
+private const val MPV_MARGIN_SHARE = 22f / 720f
