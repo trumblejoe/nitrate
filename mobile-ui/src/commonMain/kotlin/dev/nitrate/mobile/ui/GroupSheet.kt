@@ -4,6 +4,15 @@ import dev.nitrate.android.words.said
 import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.text.style.TextOverflow
+import dev.nitrate.core.companion.ConversationLine
+import dev.nitrate.core.companion.TimelineNote
 import dev.nitrate.core.companion.Emojis
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -79,6 +88,10 @@ import dev.nitrate.mobile.ui.res.group_sheet_no_messages
 import dev.nitrate.mobile.ui.res.group_sheet_nobody_here
 import dev.nitrate.mobile.ui.res.group_sheet_same_room
 import dev.nitrate.mobile.ui.res.group_sheet_send
+import dev.nitrate.mobile.ui.res.group_sheet_chat_options
+import dev.nitrate.mobile.ui.res.group_sheet_close_chat
+import dev.nitrate.mobile.ui.res.group_page_replying_to
+import dev.nitrate.mobile.ui.res.group_page_stop_replying
 import dev.nitrate.mobile.ui.res.group_sheet_send_failed
 import dev.nitrate.mobile.ui.res.group_sheet_show_missed
 import dev.nitrate.mobile.ui.res.group_sheet_start_session
@@ -122,7 +135,7 @@ private enum class GroupPage { MAIN, ROOM }
  * The group panel as a sheet (the player's group button opens it): the top line says what this play
  * is for ("Group · Tommy & Suzy", "Individual": chosen before playing, locked while it plays) or "In a
  * Group Watch Session with Tommy"; "Watching in the same room" (Group); then "Start a Group Watch Session" (in one: leave
- * it, or end it for everyone when the user started it). The chat is the Chat button's ([ChatPanelSheet]).
+ * it, or end it for everyone when the user started it). The chat is the Chat button's ([PlayerChatPane]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -185,66 +198,96 @@ private fun GroupMain(
     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 
-/** The chat sheet wired to the app (see [ChatPanelSheet]). */
+/**
+ * The player's chat left open as it moved on to the next episode (Up Next, Still watching, the
+ * queue): the next player opens with it too, once, within a few minutes. In memory only.
+ */
+internal object ChatKeptOpen {
+    private var open = false
+    private var atMs = 0L
+
+    fun left(open: Boolean) {
+        this.open = open
+        atMs = dev.nitrate.android.nowMs()
+    }
+
+    fun take(): Boolean {
+        val kept = open && dev.nitrate.android.nowMs() - atMs < 5 * 60_000L
+        open = false
+        return kept
+    }
+}
+
+/** The title's quick replies (the usual ones until its own are worked out: an episode's show is asked for once). */
 @Composable
-fun PlayerChatSheet(
+private fun rememberPicks(actions: AppActions, item: MediaItem?): QuickPicks {
+    val container = actions.container
+    val picks by produceState(QuickReplies.forTitle(item), item?.id) {
+        if (item != null) value = container.quickPicks(item)
+    }
+    return picks
+}
+
+/**
+ * The player's chat beside the picture (held sideways) or under it (held upright), in the
+ * player's split ([PlayerLayout]): the Chat button opens it, and its close button (or Back)
+ * closes it. See [Conversation].
+ */
+@Composable
+fun PlayerChatPane(
     actions: AppActions,
     chip: WithChip?,
     item: MediaItem?,
     chat: TimelineChat,
     chatTitle: String?,
     positionMs: () -> Long,
-    onDismiss: () -> Unit,
+    onClose: () -> Unit,
 ) {
     val container = actions.container
-    // The title's quick replies (the usual ones until its own are worked out: an episode's show is asked for once).
-    val picks by produceState(QuickReplies.forTitle(item), item?.id) {
-        if (item != null) value = container.quickPicks(item)
-    }
-    ChatPanelSheet(
+    ChatPane(
         chat = chat,
         who = WithChip.chatWho(chip, chatTitle).text(),
         positionMs = positionMs,
-        picks = picks,
+        picks = rememberPicks(actions, item),
         onTurn = { on -> turnGroupChat(actions, chat, on, positionMs()) },
-        onDismiss = onDismiss,
+        reactions = container.companionOffers("notereactions"),
+        replies = container.companionOffers("notereplies"),
+        onClose = onClose,
     )
 }
 
-/**
- * The player's chat as a sheet (the Chat button opens it, fully up): which conversation this is
- * ("Group chat · Will", "Replaying 2026/10/02 · Will"; chosen before playing, on the details page)
- * with Turn off for this playback; then what was said up to here, the title's quick lines (one tap
- * each) and the message box with its emoji button.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The chat as a pane (see [PlayerChatPane]). */
 @Composable
-fun ChatPanelSheet(
+fun ChatPane(
     chat: TimelineChat,
-    /** Who it's with ("Will", "Tommy & Suzy"). */
     who: String?,
     positionMs: () -> Long = { 0L },
     picks: QuickPicks = QuickPicks.PLAIN,
     onTurn: (Boolean) -> Unit = {},
-    onDismiss: () -> Unit,
+    reactions: Boolean = false,
+    replies: Boolean = false,
+    onClose: () -> Unit,
     /** Opens with the emoji list showing (screenshots). */
     showEmojis: Boolean = false,
     /** The device's offset from UTC (minutes) at a moment, for a replay's date. */
     offsetAt: (Long) -> Int = { (timeZoneOffsetMsAt(it) / 60_000).toInt() },
 ) {
-    NitrateSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).imePadding(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Conversation(chat, who, positionMs, picks, offsetAt, onTurn, showEmojis)
-        }
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 10.dp).imePadding(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Conversation(chat, who, positionMs, picks, offsetAt, onTurn, showEmojis, reactions, replies, onClose)
     }
 }
 
-/** Which conversation (with Turn off), what was said up to here, quick lines and a message box. */
+/**
+ * Which conversation (with the options, Turn off and Show what I missed, and in a pane its close
+ * button); what was said up to here as bubbles (a tap offers the quick reactions and Reply,
+ * [MessageChoices]; a reaction's chip leaves or takes back the user's own); "Replying to" while
+ * answering; quick lines and the message box.
+ */
 @Composable
-private fun Conversation(
+private fun ColumnScope.Conversation(
     chat: TimelineChat,
     who: String?,
     positionMs: () -> Long,
@@ -252,6 +295,9 @@ private fun Conversation(
     offsetAt: (Long) -> Int,
     onTurn: (Boolean) -> Unit,
     showEmojis: Boolean,
+    reactions: Boolean,
+    replies: Boolean,
+    onClose: () -> Unit,
 ) {
     val on by chat.on.collectAsState()
     val unread by chat.unread.collectAsState()
@@ -264,45 +310,77 @@ private fun Conversation(
     var draft by remember { mutableStateOf("") }
     var sendProblem by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(showEmojis) }
+    var options by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf<ConversationLine.Message?>(null) }
+    var replying by remember { mutableStateOf<TimelineNote?>(null) }
     val closeEmojiLabel = stringResource(Res.string.group_sheet_close_emoji)
     val emojiLabel = stringResource(Res.string.group_sheet_emoji)
+    val answerable = chat.answerable
+    val canChoose = answerable && (reactions || replies)
     val list = rememberLazyListState()
     LaunchedEffect(Unit) { chat.opened() }
     // Open: what pops up meanwhile is seen.
     LaunchedEffect(unread) { if (unread > 0) chat.read() }
     LaunchedEffect(history.size) { if (history.isNotEmpty()) list.animateScrollToItem(history.size - 1) }
     fun send(text: String, kind: ChatKind) {
+        val answering = replying.takeIf { kind == ChatKind.TEXT }
         scope.launch {
-            chat.send(text, kind, positionMs())
-                .onSuccess { if (kind == ChatKind.TEXT) draft = ""; sendProblem = null }
+            chat.send(text, kind, positionMs(), answering)
+                .onSuccess { if (kind == ChatKind.TEXT) { draft = ""; replying = null }; sendProblem = null }
                 .onFailure { sendProblem = it.said() ?: getString(Res.string.group_sheet_send_failed) }
         }
     }
-    // Which conversation this is (chosen before playing), and Turn off for this playback.
+    fun react(note: TimelineNote, emoji: String, add: Boolean) {
+        scope.launch { chat.react(note, emoji, add).onFailure { sendProblem = it.said() ?: getString(Res.string.group_sheet_send_failed) } }
+    }
+    // Which conversation this is (chosen before playing), its options, and close.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt).text() else stringResource(Res.string.group_sheet_chat_off),
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        if (on) TextButton(onClick = { onTurn(false) }) { Text(stringResource(Res.string.group_sheet_turn_off)) }
+        if (on) Box {
+            IconButton(onClick = { options = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.group_sheet_chat_options)) }
+            DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
+                if (missed.isNotEmpty()) DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.group_sheet_show_missed, missed.size)) },
+                    onClick = { options = false; chat.showMissed() },
+                )
+                DropdownMenuItem(text = { Text(stringResource(Res.string.group_sheet_turn_off)) }, onClick = { options = false; onTurn(false) })
+            }
+        }
+        IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(Res.string.group_sheet_close_chat)) }
     }
     if (!on) {
         androidx.compose.material3.Button(onClick = { onTurn(true) }) { Text(stringResource(Res.string.group_sheet_turn_on)) }
         return
     }
-    if (missed.isNotEmpty()) TextButton(onClick = { chat.showMissed() }) { Text(stringResource(Res.string.group_sheet_show_missed, missed.size)) }
-    LazyColumn(Modifier.fillMaxWidth().heightIn(min = 60.dp, max = 300.dp), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (history.isEmpty()) item {
+    // The emoji list takes the messages' place.
+    if (picking) EmojiList(Emojis.groupsFor(picks), Modifier.weight(1f)) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
+    else LazyColumn(
+        Modifier.weight(1f).fillMaxWidth(),
+        state = list, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+    ) {
+        if (history.isEmpty()) item("empty") {
             Text(stringResource(Res.string.group_sheet_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(history, key = { it.id }) { n ->
-            Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(n.userName, style = MaterialTheme.typography.labelMedium, color = accentColor(), fontWeight = FontWeight.Bold)
-                    Text(formatClock(n.positionMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (n.kind == ChatKind.REACTION) Text(n.text, fontSize = 28.sp) else Text(Notes.text(n).text(), style = MaterialTheme.typography.bodyMedium)
+            val line = chat.line(n)
+            MessageBubble(
+                line,
+                onChoose = if (canChoose) ({ choosing = line }) else null,
+                onReaction = if (reactions && answerable) ({ r -> react(n, r.emoji, !r.mine) }) else null,
+            )
+        }
+    }
+    replying?.let { note ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.group_page_replying_to, note.userName), style = MaterialTheme.typography.labelMedium, color = accentColor())
+                Text(note.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            IconButton(onClick = { replying = null }) { Icon(Icons.Default.Close, stringResource(Res.string.group_page_stop_replying)) }
         }
     }
     // Its characters' names and short lines: one tap sends.
@@ -324,16 +402,23 @@ private fun Conversation(
             Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.group_sheet_send), tint = accentColor())
         }
     }
-    if (picking) EmojiList(Emojis.groupsFor(picks)) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
     sendProblem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    choosing?.let { line ->
+        MessageChoices(
+            line, reactions = reactions, reply = replies,
+            onReact = { emoji -> choosing = null; react(line.note, emoji, line.reactions.none { it.emoji == emoji && it.mine }) },
+            onReply = { choosing = null; replying = line.note },
+            onDismiss = { choosing = null },
+        )
+    }
 }
 
 /** The full emoji list under the message box, by heading ("For this" first); a tap sends one. */
 @Composable
-internal fun EmojiList(groups: List<dev.nitrate.core.companion.EmojiGroup>, onPick: (String) -> Unit) {
+internal fun EmojiList(groups: List<dev.nitrate.core.companion.EmojiGroup>, modifier: Modifier = Modifier.heightIn(max = 280.dp), onPick: (String) -> Unit) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         androidx.compose.foundation.lazy.grid.GridCells.Adaptive(44.dp),
-        Modifier.fillMaxWidth().heightIn(max = 280.dp),
+        modifier.fillMaxWidth(),
     ) {
         groups.forEach { group ->
             item(key = "h-${group.name.code()}", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {

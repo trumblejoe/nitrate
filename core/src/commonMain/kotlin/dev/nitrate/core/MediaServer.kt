@@ -150,6 +150,12 @@ interface MediaServer {
     suspend fun pinNote(itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String, sessionId: String?, groupIds: List<String>?): dev.nitrate.core.companion.TimelineNote =
         pinNote(itemId, positionMs, kind, text, sessionId)
 
+    /** The same, answering [replyTo] (`notereplies`; servers without it get a plain message). */
+    suspend fun pinNote(
+        itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String, sessionId: String?, groupIds: List<String>?,
+        replyTo: dev.nitrate.core.companion.TimelineNote?,
+    ): dev.nitrate.core.companion.TimelineNote = pinNote(itemId, positionMs, kind, text, sessionId, groupIds)
+
     /**
      * "Bring our earlier notes" (`livenotes`): while the live session [sessionId] lasts, everyone in
      * it gets the caller's readable notes that went to watch group [groupId] as playback passes them,

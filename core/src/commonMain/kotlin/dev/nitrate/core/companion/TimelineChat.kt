@@ -181,6 +181,17 @@ class NoteClock(private val selfId: () -> String?) {
         return notes.filter { (it.live || it.positionMs <= reachedMs) && (since == null || it.positionMs >= since || it.live || it.userId == selfId()) }
     }
 
+    /** A loaded note by id (null: not on this part, or not loaded). */
+    fun find(id: String): TimelineNote? = notes.firstOrNull { it.id == id }
+
+    /** Whether the viewer may read [note] yet: their own, a live one, or one at or before where they've got. */
+    fun reached(note: TimelineNote): Boolean = note.live || note.userId == selfId() || note.positionMs <= reachedMs
+
+    /** [note]'s reactions changed (the viewer reacted). */
+    fun reactions(note: TimelineNote) {
+        notes = notes.map { if (it.id == note.id) it.copy(reactions = note.reactions) else it }
+    }
+
     /** Others' notes passed before group chat was turned on in this playback ("Show what I missed"). */
     fun missed(): List<TimelineNote> {
         val since = onSinceMs ?: return emptyList()
@@ -611,6 +622,34 @@ class TimelineChat(
         publish()
     }
 
+    /**
+     * A message as the chat shows it: the message it answers quoted only once the viewer has reached
+     * it (else who wrote it, further on; one on another part isn't quoted), its reactions counted.
+     */
+    fun line(note: TimelineNote): ConversationLine.Message {
+        val me = selfId()
+        val reply = note.replyTo?.let { id ->
+            clock.find(id)?.let { target -> if (clock.reached(target)) Reply.Quoted(target) else Reply.FurtherOn(target.userName) }
+        }
+        return ConversationLine.Message(note, mine = note.userId == me, between = false, new = false, reply = reply, reactions = Conversations.reactions(note, me))
+    }
+
+    /** Whether what's written here can answer a message or take reactions: not the viewer's own Individual thread. */
+    val answerable: Boolean
+        get() = !(chatsMode && sessionId == null && _soloAvailable.value && (focus?.isEmpty() == true || _groups.value.isEmpty()))
+
+    /** Leaves or takes back the viewer's reaction to [note] (Companion `notereactions`). */
+    suspend fun react(note: TimelineNote, emoji: String, on: Boolean): Result<TimelineNote> =
+        runCatching { server.react(note, emoji, on) }.onSuccess { changed ->
+            fun List<TimelineNote>.swap() = map { if (it.id == changed.id) it.copy(reactions = changed.reactions) else it }
+            pageNotes = pageNotes.swap()
+            brought = brought.swap()
+            along = along.swap()
+            here = here.swap()
+            clock.reactions(changed)
+            publish()
+        }
+
     /** "Show what I missed": the history includes what came before turning it on. */
     fun showMissed() {
         _showAll.value = true
@@ -627,14 +666,14 @@ class TimelineChat(
      * the session (its participants get it at once), else for the viewer's watch groups on the
      * title. Older servers without `livenotes` get it twice, as before: to the live group and pinned.
      */
-    suspend fun send(text: String, kind: ChatKind, positionMs: Long): Result<TimelineNote> {
+    suspend fun send(text: String, kind: ChatKind, positionMs: Long, replyTo: TimelineNote? = null): Result<TimelineNote> {
         val id = itemId ?: return Result.failure(WordsException(words("chat_nothing_playing")))
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return Result.failure(ChatRejected(words("chat_empty"), tooFast = false))
         val session = sessionId
-        if (chatsMode) return sendToChat(id, trimmed, kind, positionMs, session)
+        if (chatsMode) return sendToChat(id, trimmed, kind, positionMs, session, replyTo)
         if (session != null && liveNotes()) {
-            return runCatching { server.pinNote(id, positionMs, kind, trimmed, sessionId = session) }.onSuccess {
+            return runCatching { if (replyTo == null) server.pinNote(id, positionMs, kind, trimmed, sessionId = session) else server.pinNote(id, positionMs, kind, trimmed, session, null, replyTo) }.onSuccess {
                 clock.own(it)
                 publish()
             }
@@ -646,8 +685,8 @@ class TimelineChat(
         val liveSent = live?.takeIf { session != null }?.send(trimmed, kind, positionMs)
         val pinned = when {
             _groups.value.isEmpty() -> null
-            to != null -> runCatching { server.pinNote(id, positionMs, kind, trimmed, null, to) }
-            else -> runCatching { server.pinNote(id, positionMs, kind, trimmed) }
+            to != null -> runCatching { if (replyTo == null) server.pinNote(id, positionMs, kind, trimmed, null, to) else server.pinNote(id, positionMs, kind, trimmed, null, to, replyTo) }
+            else -> runCatching { if (replyTo == null) server.pinNote(id, positionMs, kind, trimmed) else server.pinNote(id, positionMs, kind, trimmed, null, null, replyTo) }
         }
         val note = pinned?.getOrNull()
             ?: liveSent?.getOrNull()?.let { Notes.fromLive(it, id, positionMs) }
@@ -658,7 +697,7 @@ class TimelineChat(
     }
 
     /** Written into the group's current thread (the server picks it): for the groups this counts for, or in the live session; Individual, into the viewer's own thread. */
-    private suspend fun sendToChat(id: String, text: String, kind: ChatKind, positionMs: Long, session: String?): Result<TimelineNote> {
+    private suspend fun sendToChat(id: String, text: String, kind: ChatKind, positionMs: Long, session: String?, replyTo: TimelineNote?): Result<TimelineNote> {
         val to = focus
         if (session == null && _soloAvailable.value && (to?.isEmpty() == true || _groups.value.isEmpty())) {
             return runCatching { server.pinSoloNote(id, positionMs, kind, text) }.onSuccess { note ->
@@ -681,7 +720,7 @@ class TimelineChat(
             )
         }
         return runCatching {
-            server.pinNote(id, positionMs, kind, text, session, to.takeIf { session == null })
+            if (replyTo == null) server.pinNote(id, positionMs, kind, text, session, to.takeIf { session == null }) else server.pinNote(id, positionMs, kind, text, session, to.takeIf { session == null }, replyTo)
         }.onSuccess { note ->
             here = here + note
             clock.own(note)

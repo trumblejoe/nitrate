@@ -157,9 +157,15 @@ actual fun PlayerScreen(
     val still = actions.container.stillWatching
     var stillAsk by remember { mutableStateOf<MediaItem?>(null) }
     val askStill by actions.container.playbackSettings.settings.map { it.askStillWatching }.collectAsState(true)
+    // The chat beside the picture (sideways) or under it (upright); moving on to the next one, it stays as it was (ChatKeptOpen).
+    var chatOpen by remember { mutableStateOf(false) }
+    fun playNext(next: MediaItem) {
+        ChatKeptOpen.left(chatOpen)
+        onPlayNext?.invoke(next)
+    }
     val rollOn by rememberUpdatedState { next: MediaItem ->
         if (askStill && still.shouldAsk()) stillAsk = next
-        else { still.rollingOn(next.id); onPlayNext?.invoke(next) }
+        else { still.rollingOn(next.id); playNext(next) }
     }
     // At the end: roll into the next episode unless Up Next was dismissed.
     var sleepAtEndRef by remember { mutableStateOf(false) }
@@ -274,8 +280,8 @@ actual fun PlayerScreen(
     val enabledPlugins by actions.container.plugins.enabledIds.collectAsState(emptySet())
     val canWrite = WritingPlugin.id in enabledPlugins
     var writing by rememberSaveable { mutableStateOf(false) }
-    FullscreenPlayback(lockLandscape = !writing)
-    BackHandler(onBack = { if (writing) writing = false else onExit() })
+    FullscreenPlayback(lockLandscape = !writing && !chatOpen)
+    BackHandler(onBack = { if (chatOpen) chatOpen = false else if (writing) writing = false else onExit() })
     val keys = remember { FocusRequester() }
     LaunchedEffect(writing) { if (!writing) runCatching { keys.requestFocus() } }
 
@@ -292,7 +298,7 @@ actual fun PlayerScreen(
     )
     val withChip = company?.chip?.collectAsState()?.value
     var withOpen by remember { mutableStateOf(false) }
-    var chatOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) chatOpen = true }
     // A Group Watch Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(
         actions.container, item?.id, enabled = !local && clipEndMs == null && testPlay == null,
@@ -320,6 +326,7 @@ actual fun PlayerScreen(
     val view = androidx.compose.ui.platform.LocalView.current
     // Easy mode: no swipes or pinches, and only the essential buttons.
     val easy = LocalDisplayPrefs.current.easyMode
+    val chatPane = chatOpen && !easy && groupChat != null && chatAvailable
     val swipesOn by rememberUpdatedState(playbackSettings.swipeControls && !easy)
     val easyNow by rememberUpdatedState(easy)
 
@@ -408,8 +415,8 @@ actual fun PlayerScreen(
     }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     PlayerLayout(
-        writing = writing && canWrite,
-        split = playbackSettings.writingSplit,
+        writing = chatPane || writing && canWrite,
+        split = if (chatPane) dev.nitrate.core.playback.WritingSplit.AUTO else playbackSettings.writingSplit,
         videoAspect = aspect?.toFloat(),
         modifier = Modifier.focusRequester(keys).focusable()
             .pointerInput(Unit) {
@@ -430,7 +437,12 @@ actual fun PlayerScreen(
             }
         },
         pane = {
-            WritingScreen(
+            if (chatPane && groupChat != null) PlayerChatPane(
+                actions, withChip, item, groupChat,
+                chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
+                positionMs = { session.player.currentPosition },
+            ) { chatOpen = false }
+            else WritingScreen(
                 actions, onBack = { writing = false }, pane = true, playback = session.controls,
                 headerActions = {
                     SplitChooser(playbackSettings.writingSplit) { choice ->
@@ -474,7 +486,7 @@ actual fun PlayerScreen(
                 // The group button: who it counts for and Group Watch Sessions (easy mode: who it counts for, said).
                 GroupButton(withChip, easy, onOpen = { withOpen = true }, modifier = Modifier.padding(horizontal = 4.dp))
                 // The chat has its own button, opening on the conversation.
-                if (groupChat != null && chatAvailable && !easy) ChatButton(groupChat, onOpen = { chatOpen = true })
+                if (groupChat != null && chatAvailable && !easy) ChatButton(groupChat, onOpen = { writing = false; chatOpen = true })
                 if (canWrite && !writing && !easy) IconButton(onClick = { writing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.player_screen_write), tint = Color.White) }
                 if ((item?.chapters?.size ?: 0) > 1 && !easy) TextButton(onClick = { dialog = PlayerDialog.CHAPTERS }) { Text(stringResource(Res.string.player_screen_chapters), color = Color.White) }
                 if (lyrics != null) TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) stringResource(Res.string.player_screen_hide_lyrics) else stringResource(Res.string.player_screen_lyrics), color = Color.White) }
@@ -506,7 +518,7 @@ actual fun PlayerScreen(
         LaunchedEffect(progress.positionMs / 1000) { item?.let { i -> actions.container.skipWatch.position(i.id, progress.positionMs, dev.nitrate.android.nowMs()) } }
         if (showUpNext && next != null) {
             val remaining = ((progress.durationMs - progress.positionMs) / 1000).toInt()
-            UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { onPlayNext?.invoke(next) }, onHide = { upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
+            UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { playNext(next) }, onHide = { upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
         }
         // Scenes in the credits: skipped to when the credits start (not in a watch-together group,
         // where a seek moves everyone), else offered; a heads-up when only the tags know of one.
@@ -554,13 +566,13 @@ actual fun PlayerScreen(
             StillWatchingPrompt(
                 next = next,
                 rewind = rewind,
-                onKeepWatching = { stillAsk = null; still.clear(); onPlayNext?.invoke(next) },
+                onKeepWatching = { stillAsk = null; still.clear(); playNext(next) },
                 onGoBack = {
                     stillAsk = null
                     actions.scope.launch {
                         rewind?.let { actions.container.rewindStillWatching(it) }
                         val back = rewind?.let { runCatching { actions.server.getItem(it.back.itemId) }.getOrNull() }
-                        if (back != null) onPlayNext?.invoke(back) else onExit()
+                        if (back != null) playNext(back) else onExit()
                     }
                 },
                 onStop = { stillAsk = null; still.clear(); onExit() },
@@ -594,13 +606,6 @@ actual fun PlayerScreen(
     }
     if (withOpen && !easy && withChip != null) {
         PlayerGroupSheet(actions, company, withChip, item, positionMs = { session.player.currentPosition }) { withOpen = false }
-    }
-    if (chatOpen && !easy && groupChat != null && chatAvailable) {
-        PlayerChatSheet(
-            actions, withChip, item, groupChat,
-            chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
-            positionMs = { session.player.currentPosition },
-        ) { chatOpen = false }
     }
 
     val p = plan

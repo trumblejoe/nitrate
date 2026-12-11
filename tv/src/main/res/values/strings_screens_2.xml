@@ -240,11 +240,9 @@
     <string name="chat_strip_off">Chat is off</string>
     <string name="chat_strip_turn_off">Turn off</string>
     <string name="chat_strip_turn_on">Turn on</string>
-    <string name="chat_strip_hide_so_far">Hide the chat so far</string>
-    <string name="chat_strip_show_so_far">Show the chat so far</string>
     <string name="chat_strip_type_message">Type a message</string>
     <string name="chat_strip_send">Send</string>
-    <string name="chat_strip_so_far_title">The chat so far</string>
+    <string name="chat_column_options">Chat options</string>
     <string name="chat_strip_show_missed">Show what I missed (%1$d)</string>
     <string name="chat_strip_no_messages">No messages up to this point</string>
 

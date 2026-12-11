@@ -37,6 +37,27 @@ class TimelineChatTest {
         assertEquals(listOf("a", "b", "mine", "c"), c.history().map { it.id })
     }
 
+    /** A reply's quote waits until the viewer reaches the message it answers (their own always shows). */
+    @Test fun aMessageIsReachedOnlyOnceItsPointIsPassed() {
+        val c = clock()
+        c.play(0, 30_000)
+        assertTrue(c.reached(c.find("a")!!))
+        assertFalse(c.reached(c.find("c")!!))
+        assertTrue(c.reached(c.find("mine")!!))
+        c.play(31_000, 130_000)
+        assertTrue(c.reached(c.find("c")!!))
+        assertEquals(null, c.find("nowhere"))
+    }
+
+    @Test fun aReactionChangesOnlyThatMessage() {
+        val c = clock()
+        c.play(0, 70_000)
+        val mine = NoteReaction("me", "me", "fire")
+        c.reactions(c.find("b")!!.copy(reactions = listOf(mine)))
+        assertEquals(listOf(mine), c.history().first { it.id == "b" }.reactions)
+        assertEquals(emptyList<NoteReaction>(), c.history().first { it.id == "a" }.reactions)
+    }
+
     @Test fun eachPopsUpOnceAndJumpsSkipWhatTheyPass() {
         val c = clock()
         c.play(0, 15_000)

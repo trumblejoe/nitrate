@@ -142,9 +142,15 @@ actual fun PlayerScreen(
         onDispose { session.onInput = null }
     }
     fun pressed() = session.onInput?.invoke()
+    // Moving on to the next one: the chat stays as it was (ChatKeptOpen).
+    val chatOpenNow = remember { booleanArrayOf(false) }
+    fun playNext(next: MediaItem) {
+        ChatKeptOpen.left(chatOpenNow[0])
+        onPlayNext?.invoke(next)
+    }
     fun rollOn(next: MediaItem) {
         if (askStill?.askStillWatching != false && still.shouldAsk()) stillAsk = next
-        else { still.rollingOn(next.id); onPlayNext?.invoke(next) }
+        else { still.rollingOn(next.id); playNext(next) }
     }
 
     // Sleep timer: pauses at a time, or stops at the end of this instead of rolling on.
@@ -207,6 +213,10 @@ actual fun PlayerScreen(
     val withChip = company?.chip?.collectAsState()?.value
     var withOpen by remember { mutableStateOf(false) }
     var chatOpen by remember { mutableStateOf(false) }
+    chatOpenNow[0] = chatOpen
+    LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) chatOpen = true }
+    // The chat beside the picture (sideways) or under it (upright).
+    val chatPane = chatOpen && !easy && groupChat != null && chatAvailable
     // A Group Watch Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(
         container, item?.id, enabled = !local && clipEndMs == null && testPlay == null,
@@ -214,7 +224,19 @@ actual fun PlayerScreen(
         play = { session.play() }, pause = { session.pause() }, seekTo = { session.seekTo(it) },
     )
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    PlayerLayout(
+        writing = chatPane,
+        split = dev.nitrate.core.playback.WritingSplit.AUTO,
+        videoAspect = null,
+        modifier = Modifier,
+        pane = {
+            if (groupChat != null) PlayerChatPane(
+                actions, withChip, item, groupChat,
+                chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
+                positionMs = { session.currentMs() },
+            ) { chatOpen = false }
+        },
+    ) {
         val engine by session.engine.collectAsState()
         val mpv = session.mpv
         if (engine == IosEngine.MPV && mpv != null) {
@@ -273,7 +295,7 @@ actual fun PlayerScreen(
         LaunchedEffect(positionMs / 1000) { item?.let { i -> container.skipWatch.position(i.id, positionMs, dev.nitrate.android.nowMs()) } }
         if (showUpNext && next != null) {
             val remaining = ((durationMs - positionMs) / 1000).toInt()
-            UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { pressed(); onPlayNext?.invoke(next) }, onHide = { pressed(); upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
+            UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { pressed(); playNext(next) }, onHide = { pressed(); upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
         }
 
         // Scenes in the credits: skipped to when sure (and allowed), else offered or a heads-up.
@@ -319,13 +341,13 @@ actual fun PlayerScreen(
             StillWatchingPrompt(
                 next = next,
                 rewind = rewind,
-                onKeepWatching = { stillAsk = null; still.clear(); onPlayNext?.invoke(next) },
+                onKeepWatching = { stillAsk = null; still.clear(); playNext(next) },
                 onGoBack = {
                     stillAsk = null
                     actions.scope.launch {
                         rewind?.let { container.rewindStillWatching(it) }
                         val back = rewind?.let { runCatching { actions.server.getItem(it.back.itemId) }.getOrNull() }
-                        if (back != null) onPlayNext?.invoke(back) else onExit()
+                        if (back != null) playNext(back) else onExit()
                     }
                 },
                 onStop = { stillAsk = null; still.clear(); onExit() },
@@ -351,13 +373,6 @@ actual fun PlayerScreen(
     val p = plan
     if (withOpen && !easy && withChip != null) {
         PlayerGroupSheet(actions, company, withChip, item, positionMs = { session.currentMs() }) { withOpen = false }
-    }
-    if (chatOpen && !easy && groupChat != null && chatAvailable) {
-        PlayerChatSheet(
-            actions, withChip, item, groupChat,
-            chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
-            positionMs = { session.currentMs() },
-        ) { chatOpen = false }
     }
     if (more && p != null) IosPlayerMore(
         actions, session, p, local, sleepAt, sleepAtEnd, onSleep = { at, end -> sleepAt = at; sleepAtEnd = end },

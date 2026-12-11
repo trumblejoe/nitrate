@@ -1051,12 +1051,21 @@ class JellyfinClient(
         pinNote(itemId, positionMs, kind, text, sessionId, null)
 
     override suspend fun pinNote(itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String, sessionId: String?, groupIds: List<String>?): dev.nitrate.core.companion.TimelineNote =
-        companionApi.pinNote(
+        pinNote(itemId, positionMs, kind, text, sessionId, groupIds, null)
+
+    override suspend fun pinNote(
+        itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String, sessionId: String?, groupIds: List<String>?,
+        replyTo: dev.nitrate.core.companion.TimelineNote?,
+    ): dev.nitrate.core.companion.TimelineNote {
+        val answering = replyTo?.takeIf { companionHas("notereplies") }
+        return companionApi.pinNote(
             NotePostDto(
                 dashless(listOf(itemId)), positionMs, text, if (kind == dev.nitrate.core.companion.ChatKind.REACTION) "Reaction" else "Text", sessionId,
                 groupIds = groupIds?.takeIf { companionHas("notegroups") }?.map { dashless(listOf(it)) },
+                replyTo = answering?.let { dashless(listOf(it.id)) }, replyItemId = answering?.let { dashless(listOf(it.itemId)) },
             ),
         ).toNote()
+    }
 
     override suspend fun bringNotes(sessionId: String, groupId: String?) {
         if (!companionHas("livenotes")) throw WordsException(words("server_unsupported"))

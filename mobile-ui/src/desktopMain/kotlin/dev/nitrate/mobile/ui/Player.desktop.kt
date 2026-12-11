@@ -287,9 +287,14 @@ fun DesktopPlayer(
         onDispose { session.onInput = null }
     }
     fun pressed() { touch(); session.onInput?.invoke() }
+    // Moving on to the next one: the chat stays as it was (ChatKeptOpen).
+    fun playNext(next: MediaItem) {
+        ChatKeptOpen.left(panel == Panel.CHAT)
+        onPlayNext?.invoke(next)
+    }
     fun rollOn(next: MediaItem) {
         if (playerPrefs?.askStillWatching != false && still.shouldAsk()) stillAsk = next
-        else { still.rollingOn(next.id); onPlayNext?.invoke(next) }
+        else { still.rollingOn(next.id); playNext(next) }
     }
 
     // Windows' media overlay and the keyboard's media keys: what's playing, and its buttons (not for recap clips or test plays).
@@ -308,7 +313,7 @@ fun DesktopPlayer(
                     MediaButton.PLAY -> session.play()
                     MediaButton.PAUSE -> session.pause()
                     MediaButton.STOP -> onExit()
-                    MediaButton.NEXT -> upNext?.let { n -> onPlayNext?.invoke(n) }
+                    MediaButton.NEXT -> upNext?.let { n -> playNext(n) }
                     MediaButton.PREVIOUS -> session.seekBy(-10_000)
                     MediaButton.FAST_FORWARD -> session.seekBy(10_000)
                     MediaButton.REWIND -> session.seekBy(-10_000)
@@ -413,16 +418,24 @@ fun DesktopPlayer(
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val videoAspect = plan?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }
         ?.let { v -> v.width?.takeIf { it > 0 }?.let { w -> v.height?.takeIf { it > 0 }?.let { h -> w.toFloat() / h } } }
+    // The chat beside the picture (or under it in a tall window), in place of the writing pane.
+    val chatPane = panel == Panel.CHAT && !easy && groupChat != null && chatAvailable
+    LaunchedEffect(item?.id, chatAvailable) { if (chatAvailable && ChatKeptOpen.take()) panel = Panel.CHAT }
     PlayerLayout(
-        writing = writing && canWrite,
-        split = playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO,
+        writing = chatPane || writing && canWrite,
+        split = if (chatPane) dev.nitrate.core.playback.WritingSplit.AUTO else playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO,
         videoAspect = videoAspect,
         // Ctrl+E from the pane (it's in the main window; the controls' window has its own keys).
         modifier = Modifier.onPreviewKeyEvent { e ->
             if (toggleWriting != null && e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.E) { toggleWriting(); true } else false
         },
         pane = {
-            WritingScreen(
+            if (chatPane && groupChat != null) PlayerChatPane(
+                actions, withChip, item, groupChat,
+                chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
+                positionMs = { session.currentMs() },
+            ) { panel = null }
+            else WritingScreen(
                 actions, onBack = { writing = false }, pane = true, playback = session.controls,
                 headerActions = {
                     SplitChooser(playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO) { choice ->
@@ -437,7 +450,7 @@ fun DesktopPlayer(
             videoArea = java.awt.Rectangle((b.left / density).toInt(), (b.top / density).toInt(), (b.width / density).toInt(), (b.height / density).toInt())
         })
         session.player.Video(Modifier.fillMaxSize())
-        OverlayHost(native = session.player.nativeWindow, area = videoArea, takeFocus = { !writing }) {
+        OverlayHost(native = session.player.nativeWindow, area = videoArea, takeFocus = { !writing && panel != Panel.CHAT }) {
             Box(
                 Modifier.fillMaxSize()
                     // Almost clear rather than clear: a window drawn fully transparent lets clicks through to mpv's.
@@ -530,7 +543,7 @@ fun DesktopPlayer(
                 LaunchedEffect(positionMs / 1000) { item?.let { i -> container.skipWatch.position(i.id, positionMs, dev.nitrate.android.nowMs()) } }
                 if (showUpNext && next != null) {
                     val remaining = ((durationMs - positionMs) / 1000).toInt()
-                    UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { pressed(); onPlayNext?.invoke(next) }, onHide = { pressed(); upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
+                    UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { pressed(); playNext(next) }, onHide = { pressed(); upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
                 }
 
                 val autoSkip = LocalDisplayPrefs.current.creditScenes && syncGroup == null && groupSession == null
@@ -570,13 +583,13 @@ fun DesktopPlayer(
                     StillWatchingPrompt(
                         next = nextUp,
                         rewind = rewind,
-                        onKeepWatching = { stillAsk = null; still.clear(); onPlayNext?.invoke(nextUp) },
+                        onKeepWatching = { stillAsk = null; still.clear(); playNext(nextUp) },
                         onGoBack = {
                             stillAsk = null
                             actions.scope.launch {
                                 rewind?.let { container.rewindStillWatching(it) }
                                 val back = rewind?.let { runCatching { actions.server.getItem(it.back.itemId) }.getOrNull() }
-                                if (back != null) onPlayNext?.invoke(back) else onExit()
+                                if (back != null) playNext(back) else onExit()
                             }
                         },
                         onStop = { stillAsk = null; still.clear(); onExit() },
@@ -605,11 +618,8 @@ fun DesktopPlayer(
                         onDismiss = close,
                     )
                     Panel.GROUP -> if (!easy && withChip != null) PlayerGroupSheet(actions, company, withChip, item, positionMs = { session.currentMs() }, onDismiss = close)
-                    Panel.CHAT -> if (!easy && groupChat != null && chatAvailable) PlayerChatSheet(
-                        actions, withChip, item, groupChat,
-                        chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
-                        positionMs = { session.currentMs() }, onDismiss = close,
-                    )
+                    // Beside the picture, in the player's split.
+                    Panel.CHAT -> Unit
                 }
             }
         }

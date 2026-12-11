@@ -730,7 +730,7 @@ class FakeServer : MediaServer {
     override suspend fun react(note: dev.nitrate.core.companion.TimelineNote, emoji: String, on: Boolean): dev.nitrate.core.companion.TimelineNote {
         val mine = dev.nitrate.core.companion.NoteReaction(userId, "Me", emoji)
         reactionsLeft[note.id] = reactionsLeft[note.id].orEmpty().filterNot { it.userId == userId && it.emoji == emoji } + listOfNotNull(mine.takeIf { on })
-        return note
+        return note.copy(reactions = note.reactions.filterNot { it.userId == userId && it.emoji == emoji } + listOfNotNull(mine.takeIf { on }))
     }
 
     override suspend fun partnerPeople() = listOf(dev.nitrate.core.writing.UserRef("user-2", "Will"), dev.nitrate.core.writing.UserRef("user-3", "Jessica"))
@@ -961,7 +961,8 @@ class FakeServer : MediaServer {
 
     /** Group chat pinned along each title (feature `notes`): the group's, at points through the episode. */
     val notes = mutableListOf(
-        dev.nitrate.core.companion.TimelineNote("n1", "user-2", "Will", "s1e2", 4_000, dev.nitrate.core.companion.ChatKind.TEXT, "The opening shot!", listOf("g1"), 1, chatId = "t-now"),
+        dev.nitrate.core.companion.TimelineNote("n1", "user-2", "Will", "s1e2", 4_000, dev.nitrate.core.companion.ChatKind.TEXT, "The opening shot!", listOf("g1"), 1, chatId = "t-now",
+            reactions = listOf(dev.nitrate.core.companion.NoteReaction("user-4", "Frank", emoji(0x1F525)), dev.nitrate.core.companion.NoteReaction("user-1", "nitrate", emoji(0x1F525)))),
         dev.nitrate.core.companion.TimelineNote("n2", "user-4", "Frank", "s1e2", 6_000, dev.nitrate.core.companion.ChatKind.REACTION, "😱", listOf("g2"), 2, chatId = "t-g2"),
         dev.nitrate.core.companion.TimelineNote("n3", "user-2", "Will", "s1e2", 1_500_000, dev.nitrate.core.companion.ChatKind.TEXT, "Called it.", listOf("g1"), 3, chatId = "t-now"),
         dev.nitrate.core.companion.TimelineNote("o1", "user-2", "Will", "s1e2", 5_000, dev.nitrate.core.companion.ChatKind.TEXT, "First time round!", listOf("g1"), 0, chatId = "t-old"),
@@ -974,6 +975,11 @@ class FakeServer : MediaServer {
             if (itemId.startsWith("s1e")) listOf(dev.nitrate.core.companion.NoteGroup("g1", "The Night Reel"), dev.nitrate.core.companion.NoteGroup("g2", "The Night Reel")) else emptyList(),
             notes.filter { it.itemId == itemId }.sortedBy { it.positionMs },
         )
+
+    override suspend fun pinNote(
+        itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String, sessionId: String?, groupIds: List<String>?,
+        replyTo: dev.nitrate.core.companion.TimelineNote?,
+    ) = pinNote(itemId, positionMs, kind, text, sessionId).copy(replyTo = replyTo?.id).also { n -> notes[notes.lastIndex] = n }
 
     override suspend fun pinNote(itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String, sessionId: String?) =
         dev.nitrate.core.companion.TimelineNote("n${notes.size + 1}", "user-1", "nitrate", itemId, positionMs, kind, text, listOf("g1", "g2"), notes.size + 1L, chatId = "t-now").also { notes += it }

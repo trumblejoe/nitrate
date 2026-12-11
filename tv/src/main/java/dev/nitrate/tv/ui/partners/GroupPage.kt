@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
@@ -302,7 +303,7 @@ private fun ConversationPanel(
 }
 
 @Composable
-private fun MessageLine(line: ConversationLine.Message) {
+internal fun MessageLine(line: ConversationLine.Message) {
     val note = line.note
     val who = if (line.mine) stringResource(R.string.group_page_you) else note.userName
     val whenSaid = if (line.between) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(note.atMs))
@@ -315,7 +316,8 @@ private fun MessageLine(line: ConversationLine.Message) {
                 color = if (line.new) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             line.reply?.let { ReplyQuote(it) }
-            Text(note.text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (note.kind == dev.nitrate.core.companion.ChatKind.REACTION) Text(note.text, fontSize = 24.sp)
+            else Text(dev.nitrate.core.companion.Notes.text(note).text(), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (line.reactions.isNotEmpty()) Reactions(line.reactions)
         }
     }
@@ -358,7 +360,7 @@ private fun Reactions(reactions: List<ReactionCount>) {
 
 /** OK on a message in the whole conversation: the quick reactions (the user's own lit) and Reply. Focus starts on the first reaction. */
 @Composable
-private fun MessageChoices(
+internal fun MessageChoices(
     line: ConversationLine.Message,
     reactions: Boolean,
     reply: Boolean,

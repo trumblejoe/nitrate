@@ -96,18 +96,6 @@ fun NoteToasts(popups: Flow<TimelineNote>, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-internal fun NoteLine(n: TimelineNote) {
-    Column {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(n.userName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Text(formatClock(n.positionMs), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
-        }
-        if (n.kind == ChatKind.REACTION) Text(n.text, fontSize = 30.sp)
-        else Text(Notes.text(n).text(), style = MaterialTheme.typography.bodyLarge, color = Color.White)
-    }
-}
-
 /**
  * Quick reactions (rows of five, one press each: the title's own emojis first, [QuickPicks.emojis]),
  * a row of quick lines under them (its characters' names and short phrases, sent as messages with

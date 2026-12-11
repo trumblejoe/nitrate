@@ -228,24 +228,30 @@ class ScreenshotTest {
         }
     }
 
-    /** The chat sheet on an older server without chat histories: the group's notes up to 16:40 (not the one at 25:00), reactions, the message box. */
+    /** The player's split with [pane] beside the picture (sideways) or under it (upright); the picture is a dark stand-in. */
+    @Composable
+    private fun PlayerSplit(pane: @Composable () -> Unit) {
+        dev.nitrate.mobile.ui.PlayerLayout(true, dev.nitrate.core.playback.WritingSplit.AUTO, 16f / 9f, Modifier, pane) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF1B2433)))
+        }
+    }
+
+    /** The chat on an older server without chat histories: the group's notes up to 16:40 (not the one at 25:00), reactions, the message box. */
     @Test fun groupChat() = shoot("phone-group-chat", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += "notes"
     }) { actions ->
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val chat = androidx.compose.runtime.remember { actions.container.timelineChat(scope, live = false) }
         androidx.compose.runtime.LaunchedEffect(Unit) { chat.start("s1e2", 1_000_000) { true } }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            dev.nitrate.mobile.ui.ChatPanelSheet(chat, "The Night Reel", positionMs = { 1_000_000 }, onTurn = { chat.turn(it, 1_000_000) }, onDismiss = {})
-        }
+        PlayerSplit { dev.nitrate.mobile.ui.ChatPane(chat, "The Night Reel", positionMs = { 1_000_000 }, onTurn = { chat.turn(it, 1_000_000) }, onClose = {}) }
     }
 
     /**
      * A playback's chat with chat histories (and favourites), started from a group's card: the chat
      * sheet on a new chat (nothing earlier loaded), with the title's quick replies; with [chats], on Chats.
      */
-    private fun chatsPanel(name: String, chats: Boolean = false, emojis: Boolean = false) = shoot(name, setup = { c ->
-        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "sessions")
+    private fun chatsPanel(name: String, chats: Boolean = false, emojis: Boolean = false, act: () -> Unit = {}) = shoot(name, act = act, wholeScreen = true, setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "sessions", "notereactions", "notereplies")
         c.refreshCompanionForTests()
     }) { actions ->
         val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -257,8 +263,8 @@ class ScreenshotTest {
             chat.start("s1e2", 1_000_000) { true }
             chat.focus(listOf("g1"))
         }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            dev.nitrate.mobile.ui.ChatPanelSheet(chat, "Will", positionMs = { 1_000_000 }, picks = picks.value, onDismiss = {}, showEmojis = emojis)
+        PlayerSplit {
+            dev.nitrate.mobile.ui.ChatPane(chat, "Will", positionMs = { 1_000_000 }, picks = picks.value, reactions = true, replies = true, onClose = {}, showEmojis = emojis)
         }
     }
 
@@ -276,12 +282,23 @@ class ScreenshotTest {
     }
 
     /**
-     * The chat sheet, fully up on the conversation: "Group chat · Will" with Turn off, then the
-     * title's own emojis first and its characters' names and short lines under them, the message box.
+     * Held upright, the chat under the picture: "Chat · Will" with its options and close, Will's
+     * messages as bubbles (reactions under the first), the title's quick lines and the message box.
      */
-    @Test fun chatSheet() = chatsPanel("phone-chat-sheet")
+    @Test fun chatUpright() = chatsPanel("phone-chat-upright")
 
-    /** The one emoji button's full list under the message box: the title's own and the usual ones first, then the rest by kind. */
+    /** Held sideways, the chat beside the picture. */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun chatSideways() = chatsPanel("phone-chat-sideways")
+
+    /** Tapping a message offers the quick reactions and Reply. */
+    @Test fun chatMessageChoices() = chatsPanel("phone-chat-message-choices") {
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("The opening shot!", substring = true)).performClick()
+        settle(800)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Reply")).fetchSemanticsNodes().isNotEmpty()) { "Reply is offered" }
+    }
+
+    /** The one emoji button's full list in place of the messages: the title's own and the usual ones first, then the rest by kind. */
     @Test fun chatEmojis() = chatsPanel("phone-chat-emojis", emojis = true)
 
 

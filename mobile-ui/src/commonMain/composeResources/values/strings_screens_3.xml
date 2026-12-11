@@ -404,6 +404,8 @@
     <string name="group_sheet_emoji">Emoji</string>
     <string name="group_sheet_message">Message</string>
     <string name="group_sheet_send">Send</string>
+    <string name="group_sheet_chat_options">Chat options</string>
+    <string name="group_sheet_close_chat">Close the chat</string>
     <string name="group_sheet_who_is_here">Who is here?</string>
     <string name="group_sheet_nobody_here">Nobody else is here</string>
     <string name="group_sheet_done">Done</string>

@@ -435,7 +435,7 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
 /** What tapping a message offers: the quick reactions (the user's own marked) and Reply. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun MessageChoices(
+internal fun MessageChoices(
     line: ConversationLine.Message,
     reactions: Boolean,
     reply: Boolean,
@@ -466,7 +466,7 @@ private fun MessageChoices(
 }
 
 @Composable
-private fun MessageBubble(line: ConversationLine.Message, onChoose: (() -> Unit)?, onReaction: ((ReactionCount) -> Unit)?) {
+internal fun MessageBubble(line: ConversationLine.Message, onChoose: (() -> Unit)?, onReaction: ((ReactionCount) -> Unit)?) {
     val note = line.note
     val who = if (line.mine) stringResource(Res.string.group_page_you) else note.userName
     val whenSaid = if (line.between) formatDateTime(note.atMs) else stringResource(Res.string.group_page_at, formatClock(note.positionMs))
@@ -488,7 +488,8 @@ private fun MessageBubble(line: ConversationLine.Message, onChoose: (() -> Unit)
                     color = if (line.new) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 line.reply?.let { ReplyQuote(it) }
-                Text(note.text, style = MaterialTheme.typography.bodyLarge)
+                if (note.kind == dev.nitrate.core.companion.ChatKind.REACTION) Text(note.text, fontSize = 28.sp)
+                else Text(dev.nitrate.core.companion.Notes.text(note).text(), style = MaterialTheme.typography.bodyLarge)
             }
             if (line.reactions.isNotEmpty()) Reactions(line.reactions, onReaction, Modifier.padding(top = 4.dp))
         }

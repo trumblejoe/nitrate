@@ -108,6 +108,30 @@ private const val CONTROLS_TIMEOUT_MS = 5_000L
 
 private enum class Panel { NONE, AUDIO, SUBTITLES, INFO, MORE, FIX, GROUP, CHAT }
 
+/** Where the smaller picture sits while the chat is open. */
+private val CHAT_PICTURE_START = 24.dp
+private val CHAT_PICTURE_TOP = 40.dp
+
+/**
+ * The chat column left open as the player moved on to the next episode: it opens with it too
+ * (once, within a few minutes). In memory only.
+ */
+private object ChatKeptOpen {
+    private var open = false
+    private var atMs = 0L
+
+    fun left(open: Boolean) {
+        this.open = open
+        atMs = System.currentTimeMillis()
+    }
+
+    fun take(): Boolean {
+        val kept = open && System.currentTimeMillis() - atMs < 5 * 60_000L
+        open = false
+        return kept
+    }
+}
+
 /** Panels shown as dialogs (their own window, with focus of their own). */
 private val DIALOG_PANELS = setOf(Panel.AUDIO, Panel.SUBTITLES, Panel.FIX)
 
@@ -177,6 +201,12 @@ fun PlayerScreen(
     watchGroups: dev.nitrate.android.AppContainer? = null,
 ) {
     val context = LocalContext.current
+    // Moving on to the next one (Up Next, the queue, Still watching): the chat stays as it was.
+    val beforeRollOn = remember { arrayOf<() -> Unit>({}) }
+    fun rollOnTo(next: MediaItem) {
+        beforeRollOn[0]()
+        onPlayNext?.invoke(next)
+    }
     // "End of this" sleep timer: when it ends, leave instead of rolling on through a queue.
     val sleepAtEndState = remember { mutableStateOf(false) }
     var upNext by remember { mutableStateOf<MediaItem?>(null) }
@@ -189,7 +219,7 @@ fun PlayerScreen(
     val askStill by playbackSettings.settings.map { it.askStillWatching }.collectAsState(true)
     val rollOn by rememberUpdatedState { next: MediaItem ->
         if (askStill && stillWatching?.shouldAsk() == true) stillAsk = next
-        else { stillWatching?.rollingOn(next.id); onPlayNext?.invoke(next) }
+        else { stillWatching?.rollingOn(next.id); rollOnTo(next) }
     }
     val ended by rememberUpdatedState {
         val next = upNext
@@ -306,7 +336,6 @@ fun PlayerScreen(
     // The Chat button (its strip across the bottom), with a dot when something popped up since it was last open.
     val chatNew = (groupChat?.unread?.collectAsState()?.value ?: 0) > 0
     val chatLabel = stringResource(R.string.player_screen_chat).takeIf { chatAvailable && !easy }
-    var chatLog by remember { mutableStateOf(false) }
     // A Group Watch Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(watchGroups, item?.id, player, enabled = clipEndMs == null && testPlay == null)
     val sessionNotice = sessionPlayback?.notice?.collectAsState()?.value
@@ -341,6 +370,12 @@ fun PlayerScreen(
     var controlsVisible by remember { mutableStateOf(true) }
     var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var panel by remember { mutableStateOf(Panel.NONE) }
+    val panelNow = androidx.compose.runtime.rememberUpdatedState(panel)
+    // Left open as the player moved on: open again for the next one (this run only).
+    beforeRollOn[0] = { ChatKeptOpen.left(panelNow.value == Panel.CHAT) }
+    LaunchedEffect(item?.id, chatLabel != null) {
+        if (chatLabel != null && ChatKeptOpen.take()) panel = Panel.CHAT
+    }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
@@ -487,7 +522,7 @@ fun PlayerScreen(
                         )
                     },
                     start = list.indexOfFirst { it.id == current.id }.coerceAtLeast(0),
-                ) { t -> if (t.id != current.id) onPlayNext?.invoke(t) }
+                ) { t -> if (t.id != current.id) rollOnTo(t) }
             },
         )
     }
@@ -701,6 +736,9 @@ fun PlayerScreen(
             .focusRequester(rootFocus)
             .focusable(),
     ) {
+        // With the chat open, the picture is smaller at the left, the column beside it.
+        val chatBeside = panel == Panel.CHAT && groupChat != null && chatLabel != null && !inPip
+        val chatPictureWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - CHAT_PICTURE_START - CHAT_COLUMN_WIDTH - 32.dp
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -731,7 +769,7 @@ fun PlayerScreen(
                 }
                 it.showCover(item?.takeIf { i -> i.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO }?.let { i -> repository.imageUrl(i, dev.nitrate.core.model.ImageKind.PRIMARY, 720) })
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (chatBeside) Modifier.padding(start = CHAT_PICTURE_START, top = CHAT_PICTURE_TOP).width(chatPictureWidth).aspectRatio(16f / 9f) else Modifier.fillMaxSize(),
         )
         // In the small window: just the picture, no controls or pop-ups.
         if (inPip) return@Box
@@ -810,8 +848,8 @@ fun PlayerScreen(
             )
         }
 
-        if (groupChat != null && chatAvailable && !(panel == Panel.CHAT && chatLog)) {
-            // Pop-ups from the others, out of the way of the controls (with the chat so far showing, it says the same).
+        if (groupChat != null && chatAvailable && panel != Panel.CHAT) {
+            // Pop-ups from the others, out of the way of the controls (with the chat open, its column says the same).
             dev.nitrate.tv.ui.together.NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 32.dp))
         }
         if (panel == Panel.GROUP && groupLabel != null && withChip != null) {
@@ -832,13 +870,17 @@ fun PlayerScreen(
                 picks = chatPicks, positionMs = { player.currentPosition }, onTurn = ::turnGroupChat,
             )
         }
-        if (panel == Panel.CHAT && groupChat != null && chatLabel != null) {
-            // Stays until Back (Chats, then the chat so far, close first); focus returns to the Chat button.
-            PlayerChatStrip(
+        if (chatBeside && groupChat != null) {
+            // Beside the smaller picture until Back (the emoji list closes first); focus returns to the Chat button.
+            PlayerChatColumn(
                 watchGroups, withChip, item, groupChat,
                 chatTitle = groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title,
                 onTurn = ::turnGroupChat, positionMs = { player.currentPosition },
-                log = chatLog, onLog = { chatLog = it },
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp, bottom = 16.dp),
+            )
+            ChatPictureLine(
+                item, position = { position }, duration = { duration },
+                modifier = Modifier.padding(start = CHAT_PICTURE_START, top = CHAT_PICTURE_TOP + chatPictureWidth * 9f / 16f + 12.dp).width(chatPictureWidth),
             )
         }
 
@@ -848,7 +890,7 @@ fun PlayerScreen(
             ActionCorner(actionBottom, onSize = { actionSize = it }) {
                 UpNextCard(
                     nextUp, repository, seconds = remaining.coerceIn(5, 15).takeIf { !film },
-                    onPlay = { onPlayNext?.invoke(nextUp) },
+                    onPlay = { rollOnTo(nextUp) },
                     onCountdownEnd = { rollOn(nextUp) },
                     onHide = { upNextHidden = true; refocus() },
                     playlist = upNextFrom,
@@ -862,7 +904,7 @@ fun PlayerScreen(
                     listOf(dev.nitrate.core.remote.RemotePrompt.Choice("play"), dev.nitrate.core.remote.RemotePrompt.Choice("hide")),
                 )
             }
-            AskPhones(remote, ask) { choice -> if (choice == "play") onPlayNext?.invoke(nextUp) else { upNextHidden = true; refocus() } }
+            AskPhones(remote, ask) { choice -> if (choice == "play") rollOnTo(nextUp) else { upNextHidden = true; refocus() } }
         }
 
 
@@ -908,10 +950,10 @@ fun PlayerScreen(
 
         stillAsk?.let { next ->
             val rewind = remember(next) { stillWatching?.rewind() }
-            val keep = { stillAsk = null; stillWatching?.clear(); onPlayNext?.invoke(next); Unit }
+            val keep = { stillAsk = null; stillWatching?.clear(); rollOnTo(next); Unit }
             val goBack = {
                 stillAsk = null
-                stillWatchingRewind?.invoke(rewind) { back -> if (back != null) onPlayNext?.invoke(back) else onExit() } ?: onExit()
+                stillWatchingRewind?.invoke(rewind) { back -> if (back != null) rollOnTo(back) else onExit() } ?: onExit()
             }
             val stop = { stillAsk = null; stillWatching?.clear(); onExit() }
             val ask = remember(next.id) {
