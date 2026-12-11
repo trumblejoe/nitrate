@@ -156,7 +156,10 @@ fun Modifier.pressable(onClick: () -> Unit, role: Role = Role.Button, onLongClic
     val focused by source.collectIsFocusedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else if (focused) 1.03f else 1f, label = "press")
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    // A keyboard: Page Up/Down and Home/End move focus through the page (`PageKeys`), before the
+    // list around this takes them to scroll alone and leaves focus behind off screen.
     val scaled = this.graphicsLayer { scaleX = scale; scaleY = scale }.focusRing(source)
+        .onKeyEvent { e -> PageKeys.isPageMove(e) && PageKeys.handle(e) }
     if (onLongClick == null) return scaled.clickable(source, indication = null, role = role, onClick = onClick)
     // A keyboard: Shift+F10 or the menu key shows what a right-click (or a long press) does.
     return scaled.onKeyEvent { e -> if (PageKeys.isMenu(e)) { onLongClick(); true } else false }.combinedClickable(

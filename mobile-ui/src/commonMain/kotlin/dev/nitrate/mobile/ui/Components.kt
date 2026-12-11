@@ -8,6 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,13 +115,25 @@ fun MediaCard(
     val hover = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val playAction = stringResource(Res.string.components_play)
     val hovered by hover.collectIsHoveredAsState()
+    // A keyboard: the card opened with Enter takes focus again when its page comes back (`PageKeys.returnTo`).
+    val keyFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    var keyFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(item.id) {
+        if (PageKeys.returnTo == item.id) {
+            PageKeys.returnTo = null
+            runCatching { keyFocus.requestFocus() }
+        }
+    }
+    val open: () -> Unit = { PageKeys.returnTo = if (keyFocused) item.id else null; onClick() }
     Column(
         modifier.then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
             .hoverable(hover, enabled = onPlay != null)
             .then(if (onPlay != null) Modifier.semantics { customActions = listOf(CustomAccessibilityAction(playAction) { onPlay(); true }) } else Modifier)
             // A keyboard: P (or the Play key) plays the focused card, as the mouse's round Play does.
             .then(if (onPlay != null) Modifier.onKeyEvent { e -> if (PageKeys.isPlay(e)) { onPlay(); true } else false } else Modifier)
-            .pressable(onClick, onLongClick = onLongClick),
+            .focusRequester(keyFocus)
+            .onFocusChanged { keyFocused = it.isFocused }
+            .pressable(open, onLongClick = onLongClick),
     ) {
         Box(
             Modifier

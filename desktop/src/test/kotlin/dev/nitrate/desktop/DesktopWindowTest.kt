@@ -180,9 +180,19 @@ class DesktopWindowTest {
         assertTrue(press(K.DirectionRight).startsWith("Nitrate"), "right from the rail reaches the first card")
         assertTrue(press(K.DirectionRight).startsWith("The Night Reel"), "along the row")
         save("desktop-keys-focus")
-        // Enter opens the focused card. (Esc and Backspace go back through the window's own back,
-        // which a test without a window doesn't have.)
+        // Enter opens the focused card; coming back, it has focus again. (Esc goes back through the
+        // window's own back, which a test has no window for: the phone remote's Go home comes back.)
+        val opened = focused()
         press(K.Enter)
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(settingsTab).fetchSemanticsNodes().isEmpty() }
+        server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General("GoHome", emptyMap()))
+        waitUntil(timeoutMillis = 15_000) { focused() == opened }
+        // Page Down: a few rows down the page; Home: back up to the top.
+        val below = press(K.PageDown)
+        assertTrue(below.isNotEmpty() && below != opened, "Page Down moves down the page ($below)")
+        assertTrue(press(K.MoveHome) != below, "Home goes back up")
+        // A title's page (the phone remote's Show on, as in thePhoneRemoteSteersIt).
+        server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General("DisplayContent", mapOf("ItemId" to server.series.id, "ItemType" to "Series")))
         waitUntil(timeoutMillis = 15_000) { onAllNodes(settingsTab).fetchSemanticsNodes().isEmpty() }
         // M from the title's page: back to the main screen, with the menu's chosen tab focused.
         press(K.M)

@@ -157,6 +157,9 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     val sectionHost = remember { SectionHost() }
     androidx.compose.runtime.CompositionLocalProvider(LocalNavRail provides rail, LocalSectionHost provides sectionHost) {
     val base = NavBarClearance
+    // A card opened from the keyboard takes focus again as this screen comes back (`PageKeys.returnTo`);
+    // one that isn't here any more (the rows changed) leaves nothing behind for later.
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1_500); PageKeys.returnTo = null }
     // M on a keyboard (`PageKeys`): the menu's chosen tab takes focus.
     val menuFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val menuAsked by PageKeys.menuAsked.collectAsState()

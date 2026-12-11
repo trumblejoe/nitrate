@@ -675,6 +675,14 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         if (!focusManager.moveFocus(remoteDirection(name))) focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Enter)
                         true
                     }
+                    // Up or down a few rows at a time; to the top or bottom of the page (as far as focus goes).
+                    PageKey.PAGE_UP, PageKey.PAGE_DOWN, PageKey.TOP, PageKey.END -> {
+                        val dir = if (key == PageKey.PAGE_UP || key == PageKey.TOP) androidx.compose.ui.focus.FocusDirection.Up else androidx.compose.ui.focus.FocusDirection.Down
+                        val steps = if (key == PageKey.PAGE_UP || key == PageKey.PAGE_DOWN) 3 else 200
+                        if (!focusManager.moveFocus(dir)) focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Enter)
+                        else { var moved = 1; while (moved < steps && focusManager.moveFocus(dir)) moved++ }
+                        true
+                    }
                     PageKey.PLAY -> PageKeys.play?.let { it(); true } ?: false
                     // The app's menu: back to the main screen if on another page, its menu focused there.
                     PageKey.MENU -> {

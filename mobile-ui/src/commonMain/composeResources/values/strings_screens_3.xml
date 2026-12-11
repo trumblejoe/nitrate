@@ -748,6 +748,11 @@
     <string name="keys_cap_right">Right</string>
     <string name="keys_cap_up">Up</string>
     <string name="keys_cap_down">Down</string>
+    <string name="keys_cap_page_up">Page Up</string>
+    <string name="keys_cap_page_down">Page Down</string>
+    <string name="keys_cap_end">End</string>
+    <string name="keys_page">Up or down a few rows</string>
+    <string name="keys_top_end">Top or bottom of the page</string>
     <string name="keys_move">Move between cards, rows and buttons</string>
     <string name="keys_open">Open or press what is selected</string>
     <string name="keys_play">Play the selected title, or the title of the page you are on</string>

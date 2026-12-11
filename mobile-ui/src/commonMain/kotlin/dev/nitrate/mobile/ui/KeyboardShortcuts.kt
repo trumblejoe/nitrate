@@ -49,6 +49,13 @@ object PageKeys {
     /** M: the app's menu (the rail, or the bar along the bottom) takes focus once the main screen shows. */
     internal val menuAsked = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    /**
+     * The card opened from the keyboard (Enter on a focused card): it takes focus again when its
+     * page comes back, as on the TV, so the arrows carry on from there. Never set by touch or a
+     * mouse (a tap or click doesn't focus cards); dropped once the main screen has settled without it.
+     */
+    internal var returnTo: String? = null
+
     /** A page's own Play for P (a title's page: its Play or Resume), set while that page shows. */
     internal var play: (() -> Unit)? = null
 
@@ -62,6 +69,11 @@ object PageKeys {
         e.type == KeyEventType.KeyDown && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed &&
             (e.key == Key.P || e.key == Key.MediaPlay)
 
+    /** Page Up/Down, Home, End (no Ctrl or Alt): through the page by focus. */
+    internal fun isPageMove(e: KeyEvent): Boolean =
+        e.type == KeyEventType.KeyDown && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed &&
+            (e.key == Key.PageUp || e.key == Key.PageDown || e.key == Key.MoveHome || e.key == Key.MoveEnd)
+
     /** Shift+M, Shift+F10, or the keyboard's menu key: what a right-click shows. */
     internal fun isMenu(e: KeyEvent): Boolean =
         e.type == KeyEventType.KeyDown && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed &&
@@ -69,7 +81,7 @@ object PageKeys {
 }
 
 /** What a page does with a key nothing on it took (see [PageKeys]). */
-internal enum class PageKey { UP, DOWN, LEFT, RIGHT, PLAY, MENU, BACK, SEARCH, HOME, SETTINGS, SHORTCUTS }
+internal enum class PageKey { UP, DOWN, LEFT, RIGHT, PAGE_UP, PAGE_DOWN, TOP, END, PLAY, MENU, BACK, SEARCH, HOME, SETTINGS, SHORTCUTS }
 
 internal fun pageKey(e: KeyEvent): PageKey? {
     if (e.type != KeyEventType.KeyDown) return null
@@ -80,6 +92,10 @@ internal fun pageKey(e: KeyEvent): PageKey? {
         plain && !e.isShiftPressed && e.key == Key.DirectionDown -> PageKey.DOWN
         plain && !e.isShiftPressed && e.key == Key.DirectionLeft -> PageKey.LEFT
         plain && !e.isShiftPressed && e.key == Key.DirectionRight -> PageKey.RIGHT
+        plain && e.key == Key.PageUp -> PageKey.PAGE_UP
+        plain && e.key == Key.PageDown -> PageKey.PAGE_DOWN
+        plain && e.key == Key.MoveHome -> PageKey.TOP
+        plain && e.key == Key.MoveEnd -> PageKey.END
         PageKeys.isPlay(e) -> PageKey.PLAY
         plain && !e.isShiftPressed && e.key == Key.M -> PageKey.MENU
         plain && e.key == Key.Backspace -> PageKey.BACK
@@ -117,6 +133,8 @@ private val ALT = named(Res.string.keys_cap_alt)
 
 private val PAGE_SHORTCUTS = listOf(
     Shortcut(listOf(KeyCaps(named(Res.string.keys_cap_arrows))), Res.string.keys_move),
+    Shortcut(listOf(KeyCaps(named(Res.string.keys_cap_page_up)), KeyCaps(named(Res.string.keys_cap_page_down))), Res.string.keys_page),
+    Shortcut(listOf(KeyCaps(named(Res.string.keys_cap_home)), KeyCaps(named(Res.string.keys_cap_end))), Res.string.keys_top_end),
     Shortcut(listOf(KeyCaps(named(Res.string.keys_cap_enter)), KeyCaps(named(Res.string.keys_cap_space))), Res.string.keys_open),
     Shortcut(listOf(KeyCaps(printed("P"))), Res.string.keys_play),
     Shortcut(listOf(KeyCaps(printed("M"))), Res.string.keys_app_menu),
