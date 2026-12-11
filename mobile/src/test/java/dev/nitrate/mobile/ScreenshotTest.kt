@@ -1109,15 +1109,15 @@ class ScreenshotTest {
     }
 
     /**
-     * A part shared with a watch group: a Chat pill beside Audio and Subtitles (On: the user's
-     * setting), opening Off, On, the group's older thread to replay (with its heart) and, for the
-     * group's creator, New thread.
+     * A part watched in a watch group (the page's pill on Group): a Chat pill beside Audio and
+     * Subtitles (On: the user's setting), opening Off, On, that group's older thread to replay (with
+     * its heart) and New thread, open to anyone in the group.
      */
     @Test fun detailsChatChoice() {
         shoot("phone-details-chat-line", setup = { c ->
             (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads")
             c.refreshCompanionForTests()
-        }) { DetailsScreen(it, "s1e2", null) }
+        }) { DetailsScreen(it, "s1e2", null, group = "g1") }
         compose.onAllNodesWithText("Chat").onFirst().performClick()
         compose.waitForIdle()
         settle(1_000)

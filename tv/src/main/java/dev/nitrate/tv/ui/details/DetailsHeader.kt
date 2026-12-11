@@ -337,7 +337,9 @@ internal fun StartsWithLine(
     val chatDefault = dev.nitrate.core.companion.ChatPick.default(chat?.chatOn?.invoke(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current) ?: true)
     val chatPick = chatFor?.let { picks[it.id] } ?: chatDefault
     // The groups' threads, asked for when the Chat choice first opens (and for an older thread's name).
-    var threads by remember(chatFor?.id) { mutableStateOf<dev.nitrate.core.companion.ChatLists?>(null) }
+    // Read again when the page's pill flips (Group and Individual list different conversations).
+    var threads by remember(chatFor?.id, chat?.viewing) { mutableStateOf<dev.nitrate.core.companion.ChatLists?>(null) }
+    chatFor?.let { f -> LaunchedEffect(f.id, chat?.viewing) { dev.nitrate.android.playback.ChatChoices.viewing(f.id, chat?.viewing) } }
     val offsetAt = { ms: Long -> java.util.TimeZone.getDefault().getOffset(ms) / 60_000 }
     val chatName = dev.nitrate.core.companion.ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt).text()
     LaunchedEffect(playTarget?.id) {
@@ -443,7 +445,7 @@ internal fun StartsWithLine(
                                 ThreadHeart(t.favourite) { scope.launch { runCatching { chat.favourite(chatFor, t.id, !t.favourite) }.onSuccess { reload() } } }
                             }
                         }
-                        // The group's creator: a new thread (a rewatch), asked first.
+                        // Anyone in the group: a new thread (a rewatch), asked first.
                         if (g.canStart && g.current != null) item(key = "new-${g.groupId}") {
                             ListItem(selected = false, onClick = { asking = g }, headlineContent = { Text(stringResource(R.string.details_header_new_thread)) })
                         }

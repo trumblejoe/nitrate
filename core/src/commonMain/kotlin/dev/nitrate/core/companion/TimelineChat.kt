@@ -38,9 +38,9 @@ data class TimelineNote(
     val moment: Boolean = false,
     /** Came live from this device's Group Watch Session's chat. */
     val live: Boolean = false,
-    /** Brought into this live session by someone in it ("Bring our earlier notes"): for this session only. */
+    /** From an older thread someone in this live session is replaying for everyone there: for this session only. */
     val brought: Boolean = false,
-    /** Who brought it in (their user id), for a brought note. */
+    /** Who picked that replay (their user id). */
     val broughtBy: String? = null,
     /** The chat history it was written in (Companion `chats`; older notes: the one they're read as). */
     val chatId: String? = null,
@@ -213,8 +213,7 @@ class NoteClock(private val selfId: () -> String?) {
  * (the server picks it). [play] replays an older thread too (its messages pop up the same way); in a
  * Group Watch Session a replay picked by anyone there plays for everyone. Without `threads` it is as before: the title's pinned notes
  * (loaded once as it starts, again only every [REFRESH_MS] or when the chat is opened after
- * [REOPEN_MS]) pop up as they're reached, and notes someone in the session brought in (older apps'
- * "Bring our earlier notes") too. Live messages from this device's Group Watch Session show at once.
+ * [REOPEN_MS]) pop up as they're reached. Live messages from this device's Group Watch Session show at once.
  */
 class TimelineChat(
     private val server: MediaServer,
@@ -239,7 +238,6 @@ class TimelineChat(
     private var liveJob: Job? = null
     private var broughtJob: Job? = null
     private var pageNotes: List<TimelineNote> = emptyList()
-    private var brought: List<TimelineNote> = emptyList()
     private var sharedTold = false
     private var chatsMode = false
     private var allThreads: List<ThreadGroup> = emptyList()
@@ -268,9 +266,6 @@ class TimelineChat(
     /** "Show what I missed" pressed: the history holds what came before too. */
     val showAll: StateFlow<Boolean> = _showAll
 
-    private val _broughtBy = MutableStateFlow<String?>(null)
-    /** Who brought earlier notes into this watch party (user id; null: nobody), for the player's panel. */
-    val broughtBy: StateFlow<String?> = _broughtBy
 
     private val _threads = MutableStateFlow<List<ThreadGroup>>(emptyList())
     /** The threads of the groups this playback counts for (each group's current one first), for the replay choice and the hearts. */
@@ -369,7 +364,6 @@ class TimelineChat(
         _showAll.value = false
         _unread.value = 0
         pageNotes = emptyList()
-        brought = emptyList()
         sharedTold = false
         chatsMode = threadsOn()
         _hasThreads.value = false
@@ -395,12 +389,12 @@ class TimelineChat(
                 }
             }
         }
-        // Someone brought (or stopped bringing) earlier notes into the session, or picked a thread to replay: ask again.
+        // Someone in the session picked a thread to replay (or stopped): ask again.
         broughtJob = live?.let { chat ->
             scope.launch {
                 var seen: Long? = null
                 chat.brought.collect { n ->
-                    if (seen != null && n != seen) if (chatsMode) loadSessionChat() else loadBrought()
+                    if (seen != null && n != seen && chatsMode) loadSessionChat()
                     seen = n
                 }
             }
@@ -414,8 +408,7 @@ class TimelineChat(
             publish()
             return
         }
-        _broughtBy.value = brought.firstNotNullOfOrNull { it.broughtBy }
-        clock.setNotes(pageNotes.filter(::inFocus) + brought.filter { b -> pageNotes.none { it.id == b.id } })
+        clock.setNotes(pageNotes.filter(::inFocus))
         publish()
     }
 
@@ -438,7 +431,6 @@ class TimelineChat(
 
     private fun applySession(shared: SessionChat) {
         _replaying.value = shared.along
-        _broughtBy.value = shared.by
         along = shared.notes
         showNotes()
     }
@@ -476,32 +468,10 @@ class TimelineChat(
         return runCatching { server.startSoloThread(id) }.onSuccess { load() }
     }
 
-    /** The group's creator starts a new thread for [groupId] on this title (a rewatch); the part's threads are read again. */
+    /** Someone in the group starts a new thread for [groupId] on this title (a rewatch); the part's threads are read again. */
     suspend fun startThread(groupId: String): Result<Unit> {
         val id = itemId ?: return Result.failure(WordsException(words("chat_nothing_playing")))
         return runCatching { server.startThread(id, groupId) }.onSuccess { load() }
-    }
-
-    /** The notes brought into this device's live session on this title (none outside one). */
-    private suspend fun fetchBrought(id: String): List<TimelineNote> {
-        val session = sessionId ?: return emptyList()
-        return try {
-            server.broughtNotes(session, id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    private fun loadBrought() {
-        val id = itemId ?: return
-        scope.launch {
-            val notes = fetchBrought(id)
-            if (itemId != id) return@launch
-            brought = notes
-            showNotes()
-        }
     }
 
     private fun load() {
@@ -520,7 +490,6 @@ class TimelineChat(
             } catch (_: Exception) {
                 null
             } ?: return@launch
-            val broughtNow = fetchBrought(id)
             if (itemId != id) return@launch
             _groups.value = page.groups
             if (page.groups.isNotEmpty() && !sharedTold) {
@@ -533,7 +502,6 @@ class TimelineChat(
                 _on.value = on
             }
             pageNotes = page.notes
-            brought = broughtNow
             showNotes()
         }
     }
@@ -643,7 +611,6 @@ class TimelineChat(
         runCatching { server.react(note, emoji, on) }.onSuccess { changed ->
             fun List<TimelineNote>.swap() = map { if (it.id == changed.id) it.copy(reactions = changed.reactions) else it }
             pageNotes = pageNotes.swap()
-            brought = brought.swap()
             along = along.swap()
             here = here.swap()
             clock.reactions(changed)

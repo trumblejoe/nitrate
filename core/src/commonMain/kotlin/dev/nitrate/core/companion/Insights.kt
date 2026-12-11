@@ -173,9 +173,6 @@ data class ProblemTitle(val itemId: String, val name: String, val devices: Int, 
 /** A saved moment in a film or episode (Companion `moments`). */
 data class Moment(val id: String, val userId: String, val userName: String, val itemId: String, val positionMs: Long, val note: String?, val groupId: String?, val atMs: Long)
 
-/** A message from a viewing's chat, kept for those who were there (Companion `chathistory`). */
-data class ChatRecord(val fromId: String, val name: String, val reaction: Boolean, val text: String, val positionMs: Long?, val atMs: Long)
-
 object Moments {
     /** "1:02:03" or "12:34". */
     fun clock(ms: Long): String {

@@ -244,7 +244,6 @@
     <string name="details_screen_go_to_season">Go to season</string>
     <string name="details_screen_how_it_plays">How it plays</string>
     <string name="details_screen_group_notes">Group notes</string>
-    <string name="details_screen_earlier_chat">Earlier chat</string>
     <string name="details_screen_watch_group">Watch group…</string>
     <string name="details_screen_add_to_list">Add to a playlist or collection</string>
     <string name="details_screen_more_from">More from %1$s</string>
@@ -669,9 +668,6 @@
     <string name="moments_further_on">%1$d further on</string>
     <string name="moments_remove">Remove</string>
     <string name="moments_more_further_on">%1$d more further on</string>
-    <string name="moments_chat_title">Earlier chat</string>
-    <string name="moments_no_chat">No earlier chat</string>
-    <string name="moments_at">at %1$s</string>
 
     <!-- Group chip and chat button in the player (WithChip.kt) -->
     <string name="with_chip_open_panel">Open the group panel</string>

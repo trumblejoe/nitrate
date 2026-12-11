@@ -23,13 +23,12 @@ public sealed class GroupNotesTests : IDisposable
     private readonly Live _live = new();
     private readonly Dictionary<Guid, List<GroupMembers>> _groups = new();
     private readonly GroupNotes _notes;
-    private bool _keep = true;
 
     public GroupNotesTests()
     {
         _book = new TimelineNoteBook(_db, _time);
         _hub = new ChatHub(_time);
-        _notes = new GroupNotes(_book, _hub, _live, (user, _) => _groups.GetValueOrDefault(user) ?? new List<GroupMembers>(), id => id == Hidden, () => _keep, _time);
+        _notes = new GroupNotes(_book, _hub, _live, (user, _) => _groups.GetValueOrDefault(user) ?? new List<GroupMembers>(), id => id == Hidden, _time);
     }
 
     public void Dispose() => _db.Dispose();
@@ -140,89 +139,13 @@ public sealed class GroupNotesTests : IDisposable
     }
 
     [Fact]
-    public void WithoutKeepingChatALiveMessageIsKeptOnlyForTheGroup()
+    public void ALiveMessageIsKeptForEveryoneInTheSession()
     {
-        _keep = false;
         Group(Sam, Kim);
         _live.In[Session] = new List<Guid> { Sam, Kim, Jessica };
         _notes.Pin(Sam, "sam", Episode, 5_000, ChatKind.Text, "hi", Session);
-        Assert.Equal(new[] { Sam, Kim }, Assert.Single(_book.All(Episode)).Audience);
-        Assert.Empty(_notes.Page(Jessica, Episode).Notes);
-    }
-
-    [Fact]
-    public async Task BroughtNotesReachALaterJoinerOnlyWhileTheSessionLasts()
-    {
-        // Sam and Kim watched separately and wrote notes; Hidden (private) wrote one too.
-        Group(Sam, Kim, Hidden);
-        _notes.Pin(Kim, "kim", Episode, 60_000, ChatKind.Text, "the kitchen!", null);
-        _time.Advance(TimeSpan.FromMinutes(1));
-        _notes.Pin(Hidden, "quiet", Episode, 70_000, ChatKind.Text, "yes chef", null);
-        _time.Advance(TimeSpan.FromMinutes(1));
-        _notes.Pin(Sam, "sam", Episode, 80_000, ChatKind.Reaction, "🔥", null);
-
-        // Now Sam rewatches with Jessica (in no group) and brings the pair's notes in.
-        _live.In[Session] = new List<Guid> { Sam };
-        Assert.Throws<NoteForbiddenException>(() => _notes.Bring(Jessica, Session, Pair));
-        var before = (await Poll(Sam)).Brought;
-        _notes.Bring(Sam, Session, Pair);
-        Assert.True((await Poll(Sam)).Brought > before);
-
-        // Jessica joins later: she gets them for the session (not the private account's), marked brought, naming no group.
-        _live.In[Session].Add(Jessica);
-        var brought = _notes.Brought(Jessica, Session, Episode);
-        Assert.Equal(Sam, brought.By);
-        Assert.Equal(new[] { "the kitchen!", "🔥" }, brought.Notes.Select(n => n.Text));
-        Assert.All(brought.Notes, n => Assert.True(n.Brought));
-        Assert.All(brought.Notes, n => Assert.Empty(n.GroupIds));
-        // But they're not hers: GET /Nitrate/Notes doesn't have them, during the session or after.
-        Assert.Empty(_notes.Page(Jessica, Episode).Notes);
-        _live.In[Session].Remove(Jessica);
-        Assert.Throws<NoteForbiddenException>(() => _notes.Brought(Jessica, Session, Episode));
-        Assert.Empty(_notes.Page(Jessica, Episode).Notes);
-
-        // Only while the one who brought them is there; Sam stopping ends it too.
-        _live.In[Session] = new List<Guid> { Jessica, Kim };
-        Assert.Empty(_notes.Brought(Jessica, Session, Episode).Notes);
-        _live.In[Session].Add(Sam);
-        Assert.Equal(2, _notes.Brought(Jessica, Session, Episode).Notes.Count);
-        _notes.Bring(Kim, Session, null);
-        Assert.Equal(2, _notes.Brought(Jessica, Session, Episode).Notes.Count);
-        _notes.Bring(Sam, Session, null);
-        Assert.Empty(_notes.Brought(Jessica, Session, Episode).Notes);
-    }
-
-    [Fact]
-    public void OnlyNotesTheBringerMayReadAreBrought()
-    {
-        // Kim wrote while Sam wasn't in the group yet; then Sam joined.
-        Group(Kim, Jessica);
-        _notes.Pin(Kim, "kim", Episode, 60_000, ChatKind.Text, "before Sam", null);
-        Group(Sam, Kim, Jessica);
-        _time.Advance(TimeSpan.FromMinutes(1));
-        _notes.Pin(Kim, "kim", Episode, 90_000, ChatKind.Text, "with Sam", null);
-        var stranger = Guid.NewGuid();
-        _live.In[Session] = new List<Guid> { Sam, stranger };
-        _notes.Bring(Sam, Session, Pair);
-        Assert.Equal(new[] { "with Sam" }, _notes.Brought(stranger, Session, Episode).Notes.Select(n => n.Text));
-        // A group Sam was never in brings nothing.
-        _notes.Bring(Sam, Session, Guid.NewGuid());
-        Assert.Empty(_notes.Brought(stranger, Session, Episode).Notes);
-    }
-
-    [Fact]
-    public void APrivateAccountsBroughtNoteReachesOnlyItsOwnAudience()
-    {
-        // Hidden (a private account) wrote a note to the group; Sam brings the group's notes into a session.
-        Group(Sam, Kim, Hidden);
-        _notes.Pin(Hidden, "quiet", Episode, 70_000, ChatKind.Text, "yes chef", null);
-        _live.In[Session] = new List<Guid> { Sam, Kim, Jessica };
-        _notes.Bring(Sam, Session, Pair);
-        // Kim was there for it (the group it went to): it reaches her in the session.
-        Assert.Equal(new[] { "yes chef" }, _notes.Brought(Kim, Session, Episode).Notes.Select(n => n.Text));
-        // Jessica, outside its audience, never gets it, nor learns it exists.
-        Assert.Empty(_notes.Brought(Jessica, Session, Episode).Notes);
-        Assert.Empty(_notes.Page(Jessica, Episode).Notes);
+        Assert.Equal(new[] { Sam, Kim, Jessica }.Order(), Assert.Single(_book.All(Episode)).Audience!.Order());
+        Assert.Single(_notes.Page(Jessica, Episode).Notes);
     }
 
     [Fact]

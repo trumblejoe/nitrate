@@ -78,9 +78,6 @@
     <string name="moments_play_from_here">Play from here</string>
     <string name="moments_remove">Remove</string>
     <string name="moments_close">Close</string>
-    <string name="moments_earlier_chat_title">Earlier chat</string>
-    <string name="moments_no_chat">No chat saved</string>
-    <string name="moments_chat_line_at">%1$s · at %2$s</string>
 
     <!-- Settings: send a report -->
     <string name="send_report_panel_sent">Sent · report %1$s</string>
@@ -198,7 +195,6 @@
     <string name="details_more_from_year">From %1$s</string>
     <string name="details_more_how_it_plays">How it plays</string>
     <string name="details_more_group_notes">Group notes</string>
-    <string name="details_more_earlier_chat">Earlier chat</string>
     <string name="details_more_watch_group">Watch group…</string>
     <string name="details_more_add_to_list">Add to a playlist or collection</string>
     <string name="details_more_more_from">More from %1$s</string>

@@ -95,7 +95,6 @@ import dev.nitrate.mobile.ui.res.details_screen_done
 import dev.nitrate.mobile.ui.res.details_screen_download_more
 import dev.nitrate.mobile.ui.res.details_screen_download_season
 import dev.nitrate.mobile.ui.res.details_screen_downloaded
-import dev.nitrate.mobile.ui.res.details_screen_earlier_chat
 import dev.nitrate.mobile.ui.res.details_screen_edit
 import dev.nitrate.mobile.ui.res.details_screen_episodes
 import dev.nitrate.mobile.ui.res.details_screen_extras
@@ -342,7 +341,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     if (!music && item.kind == ItemKind.SERIES) FinishTime(playTarget)
                     if (item.versions.size > 1) VersionChooser(item)
                     // The tracks Play starts with, and a way to change them (a show's page: its next episode).
-                    if (!music) (if (item.isPlayable) item else playTarget)?.let { TrackLine(actions, it, chat = actions.container.detailsChat(actions.groupOf(item))) }
+                    if (!music) (if (item.isPlayable) item else playTarget)?.let { TrackLine(actions, it, chat = actions.container.detailsChat(LocalViewing.current?.groupId)) }
                     if (item.isPlayable && !music) { if (factsPanel) TechnicalPanel(item) else TechnicalLines(item) }
                     // One short row: watched, favourite, the trailer, downloading, playing elsewhere; the rest under More.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -922,7 +921,6 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
         places.forEach { (label, name, go) -> entry(label, name) { onDismiss(); go() } }
         if (video) entry(stringResource(Res.string.details_screen_how_it_plays), null) { open = "plays" }
         if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) entry(stringResource(Res.string.details_screen_group_notes), null) { open = "moments" }
-        if (video && container.companionOffers("chathistory")) entry(stringResource(Res.string.details_screen_earlier_chat), null) { open = "chat" }
         // In one of the user's watch groups: the same choices as a long press on its Watching together card.
         if (together) entry(stringResource(Res.string.details_screen_watch_group), null) { open = "together" }
         if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) entry(stringResource(Res.string.details_screen_add_to_list), null) { open = "add" }
@@ -942,7 +940,6 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
     when (open) {
         "plays" -> CheckPlaybackDialog(actions, item, onDismiss)
         "moments" -> GroupNotesDialog(actions, item, { at -> dev.nitrate.android.playback.ChatChoices.arm(item.id); actions.playFrom(item, at) }, onDismiss)
-        "chat" -> EarlierChatDialog(actions, item.id, onDismiss)
         "add" -> AddToListDialog(actions, item, onDismiss)
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)

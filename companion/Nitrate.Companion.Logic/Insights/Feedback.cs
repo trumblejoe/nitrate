@@ -107,17 +107,11 @@ public record ProblemTitle(Guid ItemId, string Name, int Devices, int Failed, in
 /// <summary>A saved moment in a film or episode, optionally shown to a watch group.</summary>
 public record Moment(Guid Id, Guid UserId, string UserName, Guid ItemId, long PositionMs, string? Note, Guid? GroupId, long At);
 
-/// <summary>One chat message as kept for the people who were in that viewing.</summary>
-public record ChatRecord(Guid From, string Name, string Kind, string Text, long? PositionMs, long At, IReadOnlyList<Guid> Members);
-
 /// <summary>Every new thing the database keeps for people: sittings, problems, moments, chat.</summary>
 public class PeopleRecords
 {
     /// <summary>How long problem reports are kept.</summary>
     public const int ProblemDays = 90;
-
-    /// <summary>How long viewing chat is kept at most (timeline notes too, unless a chat is kept: <see cref="ChatKeeping"/>).</summary>
-    public const int ChatDays = 3 * 365;
 
     /// <summary>The most moments one person keeps.</summary>
     public const int MaxMoments = 500;
@@ -180,21 +174,6 @@ public class PeopleRecords
 
     /// <summary>Forgets one of a person's moments.</summary>
     public void DeleteMoment(Guid user, Guid id) => _db.DeleteRecord("moment", user.ToString("N"), id.ToString("N"));
-
-    /// <summary>Keeps one chat message under the title being watched.</summary>
-    public void AddChat(Guid itemId, string key, ChatRecord message)
-    {
-        _db.PutRecord("chat", itemId.ToString("N"), key, JsonSerializer.Serialize(message), message.At);
-        lock (_lock)
-        {
-            Prune();
-        }
-    }
-
-    /// <summary>A title's kept chat that [user] was part of, oldest first.</summary>
-    public IReadOnlyList<ChatRecord> Chat(Guid itemId, Guid user) =>
-        _db.Records("chat", itemId.ToString("N")).Select(r => DbDiaryStorage.Read<ChatRecord>(r.Value)).OfType<ChatRecord>()
-            .Where(m => m.Members.Contains(user)).ToList();
 
     private void Prune()
     {

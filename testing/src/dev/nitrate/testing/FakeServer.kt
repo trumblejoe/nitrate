@@ -987,9 +987,9 @@ class FakeServer : MediaServer {
     override suspend fun deleteNote(itemId: String, id: String) { notes.removeAll { it.id == id && it.userId == userId } }
 
     /**
-     * The groups' conversations (feature `threads`) on the show: Will's group (g1, this user made it)
-     * has its current thread and an older one from the first time round (a favourite); Frank's (g2)
-     * its current one.
+     * The groups' conversations (feature `threads`) on the show: Will's group (g1) has its current
+     * thread and an older one from the first time round (a favourite); Frank's (g2) its current one.
+     * Anyone in a group can start a new one.
      */
     fun threadGroups(): List<dev.nitrate.core.companion.ThreadGroup> {
         val now = System.currentTimeMillis()
@@ -1004,7 +1004,7 @@ class FakeServer : MediaServer {
                 ),
             ),
             dev.nitrate.core.companion.ThreadGroup(
-                "g2", "The Night Reel", "series-1", canStart = false,
+                "g2", "The Night Reel", "series-1", canStart = true,
                 threads = listOf(dev.nitrate.core.companion.ChatThread("t-g2", now - 12 * day, count("t-g2"), current = true)),
             ),
         )

@@ -101,29 +101,7 @@
 
                 </div>
                 <div class="nitratePanel" data-panel="together">
-                <h3>Watch together and writing</h3>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label class="emby-checkbox-label">
-                        <input id="EnableChat" type="checkbox" is="emby-checkbox" />
-                        <span>Chat in watch-together groups</span>
-                    </label>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label class="emby-checkbox-label">
-                        <input id="KeepChatHistory" type="checkbox" is="emby-checkbox" />
-                        <span>Keep watch-together chat for 3 years</span>
-                    </label>
-                    <div class="fieldDescription">Only the people who were in that viewing can read it again, and only when they open "Earlier chat".</div>
-                </div>
-                <div class="checkboxContainer checkboxContainer-withDescription">
-                    <label class="emby-checkbox-label">
-                        <input id="ListUsersForSharing" type="checkbox" is="emby-checkbox" />
-                        <span>Show everyone's names when sharing a script</span>
-                    </label>
-                    <div class="fieldDescription">When this is off, people invite others by typing their exact user name.</div>
-                </div>
-
-                <!-- Settings the logic keeps itself (GET/POST Nitrate/Settings), drawn from what it says: new ones need no plugin update. -->
+                <!-- Chat and writing: settings the logic keeps itself (GET/POST Nitrate/Settings), drawn from what it says, so their words change with logic updates, never needing a plugin update. -->
                 <div id="LogicSettings-together" class="logicSettingsBox"></div>
 
                 </div>
@@ -223,7 +201,7 @@
     <script type="text/javascript">
         (function () {
             var pluginId = '04250121-a5d6-40da-99fc-242a178b3d2c';
-            var checks = ['RestartForUpdates', 'BetaUpdates', 'EnableLines', 'EnableDiary', 'EnableComics', 'EnableChat', 'KeepChatHistory', 'ListUsersForSharing', 'SsoEnabled', 'OidcMatchByEmail'];
+            var checks = ['RestartForUpdates', 'BetaUpdates', 'EnableLines', 'EnableDiary', 'EnableComics', 'SsoEnabled', 'OidcMatchByEmail'];
             var texts = ['SsoProviderName', 'OidcIssuer', 'OidcClientId', 'OidcClientSecret', 'OidcScopes', 'OidcUsernameClaim',
                 'OidcRequiredGroup', 'OidcGroupsClaim', 'SsoUserLinks', 'SsoPublicUrl'];
             var page = document.querySelector('#NitrateCompanionConfigPage');
@@ -695,7 +673,16 @@
             });
             page.querySelector('#NitrateCompanionConfigForm').addEventListener('submit', function (e) {
                 Dashboard.showLoadingMsg();
-                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                // The logic's settings first (some are kept in the plugin's own configuration), then the
+                // plugin's, read fresh so neither save overwrites the other.
+                var logicValues = readLogicSettings();
+                var saveLogic = Object.keys(logicValues).length === 0 ? Promise.resolve() : ApiClient.ajax({
+                    type: 'POST', url: ApiClient.getUrl('Nitrate/Settings'), contentType: 'application/json',
+                    data: JSON.stringify({ Values: logicValues }),
+                }).then(function () {}, function () { Dashboard.alert({ message: "The chat, writing and metadata editor settings were not saved." }); });
+                saveLogic.then(function () {
+                    return ApiClient.getPluginConfiguration(pluginId);
+                }).then(function (config) {
                     checks.forEach(function (k) { config[k] = page.querySelector('#' + k).checked; });
                     texts.forEach(function (k) { config[k] = page.querySelector('#' + k).value; });
                     config.RestartHour = Math.min(23, Math.max(0, parseInt(page.querySelector('#RestartHour').value, 10) || 0));
@@ -703,16 +690,9 @@
                     config.ComicCatalogs = readCatalogs();
                     config.PrivateUserIds = Array.prototype.filter.call(page.querySelectorAll('.privateUser'), function (i) { return i.checked; })
                         .map(function (i) { return i.dataset.id; });
-                    var logicValues = readLogicSettings();
-                    var saveLogic = Object.keys(logicValues).length === 0 ? Promise.resolve() : ApiClient.ajax({
-                        type: 'POST', url: ApiClient.getUrl('Nitrate/Settings'), contentType: 'application/json',
-                        data: JSON.stringify({ Values: logicValues }),
-                    }).then(function () {}, function () { Dashboard.alert({ message: "The group chat and metadata editor settings were not saved." }); });
-                    saveLogic.then(function () {
-                        return ApiClient.updatePluginConfiguration(pluginId, config);
-                    }).then(function (result) {
-                        Dashboard.processPluginConfigurationUpdateResult(result);
-                    });
+                    return ApiClient.updatePluginConfiguration(pluginId, config);
+                }).then(function (result) {
+                    Dashboard.processPluginConfigurationUpdateResult(result);
                 });
                 e.preventDefault();
                 return false;

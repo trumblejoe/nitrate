@@ -43,6 +43,18 @@ class ChatPicks {
 
     fun choose(itemId: String, pick: ChatPick) = chosenState.update { it + (itemId to pick) }
 
+    private val viewings = mutableMapOf<String, String>()
+
+    /**
+     * The page's Group/Individual pill now says [groupId] (null: Individual): a conversation picked
+     * to replay belonged to the other viewing, so the pick goes back to On (Off stays Off).
+     */
+    fun viewing(itemId: String, groupId: String?) {
+        val now = groupId ?: ""
+        val before = viewings.put(itemId, now)
+        if (before != null && before != now && chosenState.value[itemId] is ChatPick.Replay) choose(itemId, ChatPick.On)
+    }
+
     /** Play pressed on a details page: its pick goes to the playback (nothing picked: the setting's, as any playback), and the page goes back to the setting. */
     fun arm(itemId: String) {
         chosenState.value[itemId]?.let { pending[itemId] = it } ?: pending.remove(itemId)

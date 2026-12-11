@@ -42,6 +42,12 @@ public record LogicSettingsPost(IReadOnlyDictionary<string, JsonElement> Values)
 [Produces(MediaTypeNames.Application.Json)]
 public class SettingsController : ControllerBase
 {
+    /// <summary>"Chat while watching" (the plugin's own <c>EnableChat</c>).</summary>
+    public const string ChatOn = "Chat.On";
+
+    /// <summary>"Show everyone's names when sharing a script" (the plugin's own <c>ListUsersForSharing</c>).</summary>
+    public const string ScriptNames = "Scripts.ListNames";
+
     /// <summary>"Delete chats after" (days; 0: never deleted).</summary>
     public const string ChatDays = "Chats.DeleteAfterDays";
 
@@ -68,7 +74,7 @@ public class SettingsController : ControllerBase
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors());
+    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed);
 
     /// <summary>Saves changed settings (unknown keys are ignored); answers with them as saved.</summary>
     [HttpPost]
@@ -84,6 +90,7 @@ public class SettingsController : ControllerBase
 
         var settings = _chats.Settings;
         List<Guid>? editors = null;
+        bool? chatOn = null, names = null;
         try
         {
             if (post.Values.TryGetValue(ChatDays, out var days))
@@ -94,6 +101,16 @@ public class SettingsController : ControllerBase
             if (post.Values.TryGetValue(ChatKeepFrom, out var people))
             {
                 settings = settings with { KeepFrom = people.ValueKind == JsonValueKind.Array ? people.EnumerateArray().Select(p => Guid.Parse(p.GetString() ?? string.Empty)).ToList() : new List<Guid>() };
+            }
+
+            if (post.Values.TryGetValue(ChatOn, out var on))
+            {
+                chatOn = on.GetBoolean();
+            }
+
+            if (post.Values.TryGetValue(ScriptNames, out var listed))
+            {
+                names = listed.GetBoolean();
             }
 
             if (post.Values.TryGetValue(MetadataEditors, out var chosen))
@@ -112,19 +129,45 @@ public class SettingsController : ControllerBase
             SaveEditors(editors);
         }
 
-        return Page(_chats.Settings, _editors.Editors());
+        SavePlugin(chatOn, names);
+        return Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed);
     }
 
-    /// <summary>The settings page for these chat settings and metadata editors.</summary>
-    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors) => new(new[]
+    private static bool ChatIsOn => Plugin.Instance?.Configuration.EnableChat ?? true;
+
+    private static bool NamesListed => Plugin.Instance?.Configuration.ListUsersForSharing ?? true;
+
+    // The two that the plugin itself keeps (its configuration, read by the shell's contract): saved only when changed.
+    private static void SavePlugin(bool? chatOn, bool? names)
+    {
+        if (Plugin.Instance is not { } plugin || (chatOn is null || chatOn == plugin.Configuration.EnableChat) && (names is null || names == plugin.Configuration.ListUsersForSharing))
+        {
+            return;
+        }
+
+        plugin.Configuration.EnableChat = chatOn ?? plugin.Configuration.EnableChat;
+        plugin.Configuration.ListUsersForSharing = names ?? plugin.Configuration.ListUsersForSharing;
+        plugin.SaveConfiguration();
+    }
+
+    /// <summary>The settings page: chat, writing and metadata editors.</summary>
+    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors, bool chatOn = true, bool namesListed = true) => new(new[]
     {
         new LogicSettingsSection(
-            "Group chat",
-            "Each watch group has one conversation per title, kept for the people who were there. A conversation is deleted once its newest message is older than this; a conversation that someone there marked as a favourite (the heart in the apps) is never deleted.",
+            "Chat",
+            "People chat while they watch: in a watch group's conversation, or in their own Individual one, which they can share. Each conversation (a thread in the apps) belongs to one title, and anyone can start a new one and replay the earlier ones. Everyone reads only what they were there for.",
             new[]
             {
-                new LogicSetting(ChatDays, "Delete conversations after (days)", "Counted from the newest message. The default is 3650 (ten years); 0 means never.", "number", JsonSerializer.SerializeToElement(chats.DeleteAfterDays)),
-                new LogicSetting(ChatKeepFrom, "Always keep conversations with these people", "A conversation with a message from anyone ticked here is never deleted, for example to remember someone.", "users", JsonSerializer.SerializeToElement(chats.Kept.Select(g => g.ToString("D")).ToList())),
+                new LogicSetting(ChatOn, "Chat while watching", "When this is off, the Nitrate apps show no chat and nothing new is kept. Conversations kept so far stay, under the rules below.", "check", JsonSerializer.SerializeToElement(chatOn)),
+                new LogicSetting(ChatDays, "Delete conversations after (days)", "Counted from a conversation's newest message, so one still going is never cut short. This applies to group and Individual conversations alike. The default is 3650 (ten years); 0 keeps them forever.", "number", JsonSerializer.SerializeToElement(chats.DeleteAfterDays)),
+                new LogicSetting(ChatKeepFrom, "Always keep conversations with these people", "A conversation with a message from anyone ticked here is never deleted, for example to remember someone. A conversation marked as a favourite (the heart in the apps) is never deleted either.", "users", JsonSerializer.SerializeToElement(chats.Kept.Select(g => g.ToString("D")).ToList())),
+            }),
+        new LogicSettingsSection(
+            "Writing",
+            string.Empty,
+            new[]
+            {
+                new LogicSetting(ScriptNames, "Show everyone's names when sharing a script", "When this is off, people invite others by typing their exact user name.", "check", JsonSerializer.SerializeToElement(namesListed)),
             }),
         new LogicSettingsSection(
             "Metadata editors",

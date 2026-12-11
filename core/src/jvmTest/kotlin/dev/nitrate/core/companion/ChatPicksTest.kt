@@ -22,6 +22,19 @@ class ChatPicksTest {
         assertNull(picks.take("ep2"))
     }
 
+    @Test fun flippingThePillDropsAReplayOfTheOtherViewing() {
+        val picks = ChatPicks()
+        picks.viewing("ep1", "g1")
+        picks.choose("ep1", ChatPick.Replay("t1"))
+        picks.viewing("ep1", "g1")
+        assertEquals("the same viewing keeps it", ChatPick.Replay("t1"), picks.chosen("ep1"))
+        picks.viewing("ep1", null)
+        assertEquals(ChatPick.On, picks.chosen("ep1"))
+        picks.choose("ep1", ChatPick.Off)
+        picks.viewing("ep1", "g1")
+        assertEquals("Off stays Off", ChatPick.Off, picks.chosen("ep1"))
+    }
+
     @Test fun labels() {
         val groups = listOf(ThreadGroup("g1", "The Bear", "show", false, listOf(ChatThread("t1", 0))))
         assertEquals("Off", ChatPick.label(ChatPick.Off, groups) { 0 }.english())

@@ -27,12 +27,6 @@ namespace Nitrate.Companion.Chat
 
 namespace Nitrate.Companion.Insights
 {
-    /// <summary>A session's brought notes (<c>brought.v1</c>).</summary>
-    /// <param name="SessionId">The SyncPlay session.</param>
-    /// <param name="GroupId">The watch group whose notes were brought.</param>
-    /// <param name="By">Who brought them.</param>
-    /// <param name="At">When.</param>
-    public record BroughtState(Guid SessionId, Guid GroupId, Guid By, DateTimeOffset At);
 
     /// <summary>An earlier chat playing along in a live session (<c>sessionchats.v1</c>).</summary>
     /// <param name="SessionId">The session.</param>
@@ -117,8 +111,6 @@ namespace Nitrate.Companion.Logic
         /// <summary>Watch-together invites (<see cref="InviteHub"/>).</summary>
         public const string Invites = "invites.v1";
 
-        /// <summary>Brought notes (<see cref="Insights.GroupNotes"/>).</summary>
-        public const string Brought = "brought.v1";
 
         /// <summary>Earlier chats playing along in live sessions (<see cref="Insights.GroupNotes"/>).</summary>
         public const string SessionChats = "sessionchats.v1";

@@ -34,14 +34,8 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether books are served page by page (and CBR unpacked on the server).</summary>
     public bool EnableComics { get; set; } = true;
 
-    /// <summary>Gets or sets a value indicating whether chat in watch-together sessions is on.</summary>
+    /// <summary>Gets or sets a value indicating whether chat is on (set on the logic's own settings, "Chat while watching").</summary>
     public bool EnableChat { get; set; } = true;
-
-    /// <summary>
-    /// Gets or sets a value indicating whether watch-together chat is kept for 3 years for the people
-    /// who were in that viewing (shown only when one of them asks for "Earlier chat").
-    /// </summary>
-    public bool KeepChatHistory { get; set; } = true;
 
     /// <summary>
     /// Gets or sets a value indicating whether signed-in users see everyone's names when sharing

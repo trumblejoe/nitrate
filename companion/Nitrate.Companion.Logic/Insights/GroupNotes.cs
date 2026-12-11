@@ -25,16 +25,6 @@ public class NoteForbiddenException : Exception
     }
 }
 
-/// <summary>Notes someone brought into a live session ("Bring our earlier notes").</summary>
-/// <param name="By">Who brought them (null: nobody has).</param>
-/// <param name="Notes">The notes on the title asked about, earliest in it first.</param>
-public record BroughtNotes(Guid? By, IReadOnlyList<NoteView> Notes);
-
-/// <summary>Which group's notes are brought into a session ("Bring our earlier notes"), and by whom.</summary>
-/// <param name="GroupId">The watch group.</param>
-/// <param name="By">The participant who brought them.</param>
-public record BroughtFlag(Guid GroupId, Guid By);
-
 /// <summary>A live session's conversation on one title.</summary>
 /// <param name="ChatId">The thread being written in the session (its group's current thread; null until someone writes).</param>
 /// <param name="Along">The older thread replayed for everyone there, if someone picked one.</param>
@@ -55,10 +45,8 @@ public class GroupNotes
     private readonly ILiveSessions _live;
     private readonly Func<Guid, Guid, IReadOnlyList<GroupMembers>> _groupsHolding;
     private readonly Func<Guid, bool> _isPrivate;
-    private readonly Func<bool> _keepLive;
     private readonly TimeProvider _time;
     private readonly object _lock = new();
-    private readonly Dictionary<Guid, (BroughtFlag Flag, DateTimeOffset At)> _brought = new();
     private readonly Dictionary<(Guid Session, Guid Item), (Guid ChatId, Guid By, DateTimeOffset At)> _along = new();
     private readonly ThreadBook _threads;
     private readonly SoloThreads? _solo;
@@ -69,11 +57,10 @@ public class GroupNotes
     /// <param name="live">Who is in which live session.</param>
     /// <param name="groupsHolding">A person's watch groups whose title holds an item (<c>PartnerHub.GroupsHolding</c>).</param>
     /// <param name="isPrivate">Whether an account is private.</param>
-    /// <param name="keepLive">Whether watch-together chat is kept (the dashboard's "Keep watch-together chat").</param>
     /// <param name="time">The clock.</param>
     /// <param name="threads">The groups' threads (made over the same database when not given).</param>
     /// <param name="solo">Individual threads (feature <c>solothreads</c>), if the server has them.</param>
-    public GroupNotes(TimelineNoteBook book, ChatHub hub, ILiveSessions live, Func<Guid, Guid, IReadOnlyList<GroupMembers>> groupsHolding, Func<Guid, bool> isPrivate, Func<bool> keepLive, TimeProvider time, ThreadBook? threads = null, SoloThreads? solo = null)
+    public GroupNotes(TimelineNoteBook book, ChatHub hub, ILiveSessions live, Func<Guid, Guid, IReadOnlyList<GroupMembers>> groupsHolding, Func<Guid, bool> isPrivate, TimeProvider time, ThreadBook? threads = null, SoloThreads? solo = null)
     {
         _threads = threads ?? new ThreadBook(book.Db, book, time);
         _solo = solo;
@@ -82,7 +69,6 @@ public class GroupNotes
         _live = live;
         _groupsHolding = groupsHolding;
         _isPrivate = isPrivate;
-        _keepLive = keepLive;
         _time = time;
     }
 
@@ -142,7 +128,7 @@ public class GroupNotes
         LiveSession? session = null;
         if (sessionId is { } id)
         {
-            session = new LiveSession(id, _live.Participants(id, caller) ?? throw new NoteForbiddenException(), _keepLive());
+            session = new LiveSession(id, _live.Participants(id, caller) ?? throw new NoteForbiddenException());
         }
         else if (groups.Count == 0)
         {
@@ -174,7 +160,7 @@ public class GroupNotes
     public ChatMessage SendLive(Guid caller, string name, Guid sessionId, ChatKind kind, string? text, long? positionMs)
     {
         var participants = _live.Participants(sessionId, caller) ?? throw new NoteForbiddenException();
-        var session = new LiveSession(sessionId, participants, _keepLive());
+        var session = new LiveSession(sessionId, participants);
         if (_live.Playing(sessionId, caller) is { } itemId)
         {
             var groups = _groupsHolding(caller, itemId);
@@ -198,15 +184,6 @@ public class GroupNotes
     }
 
     /// <summary>
-    /// "Bring our earlier notes": while the session lasts, everyone in it gets the notes on what it
-    /// plays that the caller may read and that went to <paramref name="groupId"/> (a group the caller
-    /// is or was in; any other brings nothing). Null stops it (only the one who brought them, or
-    /// anyone once they've left). A later bring replaces an earlier one.
-    /// </summary>
-    /// <exception cref="NoteForbiddenException">Not in that session.</exception>
-    public void Bring(Guid caller, Guid sessionId, Guid? groupId) => BringNow(caller, sessionId, groupId);
-
-    /// <summary>
     /// The thread a message goes into: the current one of the (first) group it goes to, on that
     /// group's title; in a live session someone outside the group (a guest) writes into the
     /// session's group's thread (<paramref name="sessionGroup"/>); none otherwise.
@@ -221,10 +198,6 @@ public class GroupNotes
     private GroupMembers? SessionGroup(IReadOnlyList<Guid> participants, Guid caller, Guid itemId) =>
         participants.Prepend(caller).Distinct().SelectMany(p => _groupsHolding(p, itemId))
             .FirstOrDefault(g => g.TitleId != Guid.Empty && g.Members.Count(participants.Contains) >= 2);
-
-    /// <summary>Older apps' chat histories: their groups on the title, and no chats (they're threads now).</summary>
-    public ChatsPage Chats(Guid caller, Guid itemId) =>
-        new(_groupsHolding(caller, itemId).Select(g => new NoteGroupView(g.Id, g.Title)).ToList(), Array.Empty<object>());
 
     /// <summary>
     /// A part's conversations for the caller: their groups' threads and the current threads' messages
@@ -283,13 +256,13 @@ public class GroupNotes
 
     /// <summary>
     /// Starts a new thread for a group on the title holding <paramref name="itemId"/>: only the
-    /// group's creator. What's written from now goes into it; the earlier ones stay to replay.
+    /// group's members, any of them. What's written from now goes into it; the earlier ones stay to replay.
     /// </summary>
-    /// <exception cref="NoteForbiddenException">Not the creator of one of their groups on the title.</exception>
+    /// <exception cref="NoteForbiddenException">Not in one of their groups on the title.</exception>
     public ChatThread StartThread(Guid caller, Guid itemId, Guid groupId)
     {
         var group = _groupsHolding(caller, itemId).FirstOrDefault(g => g.Id == groupId);
-        if (group is null || group.Creator != caller || group.TitleId == Guid.Empty)
+        if (group is null || group.TitleId == Guid.Empty)
         {
             throw new NoteForbiddenException();
         }
@@ -389,74 +362,6 @@ public class GroupNotes
                 _along[(a.SessionId, a.ItemId)] = (a.ChatId, a.By, a.At);
             }
         }
-    }
-
-    /// <summary>Which sessions have notes brought in, for the next logic (never written anywhere).</summary>
-    public IReadOnlyList<BroughtState> ExportState()
-    {
-        lock (_lock)
-        {
-            return _brought.Select(b => new BroughtState(b.Key, b.Value.Flag.GroupId, b.Value.Flag.By, b.Value.At)).ToList();
-        }
-    }
-
-    /// <summary>Takes the brought notes the previous logic had.</summary>
-    public void ImportState(IEnumerable<BroughtState> brought)
-    {
-        lock (_lock)
-        {
-            foreach (var b in brought)
-            {
-                _brought[b.SessionId] = (new BroughtFlag(b.GroupId, b.By), b.At);
-            }
-        }
-    }
-
-    private void BringNow(Guid caller, Guid sessionId, Guid? groupId)
-    {
-        var participants = _live.Participants(sessionId, caller) ?? throw new NoteForbiddenException();
-        var now = _time.GetUtcNow();
-        lock (_lock)
-        {
-            foreach (var old in _brought.Where(b => now - b.Value.At > ChatHub.RoomLifetime).Select(b => b.Key).ToList())
-            {
-                _brought.Remove(old);
-            }
-
-            if (groupId is { } g)
-            {
-                _brought[sessionId] = (new BroughtFlag(g, caller), now);
-            }
-            else if (_brought.TryGetValue(sessionId, out var b) && (b.Flag.By == caller || !participants.Contains(b.Flag.By)))
-            {
-                _brought.Remove(sessionId);
-            }
-        }
-
-        _hub.Bump(Room(sessionId));
-    }
-
-    /// <summary>
-    /// The notes brought into the session on <paramref name="itemId"/>, for the caller (someone in
-    /// it now): only while the one who brought them is still there, re-checked against what they may
-    /// read now. Never stored for the caller: after the session nothing here can be read.
-    /// </summary>
-    /// <exception cref="NoteForbiddenException">Not in that session (or it's over).</exception>
-    public BroughtNotes Brought(Guid caller, Guid sessionId, Guid itemId)
-    {
-        var participants = _live.Participants(sessionId, caller) ?? throw new NoteForbiddenException();
-        BroughtFlag? flag;
-        lock (_lock)
-        {
-            flag = _brought.TryGetValue(sessionId, out var b) && _time.GetUtcNow() - b.At <= ChatHub.RoomLifetime ? b.Flag : null;
-        }
-
-        if (flag is null || !participants.Contains(flag.By))
-        {
-            return new BroughtNotes(null, Array.Empty<NoteView>());
-        }
-
-        return new BroughtNotes(flag.By, _book.Brought(flag.By, flag.GroupId, itemId, _groupsHolding(flag.By, itemId), caller, _isPrivate));
     }
 
     private ChatMessage Deliver(LiveSession session, TimelineNote note)

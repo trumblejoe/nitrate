@@ -20,19 +20,20 @@ object VersionChoices {
 val ChatChoices = dev.nitrate.core.companion.ChatPicks()
 
 /**
- * A details page's Chat choice ("What it starts with"): whether it's offered for the part Play
- * starts ([choosable]: in one of the user's watch groups, with the Companion's group chat), the
- * groups' threads on it (older ones to replay, hearts, the creator's Start a new thread), asked for
- * only when the choice is opened ([threads]), and what it starts on ([chatOn]: the user's setting).
+ * A details page's Chat choice ("What it starts with"), following the page's Group/Individual pill
+ * ([viewing]: the watch group, null for Individual): whether it's offered for the part Play starts
+ * ([choosable]), that viewing's conversations on it (older ones to replay, hearts, Start a new
+ * conversation, open to anyone in the group), asked for only when the choice is opened
+ * ([threads]), and what it starts on ([chatOn]: the user's setting).
  */
 class DetailsChat(
     val choosable: (dev.nitrate.core.model.MediaItem) -> Boolean,
-    /** The groups' threads and (with Individual chat) the user's own and those shared with them: one request. */
+    /** Group: that group's threads; Individual: the user's own and those shared with them. One request. */
     val threads: suspend (dev.nitrate.core.model.MediaItem) -> dev.nitrate.core.companion.ChatLists,
     val chatOn: (dev.nitrate.core.pages.DisplayPrefs) -> Boolean,
     /** Makes a thread a favourite of the user's, or not (never deleted by the server's time rules). */
     val favourite: suspend (dev.nitrate.core.model.MediaItem, String, Boolean) -> Unit = { _, _, _ -> },
-    /** The group's creator starts a new thread on the title (a rewatch). */
+    /** Someone in the group starts a new thread on the title (a rewatch). */
     val startThread: suspend (dev.nitrate.core.model.MediaItem, String) -> Unit = { _, _ -> },
     /** The user starts a new Individual thread on the title. */
     val startSolo: suspend (dev.nitrate.core.model.MediaItem) -> Unit = { },
@@ -44,4 +45,6 @@ class DetailsChat(
     val unshare: suspend (threadId: String, groupIds: List<String>?, userIds: List<String>?) -> Unit = { _, _, _ -> },
     /** Deletes the user's Individual thread (gone for everyone it was shared with). */
     val delete: suspend (threadId: String) -> Unit = { },
+    /** The watch group the page is watched in (null: Individual): what the lists are kept against. */
+    val viewing: String? = null,
 )

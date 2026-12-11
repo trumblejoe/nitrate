@@ -142,11 +142,6 @@ public class CompanionController : ControllerBase
             features.Add("notereplies");
         }
 
-        if (ChatEnabled && (Plugin.Instance?.Configuration.KeepChatHistory ?? true))
-        {
-            features.Add("chathistory");
-        }
-
         // Metadata editors: chosen accounts edit titles in chosen libraries (/Nitrate/Metadata; docs/features/admin.md).
         features.Add("metadata");
         features.Add("home");

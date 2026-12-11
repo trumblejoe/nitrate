@@ -33,7 +33,7 @@ public sealed class ChatThreadsTests : IDisposable
         _book = new TimelineNoteBook(_db, _time);
         _hub = new ChatHub(_time);
         _threads = new ThreadBook(_db, _book, _time);
-        _notes = new GroupNotes(_book, _hub, _live, (user, item) => (_groups.GetValueOrDefault(user) ?? new List<GroupMembers>()).Select(g => g with { TitleId = item == Film ? Film : Show }).ToList(), id => id == Hidden, () => true, _time, _threads);
+        _notes = new GroupNotes(_book, _hub, _live, (user, item) => (_groups.GetValueOrDefault(user) ?? new List<GroupMembers>()).Select(g => g with { TitleId = item == Film ? Film : Show }).ToList(), id => id == Hidden, _time, _threads);
     }
 
     public void Dispose() => _db.Dispose();
@@ -112,7 +112,7 @@ public sealed class ChatThreadsTests : IDisposable
         Assert.Equal(a.ChatId, page.ThreadId);
         Assert.Equal(new[] { a.Id, between.Id, c.Id }, page.Notes.Select(n => n.Id));
         Assert.Equal(3, Assert.Single(page.Threads).Count);
-        Assert.False(page.CanStart);
+        Assert.True(page.CanStart);
         Assert.True(Assert.IsType<ConversationPage>(_notes.Conversation(Sam, Pair, Show, null)).CanStart);
     }
 
@@ -190,17 +190,17 @@ public sealed class ChatThreadsTests : IDisposable
     }
 
     [Fact]
-    public void OnlyTheCreatorStartsANewThreadAndTheOlderOneCanBeReplayed()
+    public void AnyoneInTheGroupStartsANewThreadAndTheOlderOneCanBeReplayed()
     {
         Group(Sam, Kim);
         var first = Write(Kim, Episode, 60_000, "first time").ChatId!.Value;
-        Assert.False(Assert.Single(_notes.Threads(Kim, Episode).Threads).CanStart);
+        Assert.True(Assert.Single(_notes.Threads(Kim, Episode).Threads).CanStart);
         Assert.True(Assert.Single(_notes.Threads(Sam, Episode).Threads).CanStart);
-        Assert.Throws<NoteForbiddenException>(() => _notes.StartThread(Kim, Episode, Pair));
+        Assert.Throws<NoteForbiddenException>(() => _notes.StartThread(Jessica, Episode, Pair));
 
         _time.Advance(TimeSpan.FromDays(300));
-        var rewatch = _notes.StartThread(Sam, Episode, Pair);
-        Assert.Equal(rewatch.Id, Write(Kim, Episode, 61_000, "second time").ChatId);
+        var rewatch = _notes.StartThread(Kim, Episode, Pair);
+        Assert.Equal(rewatch.Id, Write(Sam, Episode, 61_000, "second time").ChatId);
 
         var page = _notes.Threads(Kim, Episode);
         var threads = Assert.Single(page.Threads).Threads;

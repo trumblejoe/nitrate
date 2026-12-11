@@ -1067,20 +1067,6 @@ class JellyfinClient(
         ).toNote()
     }
 
-    override suspend fun bringNotes(sessionId: String, groupId: String?) {
-        if (!companionHas("livenotes")) throw WordsException(words("server_unsupported"))
-        try {
-            http.put(url("Nitrate", "Notes", "Brought", sessionId)) {
-                auth()
-                contentType(ContentType.Application.Json)
-                setBody(BringPostDto(groupId?.let { dashless(listOf(it)) }))
-            }
-        } catch (e: io.ktor.client.plugins.ClientRequestException) {
-            if (e.response.status == HttpStatusCode.Forbidden || e.response.status == HttpStatusCode.NotFound) throw dev.nitrate.core.companion.ChatForbidden()
-            throw e
-        }
-    }
-
     override suspend fun titleThreads(itemId: String): dev.nitrate.core.companion.TitleThreads? =
         if (!companionHas("threads")) null
         else get("Nitrate", "Threads", query = mapOf("itemId" to dashless(listOf(itemId)))).decode<ThreadsPageDto>().let { page ->
@@ -1284,27 +1270,12 @@ class JellyfinClient(
             }
         }.getOrNull()
 
-    override suspend fun broughtNotes(sessionId: String, itemId: String): List<dev.nitrate.core.companion.TimelineNote> =
-        if (!companionHas("livenotes")) emptyList()
-        else runCatching {
-            get("Nitrate", "Notes", "Brought", sessionId, query = mapOf("itemId" to dashless(listOf(itemId)))).decode<BroughtNotesDto>().let { page ->
-                page.notes.map { it.toNote().copy(brought = true, broughtBy = page.by?.let(::normalizeId)) }
-            }
-        }.getOrDefault(emptyList())
-
     override suspend fun deleteNote(itemId: String, id: String) {
         http.delete(url("Nitrate", "Notes", dashless(listOf(id)))) {
             auth()
             url { parameters.append("itemId", dashless(listOf(itemId))) }
         }
     }
-
-    override suspend fun chatHistory(itemId: String): List<dev.nitrate.core.companion.ChatRecord> =
-        if (!companionHas("chathistory")) emptyList()
-        else runCatching {
-            get("Nitrate", "Chat", "History", query = mapOf("itemId" to dashless(listOf(itemId)))).decode<List<ChatRecordDto>>()
-                .map { dev.nitrate.core.companion.ChatRecord(normalizeId(it.from), it.name, it.kind == "Reaction", it.text, it.positionMs, it.at) }
-        }.getOrDefault(emptyList())
 
     /** Every person's requests by kind (Companion, admins only); empty without it. */
     override suspend fun householdQueries(): List<dev.nitrate.core.diagnostics.HouseholdQuery> =

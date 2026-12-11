@@ -18,7 +18,7 @@ namespace Nitrate.Companion.Insights;
 /// <param name="GroupId">The watch group (empty for an Individual thread).</param>
 /// <param name="TitleId">The group's title it's on (an Individual thread: the show or film).</param>
 /// <param name="Started">When it was started (ms).</param>
-/// <param name="StartedBy">Who started it (the first writer, or the creator starting a new one).</param>
+/// <param name="StartedBy">Who started it (the first writer, or the member starting a new one).</param>
 /// <param name="Owner">An Individual thread's owner, who alone writes in it (null for a group's).</param>
 /// <param name="SharedWith">Who an Individual thread is shared with now (null: nobody).</param>
 public record ChatThread(
@@ -78,7 +78,7 @@ public record ThreadView(
 /// <param name="GroupId">The group.</param>
 /// <param name="Title">Its title's name.</param>
 /// <param name="TitleId">Its title holding the part.</param>
-/// <param name="CanStart">The caller is the group's creator: they may start a new thread.</param>
+/// <param name="CanStart">The caller may start a new thread (any member of the group).</param>
 /// <param name="Threads">Its threads on the title, newest first (the first is current); empty until someone writes.</param>
 public record ThreadGroupView(Guid GroupId, string Title, Guid TitleId, bool CanStart, IReadOnlyList<ThreadView> Threads);
 
@@ -108,7 +108,7 @@ public record ThreadsPage(
 /// </summary>
 /// <param name="ThreadId">The thread shown (the current one unless an older one was asked for); null before anyone wrote.</param>
 /// <param name="Started">When it was started (ms; 0 without one).</param>
-/// <param name="CanStart">The caller is the group's creator: they may start a new thread.</param>
+/// <param name="CanStart">The caller may start a new thread (any member of the group).</param>
 /// <param name="Threads">The group's threads on the title, newest first (the first is current), each counting the messages the caller may read in it.</param>
 /// <param name="Notes">The thread's messages the caller may read, earliest written first.</param>
 /// <param name="ReadUpTo">When the newest message the caller had read in the current thread was written (ms; 0: none).</param>
@@ -125,11 +125,6 @@ public record ThreadRead(Guid UserId, Guid ThreadId, long UpTo);
 /// <param name="ThreadId">The thread.</param>
 /// <param name="At">When it was made one (ms).</param>
 public record ThreadFavourite(Guid UserId, Guid ThreadId, long At);
-
-/// <summary>Older apps' chat histories page: still answered, with no chats (they're threads now).</summary>
-/// <param name="Groups">The caller's watch groups whose title holds the item.</param>
-/// <param name="Chats">Always empty.</param>
-public record ChatsPage(IReadOnlyList<NoteGroupView> Groups, IReadOnlyList<object> Chats);
 
 /// <summary>
 /// The watch groups' threads over the timeline notes (<see cref="TimelineNoteBook"/>). Who may read
@@ -281,7 +276,7 @@ public class ThreadBook
         var views = threads.Select((t, i) => new ThreadView(
             t.Id, t.Started, t.Id == shown?.Id ? notes.Count : Readable(t).Count, i == 0, IsFavourite(caller, t.Id))).ToList();
         var current = threads.FirstOrDefault();
-        return new ConversationPage(shown?.Id, shown?.Started ?? 0, group.Creator == caller, views, notes, current is null ? 0 : ReadUpTo(caller, current.Id));
+        return new ConversationPage(shown?.Id, shown?.Started ?? 0, true, views, notes, current is null ? 0 : ReadUpTo(caller, current.Id));
     }
 
     /// <summary>When the newest message <paramref name="user"/> has read in a thread was written (ms; 0: none).</summary>
@@ -331,7 +326,7 @@ public class ThreadBook
                 notes.Count(n => n.ChatId == t.Id && TimelineNoteBook.Readable(n, caller, callerGroups)),
                 i == 0,
                 IsFavourite(caller, t.Id))).ToList();
-            views.Add(new ThreadGroupView(g.Id, g.Title, g.TitleId, g.Creator == caller, mine));
+            views.Add(new ThreadGroupView(g.Id, g.Title, g.TitleId, true, mine));
         }
 
         var readable = notes.Where(n => n.ChatId is { } id && current.Contains(id))
@@ -413,18 +408,24 @@ public class ThreadBook
 
     /// <summary>
     /// Once, as threads arrive: the chats kept before them (per-playback chat histories, their
-    /// favourites and their notes) are deleted; they were test data.
+    /// favourites and their notes) are deleted; they were test data. Likewise, once, the older
+    /// "Earlier chat" log.
     /// </summary>
     public void ForgetChatHistoriesOnce()
     {
         const string flagKind = "migrations";
         const string flag = "threads.v1";
-        if (_db.Pair(flagKind, flag) is not null)
+        if (_db.Pair(flagKind, flag) is null)
         {
-            return;
+            _db.Execute("DELETE FROM records WHERE kind IN ('note', 'notechat', 'chatfav')");
+            _db.PutPair(flagKind, flag, "done");
         }
 
-        _db.Execute("DELETE FROM records WHERE kind IN ('note', 'notechat', 'chatfav')");
-        _db.PutPair(flagKind, flag, "done");
+        // Then, once more: the older "Earlier chat" log, from before conversations (nothing reads it any more).
+        if (_db.Pair(flagKind, "earlierchat.v1") is null)
+        {
+            _db.Execute("DELETE FROM records WHERE kind = 'chat'");
+            _db.PutPair(flagKind, "earlierchat.v1", "done");
+        }
     }
 }

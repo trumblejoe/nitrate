@@ -585,15 +585,6 @@ internal data class AlongPostDto(val itemId: String, val chatId: String?)
 @Serializable
 internal data class SessionChatDto(val chatId: String? = null, val along: String? = null, val by: String? = null, val notes: List<NoteDto> = emptyList())
 
-@Serializable
-internal data class BringPostDto(val groupId: String?)
-
-@Serializable
-internal data class BroughtNotesDto(val by: String? = null, val notes: List<NoteDto> = emptyList())
-
-@Serializable
-internal data class ChatRecordDto(val from: String, val name: String = "", val kind: String = "Text", val text: String = "", val positionMs: Long? = null, val at: Long = 0)
-
 @Serializable internal data class TimedPressDto(val at: Long = 0, val watched: Boolean = true, val ms: Double = 0.0)
 @Serializable internal data class ListenerTimeDto(val name: String = "", val ms: Double = 0.0)
 @Serializable internal data class TimedSaveDto(val at: Long = 0, val title: String = "", val reason: String = "", val listenersMs: Double = 0.0, val listeners: List<ListenerTimeDto> = emptyList())

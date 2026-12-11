@@ -119,7 +119,6 @@ internal fun MorePanel(
                 places.forEach { (label, name, go) -> add(Triple(label, name, { onDismiss(); go() })) }
                 if (item.isPlayable) add(Triple(stringResource(R.string.details_more_how_it_plays), null, { open = "plays" }))
                 if (video && ("notes" in features || "moments" in features)) add(Triple(stringResource(R.string.details_more_group_notes), null, { open = "moments" }))
-                if (video && "chathistory" in features) add(Triple(stringResource(R.string.details_more_earlier_chat), null, { open = "chat" }))
                 if (together) add(Triple(stringResource(R.string.details_more_watch_group), null, { open = "together" }))
                 if (item.isPlayable || item.kind == ItemKind.SERIES) add(Triple(stringResource(R.string.details_more_add_to_list), null, { open = "add" }))
                 studio?.let { add(Triple(stringResource(R.string.details_more_more_from, it), null, { onDismiss(); onBrowse(it, it, null) })) }
@@ -153,7 +152,6 @@ internal fun MorePanel(
         "maketracks" -> if (container != null) MakeTracksPanel(container, item, onDismiss)
         "plays" -> if (checkPlayback != null) CheckPlaybackDialog(item, checkPlayback, applyPlaybackFix, onDismiss) else PlaybackDecisionDialog(repository, item, onDismiss)
         "moments" -> GroupNotesDialog(repository, item, { at -> onPlayFrom(item, at) }, onDismiss)
-        "chat" -> EarlierChatDialog(repository, item.id, onDismiss)
         "add" -> dev.nitrate.tv.ui.lists.AddToListDialog(repository, item, canCollect, onDismiss)
         "comic" -> dev.nitrate.tv.ui.comics.ComicInfoDialog(repository, item, onDismiss)
         "together" -> if (container != null) {

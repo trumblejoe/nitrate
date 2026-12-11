@@ -139,7 +139,6 @@ public static class LogicServices
                 sp.GetRequiredService<Nitrate.Companion.Insights.ILiveSessions>(),
                 partners.GroupsHolding,
                 partners.IsPrivate,
-                () => Plugin.Instance?.Configuration.KeepChatHistory ?? true,
                 sp.GetRequiredService<TimeProvider>(),
                 sp.GetRequiredService<Nitrate.Companion.Insights.ThreadBook>(),
                 sp.GetRequiredService<Nitrate.Companion.Insights.SoloThreads>());

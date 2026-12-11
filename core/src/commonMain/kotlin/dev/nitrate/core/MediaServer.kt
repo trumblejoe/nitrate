@@ -157,13 +157,6 @@ interface MediaServer {
     ): dev.nitrate.core.companion.TimelineNote = pinNote(itemId, positionMs, kind, text, sessionId, groupIds)
 
     /**
-     * "Bring our earlier notes" (`livenotes`): while the live session [sessionId] lasts, everyone in
-     * it gets the caller's readable notes that went to watch group [groupId] as playback passes them,
-     * never kept for them; null stops it. Throws [dev.nitrate.core.companion.ChatForbidden] outside the session.
-     */
-    suspend fun bringNotes(sessionId: String, groupId: String?): Unit = unsupported()
-
-    /**
      * A part's conversations for the caller (Companion `threads`): their watch groups on it, each
      * group's threads on its title (the current one first), and the current threads' messages they
      * may read; null on servers without threads.
@@ -241,14 +234,9 @@ interface MediaServer {
     /** The live session's conversation on [itemId] (`threads`): the thread written there and the older one replayed for everyone, with its messages; null when not in it. */
     suspend fun sessionChat(sessionId: String, itemId: String): dev.nitrate.core.companion.SessionChat? = null
 
-    /** The notes brought into the live session [sessionId] on [itemId] (`livenotes`); empty when none or not in it. */
-    suspend fun broughtNotes(sessionId: String, itemId: String): List<dev.nitrate.core.companion.TimelineNote> = emptyList()
-
     /** Removes one of the caller's own notes (or older moments) on a title. */
     suspend fun deleteNote(itemId: String, id: String) {}
 
-    /** A title's kept chat from viewings the caller was part of (`chathistory`). */
-    suspend fun chatHistory(itemId: String): List<dev.nitrate.core.companion.ChatRecord> = emptyList()
 
     /** Every person's requests of the last two hours by kind (Companion `querytimes`, admins only); empty otherwise. */
     suspend fun householdQueries(): List<dev.nitrate.core.diagnostics.HouseholdQuery> = emptyList()

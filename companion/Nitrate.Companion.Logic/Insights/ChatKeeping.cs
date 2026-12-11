@@ -98,12 +98,18 @@ public class ChatKeeping
         return deleted;
     }
 
-    /// <summary>Whether the time rules keep a thread: a favourite of someone in its messages' audience, or a message from a kept person.</summary>
+    /// <summary>Whether the time rules keep a thread: a favourite of someone there for its messages (an Individual thread: its owner's or a reader's), or a message from a kept person.</summary>
     public bool Kept(ChatThread thread, IReadOnlyList<TimelineNote> notes, IReadOnlyCollection<Guid> keptPeople)
     {
         if (notes.Any(n => keptPeople.Contains(n.UserId)))
         {
             return true;
+        }
+
+        // An Individual thread: its owner's or a reader's it was shared with (only they can make one). A group's: someone there for its messages.
+        if (thread.GroupId == Guid.Empty)
+        {
+            return _threads.Favourites(thread.Id).Any();
         }
 
         var audience = notes.SelectMany(n => (n.Audience ?? n.Shares.SelectMany(s => s.Members).ToList()).Append(n.UserId)).ToHashSet();

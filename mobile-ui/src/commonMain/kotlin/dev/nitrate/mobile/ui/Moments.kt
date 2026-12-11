@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import dev.nitrate.core.companion.ChatRecord
 import dev.nitrate.core.companion.Moments
 import dev.nitrate.core.companion.Notes
 import dev.nitrate.core.companion.TimelineNote
@@ -31,12 +30,9 @@ import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.close
-import dev.nitrate.mobile.ui.res.moments_at
-import dev.nitrate.mobile.ui.res.moments_chat_title
 import dev.nitrate.mobile.ui.res.moments_further_on
 import dev.nitrate.mobile.ui.res.moments_loading
 import dev.nitrate.mobile.ui.res.moments_more_further_on
-import dev.nitrate.mobile.ui.res.moments_no_chat
 import dev.nitrate.mobile.ui.res.moments_no_notes
 import dev.nitrate.mobile.ui.res.moments_notes_title
 import dev.nitrate.mobile.ui.res.moments_remove
@@ -84,28 +80,3 @@ internal fun GroupNotesDialog(actions: AppActions, item: MediaItem, onPlayFrom: 
     )
 }
 
-@Composable
-internal fun EarlierChatDialog(actions: AppActions, itemId: String, onDismiss: () -> Unit) {
-    var list by remember { mutableStateOf<List<ChatRecord>?>(null) }
-    LaunchedEffect(itemId) { list = runCatching { actions.server.chatHistory(itemId) }.getOrDefault(emptyList()) }
-    NitrateDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.moments_chat_title)) },
-        text = {
-            val l = list
-            when {
-                l == null -> Text(stringResource(Res.string.moments_loading))
-                l.isEmpty() -> Text(stringResource(Res.string.moments_no_chat))
-                else -> FadingLazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(l) { m ->
-                        Column {
-                            Text(m.name + (m.positionMs?.let { " · " + stringResource(Res.string.moments_at, Moments.clock(it)) } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(m.text, style = if (m.reaction) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
-    )
-}

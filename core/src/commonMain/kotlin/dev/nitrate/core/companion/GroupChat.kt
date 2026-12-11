@@ -37,7 +37,7 @@ class GroupChat(
     val incoming: SharedFlow<ChatMessage> = _incoming
 
     private val _brought = MutableStateFlow(0L)
-    /** Counts up when someone brings earlier notes into the session (the server's [ChatPage.brought]). */
+    /** Counts up when someone in the session picks a thread to replay for everyone, or stops (the server's [ChatPage.brought]). */
     val brought: StateFlow<Long> = _brought
 
     private val _status = MutableStateFlow(Status.OFF)

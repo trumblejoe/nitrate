@@ -55,18 +55,6 @@ public class InsightsTests
     }
 
     [Fact]
-    public void ChatIsReadOnlyByThoseWhoWereThere()
-    {
-        using var db = new CompanionDb(":memory:");
-        var records = new PeopleRecords(db);
-        var item = Guid.NewGuid();
-        var (sam, kim, lee) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        records.AddChat(item, "1", new ChatRecord(sam, "sam", "Text", "what a twist", 60_000, Now, new[] { sam, kim }));
-        Assert.Single(records.Chat(item, kim));
-        Assert.Empty(records.Chat(item, lee));
-    }
-
-    [Fact]
     public void ProblemsGroupByTitleAcrossDevices()
     {
         using var db = new CompanionDb(":memory:");

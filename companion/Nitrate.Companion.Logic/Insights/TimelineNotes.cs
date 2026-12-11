@@ -51,11 +51,7 @@ public record NoteReaction(Guid UserId, string UserName, string Emoji, long At);
 /// <summary>A live (SyncPlay) session a message is sent in.</summary>
 /// <param name="Id">The SyncPlay group.</param>
 /// <param name="Participants">Who is in it now (user ids, the writer included).</param>
-/// <param name="Keep">
-/// False when the server keeps no watch-together chat: the participants still get it live, but
-/// only the writer's groups keep it (nothing is kept when none of them is there).
-/// </param>
-public record LiveSession(Guid Id, IReadOnlyList<Guid> Participants, bool Keep = true);
+public record LiveSession(Guid Id, IReadOnlyList<Guid> Participants);
 
 /// <summary>A note as the apps get it: never who else it went to.</summary>
 /// <param name="Id">The note (or the older moment's id).</param>
@@ -69,8 +65,8 @@ public record LiveSession(Guid Id, IReadOnlyList<Guid> Participants, bool Keep =
 /// <param name="At">When (ms).</param>
 /// <param name="Moment">An older "Mark this moment" bookmark, read as a note.</param>
 /// <param name="Brought">
-/// Brought into a live session by someone who may read it ("Bring our earlier notes"): shown in
-/// that session only, never kept for the caller.
+/// From an older thread someone in a live session is replaying for everyone there: shown in that
+/// session only, never kept for the caller.
 /// </param>
 /// <param name="ChatId">The thread it belongs to, if any.</param>
 /// <param name="Reactions">Reactions to it (only on notes the caller may read).</param>
@@ -173,7 +169,7 @@ public class TimelineNoteBook
             Burst(user, now);
         }
 
-        var keepFor = session is { Keep: true } ? session.Participants : Array.Empty<Guid>();
+        var keepFor = session?.Participants ?? Array.Empty<Guid>();
         var audience = new[] { user }.Concat(shares.SelectMany(s => s.Members)).Concat(keepFor).Distinct().ToList();
         var position = positionMs == BetweenParts && session is null ? BetweenParts : Math.Max(0, positionMs);
         var note = new TimelineNote(Guid.NewGuid(), user, userName, itemId, position, kind.ToString(), body, shares, now.ToUnixTimeMilliseconds(), audience, session?.Id, chat?.Invoke(shares), ReplyTo: replyTo);
@@ -185,7 +181,7 @@ public class TimelineNoteBook
             }
         }
 
-        // Kept unless it's a live message on a server that keeps no watch-together chat, with none of the writer's groups there.
+        // Kept when someone besides the writer was there for it (a live session's guests count).
         if (audience.Count > 1 || shares.Count > 0)
         {
             var owner = itemId.ToString("N");
@@ -302,20 +298,6 @@ public class TimelineNoteBook
 
     /// <summary>Whether <paramref name="caller"/> may read the note (see the class summary).</summary>
     public static bool Readable(TimelineNote note, Guid caller, IReadOnlyList<GroupMembers> callerGroups) => View(note, caller, callerGroups) is not null;
-
-    /// <summary>
-    /// "Bring our earlier notes": the notes on a title that <paramref name="bringer"/> may read
-    /// (given their groups on it now, <paramref name="bringerGroups"/>) and that went to
-    /// <paramref name="groupId"/>, as <paramref name="viewer"/> (someone in the live session) gets
-    /// them: marked brought, never naming a group, and leaving out notes by private accounts the
-    /// viewer wasn't there for. Nothing here makes them readable by the viewer afterwards.
-    /// </summary>
-    public IReadOnlyList<NoteView> Brought(Guid bringer, Guid groupId, Guid itemId, IReadOnlyList<GroupMembers> bringerGroups, Guid viewer, Func<Guid, bool> isPrivate) =>
-        All(itemId)
-            .Where(n => n.Shares.Any(s => s.GroupId == groupId) && Readable(n, bringer, bringerGroups))
-            .Where(n => n.UserId == bringer || n.UserId == viewer || !isPrivate(n.UserId) || (n.Audience ?? n.Shares.SelectMany(s => s.Members).ToList()).Contains(viewer))
-            .Select(n => new NoteView(n.Id, n.UserId, n.UserName, n.ItemId, n.PositionMs, n.Kind, n.Text, Array.Empty<Guid>(), n.At, Brought: true))
-            .OrderBy(n => n.PositionMs).ThenBy(n => n.At).ToList();
 
     /// <summary>An older moment (one's own, or shared with a group one is in) read as a note.</summary>
     public static NoteView FromMoment(Moment m) =>

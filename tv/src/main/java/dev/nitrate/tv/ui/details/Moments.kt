@@ -18,7 +18,6 @@ import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.core.MediaServer
-import dev.nitrate.core.companion.ChatRecord
 import dev.nitrate.core.companion.Moments
 import dev.nitrate.core.companion.Notes
 import dev.nitrate.core.companion.TimelineNote
@@ -66,29 +65,6 @@ internal fun GroupNotesDialog(repository: MediaServer, item: MediaItem, onPlayFr
                     }
                 }
                 if (shown.size < l.size) Text(stringResource(R.string.moments_more_further_on), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.moments_close)) }
-    }
-}
-
-@Composable
-internal fun EarlierChatDialog(repository: MediaServer, itemId: String, onDismiss: () -> Unit) {
-    var list by remember { mutableStateOf<List<ChatRecord>?>(null) }
-    LaunchedEffect(itemId) { list = runCatching { repository.chatHistory(itemId) }.getOrDefault(emptyList()) }
-    TvDialog(onDismiss = onDismiss, width = 760) {
-        Text(stringResource(R.string.moments_earlier_chat_title), style = MaterialTheme.typography.headlineSmall)
-        val l = list
-        when {
-            l == null -> Text(stringResource(R.string.moments_loading))
-            l.isEmpty() -> Text(stringResource(R.string.moments_no_chat), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> dev.nitrate.tv.ui.lists.ScrollBox(maxHeight = 420, takeFocus = true) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    l.forEach { m ->
-                        Text(m.positionMs?.let { stringResource(R.string.moments_chat_line_at, m.name, Moments.clock(it)) } ?: m.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(m.text, style = if (m.reaction) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyMedium)
-                    }
-                }
             }
         }
         OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.moments_close)) }

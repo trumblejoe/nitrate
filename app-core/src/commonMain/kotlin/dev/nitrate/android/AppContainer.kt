@@ -438,18 +438,12 @@ class AppContainer(
     /** Whether the server has Group Watch Sessions ("Start a Group Watch Session"; older plugins: hidden). */
     fun sessionsAvailable(): Boolean = companion.value?.features?.contains(dev.nitrate.core.partners.GroupWatchSession.FEATURE) == true
 
-    /** A group whose chat this device follows without watching in it (a phone beside the TV). */
-    private val chatOnlyGroup = MutableStateFlow<String?>(null)
-
-    /**
-     * Watch-together chat (needs the Companion plugin): follows this device's Group Watch Session,
-     * or the session picked with [chatAlongside] when this device isn't watching itself.
-     */
+    /** Live chat (needs the Companion plugin): follows this device's Group Watch Session. */
     val chat by lazy {
         dev.nitrate.core.companion.GroupChat(server, networkScope) { server.userId }.also { chat ->
             networkScope.launch {
-                kotlinx.coroutines.flow.combine(groupSessions.current, companionState, chatOnlyGroup) { session, companion, alongside ->
-                    if (companion?.chat == true) session?.id ?: alongside else null
+                kotlinx.coroutines.flow.combine(groupSessions.current, companionState) { session, companion ->
+                    if (companion?.chat == true) session?.id else null
                 }.collect { chat.follow(it) }
             }
         }
@@ -486,12 +480,6 @@ class AppContainer(
             chatShows[id] ?: runCatching { server.getItem(id) }.getOrNull()?.also { chatShows[id] = it }
         }
         return dev.nitrate.core.companion.QuickReplies.forTitle(item, show)
-    }
-
-    /** Chats in [groupId] without playing (null stops); this device's own group comes first. */
-    fun chatAlongside(groupId: String?) {
-        chat
-        chatOnlyGroup.value = groupId
     }
 
     /** Tests: asks the (fake) server for its Companion plugin now, as signing in does. */
@@ -820,22 +808,26 @@ class AppContainer(
      * anything else, or when the page was opened any other way ([groupId] null).
      */
     /**
-     * The details page's Chat choice ([groupId]: the watch group the page was entered from, whose
-     * chats it offers; null: every chat of the user's on the title): offered where the title is in
-     * one of the user's watch groups and the Companion keeps group chat; earlier chats only with
-     * chat histories, one request when the choice is opened.
+     * The details page's Chat choice, following its Group/Individual pill ([groupId]: the watch group
+     * it's watched in, whose conversations it offers; null: Individual, the user's own conversations
+     * and those shared with them): offered where the Companion keeps chat and there is a
+     * conversation to have (Group: the title is in that group; Individual: the Companion keeps
+     * Individual conversations). One request when the choice is opened.
      */
     fun detailsChat(groupId: String?): dev.nitrate.android.playback.DetailsChat = dev.nitrate.android.playback.DetailsChat(
         choosable = { item ->
             val features = companionState.value?.features
-            features?.contains("notes") == true &&
-                (features.contains("solothreads") || partners.value?.on(item.seriesId ?: item.id)?.isNotEmpty() == true)
+            features?.contains("notes") == true && (
+                if (groupId == null) features.contains("solothreads")
+                else partners.value?.on(item.seriesId ?: item.id)?.any { it.id == groupId } == true
+            )
         },
         threads = { item ->
             if (companionState.value?.features?.contains("threads") != true) dev.nitrate.core.companion.ChatLists()
             else runCatching { server.titleThreads(item.id) }.getOrNull().let { page ->
-                dev.nitrate.core.companion.ChatLists(
-                    page?.threads.orEmpty().filter { groupId == null || it.groupId == groupId },
+                if (groupId != null) dev.nitrate.core.companion.ChatLists(page?.threads.orEmpty().filter { it.groupId == groupId })
+                else dev.nitrate.core.companion.ChatLists(
+                    emptyList(),
                     page?.solo.orEmpty(),
                     page?.soloOn == true && companionState.value?.features?.contains("solothreads") == true,
                 )
@@ -849,6 +841,7 @@ class AppContainer(
         share = { id, groups, people, names -> server.shareThread(id, groups, people, names) },
         unshare = { id, groups, people -> server.unshareThread(id, groups, people) },
         delete = { id -> server.deleteThread(id) },
+        viewing = groupId,
     )
 
     fun detailsOrigin(groupId: String?, item: dev.nitrate.core.model.MediaItem): dev.nitrate.core.partners.PlayOrigin? =
@@ -2280,7 +2273,6 @@ class AppContainer(
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { listening?.stop() }
         family.forgetServer()
         accountState.value = null
-        chatOnlyGroup.value = null
         companionState.value = null; companionCheckedAt = 0L; companionRetry?.cancel()
         companionUpdatesState.value = null
         // Group standings belong to the account that's leaving.

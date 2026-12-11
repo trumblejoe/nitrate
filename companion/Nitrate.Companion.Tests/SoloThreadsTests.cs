@@ -34,7 +34,7 @@ public sealed class SoloThreadsTests : IDisposable
         IReadOnlyList<GroupMembers> Holding(Guid user, Guid item) =>
             (_groups.GetValueOrDefault(user) ?? new List<GroupMembers>()).Select(g => g with { TitleId = item == Film ? Film : Show }).ToList();
         _solo = new SoloThreads(_threads, new People(this), item => item == Episode || item == Episode2 ? Show : item, Holding, _time);
-        _notes = new GroupNotes(_book, new ChatHub(_time), new NoSessions(), Holding, id => id == Hidden, () => true, _time, _threads, _solo);
+        _notes = new GroupNotes(_book, new ChatHub(_time), new NoSessions(), Holding, id => id == Hidden, _time, _threads, _solo);
     }
 
     public void Dispose() => _db.Dispose();

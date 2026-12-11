@@ -180,7 +180,6 @@ class TimelineChatTest {
     private class LiveServer(val unused: MediaServer, val groups: List<NoteGroup> = listOf(NoteGroup("g1", "The Bear"))) : MediaServer by unused {
         val pages = kotlinx.coroutines.channels.Channel<ChatPage>(kotlinx.coroutines.channels.Channel.UNLIMITED)
         var stored = listOf<TimelineNote>()
-        var brought = listOf<TimelineNote>()
         val pins = mutableListOf<String?>()
         var liveSends = 0
         var loads = 0
@@ -192,7 +191,6 @@ class TimelineChatTest {
         override suspend fun sendChat(groupId: String, kind: ChatKind, text: String, positionMs: Long?): ChatMessage { liveSends++; error("written twice") }
         override suspend fun chatMessages(groupId: String, after: Long, waitMs: Int): ChatPage =
             if (after < 0) ChatPage(emptyList(), 0) else pages.receive()
-        override suspend fun broughtNotes(sessionId: String, itemId: String) = if (sessionId == "sess") brought else emptyList()
     }
 
     @Test fun inALiveSessionAMessageIsWrittenOnceAsANoteAndArrivesLiveAsThatNote() = runTest(UnconfinedTestDispatcher()) {
@@ -231,40 +229,6 @@ class TimelineChatTest {
         // Told once per playback, however often the notes load.
         assertEquals(1, shared)
     }
-
-    @Test fun broughtNotesPopUpInTheSessionOnly() = runTest(UnconfinedTestDispatcher()) {
-        val server = LiveServer(unused, groups = emptyList())
-        server.brought = listOf(TimelineNote("b1", "sam", "Sam", "ep1", 20_000, ChatKind.TEXT, "the kitchen!", brought = true))
-        val live = GroupChat(server, backgroundScope) { "me" }
-        live.follow("sess")
-        var shared = 0
-        val chat = TimelineChat(server, backgroundScope, { "me" }, live, onShared = { shared++ }) { 0 }
-        val popped = mutableListOf<TimelineNote>()
-        backgroundScope.launch { chat.popups.toList(popped) }
-        chat.start("ep1", 0) { true }
-        advanceUntilIdle()
-        // Not shared with any of the viewer's groups: nothing to reload.
-        assertEquals(0, shared)
-        // Nothing ahead of the viewer: it pops up as playback passes it.
-        assertEquals(emptyList<String>(), popped.map { it.id })
-        (0..25L).forEach { chat.at(it * 1_000) }
-        assertEquals(listOf("b1"), popped.map { it.id })
-
-        // Someone brings another group's notes mid-play: the session's chat says so and they're asked for again.
-        server.brought = server.brought + TimelineNote("b2", "kim", "Kim", "ep1", 40_000, ChatKind.TEXT, "told you", brought = true)
-        server.pages.send(ChatPage(emptyList(), 0, brought = 1))
-        advanceUntilIdle()
-        (26..45L).forEach { chat.at(it * 1_000) }
-        assertEquals(listOf("b1", "b2"), popped.map { it.id })
-
-        // Outside a live session there's nothing brought.
-        val alone = TimelineChat(server, backgroundScope, { "me" }, null) { 0 }
-        alone.start("ep1", 0) { true }
-        advanceUntilIdle()
-        assertEquals(emptyList<TimelineNote>(), alone.history.value)
-        (0..45L).forEach { alone.at(it * 1_000) }
-        assertEquals(emptyList<TimelineNote>(), alone.history.value.filter { it.brought })
-    }
 }
 
 class TimelineChatFocusTest {
@@ -282,7 +246,6 @@ class TimelineChatFocusTest {
                     TimelineNote("k", "kim", "Kim", itemId, 20_000, ChatKind.TEXT, "k", listOf("kim")),
                 ),
             )
-            override suspend fun broughtNotes(sessionId: String, itemId: String) = emptyList<TimelineNote>()
             override suspend fun pinNote(itemId: String, positionMs: Long, kind: ChatKind, text: String, sessionId: String?, groupIds: List<String>?): TimelineNote {
                 sent += groupIds
                 return TimelineNote("n", "me", "me", itemId, positionMs, kind, text, groupIds.orEmpty())

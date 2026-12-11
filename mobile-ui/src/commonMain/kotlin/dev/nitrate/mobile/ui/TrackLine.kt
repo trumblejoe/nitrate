@@ -84,7 +84,9 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     // Until picked here, the user's own setting (Settings, Group chat).
     val chatDefault = ChatPick.default(chat?.chatOn?.invoke(LocalDisplayPrefs.current) ?: true)
     val chatPick = chatFor?.let { picks[it.id] } ?: chatDefault
-    var threads by remember(chatFor?.id) { mutableStateOf<dev.nitrate.core.companion.ChatLists?>(null) }
+    // Read again when the page's pill flips (Group and Individual list different conversations).
+    var threads by remember(chatFor?.id, chat?.viewing) { mutableStateOf<dev.nitrate.core.companion.ChatLists?>(null) }
+    chatFor?.let { f -> LaunchedEffect(f.id, chat?.viewing) { dev.nitrate.android.playback.ChatChoices.viewing(f.id, chat?.viewing) } }
     val offsetAt = { ms: Long -> (dev.nitrate.mobile.platform.timeZoneOffsetMsAt(ms) / 60_000).toInt() }
     if (s == null && chatFor == null) return
     var picking by remember { mutableStateOf<StreamKind?>(null) }

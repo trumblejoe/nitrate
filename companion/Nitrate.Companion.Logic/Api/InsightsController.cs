@@ -66,9 +66,6 @@ public record FavouritePost(Guid ItemId, bool Favourite);
 /// <param name="GroupId">The group (the caller must be its creator).</param>
 public record ThreadPost(Guid ItemId, Guid GroupId);
 
-/// <summary>Which watch group's earlier notes to bring into a live session (null: stop).</summary>
-public record BringPost(Guid? GroupId);
-
 /// <summary>A moment to keep.</summary>
 public record MomentPost(Guid ItemId, long PositionMs, string? Note, Guid? GroupId);
 
@@ -334,68 +331,6 @@ public class InsightsController : ControllerBase
     }
 
     /// <summary>
-    /// "Bring our earlier notes" into a live session the caller is in: while it lasts, everyone in it
-    /// gets the caller's readable notes that went to that watch group as playback passes them (never
-    /// kept for them). <see cref="BringPost.GroupId"/> null stops it.
-    /// </summary>
-    [HttpPut("Notes/Brought/{sessionId}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult Bring([FromRoute] Guid sessionId, [FromBody] BringPost post)
-    {
-        if (!ChatEnabled || Me() is not { } user)
-        {
-            return Forbid();
-        }
-
-        try
-        {
-            _groupNotes.Bring(user.Id, sessionId, post.GroupId);
-            return NoContent();
-        }
-        catch (NoteForbiddenException)
-        {
-            return Forbid();
-        }
-    }
-
-    /// <summary>The notes brought into a live session the caller is in, on one title (403 once they're no longer in it).</summary>
-    [HttpGet("Notes/Brought/{sessionId}")]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<BroughtNotes> Brought([FromRoute] Guid sessionId, [FromQuery] Guid itemId)
-    {
-        if (!ChatEnabled || Me() is not { } user)
-        {
-            return Forbid();
-        }
-
-        try
-        {
-            return _groupNotes.Brought(user.Id, sessionId, itemId);
-        }
-        catch (NoteForbiddenException)
-        {
-            return Forbid();
-        }
-    }
-
-    /// <summary>Older apps' chat histories: their groups on the title, and no chats (conversations are threads now).</summary>
-    [HttpGet("Chats")]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<ChatsPage> Chats([FromQuery] Guid itemId) =>
-        !ChatEnabled || Me() is not { } user ? Forbid() : _groupNotes.Chats(user.Id, itemId);
-
-    /// <summary>Older apps picking a chat history: there are none any more.</summary>
-    [HttpGet("Chats/{chatId}")]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult Chat([FromRoute] Guid chatId, [FromQuery] Guid itemId) => NotFound();
-
-    /// <summary>Older apps' chat favourites: answered, nothing kept (favourites are threads' now).</summary>
-    [HttpPut("Chats/Favourites/{chatId}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public ActionResult Favourite([FromRoute] Guid chatId, [FromBody] FavouritePost post) => Me() is null ? Forbid() : NoContent();
-
-    /// <summary>
     /// A part's conversations for the caller: each of their watch groups on it with its threads on
     /// its title (the current one first; each counting the messages on this part they may read), and
     /// the current threads' messages on the part they may read, for playback to pop up as it reaches them.
@@ -627,11 +562,6 @@ public class InsightsController : ControllerBase
             return Forbid();
         }
     }
-
-    /// <summary>The kept chat of a title's viewings the caller was part of (oldest first; no longer written: live messages are notes now).</summary>
-    [HttpGet("Chat/History")]
-    public ActionResult<IReadOnlyList<ChatRecord>> ChatHistory([FromQuery] Guid itemId) =>
-        Me() is { } user ? Ok(_records.Chat(itemId, user.Id)) : Unauthorized();
 
     private static bool ChatEnabled => Plugin.Instance?.Configuration.EnableChat ?? true;
 
