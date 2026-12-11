@@ -157,10 +157,19 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     val sectionHost = remember { SectionHost() }
     androidx.compose.runtime.CompositionLocalProvider(LocalNavRail provides rail, LocalSectionHost provides sectionHost) {
     val base = NavBarClearance
+    // M on a keyboard (`PageKeys`): the menu's chosen tab takes focus.
+    val menuFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val menuAsked by PageKeys.menuAsked.collectAsState()
+    LaunchedEffect(menuAsked) {
+        if (!menuAsked) return@LaunchedEffect
+        kotlinx.coroutines.delay(50)
+        runCatching { menuFocus.requestFocus() }
+        PageKeys.menuAsked.value = false
+    }
     // Room above the nav pill for the bars over it: what's playing here, and on another device.
     androidx.compose.runtime.CompositionLocalProvider(LocalPlayingElsewhere provides (if (playingElsewhere) 72.dp else 0.dp) + (if (listening) 70.dp else 0.dp) + (if (casting) 70.dp else 0.dp)) {
     Row(Modifier.fillMaxSize()) {
-    if (rail) SideRail(barTabs.map { NavTab(stringResource(it.label), it.icon) }, barTabs.indexOf(tab), onSelect = ::select, host = sectionHost)
+    if (rail) SideRail(barTabs.map { NavTab(stringResource(it.label), it.icon) }, barTabs.indexOf(tab), onSelect = ::select, host = sectionHost, focus = menuFocus)
     Box(Modifier.weight(1f).fillMaxSize()) {
         val padded = Modifier.fillMaxSize().padding(bottom = NavBarClearance)
         when (tab) {
@@ -183,6 +192,7 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
             selected = barTabs.indexOf(tab),
             onSelect = ::select,
             modifier = Modifier.align(Alignment.BottomCenter),
+            focus = menuFocus,
         )
     }
     }

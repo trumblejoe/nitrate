@@ -676,6 +676,14 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         true
                     }
                     PageKey.PLAY -> PageKeys.play?.let { it(); true } ?: false
+                    // The app's menu: back to the main screen if on another page, its menu focused there.
+                    PageKey.MENU -> {
+                        if (signedIn) {
+                            if (nav.currentBackStackEntry?.destination?.hasRoute(MainRoute::class) != true) nav.popBackStack(MainRoute, inclusive = false)
+                            PageKeys.menuAsked.value = true
+                        }
+                        signedIn
+                    }
                     PageKey.BACK -> { platformActions.pressKey("Back"); true }
                     PageKey.SEARCH, PageKey.HOME, PageKey.SETTINGS -> {
                         if (signedIn) {

@@ -133,7 +133,7 @@ class DesktopWindowTest {
     }
 
     /**
-     * A keyboard on the pages: the arrows move focus (a desktop's own arrows don't; `PageKeys`),
+     * A keyboard on the pages: the arrows move focus (a desktop's own arrows don't; `PageKeys`), M goes to the menu,
      * Enter opens the focused card, Ctrl+F searches from any page, Ctrl+, opens Settings
      * and F1 lists the keys.
      */
@@ -184,9 +184,21 @@ class DesktopWindowTest {
         // which a test without a window doesn't have.)
         press(K.Enter)
         waitUntil(timeoutMillis = 15_000) { onAllNodes(settingsTab).fetchSemanticsNodes().isEmpty() }
-        // Ctrl+F from the title's page: back to the main screen, on Search, with the words box to type in.
+        // M from the title's page: back to the main screen, with the menu's chosen tab focused.
+        press(K.M)
+        waitUntil(timeoutMillis = 15_000) { focused() == "Home" }
+        // Ctrl+F: Search, with the words box to type in.
         press(K.F, listOf(K.CtrlLeft))
         waitUntil(timeoutMillis = 15_000) { onAllNodes(androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        // Keys typed into it stay there: P, M and / with the box focused never play, go to the menu
+        // or search (the box takes them first; the letters themselves come as Windows' typed
+        // characters, which a test's key presses don't make, so focus staying put is the check).
+        val box = onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst()
+        box.performClick()
+        waitForIdle()
+        runOnUiThread { box.performKeyInput { pressKey(K.P); pressKey(K.M); pressKey(K.Slash) } }
+        waitForIdle()
+        assertTrue(onAllNodes(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty(), "the search box keeps focus while typing")
         // F1: every key, listed.
         press(K.F1)
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Keyboard shortcuts")).fetchSemanticsNodes().isNotEmpty() }
@@ -325,6 +337,9 @@ class DesktopWindowTest {
         onNodeWithTag("card").performKeyInput { keyDown(androidx.compose.ui.input.key.Key.ShiftLeft); pressKey(androidx.compose.ui.input.key.Key.F10); keyUp(androidx.compose.ui.input.key.Key.ShiftLeft) }
         waitForIdle()
         assertTrue(holds == 2 && taps == 1, "Shift+F10: holds $holds, taps $taps")
+        onNodeWithTag("card").performKeyInput { keyDown(androidx.compose.ui.input.key.Key.ShiftLeft); pressKey(androidx.compose.ui.input.key.Key.M); keyUp(androidx.compose.ui.input.key.Key.ShiftLeft) }
+        waitForIdle()
+        assertTrue(holds == 3 && taps == 1, "Shift+M: holds $holds, taps $taps")
     }
 
     @Test

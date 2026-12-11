@@ -2,6 +2,7 @@
 
 package dev.nitrate.mobile.ui
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -242,7 +243,7 @@ data class NavTab(val label: String, val icon: ImageVector)
  * artwork-coloured highlight.
  */
 @Composable
-fun GlassNavBar(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun GlassNavBar(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, focus: androidx.compose.ui.focus.FocusRequester? = null) {
     val accent = accentColor()
     Row(
         modifier
@@ -260,8 +261,13 @@ fun GlassNavBar(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, modi
             val bg by animateColorAsState(if (isSelected) accent.copy(alpha = 0.22f) else Color.Transparent, label = "tabBg")
             val fg by animateColorAsState(if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant, label = "tabFg")
             val pad by animateDpAsState(if (isSelected) 16.dp else 12.dp, label = "tabPad")
+            val source = remember { MutableInteractionSource() }
             Row(
-                Modifier.clip(pillShape()).background(bg).clickable(role = Role.Tab) { onSelect(i) }.padding(horizontal = pad, vertical = 10.dp),
+                // A keyboard reaches it (M, the arrows) with a visible ring, as the rail's tabs.
+                Modifier.clip(pillShape()).background(bg)
+                    .then(if (isSelected && focus != null) Modifier.focusRequester(focus) else Modifier)
+                    .focusRing(source, 22.dp)
+                    .clickable(source, indication = androidx.compose.material3.ripple(), role = Role.Tab) { onSelect(i) }.padding(horizontal = pad, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(tab.icon, tab.label, tint = fg, modifier = Modifier.size(22.dp))

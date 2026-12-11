@@ -751,6 +751,7 @@
     <string name="keys_move">Move between cards, rows and buttons</string>
     <string name="keys_open">Open or press what is selected</string>
     <string name="keys_play">Play the selected title, or the title of the page you are on</string>
+    <string name="keys_app_menu">Go to the menu (Home, Library, Settings and the rest)</string>
     <string name="keys_menu">More choices for the selected card, as a right-click shows</string>
     <string name="keys_back">Go back</string>
     <string name="keys_tab">Next or previous item</string>

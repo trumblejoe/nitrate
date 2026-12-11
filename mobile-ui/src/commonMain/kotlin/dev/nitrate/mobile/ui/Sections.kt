@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.ui.focus.focusRequester
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -355,7 +356,7 @@ fun ReportSections(sections: List<PageSection>, current: String?, onSelect: (Str
  * its icon and words; the selected tab's page sections ([host], Home's pinned pages) indented under it.
  */
 @Composable
-fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: SectionHost, modifier: Modifier = Modifier) {
+fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: SectionHost, modifier: Modifier = Modifier, focus: androidx.compose.ui.focus.FocusRequester? = null) {
     val accent = accentColor()
     // The theme's own colours (light or dark), never fixed white: the rail is a panel of the page.
     val words = MaterialTheme.colorScheme.onSurface
@@ -373,6 +374,7 @@ fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: S
             val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(if (on) accent.copy(alpha = 0.22f) else Color.Transparent)
+                    .then(if (on && focus != null) Modifier.focusRequester(focus) else Modifier)
                     .focusRing(source, 24.dp)
                     .selectable(selected = on, interactionSource = source, indication = androidx.compose.material3.ripple(), role = Role.Tab, onClick = { onSelect(i) })
                     .padding(horizontal = 14.dp, vertical = 11.dp),
