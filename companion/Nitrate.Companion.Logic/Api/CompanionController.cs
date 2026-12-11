@@ -100,6 +100,8 @@ public class CompanionController : ControllerBase
         features.Add("credits");
         // Admins' Credits check: GET /Nitrate/Credits/{itemId}/Report (frame by frame, for tuning).
         features.Add("creditsreport");
+        // The black bars inside a title's video: GET /Nitrate/Credits/{itemId}/Bars.
+        features.Add("bars");
         features.Add("timing");
         // Track kinds and ways of watching: GET /Nitrate/Tracks(/{itemId}), GET /Nitrate/Ways, PUT /Nitrate/Ways/Household/{language} and /Nitrate/Ways/Mine.
         features.Add("tracks");

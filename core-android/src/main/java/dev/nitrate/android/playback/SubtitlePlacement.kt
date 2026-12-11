@@ -43,8 +43,10 @@ import kotlin.math.roundToInt
  * the file put it. Sizes and margins stay a share of the picture's height either way.
  *
  * The bars can be part of the video itself (a scope film encoded 16:9), which its size doesn't show:
- * small copies of frames taken now and then find them ([LetterboxFinder]), and the picture is then the
- * part between them.
+ * what's known of them is used from the first frame ([Letterboxes]: the server's measurement, what
+ * this device found before, the show's last episode), and small copies of frames find them
+ * ([LetterboxFinder]: every half second at first, then now and then), which only ever narrow what
+ * was known; the picture is then the part between them.
  */
 @OptIn(UnstableApi::class)
 internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLayoutChangeListener, Player.Listener {
@@ -78,6 +80,9 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
     private var finder = LetterboxFinder(ROWS)
     private var samples = 0
     private var letterbox: Letterbox? = null
+    /** What was known before the frames said anything, while the frames haven't overruled it. */
+    private var hint: Letterboxes.Hint? = null
+    private val heard: () -> Unit = { handler.post { applyHint() } }
     private val sample = Runnable { takeSample() }
     private var copy: Bitmap? = null
 
@@ -88,9 +93,17 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         content?.addOnLayoutChangeListener(this)
         playerView.addOnLayoutChangeListener(this)
         playerView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) = schedule(SOON_MS)
-            override fun onViewDetachedFromWindow(v: View) = handler.removeCallbacks(sample)
+            override fun onViewAttachedToWindow(v: View) {
+                Letterboxes.listen(heard)
+                applyHint()
+                schedule(FIRST_MS)
+            }
+            override fun onViewDetachedFromWindow(v: View) {
+                Letterboxes.stopListening(heard)
+                handler.removeCallbacks(sample)
+            }
         })
+        if (playerView.isAttachedToWindow) Letterboxes.listen(heard)
         attach(playerView.player)
     }
 
@@ -304,11 +317,37 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
     private fun resetLetterbox() {
         finder = LetterboxFinder(ROWS)
         samples = 0
-        if (letterbox != null) {
-            letterbox = null
+        hint = null
+        val before = letterbox
+        letterbox = null
+        applyHint()
+        if (letterbox == null && before != null) refresh()
+        schedule(FIRST_MS)
+    }
+
+    /** Starts from what's known of the title playing now (a new title, or the server's answer came). */
+    private fun applyHint() {
+        val known = Letterboxes.current
+        if (known == hint) return
+        if (known == null) {
+            // Another title, nothing known of it: what was known of the last one goes.
+            if (hint != null) {
+                hint = null
+                if (letterbox != null) {
+                    letterbox = null
+                    refresh()
+                }
+            }
+            return
+        }
+        // The frames already overruled what was known for this title: only the server's answer counts again.
+        if (hint == null && finder.sure != null && !known.fromServer) return
+        hint = known
+        val next = known.letterbox.takeIf { it.top > 0f || it.bottom > 0f }
+        if (next != letterbox) {
+            letterbox = next
             refresh()
         }
-        schedule(SOON_MS)
     }
 
     private fun schedule(delayMs: Long) {
@@ -358,11 +397,23 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
             most
         }
         finder.add(brightest)
-        val found = finder.letterbox
-        if (found != letterbox) {
-            letterbox = found
+        val seen = finder.sure ?: return
+        val known = hint
+        // What was known stands unless the frames show picture where it says bar (frames only narrow bars).
+        if (known != null && !narrower(seen, known.letterbox)) return
+        hint = null
+        val next = seen.takeIf { it.top > 0f || it.bottom > 0f }
+        Letterboxes.playingId?.let { Letterboxes.found(it, seen) }
+        if (next != letterbox) {
+            letterbox = next
             refresh()
         }
+    }
+
+    /** [seen] shows picture where [known] says bar (by more than a row of the small copy). */
+    private fun narrower(seen: Letterbox, known: Letterbox): Boolean {
+        val row = 1.5f / ROWS
+        return seen.top < known.top - row || seen.bottom < known.bottom - row
     }
 
     private fun area() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.START)
@@ -382,10 +433,12 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         /** The small copy: enough rows to place a bar's edge within about half a percent. */
         const val COLS = 64
         const val ROWS = 180
-        const val SOON_MS = 2_500L
+        /** The first copy, once a title is playing. */
+        const val FIRST_MS = 300L
+        const val SOON_MS = 500L
         const val LATER_MS = 20_000L
-        /** Copies taken every few seconds before slowing down. */
-        const val EARLY_SAMPLES = 12
+        /** Copies taken every half second (about twelve seconds of playing) before slowing down. */
+        const val EARLY_SAMPLES = 24
     }
 }
 

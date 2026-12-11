@@ -2261,6 +2261,7 @@ class JellyfinClient(
     override suspend fun saveComicInfo(itemId: String, changes: Map<String, String?>) = companionApi.saveComicInfo(itemId, changes)
     override suspend fun checkClips() = companionApi.checkClips()
     override suspend fun serverCreditScenes(itemId: String) = companionApi.creditScenes(itemId)
+    override suspend fun serverBars(itemId: String) = companionApi.bars(itemId)
     override suspend fun creditsReport(itemId: String) = companionApi.creditsReport(itemId)
     override suspend fun skipOverview() = companionApi.skipOverview()
     override suspend fun skipTitles(libraryId: String?, query: String?, gaps: Boolean) = companionApi.skipTitles(libraryId, query, gaps)

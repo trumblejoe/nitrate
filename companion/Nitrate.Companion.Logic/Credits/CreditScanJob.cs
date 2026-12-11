@@ -46,12 +46,14 @@ public class CreditScanJob : IScheduledTask
     private readonly MediaBrowser.Controller.MediaSegments.IMediaSegmentManager _segments;
     private readonly Nitrate.Companion.Lines.LineIndex _lines;
     private readonly ILogger<CreditScanJob> _log;
+    private readonly Nitrate.Companion.Bars.BarStore _bars;
 
     private readonly Nitrate.Companion.Scanning.ReadFailures _failures;
 
     /// <summary>Initializes a new instance of the <see cref="CreditScanJob"/> class.</summary>
-    public CreditScanJob(CreditStore store, ILibraryManager library, IMediaEncoder encoder, MediaBrowser.Controller.MediaSegments.IMediaSegmentManager segments, Nitrate.Companion.Lines.LineIndex lines, ILogger<CreditScanJob> log, Nitrate.Companion.Storage.CompanionDb db, IMediaSourceManager? sources = null, MediaBrowser.Controller.Configuration.IServerConfigurationManager? config = null)
+    public CreditScanJob(CreditStore store, ILibraryManager library, IMediaEncoder encoder, MediaBrowser.Controller.MediaSegments.IMediaSegmentManager segments, Nitrate.Companion.Lines.LineIndex lines, ILogger<CreditScanJob> log, Nitrate.Companion.Storage.CompanionDb db, Nitrate.Companion.Bars.BarStore bars, IMediaSourceManager? sources = null, MediaBrowser.Controller.Configuration.IServerConfigurationManager? config = null)
     {
+        _bars = bars;
         _sources = sources;
         _config = config;
         _failures = new Nitrate.Companion.Scanning.ReadFailures(db, "credits");
@@ -70,7 +72,7 @@ public class CreditScanJob : IScheduledTask
     public string Key => "NitrateFindCreditScenes";
 
     /// <inheritdoc />
-    public string Description => "Reads the end of films and episodes so every app can skip the final credits, and Nitrate can skip to scenes during and after them.";
+    public string Description => "Reads the end of films and episodes so every app can skip the final credits, and Nitrate can skip to scenes during and after them. Also measures the black bars inside each video, so Nitrate's subtitles sit in them from the first frame.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";
@@ -336,8 +338,107 @@ public class CreditScanJob : IScheduledTask
             _log.LogInformation("Credit scenes: {Left} episodes wait for the next nights ({Hours} h a night reading episodes)", run.Later, EpisodeBudget.TotalHours);
         }
 
+        await MeasureBarsAsync(InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) > 0)), cancellationToken).ConfigureAwait(false);
         run.Finish();
         progress.Report(100);
+    }
+
+    /// <summary>
+    /// How long a night's run spends measuring black bars (a few seconds a title: a library is done
+    /// over a night or two the first time, then only new files).
+    /// </summary>
+    public static readonly TimeSpan BarBudget = TimeSpan.FromHours(1);
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> MeasuringBars = new();
+
+    /// <summary>[item]'s black bars, when measured for its current file (<see cref="Nitrate.Companion.Bars.BarResult.Sure"/> or not).</summary>
+    public Nitrate.Companion.Bars.BarResult? BarsOf(BaseItem item) =>
+        _bars.Get(item.Id) is { } r && r.Version == VersionOf(item) ? r : null;
+
+    /// <summary>
+    /// Measures [item]'s black bars now, in the background (it was played before the night got to
+    /// it), going before the nightly tasks' next file; false when it's already being measured or can't be.
+    /// </summary>
+    public bool MeasureBarsSoon(BaseItem item)
+    {
+        if (string.IsNullOrEmpty(item.Path) || (item.RunTimeTicks ?? 0) <= 0 || !MeasuringBars.TryAdd(item.Id, true))
+        {
+            return false;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await MeasureBarsAsync(item, CancellationToken.None, priority: true).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Black bars: couldn't measure {Name}: {Message}", item.Name, e.Message);
+            }
+            finally
+            {
+                MeasuringBars.TryRemove(item.Id, out _);
+            }
+        });
+        return true;
+    }
+
+    private async Task MeasureBarsAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken)
+    {
+        _bars.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
+        var work = items.Where(i => _bars.Needs(i.Id, VersionOf(i))).ToList();
+        var clock = Stopwatch.StartNew();
+        var measured = 0;
+        foreach (var item in work)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (clock.Elapsed >= BarBudget)
+            {
+                break;
+            }
+
+            if (!MeasuringBars.TryAdd(item.Id, true))
+            {
+                continue;
+            }
+
+            try
+            {
+                await MeasureBarsAsync(item, cancellationToken).ConfigureAwait(false);
+                measured++;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                _log.LogDebug("Black bars: couldn't measure {Name}: {Message}", item.Name, e.Message);
+            }
+            finally
+            {
+                MeasuringBars.TryRemove(item.Id, out _);
+            }
+        }
+
+        if (work.Count > 0)
+        {
+            _log.LogInformation("Black bars: measured {Count} titles in {Minutes:0.0} min; {Left} wait for the next nights", measured, clock.Elapsed.TotalMinutes, work.Count - measured);
+        }
+    }
+
+    private async Task MeasureBarsAsync(BaseItem item, CancellationToken cancellationToken, bool priority = false)
+    {
+        var version = VersionOf(item);
+        if (!File.Exists(item.Path))
+        {
+            return;
+        }
+
+        var runtimeMs = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+        var finder = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(
+            () => Nitrate.Companion.Bars.BarReader.ReadAsync(_encoder.EncoderPath, item.Path, runtimeMs, cancellationToken),
+            cancellationToken,
+            priority).ConfigureAwait(false);
+        var bars = finder.Bars;
+        _bars.Put(item.Id, new Nitrate.Companion.Bars.BarResult(version, bars?.Top ?? 0, bars?.Bottom ?? 0, finder.Sure, DateTimeOffset.UtcNow));
     }
 
     private async Task ReadOneAsync(BaseItem item, string version, CancellationToken cancellationToken, bool priority = false)

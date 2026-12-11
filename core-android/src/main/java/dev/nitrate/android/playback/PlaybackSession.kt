@@ -1421,6 +1421,15 @@ class PlaybackSession(
 
     private fun loadExtras(itemId: String, thumbnails: Boolean = true) {
         _creditScenes.value = null
+        if (!quiet) {
+            // The black bars inside the picture, for placing subtitles from the first frame: what's
+            // known here now, then the server's measurement (the Companion's, when it has one).
+            Letterboxes.playing(itemId, _item.value?.takeIf { it.id == itemId }?.seriesId)
+            scope.launch {
+                val bars = runCatching { server.serverBars(itemId) }.getOrNull() ?: return@launch
+                Letterboxes.fromServer(itemId, bars)
+            }
+        }
         scope.launch {
             _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
             if (!quiet) runCatching { findCreditScenes(itemId, thumbnails) }.onFailure { log("Credit scenes: ${it.message}") }

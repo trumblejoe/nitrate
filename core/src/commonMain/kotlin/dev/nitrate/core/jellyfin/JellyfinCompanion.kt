@@ -156,6 +156,7 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
  * own API, so it isn't in the OpenAPI contract test; its README lists the calls.
  */
 @kotlinx.serialization.Serializable internal data class CreditSkipDto(val creditsStartMs: Long, val sceneStartMs: Long, val afterCredits: Boolean, val spoken: Boolean = false)
+@kotlinx.serialization.Serializable internal data class BarsDto(val top: Double, val bottom: Double)
 @kotlinx.serialization.Serializable internal data class CreditsDto(val skips: List<CreditSkipDto> = emptyList())
 @kotlinx.serialization.Serializable internal data class VetoedStretchDto(val startMs: Long, val endMs: Long, val why: dev.nitrate.core.companion.SaidDto = dev.nitrate.core.companion.SaidDto())
 @kotlinx.serialization.Serializable internal data class CreditReportDto(
@@ -414,6 +415,14 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     suspend fun creditScenes(itemId: String): List<dev.nitrate.core.playback.CreditSkip>? = try {
         JellyfinJson.decodeFromString<CreditsDto>(client.get("Nitrate", "Credits", itemId).bodyAsText())
             .skips.map { dev.nitrate.core.playback.CreditSkip(it.creditsStartMs, it.sceneStartMs, it.afterCredits, it.spoken) }
+    } catch (e: ClientRequestException) {
+        if (e.response.status == HttpStatusCode.NotFound) null else throw e
+    }
+
+    /** The black bars inside [itemId]'s video (feature `bars`); null when not measured yet (or no plugin). */
+    suspend fun bars(itemId: String): dev.nitrate.core.playback.Letterbox? = try {
+        JellyfinJson.decodeFromString<BarsDto>(client.get("Nitrate", "Credits", itemId, "Bars").bodyAsText())
+            .let { dev.nitrate.core.playback.Letterbox(it.top.toFloat(), it.bottom.toFloat()) }
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }

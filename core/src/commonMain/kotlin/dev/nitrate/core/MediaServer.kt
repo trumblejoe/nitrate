@@ -1104,6 +1104,13 @@ interface MediaServer {
     suspend fun serverCreditScenes(itemId: String): List<dev.nitrate.core.playback.CreditSkip>? = null
 
     /**
+     * The black bars inside [itemId]'s video as the server measured them (Companion feature `bars`,
+     * read with its nightly "Find scenes in the credits", or soon after a first play): 0 and 0 for
+     * none; null when not measured yet, too dark to say, or no plugin.
+     */
+    suspend fun serverBars(itemId: String): dev.nitrate.core.playback.Letterbox? = null
+
+    /**
      * The Companion's Credits check for [itemId] (feature `creditsreport`, admins): what its credits
      * reader decided and the features of every frame it read; `reading` while it reads the title.
      */

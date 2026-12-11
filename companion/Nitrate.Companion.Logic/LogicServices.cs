@@ -186,6 +186,7 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Timing.TimingStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "timing.json")));
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Bars.BarStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Credits.CreditStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "credits.json")));

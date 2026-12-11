@@ -15,7 +15,9 @@ data class Letterbox(val top: Float, val bottom: Float)
  */
 class LetterboxFinder(private val rows: Int) {
     private val dark = BooleanArray(rows) { true }
-    private var frames = 0
+    /** Frames added that had something to see. */
+    var frames = 0
+        private set
 
     /** Adds one frame's rows (their brightest pixel each); one with too little to see is skipped. */
     fun add(brightest: IntArray) {
@@ -38,6 +40,13 @@ class LetterboxFinder(private val rows: Int) {
             // The row where picture meets bar is blended in a small copy: counted as picture.
             return Letterbox(top.toFloat() / rows, bottom.toFloat() / rows)
         }
+
+    /**
+     * Once [MIN_FRAMES] frames had something to see: the bars found, or 0 and 0 for none (a full
+     * picture, or not an even pair); null before that.
+     */
+    val sure: Letterbox?
+        get() = if (frames < MIN_FRAMES) null else letterbox ?: Letterbox(0f, 0f)
 
     companion object {
         /** Brightest a bar's row may be (compression noise in black). */

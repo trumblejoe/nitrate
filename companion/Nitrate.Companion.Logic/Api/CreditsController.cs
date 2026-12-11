@@ -14,6 +14,11 @@ namespace Nitrate.Companion.Api;
 /// <param name="Checked">When it was checked.</param>
 public record CreditsOut(IReadOnlyList<CreditSkip> Skips, DateTimeOffset Checked);
 
+/// <summary>The black bars inside a title's video, as shares of the frame's height (0 and 0: none).</summary>
+/// <param name="Top">The bar above the picture.</param>
+/// <param name="Bottom">The bar below it.</param>
+public record BarsOut(double Top, double Bottom);
+
 /// <summary>Scenes in the credits, found once on the server for every device ("Find scenes in the credits").</summary>
 [ApiController]
 [Authorize]
@@ -42,6 +47,31 @@ public class CreditsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public ActionResult<CreditsOut> Get([FromRoute] Guid itemId) =>
         _store.Get(itemId) is { } r ? Ok(new CreditsOut(r.Skips, r.Checked)) : NotFound();
+
+    /// <summary>
+    /// The black bars inside the title's video (a scope film encoded 16:9), measured on the server so
+    /// the apps place subtitles in them from the first frame; 404 when not measured yet (it's measured
+    /// soon, in the background) or when its frames were too dark to say.
+    /// </summary>
+    [HttpGet("{itemId}/Bars")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<BarsOut> Bars([FromRoute] Guid itemId)
+    {
+        var item = _library.GetItemById(itemId);
+        if (item == null)
+        {
+            return NotFound();
+        }
+
+        if (_scanner.BarsOf(item) is not { } r)
+        {
+            _scanner.MeasureBarsSoon(item);
+            return NotFound();
+        }
+
+        return r.Sure ? Ok(new BarsOut(r.Top, r.Bottom)) : NotFound();
+    }
 
     /// <summary>
     /// The Credits check (admins only): the title's last part as the credits reader saw it, one row
