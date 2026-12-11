@@ -45,6 +45,12 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         place()
     }
 
+    /** Lays the layers out again (the libass track changed, and with it its own margin). */
+    fun refresh() {
+        placed = ""
+        place()
+    }
+
     override fun onLayoutChange(v: View, left: Int, top: Int, right: Int, bottom: Int, oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
         // Laid out again after this pass, never inside it.
         playerView.post { place() }
@@ -59,33 +65,41 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         val picTop = c?.top ?: 0
         val picW = c?.width ?: w
         val picH = c?.height ?: h
-        val (above, below) = style.barsAround(h, picTop, picH)
+        val bars = style.barsAround(h, picTop, picH)
+        val above = bars.above
+        val below = bars.below
         val top = picTop - above
         val height = picH + above + below
-        val key = listOf(picLeft, top, picW, height, above, below, style, liftPx).toString()
+        // A smart script carries its own margin (a share of the picture); where the bar needs a smaller
+        // one, libass's layer reaches that much past the screen's bottom, so its lines land where Media3's do.
+        val assMargin = ass.marginShare?.let { (it * picH).roundToInt() }
+        val overhang = if (below > 0 && assMargin != null) (assMargin - bars.margin).coerceAtLeast(0) else 0
+        val key = listOf(picLeft, top, picW, height, above, below, bars.margin, overhang, style, liftPx).toString()
         if (key == placed) return
         placed = key
-        listOfNotNull(text, ass).forEach { layer ->
+        fun lay(layer: View, layerHeight: Int) {
             val lp = (layer.layoutParams as? FrameLayout.LayoutParams) ?: area()
-            if (lp.width != picW || lp.height != height || lp.leftMargin != picLeft || lp.topMargin != top) {
+            if (lp.width != picW || lp.height != layerHeight || lp.leftMargin != picLeft || lp.topMargin != top) {
                 lp.width = picW
-                lp.height = height
+                lp.height = layerHeight
                 lp.leftMargin = picLeft
                 lp.topMargin = top
                 lp.gravity = Gravity.TOP or Gravity.START
                 layer.layoutParams = lp
             }
         }
+        text?.let { lay(it, height) }
+        lay(ass, height + overhang)
         text?.let { view ->
             // A share of the picture's height, whatever part of the bars the layer takes in.
             val toPicture = picH.toFloat() / height
             view.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * style.scale * toPicture)
             // Above the controls or pop-ups while they're up, never lower than the user's own margin.
             val fromBottom = h - (top + height)
-            val padPx = maxOf(style.bottomMargin * picH, (liftPx - fromBottom).toFloat())
+            val padPx = maxOf(bars.margin.toFloat(), (liftPx - fromBottom).toFloat())
             view.setBottomPaddingFraction(padPx / height)
         }
-        ass.setBars(above, below)
+        ass.setBars(above, below + overhang)
     }
 
     private fun area() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.START)

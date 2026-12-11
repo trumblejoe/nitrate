@@ -22,6 +22,11 @@ class AssTrack(
     val fonts: List<Pair<String, ByteArray>>,
     /** The second subtitles' stream when they're drawn in this script too (the apps then don't draw them themselves). */
     val second: Int? = null,
+    /**
+     * The script's bottom margin as a share of the picture's height when Nitrate wrote it (the smart
+     * looks), so a black bar can take its lines lower; null for a file's own script, whose margins stay.
+     */
+    val marginShare: Float? = null,
 )
 
 /**
@@ -63,6 +68,9 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
     /** Whether libass has a picture up now (the playback test's sign that it drew the line). */
     val showing: Boolean get() = front != null
 
+    /** The showing script's own bottom margin as a share of the picture's height, when Nitrate wrote it. */
+    val marginShare: Float? get() = track?.marginShare
+
     /** [top] and [bottom] of this layer (view pixels) are black bar around the picture, where lines may go. */
     fun setBars(top: Int, bottom: Int) {
         if (top == barTop && bottom == barBottom) return
@@ -75,7 +83,9 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
     /** Shows [next] (null: none). Loading happens off the UI thread. */
     fun setTrack(next: AssTrack?) {
         if (next?.key == track?.key) return
+        val marginChanged = next?.marginShare != track?.marginShare
         track = next
+        if (marginChanged) placement?.refresh()
         front = null
         invalidate()
         worker?.post { load(next) }

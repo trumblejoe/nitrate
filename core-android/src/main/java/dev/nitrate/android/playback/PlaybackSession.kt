@@ -2415,7 +2415,7 @@ class PlaybackSession(
         second ?: return track
         val merged = dev.nitrate.core.playback.SmartSubtitles.withSecond(track.script.decodeToString(), second.cues, scale) ?: return track
         val fonts = if (track.fonts.any { it.first in bundledFonts.map { f -> f.first } }) track.fonts else track.fonts + bundledFonts
-        return AssTrack(track.key, merged.encodeToByteArray(), fonts, second = second.index)
+        return AssTrack(track.key, merged.encodeToByteArray(), fonts, second = second.index, marginShare = track.marginShare)
     }
 
     /** Bumped when the Companion has read the picture of what's playing (signs, low writing): the smart script is made again. */
@@ -2498,7 +2498,7 @@ class PlaybackSession(
                         assRestyled = false
                         if (!lines.complete) withContext(Dispatchers.Main) { waitForPicture(itemId, index) }
                         log("Smart subtitles: ${cues.size} lines, ${lines.foreign.size} in another language, ${lines.signs.size} signs placed, ${lines.lowText.size} times with writing low in the picture, ${look.name.lowercase()}, ${show.font.family}")
-                        return@withContext AssTrack(key, script.encodeToByteArray(), bundledFonts)
+                        return@withContext AssTrack(key, script.encodeToByteArray(), bundledFonts, marginShare = style.bottomMargin)
                     }
                     val local = p.assScripts[index]
                         ?: p.externalSubtitles.firstOrNull { it.streamIndex == index && it.url.startsWith("/") && it.mimeType == MimeTypes.TEXT_SSA }?.url
