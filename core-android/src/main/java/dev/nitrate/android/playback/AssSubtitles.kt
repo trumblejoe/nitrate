@@ -37,6 +37,11 @@ class AssTrack(
  */
 class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCallback {
     var player: Player? = null
+        set(value) {
+            field = value
+            // The other layers follow the same player (cues, and bars inside the picture).
+            placement?.attach(value)
+        }
 
     /** Subtitle timing: positive shows them later. */
     var offsetMs: Long = 0

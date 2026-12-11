@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Choreographer
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -15,7 +14,6 @@ import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.text.dvb.DvbParser
 import androidx.media3.extractor.text.pgs.PgsParser
 import androidx.media3.extractor.text.vobsub.VobsubParser
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import dev.nitrate.core.playback.PicturePack
@@ -42,7 +40,8 @@ class PictureTrack(
  * way disc and broadcast subtitles stay pictures (never burned into the video) when the server
  * converts a film whose stream can't carry them. The file is read once ([SupFile], [PicturePack]);
  * each subtitle is decoded only when it comes up, on a worker thread, so a film's thousands of
- * pictures never sit in memory together. Positions are the disc's own, within the picture.
+ * pictures never sit in memory together. Positions are the disc's own, within the picture, except that
+ * one at the bottom moves into the black bar below ([SubtitlePlacement]).
  */
 @OptIn(UnstableApi::class)
 class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographer.FrameCallback {
@@ -51,7 +50,17 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
     /** Media3's own subtitle view draws the pictures where the disc put them. */
     private val view = SubtitleView(context).also { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
 
-    private fun setCues(cues: List<Cue>) = view.setCues(cues)
+    /** Places the pictures in this layer (over the picture and its bars: [SubtitlePlacement]). */
+    internal var adjust: ((List<Cue>) -> List<Cue>)? = null
+    private var raw: List<Cue> = emptyList()
+
+    private fun setCues(cues: List<Cue>) {
+        raw = cues
+        view.setCues(adjust?.invoke(cues) ?: cues)
+    }
+
+    /** Places the showing pictures again (the layer moved). */
+    internal fun reapply() = view.setCues(adjust?.invoke(raw) ?: raw)
 
     /** Subtitle timing: positive shows them later. */
     var offsetMs: Long = 0
@@ -214,11 +223,5 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
     }
 }
 
-/** This player view's picture-subtitle layer, laid over the video (inside the frame sized to the picture). */
-fun PlayerView.pictureSubtitles(): PictureSubtitleView {
-    val frame = findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame) as ViewGroup? ?: this
-    (0 until frame.childCount).map { frame.getChildAt(it) }.filterIsInstance<PictureSubtitleView>().firstOrNull()?.let { return it }
-    val view = PictureSubtitleView(context)
-    frame.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    return view
-}
+/** This player view's picture-subtitle layer, laid over the picture and its bars like Media3's own subtitles. */
+fun PlayerView.pictureSubtitles(): PictureSubtitleView = subtitlePlacement().picture
