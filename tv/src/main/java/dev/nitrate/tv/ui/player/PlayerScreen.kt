@@ -714,11 +714,8 @@ fun PlayerScreen(
                 val look = listOf(settingsNow.subtitleStyle, lookNow, plan?.styledSubtitle == true, subtitleLift, it.height)
                 if (look != subtitleLook[0]) {
                     subtitleLook[0] = look
-                    it.applySubtitleStyle(settingsNow.subtitleStyle.forLook(lookNow), plan?.styledSubtitle == true)
                     // Above the action pop-up or the controls, never under them (and never lower than the user's own margin).
-                    if (subtitleLift > 0.dp && it.height > 0) {
-                        it.subtitleView?.setBottomPaddingFraction(maxOf(settingsNow.subtitleStyle.bottomMargin, with(density) { subtitleLift.toPx() } / it.height))
-                    }
+                    it.applySubtitleStyle(settingsNow.subtitleStyle.forLook(lookNow), plan?.styledSubtitle == true, with(density) { subtitleLift.roundToPx() })
                 }
                 // Styled subtitles drawn by libass in their own layer over the picture.
                 it.assSubtitles().apply {

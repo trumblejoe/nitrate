@@ -236,6 +236,10 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         m.setProperty("speed", _speed.value.toString())
         m.setProperty("audio-delay", (_audioDelay.value / 1000.0).toString())
         m.setProperty("sub-delay", (_subtitleOffset.value / 1000.0).toString())
+        // Subtitles in the black bars, or kept inside the picture (plain and styled alike).
+        val inBars = if (container.playbackSettings.current().subtitleStyle.inBars) "yes" else "no"
+        m.setProperty("sub-use-margins", inBars)
+        m.setProperty("sub-ass-use-margins", inBars)
     }
 
     /**

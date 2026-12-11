@@ -3,6 +3,8 @@ package dev.nitrate.mobile.ui
 import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.settings_pages_details_layout
 import dev.nitrate.mobile.ui.res.settings_pages_show_layout
+import dev.nitrate.mobile.ui.res.settings_pages_subtitle_in_bars
+import dev.nitrate.mobile.ui.res.settings_pages_subtitle_in_bars_note
 import dev.nitrate.mobile.ui.res.settings_pages_season_layout
 import dev.nitrate.mobile.ui.res.settings_pages_theme
 import dev.nitrate.mobile.ui.res.settings_pages_theme_detail
@@ -1006,6 +1008,7 @@ internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle,
         }
         Text(stringResource(Res.string.settings_pages_subtitle_height), style = MaterialTheme.typography.titleSmall)
         androidx.compose.material3.Slider(value = style.bottomMargin, onValueChange = { onChange(style.copy(bottomMargin = it)) }, valueRange = 0f..0.3f)
+        Toggle(stringResource(Res.string.settings_pages_subtitle_in_bars), stringResource(Res.string.settings_pages_subtitle_in_bars_note), style.inBars) { onChange(style.copy(inBars = it)) }
         Text(stringResource(Res.string.settings_pages_subtitle_styled), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.playback.StyledSubtitles.entries.forEach { s -> FilterChip(selected = style.styled == s, onClick = { onChange(style.copy(styled = s)) }, label = { Text(s.label.text()) }) }

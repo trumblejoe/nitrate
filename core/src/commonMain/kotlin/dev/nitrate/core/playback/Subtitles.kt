@@ -3,6 +3,7 @@ package dev.nitrate.core.playback
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 /** How subtitles are drawn, per device. Colours are ARGB. */
 @Serializable
@@ -24,8 +25,25 @@ data class SubtitleStyle(
     val speakers: SpeakerNames = SpeakerNames.SHOW,
     /** The typeface: chosen by each show's genres ([SubtitleFont.AUTO]), or one for every show. */
     val font: SubtitleFont = SubtitleFont.AUTO,
+    /**
+     * Subtitles in the black bars: on a picture narrower in height than the screen (a scope film on
+     * a 16:9 screen), lines without a place of their own sit in the bar just below (or above) the
+     * picture instead of on it; signs placed on the picture stay there. Off keeps every subtitle
+     * inside the picture, for screens that mask or crop the bars (constant-image-height projection).
+     */
+    val inBars: Boolean = true,
 ) {
+    /**
+     * How far beyond the picture, as a share of its height, subtitles may reach into a bar: the
+     * bottom margin and two lines at this size, so they sit just below the picture rather than at the
+     * bottom of a tall screen (a phone held upright).
+     */
+    val barRoom: Float get() = bottomMargin + 2 * LINE_SHARE * scale
+
     companion object {
+        /** One line's height at scale 1 with its spacing, as a share of the picture's height. */
+        private const val LINE_SHARE = 0.08f
+
         val COLORS = listOf(0xFFFFFFFF to words("subs_colour_white"), 0xFFFFE680 to words("subs_colour_yellow"), 0xFF9EE7FF to words("subs_colour_cyan"), 0xFFB7F5B0 to words("subs_colour_green"))
         val SCALES = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
     }
@@ -38,6 +56,18 @@ enum class StyledSubtitles(val label: Words, val detail: Words) {
     SIMPLE(words("subs_styled_simple"), words("subs_styled_simple_detail")),
     EXACT(words("subs_styled_exact"), words("subs_styled_exact_detail")),
     MINE(words("subs_styled_mine"), words("subs_styled_mine_detail")),
+}
+
+/**
+ * How far subtitles reach beyond a picture [pictureHeight] tall whose top is [pictureTop] down a view
+ * [viewHeight] tall, as (above, below) in the same units: into the black bars, at most [SubtitleStyle.barRoom]
+ * of the picture's height each way. Nothing when [SubtitleStyle.inBars] is off or the picture doesn't
+ * sit inside the view (zoomed to fill).
+ */
+fun SubtitleStyle.barsAround(viewHeight: Int, pictureTop: Int, pictureHeight: Int): Pair<Int, Int> {
+    if (!inBars || pictureHeight <= 0 || pictureTop < 0 || pictureTop + pictureHeight > viewHeight) return 0 to 0
+    val room = (pictureHeight * barRoom).roundToInt()
+    return minOf(pictureTop, room) to minOf(viewHeight - pictureTop - pictureHeight, room)
 }
 
 /** This style as the player applies it in [look]: My style only shows styled (ASS) files in it too. */

@@ -1450,6 +1450,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="backup_sub_background">Background</string>
     <string name="backup_sub_edge">Edge</string>
     <string name="backup_sub_height">Height from the bottom</string>
+    <string name="backup_sub_in_bars">Subtitles in the black bars</string>
     <string name="backup_sub_styled">Styled (ASS/SSA) subtitles</string>
     <string name="backup_on">On</string>
     <string name="backup_off">Off</string>

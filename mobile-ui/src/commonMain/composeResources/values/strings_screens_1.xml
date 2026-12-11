@@ -145,6 +145,8 @@
     <string name="settings_pages_subtitle_background">Background</string>
     <string name="settings_pages_subtitle_edges">Edges</string>
     <string name="settings_pages_subtitle_height">Height from bottom</string>
+    <string name="settings_pages_subtitle_in_bars">Subtitles in the black bars</string>
+    <string name="settings_pages_subtitle_in_bars_note">On widescreen films, subtitles sit in the black bar below the picture. Turn this off for projection screens that mask the bars.</string>
     <string name="settings_pages_subtitle_styled">Styled subtitles (ASS/SSA)</string>
     <string name="settings_pages_checking">Checking…</string>
     <string name="settings_pages_up_to_date">Nitrate is up to date</string>

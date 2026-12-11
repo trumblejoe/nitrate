@@ -9,10 +9,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.Choreographer
 import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.media3.common.Player
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import dev.nitrate.ass.AssRenderer
 import java.io.File
@@ -39,6 +36,13 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
     /** Subtitle timing: positive shows them later. */
     var offsetMs: Long = 0
 
+    /** What lays this layer out over the picture and its bars ([PlayerView.subtitlePlacement]). */
+    internal var placement: SubtitlePlacement? = null
+
+    // How much of this layer above and below the picture is black bar (view pixels), on the UI thread.
+    private var barTop = 0
+    private var barBottom = 0
+
     private var track: AssTrack? = null
     // libass works here; there while attached to a window, made again when attached again.
     private var thread: HandlerThread? = null
@@ -58,6 +62,15 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
 
     /** Whether libass has a picture up now (the playback test's sign that it drew the line). */
     val showing: Boolean get() = front != null
+
+    /** [top] and [bottom] of this layer (view pixels) are black bar around the picture, where lines may go. */
+    fun setBars(top: Int, bottom: Int) {
+        if (top == barTop && bottom == barBottom) return
+        barTop = top
+        barBottom = bottom
+        front = null
+        invalidate()
+    }
 
     /** Shows [next] (null: none). Loading happens off the UI thread. */
     fun setTrack(next: AssTrack?) {
@@ -123,6 +136,8 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
         val w = (width * scale).toInt().coerceAtLeast(1)
         val h = (height * scale).toInt().coerceAtLeast(1)
         val video = p.videoSize
+        val top = (barTop * scale).toInt()
+        val bottom = (barBottom * scale).toInt()
         val time = p.currentPosition - offsetMs
         val nothingShown = front == null
         val target = spare?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -131,9 +146,9 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
         handler.post {
             val r = renderer
             val result = if (r == null) AssRenderer.Result.EMPTY else {
-                val key = "$w×$h/${video.width}×${video.height}"
+                val key = "$w×$h/${video.width}×${video.height}/$top/$bottom"
                 val resized = key != sizeKey
-                if (resized) { r.setSize(w, h, video.width, video.height); sizeKey = key }
+                if (resized) { r.setSize(w, h, video.width, video.height, top, bottom); sizeKey = key }
                 // "Unchanged" leaves what's shown; anything else is drawn in full into [target].
                 r.render(time, target, force = resized || nothingShown)
             }
@@ -176,11 +191,5 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
     }
 }
 
-/** This player view's libass layer, laid over the video (inside the frame sized to the picture). */
-fun PlayerView.assSubtitles(): AssSubtitleView {
-    val frame = findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame) as ViewGroup? ?: this
-    (0 until frame.childCount).map { frame.getChildAt(it) }.filterIsInstance<AssSubtitleView>().firstOrNull()?.let { return it }
-    val view = AssSubtitleView(context)
-    frame.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    return view
-}
+/** This player view's libass layer, laid over the picture and, with Subtitles in the black bars, the bars around it ([subtitlePlacement]). */
+fun PlayerView.assSubtitles(): AssSubtitleView = subtitlePlacement().ass

@@ -493,6 +493,12 @@ private fun LazyListScope.subtitlesPage(
                 update { it.copy(subtitleStyle = st.copy(bottomMargin = heights.firstOrNull { h -> h > st.bottomMargin + 0.001f } ?: heights.first())) }
             }
         }
+        item {
+            val st = settings.subtitleStyle
+            ToggleRow(stringResource(R.string.playback_settings_sub_in_bars), st.inBars, stringResource(R.string.playback_settings_sub_in_bars_note)) { v ->
+                update { it.copy(subtitleStyle = st.copy(inBars = v)) }
+            }
+        }
         // Smart styling: the device's default look, then what the smart looks do.
         item {
             val st = settings.subtitleStyle

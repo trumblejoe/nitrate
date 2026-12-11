@@ -863,6 +863,8 @@
     <string name="playback_settings_sub_background">Background</string>
     <string name="playback_settings_sub_edges">Edges</string>
     <string name="playback_settings_sub_height">Height from bottom</string>
+    <string name="playback_settings_sub_in_bars">Subtitles in the black bars</string>
+    <string name="playback_settings_sub_in_bars_note">On widescreen films, subtitles sit in the black bar below the picture. Turn this off for projection screens that mask the bars.</string>
     <string name="playback_settings_sub_styled">Styled subtitles (ASS/SSA)</string>
     <string name="playback_settings_burn_in">Server burns it in</string>
     <string name="playback_settings_burn_in_detail">For a kind this TV does not draw · the playback test checks each</string>

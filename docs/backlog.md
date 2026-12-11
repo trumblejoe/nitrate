@@ -65,3 +65,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Themes: look at all ten on Windows (the new typefaces, Paper light on a real monitor); the TV was reviewed on a Fire TV Stick.
 - Themes: try Drench on a real TV: the ease re-themes the whole page for 700 ms after focus rests; if it stutters on low-end boxes, ease fewer steps or only the backdrop.
 - Try the phone's show and season page arrangements on a real phone and on Windows (Timeline's strip and season bar by touch and mouse, the tabs, the grid on a tablet).
+- Subtitles in the black bars: try on a real TV with a scope film (smart, plain and fansub tracks; the action pop-up and controls lifting them), on a phone held upright, and on Windows; and give the iPhone's Apple player the setting (its lines are drawn over the whole screen, so off isn't honoured there yet).

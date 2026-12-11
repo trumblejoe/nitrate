@@ -16,9 +16,13 @@ class AssRenderer private constructor(private var handle: Long) {
     /** The whole script (UTF-8). False if libass can't read it. */
     fun loadTrack(script: ByteArray): Boolean = nativeLoadTrack(handle, script)
 
-    /** [frameWidth]×[frameHeight]: the bitmap drawn into; storage: the video's own size. */
-    fun setSize(frameWidth: Int, frameHeight: Int, storageWidth: Int, storageHeight: Int) =
-        nativeSetSize(handle, frameWidth, frameHeight, storageWidth, storageHeight)
+    /**
+     * [frameWidth]×[frameHeight]: the bitmap drawn into; storage: the video's own size. [barTop] and
+     * [barBottom]: how much of the bitmap above and below the picture is black bar, where lines
+     * without a place of their own may go (0: the bitmap is the picture).
+     */
+    fun setSize(frameWidth: Int, frameHeight: Int, storageWidth: Int, storageHeight: Int, barTop: Int = 0, barBottom: Int = 0) =
+        nativeSetSize(handle, frameWidth, frameHeight, storageWidth, storageHeight, barTop, barBottom)
 
     /** Draws [timeMs] into [bitmap] (ARGB_8888) when it changed (or [force]). */
     fun render(timeMs: Long, bitmap: Bitmap, force: Boolean = false): Result = when (nativeRender(handle, timeMs, bitmap, force)) {
@@ -44,7 +48,7 @@ class AssRenderer private constructor(private var handle: Long) {
         @JvmStatic private external fun nativeAddFont(handle: Long, name: String, data: ByteArray)
         @JvmStatic private external fun nativeSetFonts(handle: Long, path: String?, family: String?)
         @JvmStatic private external fun nativeLoadTrack(handle: Long, script: ByteArray): Boolean
-        @JvmStatic private external fun nativeSetSize(handle: Long, frameWidth: Int, frameHeight: Int, storageWidth: Int, storageHeight: Int)
+        @JvmStatic private external fun nativeSetSize(handle: Long, frameWidth: Int, frameHeight: Int, storageWidth: Int, storageHeight: Int, barTop: Int, barBottom: Int)
         @JvmStatic private external fun nativeRender(handle: Long, timeMs: Long, bitmap: Bitmap, force: Boolean): Int
         @JvmStatic private external fun nativeRelease(handle: Long)
     }

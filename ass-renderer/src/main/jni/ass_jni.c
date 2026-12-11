@@ -61,10 +61,14 @@ JNIEXPORT jboolean JNICALL Java_dev_nitrate_ass_AssRenderer_nativeLoadTrack(JNIE
     return a->track != NULL;
 }
 
-JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativeSetSize(JNIEnv *env, jclass cls, jlong h, jint frameW, jint frameH, jint storageW, jint storageH) {
+JNIEXPORT void JNICALL Java_dev_nitrate_ass_AssRenderer_nativeSetSize(JNIEnv *env, jclass cls, jlong h, jint frameW, jint frameH, jint storageW, jint storageH, jint barTop, jint barBottom) {
     Ass *a = (Ass *)(intptr_t)h;
     ass_set_frame_size(a->renderer, frameW, frameH);
     if (storageW > 0 && storageH > 0) ass_set_storage_size(a->renderer, storageW, storageH);
+    // The picture sits inside the frame, [barTop] below its top and [barBottom] above its bottom;
+    // lines without a place of their own may go into those bars, placed ones stay on the picture.
+    ass_set_margins(a->renderer, barTop, barBottom, 0, 0);
+    ass_set_use_margins(a->renderer, barTop > 0 || barBottom > 0);
 }
 
 // Over the bitmap (premultiplied RGBA bytes): each libass image is a coverage mask in one colour,

@@ -169,6 +169,7 @@ object DeviceBackups {
         Triple(words("backup_sub_edge"), a.edge.label, n.edge.label),
         Triple(words("backup_sub_height"), Words.plain("${(a.bottomMargin * 100).toInt()}%"), Words.plain("${(n.bottomMargin * 100).toInt()}%")),
         Triple(words("backup_sub_styled"), a.styled.label, n.styled.label),
+        Triple(words("backup_sub_in_bars"), onOff(a.inBars), onOff(n.inBars)),
     ).filter { it.second != it.third }
 
     private fun colour(argb: Long): Words = SubtitleStyle.COLORS.firstOrNull { it.first == argb }?.second ?: Words.plain("#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0').uppercase())

@@ -784,6 +784,9 @@ object MpvSubtitleOptions {
             "sub-border-size" to if (!boxed && style.edge == SubtitleEdge.OUTLINE) "3" else "0",
             "sub-shadow-offset" to if (!boxed && style.edge == SubtitleEdge.SHADOW) "2" else "0",
             "sub-margin-y" to (style.bottomMargin * 720).toInt().toString(),
+            // Subtitles in the black bars (plain and styled alike), or kept inside the picture.
+            "sub-use-margins" to if (style.inBars) "yes" else "no",
+            "sub-ass-use-margins" to if (style.inBars) "yes" else "no",
             // My style only: styled (ASS) files in this style too; otherwise they keep their own.
             "sub-ass-override" to if (look == SubtitleLook.MINE) "force" else "yes",
             fontsDir?.let { "sub-fonts-dir" to it },
