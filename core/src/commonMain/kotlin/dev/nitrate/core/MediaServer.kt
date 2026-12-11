@@ -164,6 +164,22 @@ interface MediaServer {
      */
     suspend fun titleThreads(itemId: String): dev.nitrate.core.companion.TitleThreads? = null
 
+    /**
+     * A watch group's whole conversation on one of its titles (Companion `groupconversation`): the
+     * current thread, or an older one of the group's ([threadId]), with every message in it the
+     * caller may read; null on servers without it.
+     */
+    suspend fun groupConversation(groupId: String, titleId: String, threadId: String? = null): dev.nitrate.core.companion.GroupConversation? = null
+
+    /**
+     * Writes a message between parts on watch group [groupId]'s page, on its title [titleId] (never
+     * popping up in a playback); [dev.nitrate.core.companion.ChatForbidden] when not in the group.
+     */
+    suspend fun writeToGroup(groupId: String, titleId: String, kind: dev.nitrate.core.companion.ChatKind, text: String): dev.nitrate.core.companion.TimelineNote = unsupported()
+
+    /** Notes how far the caller has read their group's current conversation on [titleId] (never moving back). */
+    suspend fun markConversationRead(groupId: String, titleId: String, upToMs: Long) {}
+
     /** One of the caller's groups' threads on a part, to replay an older one: its messages they may read (empty when it isn't theirs). */
     suspend fun threadNotes(itemId: String, threadId: String): List<dev.nitrate.core.companion.TimelineNote> = emptyList()
 

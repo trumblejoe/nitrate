@@ -3341,6 +3341,17 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="chat_pick_replay">Replay %1$s</string>
     <string name="chat_pick_replay_earlier">Replay an earlier thread</string>
     <string name="chat_thread_started">Started %1$s</string>
+    <!-- A watch group's conversation on its page -->
+    <string name="conversation_between_episodes">Between episodes</string>
+    <string name="conversation_not_while_watching">Not while watching</string>
+    <plurals name="conversation_further_on">
+        <item quantity="one">%1$s wrote %2$d message further on.</item>
+        <item quantity="other">%1$s wrote %2$d messages further on.</item>
+    </plurals>
+    <plurals name="conversation_further_on_in">
+        <item quantity="one">%1$s wrote %2$d message further on, in %3$s.</item>
+        <item quantity="other">%1$s wrote %2$d messages further on, in %3$s.</item>
+    </plurals>
     <string name="chat_no_messages">No messages</string>
     <string name="chat_line_replaying">Replaying %1$s</string>
     <string name="chat_line_replaying_earlier">Replaying an earlier thread</string>

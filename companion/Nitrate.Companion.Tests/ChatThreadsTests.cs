@@ -89,6 +89,65 @@ public sealed class ChatThreadsTests : IDisposable
     }
 
     [Fact]
+    public void TheGroupsPageHasTheWholeConversationWithMessagesWrittenBetweenParts()
+    {
+        Group(Sam, Kim);
+        var a = Write(Sam, Episode, 60_000, "here we go");
+        _time.Advance(TimeSpan.FromMinutes(5));
+        var between = _notes.Pin(Kim, "kim", Show, 0, ChatKind.Text, "Friday still on?", null, new[] { Pair }, between: true);
+        var c = Write(Sam, Episode2, 10_000, "next one");
+
+        // Written between parts: in the group's thread, kept on the title itself, at no point in it.
+        Assert.Equal(a.ChatId, between.ChatId);
+        Assert.Equal(Show, between.ItemId);
+        Assert.Equal(TimelineNoteBook.BetweenParts, between.PositionMs);
+
+        // A playback never gets it: not on an episode, nor on the show's own page of notes.
+        Assert.DoesNotContain(_notes.Threads(Kim, Episode).Notes, n => n.Id == between.Id);
+        Assert.Empty(_notes.Threads(Kim, Show).Notes);
+        Assert.Empty(_notes.Page(Kim, Show).Notes);
+
+        // The group's page: every message of the thread, on any part or between them, in the order written.
+        var page = Assert.IsType<ConversationPage>(_notes.Conversation(Kim, Pair, Show, null));
+        Assert.Equal(a.ChatId, page.ThreadId);
+        Assert.Equal(new[] { a.Id, between.Id, c.Id }, page.Notes.Select(n => n.Id));
+        Assert.Equal(3, Assert.Single(page.Threads).Count);
+        Assert.False(page.CanStart);
+        Assert.True(Assert.IsType<ConversationPage>(_notes.Conversation(Sam, Pair, Show, null)).CanStart);
+    }
+
+    [Fact]
+    public void BetweenPartsIsOnlyOnTheGroupsTitleAndOnlyForItsMembers()
+    {
+        Group(Sam, Kim);
+        // Never in a live session.
+        Assert.Throws<NoteForbiddenException>(() => _notes.Pin(Sam, "sam", Show, 0, ChatKind.Text, "hi", Guid.NewGuid(), null, between: true));
+        // Someone outside the group neither writes there nor reads it.
+        Assert.Throws<NoteForbiddenException>(() => _notes.Pin(Jessica, "jessica", Show, 0, ChatKind.Text, "hi", null, null, between: true));
+        Assert.Throws<NoteForbiddenException>(() => _notes.Conversation(Jessica, Pair, Show, null));
+        Assert.Throws<NoteForbiddenException>(() => _notes.MarkRead(Jessica, Pair, Show, 1));
+        // An older thread that isn't the group's: not found.
+        Assert.Null(_notes.Conversation(Sam, Pair, Show, Guid.NewGuid()));
+        // A message sent with a negative position while watching is pinned at the start, never between parts.
+        Assert.Equal(0, Write(Sam, Episode, -1, "start").PositionMs);
+    }
+
+    [Fact]
+    public void HowFarSomeoneReadIsTheirsAndNeverMovesBack()
+    {
+        Group(Sam, Kim);
+        Assert.Equal(0, Assert.IsType<ConversationPage>(_notes.Conversation(Kim, Pair, Show, null)).ReadUpTo);
+        _notes.MarkRead(Kim, Pair, Show, 5);  // Nothing written yet: nothing to mark.
+        var a = Write(Sam, Episode, 60_000, "here we go");
+        var b = Write(Sam, Episode, 70_000, "and again");
+        _notes.MarkRead(Kim, Pair, Show, a.At);
+        _notes.MarkRead(Kim, Pair, Show, a.At - 1);
+        Assert.Equal(a.At, _notes.Conversation(Kim, Pair, Show, null)!.ReadUpTo);
+        Assert.Equal(0, _notes.Conversation(Sam, Pair, Show, null)!.ReadUpTo);
+        Assert.True(b.At > a.At);
+    }
+
+    [Fact]
     public void OnlyTheCreatorStartsANewThreadAndTheOlderOneCanBeReplayed()
     {
         Group(Sam, Kim);

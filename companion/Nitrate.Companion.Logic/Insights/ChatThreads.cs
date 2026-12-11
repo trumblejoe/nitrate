@@ -100,6 +100,26 @@ public record ThreadsPage(
     IReadOnlyList<NoteView> Notes,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ThreadView>? Individual = null);
 
+/// <summary>
+/// A watch group's whole conversation on one of its titles, as one member sees it (the group's page):
+/// every message of the thread they may read, on any part or between parts, in the order written.
+/// The apps show only what's up to where the viewer has watched (spoilers), and for what's further on
+/// only who wrote it and on which part.
+/// </summary>
+/// <param name="ThreadId">The thread shown (the current one unless an older one was asked for); null before anyone wrote.</param>
+/// <param name="Started">When it was started (ms; 0 without one).</param>
+/// <param name="CanStart">The caller is the group's creator: they may start a new thread.</param>
+/// <param name="Threads">The group's threads on the title, newest first (the first is current), each counting the messages the caller may read in it.</param>
+/// <param name="Notes">The thread's messages the caller may read, earliest written first.</param>
+/// <param name="ReadUpTo">When the newest message the caller had read in the current thread was written (ms; 0: none).</param>
+public record ConversationPage(Guid? ThreadId, long Started, bool CanStart, IReadOnlyList<ThreadView> Threads, IReadOnlyList<NoteView> Notes, long ReadUpTo);
+
+/// <summary>How far one person has read a thread (kind <c>threadread</c> under the thread, one row per person).</summary>
+/// <param name="UserId">Who.</param>
+/// <param name="ThreadId">The thread.</param>
+/// <param name="UpTo">When the newest message they have read was written (ms).</param>
+public record ThreadRead(Guid UserId, Guid ThreadId, long UpTo);
+
 /// <summary>One person's favourite thread (kind <c>threadfav</c> under the thread, one row per person).</summary>
 /// <param name="UserId">Whose favourite.</param>
 /// <param name="ThreadId">The thread.</param>
@@ -123,6 +143,9 @@ public class ThreadBook
 
     /// <summary>The database kind of people's favourite threads.</summary>
     public const string FavouriteKind = "threadfav";
+
+    /// <summary>The database kind of how far each person has read a thread.</summary>
+    public const string ReadKind = "threadread";
 
     private readonly CompanionDb _db;
     private readonly TimelineNoteBook _notes;
@@ -221,13 +244,61 @@ public class ThreadBook
     public ChatThread Reshare(ChatThread thread, IReadOnlyList<ThreadShare> sharedWith) =>
         Put(thread with { SharedWith = sharedWith.Count == 0 ? null : sharedWith });
 
-    /// <summary>Forgets a thread and its favourites (its notes go separately).</summary>
+    /// <summary>Forgets a thread, its favourites and how far people read it (its notes go separately).</summary>
     public void Delete(ChatThread thread)
     {
         _db.DeleteRecord(Kind, OwnerOf(thread), thread.Id.ToString("N"));
         foreach (var f in Favourites(thread.Id))
         {
             _db.DeleteRecord(FavouriteKind, thread.Id.ToString("N"), f.UserId.ToString("N"));
+        }
+
+        foreach (var r in _db.Records(ReadKind, thread.Id.ToString("N")).ToList())
+        {
+            _db.DeleteRecord(ReadKind, thread.Id.ToString("N"), r.Key);
+        }
+    }
+
+    /// <summary>
+    /// A group's whole conversation on its title for <paramref name="caller"/> (a member of
+    /// <paramref name="group"/>): the current thread, or <paramref name="threadId"/> when it's one of
+    /// the group's on the title; null when it isn't.
+    /// </summary>
+    public ConversationPage? Conversation(Guid caller, GroupMembers group, Guid? threadId, IReadOnlyList<GroupMembers> callerGroups)
+    {
+        var threads = group.TitleId == Guid.Empty ? Array.Empty<ChatThread>() : Of(group.Id, group.TitleId);
+        var shown = threadId is { } id ? threads.FirstOrDefault(t => t.Id == id) : threads.FirstOrDefault();
+        if (threadId is not null && shown is null)
+        {
+            return null;
+        }
+
+        IReadOnlyList<NoteView> Readable(ChatThread t) =>
+            _notes.InThread(t.Id).Select(n => TimelineNoteBook.View(n, caller, callerGroups)).OfType<NoteView>()
+                .OrderBy(n => n.At).ToList();
+
+        var notes = shown is null ? Array.Empty<NoteView>() : Readable(shown);
+        var views = threads.Select((t, i) => new ThreadView(
+            t.Id, t.Started, t.Id == shown?.Id ? notes.Count : Readable(t).Count, i == 0, IsFavourite(caller, t.Id))).ToList();
+        var current = threads.FirstOrDefault();
+        return new ConversationPage(shown?.Id, shown?.Started ?? 0, group.Creator == caller, views, notes, current is null ? 0 : ReadUpTo(caller, current.Id));
+    }
+
+    /// <summary>When the newest message <paramref name="user"/> has read in a thread was written (ms; 0: none).</summary>
+    public long ReadUpTo(Guid user, Guid threadId) =>
+        _db.Record(ReadKind, threadId.ToString("N"), user.ToString("N")) is { } json && DbDiaryStorage.Read<ThreadRead>(json) is { } r ? r.UpTo : 0;
+
+    /// <summary>Notes that <paramref name="user"/> has read a thread up to <paramref name="upTo"/> (never moving back).</summary>
+    public void MarkRead(Guid user, Guid threadId, long upTo)
+    {
+        lock (_lock)
+        {
+            if (upTo <= ReadUpTo(user, threadId))
+            {
+                return;
+            }
+
+            _db.PutRecord(ReadKind, threadId.ToString("N"), user.ToString("N"), JsonSerializer.Serialize(new ThreadRead(user, threadId, upTo)), Now());
         }
     }
 

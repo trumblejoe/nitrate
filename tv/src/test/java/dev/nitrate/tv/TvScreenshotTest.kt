@@ -4686,6 +4686,14 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.WatchPartnersScreen(c) { _, _ -> }
     }
 
+    /** A watch group's page: the title, Play for the group's next episode (focused), where everyone is, the titles, and the conversation beside them. */
+    @Test fun groupPage() = shoot("tv-group-page", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation")
+        c.refreshCompanionForTests()
+    }) { c ->
+        dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
+    }
+
     @Test fun partnerRequest() = shoot("tv-partner-request", setup = { c -> c.refreshCompanionForTests() }) { c ->
         dev.nitrate.tv.ui.partners.InviteAnswerDialog(c, (c.server as dev.nitrate.testing.FakeServer).partnerInfo.incoming.first()) {}
     }

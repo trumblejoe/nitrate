@@ -640,6 +640,18 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.ScheduleChangeDialog(actions, g) {}
     }
 
+    /** A watch group's page: the title over its art, Play for the group's next episode, the conversation's latest (new ones counted, further on only counted), where everyone is, the titles. */
+    @Test fun groupPage() = shoot("phone-group-page", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation")
+        c.refreshCompanionForTests()
+    }) { dev.nitrate.mobile.ui.GroupScreen(it, "g2") }
+
+    /** The group's whole conversation: headings where it was said, the user's own on the right, further on locked, the message box. */
+    @Test fun groupConversation() = shoot("phone-group-conversation", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation")
+        c.refreshCompanionForTests()
+    }) { dev.nitrate.mobile.ui.GroupConversationScreen(it, "g2", "series-1") }
+
     @Test fun watchPartners() = shoot("phone-watch-partners", setup = { c -> c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WatchPartnersScreen(it) }
 
     /** The guided setup's first step: the search, Browse's libraries and Recently watched (nothing loaded yet), a title picked, Next, and Cancel. */

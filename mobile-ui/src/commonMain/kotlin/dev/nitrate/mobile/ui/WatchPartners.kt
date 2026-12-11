@@ -68,6 +68,7 @@ import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.group_page_open_group
 import dev.nitrate.mobile.ui.res.watch_partners_accept
 import dev.nitrate.mobile.ui.res.watch_partners_add
 import dev.nitrate.mobile.ui.res.watch_partners_add_to_title
@@ -584,6 +585,7 @@ fun WatchPartnersScreen(actions: AppActions) {
                 g.pending?.let { p -> Text(stringResource(Res.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 g.party?.let { p -> Text(p.line(dev.nitrate.android.nowMs()).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Row {
+                    TextButton(onClick = { actions.nav.navigate(GroupRoute(g.id)) }) { Text(stringResource(Res.string.group_page_open_group)) }
                     if (g.party != null) TextButton(onClick = { actions.container.parties.open(g) }) { Text(stringResource(Res.string.watch_partners_group_session)) }
                     TextButton(onClick = { changingSchedule = g }) { Text(stringResource(Res.string.watch_partners_schedule)) }
                     TextButton(onClick = { inviting = g }) { Text(stringResource(Res.string.watch_partners_invite_someone)) }

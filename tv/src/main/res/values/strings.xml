@@ -233,4 +233,25 @@
     <string name="stats_screen_unknown_show">Unknown show</string>
     <string name="search_screen_unknown_artist">Unknown artist</string>
     <string name="search_screen_singles">Singles</string>
+    <!-- A watch group's page and its conversation -->
+    <string name="group_page_play">Play %1$s</string>
+    <string name="group_page_all_watched">Everything here is watched with the group.</string>
+    <string name="group_page_watch_group">Watch group · %1$s</string>
+    <string name="group_page_open_title">Open the title</string>
+    <string name="group_page_conversation">Conversation</string>
+    <string name="group_page_new">%1$d new</string>
+    <string name="group_page_no_messages">No messages yet.</string>
+    <string name="group_page_write">Write a message</string>
+    <string name="group_page_send">Send</string>
+    <string name="group_page_open_conversation">Open the whole conversation</string>
+    <string name="group_page_where">Where everyone is</string>
+    <string name="group_page_you">You</string>
+    <string name="group_page_not_started">Not started</string>
+    <string name="group_page_watched_up_to">Watched up to %1$s</string>
+    <string name="group_page_titles">This group\'s titles</string>
+    <string name="group_page_further_on_detail">You will see them as you get there.</string>
+    <string name="group_page_at">at %1$s</string>
+    <string name="group_page_byline">%1$s · %2$s</string>
+    <string name="group_page_not_found">This watch group is no longer available.</string>
+    <string name="group_page_open_group">Group page</string>
 </resources>

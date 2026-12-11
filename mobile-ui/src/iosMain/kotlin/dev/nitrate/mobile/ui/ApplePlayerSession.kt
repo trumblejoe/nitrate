@@ -232,7 +232,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     }
 
     /** mpv takes this playback's speed and timings (each time it loads a file). */
-    private fun timeMpv(m: MpvPlayer) {
+    private suspend fun timeMpv(m: MpvPlayer) {
         m.setProperty("speed", _speed.value.toString())
         m.setProperty("audio-delay", (_audioDelay.value / 1000.0).toString())
         m.setProperty("sub-delay", (_subtitleOffset.value / 1000.0).toString())

@@ -413,7 +413,7 @@ fun InviteDetails(summary: dev.nitrate.core.partners.InviteSummary, note: Words?
 /** Settings → Watch partners: privacy, requests, partners and their shows. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WatchPartnersScreen(container: AppContainer, onOpenShow: (id: String, groupId: String?) -> Unit) {
+fun WatchPartnersScreen(container: AppContainer, onOpenGroup: (groupId: String) -> Unit = {}, onOpenShow: (id: String, groupId: String?) -> Unit) {
     val scope = rememberCoroutineScope()
     val info by container.partners.collectAsState()
     var privacy by remember { mutableStateOf<dev.nitrate.core.partners.Privacy?>(null) }
@@ -488,6 +488,7 @@ fun WatchPartnersScreen(container: AppContainer, onOpenShow: (id: String, groupI
                         g.pending?.let { p -> Text(stringResource(R.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         g.party?.let { p -> Text(p.line(System.currentTimeMillis()).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
+                    OutlinedButton(onClick = { onOpenGroup(g.id) }) { Text(stringResource(R.string.group_page_open_group)) }
                     if (g.party != null) OutlinedButton(onClick = { container.parties.open(g) }) { Text(stringResource(R.string.watch_partners_group_watch_session)) }
                     OutlinedButton(onClick = { changingSchedule = g }) { Text(stringResource(R.string.watch_partners_schedule)) }
                     OutlinedButton(onClick = { onOpenShow(g.seriesId, g.id) }) { Text(stringResource(R.string.watch_partners_open)) }

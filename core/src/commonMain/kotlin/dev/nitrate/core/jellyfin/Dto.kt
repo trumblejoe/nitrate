@@ -521,7 +521,18 @@ internal data class NotePostDto(
     val itemId: String, val positionMs: Long, val text: String, val kind: String = "Text", val sessionId: String? = null, val groupIds: List<String>? = null,
     /** Into the caller's own Individual thread (`solothreads`); null leaves it out for older servers. */
     val solo: Boolean? = null,
+    /** Written between parts on a watch group's page (`groupconversation`): [itemId] is the group's title. */
+    val between: Boolean? = null,
 )
+
+@Serializable
+internal data class ConversationPageDto(
+    val threadId: String? = null, val started: Long = 0, val canStart: Boolean = false,
+    val threads: List<ThreadViewDto> = emptyList(), val notes: List<NoteDto> = emptyList(), val readUpTo: Long = 0,
+)
+
+@Serializable
+internal data class ConversationReadPostDto(val titleId: String, val upTo: Long)
 
 @Serializable
 internal data class ThreadViewDto(

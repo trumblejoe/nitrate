@@ -30,7 +30,13 @@ public record ProblemPost(Guid ItemId, string DeviceId, string DeviceName, strin
 /// <param name="ChatId">Older apps: ignored.</param>
 /// <param name="BuildsOn">Older apps: ignored.</param>
 /// <param name="Solo">Watching Individual: into the caller's current Individual thread on the title (made if none), for them alone (feature <c>solothreads</c>); groups and session ignored.</param>
-public record NotePost(Guid ItemId, long PositionMs, string? Text, Nitrate.Companion.Chat.ChatKind Kind = Nitrate.Companion.Chat.ChatKind.Text, Guid? SessionId = null, IReadOnlyList<Guid>? GroupIds = null, bool Chats = false, Guid? ChatId = null, Guid? BuildsOn = null, bool Solo = false);
+/// <param name="Between">Written between parts on a watch group's page (feature <c>groupconversation</c>): <see cref="ItemId"/> is the group's title itself, <see cref="GroupIds"/> the group; never pops up in a playback.</param>
+public record NotePost(Guid ItemId, long PositionMs, string? Text, Nitrate.Companion.Chat.ChatKind Kind = Nitrate.Companion.Chat.ChatKind.Text, Guid? SessionId = null, IReadOnlyList<Guid>? GroupIds = null, bool Chats = false, Guid? ChatId = null, Guid? BuildsOn = null, bool Solo = false, bool Between = false);
+
+/// <summary>How far the caller has read their group's current conversation on a title.</summary>
+/// <param name="TitleId">The group's title.</param>
+/// <param name="UpTo">When the newest message they have read was written (ms).</param>
+public record ConversationReadPost(Guid TitleId, long UpTo);
 
 /// <summary>Who to share an Individual thread with, or stop sharing it with.</summary>
 /// <param name="GroupIds">The caller's watch groups on its title.</param>
@@ -266,7 +272,7 @@ public class InsightsController : ControllerBase
                 return _groupNotes.Solo is { } solo ? solo.Pin(user.Id, user.Username, post.ItemId, post.PositionMs, post.Kind, post.Text) : Forbid();
             }
 
-            return _groupNotes.Pin(user.Id, user.Username, post.ItemId, post.PositionMs, post.Kind, post.Text, post.SessionId, post.GroupIds);
+            return _groupNotes.Pin(user.Id, user.Username, post.ItemId, post.PositionMs, post.Kind, post.Text, post.SessionId, post.GroupIds, post.Between);
         }
         catch (NoteForbiddenException)
         {
@@ -367,6 +373,53 @@ public class InsightsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public ActionResult<ThreadsPage> Threads([FromQuery] Guid itemId) =>
         !ChatEnabled || Me() is not { } user ? Forbid() : _groupNotes.Threads(user.Id, itemId);
+
+    /// <summary>
+    /// A watch group's whole conversation on one of its titles (the group's page): the current thread,
+    /// or an older one of the group's (<paramref name="threadId"/>; 404 when it isn't), with every
+    /// message in it the caller may read and how far they have read the current one.
+    /// </summary>
+    [HttpGet("Groups/{groupId}/Conversation")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<ConversationPage> Conversation([FromRoute] Guid groupId, [FromQuery] Guid titleId, [FromQuery] Guid? threadId)
+    {
+        if (!ChatEnabled || Me() is not { } user)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            return _groupNotes.Conversation(user.Id, groupId, titleId, threadId) is { } page ? page : NotFound();
+        }
+        catch (NoteForbiddenException)
+        {
+            return Forbid();
+        }
+    }
+
+    /// <summary>Notes how far the caller has read their group's current conversation on a title (never moving back).</summary>
+    [HttpPut("Groups/{groupId}/Conversation/Read")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult ConversationRead([FromRoute] Guid groupId, [FromBody] ConversationReadPost post)
+    {
+        if (!ChatEnabled || Me() is not { } user)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            _groupNotes.MarkRead(user.Id, groupId, post.TitleId, post.UpTo);
+            return NoContent();
+        }
+        catch (NoteForbiddenException)
+        {
+            return Forbid();
+        }
+    }
 
     /// <summary>One of the caller's groups' threads on a part, or an Individual thread they may read now, to replay an older one: its messages they may read (404 when it isn't theirs).</summary>
     [HttpGet("Threads/{threadId}/Notes")]

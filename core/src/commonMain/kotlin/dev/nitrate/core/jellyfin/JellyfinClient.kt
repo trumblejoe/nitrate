@@ -1160,6 +1160,43 @@ class JellyfinClient(
             if (e.response.status == HttpStatusCode.NotFound || e.response.status == HttpStatusCode.Forbidden) emptyList() else throw e
         }
 
+    override suspend fun groupConversation(groupId: String, titleId: String, threadId: String?): dev.nitrate.core.companion.GroupConversation? {
+        if (!companionHas("groupconversation")) return null
+        val page = try {
+            get(
+                "Nitrate", "Groups", dashless(listOf(groupId)), "Conversation",
+                query = listOfNotNull("titleId" to dashless(listOf(titleId)), threadId?.let { "threadId" to dashless(listOf(it)) }).toMap(),
+            ).decode<ConversationPageDto>()
+        } catch (e: io.ktor.client.plugins.ClientRequestException) {
+            if (e.response.status == HttpStatusCode.Forbidden || e.response.status == HttpStatusCode.NotFound) throw dev.nitrate.core.companion.ChatForbidden()
+            throw e
+        }
+        return dev.nitrate.core.companion.GroupConversation(
+            page.threadId?.let(::normalizeId), page.started, page.canStart, page.threads.map { it.toThread() }, page.notes.map { it.toNote() }, page.readUpTo,
+        )
+    }
+
+    override suspend fun writeToGroup(groupId: String, titleId: String, kind: dev.nitrate.core.companion.ChatKind, text: String): dev.nitrate.core.companion.TimelineNote {
+        if (!companionHas("groupconversation")) throw WordsException(words("server_unsupported"))
+        return companionApi.pinNote(
+            NotePostDto(
+                dashless(listOf(titleId)), -1, text, if (kind == dev.nitrate.core.companion.ChatKind.REACTION) "Reaction" else "Text",
+                groupIds = listOf(dashless(listOf(groupId))), between = true,
+            ),
+        ).toNote()
+    }
+
+    override suspend fun markConversationRead(groupId: String, titleId: String, upToMs: Long) {
+        if (!companionHas("groupconversation") || upToMs <= 0) return
+        runCatching {
+            http.put(url("Nitrate", "Groups", dashless(listOf(groupId)), "Conversation", "Read")) {
+                auth()
+                contentType(ContentType.Application.Json)
+                setBody(ConversationReadPostDto(dashless(listOf(titleId)), upToMs))
+            }
+        }
+    }
+
     override suspend fun startThread(itemId: String, groupId: String) {
         if (!companionHas("threads")) throw WordsException(words("server_unsupported"))
         try {

@@ -97,6 +97,12 @@ public class TimelineNoteBook
     /// <summary>Most notes kept per title (the newest).</summary>
     public const int MaxPerTitle = 5_000;
 
+    /// <summary>
+    /// The position of a message written between parts (on the group's page, not while playing): kept
+    /// under the group's title itself, in its thread, never popping up in a playback.
+    /// </summary>
+    public const long BetweenParts = -1;
+
     private readonly CompanionDb _db;
     private readonly TimeProvider _time;
     private readonly object _lock = new();
@@ -158,7 +164,8 @@ public class TimelineNoteBook
 
         var keepFor = session is { Keep: true } ? session.Participants : Array.Empty<Guid>();
         var audience = new[] { user }.Concat(shares.SelectMany(s => s.Members)).Concat(keepFor).Distinct().ToList();
-        var note = new TimelineNote(Guid.NewGuid(), user, userName, itemId, Math.Max(0, positionMs), kind.ToString(), body, shares, now.ToUnixTimeMilliseconds(), audience, session?.Id, chat?.Invoke(shares));
+        var position = positionMs == BetweenParts && session is null ? BetweenParts : Math.Max(0, positionMs);
+        var note = new TimelineNote(Guid.NewGuid(), user, userName, itemId, position, kind.ToString(), body, shares, now.ToUnixTimeMilliseconds(), audience, session?.Id, chat?.Invoke(shares));
         if (session is not null)
         {
             lock (_lock)
@@ -204,14 +211,10 @@ public class TimelineNoteBook
     public int DeleteInThread(Guid chatId)
     {
         var deleted = 0;
-        // Only notes naming the thread can be in it; each is read to be sure.
-        foreach (var row in _db.Rows("SELECT key, json FROM records WHERE kind = $k AND json LIKE $p", ("$k", Kind), ("$p", "%" + chatId.ToString("D") + "%")))
+        foreach (var n in InThread(chatId))
         {
-            if (DbDiaryStorage.Read<TimelineNote>(row.Value) is { } n && n.ChatId == chatId)
-            {
-                _db.DeleteRecord(Kind, n.ItemId.ToString("N"), n.Id.ToString("N"));
-                deleted++;
-            }
+            _db.DeleteRecord(Kind, n.ItemId.ToString("N"), n.Id.ToString("N"));
+            deleted++;
         }
 
         return deleted;
@@ -230,9 +233,20 @@ public class TimelineNoteBook
         mine.Add(now);
     }
 
-    /// <summary>Every note kept on a title, earliest written first (for the access rules to filter).</summary>
+    /// <summary>
+    /// Every note kept on a title that a playback can reach, earliest written first (for the access
+    /// rules to filter): messages written between parts (<see cref="BetweenParts"/>) are left out.
+    /// </summary>
     public IReadOnlyList<TimelineNote> All(Guid itemId) =>
-        _db.Records(Kind, itemId.ToString("N")).Select(r => DbDiaryStorage.Read<TimelineNote>(r.Value)).OfType<TimelineNote>().ToList();
+        _db.Records(Kind, itemId.ToString("N")).Select(r => DbDiaryStorage.Read<TimelineNote>(r.Value)).OfType<TimelineNote>()
+            .Where(n => n.PositionMs != BetweenParts).ToList();
+
+    /// <summary>Every note written in a thread, on any part of its title or between parts.</summary>
+    public IReadOnlyList<TimelineNote> InThread(Guid chatId) =>
+        // Only notes naming the thread can be in it; each is read to be sure.
+        _db.Rows("SELECT key, json FROM records WHERE kind = $k AND json LIKE $p", ("$k", Kind), ("$p", "%" + chatId.ToString("D") + "%"))
+            .Select(r => DbDiaryStorage.Read<TimelineNote>(r.Value)).OfType<TimelineNote>()
+            .Where(n => n.ChatId == chatId).ToList();
 
     /// <summary>
     /// The notes on a title <paramref name="caller"/> may read, given the caller's groups on it now

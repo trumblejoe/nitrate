@@ -1,0 +1,180 @@
+package dev.nitrate.android.partners
+
+import dev.nitrate.android.AppContainer
+import dev.nitrate.core.companion.ChatKind
+import dev.nitrate.core.companion.Conversations
+import dev.nitrate.core.companion.GroupConversation
+import dev.nitrate.core.companion.Notes
+import dev.nitrate.core.companion.ShownConversation
+import dev.nitrate.core.model.ItemKind
+import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.partners.GroupMarks
+import dev.nitrate.core.partners.KeepUp
+import dev.nitrate.core.partners.PartnerProgress
+import dev.nitrate.core.partners.TogetherRow
+import dev.nitrate.core.partners.WatchGroup
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.WordsException
+import dev.nitrate.core.words.words
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/** Where one person in a watch group is in one of its titles, for the group's page. */
+data class MemberPlace(
+    /** Null for the user. */
+    val userId: String?,
+    val name: String,
+    /** The last part they watched with the group (null: none yet). */
+    val last: MediaItem?,
+    /** Its index in the title's parts (-1: none yet). */
+    val index: Int,
+)
+
+/** What a watch group's page shows for one of its titles. */
+data class GroupPageState(
+    val group: WatchGroup? = null,
+    /** The title shown (one of the group's titles). */
+    val titleId: String? = null,
+    val title: MediaItem? = null,
+    /** The title's parts in order, as the user has them. */
+    val parts: List<MediaItem> = emptyList(),
+    /** The group's next part for the user, by the group's record (what Play plays); null: all watched. */
+    val next: MediaItem? = null,
+    /** The parts the user has watched with the group (its own record). */
+    val seen: Set<String> = emptySet(),
+    /** Everyone's place in the title, the user last. */
+    val places: List<MemberPlace> = emptyList(),
+    /** The conversation as the user may see it now (null: not loaded, or the server has none). */
+    val shown: ShownConversation? = null,
+    val conversation: GroupConversation? = null,
+    /** The server keeps group conversations (Companion `groupconversation`). */
+    val chatOn: Boolean = false,
+    val loading: Boolean = true,
+)
+
+/**
+ * A watch group's page (both apps): the group's title, its parts, everyone's place in it and the
+ * group's conversation on it, shown by the spoiler rule ([Conversations.shown]). Polls the
+ * conversation while [follow] runs; marks what's shown read when the page shows it ([markRead]).
+ */
+class GroupPage(private val container: AppContainer, private val groupId: String, private val scope: CoroutineScope) {
+    private val _state = MutableStateFlow(GroupPageState())
+    val state: StateFlow<GroupPageState> = _state
+
+    private var titleId: String? = null
+    private var job: Job? = null
+
+    /** Shows [title] (one of the group's titles; null: its first) and keeps the conversation fresh until [stop]. */
+    fun follow(title: String? = null) {
+        job?.cancel()
+        job = scope.launch {
+            load(title)
+            while (isActive) {
+                delay(POLL_MS)
+                refreshConversation()
+            }
+        }
+    }
+
+    fun stop() {
+        job?.cancel()
+        job = null
+    }
+
+    private suspend fun load(title: String?) {
+        val group = container.partners.value?.groups?.firstOrNull { it.id == groupId }
+            ?: run { container.refreshPartners(); container.partners.value?.groups?.firstOrNull { it.id == groupId } }
+        val id = title?.takeIf { t -> group?.holds(t) == true } ?: group?.titles?.firstOrNull()?.id
+        titleId = id
+        _state.value = GroupPageState(group = group, titleId = id, loading = group != null && id != null)
+        if (group == null || id == null) return
+        val server = container.server
+        val item = runCatching { server.getItem(id) }.getOrNull()
+        val keepUp = container.groupStandings.value[id] ?: runCatching { server.groupStandings()[id] }.getOrNull()
+        val parts = runCatching {
+            when {
+                item?.kind == ItemKind.SERIES -> server.allEpisodes(id)
+                item?.kind == ItemKind.PLAYLIST -> server.playlistItems(id)
+                keepUp != null && keepUp.order.isNotEmpty() -> server.cardsFor(keepUp.order)
+                else -> listOfNotNull(item)
+            }
+        }.getOrDefault(listOfNotNull(item))
+        _state.value = _state.value.copy(
+            title = item, parts = parts, next = nextOf(group, parts, keepUp), seen = seenOf(group, parts, keepUp), places = placesOf(group, parts, keepUp), loading = false,
+        )
+        refreshConversation()
+    }
+
+    private fun seenOf(group: WatchGroup, parts: List<MediaItem>, keepUp: KeepUp?): Set<String> =
+        keepUp?.mineIn(group.id) ?: group.ownRecord ?: parts.filter { it.user.played }.map { it.id }.toSet()
+
+    private fun nextOf(group: WatchGroup, parts: List<MediaItem>, keepUp: KeepUp?): MediaItem? {
+        val seen = seenOf(group, parts, keepUp)
+        return parts.firstOrNull { it.id !in seen }
+    }
+
+    private fun placesOf(group: WatchGroup, parts: List<MediaItem>, keepUp: KeepUp?): List<MemberPlace> {
+        val index = parts.withIndex().associate { it.value.id to it.index }
+        fun lastOf(watched: Set<String>): Int = watched.mapNotNull { index[it] }.maxOrNull() ?: -1
+        val others = keepUp?.progress.orEmpty().filter { it.groupId == group.id }
+        val theirs = group.others.map { who ->
+            val p: PartnerProgress? = others.firstOrNull { it.userId == who.id }
+            val i = p?.let { lastOf(it.watched) } ?: -1
+            MemberPlace(who.id, who.name, parts.getOrNull(i), i)
+        }
+        val mine = lastOf(keepUp?.mineIn(group.id) ?: group.ownRecord ?: emptySet())
+        return theirs + MemberPlace(null, "", parts.getOrNull(mine), mine)
+    }
+
+    /** Reads the conversation again (after sending, and every [POLL_MS] while followed). */
+    suspend fun refreshConversation() {
+        val s = _state.value
+        val group = s.group ?: return
+        val id = titleId ?: return
+        val conversation = runCatching { container.server.groupConversation(groupId, id) }.getOrNull()
+        _state.value = s.copy(conversation = conversation, shown = conversation?.let { shownOf(group, id, s, it) }, chatOn = conversation != null)
+    }
+
+    private fun shownOf(group: WatchGroup, titleId: String, s: GroupPageState, conversation: GroupConversation): ShownConversation {
+        val byId = s.parts.associateBy { it.id }
+        return Conversations.shown(
+            conversation, titleId, container.server.userId, episodic = s.title?.kind == ItemKind.SERIES,
+            // Watched with the group (its record), or as far as the user has watched it themself.
+            upTo = { id ->
+                byId[id]?.let { if (it.id in s.seen) Long.MAX_VALUE else maxOf(Notes.listableUpTo(it), Notes.listableUpTo(GroupMarks.asGroupSees(group, it))) }
+            },
+        ) { id -> byId[id]?.let { TogetherRow.shortLabel(it) } }
+    }
+
+    /** Writes a message between parts into the group's conversation; the refusal to show, or null. */
+    suspend fun send(text: String, kind: ChatKind = ChatKind.TEXT): Words? {
+        val id = titleId ?: return null
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return null
+        return runCatching { container.server.writeToGroup(groupId, id, kind, trimmed) }.fold(
+            onSuccess = { refreshConversation(); null },
+            onFailure = { e -> (e as? WordsException)?.words ?: words("chat_not_accepted") },
+        )
+    }
+
+    /** The user has seen what's shown: the server notes it (the "new" counts go). */
+    fun markRead() {
+        val id = titleId ?: return
+        val newest = _state.value.shown?.newestMs ?: return
+        if (newest <= (_state.value.conversation?.readUpToMs ?: 0)) return
+        scope.launch {
+            container.server.markConversationRead(groupId, id, newest)
+            _state.value = _state.value.let { s -> s.copy(conversation = s.conversation?.copy(readUpToMs = newest), shown = s.shown?.copy(newCount = 0)) }
+        }
+    }
+
+    companion object {
+        /** How often an open group page reads its conversation again. */
+        const val POLL_MS = 20_000L
+    }
+}

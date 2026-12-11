@@ -404,7 +404,17 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<PrerollSettingsRoute> { dev.nitrate.tv.ui.preroll.PrerollSettingsScreen(container) }
         composable<WatchPartnersRoute> {
             // A group's title opens in that group: its marks, and plays counting for it.
-            dev.nitrate.tv.ui.partners.WatchPartnersScreen(container) { id, group ->
+            dev.nitrate.tv.ui.partners.WatchPartnersScreen(container, onOpenGroup = { nav.navigate(GroupRoute(it)) }) { id, group ->
+                scope.launch {
+                    val title = runCatching { container.server.getItem(id) }.getOrNull()
+                    if (title == null) nav.navigate(DetailsRoute(id, group = group)) else nav.openItem(title, group)
+                }
+            }
+        }
+        composable<GroupRoute> { entry ->
+            val route = entry.toRoute<GroupRoute>()
+            // Plays from the group's page count for the group, as from its card.
+            dev.nitrate.tv.ui.partners.GroupScreen(container, route.groupId, route.titleId, onPlay = { item -> gate.play(item) }) { id, group ->
                 scope.launch {
                     val title = runCatching { container.server.getItem(id) }.getOrNull()
                     if (title == null) nav.navigate(DetailsRoute(id, group = group)) else nav.openItem(title, group)

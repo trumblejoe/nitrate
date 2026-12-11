@@ -3,6 +3,7 @@
 Open work only, one line each, newest at the bottom of its section. When something is done it is removed from here (git history and the feature docs record what was done). Search it rather than reading it whole.
 
 ## To try on real devices
+- Watch group pages: on the Fire Stick, the conversation panel's message box and the side panel with the D-pad; on a phone, writing a message between episodes and seeing it on the other account's page (not in its playback).
 
 - Check with your phone: thresholds (HDR peak ratio, tone heard, film-motion steps) need real measurements; Android phones at 60 fps answer film motion "Not sure".
 - Windows: the media overlay and media keys (`WindowsMediaControls`), picture in picture, Clearer dialogue / Night / upmix through mpv, refresh-rate matching, HDR passthrough, bitstreaming, hardware decoding, the MSI and ZIP.
@@ -22,6 +23,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Track fixes on real files: how often mkvmerge-made MKV files have padding after the track list (otherwise tags that must be added are refused); Jellyfin's rescan picking up changed tags and the new `….forced.ass/.srt` files, and naming them from the file name; the sign heuristics and the frame-text thresholds (`FrameText.MinMarks`/`MinSharp`) on real anime and live-action episodes; hearing-impaired language marks across real SDH tracks.
 
 ## Ideas offered, not yet chosen
+- Watch group pages: open them from Home's Watching together cards and from a title's details page too (now only from Settings → Watch groups); hearts on messages; an older thread's conversation on the page.
 
 - Requests through Jellyseerr / Overseerr (search shows "Request", a "Your requests" row; the Companion holds the address).
 - Photos and home videos: timeline, slideshow, photos as the screensaver.

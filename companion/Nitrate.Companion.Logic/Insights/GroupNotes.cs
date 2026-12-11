@@ -104,12 +104,29 @@ public class GroupNotes
     /// <param name="onlyGroups">The watch groups the viewer's playback counts for (the player's "Counts for"): the note goes to these of their groups on the title only; null: all of them.</param>
     /// <exception cref="NoteForbiddenException">Not in that session, or (without one) in no watch group on the title.</exception>
     /// <exception cref="ChatRejectedException">The message breaks the chat's rules.</exception>
-    public NoteView Pin(Guid caller, string name, Guid itemId, long positionMs, ChatKind kind, string? text, Guid? sessionId, IReadOnlyCollection<Guid>? onlyGroups = null)
+    /// <param name="between">Written between parts, on the group's page (<paramref name="itemId"/> is the group's title itself): kept in its thread, never popping up in a playback; never in a live session.</param>
+    public NoteView Pin(Guid caller, string name, Guid itemId, long positionMs, ChatKind kind, string? text, Guid? sessionId, IReadOnlyCollection<Guid>? onlyGroups = null, bool between = false)
     {
         var groups = _groupsHolding(caller, itemId);
         if (onlyGroups is not null)
         {
             groups = groups.Where(g => onlyGroups.Contains(g.Id)).ToList();
+        }
+
+        if (between)
+        {
+            // Only on the group's title itself, never to a live session.
+            groups = groups.Where(g => g.TitleId == itemId).ToList();
+            if (sessionId is not null || groups.Count == 0)
+            {
+                throw new NoteForbiddenException();
+            }
+
+            positionMs = TimelineNoteBook.BetweenParts;
+        }
+        else
+        {
+            positionMs = Math.Max(0, positionMs);
         }
 
         LiveSession? session = null;
@@ -220,6 +237,30 @@ public class GroupNotes
     /// </summary>
     public IReadOnlyList<NoteView>? ThreadNotes(Guid caller, Guid itemId, Guid threadId) =>
         _threads.Read(caller, itemId, threadId, _groupsHolding(caller, itemId)) ?? _solo?.Read(caller, itemId, threadId);
+
+    /// <summary>
+    /// A watch group's whole conversation on one of its titles for the caller (a member), the
+    /// current thread or an older one of the group's (<paramref name="threadId"/>).
+    /// </summary>
+    /// <exception cref="NoteForbiddenException">Not in that group, or the title isn't one of its titles.</exception>
+    /// <returns>Null when <paramref name="threadId"/> isn't one of the group's threads on the title.</returns>
+    public ConversationPage? Conversation(Guid caller, Guid groupId, Guid titleId, Guid? threadId)
+    {
+        var groups = _groupsHolding(caller, titleId);
+        var group = groups.FirstOrDefault(g => g.Id == groupId && g.TitleId == titleId) ?? throw new NoteForbiddenException();
+        return _threads.Conversation(caller, group, threadId, groups);
+    }
+
+    /// <summary>Notes that the caller has read their group's current conversation on a title up to <paramref name="upTo"/> (ms).</summary>
+    /// <exception cref="NoteForbiddenException">Not in that group, or the title isn't one of its titles.</exception>
+    public void MarkRead(Guid caller, Guid groupId, Guid titleId, long upTo)
+    {
+        var group = _groupsHolding(caller, titleId).FirstOrDefault(g => g.Id == groupId && g.TitleId == titleId) ?? throw new NoteForbiddenException();
+        if (_threads.Current(group.Id, group.TitleId) is { } current)
+        {
+            _threads.MarkRead(caller, current.Id, upTo);
+        }
+    }
 
     /// <summary>Individual threads (null when the server has none).</summary>
     public SoloThreads? Solo => _solo;

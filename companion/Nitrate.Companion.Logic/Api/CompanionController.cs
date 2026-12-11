@@ -132,6 +132,10 @@ public class CompanionController : ControllerBase
             // POST /Nitrate/Threads/Solo/{itemId}), shared on purpose with groups and people
             // (PUT/DELETE /Nitrate/Threads/{id}/Share, GET .../ShareChoices), deleted by the owner.
             features.Add("solothreads");
+            // A watch group's page: its whole conversation on a title (GET /Nitrate/Groups/{id}/Conversation),
+            // messages written between parts (POST /Nitrate/Notes with Between) and how far each person read
+            // (PUT .../Conversation/Read).
+            features.Add("groupconversation");
         }
 
         if (ChatEnabled && (Plugin.Instance?.Configuration.KeepChatHistory ?? true))

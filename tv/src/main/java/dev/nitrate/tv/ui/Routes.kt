@@ -95,6 +95,8 @@ import kotlinx.serialization.Serializable
 /** The menu's "More": the stops kept out of the menu itself. */
 @Serializable object MoreRoute
 @Serializable object WatchPartnersRoute
+/** A watch group's page ([titleId]: which of its titles to show first). */
+@Serializable data class GroupRoute(val groupId: String, val titleId: String? = null)
 @Serializable data class ChannelEditorRoute(val channelId: String = "")
 @Serializable object ProfilesRoute
 @Serializable data class SearchRoute(val query: String = "", val voice: Boolean = false)
