@@ -5,13 +5,33 @@
     <title>Nitrate Companion</title>
 </head>
 <body>
+<style>
+    #NitrateCompanionConfigPage .nitrateTabs { display: flex; flex-wrap: wrap; gap: .4em; margin: .5em 0 1.5em; border-bottom: 1px solid rgba(128,128,128,.35); }
+    #NitrateCompanionConfigPage .nitrateTab { background: none; border: 0; border-bottom: 3px solid transparent; color: inherit; font: inherit; padding: .6em .9em; cursor: pointer; opacity: .75; }
+    #NitrateCompanionConfigPage .nitrateTab:hover, #NitrateCompanionConfigPage .nitrateTab:focus-visible { opacity: 1; }
+    #NitrateCompanionConfigPage .nitrateTab[aria-selected="true"] { border-bottom-color: #00a4dc; opacity: 1; font-weight: 600; }
+    #NitrateCompanionConfigPage .nitrateTask { display: flex; justify-content: space-between; gap: 1em; padding: .6em 0; border-bottom: 1px solid rgba(128,128,128,.2); }
+    #NitrateCompanionConfigPage .nitrateLogLine { padding: .35em 0; border-bottom: 1px solid rgba(128,128,128,.12); }
+    #NitrateCompanionConfigPage .nitrateLogLine.warning { color: #f0b429; }
+    #NitrateCompanionConfigPage .nitrateLogWhen { opacity: .6; margin-right: .8em; white-space: nowrap; }
+</style>
 <div id="NitrateCompanionConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
     <div data-role="content">
         <div class="content-primary">
             <form id="NitrateCompanionConfigForm">
                 <h2>Nitrate Companion</h2>
 
-                <h3>Updates</h3>
+                <!-- One part at a time: a tab for each, the one open last remembered. -->
+                <div class="nitrateTabs" role="tablist">
+                    <button type="button" role="tab" class="nitrateTab" data-tab="updates">Updates</button>
+                    <button type="button" role="tab" class="nitrateTab" data-tab="watching">Watching and reading</button>
+                    <button type="button" role="tab" class="nitrateTab" data-tab="together">Together</button>
+                    <button type="button" role="tab" class="nitrateTab" data-tab="collections">Smart collections</button>
+                    <button type="button" role="tab" class="nitrateTab" data-tab="people">People and sign-in</button>
+                    <button type="button" role="tab" class="nitrateTab" data-tab="activity">Activity</button>
+                </div>
+
+                <div class="nitratePanel" data-panel="updates">
                 <div id="UpdateBox" style="margin-bottom:1em;">
                     <div id="UpdateBanner" class="fieldDescription" style="display:none;padding:.8em 1em;border-radius:.3em;background:rgba(0,164,220,.15);margin-bottom:.6em;">
                         <span id="UpdateBannerText"></span>
@@ -40,6 +60,8 @@
                     <input id="RestartHour" type="number" is="emby-input" min="0" max="23" />
                 </div>
 
+                </div>
+                <div class="nitratePanel" data-panel="watching">
                 <h3>Watching</h3>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label class="emby-checkbox-label">
@@ -76,6 +98,8 @@
                     <button is="emby-button" type="button" id="AddCatalog" class="raised emby-button"><span>Add a catalog</span></button>
                 </div>
 
+                </div>
+                <div class="nitratePanel" data-panel="together">
                 <h3>Watch together and writing</h3>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label class="emby-checkbox-label">
@@ -99,8 +123,10 @@
                 </div>
 
                 <!-- Settings the logic keeps itself (GET/POST Nitrate/Settings), drawn from what it says: new ones need no plugin update. -->
-                <div id="LogicSettings"></div>
+                <div id="LogicSettings-together" class="logicSettingsBox"></div>
 
+                </div>
+                <div class="nitratePanel" data-panel="collections">
                 <h3>Smart collections</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
                     Ordinary Jellyfin collections that keep themselves up to date from rules: every condition you fill in must
@@ -114,6 +140,8 @@
                     <button is="emby-button" type="button" id="UpdateSmartNow" class="raised emby-button"><span>Update now</span></button>
                 </div>
 
+                </div>
+                <div class="nitratePanel" data-panel="people">
                 <h3>Private accounts</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
                     Private accounts never appear in the Nitrate apps' lists of people (watch partners, sharing a script) and
@@ -122,6 +150,7 @@
                     themselves private in Nitrate.
                 </div>
                 <div id="PrivateUsers" style="margin-bottom:2em"></div>
+                <div id="LogicSettings-people" class="logicSettingsBox"></div>
 
                 <h3>Single sign-on (OpenID Connect)</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
@@ -175,7 +204,17 @@
                     <div class="fieldDescription">The address the provider sends people back to. When empty, the address the app used.</div>
                 </div>
 
-                <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
+                </div>
+                <div class="nitratePanel" data-panel="activity">
+                    <h3>Tasks</h3>
+                    <div class="fieldDescription" style="margin-bottom:1em">The Companion's tasks, as Dashboard → Scheduled tasks lists them: whether each is running and how its last run ended.</div>
+                    <div id="TaskList" style="margin-bottom:2em"></div>
+                    <h3>Recent activity</h3>
+                    <div class="fieldDescription" style="margin-bottom:1em">What the tasks did lately, newest first: when each run started and finished, every title read, and anything slow or unreadable. Kept since the server started or the logic last updated; Jellyfin's own log (Dashboard → Logs) has everything.</div>
+                    <div id="TaskLog"></div>
+                </div>
+
+                <button is="emby-button" type="submit" id="SaveSettings" class="raised button-submit block emby-button"><span>Save</span></button>
             </form>
         </div>
     </div>
@@ -272,9 +311,10 @@
             // The logic's own settings: each section a heading, each field drawn by its type (number, check, users).
             function sameId(a, b) { return a.replace(/-/g, '').toLowerCase() === b.replace(/-/g, '').toLowerCase(); }
             function showLogicSettings(settings, users) {
-                var box = page.querySelector('#LogicSettings');
-                box.innerHTML = '';
+                Array.prototype.forEach.call(page.querySelectorAll('.logicSettingsBox'), function (b) { b.innerHTML = ''; });
                 (settings.Sections || []).forEach(function (section) {
+                    // On the tab the logic names (one this page doesn't have: Together).
+                    var box = page.querySelector('#LogicSettings-' + (section.Tab || 'together')) || page.querySelector('#LogicSettings-together');
                     var h = document.createElement('h3');
                     h.textContent = section.Title;
                     box.appendChild(h);
@@ -359,7 +399,7 @@
                 // A logic without its own settings (or a non-admin) answers with an error: nothing is shown.
                 ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('Nitrate/Settings'), dataType: 'json' }).then(function (settings) {
                     ApiClient.getUsers().then(function (users) { showLogicSettings(settings, users); });
-                }, function () { page.querySelector('#LogicSettings').innerHTML = ''; });
+                }, function () { Array.prototype.forEach.call(page.querySelectorAll('.logicSettingsBox'), function (b) { b.innerHTML = ''; }); });
             }
             function readLogicSettings() {
                 var values = {};
@@ -375,6 +415,93 @@
                 return values;
             }
             page.addEventListener('pageshow', loadLogicSettings);
+
+            // Tabs: one part of the page at a time; Save stays below every tab but Activity.
+            var activityTimer = null;
+            function showTab(name) {
+                if (!page.querySelector('.nitratePanel[data-panel="' + name + '"]')) name = 'updates';
+                Array.prototype.forEach.call(page.querySelectorAll('.nitrateTab'), function (t) {
+                    t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false');
+                });
+                Array.prototype.forEach.call(page.querySelectorAll('.nitratePanel'), function (p) {
+                    p.style.display = p.dataset.panel === name ? '' : 'none';
+                });
+                page.querySelector('#SaveSettings').style.display = name === 'activity' ? 'none' : '';
+                try { window.localStorage.setItem('nitrateCompanionTab', name); } catch (e) { }
+                clearInterval(activityTimer);
+                activityTimer = null;
+                if (name === 'activity') {
+                    loadActivity();
+                    activityTimer = setInterval(loadActivity, 5000);
+                }
+            }
+            Array.prototype.forEach.call(page.querySelectorAll('.nitrateTab'), function (t) {
+                t.addEventListener('click', function () { showTab(t.dataset.tab); });
+            });
+            page.addEventListener('pageshow', function () {
+                var last = null;
+                try { last = window.localStorage.getItem('nitrateCompanionTab'); } catch (e) { }
+                showTab(last || 'updates');
+            });
+            page.addEventListener('pagehide', function () { clearInterval(activityTimer); activityTimer = null; });
+
+            // Activity: the Companion's scheduled tasks, and the lines its tasks logged lately.
+            function when(iso) { return iso ? new Date(iso).toLocaleString() : ''; }
+            function loadActivity() {
+                ApiClient.getScheduledTasks().then(function (tasks) {
+                    var box = page.querySelector('#TaskList');
+                    box.innerHTML = '';
+                    tasks.filter(function (t) { return t.Category === 'Nitrate Companion'; }).forEach(function (t) {
+                        var row = document.createElement('div');
+                        row.className = 'nitrateTask';
+                        var name = document.createElement('div');
+                        name.textContent = t.Name;
+                        var state = document.createElement('div');
+                        state.className = 'fieldDescription';
+                        var last = t.LastExecutionResult;
+                        if (t.State === 'Running') {
+                            state.textContent = 'Running' + (t.CurrentProgressPercentage != null ? ', ' + Math.round(t.CurrentProgressPercentage) + '%' : '');
+                            state.style.color = '#00a4dc';
+                        } else if (t.State === 'Cancelling') {
+                            state.textContent = 'Stopping';
+                        } else if (last) {
+                            var how = { Completed: 'Finished', Failed: 'Failed', Cancelled: 'Stopped', Aborted: 'Stopped' }[last.Status] || last.Status;
+                            state.textContent = how + ' ' + when(last.EndTimeUtc);
+                        } else {
+                            state.textContent = 'Not run yet';
+                        }
+                        row.appendChild(name);
+                        row.appendChild(state);
+                        box.appendChild(row);
+                    });
+                }, function () { });
+                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('Nitrate/Tasks/Log'), dataType: 'json' }).then(function (lines) {
+                    var box = page.querySelector('#TaskLog');
+                    box.innerHTML = '';
+                    if (!lines || !lines.length) {
+                        box.className = 'fieldDescription';
+                        box.textContent = 'Nothing yet: the tasks write here as they run.';
+                        return;
+                    }
+                    box.className = '';
+                    lines.forEach(function (l) {
+                        var row = document.createElement('div');
+                        row.className = 'nitrateLogLine' + (l.Level === 'warning' ? ' warning' : '');
+                        var at = document.createElement('span');
+                        at.className = 'nitrateLogWhen';
+                        at.textContent = when(l.At);
+                        var text = document.createElement('span');
+                        text.textContent = l.Task + ': ' + l.Text;
+                        row.appendChild(at);
+                        row.appendChild(text);
+                        box.appendChild(row);
+                    });
+                }, function () {
+                    var box = page.querySelector('#TaskLog');
+                    box.className = 'fieldDescription';
+                    box.textContent = "The logic running now keeps no activity log; it arrives with the next logic update. Jellyfin's log (Dashboard → Logs) has the tasks' lines.";
+                });
+            }
 
             // Smart collections: one card per rule.
             var libraries = [];

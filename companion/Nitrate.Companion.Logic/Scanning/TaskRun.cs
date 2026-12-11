@@ -42,6 +42,22 @@ public sealed class TaskRun
         _slowAfter = slowAfter;
         CurrentRun.Value = this;
         _log.LogInformation("{Task}: started", task);
+        TaskLog.Write(task, "started");
+    }
+
+    /// <summary>A line about one title ([text], without the task's prefix), in Jellyfin's log and the Activity tab.</summary>
+    public void Note(string text, bool warning = false)
+    {
+        if (warning)
+        {
+            _log.LogWarning("{Task}: {Text}", _task, text);
+        }
+        else
+        {
+            _log.LogInformation("{Task}: {Text}", _task, text);
+        }
+
+        TaskLog.Write(_task, text, warning);
     }
 
     /// <summary>Titles looked at.</summary>
@@ -142,6 +158,7 @@ public sealed class TaskRun
         if (title.Held > title.SlowAfter)
         {
             _log.LogWarning("{Task}: {Name} took {Minutes:0.0} min to read", _task, title.Name, title.Held.TotalMinutes);
+            TaskLog.Write(_task, title.Name + " took " + title.Held.TotalMinutes.ToString("0.0", CultureInfo.InvariantCulture) + " min to read", warning: true);
         }
 
         lock (_lock)
@@ -196,7 +213,9 @@ public sealed class TaskRun
             CurrentRun.Value = null;
         }
 
-        _log.LogInformation("{Task}: finished: {Summary}", _task, Summary());
+        var summary = Summary();
+        _log.LogInformation("{Task}: finished: {Summary}", _task, summary);
+        TaskLog.Write(_task, "finished: " + summary);
     }
 
     /// <summary>A time as the log says it: "48 s", "6.1 min", "1 h 52 min".</summary>

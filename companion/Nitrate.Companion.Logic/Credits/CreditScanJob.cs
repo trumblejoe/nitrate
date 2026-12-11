@@ -199,6 +199,7 @@ public class CreditScanJob : IScheduledTask
             // A file that hangs never holds up the night: it waits like one that couldn't be read.
             _failures.Failed(item.Id, version, why: title.TimedOutWhy);
             _log.LogWarning("Credit scenes: {Title} ({Path}) was {Why}", Label(item), item.Path, title.TimedOutWhy);
+            Nitrate.Companion.Scanning.TaskLog.Write("Credit scenes", Label(item) + " was " + title.TimedOutWhy, warning: true);
             return ReadOutcome.Failed;
         }
         catch (OperationCanceledException)
@@ -210,6 +211,7 @@ public class CreditScanJob : IScheduledTask
             // One unreadable file never stops the rest; it waits a day, a week, then a month before another try.
             _failures.Failed(item.Id, version, why: Nitrate.Companion.Scanning.ReadFailedException.Of(e));
             _log.LogWarning("Credit scenes: couldn't read {Title} ({Path}): {Why}", Label(item), item.Path, e.Message);
+            Nitrate.Companion.Scanning.TaskLog.Write("Credit scenes", "couldn't read " + Label(item) + ": " + e.Message, warning: true);
             return ReadOutcome.Failed;
         }
     }
@@ -338,8 +340,9 @@ public class CreditScanJob : IScheduledTask
             _log.LogInformation("Credit scenes: {Left} episodes wait for the next nights ({Hours} h a night reading episodes)", run.Later, EpisodeBudget.TotalHours);
         }
 
-        await MeasureBarsAsync(InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) > 0)), cancellationToken).ConfigureAwait(false);
         run.Finish();
+        // Then the black bars inside each video, as their own run in the log.
+        await MeasureBarsAsync(InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) > 0)), cancellationToken).ConfigureAwait(false);
         progress.Report(100);
     }
 
@@ -370,7 +373,9 @@ public class CreditScanJob : IScheduledTask
         {
             try
             {
-                await MeasureBarsAsync(item, CancellationToken.None, priority: true).ConfigureAwait(false);
+                var result = await MeasureBarsAsync(item, CancellationToken.None, priority: true).ConfigureAwait(false);
+                _log.LogInformation("Black bars: {Name} (played before the night got to it): {Said}", Label(item), BarsSaid(result));
+                Nitrate.Companion.Scanning.TaskLog.Write("Black bars", Label(item) + " (played before the night got to it): " + BarsSaid(result));
             }
             catch (Exception e)
             {
@@ -387,15 +392,19 @@ public class CreditScanJob : IScheduledTask
     private async Task MeasureBarsAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken)
     {
         _bars.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
+        var run = new Nitrate.Companion.Scanning.TaskRun("Black bars", _log, SlowAfter);
         var work = items.Where(i => _bars.Needs(i.Id, VersionOf(i))).ToList();
+        run.Looked = items.Count;
+        run.AlreadyDone = items.Count - work.Count;
         var clock = Stopwatch.StartNew();
-        var measured = 0;
         foreach (var item in work)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (clock.Elapsed >= BarBudget)
             {
-                break;
+                // The rest wait for the next nights (newest first each night).
+                run.Later++;
+                continue;
             }
 
             if (!MeasuringBars.TryAdd(item.Id, true))
@@ -405,12 +414,19 @@ public class CreditScanJob : IScheduledTask
 
             try
             {
-                await MeasureBarsAsync(item, cancellationToken).ConfigureAwait(false);
-                measured++;
+                using var title = run.Title(Label(item), item.Path, cancellationToken);
+                var result = await MeasureBarsAsync(item, title.Token).ConfigureAwait(false);
+                run.Read++;
+                run.Note(Label(item) + ": " + BarsSaid(result));
+                if (result is { Sure: true } r && (r.Top > 0 || r.Bottom > 0))
+                {
+                    run.Count("with bars inside the picture");
+                }
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                _log.LogDebug("Black bars: couldn't measure {Name}: {Message}", item.Name, e.Message);
+                run.Failed++;
+                run.Note("couldn't measure " + Label(item) + ": " + e.Message, warning: true);
             }
             finally
             {
@@ -418,18 +434,24 @@ public class CreditScanJob : IScheduledTask
             }
         }
 
-        if (work.Count > 0)
-        {
-            _log.LogInformation("Black bars: measured {Count} titles in {Minutes:0.0} min; {Left} wait for the next nights", measured, clock.Elapsed.TotalMinutes, work.Count - measured);
-        }
+        run.Finish();
     }
 
-    private async Task MeasureBarsAsync(BaseItem item, CancellationToken cancellationToken, bool priority = false)
+    /// <summary>A measurement as the log says it: "bars 12.8% above and 12.8% below", "no bars", "too dark to say".</summary>
+    public static string BarsSaid(Nitrate.Companion.Bars.BarResult? result) => result switch
+    {
+        null => "file not found",
+        { Sure: false } => "too dark to say",
+        { Top: <= 0, Bottom: <= 0 } => "no bars",
+        _ => string.Format(CultureInfo.InvariantCulture, "bars {0:0.0}% above and {1:0.0}% below", result.Top * 100, result.Bottom * 100),
+    };
+
+    private async Task<Nitrate.Companion.Bars.BarResult?> MeasureBarsAsync(BaseItem item, CancellationToken cancellationToken, bool priority = false)
     {
         var version = VersionOf(item);
         if (!File.Exists(item.Path))
         {
-            return;
+            return null;
         }
 
         var runtimeMs = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
@@ -438,7 +460,9 @@ public class CreditScanJob : IScheduledTask
             cancellationToken,
             priority).ConfigureAwait(false);
         var bars = finder.Bars;
-        _bars.Put(item.Id, new Nitrate.Companion.Bars.BarResult(version, bars?.Top ?? 0, bars?.Bottom ?? 0, finder.Sure, DateTimeOffset.UtcNow));
+        var result = new Nitrate.Companion.Bars.BarResult(version, bars?.Top ?? 0, bars?.Bottom ?? 0, finder.Sure, DateTimeOffset.UtcNow);
+        _bars.Put(item.Id, result);
+        return result;
     }
 
     private async Task ReadOneAsync(BaseItem item, string version, CancellationToken cancellationToken, bool priority = false)
@@ -496,6 +520,9 @@ public class CreditScanJob : IScheduledTask
             clock.Elapsed.TotalSeconds,
             read.Decoded,
             usedHardware ?? (hardware != null ? "software (" + hardware.Name + " failed)" : "software"));
+        Nitrate.Companion.Scanning.TaskLog.Write(
+            "Credit scenes",
+            string.Format(CultureInfo.InvariantCulture, "{0}: read {1:0.0} min back in {2:0.0} s, {3} frames decoded", Label(item), (runtimeMs - read.ReadFromMs) / 60_000.0, clock.Elapsed.TotalSeconds, read.Decoded));
         _store.PutFrames(item.Id, CreditFrameSet.Of(version, read.ReadFromMs, read.Frames, read.Timeline, clock.ElapsedMilliseconds, read.Decoded, usedHardware));
         var decision = read.Decision;
         return new CreditResult(version, decision.Skips, DateTimeOffset.UtcNow, decision.OutroStartMs, decision.OutroStartMs == null ? null : runtimeMs, CreditResult.CurrentFormat);

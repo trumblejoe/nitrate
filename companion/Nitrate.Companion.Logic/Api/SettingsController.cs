@@ -19,7 +19,11 @@ namespace Nitrate.Companion.Api;
 public record LogicSetting(string Key, string Label, string Description, string Type, JsonElement Value);
 
 /// <summary>A group of the logic's settings, under its own heading on the dashboard page.</summary>
-public record LogicSettingsSection(string Title, string Description, IReadOnlyList<LogicSetting> Fields);
+/// <param name="Title">Its heading.</param>
+/// <param name="Description">A paragraph under it.</param>
+/// <param name="Fields">Its settings.</param>
+/// <param name="Tab">The page's tab it goes on (<c>together</c>, <c>people</c>; a page without that tab shows it on its last).</param>
+public record LogicSettingsSection(string Title, string Description, IReadOnlyList<LogicSetting> Fields, string Tab = "together");
 
 /// <summary>The logic's own settings (admins).</summary>
 public record LogicSettingsPage(IReadOnlyList<LogicSettingsSection> Sections);
@@ -128,7 +132,8 @@ public class SettingsController : ControllerBase
             new[]
             {
                 new LogicSetting(MetadataEditors, "Metadata editors", "Someone ticked here can edit every library; to limit someone to certain libraries, choose them in a Nitrate app (Settings, Metadata editors).", "users", JsonSerializer.SerializeToElement(editors.Select(e => e.UserId.ToString("D")).ToList())),
-            }),
+            },
+            "people"),
     });
 
     // Ticked: an editor (a new one edits every library; one already an editor keeps their libraries). Unticked: not an editor.
