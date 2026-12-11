@@ -105,8 +105,18 @@ public class GroupNotes
     /// <exception cref="NoteForbiddenException">Not in that session, or (without one) in no watch group on the title.</exception>
     /// <exception cref="ChatRejectedException">The message breaks the chat's rules.</exception>
     /// <param name="between">Written between parts, on the group's page (<paramref name="itemId"/> is the group's title itself): kept in its thread, never popping up in a playback; never in a live session.</param>
-    public NoteView Pin(Guid caller, string name, Guid itemId, long positionMs, ChatKind kind, string? text, Guid? sessionId, IReadOnlyCollection<Guid>? onlyGroups = null, bool between = false)
+    public NoteView Pin(Guid caller, string name, Guid itemId, long positionMs, ChatKind kind, string? text, Guid? sessionId, IReadOnlyCollection<Guid>? onlyGroups = null, bool between = false, Guid? replyTo = null, Guid? replyItemId = null)
     {
+        // A reply answers a message its writer may read (on this part, another part, or between parts).
+        if (replyTo is { } answered)
+        {
+            var on = replyItemId ?? itemId;
+            if (_book.Find(on, answered) is not { } target || !TimelineNoteBook.Readable(target, caller, _groupsHolding(caller, on)))
+            {
+                throw new NoteForbiddenException();
+            }
+        }
+
         var groups = _groupsHolding(caller, itemId);
         if (onlyGroups is not null)
         {
@@ -140,7 +150,7 @@ public class GroupNotes
         }
 
         var chat = ThreadFor(caller, groups, session is null ? null : SessionGroup(session.Participants, caller, itemId));
-        var note = _book.Pin(caller, name, itemId, positionMs, kind, text, groups, session, chat);
+        var note = _book.Pin(caller, name, itemId, positionMs, kind, text, groups, session, chat, replyTo);
         if (session is not null)
         {
             Deliver(session, note);
@@ -148,6 +158,12 @@ public class GroupNotes
 
         return TimelineNoteBook.View(note, caller, groups)!;
     }
+
+    /// <summary>Adds or takes back the caller's reaction to a message on <paramref name="itemId"/> they may read.</summary>
+    /// <exception cref="NoteForbiddenException">No such message, or the caller may not read it.</exception>
+    /// <exception cref="ChatRejectedException">Not one emoji, or too many of theirs on it.</exception>
+    public NoteView React(Guid caller, string name, Guid itemId, Guid noteId, string? emoji, bool on) =>
+        _book.React(caller, name, itemId, noteId, emoji, on, _groupsHolding(caller, itemId)) ?? throw new NoteForbiddenException();
 
     /// <summary>
     /// A message sent to a live session's chat the older way (<c>POST /Nitrate/Chat/{id}/Messages</c>):

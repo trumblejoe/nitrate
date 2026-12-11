@@ -704,15 +704,34 @@ class FakeServer : MediaServer {
             n("c1", "user-4", "Frank", "s2e2", 1_200_000, "The booth scene again. Lovely.", 50),
             n("c2", "user-1", "Me", "s2e3", 600_000, "I did not see that coming.", 26),
             n("c3", "user-5", "Tommy", "series-1", -1, "Thursday at eight again? I can do the snacks.", 5),
-            n("c4", "user-4", "Frank", "s2e3", 2_400_000, "That ending!", 2),
+            n("c4", "user-4", "Frank", "s2e3", 2_400_000, "That ending!", 2).copy(
+                reactions = listOf(
+                    dev.nitrate.core.companion.NoteReaction("user-5", "Tommy", emoji(0x1F62E)),
+                    dev.nitrate.core.companion.NoteReaction("user-1", "Me", emoji(0x1F62E)),
+                    dev.nitrate.core.companion.NoteReaction("user-5", "Tommy", emoji(0x1F525)),
+                ),
+            ),
+            n("c7", "user-5", "Tommy", "series-1", -1, "Same. I gasped.", 1).copy(replyTo = "c4"),
             n("c5", "user-5", "Tommy", "s2e4", 900_000, "Spoiler for later", 1),
             n("c6", "user-5", "Tommy", "s2e5", 300_000, "Spoiler for later", 1),
-        ) + groupMessages
+        ).map { note -> reactionsLeft[note.id]?.let { note.copy(reactions = note.reactions + it) } ?: note } + groupMessages
         return dev.nitrate.core.companion.GroupConversation("t-g2", at - 60 * 3_600_000L, true, emptyList(), notes, readUpToMs = at - 10 * 3_600_000L)
     }
 
-    override suspend fun writeToGroup(groupId: String, titleId: String, kind: dev.nitrate.core.companion.ChatKind, text: String) =
-        dev.nitrate.core.companion.TimelineNote("w${groupMessages.size}", userId, "Me", titleId, -1, kind, text, listOf(groupId), System.currentTimeMillis()).also { groupMessages += it }
+    private fun emoji(code: Int) = String(Character.toChars(code))
+
+    override suspend fun writeToGroup(groupId: String, titleId: String, kind: dev.nitrate.core.companion.ChatKind, text: String, replyTo: dev.nitrate.core.companion.TimelineNote?) =
+        dev.nitrate.core.companion.TimelineNote("w${groupMessages.size}", userId, "Me", titleId, -1, kind, text, listOf(groupId), System.currentTimeMillis(), replyTo = replyTo?.id)
+            .also { groupMessages += it }
+
+    /** Reactions left in tests (`react`), by message. */
+    val reactionsLeft = mutableMapOf<String, List<dev.nitrate.core.companion.NoteReaction>>()
+
+    override suspend fun react(note: dev.nitrate.core.companion.TimelineNote, emoji: String, on: Boolean): dev.nitrate.core.companion.TimelineNote {
+        val mine = dev.nitrate.core.companion.NoteReaction(userId, "Me", emoji)
+        reactionsLeft[note.id] = reactionsLeft[note.id].orEmpty().filterNot { it.userId == userId && it.emoji == emoji } + listOfNotNull(mine.takeIf { on })
+        return note
+    }
 
     override suspend fun partnerPeople() = listOf(dev.nitrate.core.writing.UserRef("user-2", "Will"), dev.nitrate.core.writing.UserRef("user-3", "Jessica"))
     override suspend fun partnerProgress(seriesId: String) =

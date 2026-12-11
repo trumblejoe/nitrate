@@ -136,6 +136,8 @@ public class CompanionController : ControllerBase
             // messages written between parts (POST /Nitrate/Notes with Between) and how far each person read
             // (PUT .../Conversation/Read).
             features.Add("groupconversation");
+            features.Add("notereactions");
+            features.Add("notereplies");
         }
 
         if (ChatEnabled && (Plugin.Instance?.Configuration.KeepChatHistory ?? true))

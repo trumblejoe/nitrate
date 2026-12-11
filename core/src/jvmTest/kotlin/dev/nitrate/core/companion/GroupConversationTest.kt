@@ -57,4 +57,29 @@ class GroupConversationTest {
         assertNull(s.furtherOn)
         assertEquals(1, s.latest.size)
     }
+
+    @Test fun aReplyQuotesOnlyWhatTheViewerHasReached() {
+        val s = shown(
+            note("a", "tommy", "e4", 1),
+            note("b", "tommy", "e6", 2),
+            note("c", "suzy", "show", 3, positionMs = -1).copy(replyTo = "a"),
+            note("d", "suzy", "show", 4, positionMs = -1).copy(replyTo = "b"),
+            note("e", "suzy", "show", 5, positionMs = -1).copy(replyTo = "gone"),
+        )
+        val replies = s.lines.filterIsInstance<ConversationLine.Message>().associate { it.note.id to it.reply }
+        assertEquals("a", (replies["c"] as Reply.Quoted).note.id)
+        // Further on: who, never what.
+        assertEquals(Reply.FurtherOn("Tommy"), replies["d"])
+        assertEquals(Reply.Gone, replies["e"])
+        assertNull(replies["a"])
+    }
+
+    @Test fun reactionsAreCountedPerEmojiWithTheViewersOwnMarked() {
+        // The emoji themselves don't matter here.
+        val reacted = note("a", "tommy", "e4", 1).copy(
+            reactions = listOf(NoteReaction("suzy", "Suzy", "laugh"), NoteReaction("me", "Me", "laugh"), NoteReaction("suzy", "Suzy", "fire")),
+        )
+        val counts = (shown(reacted).lines.last() as ConversationLine.Message).reactions
+        assertEquals(listOf(ReactionCount("laugh", 2, true, listOf("Suzy", "")), ReactionCount("fire", 1, false, listOf("Suzy"))), counts)
+    }
 }

@@ -535,7 +535,14 @@ fun WatchPartnersScreen(container: AppContainer, onOpenGroup: (groupId: String) 
  * choices for a shared show, picking a show to start with, inviting, leaving.
  */
 @Composable
-fun TogetherHost(container: AppContainer, enabled: Boolean, onPlay: (MediaItem) -> Unit, onOpenShow: (String, String?) -> Unit, content: @Composable () -> Unit) {
+fun TogetherHost(
+    container: AppContainer,
+    enabled: Boolean,
+    onPlay: (MediaItem) -> Unit,
+    onOpenShow: (String, String?) -> Unit,
+    onOpenGroup: ((groupId: String, titleId: String) -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     var answering by remember { mutableStateOf<dev.nitrate.core.partners.IncomingRequest?>(null) }
     var holding by remember { mutableStateOf<Pair<MediaItem, () -> Unit>?>(null) }
     var starting by remember { mutableStateOf(false) }
@@ -555,7 +562,7 @@ fun TogetherHost(container: AppContainer, enabled: Boolean, onPlay: (MediaItem) 
     androidx.compose.runtime.CompositionLocalProvider(LocalTogetherCards provides cards) { content() }
     answering?.let { r -> InviteAnswerDialog(container, r) { answering = null } }
     holding?.let { (item, customize) ->
-        TogetherChoicesDialog(container, item, info, onPlay = onPlay, onOpenShow = onOpenShow, onStart = { starting = true }, onCustomize = customize) { holding = null }
+        TogetherChoicesDialog(container, item, info, onPlay = onPlay, onOpenShow = onOpenShow, onStart = { starting = true }, onCustomize = customize, onOpenGroup = onOpenGroup) { holding = null }
     }
     if (starting) StartTogetherDialog(container) { starting = false }
 }
@@ -593,6 +600,8 @@ fun TogetherChoicesDialog(
     onStart: () -> Unit,
     /** Holding OK on a row's card: "Customize this row" last. Null (from a details page): left out. */
     onCustomize: (() -> Unit)?,
+    /** Opens a group's page on a title (Home's Watching together row); null: not offered (a details page). */
+    onOpenGroup: ((groupId: String, titleId: String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -603,7 +612,7 @@ fun TogetherChoicesDialog(
         value = if (series == null || dev.nitrate.core.partners.TogetherRow.isStart(item)) emptyList()
         else runCatching { container.server.titleItems(series) }.getOrDefault(emptyList())
     }
-    val choices = dev.nitrate.core.partners.TogetherRow.choices(item, info, standings, episodes, container.sessionsAvailable(), prefs.ownSpoilerShows, System.currentTimeMillis(), canAsk = container.asksAvailable())
+    val choices = dev.nitrate.core.partners.TogetherRow.choices(item, info, standings, episodes, container.sessionsAvailable(), prefs.ownSpoilerShows, System.currentTimeMillis(), canAsk = container.asksAvailable(), groupPages = onOpenGroup != null)
     var askingWhen by remember { mutableStateOf<dev.nitrate.core.partners.TogetherChoice.AskToWatch?>(null) }
     var asked by remember { mutableStateOf<String?>(null) }
     var leaving by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
@@ -626,6 +635,7 @@ fun TogetherChoicesDialog(
             is dev.nitrate.core.partners.TogetherChoice.Party -> { onDismiss(); container.parties.open(c.group) }
             is dev.nitrate.core.partners.TogetherChoice.Start -> { onDismiss(); onStart() }
             is dev.nitrate.core.partners.TogetherChoice.OpenShow -> { onDismiss(); onOpenShow(c.seriesId, c.groupId) }
+            is dev.nitrate.core.partners.TogetherChoice.GroupPage -> { onDismiss(); onOpenGroup?.invoke(c.groupId, c.titleId) }
             is dev.nitrate.core.partners.TogetherChoice.Invite -> inviting = c.groupId
             is dev.nitrate.core.partners.TogetherChoice.Leave -> leaving = c.group
             is dev.nitrate.core.partners.TogetherChoice.AskToWatch -> askingWhen = c

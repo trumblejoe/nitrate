@@ -508,7 +508,14 @@ internal data class NoteDto(
     val id: String, val userId: String, val userName: String = "", val itemId: String, val positionMs: Long = 0,
     val kind: String = "Text", val text: String = "", val groupIds: List<String> = emptyList(), val at: Long = 0, val moment: Boolean = false,
     val brought: Boolean = false, val chatId: String? = null,
+    val reactions: List<NoteReactionDto> = emptyList(), val replyTo: String? = null,
 )
+
+@Serializable
+internal data class NoteReactionDto(val userId: String, val userName: String = "", val emoji: String = "", val at: Long = 0)
+
+@Serializable
+internal data class ReactionPostDto(val itemId: String, val emoji: String, val on: Boolean)
 
 @Serializable
 internal data class NoteGroupDto(val id: String, val title: String = "")
@@ -523,6 +530,9 @@ internal data class NotePostDto(
     val solo: Boolean? = null,
     /** Written between parts on a watch group's page (`groupconversation`): [itemId] is the group's title. */
     val between: Boolean? = null,
+    /** The message it answers (`notereplies`), and where that one is kept. */
+    val replyTo: String? = null,
+    val replyItemId: String? = null,
 )
 
 @Serializable

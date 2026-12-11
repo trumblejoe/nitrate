@@ -58,6 +58,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.sp
+import dev.nitrate.core.companion.QUICK_REACTIONS
+import dev.nitrate.core.companion.ReactionCount
+import dev.nitrate.core.companion.Reply
+import dev.nitrate.core.companion.TimelineNote
+import dev.nitrate.mobile.ui.res.group_page_message_choices
+import dev.nitrate.mobile.ui.res.group_page_reaction_yours
+import dev.nitrate.mobile.ui.res.group_page_reply
+import dev.nitrate.mobile.ui.res.group_page_replying_to
+import dev.nitrate.mobile.ui.res.group_page_stop_replying
 import dev.nitrate.android.partners.GroupPage
 import dev.nitrate.android.partners.GroupPageState
 import dev.nitrate.android.partners.MemberPlace
@@ -307,7 +321,9 @@ private fun WhereEveryoneIs(places: List<MemberPlace>, modifier: Modifier) {
 /**
  * A watch group's whole conversation on one of its titles: what was said up to where the user has
  * watched, under where it was said ("S2:E4", "Between episodes"), what's further on only counted,
- * and a message box writing between episodes (never popping up while watching). Opening it marks
+ * and a message box writing between episodes (never popping up while watching). Tapping a message
+ * offers the quick reactions and Reply (Companion `notereactions`, `notereplies`); a message's
+ * reactions show under it, and tapping one leaves or takes back the user's own. Opening it marks
  * what's shown read.
  */
 @Composable
@@ -322,14 +338,28 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
     LaunchedEffect(shown?.newestMs) { page.markRead() }
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<dev.nitrate.core.words.Words?>(null) }
+    var replying by remember { mutableStateOf<TimelineNote?>(null) }
+    var choosing by remember { mutableStateOf<ConversationLine.Message?>(null) }
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val lines = shown?.lines.orEmpty()
     LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.scrollToItem(lines.size) }
+    val canChoose = page.reactionsOn || page.repliesOn
     fun send() {
         val words = text
+        val answering = replying
         text = ""
-        scope.launch { error = page.send(words); if (error != null) text = words }
+        replying = null
+        scope.launch {
+            error = page.send(words, answering)
+            if (error != null) {
+                text = words
+                replying = answering
+            }
+        }
+    }
+    fun react(note: TimelineNote, emoji: String, on: Boolean) {
+        scope.launch { error = page.react(note, emoji, on) }
     }
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp)) {
@@ -346,7 +376,11 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
                         line.words.text().uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
-                    is ConversationLine.Message -> MessageBubble(line)
+                    is ConversationLine.Message -> MessageBubble(
+                        line,
+                        onChoose = if (canChoose) ({ choosing = line }) else null,
+                        onReaction = if (page.reactionsOn) ({ r -> react(line.note, r.emoji, !r.mine) }) else null,
+                    )
                 }
             }
             shown?.furtherOn?.let { further ->
@@ -365,6 +399,18 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
             }
         }
         error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
+        replying?.let { note ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Text(stringResource(Res.string.group_page_replying_to, if (note.userId == actions.container.server.userId) stringResource(Res.string.group_page_you) else note.userName), style = MaterialTheme.typography.labelMedium, color = accentColor())
+                    Text(note.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { replying = null }) { Icon(Icons.Filled.Close, stringResource(Res.string.group_page_stop_replying)) }
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             val label = stringResource(Res.string.group_page_message)
             OutlinedTextField(
@@ -376,27 +422,116 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
             }
         }
     }
+    choosing?.let { line ->
+        MessageChoices(
+            line, reactions = page.reactionsOn, reply = page.repliesOn,
+            onReact = { emoji -> choosing = null; react(line.note, emoji, line.reactions.none { it.emoji == emoji && it.mine }) },
+            onReply = { choosing = null; replying = line.note },
+            onDismiss = { choosing = null },
+        )
+    }
+}
+
+/** What tapping a message offers: the quick reactions (the user's own marked) and Reply. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun MessageChoices(
+    line: ConversationLine.Message,
+    reactions: Boolean,
+    reply: Boolean,
+    onReact: (String) -> Unit,
+    onReply: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    NitrateSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(line.note.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (reactions) {
+                val yours = stringResource(Res.string.group_page_reaction_yours)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(QUICK_REACTIONS) { emoji ->
+                        val mine = line.reactions.any { it.emoji == emoji && it.mine }
+                        TextButton(
+                            onClick = { onReact(emoji) },
+                            modifier = Modifier.background(if (mine) accentColor().copy(alpha = 0.25f) else Color.Transparent, CircleShape)
+                                .semantics { if (mine) stateDescription = yours },
+                        ) { Text(emoji, fontSize = 24.sp) }
+                    }
+                }
+            }
+            if (reply) TextButton(onClick = onReply) { Text(stringResource(Res.string.group_page_reply)) }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
 }
 
 @Composable
-private fun MessageBubble(line: ConversationLine.Message) {
+private fun MessageBubble(line: ConversationLine.Message, onChoose: (() -> Unit)?, onReaction: ((ReactionCount) -> Unit)?) {
     val note = line.note
     val who = if (line.mine) stringResource(Res.string.group_page_you) else note.userName
     val whenSaid = if (line.between) formatDateTime(note.atMs) else stringResource(Res.string.group_page_at, formatClock(note.positionMs))
+    val choices = stringResource(Res.string.group_page_message_choices)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (line.mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Top) {
         if (!line.mine) {
             Avatar(note.userName, 30.dp)
             Spacer(Modifier.width(8.dp))
         }
-        Column(
-            Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(14.dp))
-                .background(if (line.mine) accentColor().copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Text(
-                stringResource(Res.string.group_page_byline, who, whenSaid), style = MaterialTheme.typography.labelSmall,
-                color = if (line.new) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(note.text, style = MaterialTheme.typography.bodyLarge)
+        Column(horizontalAlignment = if (line.mine) Alignment.End else Alignment.Start) {
+            Column(
+                Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (line.mine) accentColor().copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant)
+                    .then(if (onChoose != null) Modifier.clickable(onClickLabel = choices, onClick = onChoose) else Modifier)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    stringResource(Res.string.group_page_byline, who, whenSaid), style = MaterialTheme.typography.labelSmall,
+                    color = if (line.new) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                line.reply?.let { ReplyQuote(it) }
+                Text(note.text, style = MaterialTheme.typography.bodyLarge)
+            }
+            if (line.reactions.isNotEmpty()) Reactions(line.reactions, onReaction, Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+/** The message a reply answers: quoted when the user has reached it, else only who wrote it. */
+@Composable
+internal fun ReplyQuote(reply: Reply) {
+    Row(Modifier.padding(vertical = 4.dp).height(IntrinsicSize.Min)) {
+        Box(Modifier.width(3.dp).fillMaxHeight().background(accentColor(), RoundedCornerShape(2.dp)))
+        Column(Modifier.padding(start = 8.dp)) {
+            when (reply) {
+                is Reply.Quoted -> {
+                    Text(reply.note.userName, style = MaterialTheme.typography.labelSmall, color = accentColor())
+                    Text(reply.note.text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                is Reply.FurtherOn -> Text(dev.nitrate.core.words.words("conversation_reply_further_on", reply.userName).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Reply.Gone -> Text(dev.nitrate.core.words.words("conversation_reply_gone").text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A message's reactions as chips ("emoji 2"); tapping one leaves or takes back the user's own (null: shown only). */
+@Composable
+internal fun Reactions(reactions: List<ReactionCount>, onReaction: ((ReactionCount) -> Unit)?, modifier: Modifier = Modifier) {
+    val yours = stringResource(Res.string.group_page_reaction_yours)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        reactions.forEach { r ->
+            val shape = RoundedCornerShape(12.dp)
+            Row(
+                Modifier.clip(shape)
+                    .background(if (r.mine) accentColor().copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant, shape)
+                    .then(if (onReaction != null) Modifier.clickable { onReaction(r) } else Modifier)
+                    .semantics(mergeDescendants = true) { if (r.mine) stateDescription = yours }
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(r.emoji, fontSize = 14.sp)
+                Text(r.count.toString(), style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }

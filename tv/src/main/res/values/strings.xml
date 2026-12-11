@@ -252,6 +252,11 @@
     <string name="group_page_further_on_detail">You will see them as you get there.</string>
     <string name="group_page_at">at %1$s</string>
     <string name="group_page_byline">%1$s · %2$s</string>
+    <string name="group_page_reply">Reply</string>
+    <string name="group_page_replying_to">Replying to %1$s</string>
+    <string name="group_page_stop_replying">Stop replying</string>
+    <string name="group_page_message_choices">React or reply</string>
+    <string name="group_page_reaction_yours">Includes yours</string>
     <string name="group_page_not_found">This watch group is no longer available.</string>
     <string name="group_page_open_group">Group page</string>
 </resources>

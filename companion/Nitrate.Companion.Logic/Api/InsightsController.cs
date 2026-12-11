@@ -31,7 +31,13 @@ public record ProblemPost(Guid ItemId, string DeviceId, string DeviceName, strin
 /// <param name="BuildsOn">Older apps: ignored.</param>
 /// <param name="Solo">Watching Individual: into the caller's current Individual thread on the title (made if none), for them alone (feature <c>solothreads</c>); groups and session ignored.</param>
 /// <param name="Between">Written between parts on a watch group's page (feature <c>groupconversation</c>): <see cref="ItemId"/> is the group's title itself, <see cref="GroupIds"/> the group; never pops up in a playback.</param>
-public record NotePost(Guid ItemId, long PositionMs, string? Text, Nitrate.Companion.Chat.ChatKind Kind = Nitrate.Companion.Chat.ChatKind.Text, Guid? SessionId = null, IReadOnlyList<Guid>? GroupIds = null, bool Chats = false, Guid? ChatId = null, Guid? BuildsOn = null, bool Solo = false, bool Between = false);
+public record NotePost(Guid ItemId, long PositionMs, string? Text, Nitrate.Companion.Chat.ChatKind Kind = Nitrate.Companion.Chat.ChatKind.Text, Guid? SessionId = null, IReadOnlyList<Guid>? GroupIds = null, bool Chats = false, Guid? ChatId = null, Guid? BuildsOn = null, bool Solo = false, bool Between = false, Guid? ReplyTo = null, Guid? ReplyItemId = null);
+
+/// <summary>A reaction added to (or taken back from) a message.</summary>
+/// <param name="ItemId">Where the message is kept: its part, or the group's title for one written between parts.</param>
+/// <param name="Emoji">The reaction: one emoji.</param>
+/// <param name="On">False takes it back.</param>
+public record ReactionPost(Guid ItemId, string? Emoji, bool On = true);
 
 /// <summary>How far the caller has read their group's current conversation on a title.</summary>
 /// <param name="TitleId">The group's title.</param>
@@ -272,7 +278,7 @@ public class InsightsController : ControllerBase
                 return _groupNotes.Solo is { } solo ? solo.Pin(user.Id, user.Username, post.ItemId, post.PositionMs, post.Kind, post.Text) : Forbid();
             }
 
-            return _groupNotes.Pin(user.Id, user.Username, post.ItemId, post.PositionMs, post.Kind, post.Text, post.SessionId, post.GroupIds, post.Between);
+            return _groupNotes.Pin(user.Id, user.Username, post.ItemId, post.PositionMs, post.Kind, post.Text, post.SessionId, post.GroupIds, post.Between, post.ReplyTo, post.ReplyItemId);
         }
         catch (NoteForbiddenException)
         {
@@ -281,6 +287,31 @@ public class InsightsController : ControllerBase
         catch (Nitrate.Companion.Chat.ChatRejectedException e)
         {
             return StatusCode(e.TooFast ? StatusCodes.Status429TooManyRequests : StatusCodes.Status400BadRequest, e.Said.Body);
+        }
+    }
+
+    /// <summary>Adds or takes back the caller's reaction to a message they may read; the message as they see it after.</summary>
+    [HttpPut("Notes/{id}/Reactions")]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<NoteView> React([FromRoute] Guid id, [FromBody] ReactionPost post)
+    {
+        if (!ChatEnabled || Me() is not { } user)
+        {
+            return Forbid();
+        }
+
+        try
+        {
+            return _groupNotes.React(user.Id, user.Username, post.ItemId, id, post.Emoji, post.On);
+        }
+        catch (NoteForbiddenException)
+        {
+            return Forbid();
+        }
+        catch (Nitrate.Companion.Chat.ChatRejectedException e)
+        {
+            return StatusCode(StatusCodes.Status400BadRequest, e.Said.Body);
         }
     }
 

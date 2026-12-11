@@ -44,7 +44,14 @@ data class TimelineNote(
     val broughtBy: String? = null,
     /** The chat history it was written in (Companion `chats`; older notes: the one they're read as). */
     val chatId: String? = null,
+    /** Reactions to it (Companion `notereactions`), in the order left. */
+    val reactions: List<NoteReaction> = emptyList(),
+    /** The message it answers (Companion `notereplies`). */
+    val replyTo: String? = null,
 )
+
+/** One person's reaction to a message: one emoji. */
+data class NoteReaction(val userId: String, val userName: String, val emoji: String, val atMs: Long = 0)
 
 /** One of the viewer's watch groups on a title. */
 data class NoteGroup(val id: String, val title: String)

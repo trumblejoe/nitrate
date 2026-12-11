@@ -175,7 +175,15 @@ interface MediaServer {
      * Writes a message between parts on watch group [groupId]'s page, on its title [titleId] (never
      * popping up in a playback); [dev.nitrate.core.companion.ChatForbidden] when not in the group.
      */
-    suspend fun writeToGroup(groupId: String, titleId: String, kind: dev.nitrate.core.companion.ChatKind, text: String): dev.nitrate.core.companion.TimelineNote = unsupported()
+    suspend fun writeToGroup(
+        groupId: String, titleId: String, kind: dev.nitrate.core.companion.ChatKind, text: String, replyTo: dev.nitrate.core.companion.TimelineNote? = null,
+    ): dev.nitrate.core.companion.TimelineNote = unsupported()
+
+    /**
+     * Adds ([on]) or takes back the caller's [emoji] on a message they may read (Companion
+     * `notereactions`): the message after; [dev.nitrate.core.companion.ChatRejected] for too many of theirs.
+     */
+    suspend fun react(note: dev.nitrate.core.companion.TimelineNote, emoji: String, on: Boolean): dev.nitrate.core.companion.TimelineNote = unsupported()
 
     /** Notes how far the caller has read their group's current conversation on [titleId] (never moving back). */
     suspend fun markConversationRead(groupId: String, titleId: String, upToMs: Long) {}

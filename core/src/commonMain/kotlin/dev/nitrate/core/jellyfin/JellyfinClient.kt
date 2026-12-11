@@ -1031,6 +1031,8 @@ class JellyfinClient(
         normalizeId(id), normalizeId(userId), userName, normalizeId(itemId), positionMs,
         if (kind == "Reaction") dev.nitrate.core.companion.ChatKind.REACTION else dev.nitrate.core.companion.ChatKind.TEXT,
         text, groupIds.map(::normalizeId), at, moment, brought = brought, chatId = chatId?.let(::normalizeId),
+        reactions = reactions.map { dev.nitrate.core.companion.NoteReaction(normalizeId(it.userId), it.userName, it.emoji, it.at) },
+        replyTo = replyTo?.let(::normalizeId),
     )
 
     override suspend fun titleNotes(itemId: String): dev.nitrate.core.companion.TitleNotes? = when {
@@ -1176,14 +1178,36 @@ class JellyfinClient(
         )
     }
 
-    override suspend fun writeToGroup(groupId: String, titleId: String, kind: dev.nitrate.core.companion.ChatKind, text: String): dev.nitrate.core.companion.TimelineNote {
+    override suspend fun writeToGroup(
+        groupId: String, titleId: String, kind: dev.nitrate.core.companion.ChatKind, text: String, replyTo: dev.nitrate.core.companion.TimelineNote?,
+    ): dev.nitrate.core.companion.TimelineNote {
         if (!companionHas("groupconversation")) throw WordsException(words("server_unsupported"))
+        val answering = replyTo?.takeIf { companionHas("notereplies") }
         return companionApi.pinNote(
             NotePostDto(
                 dashless(listOf(titleId)), -1, text, if (kind == dev.nitrate.core.companion.ChatKind.REACTION) "Reaction" else "Text",
                 groupIds = listOf(dashless(listOf(groupId))), between = true,
+                replyTo = answering?.let { dashless(listOf(it.id)) }, replyItemId = answering?.let { dashless(listOf(it.itemId)) },
             ),
         ).toNote()
+    }
+
+    override suspend fun react(note: dev.nitrate.core.companion.TimelineNote, emoji: String, on: Boolean): dev.nitrate.core.companion.TimelineNote {
+        if (!companionHas("notereactions")) throw WordsException(words("server_unsupported"))
+        val answer = try {
+            http.put(url("Nitrate", "Notes", dashless(listOf(note.id)), "Reactions")) {
+                auth()
+                contentType(ContentType.Application.Json)
+                setBody(ReactionPostDto(dashless(listOf(note.itemId)), emoji, on))
+            }
+        } catch (e: io.ktor.client.plugins.ClientRequestException) {
+            when (e.response.status) {
+                HttpStatusCode.Forbidden, HttpStatusCode.NotFound -> throw dev.nitrate.core.companion.ChatForbidden()
+                HttpStatusCode.BadRequest -> throw dev.nitrate.core.companion.ChatRejected(dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) ?: words("chat_not_accepted"), false)
+                else -> throw e
+            }
+        }
+        return answer.decode<NoteDto>().toNote()
     }
 
     override suspend fun markConversationRead(groupId: String, titleId: String, upToMs: Long) {

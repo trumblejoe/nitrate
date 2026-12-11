@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +62,12 @@ import dev.nitrate.android.partners.MemberPlace
 import dev.nitrate.android.words.text
 import dev.nitrate.core.companion.ConversationLine
 import dev.nitrate.core.companion.ShownConversation
+import dev.nitrate.core.companion.QUICK_REACTIONS
+import dev.nitrate.core.companion.ReactionCount
+import dev.nitrate.core.companion.Reply
+import dev.nitrate.core.companion.TimelineNote
+import dev.nitrate.core.words.words
+import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -107,6 +115,9 @@ fun GroupScreen(
     }
     val easy = LocalDisplayPrefs.current.easyMode
     var whole by remember { mutableStateOf(false) }
+    var replying by remember { mutableStateOf<TimelineNote?>(null) }
+    var choosing by remember { mutableStateOf<ConversationLine.Message?>(null) }
+    var problem by remember { mutableStateOf<dev.nitrate.core.words.Words?>(null) }
     val first = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
         state.title?.let { container.server.imageUrl(it, ImageKind.BACKDROP, 1920) }?.let {
@@ -136,12 +147,27 @@ fun GroupScreen(
                     }
                 }
             }
-            if (!easy && state.chatOn) ConversationPanel(state, Modifier.width(400.dp).fillMaxHeight(), onSend = { text -> page.send(text) }, onSeen = { page.markRead() }) { whole = true }
+            if (!easy && state.chatOn) ConversationPanel(
+                state, Modifier.width(400.dp).fillMaxHeight(), replying, problem,
+                onStopReplying = { replying = null },
+                onSend = { text -> page.send(text, replying).also { if (it == null) replying = null } },
+                onSeen = { page.markRead() },
+            ) { whole = true }
         }
     }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     if (whole) TvPanel({ whole = false }, width = 640) {
-        WholeConversation(state.shown, onSeen = { page.markRead() })
+        WholeConversation(state.shown, onSeen = { page.markRead() }, onChoose = if (page.reactionsOn || page.repliesOn) ({ choosing = it }) else null)
+    }
+    choosing?.let { line ->
+        MessageChoices(
+            line, reactions = page.reactionsOn, reply = page.repliesOn,
+            onReact = { emoji ->
+                choosing = null
+                scope.launch { problem = page.react(line.note, emoji, line.reactions.none { it.emoji == emoji && it.mine }) }
+            },
+            onReply = { choosing = null; whole = false; replying = line.note },
+        ) { choosing = null }
     }
 }
 
@@ -216,7 +242,16 @@ private fun WhereEveryoneIs(places: List<MemberPlace>) {
 
 /** The latest of the conversation beside the title, with a message box and the way into the whole of it. */
 @Composable
-private fun ConversationPanel(state: GroupPageState, modifier: Modifier, onSend: suspend (String) -> dev.nitrate.core.words.Words?, onSeen: () -> Unit, onOpen: () -> Unit) {
+private fun ConversationPanel(
+    state: GroupPageState,
+    modifier: Modifier,
+    replying: TimelineNote?,
+    problem: dev.nitrate.core.words.Words?,
+    onStopReplying: () -> Unit,
+    onSend: suspend (String) -> dev.nitrate.core.words.Words?,
+    onSeen: () -> Unit,
+    onOpen: () -> Unit,
+) {
     val shown = state.shown
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
@@ -245,7 +280,16 @@ private fun ConversationPanel(state: GroupPageState, modifier: Modifier, onSend:
             latest.forEach { MessageLine(it) }
             shown?.furtherOn?.let { FurtherOn(it) }
         }
-        error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
+        (error ?: problem)?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
+        replying?.let { note ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.group_page_replying_to, note.userName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(note.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(onClick = onStopReplying) { Text(stringResource(R.string.group_page_stop_replying)) }
+            }
+        }
         TvTextField(
             text, { text = it }, stringResource(R.string.group_page_write), Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
@@ -270,9 +314,76 @@ private fun MessageLine(line: ConversationLine.Message) {
                 stringResource(R.string.group_page_byline, who, whenSaid), style = MaterialTheme.typography.labelMedium,
                 color = if (line.new) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            line.reply?.let { ReplyQuote(it) }
             Text(note.text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (line.reactions.isNotEmpty()) Reactions(line.reactions)
         }
     }
+}
+
+/** The message a reply answers: quoted when the user has reached it, else only who wrote it. */
+@Composable
+private fun ReplyQuote(reply: Reply) {
+    Row(Modifier.padding(vertical = 4.dp).height(IntrinsicSize.Min)) {
+        Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+        Column(Modifier.padding(start = 8.dp)) {
+            when (reply) {
+                is Reply.Quoted -> {
+                    Text(reply.note.userName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(reply.note.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                is Reply.FurtherOn -> Text(words("conversation_reply_further_on", reply.userName).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Reply.Gone -> Text(words("conversation_reply_gone").text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A message's reactions ("emoji 2"), the user's own lit. */
+@Composable
+private fun Reactions(reactions: List<ReactionCount>) {
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        reactions.forEach { r ->
+            Row(
+                Modifier.background(if (r.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(r.emoji, style = MaterialTheme.typography.labelMedium)
+                Text(r.count.toString(), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+/** OK on a message in the whole conversation: the quick reactions (the user's own lit) and Reply. Focus starts on the first reaction. */
+@Composable
+private fun MessageChoices(
+    line: ConversationLine.Message,
+    reactions: Boolean,
+    reply: Boolean,
+    onReact: (String) -> Unit,
+    onReply: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    val yours = stringResource(R.string.group_page_reaction_yours)
+    TvDialog(onDismiss) {
+        Text(stringResource(R.string.group_page_message_choices), style = MaterialTheme.typography.headlineSmall)
+        Text(line.note.text, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (reactions) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                QUICK_REACTIONS.forEachIndexed { i, emoji ->
+                    val mine = line.reactions.any { it.emoji == emoji && it.mine }
+                    val look = Modifier.semantics { if (mine) stateDescription = yours }
+                    if (mine) Button(onClick = { onReact(emoji) }, modifier = look.then(if (i == 0) Modifier.focusRequester(first) else Modifier)) { Text(emoji) }
+                    else OutlinedButton(onClick = { onReact(emoji) }, modifier = look.then(if (i == 0) Modifier.focusRequester(first) else Modifier)) { Text(emoji) }
+                }
+            }
+        }
+        if (reply) OutlinedButton(onClick = onReply, modifier = if (!reactions) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.group_page_reply)) }
+    }
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
 }
 
 @Composable
@@ -288,7 +399,7 @@ private fun FurtherOn(further: dev.nitrate.core.words.Words) {
 
 /** The whole conversation in a side panel: headings where it was said, the latest at the bottom (focused, so the D-pad scrolls up). */
 @Composable
-private fun WholeConversation(shown: ShownConversation?, onSeen: () -> Unit) {
+private fun WholeConversation(shown: ShownConversation?, onSeen: () -> Unit, onChoose: ((ConversationLine.Message) -> Unit)?) {
     val lines = shown?.lines.orEmpty()
     val list = rememberLazyListState()
     LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.scrollToItem(lines.size); onSeen() }
@@ -297,13 +408,16 @@ private fun WholeConversation(shown: ShownConversation?, onSeen: () -> Unit) {
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (lines.isEmpty() && shown?.furtherOn == null) item("empty") { Text(stringResource(R.string.group_page_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(lines.size) { i ->
-                // Each line takes focus so the D-pad moves through the conversation.
-                Card(onClick = {}, colors = CardDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.fillMaxWidth()) {
-                    Box(Modifier.padding(8.dp)) {
-                        when (val line = lines[i]) {
-                            is ConversationLine.Heading -> Text(line.words.text().uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            is ConversationLine.Message -> MessageLine(line)
-                        }
+                when (val line = lines[i]) {
+                    is ConversationLine.Heading -> Text(
+                        line.words.text().uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp, top = 6.dp),
+                    )
+                    // Each message takes focus so the D-pad moves through the conversation; OK reacts or replies.
+                    is ConversationLine.Message -> Card(
+                        onClick = { onChoose?.invoke(line) }, colors = CardDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(Modifier.padding(8.dp)) { MessageLine(line) }
                     }
                 }
             }

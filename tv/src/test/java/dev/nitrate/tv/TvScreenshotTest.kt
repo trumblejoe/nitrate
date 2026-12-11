@@ -4688,7 +4688,7 @@ class TvScreenshotTest {
 
     /** A watch group's page: the title, Play for the group's next episode (focused), where everyone is, the titles, and the conversation beside them. */
     @Test fun groupPage() = shoot("tv-group-page", setup = { c ->
-        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation")
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")
         c.refreshCompanionForTests()
     }) { c ->
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
@@ -4941,6 +4941,30 @@ class TvScreenshotTest {
         val info by c.partners.collectAsState()
         val episode = dev.nitrate.core.model.MediaItem("ep-together", "The Long Night", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4)
         dev.nitrate.tv.ui.partners.TogetherChoicesDialog(c, episode, info, onPlay = {}, onOpenShow = { _, _ -> }, onStart = {}, onCustomize = {}) {}
+    }
+
+    /** Held on a Watching together card: each group's page is offered ("Open the group page"). */
+    @Test fun togetherChoicesGroupPage() = shoot("tv-together-choices-group-page", setup = { c -> c.refreshCompanionForTests() }, act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Open the group page", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the group page is offered" }
+    }) { c ->
+        val info by c.partners.collectAsState()
+        val episode = dev.nitrate.core.model.MediaItem("ep-together", "The Long Night", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4)
+        dev.nitrate.tv.ui.partners.TogetherChoicesDialog(c, episode, info, onPlay = {}, onOpenShow = { _, _ -> }, onStart = {}, onCustomize = {}, onOpenGroup = { _, _ -> }) {}
+    }
+
+    /** The group's page with the whole conversation open, and OK pressed on a message: the quick reactions and Reply. */
+    @Test fun groupMessageChoices() = shoot("tv-group-message-choices", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")
+        c.refreshCompanionForTests()
+    }, act = {
+        val click = androidx.compose.ui.semantics.SemanticsActions.OnClick
+        compose.onNode(androidx.compose.ui.test.hasText("Open the whole conversation") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(click)
+        settle(500)
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("That ending!")).onFirst().performSemanticsAction(click)
+        settle(500)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Reply")).fetchSemanticsNodes().isNotEmpty()) { "Reply is offered" }
+    }) { c ->
+        dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
     }
 
     @Test fun recap() = shoot("tv-recap", setup = { c -> c.pendingRecap = (c.server as dev.nitrate.testing.FakeServer).sampleRecap() }) { c ->

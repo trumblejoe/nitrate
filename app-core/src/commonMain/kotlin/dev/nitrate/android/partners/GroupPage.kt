@@ -6,6 +6,7 @@ import dev.nitrate.core.companion.Conversations
 import dev.nitrate.core.companion.GroupConversation
 import dev.nitrate.core.companion.Notes
 import dev.nitrate.core.companion.ShownConversation
+import dev.nitrate.core.companion.TimelineNote
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.GroupMarks
@@ -151,16 +152,27 @@ class GroupPage(private val container: AppContainer, private val groupId: String
         ) { id -> byId[id]?.let { TogetherRow.shortLabel(it) } }
     }
 
-    /** Writes a message between parts into the group's conversation; the refusal to show, or null. */
-    suspend fun send(text: String, kind: ChatKind = ChatKind.TEXT): Words? {
+    /** Writes a message between parts into the group's conversation ([replyTo]: the message it answers); the refusal to show, or null. */
+    suspend fun send(text: String, replyTo: TimelineNote? = null, kind: ChatKind = ChatKind.TEXT): Words? {
         val id = titleId ?: return null
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
-        return runCatching { container.server.writeToGroup(groupId, id, kind, trimmed) }.fold(
+        return runCatching { container.server.writeToGroup(groupId, id, kind, trimmed, replyTo) }.fold(
             onSuccess = { refreshConversation(); null },
             onFailure = { e -> (e as? WordsException)?.words ?: words("chat_not_accepted") },
         )
     }
+
+    /** Leaves ([on]) or takes back the user's [emoji] on [note]; the refusal to show, or null. */
+    suspend fun react(note: TimelineNote, emoji: String, on: Boolean): Words? =
+        runCatching { container.server.react(note, emoji, on) }.fold(
+            onSuccess = { refreshConversation(); null },
+            onFailure = { e -> (e as? WordsException)?.words ?: words("chat_not_accepted") },
+        )
+
+    /** The server keeps reactions and replies on messages (Companion `notereactions`, `notereplies`). */
+    val reactionsOn: Boolean get() = container.companionOffers("notereactions")
+    val repliesOn: Boolean get() = container.companionOffers("notereplies")
 
     /** The user has seen what's shown: the server notes it (the "new" counts go). */
     fun markRead() {

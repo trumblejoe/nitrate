@@ -28,9 +28,35 @@ sealed interface ConversationLine {
     /** Where the messages below it were written: a part ("S2:E4") or between parts. */
     data class Heading(val words: Words) : ConversationLine
 
-    /** A message the viewer may see now. [between]: written between parts (no point in a part). */
-    data class Message(val note: TimelineNote, val mine: Boolean, val between: Boolean, val new: Boolean) : ConversationLine
+    /**
+     * A message the viewer may see now. [between]: written between parts (no point in a part).
+     * [reply]: the message it answers, as the viewer may see it. [reactions]: its reactions, one
+     * entry per emoji, in the order first left.
+     */
+    data class Message(
+        val note: TimelineNote,
+        val mine: Boolean,
+        val between: Boolean,
+        val new: Boolean,
+        val reply: Reply? = null,
+        val reactions: List<ReactionCount> = emptyList(),
+    ) : ConversationLine
 }
+
+/** The message a reply answers, as the viewer may see it. */
+sealed interface Reply {
+    /** One the viewer has reached: quoted. */
+    data class Quoted(val note: TimelineNote) : Reply
+
+    /** One further on than the viewer has got: only who wrote it, never what. */
+    data class FurtherOn(val userName: String) : Reply
+
+    /** One no longer kept, or not in this conversation. */
+    data object Gone : Reply
+}
+
+/** One emoji's reactions to a message: how many, whether one is the viewer's, and who (names; the viewer's own is an empty name). */
+data class ReactionCount(val emoji: String, val count: Int, val mine: Boolean, val names: List<String>)
 
 /** What the group's page shows of a conversation (see [Conversations.shown]). */
 data class ShownConversation(
@@ -73,11 +99,12 @@ object Conversations {
         var place: String? = null
         var newCount = 0
         var newest = 0L
+        val byId = conversation.notes.associateBy { it.id }
+        fun seen(note: TimelineNote) = note.userId == selfId || between(note, titleId) || (upTo(note.itemId)?.let { note.positionMs <= it } ?: false)
         for (note in conversation.notes.sortedBy { it.atMs }) {
             val mine = note.userId == selfId
             val between = between(note, titleId)
-            val seen = mine || between || (upTo(note.itemId)?.let { note.positionMs <= it } ?: false)
-            if (!seen) {
+            if (!seen(note)) {
                 hidden += note
                 continue
             }
@@ -95,10 +122,27 @@ object Conversations {
             val new = !mine && note.atMs > conversation.readUpToMs
             if (new) newCount++
             newest = maxOf(newest, note.atMs)
-            lines += ConversationLine.Message(note, mine, between, new)
+            val reply = note.replyTo?.let { id ->
+                val answered = byId[id]
+                when {
+                    answered == null -> Reply.Gone
+                    seen(answered) -> Reply.Quoted(answered)
+                    else -> Reply.FurtherOn(answered.userName)
+                }
+            }
+            lines += ConversationLine.Message(note, mine, between, new, reply, reactions(note, selfId))
         }
         return ShownConversation(lines, furtherOn(hidden, label), newCount, newest, lines.filterIsInstance<ConversationLine.Message>().takeLast(LATEST))
     }
+
+    /** [note]'s reactions, one entry per emoji in the order first left; the viewer's own name is empty in [ReactionCount.names]. */
+    fun reactions(note: TimelineNote, selfId: String?): List<ReactionCount> =
+        note.reactions.groupBy { it.emoji }.map { (emoji, all) ->
+            ReactionCount(emoji, all.size, all.any { it.userId == selfId }, all.map { if (it.userId == selfId) "" else it.userName })
+        }
+
+    /** How many different reactions one person may leave on one message (the Companion's `MaxReactionsEach`). */
+    const val REACTIONS_EACH = 3
 
     /** "Tommy wrote 4 messages further on, in S2:E5 and S2:E6." */
     fun furtherOn(hidden: List<TimelineNote>, label: (String) -> String?): Words? {

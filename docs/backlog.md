@@ -23,7 +23,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Track fixes on real files: how often mkvmerge-made MKV files have padding after the track list (otherwise tags that must be added are refused); Jellyfin's rescan picking up changed tags and the new `….forced.ass/.srt` files, and naming them from the file name; the sign heuristics and the frame-text thresholds (`FrameText.MinMarks`/`MinSharp`) on real anime and live-action episodes; hearing-impaired language marks across real SDH tracks.
 
 ## Ideas offered, not yet chosen
-- Watch group pages: open them from Home's Watching together cards and from a title's details page too (now only from Settings → Watch groups); hearts on messages; an older thread's conversation on the page.
+- Watch group pages: open them from a title's details page too (now from Settings → Watch groups and Home's Watching together cards; the owner is unsure about details pages); an older thread's conversation on the page.
+- Watch group pages: on the Fire Stick, reacting and replying from the whole conversation; on a phone, a reply and a reaction seen from the other account.
 
 - Requests through Jellyseerr / Overseerr (search shows "Request", a "Your requests" row; the Companion holds the address).
 - Photos and home videos: timeline, slideshow, photos as the screensaver.

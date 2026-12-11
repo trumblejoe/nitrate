@@ -95,6 +95,9 @@ sealed interface TogetherChoice {
     /** Opens the title's details; from a group's card, carrying that group ([groupId]) so plays there count for it. */
     data class OpenShow(val seriesId: String, override val label: Words = words("partners_choice_open_show"), val groupId: String? = null) : TogetherChoice
 
+    /** Opens group [groupId]'s page on its title [titleId] (from Home's Watching together row). */
+    data class GroupPage(val groupId: String, val titleId: String, override val label: Words) : TogetherChoice
+
     /** Leave group [group] (asked to confirm first). */
     data class Leave(val group: WatchGroup) : TogetherChoice { override val label = words("partners_choice_leave", group.label) }
 
@@ -238,6 +241,8 @@ object TogetherRow {
         nowMs: Long = 0L,
         /** The server takes asks to watch together (Companion feature `asks`). */
         canAsk: Boolean = false,
+        /** Offer each group's page (Home's Watching together row; not a details page's choices). */
+        groupPages: Boolean = false,
     ): List<TogetherChoice> {
         if (isStart(item)) return listOf(TogetherChoice.Start)
         val series = titleOf(item, standings) ?: return emptyList()
@@ -262,6 +267,7 @@ object TogetherRow {
             }
         }
         groups.forEach { g -> g.party?.let { out += TogetherChoice.Party(g, it, nowMs) } }
+        if (groupPages) groups.forEach { g -> out += TogetherChoice.GroupPage(g.id, series, tag(words("partners_choice_group_page"), g)) }
         // The part each group's choices are about: the item itself, else the user's next part with that group.
         fun partOf(g: WatchGroup): MediaItem? = when {
             keepUp == null -> item.takeIf { it.isPlayable }

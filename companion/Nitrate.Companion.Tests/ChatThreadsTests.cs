@@ -133,6 +133,48 @@ public sealed class ChatThreadsTests : IDisposable
     }
 
     [Fact]
+    public void OnlyThoseWhoMayReadAMessageReactToItAndSeeTheReactions()
+    {
+        Group(Sam, Kim);
+        var a = Write(Sam, Episode, 60_000, "here we go");
+        var reacted = _notes.React(Kim, "kim", Episode, a.Id, "😂", true);
+        Assert.Equal(new[] { "😂" }, reacted.Reactions!.Select(r => r.Emoji));
+        // The same one again changes nothing; a different one is added; three each at most.
+        _notes.React(Kim, "kim", Episode, a.Id, "😂", true);
+        _notes.React(Kim, "kim", Episode, a.Id, "🔥", true);
+        _notes.React(Kim, "kim", Episode, a.Id, "👏", true);
+        Assert.Throws<Nitrate.Companion.Chat.ChatRejectedException>(() => _notes.React(Kim, "kim", Episode, a.Id, "😢", true));
+        Assert.Throws<Nitrate.Companion.Chat.ChatRejectedException>(() => _notes.React(Kim, "kim", Episode, a.Id, "not one emoji", true));
+        // Taking one back; the writer sees what's left.
+        _notes.React(Kim, "kim", Episode, a.Id, "🔥", false);
+        var seen = Assert.Single(_notes.Threads(Sam, Episode).Notes, n => n.Id == a.Id);
+        Assert.Equal(new[] { "😂", "👏" }, seen.Reactions!.Select(r => r.Emoji));
+        // Someone who wasn't there neither reacts nor learns the message exists.
+        Assert.Throws<NoteForbiddenException>(() => _notes.React(Jessica, "jessica", Episode, a.Id, "😂", true));
+        Assert.Throws<NoteForbiddenException>(() => _notes.React(Kim, "kim", Episode, Guid.NewGuid(), "😂", true));
+    }
+
+    [Fact]
+    public void AReplyAnswersAMessageItsWriterMayRead()
+    {
+        Group(Sam, Kim);
+        var a = Write(Sam, Episode, 60_000, "here we go");
+        var between = _notes.Pin(Kim, "kim", Show, 0, ChatKind.Text, "Me too", null, new[] { Pair }, between: true, replyTo: a.Id, replyItemId: Episode);
+        Assert.Equal(a.Id, between.ReplyTo);
+        var page = _notes.Conversation(Sam, Pair, Show, null)!;
+        Assert.Equal(a.Id, Assert.Single(page.Notes, n => n.Id == between.Id).ReplyTo);
+        // Not to a message the writer can't read, nor one that isn't there.
+        var other = Guid.NewGuid();
+        var others = new GroupMembers(other, "Other", new[] { Jessica, Sam }, Show, Jessica);
+        _groups[Jessica] = new List<GroupMembers> { others };
+        _groups[Sam].Add(others);
+        _time.Advance(TimeSpan.FromSeconds(30));
+        var theirs = _notes.Pin(Jessica, "jessica", Episode, 1_000, ChatKind.Text, "secret", null, new[] { other });
+        Assert.Throws<NoteForbiddenException>(() => _notes.Pin(Kim, "kim", Show, 0, ChatKind.Text, "?", null, new[] { Pair }, between: true, replyTo: theirs.Id, replyItemId: Episode));
+        Assert.Throws<NoteForbiddenException>(() => _notes.Pin(Kim, "kim", Episode, 5, ChatKind.Text, "?", null, null, replyTo: Guid.NewGuid()));
+    }
+
+    [Fact]
     public void HowFarSomeoneReadIsTheirsAndNeverMovesBack()
     {
         Group(Sam, Kim);

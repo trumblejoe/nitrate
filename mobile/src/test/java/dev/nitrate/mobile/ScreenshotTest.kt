@@ -642,14 +642,24 @@ class ScreenshotTest {
 
     /** A watch group's page: the title over its art, Play for the group's next episode, the conversation's latest (new ones counted, further on only counted), where everyone is, the titles. */
     @Test fun groupPage() = shoot("phone-group-page", setup = { c ->
-        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation")
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.GroupScreen(it, "g2") }
 
     /** The group's whole conversation: headings where it was said, the user's own on the right, further on locked, the message box. */
     @Test fun groupConversation() = shoot("phone-group-conversation", setup = { c ->
-        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation")
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")
         c.refreshCompanionForTests()
+    }) { dev.nitrate.mobile.ui.GroupConversationScreen(it, "g2", "series-1") }
+
+    /** A message tapped in the group's conversation: the quick reactions (the user's own lit) and Reply. */
+    @Test fun groupMessageChoices() = shoot("phone-group-message-choices", wholeScreen = true, setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")
+        c.refreshCompanionForTests()
+    }, act = {
+        settleUntil("the conversation") { compose.onAllNodes(androidx.compose.ui.test.hasText("That ending!")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("That ending!"))[0].performClick()
+        settleUntil("the choices") { compose.onAllNodes(androidx.compose.ui.test.hasText("Reply")).fetchSemanticsNodes().isNotEmpty() }
     }) { dev.nitrate.mobile.ui.GroupConversationScreen(it, "g2", "series-1") }
 
     @Test fun watchPartners() = shoot("phone-watch-partners", setup = { c -> c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WatchPartnersScreen(it) }

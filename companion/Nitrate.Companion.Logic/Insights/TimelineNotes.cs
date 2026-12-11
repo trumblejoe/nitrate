@@ -37,7 +37,16 @@ public record NoteShare(Guid GroupId, IReadOnlyList<Guid> Members);
 /// </param>
 /// <param name="SessionId">The live (SyncPlay) session it was sent in, if any.</param>
 /// <param name="ChatId">The thread it was written in (<see cref="ChatThread"/>: its group's conversation on the title); null when it went to no group (a live session's guests only).</param>
-public record TimelineNote(Guid Id, Guid UserId, string UserName, Guid ItemId, long PositionMs, string Kind, string Text, IReadOnlyList<NoteShare> Shares, long At, IReadOnlyList<Guid>? Audience = null, Guid? SessionId = null, Guid? ChatId = null);
+/// <param name="Reactions">Reactions to it, by people who may read it (each person a few different ones at most).</param>
+/// <param name="ReplyTo">The message it answers, one its writer could read; the reader's app shows it only where the reader has got to.</param>
+public record TimelineNote(Guid Id, Guid UserId, string UserName, Guid ItemId, long PositionMs, string Kind, string Text, IReadOnlyList<NoteShare> Shares, long At, IReadOnlyList<Guid>? Audience = null, Guid? SessionId = null, Guid? ChatId = null, IReadOnlyList<NoteReaction>? Reactions = null, Guid? ReplyTo = null);
+
+/// <summary>One person's reaction to a message.</summary>
+/// <param name="UserId">Who reacted.</param>
+/// <param name="UserName">Their name then.</param>
+/// <param name="Emoji">The reaction: one emoji.</param>
+/// <param name="At">When (ms).</param>
+public record NoteReaction(Guid UserId, string UserName, string Emoji, long At);
 
 /// <summary>A live (SyncPlay) session a message is sent in.</summary>
 /// <param name="Id">The SyncPlay group.</param>
@@ -64,7 +73,9 @@ public record LiveSession(Guid Id, IReadOnlyList<Guid> Participants, bool Keep =
 /// that session only, never kept for the caller.
 /// </param>
 /// <param name="ChatId">The thread it belongs to, if any.</param>
-public record NoteView(Guid Id, Guid UserId, string UserName, Guid ItemId, long PositionMs, string Kind, string Text, IReadOnlyList<Guid> GroupIds, long At, bool Moment = false, bool Brought = false, Guid? ChatId = null);
+/// <param name="Reactions">Reactions to it (only on notes the caller may read).</param>
+/// <param name="ReplyTo">The message it answers, if any.</param>
+public record NoteView(Guid Id, Guid UserId, string UserName, Guid ItemId, long PositionMs, string Kind, string Text, IReadOnlyList<Guid> GroupIds, long At, bool Moment = false, bool Brought = false, Guid? ChatId = null, IReadOnlyList<NoteReaction>? Reactions = null, Guid? ReplyTo = null);
 
 /// <summary>One of the caller's groups on a title.</summary>
 /// <param name="Id">The group.</param>
@@ -133,7 +144,7 @@ public class TimelineNoteBook
         Pin(user, userName, itemId, positionMs, kind, text, groups, session, null);
 
     /// <summary>The same, written into a thread: <paramref name="chat"/> is given the groups it goes to and returns the thread (null: none).</summary>
-    public TimelineNote Pin(Guid user, string userName, Guid itemId, long positionMs, ChatKind kind, string? text, IReadOnlyList<GroupMembers> groups, LiveSession? session, Func<IReadOnlyList<NoteShare>, Guid?>? chat)
+    public TimelineNote Pin(Guid user, string userName, Guid itemId, long positionMs, ChatKind kind, string? text, IReadOnlyList<GroupMembers> groups, LiveSession? session, Func<IReadOnlyList<NoteShare>, Guid?>? chat, Guid? replyTo = null)
     {
         var body = ChatHub.Check(kind, text);
         var mineGroups = groups.Where(g => g.Members.Contains(user));
@@ -165,7 +176,7 @@ public class TimelineNoteBook
         var keepFor = session is { Keep: true } ? session.Participants : Array.Empty<Guid>();
         var audience = new[] { user }.Concat(shares.SelectMany(s => s.Members)).Concat(keepFor).Distinct().ToList();
         var position = positionMs == BetweenParts && session is null ? BetweenParts : Math.Max(0, positionMs);
-        var note = new TimelineNote(Guid.NewGuid(), user, userName, itemId, position, kind.ToString(), body, shares, now.ToUnixTimeMilliseconds(), audience, session?.Id, chat?.Invoke(shares));
+        var note = new TimelineNote(Guid.NewGuid(), user, userName, itemId, position, kind.ToString(), body, shares, now.ToUnixTimeMilliseconds(), audience, session?.Id, chat?.Invoke(shares), ReplyTo: replyTo);
         if (session is not null)
         {
             lock (_lock)
@@ -286,7 +297,7 @@ public class TimelineNoteBook
             }
         }
 
-        return new NoteView(note.Id, note.UserId, note.UserName, note.ItemId, note.PositionMs, note.Kind, note.Text, groups, note.At, ChatId: note.ChatId);
+        return new NoteView(note.Id, note.UserId, note.UserName, note.ItemId, note.PositionMs, note.Kind, note.Text, groups, note.At, ChatId: note.ChatId, Reactions: note.Reactions ?? Array.Empty<NoteReaction>(), ReplyTo: note.ReplyTo);
     }
 
     /// <summary>Whether <paramref name="caller"/> may read the note (see the class summary).</summary>
@@ -309,6 +320,52 @@ public class TimelineNoteBook
     /// <summary>An older moment (one's own, or shared with a group one is in) read as a note.</summary>
     public static NoteView FromMoment(Moment m) =>
         new(m.Id, m.UserId, m.UserName, m.ItemId, m.PositionMs, "Text", m.Note ?? string.Empty, m.GroupId is { } g ? new[] { g } : Array.Empty<Guid>(), m.At, Moment: true);
+
+    /// <summary>How many different reactions one person may leave on one message.</summary>
+    public const int MaxReactionsEach = 3;
+
+    /// <summary>A note kept on <paramref name="itemId"/> (a part, or a group's title for one written between parts).</summary>
+    public TimelineNote? Find(Guid itemId, Guid id) =>
+        _db.Record(Kind, itemId.ToString("N"), id.ToString("N")) is { } json ? DbDiaryStorage.Read<TimelineNote>(json) : null;
+
+    /// <summary>
+    /// Adds (<paramref name="on"/>) or takes back the caller's <paramref name="emoji"/> on a note they
+    /// may read (given their groups on its title now): the note as they see it after, or null when
+    /// there's no such note or they may not read it. Adding one already there, or taking back one
+    /// that isn't, changes nothing.
+    /// </summary>
+    /// <exception cref="ChatRejectedException">Not one emoji, or already <see cref="MaxReactionsEach"/> of theirs.</exception>
+    public NoteView? React(Guid caller, string callerName, Guid itemId, Guid id, string? emoji, bool on, IReadOnlyList<GroupMembers> callerGroups)
+    {
+        var body = ChatHub.Check(ChatKind.Reaction, emoji);
+        lock (_lock)
+        {
+            if (Find(itemId, id) is not { } note || !Readable(note, caller, callerGroups))
+            {
+                return null;
+            }
+
+            var reactions = (note.Reactions ?? Array.Empty<NoteReaction>()).ToList();
+            var mine = reactions.Where(r => r.UserId == caller).ToList();
+            if (on && mine.All(r => r.Emoji != body))
+            {
+                if (mine.Count >= MaxReactionsEach)
+                {
+                    throw new ChatRejectedException(Said.It("chat_reactions_each", $"You can leave at most {MaxReactionsEach} reactions on a message.", MaxReactionsEach));
+                }
+
+                reactions.Add(new NoteReaction(caller, callerName, body, _time.GetUtcNow().ToUnixTimeMilliseconds()));
+            }
+            else if (!on)
+            {
+                reactions.RemoveAll(r => r.UserId == caller && r.Emoji == body);
+            }
+
+            var changed = note with { Reactions = reactions };
+            _db.PutRecord(Kind, itemId.ToString("N"), id.ToString("N"), JsonSerializer.Serialize(changed), note.At);
+            return View(changed, caller, callerGroups);
+        }
+    }
 
     /// <summary>Forgets one of the caller's own notes on a title; false when there's none of theirs.</summary>
     public bool Delete(Guid caller, Guid itemId, Guid id)
