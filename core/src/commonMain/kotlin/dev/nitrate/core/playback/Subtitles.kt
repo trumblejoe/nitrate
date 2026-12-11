@@ -98,10 +98,10 @@ fun SubtitleStyle.barsAround(viewHeight: Int, pictureTop: Int, pictureHeight: In
 }
 
 /** The least margin under subtitles in a black bar, as a share of the view's height. */
-const val MIN_BAR_MARGIN = 0.01f
+const val MIN_BAR_MARGIN = 0.02f
 
 /** How much of a short bar's free room a line on its own leaves beneath it (the rest above it). */
-const val ONE_LINE_BENEATH = 0.65f
+const val ONE_LINE_BENEATH = 0.78f
 
 /** This style as the player applies it in [look]: My style only shows styled (ASS) files in it too. */
 fun SubtitleStyle.forLook(look: SubtitleLook): SubtitleStyle = if (look == SubtitleLook.MINE) copy(styled = StyledSubtitles.MINE) else this
