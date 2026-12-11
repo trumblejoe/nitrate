@@ -5,9 +5,11 @@
     <title>Nitrate Companion</title>
 </head>
 <body>
-<style>
-    #NitrateCompanionConfigPage .nitrateTabs { display: flex; flex-wrap: wrap; gap: .4em; margin: .5em 0 1.5em; border-bottom: 1px solid rgba(128,128,128,.35); }
-    #NitrateCompanionConfigPage .nitrateTab { background: none; border: 0; border-bottom: 3px solid transparent; color: inherit; font: inherit; padding: .6em .9em; cursor: pointer; opacity: .75; }
+<div id="NitrateCompanionConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
+    <!-- Inside the page: Jellyfin keeps only this element. -->
+    <style>
+    #NitrateCompanionConfigPage .nitrateTabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; gap: .2em; margin: .5em 0 1.5em; border-bottom: 1px solid rgba(128,128,128,.35); }
+    #NitrateCompanionConfigPage .nitrateTab { white-space: nowrap; flex: none; background: none; border: 0; border-bottom: 3px solid transparent; color: inherit; font: inherit; padding: .6em .7em; cursor: pointer; opacity: .75; }
     #NitrateCompanionConfigPage .nitrateTab:hover, #NitrateCompanionConfigPage .nitrateTab:focus-visible { opacity: 1; }
     #NitrateCompanionConfigPage .nitrateTab[aria-selected="true"] { border-bottom-color: #00a4dc; opacity: 1; font-weight: 600; }
     #NitrateCompanionConfigPage .nitrateTask { display: flex; justify-content: space-between; gap: 1em; padding: .6em 0; border-bottom: 1px solid rgba(128,128,128,.2); }
@@ -15,7 +17,6 @@
     #NitrateCompanionConfigPage .nitrateLogLine.warning { color: #f0b429; }
     #NitrateCompanionConfigPage .nitrateLogWhen { opacity: .6; margin-right: .8em; white-space: nowrap; }
 </style>
-<div id="NitrateCompanionConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
     <div data-role="content">
         <div class="content-primary">
             <form id="NitrateCompanionConfigForm">
@@ -196,8 +197,9 @@
                     <input is="emby-input" type="text" id="OidcGroupsClaim" label="Groups claim" />
                 </div>
                 <div class="inputContainer">
-                    <label class="inputLabel inputLabelUnfocused" for="SsoUserLinks">Links (one per line: provider subject, email or user name = Jellyfin user)</label>
-                    <textarea is="emby-textarea" id="SsoUserLinks" rows="5" class="emby-textarea"></textarea>
+                    <label class="inputLabel" for="SsoUserLinks" style="display:block">Links (one per line: provider subject, email or user name = Jellyfin user)</label>
+                    <!-- Drawn as Jellyfin draws its text fields (12.4 has no text area for plugin pages). -->
+                    <textarea id="SsoUserLinks" rows="5" class="emby-input" style="width:100%;box-sizing:border-box;resize:vertical;font-family:inherit"></textarea>
                 </div>
                 <div class="inputContainer">
                     <input is="emby-input" type="url" id="SsoPublicUrl" label="Public server address (optional)" />
@@ -438,6 +440,20 @@
             Array.prototype.forEach.call(page.querySelectorAll('.nitrateTab'), function (t) {
                 t.addEventListener('click', function () { showTab(t.dataset.tab); });
             });
+            // A field the browser won't accept (an address, a number out of range) on another tab: open that
+            // tab so Save shows what's wrong instead of doing nothing.
+            var invalidSeen = false;
+            page.querySelector('#NitrateCompanionConfigForm').addEventListener('invalid', function (e) {
+                // Only the first field Save complains about (the browser checks them all at once).
+                if (invalidSeen) return;
+                invalidSeen = true;
+                setTimeout(function () { invalidSeen = false; }, 0);
+                var panel = e.target.closest ? e.target.closest('.nitratePanel') : null;
+                if (panel && panel.style.display === 'none') {
+                    showTab(panel.dataset.panel);
+                    setTimeout(function () { e.target.reportValidity ? e.target.reportValidity() : e.target.focus(); }, 0);
+                }
+            }, true);
             page.addEventListener('pageshow', function () {
                 var last = null;
                 try { last = window.localStorage.getItem('nitrateCompanionTab'); } catch (e) { }
@@ -521,9 +537,11 @@
                 card.appendChild(box);
             }
             function check(card, label, cls, on) {
+                var row = document.createElement('div');
+                row.className = 'checkboxContainer';
+                row.style.marginBottom = '1em';
                 var l = document.createElement('label');
                 l.className = 'emby-checkbox-label';
-                l.style.display = 'block';
                 var i = document.createElement('input');
                 i.type = 'checkbox';
                 i.setAttribute('is', 'emby-checkbox');
@@ -533,7 +551,37 @@
                 t.textContent = label;
                 l.appendChild(i);
                 l.appendChild(t);
-                card.appendChild(l);
+                row.appendChild(l);
+                card.appendChild(row);
+            }
+            // A drop-down with its label above it, as Jellyfin's own pages draw one.
+            function choice(card, label, cls, options, value) {
+                var box = document.createElement('div');
+                box.className = 'selectContainer';
+                var select = document.createElement('select');
+                select.setAttribute('is', 'emby-select');
+                select.setAttribute('label', label);
+                select.className = cls;
+                options.forEach(function (o) {
+                    var opt = document.createElement('option');
+                    opt.value = o[0];
+                    opt.textContent = o[1];
+                    select.appendChild(opt);
+                });
+                select.value = value;
+                box.appendChild(select);
+                card.appendChild(box);
+            }
+            function removeButton(card, label) {
+                var remove = document.createElement('button');
+                remove.type = 'button';
+                remove.setAttribute('is', 'emby-button');
+                remove.className = 'raised emby-button';
+                var span = document.createElement('span');
+                span.textContent = label;
+                remove.appendChild(span);
+                remove.addEventListener('click', function () { card.remove(); });
+                card.appendChild(remove);
             }
             function addRule(r) {
                 r = r || { Enabled: true };
@@ -544,23 +592,22 @@
                 card.dataset.id = r.Id || '';
                 field(card, 'Collection name', 'srName', r.Name);
                 check(card, 'On', 'srEnabled', r.Enabled !== false);
-                var types = document.createElement('select');
-                types.setAttribute('is', 'emby-select');
-                types.className = 'srTypes';
-                [['', 'Films and shows'], ['Movie', 'Films'], ['Series', 'Shows']].forEach(function (o) {
-                    var opt = document.createElement('option');
-                    opt.value = o[0];
-                    opt.textContent = o[1];
-                    types.appendChild(opt);
-                });
-                types.value = (r.Types || []).length === 1 ? r.Types[0] : '';
-                card.appendChild(types);
+                choice(card, 'Includes', 'srTypes', [['', 'Films and shows'], ['Movie', 'Films'], ['Series', 'Shows']],
+                    (r.Types || []).length === 1 ? r.Types[0] : '');
                 var libs = document.createElement('div');
                 libs.className = 'srLibraries';
-                libs.style.margin = '.5em 0';
+                libs.style.margin = '0 0 1.5em';
+                if (libraries.length) {
+                    var libsTitle = document.createElement('div');
+                    libsTitle.className = 'inputLabel';
+                    libsTitle.textContent = 'Libraries (none ticked: all of them)';
+                    libsTitle.style.marginBottom = '.4em';
+                    libs.appendChild(libsTitle);
+                }
                 libraries.forEach(function (lib) {
                     check(libs, lib.Name, 'srLibrary', (r.LibraryIds || []).some(function (x) { return x.replace(/-/g, '').toLowerCase() === lib.ItemId.replace(/-/g, '').toLowerCase(); }));
                     libs.lastChild.querySelector('input').dataset.id = lib.ItemId;
+                    libs.lastChild.style.marginBottom = '.2em';
                 });
                 card.appendChild(libs);
                 field(card, 'Genres (any; separated by commas)', 'srGenres', listText(r.Genres));
@@ -575,13 +622,7 @@
                 check(card, 'Only 4K', 'srOnly4K', r.Only4K);
                 check(card, 'Only HDR (HDR10, HDR10+, HLG, Dolby Vision)', 'srOnlyHdr', r.OnlyHdr);
                 field(card, 'At most (newest added first; empty for no limit)', 'srLimit', r.Limit || '', 'number');
-                var remove = document.createElement('button');
-                remove.type = 'button';
-                remove.setAttribute('is', 'emby-button');
-                remove.className = 'emby-button';
-                remove.textContent = 'Remove this rule';
-                remove.addEventListener('click', function () { card.remove(); });
-                card.appendChild(remove);
+                removeButton(card, 'Remove this collection');
                 page.querySelector('#SmartRules').appendChild(card);
             }
             function readRules() {
@@ -618,28 +659,12 @@
                 card.style.marginBottom = '1em';
                 card.dataset.id = c.Id || ('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
                 field(card, 'Name', 'ccName', c.Name);
-                var kind = document.createElement('select');
-                kind.setAttribute('is', 'emby-select');
-                kind.className = 'ccKind';
-                [['OPDS', 'OPDS catalog'], ['CLU', 'CLU (API token)']].forEach(function (o) {
-                    var opt = document.createElement('option');
-                    opt.value = o[0];
-                    opt.textContent = o[1];
-                    kind.appendChild(opt);
-                });
-                kind.value = c.Kind === 'CLU' ? 'CLU' : 'OPDS';
-                card.appendChild(kind);
+                choice(card, 'Catalog type', 'ccKind', [['OPDS', 'OPDS catalog'], ['CLU', 'CLU (API token)']], c.Kind === 'CLU' ? 'CLU' : 'OPDS');
                 field(card, 'Address (OPDS: the feed, e.g. http://server:25600/opds/v1.2/catalog; CLU: http://server:5000)', 'ccUrl', c.Url, 'url');
                 field(card, 'User name (OPDS)', 'ccUser', c.User);
                 field(card, 'Password (OPDS)', 'ccPassword', c.Password, 'password');
                 field(card, 'Token (CLU\'s API token, or one for an OPDS server that accepts tokens)', 'ccToken', c.Token, 'password');
-                var remove = document.createElement('button');
-                remove.type = 'button';
-                remove.setAttribute('is', 'emby-button');
-                remove.className = 'emby-button';
-                remove.textContent = 'Remove this catalog';
-                remove.addEventListener('click', function () { card.remove(); });
-                card.appendChild(remove);
+                removeButton(card, 'Remove this catalog');
                 page.querySelector('#Catalogs').appendChild(card);
             }
             function readCatalogs() {
@@ -682,7 +707,7 @@
                     var saveLogic = Object.keys(logicValues).length === 0 ? Promise.resolve() : ApiClient.ajax({
                         type: 'POST', url: ApiClient.getUrl('Nitrate/Settings'), contentType: 'application/json',
                         data: JSON.stringify({ Values: logicValues }),
-                    }).then(function () {}, function () { Dashboard.alert({ message: "The chat settings were not saved." }); });
+                    }).then(function () {}, function () { Dashboard.alert({ message: "The group chat and metadata editor settings were not saved." }); });
                     saveLogic.then(function () {
                         return ApiClient.updatePluginConfiguration(pluginId, config);
                     }).then(function (result) {
