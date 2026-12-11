@@ -69,7 +69,8 @@ fun TvTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(10.dp)
+    // The theme's small corner (square in Editorial, Archive and Poster board).
+    val shape = MaterialTheme.shapes.small
     var editing by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     var hadFocus by remember { mutableStateOf(false) }

@@ -76,6 +76,7 @@ import dev.nitrate.core.model.formatClock
 import dev.nitrate.core.partners.TogetherRow
 import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.lists.glassPanel
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.lists.TvPanel
@@ -137,7 +138,8 @@ fun GroupScreen(
                                 Card(
                                     onClick = { if (t.id == state.titleId) onOpenTitle(t.id, group.id) else shownTitle = t.id },
                                     modifier = Modifier.width(120.dp).height(180.dp).semantics { contentDescription = t.name },
-                                    shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
+                                    shape = CardDefaults.shape(MaterialTheme.shapes.medium),
+                                    border = themedCardFrame(),
                                 ) {
                                     container.server.imageUrl(MediaItem(t.id, t.name, ItemKind.SERIES), ImageKind.PRIMARY, 360)?.let {
                                         AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -264,7 +266,7 @@ private fun ConversationPanel(
         scope.launch { error = onSend(words); if (error != null) text = words }
     }
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)).padding(20.dp),
+        modifier.glassPanel().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,7 +274,7 @@ private fun ConversationPanel(
             val new = shown?.newCount ?: 0
             if (new > 0) Text(
                 stringResource(R.string.group_page_new, new), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+                modifier = Modifier.background(MaterialTheme.colorScheme.primary, dev.nitrate.tv.ui.theme.pillShape()).padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -323,6 +325,42 @@ internal fun MessageLine(line: ConversationLine.Message) {
     }
 }
 
+/** A card's focus frame in the theme's focus colour and width, in its medium corner. */
+@Composable
+internal fun themedCardFrame(): androidx.tv.material3.CardBorder {
+    val tokens = dev.nitrate.tv.ui.theme.LocalThemeTokens.current
+    return CardDefaults.border(
+        focusedBorder = androidx.tv.material3.Border(
+            androidx.compose.foundation.BorderStroke(tokens.focusWidth.dp.coerceAtLeast(2.dp), Color(tokens.focus)), shape = MaterialTheme.shapes.medium,
+        ),
+    )
+}
+
+/**
+ * A message that takes focus (the D-pad moves through the conversation; OK offers reactions and
+ * Reply): framed in the theme's focus colour at its focus width, in its medium corner, over a faint wash.
+ */
+@Composable
+internal fun FocusableMessage(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val tokens = dev.nitrate.tv.ui.theme.LocalThemeTokens.current
+    val shape = MaterialTheme.shapes.medium
+    androidx.tv.material3.Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            focusedContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        border = androidx.tv.material3.ClickableSurfaceDefaults.border(
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(tokens.focusWidth.dp.coerceAtLeast(2.dp), Color(tokens.focus)), shape = shape),
+        ),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) { Box(Modifier.padding(8.dp)) { content() } }
+}
+
 /** The message a reply answers: quoted when the user has reached it, else only who wrote it. */
 @Composable
 private fun ReplyQuote(reply: Reply) {
@@ -347,7 +385,7 @@ private fun Reactions(reactions: List<ReactionCount>) {
     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         reactions.forEach { r ->
             Row(
-                Modifier.background(if (r.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                Modifier.background(if (r.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant, dev.nitrate.tv.ui.theme.pillShape())
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -391,7 +429,7 @@ internal fun MessageChoices(
 @Composable
 private fun FurtherOn(further: dev.nitrate.core.words.Words) {
     Column(
-        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.border, RoundedCornerShape(12.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.border, MaterialTheme.shapes.medium).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(further.text(), style = MaterialTheme.typography.bodyMedium)
@@ -416,11 +454,7 @@ private fun WholeConversation(shown: ShownConversation?, onSeen: () -> Unit, onC
                         modifier = Modifier.padding(start = 8.dp, top = 6.dp),
                     )
                     // Each message takes focus so the D-pad moves through the conversation; OK reacts or replies.
-                    is ConversationLine.Message -> Card(
-                        onClick = { onChoose?.invoke(line) }, colors = CardDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box(Modifier.padding(8.dp)) { MessageLine(line) }
-                    }
+                    is ConversationLine.Message -> FocusableMessage(onClick = { onChoose?.invoke(line) }) { MessageLine(line) }
                 }
             }
             shown?.furtherOn?.let { item("further") { FurtherOn(it) } }

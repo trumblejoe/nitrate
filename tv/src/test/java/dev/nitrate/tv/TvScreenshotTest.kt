@@ -2822,8 +2822,9 @@ class TvScreenshotTest {
     }
 
     /** The column on its own, ten seconds into the episode: Will's and Frank's messages so far, Will's with reactions. */
-    private fun chatColumn(name: String, act: () -> Unit) = shoot(name, setup = { c ->
+    private fun chatColumn(name: String, theme: dev.nitrate.core.look.AppTheme? = null, act: () -> Unit) = shoot(name, setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "notereactions", "notereplies")
+        if (theme != null) c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme))
         c.refreshCompanionForTests()
     }, act = act) { c ->
         val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -2847,6 +2848,17 @@ class TvScreenshotTest {
         settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("React or reply")).fetchSemanticsNodes().isNotEmpty()) { "OK offers React or reply" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Reply")).fetchSemanticsNodes().isNotEmpty()) { "Reply is offered" }
+    }
+
+    /** The column in Editorial (square, a single line, focus inverted) and Poster board (thick outline, square), a message focused: the theme's own panel, corners and focus. */
+    @Test fun playerChatEditorial() = chatColumn("tv-player-chat-editorial", dev.nitrate.core.look.AppTheme.EDITORIAL) {
+        settle(800)
+        repeat(4) { if (!focusedHasText("The opening shot!")) press("up") }
+    }
+
+    @Test fun playerChatPosterBoard() = chatColumn("tv-player-chat-poster-board", dev.nitrate.core.look.AppTheme.POSTER_BOARD) {
+        settle(800)
+        repeat(4) { if (!focusedHasText("The opening shot!")) press("up") }
     }
 
     /** Reply: "Replying to Will" above the message box, focus on the box; Stop replying takes it away. */

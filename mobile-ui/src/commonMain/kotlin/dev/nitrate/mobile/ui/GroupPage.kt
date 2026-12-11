@@ -189,7 +189,7 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                 LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(group.titles, key = { it.id }) { t ->
                         Box(
-                            Modifier.width(104.dp).height(156.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                            Modifier.width(104.dp).height(156.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable(onClickLabel = t.name) { openInGroup(actions, group.id, t.id) }.semantics { contentDescription = t.name },
                         ) {
                             actions.server.imageUrl(dev.nitrate.core.model.MediaItem(t.id, t.name, dev.nitrate.core.model.ItemKind.SERIES), ImageKind.PRIMARY, 320)?.let {
@@ -274,7 +274,7 @@ private fun ConversationCard(state: GroupPageState, modifier: Modifier, onOpen: 
     val shown = state.shown
     val open = stringResource(Res.string.group_page_open_conversation)
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClickLabel = open, onClick = onOpen).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -283,7 +283,7 @@ private fun ConversationCard(state: GroupPageState, modifier: Modifier, onOpen: 
             val new = shown?.newCount ?: 0
             if (new > 0) Text(
                 stringResource(Res.string.group_page_new, new), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.background(accentColor(), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+                color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.background(accentColor(), pillShape()).padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
         val latest = shown?.latest.orEmpty()
@@ -386,7 +386,7 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
             shown?.furtherOn?.let { further ->
                 item("further") {
                     Row(
-                        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)).padding(12.dp),
+                        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium).padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
@@ -401,7 +401,7 @@ fun GroupConversationScreen(actions: AppActions, groupId: String, titleId: Strin
         error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
         replying?.let { note ->
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -453,7 +453,7 @@ internal fun MessageChoices(
                         val mine = line.reactions.any { it.emoji == emoji && it.mine }
                         TextButton(
                             onClick = { onReact(emoji) },
-                            modifier = Modifier.background(if (mine) accentColor().copy(alpha = 0.25f) else Color.Transparent, CircleShape)
+                            modifier = Modifier.background(if (mine) accentColor().copy(alpha = 0.25f) else Color.Transparent, pillShape())
                                 .semantics { if (mine) stateDescription = yours },
                         ) { Text(emoji, fontSize = 24.sp) }
                     }
@@ -478,7 +478,7 @@ internal fun MessageBubble(line: ConversationLine.Message, onChoose: (() -> Unit
         }
         Column(horizontalAlignment = if (line.mine) Alignment.End else Alignment.Start) {
             Column(
-                Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.widthIn(max = 300.dp).clip(MaterialTheme.shapes.large)
                     .background(if (line.mine) accentColor().copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant)
                     .then(if (onChoose != null) Modifier.clickable(onClickLabel = choices, onClick = onChoose) else Modifier)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -520,7 +520,7 @@ internal fun Reactions(reactions: List<ReactionCount>, onReaction: ((ReactionCou
     val yours = stringResource(Res.string.group_page_reaction_yours)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         reactions.forEach { r ->
-            val shape = RoundedCornerShape(12.dp)
+            val shape = pillShape()
             Row(
                 Modifier.clip(shape)
                     .background(if (r.mine) accentColor().copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant, shape)

@@ -250,7 +250,8 @@ class ScreenshotTest {
      * A playback's chat with chat histories (and favourites), started from a group's card: the chat
      * sheet on a new chat (nothing earlier loaded), with the title's quick replies; with [chats], on Chats.
      */
-    private fun chatsPanel(name: String, chats: Boolean = false, emojis: Boolean = false, act: () -> Unit = {}) = shoot(name, act = act, wholeScreen = true, setup = { c ->
+    private fun chatsPanel(name: String, chats: Boolean = false, emojis: Boolean = false, theme: dev.nitrate.core.look.AppTheme? = null, act: () -> Unit = {}) = shoot(name, act = act, wholeScreen = true, setup = { c ->
+        if (theme != null) c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(appTheme = theme))
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "sessions", "notereactions", "notereplies")
         c.refreshCompanionForTests()
     }) { actions ->
@@ -290,6 +291,12 @@ class ScreenshotTest {
     /** Held sideways, the chat beside the picture. */
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
     fun chatSideways() = chatsPanel("phone-chat-sideways")
+
+    /** In Editorial and Poster board: the bubbles take the theme's corners and the reaction chips its pill (square in both). */
+    @Test fun chatEditorial() = chatsPanel("phone-chat-editorial", theme = dev.nitrate.core.look.AppTheme.EDITORIAL)
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun chatPosterBoard() = chatsPanel("phone-chat-poster-board", theme = dev.nitrate.core.look.AppTheme.POSTER_BOARD)
 
     /** Tapping a message offers the quick reactions and Reply. */
     @Test fun chatMessageChoices() = chatsPanel("phone-chat-message-choices") {

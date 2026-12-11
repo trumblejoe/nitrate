@@ -80,6 +80,8 @@ import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.partners.MessageChoices
 import dev.nitrate.tv.ui.partners.MessageLine
+import dev.nitrate.tv.ui.partners.FocusableMessage
+import dev.nitrate.tv.ui.lists.glassPanel
 import dev.nitrate.tv.ui.theme.Button
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import kotlinx.coroutines.delay
@@ -194,8 +196,8 @@ fun ChatColumn(
     }
     Column(
         modifier.width(CHAT_COLUMN_WIDTH).fillMaxHeight()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            // The side panels' dark glass, in the theme's colours, corners and edge.
+            .glassPanel()
             .onKeyEvent { e ->
                 if (e.key != Key.Back && e.key != Key.Escape || !picking) return@onKeyEvent false
                 if (e.type == KeyEventType.KeyUp) picking = false
@@ -215,7 +217,12 @@ fun ChatColumn(
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (on) IconButton(onClick = { options = true }, modifier = Modifier.semantics { contentDescription = optionsLabel }) {
+            if (on) androidx.tv.material3.OutlinedIconButton(
+                onClick = { options = true },
+                shape = dev.nitrate.tv.ui.theme.themedIconShape(),
+                border = dev.nitrate.tv.ui.theme.themedIconOutline(),
+                modifier = Modifier.semantics { contentDescription = optionsLabel },
+            ) {
                 Icon(MoreDotsIcon, contentDescription = null, tint = LocalContentColor.current)
             }
         }
@@ -237,12 +244,8 @@ fun ChatColumn(
                 }
                 items(history, key = { it.id }) { note ->
                     val line = chat.line(note)
-                    // Each message takes focus so the D-pad moves through the conversation; OK reacts or replies.
-                    Card(
-                        onClick = { if (canChoose) choosing = line },
-                        colors = CardDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Box(Modifier.padding(6.dp)) { MessageLine(line) } }
+                    // Each message takes focus (the theme's mark) so the D-pad moves through the conversation; OK reacts or replies.
+                    FocusableMessage(onClick = { if (canChoose) choosing = line }) { MessageLine(line) }
                 }
             }
         }
@@ -360,8 +363,8 @@ internal fun ChatPictureLine(item: MediaItem?, position: () -> Long, duration: (
         }
         val at = position()
         val total = duration().coerceAtLeast(1L)
-        Box(Modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(2.dp))) {
-            Box(Modifier.fillMaxWidth((at.toFloat() / total).coerceIn(0f, 1f)).height(3.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+        Box(Modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.2f), dev.nitrate.tv.ui.theme.pillShape())) {
+            Box(Modifier.fillMaxWidth((at.toFloat() / total).coerceIn(0f, 1f)).height(3.dp).background(MaterialTheme.colorScheme.primary, dev.nitrate.tv.ui.theme.pillShape()))
         }
         Row {
             Text(formatTime(at), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
