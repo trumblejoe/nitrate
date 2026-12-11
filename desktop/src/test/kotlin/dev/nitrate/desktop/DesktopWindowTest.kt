@@ -6,8 +6,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.semantics.getOrNull
@@ -131,6 +133,103 @@ class DesktopWindowTest {
     }
 
     /**
+     * A keyboard on the pages: the arrows move focus (a desktop's own arrows don't; `PageKeys`),
+     * Enter opens the focused card, Ctrl+F searches from any page, Ctrl+, opens Settings
+     * and F1 lists the keys.
+     */
+    @Test
+    fun theKeyboardFindsItsWayAround() = runDesktopComposeUiTest(1280, 800) {
+        try { keyboardFindsItsWayAround() } finally { dev.nitrate.mobile.ui.PageKeys.listShowing.value = false }
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.keyboardFindsItsWayAround() {
+        val server = FakeServer()
+        val c = container(server)
+        setContent { DesktopContent(c, MutableStateFlow(null), c.platform.cacheDir) }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(settingsTab).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        fun focused(): String = onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { n ->
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString().orEmpty()
+        }
+        fun press(key: androidx.compose.ui.input.key.Key, held: List<androidx.compose.ui.input.key.Key> = emptyList()): String {
+            // Nothing focused (back on a page): in the app the window's own onKeyEvent takes the key;
+            // there's no window here, so one arrow (the phone remote's, the same move) focuses first.
+            if (onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isEmpty()) {
+                server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General("MoveDown", emptyMap()))
+                waitForIdle()
+            }
+            // On the app's own thread, as a real key is (a key that opens a page navigates there).
+            val node = onAllNodes(androidx.compose.ui.test.isFocused()).onFirst()
+            runOnUiThread {
+                node.performKeyInput {
+                    held.forEach { keyDown(it) }
+                    pressKey(key)
+                    held.reversed().forEach { keyUp(it) }
+                }
+            }
+            waitForIdle()
+            return focused()
+        }
+        val K = androidx.compose.ui.input.key.Key
+        // Nothing has focus yet, so the window's own onKeyEvent takes the first arrow (no window here):
+        // the same move as the phone remote's arrow.
+        server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General("MoveDown", emptyMap()))
+        waitForIdle()
+        assertEquals("Home", focused(), "the first arrow focuses the first thing on the page")
+        assertEquals("Remote", press(K.DirectionDown))
+        assertTrue(press(K.DirectionRight).startsWith("Nitrate"), "right from the rail reaches the first card")
+        assertTrue(press(K.DirectionRight).startsWith("The Night Reel"), "along the row")
+        save("desktop-keys-focus")
+        // Enter opens the focused card. (Esc and Backspace go back through the window's own back,
+        // which a test without a window doesn't have.)
+        press(K.Enter)
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(settingsTab).fetchSemanticsNodes().isEmpty() }
+        // Ctrl+F from the title's page: back to the main screen, on Search, with the words box to type in.
+        press(K.F, listOf(K.CtrlLeft))
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        // F1: every key, listed.
+        press(K.F1)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Keyboard shortcuts")).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        // The list is a dialog, a root of its own: its own picture.
+        javax.imageio.ImageIO.write(onAllNodes(androidx.compose.ui.test.isRoot()).onLast().captureToImage().toAwtImage(), "png", File("build/outputs/desktop/desktop-keys-list.png"))
+        assertSpeaks("desktop-keys-list")
+        onAllNodes(hasText("Done")).onFirst().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("In the player")).fetchSemanticsNodes().isEmpty() }
+        // Ctrl+,: Settings (where Tools has the list too).
+        press(K.Comma, listOf(K.CtrlLeft))
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Picture & Sound")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** A focused card: P plays it, as the mouse's round Play does. */
+    @Test
+    fun aFocusedCardPlaysWithP() = runDesktopComposeUiTest(1280, 800) {
+        val c = container()
+        val played = mutableListOf<dev.nitrate.core.model.MediaItem>()
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalForcedDark provides true, dev.nitrate.mobile.ui.LocalAppContainer provides c) {
+                dev.nitrate.mobile.ui.ProvideDisplayPrefs(c, "user-1") {
+                    dev.nitrate.mobile.ui.NitrateTheme {
+                        androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                            val actions = dev.nitrate.mobile.ui.AppActions(c, androidx.navigation.compose.rememberNavController(), play = { item, _ -> played += item })
+                            dev.nitrate.mobile.ui.MainScreen(actions, onSignedOut = {})
+                        }
+                    }
+                }
+            }
+        }
+        val playable = androidx.compose.ui.test.SemanticsMatcher("has a Play action") { n ->
+            n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.CustomActions) { null }.orEmpty().any { it.label == "Play" }
+        }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(playable).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        onAllNodes(playable).onFirst().requestFocus()
+        waitForIdle()
+        onAllNodes(androidx.compose.ui.test.isFocused()).onFirst().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.P) }
+        waitUntil(timeoutMillis = 5_000) { played.isNotEmpty() }
+    }
+
+    /**
      * How far apart the darkest and lightest parts of [text]'s first place on screen are (0–1): words
      * that read have a wide spread; white on cream (the light rail's old bug) a narrow one.
      */
@@ -221,6 +320,11 @@ class DesktopWindowTest {
         onNodeWithTag("card").performMouseInput { click(center) }
         waitForIdle()
         assertTrue(holds == 1 && taps == 1, "left click: holds $holds, taps $taps")
+        // A keyboard: Shift+F10 (or the menu key) is the right-click.
+        onNodeWithTag("card").requestFocus()
+        onNodeWithTag("card").performKeyInput { keyDown(androidx.compose.ui.input.key.Key.ShiftLeft); pressKey(androidx.compose.ui.input.key.Key.F10); keyUp(androidx.compose.ui.input.key.Key.ShiftLeft) }
+        waitForIdle()
+        assertTrue(holds == 2 && taps == 1, "Shift+F10: holds $holds, taps $taps")
     }
 
     @Test

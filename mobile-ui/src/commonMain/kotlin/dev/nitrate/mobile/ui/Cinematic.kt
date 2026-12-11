@@ -2,6 +2,7 @@
 
 package dev.nitrate.mobile.ui
 
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -156,7 +157,8 @@ fun Modifier.pressable(onClick: () -> Unit, role: Role = Role.Button, onLongClic
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scaled = this.graphicsLayer { scaleX = scale; scaleY = scale }.focusRing(source)
     if (onLongClick == null) return scaled.clickable(source, indication = null, role = role, onClick = onClick)
-    return scaled.combinedClickable(
+    // A keyboard: Shift+F10 or the menu key shows what a right-click (or a long press) does.
+    return scaled.onKeyEvent { e -> if (PageKeys.isMenu(e)) { onLongClick(); true } else false }.combinedClickable(
         interactionSource = source, indication = null, role = role, onClick = onClick,
         onLongClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onLongClick() },
     ).secondaryClick(onLongClick)

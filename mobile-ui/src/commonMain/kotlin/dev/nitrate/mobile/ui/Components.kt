@@ -7,6 +7,7 @@ import dev.nitrate.core.pages.facts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,6 +116,8 @@ fun MediaCard(
         modifier.then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
             .hoverable(hover, enabled = onPlay != null)
             .then(if (onPlay != null) Modifier.semantics { customActions = listOf(CustomAccessibilityAction(playAction) { onPlay(); true }) } else Modifier)
+            // A keyboard: P (or the Play key) plays the focused card, as the mouse's round Play does.
+            .then(if (onPlay != null) Modifier.onKeyEvent { e -> if (PageKeys.isPlay(e)) { onPlay(); true } else false } else Modifier)
             .pressable(onClick, onLongClick = onLongClick),
     ) {
         Box(

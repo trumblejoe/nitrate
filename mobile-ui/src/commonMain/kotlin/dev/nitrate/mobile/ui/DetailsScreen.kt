@@ -721,6 +721,13 @@ private fun PlaySection(actions: AppActions, item: MediaItem, seriesTarget: Medi
         resumeMs > 0 -> stringResource(Res.string.details_screen_resume_from, formatClock(resumeMs))
         else -> stringResource(Res.string.details_screen_play)
     }
+    // A keyboard's P on this page (the PC): this Play, when no focused card takes it first.
+    val currentTarget by androidx.compose.runtime.rememberUpdatedState(target)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val play: () -> Unit = { currentTarget?.let { actions.playFromDetails(it, false) } }
+        PageKeys.play = play
+        onDispose { if (PageKeys.play === play) PageKeys.play = null }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PillButton(label, Icons.Default.PlayArrow, primary = true, onClick = { target?.let { actions.playFromDetails(it, false) } }, modifier = Modifier.weight(1f))

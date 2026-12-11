@@ -660,6 +660,37 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         var message by remember { mutableStateOf<Pair<String, String>?>(null) }
         val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+        // A keyboard on the pages (the PC hands over the keys nothing on the page took; `PageKeys`):
+        // arrows move focus as the phone remote's do, P plays the page's title, Backspace goes back,
+        // Ctrl+F searches, Alt+Home goes Home, Ctrl+, opens Settings, F1 or ? lists them all.
+        androidx.compose.runtime.DisposableEffect(nav, focusManager) {
+            PageKeys.handler = handler@{ e ->
+                val key = pageKey(e) ?: return@handler false
+                if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) == true) return@handler false
+                val signedIn = nav.currentBackStack.value.any { it.destination.hasRoute(MainRoute::class) }
+                when (key) {
+                    PageKey.UP, PageKey.DOWN, PageKey.LEFT, PageKey.RIGHT -> {
+                        val name = when (key) { PageKey.UP -> "MoveUp"; PageKey.DOWN -> "MoveDown"; PageKey.LEFT -> "MoveLeft"; else -> "MoveRight" }
+                        // Nothing focused yet: the first thing on the page takes it.
+                        if (!focusManager.moveFocus(remoteDirection(name))) focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Enter)
+                        true
+                    }
+                    PageKey.PLAY -> PageKeys.play?.let { it(); true } ?: false
+                    PageKey.BACK -> { platformActions.pressKey("Back"); true }
+                    PageKey.SEARCH, PageKey.HOME, PageKey.SETTINGS -> {
+                        if (signedIn) {
+                            RemoteTabs.ask.value = RemoteTabs.Ask(search = key == PageKey.SEARCH, settings = key == PageKey.SETTINGS)
+                            nav.popBackStack(MainRoute, inclusive = false)
+                        }
+                        signedIn
+                    }
+                    PageKey.SHORTCUTS -> { PageKeys.listShowing.value = true; true }
+                }
+            }
+            onDispose { PageKeys.handler = null }
+        }
+        val shortcutsShowing by PageKeys.listShowing.collectAsState()
+        if (shortcutsShowing) KeyboardShortcutsDialog(onDismiss = { PageKeys.listShowing.value = false })
         // In a watch group, or invited into one: ask once whether Nitrate may notify (Android 13+ notifies
         // nothing until allowed, and the switches for these are on from the start).
         val partnersNow by container.partners.collectAsState()

@@ -103,6 +103,7 @@ import dev.nitrate.mobile.ui.res.settings_screen_display_detail
 import dev.nitrate.mobile.ui.res.settings_screen_family
 import dev.nitrate.mobile.ui.res.settings_screen_family_detail
 import dev.nitrate.mobile.ui.res.settings_screen_guide
+import dev.nitrate.mobile.ui.res.settings_screen_keyboard_shortcuts
 import dev.nitrate.mobile.ui.res.settings_screen_household_devices
 import dev.nitrate.mobile.ui.res.settings_screen_images_overview
 import dev.nitrate.mobile.ui.res.settings_screen_library_health
@@ -265,6 +266,8 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link(stringResource(Res.string.settings_screen_checkup), stringResource(Res.string.settings_screen_checkup_detail)) { actions.nav.navigate(CheckupRoute) } }
         item { Link(stringResource(Res.string.settings_screen_device_plays), stringResource(Res.string.settings_screen_device_plays_detail)) { actions.nav.navigate(DevicePlaysRoute) } }
         item { Link(stringResource(Res.string.settings_screen_guide), null) { actions.nav.navigate(GuideRoute) } }
+        // The PC: every key the pages and the player answer (F1 or ? opens it too).
+        if (c.platform.appKind == "desktop") item { Link(stringResource(Res.string.settings_screen_keyboard_shortcuts), null) { PageKeys.listShowing.value = true } }
         item { Link(stringResource(Res.string.settings_screen_advanced), stringResource(Res.string.settings_screen_advanced_detail)) { open(SettingsPage.ADVANCED) } }
         item { Link(stringResource(Res.string.settings_screen_overview), null) { actions.nav.navigate(PlaybackOverviewRoute) } }
         // Check with your phone: the TV & receiver check answered, and the TV's sound timed, by the phone's camera and microphone (Android phones and iPhones).

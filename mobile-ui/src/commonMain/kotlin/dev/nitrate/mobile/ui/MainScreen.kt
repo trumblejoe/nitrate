@@ -111,7 +111,7 @@ fun screenListPadding() = PaddingValues(start = ScreenPadding, end = ScreenPaddi
  * [MainScreen] shows and switches to it, since the main screen isn't composed under another page.
  */
 object RemoteTabs {
-    data class Ask(val search: Boolean, val query: String = "")
+    data class Ask(val search: Boolean, val query: String = "", val settings: Boolean = false)
 
     val ask = kotlinx.coroutines.flow.MutableStateFlow<Ask?>(null)
 }
@@ -144,7 +144,7 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     LaunchedEffect(remoteAsk) {
         val ask = remoteAsk ?: return@LaunchedEffect
         if (ask.search) remoteSearch = ask
-        tab = if (ask.search) Tab.SEARCH else Tab.HOME
+        tab = when { ask.settings -> Tab.SETTINGS; ask.search -> Tab.SEARCH; else -> Tab.HOME }
         RemoteTabs.ask.value = null
     }
 

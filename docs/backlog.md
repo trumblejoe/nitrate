@@ -25,6 +25,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 ## Ideas offered, not yet chosen
 - Watch group pages: open them from a title's details page too (now from Settings → Watch groups and Home's Watching together cards; the owner is unsure about details pages); an older thread's conversation on the page.
 - Watch group pages: on the Fire Stick, reacting and replying from the whole conversation; on a phone, a reply and a reaction seen from the other account.
+- Windows keyboard on a real PC: Backspace and Alt+Left going back (Esc in the window, as the mouse's back button), the first arrow with nothing focused (the window's own onKeyEvent), and the arrows through every page (library grids, details, Settings). Offered, not built: after going back, focus returning to the card you came from (the TV's `FocusKeep`); Page Up/Down and Home/End through a page.
 - In-player chat beside the picture: on the Fire Stick, the smaller picture snapping in and out as the column opens and closes (a SurfaceView), focus through the column and its messages with the D-pad, and the column opening again on the next episode; on a phone, turning it upright and sideways with the chat open (the video view is rebuilt as the split changes), the keyboard over the pane, and on an iPhone and in Windows the same pane.
 
 - Requests through Jellyseerr / Overseerr (search shows "Request", a "Your requests" row; the Companion holds the address).

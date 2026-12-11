@@ -1,5 +1,6 @@
 package dev.nitrate.desktop
 
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -98,6 +99,8 @@ fun main() {
             icon = painterResource("nitrate-icon.png"),
             state = state,
             onPreviewKeyEvent = { windowShortcut(it) },
+            // The keys nothing on the page took, even with nothing focused yet (arrows, P, Backspace…).
+            onKeyEvent = { dev.nitrate.mobile.ui.PageKeys.handle(it) },
         ) {
             remember(window) {
                 DesktopWindow.frame = window
@@ -236,7 +239,10 @@ fun DesktopContent(
     }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { DesktopToasts.messages.collect { snackbar.showSnackbar(it) } }
-    Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { e -> if (e.button == PointerButton.Back) onMouseBack() }) {
+    // The page's keys (`PageKeys`) once nothing focused on it took them; the window's own handler
+    // takes them when nothing in here has focus at all.
+    Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { e -> if (e.button == PointerButton.Back) onMouseBack() }
+        .onKeyEvent { dev.nitrate.mobile.ui.PageKeys.handle(it) }) {
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalForcedDark provides dark) {
             MobileApp(container, openItem)
             // The last run died while playing: said once, with a report to send.
