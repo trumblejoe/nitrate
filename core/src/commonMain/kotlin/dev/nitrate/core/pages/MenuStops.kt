@@ -49,8 +49,8 @@ object MenuStops {
     fun shownIn(ids: List<String>, style: TvMenuStyle): List<String> =
         if (style.cornerStops) ids.filter { it !in IN_CORNER } else ids
 
-    /** The stops Easy mode keeps: Home, Search, What should we watch?, the libraries (and their groups), Settings, switching user, and More. */
-    fun essential(id: String): Boolean = id in setOf(HOME, SEARCH, TONIGHT, SETTINGS, PROFILES, MORE) || id.startsWith("library:") || id.startsWith("group:")
+    /** The stops Easy mode keeps: Home, Search, What should we watch?, Watch groups, the libraries (and their groups), Settings, switching user, and More. */
+    fun essential(id: String): Boolean = id in setOf(HOME, SEARCH, TONIGHT, WATCH_GROUPS, SETTINGS, PROFILES, MORE) || id.startsWith("library:") || id.startsWith("group:")
 
     /**
      * What starts on the More page: the collections and playlists libraries ([isCollectionsOrPlaylists]
