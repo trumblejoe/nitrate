@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.group_marks_marked_with
 import dev.nitrate.mobile.ui.res.group_marks_viewing
+import dev.nitrate.mobile.ui.res.viewing_group_page
 import org.jetbrains.compose.resources.stringResource
 
 /** The group whose own mark [item] shows on this page (entered from that group), or null: only the user's own Watched then. */
@@ -123,6 +124,7 @@ fun ViewingPill(actions: AppActions, item: MediaItem) {
     val current = groups.firstOrNull { it.id == viewing.groupId }
     var open by remember { mutableStateOf(false) }
     val viewingLabel = stringResource(Res.string.group_marks_viewing, (current?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text())
+    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
     androidx.compose.foundation.layout.Box {
         androidx.compose.material3.AssistChip(
             onClick = { if (groups.size == 1) viewing.switch(if (current == null) groups[0].id else null) else open = true },
@@ -144,5 +146,11 @@ fun ViewingPill(actions: AppActions, item: MediaItem) {
                 )
             }
         }
+    }
+    // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.
+    if (current != null) androidx.compose.material3.AssistChip(
+        onClick = { actions.nav.navigate(GroupRoute(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings))) },
+        label = { Text(stringResource(Res.string.viewing_group_page)) },
+    )
     }
 }

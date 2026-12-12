@@ -5000,8 +5000,10 @@ class TvScreenshotTest {
     }
 
     /** An episode's page. */
-    /** An episode entered from Will's group: the group's own mark beside Watched, and "✓ with Will" on the episodes the group has. */
-    @Test fun episodeDetailsFromAGroup() = shoot("tv-episode-details-group", setup = { c ->
+    /** An episode entered from Will's group: the group's own mark beside Watched, "✓ with Will" on the episodes the group has, and the group page beside the pill. */
+    @Test fun episodeDetailsFromAGroup() {
+        val opened = mutableListOf<Pair<String, String?>>()
+        shoot("tv-episode-details-group", setup = { c ->
         val server = c.server as dev.nitrate.testing.FakeServer
         server.partnerInfo = server.partnerInfo.copy(groups = server.partnerInfo.groups.map { if (it.id == "g1") it.copy(ownRecord = setOf("s1e1")) else it })
         c.refreshCompanionForTests()
@@ -5009,11 +5011,14 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Not watched · Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "Group: the people mark" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Mark watched")).fetchSemanticsNodes().isEmpty()) { "and not the check" }
         check(shows("Will")) { "the pill says the page is the group's" }
+        compose.onNode(androidx.compose.ui.test.hasText("Group page") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        check(opened.lastOrNull() == ("g1" to "series-1")) { "the group page opens on the show: $opened" }
     }) { c ->
         var viewing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("g1") }
-        dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, viewing, onSwitch = { viewing = it }) {
+        dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, viewing, onSwitch = { viewing = it }, onOpenGroup = { g, t -> opened += g to t }) {
             dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {})
         }
+    }
     }
 
     @Test fun episodeDetails() = shoot("tv-episode-details") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }

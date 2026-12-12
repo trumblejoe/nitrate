@@ -972,7 +972,7 @@ class ScreenshotTest {
     /**
      * An episode entered from Will's group: its own Watched and, beside it, the group's mark
      * ("Not watched · Group · Will"), which marks it in the group's record only; the episode list
-     * shows the group's marks too.
+     * shows the group's marks too; "Group page" beside the pill opens the group's page.
      */
     @Test fun episodeFromAGroup() {
         lateinit var server: dev.nitrate.testing.FakeServer
@@ -982,6 +982,8 @@ class ScreenshotTest {
             c.refreshCompanionForTests()
         }) { DetailsScreen(it, "s1e2", null, group = "g1") }
         compose.onAllNodesWithText("Watching with Will", substring = true).onFirst().assertExists()
+        // Beside the pill, the group's page.
+        compose.onAllNodesWithText("Group page").onFirst().assertExists()
         org.junit.Assert.assertTrue("only the group it was entered from", compose.onAllNodesWithText("Frank", substring = true).fetchSemanticsNodes().isEmpty())
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Not watched · Group · Will")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()

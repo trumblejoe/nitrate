@@ -66,8 +66,8 @@ class TvGroupMarks internal constructor(val container: AppContainer, val groupId
 /** The page's group marks (null: not entered from a group). */
 val LocalGroupMarks = staticCompositionLocalOf<TvGroupMarks?> { null }
 
-/** A page's viewing: Group ([groupId]) or Individual (null), and how its pill switches it. */
-class TvViewing(val container: AppContainer, val groupId: String?, val switch: ((String?) -> Unit)?)
+/** A page's viewing: Group ([groupId]) or Individual (null), how its pill switches it, and how its "Group page" opens a group's page (group id, title id). */
+class TvViewing(val container: AppContainer, val groupId: String?, val switch: ((String?) -> Unit)?, val openGroup: ((String, String?) -> Unit)? = null)
 
 /** The page's viewing (null: a page with no pill, e.g. one shown alone in a test). */
 val LocalViewing = staticCompositionLocalOf<TvViewing?> { null }
@@ -75,13 +75,14 @@ val LocalViewing = staticCompositionLocalOf<TvViewing?> { null }
 /**
  * Gives [content] (a details or playlist page) its viewing: Group (the group it was entered from,
  * or picked in its pill) or Individual ([groupId] null), and shows the marks' one question.
- * [onSwitch] is the pill's: the page redraws in the other viewing.
+ * [onSwitch] is the pill's: the page redraws in the other viewing. [onOpenGroup] opens a group's
+ * page on a title (the "Group page" button beside the pill while the page is a group's).
  */
 @Composable
-fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((String?) -> Unit)? = null, content: @Composable () -> Unit) {
+fun ProvideGroupMarks(container: AppContainer, groupId: String?, onSwitch: ((String?) -> Unit)? = null, onOpenGroup: ((String, String?) -> Unit)? = null, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val marks = remember(groupId) { groupId?.let { TvGroupMarks(container, it, scope) } }
-    val viewing = remember(groupId, onSwitch) { TvViewing(container, groupId, onSwitch) }
+    val viewing = remember(groupId, onSwitch, onOpenGroup) { TvViewing(container, groupId, onSwitch, onOpenGroup) }
     CompositionLocalProvider(LocalGroupMarks provides marks, LocalViewing provides viewing) { content() }
     marks?.let { GroupMarkQuestion(it) }
 }
@@ -101,14 +102,21 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier) {
     if (groups.isEmpty()) return
     val current = groups.firstOrNull { it.id == viewing.groupId }
     var choosing by remember { mutableStateOf(false) }
-    dev.nitrate.tv.ui.theme.OutlinedButton(
-        onClick = { if (groups.size == 1) switch(if (current == null) groups[0].id else null) else choosing = true },
-        modifier = modifier,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-    ) {
-        if (current != null) androidx.tv.material3.Icon(GroupIcon, null, Modifier.padding(end = 6.dp).size(18.dp))
-        else androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null, Modifier.padding(end = 6.dp).size(18.dp))
-        Text((current?.let { dev.nitrate.core.partners.Viewing.name(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text() + "  ▾")
+    androidx.compose.foundation.layout.Row(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+        dev.nitrate.tv.ui.theme.OutlinedButton(
+            onClick = { if (groups.size == 1) switch(if (current == null) groups[0].id else null) else choosing = true },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            if (current != null) androidx.tv.material3.Icon(GroupIcon, null, Modifier.padding(end = 6.dp).size(18.dp))
+            else androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null, Modifier.padding(end = 6.dp).size(18.dp))
+            Text((current?.let { dev.nitrate.core.partners.Viewing.name(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL).text() + "  ▾")
+        }
+        // The page is the group's: its group page (titles, where everyone is, the conversation), on this title.
+        val open = viewing.openGroup
+        if (current != null && open != null) dev.nitrate.tv.ui.theme.OutlinedButton(
+            onClick = { open(current.id, dev.nitrate.core.partners.TogetherRow.titleOf(item, standings)) },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        ) { Text(stringResource(R.string.group_page_open_group)) }
     }
     if (choosing) dev.nitrate.tv.ui.lists.TvDialog({ choosing = false }, width = 520) {
         val first = remember { FocusRequester() }
