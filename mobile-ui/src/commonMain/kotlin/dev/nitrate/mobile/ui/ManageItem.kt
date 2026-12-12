@@ -76,6 +76,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -125,6 +127,14 @@ import dev.nitrate.mobile.ui.res.manage_item_field_episode
 import dev.nitrate.mobile.ui.res.manage_item_field_lock
 import dev.nitrate.mobile.ui.res.manage_item_field_locked
 import dev.nitrate.mobile.ui.res.manage_item_field_original_title
+import dev.nitrate.mobile.ui.res.manage_item_db_differs
+import dev.nitrate.mobile.ui.res.manage_item_db_entry
+import dev.nitrate.mobile.ui.res.manage_item_db_from
+import dev.nitrate.mobile.ui.res.manage_item_db_from_ai
+import dev.nitrate.mobile.ui.res.manage_item_db_from_contributor
+import dev.nitrate.mobile.ui.res.manage_item_db_from_unknown
+import dev.nitrate.mobile.ui.res.manage_item_db_use
+import dev.nitrate.mobile.ui.res.manage_item_db_use_for
 import dev.nitrate.mobile.ui.res.manage_item_field_overview
 import dev.nitrate.mobile.ui.res.manage_item_field_rating
 import dev.nitrate.mobile.ui.res.manage_item_field_released
@@ -364,6 +374,10 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
         loaded = runCatching { server.metadata(item.id) }
         m = loaded?.getOrNull()
     }
+    // What the Nitrate Metadata DB plugin would fill, to mark the values that are the database's (none without it).
+    val db by produceState(dev.nitrate.core.admin.DatabaseValues.NONE, item.id) {
+        value = runCatching { server.databaseValues(item.id) }.getOrDefault(dev.nitrate.core.admin.DatabaseValues.NONE)
+    }
     val meta = m
     when {
         loaded == null -> { Loading(); return }
@@ -374,35 +388,48 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).fadingScroll().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             meta.path?.let { FilePathRow(it) }
+            db.entryId?.let { Text(stringResource(Res.string.manage_item_db_entry, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             ThemeMusicInfoRow(actions, item)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Field(stringResource(Res.string.manage_item_field_title), meta.name, Modifier.weight(1f)) { m = meta.copy(name = it) }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.NAME) { m = it }
             }
+            DbLine(db, dev.nitrate.core.admin.DbField.NAME, meta, stringResource(Res.string.manage_item_field_title)) { m = it }
             Field(stringResource(Res.string.manage_item_field_original_title), meta.originalTitle.orEmpty()) { m = meta.copy(originalTitle = it) }
+            DbLine(db, dev.nitrate.core.admin.DbField.ORIGINAL_TITLE, meta, stringResource(Res.string.manage_item_field_original_title)) { m = it }
             Field(stringResource(Res.string.manage_item_field_sort_title), meta.sortName.orEmpty()) { m = meta.copy(sortName = it) }
             Field(stringResource(Res.string.manage_item_field_tagline), meta.tagline.orEmpty()) { m = meta.copy(tagline = it) }
+            DbLine(db, dev.nitrate.core.admin.DbField.TAGLINE, meta, stringResource(Res.string.manage_item_field_tagline)) { m = it }
             Row(verticalAlignment = Alignment.Top) {
                 Field(stringResource(Res.string.manage_item_field_overview), meta.overview.orEmpty(), Modifier.weight(1f), lines = 5) { m = meta.copy(overview = it) }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.OVERVIEW) { m = it }
             }
+            DbLine(db, dev.nitrate.core.admin.DbField.OVERVIEW, meta, stringResource(Res.string.manage_item_field_overview)) { m = it }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Field(stringResource(Res.string.manage_item_field_year), meta.productionYear?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(productionYear = it.toIntOrNull()) }
                 Field(stringResource(Res.string.manage_item_field_released), meta.premiereDate.orEmpty(), Modifier.weight(2f)) { m = meta.copy(premiereDate = it) }
             }
-            if (item.kind == ItemKind.SERIES) Field(stringResource(Res.string.manage_item_field_ended), meta.endDate.orEmpty()) { m = meta.copy(endDate = it) }
+            DbLine(db, dev.nitrate.core.admin.DbField.YEAR, meta, stringResource(Res.string.manage_item_field_year)) { m = it }
+            DbLine(db, dev.nitrate.core.admin.DbField.PREMIERE_DATE, meta, stringResource(Res.string.manage_item_field_released)) { m = it }
+            if (item.kind == ItemKind.SERIES) {
+                Field(stringResource(Res.string.manage_item_field_ended), meta.endDate.orEmpty()) { m = meta.copy(endDate = it) }
+                DbLine(db, dev.nitrate.core.admin.DbField.END_DATE, meta, stringResource(Res.string.manage_item_field_ended)) { m = it }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Field(stringResource(Res.string.manage_item_field_age_rating), meta.officialRating.orEmpty(), Modifier.weight(1f)) { m = meta.copy(officialRating = it) }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.OFFICIAL_RATING) { m = it }
                 Field(stringResource(Res.string.manage_item_field_rating), meta.communityRating?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(communityRating = it.toFloatOrNull()) }
                 Field(stringResource(Res.string.manage_item_field_critics), meta.criticRating?.toInt()?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(criticRating = it.toFloatOrNull()) }
             }
+            DbLine(db, dev.nitrate.core.admin.DbField.OFFICIAL_RATING, meta, stringResource(Res.string.manage_item_field_age_rating)) { m = it }
             if (episodic) {
                 Text(stringResource(Res.string.manage_item_numbering), style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (item.kind == ItemKind.EPISODE) Field(stringResource(Res.string.manage_item_field_season), meta.parentIndexNumber?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(parentIndexNumber = it.toIntOrNull()) }
                     Field(if (item.kind == ItemKind.EPISODE) stringResource(Res.string.manage_item_field_episode) else stringResource(Res.string.manage_item_field_season), meta.indexNumber?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(indexNumber = it.toIntOrNull()) }
                 }
+                DbLine(db, dev.nitrate.core.admin.DbField.SEASON, meta, stringResource(Res.string.manage_item_field_season)) { m = it }
+                DbLine(db, dev.nitrate.core.admin.DbField.NUMBER, meta, if (item.kind == ItemKind.EPISODE) stringResource(Res.string.manage_item_field_episode) else stringResource(Res.string.manage_item_field_season)) { m = it }
                 if (item.kind == ItemKind.EPISODE) {
                     Text(stringResource(Res.string.manage_item_specials_order), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -410,20 +437,26 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
                         Field(stringResource(Res.string.manage_item_field_airs_before_episode), meta.airsBeforeEpisode?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsBeforeEpisode = it.toIntOrNull()) }
                         Field(stringResource(Res.string.manage_item_field_airs_after_season), meta.airsAfterSeason?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsAfterSeason = it.toIntOrNull()) }
                     }
+                    DbLine(db, dev.nitrate.core.admin.DbField.AIRS_BEFORE_SEASON, meta, stringResource(Res.string.manage_item_field_airs_before_season)) { m = it }
+                    DbLine(db, dev.nitrate.core.admin.DbField.AIRS_BEFORE_EPISODE, meta, stringResource(Res.string.manage_item_field_airs_before_episode)) { m = it }
+                    DbLine(db, dev.nitrate.core.admin.DbField.AIRS_AFTER_SEASON, meta, stringResource(Res.string.manage_item_field_airs_after_season)) { m = it }
                 }
             }
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) { ChipList(stringResource(Res.string.manage_item_genres), meta.genres) { m = meta.copy(genres = it) } }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.GENRES) { m = it }
             }
+            DbLine(db, dev.nitrate.core.admin.DbField.GENRES, meta, stringResource(Res.string.manage_item_genres)) { m = it }
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) { ChipList(stringResource(Res.string.manage_item_tags), meta.tags) { m = meta.copy(tags = it) } }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.TAGS) { m = it }
             }
+            DbLine(db, dev.nitrate.core.admin.DbField.TAGS, meta, stringResource(Res.string.manage_item_tags)) { m = it }
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) { ChipList(stringResource(Res.string.manage_item_studios), meta.studios) { m = meta.copy(studios = it) } }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.STUDIOS) { m = it }
             }
+            DbLine(db, dev.nitrate.core.admin.DbField.STUDIOS, meta, stringResource(Res.string.manage_item_studios)) { m = it }
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) { PeopleEditor(meta.people) { m = meta.copy(people = it) } }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.CAST) { m = it }
@@ -462,6 +495,40 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
             })
         }
     }
+}
+
+/**
+ * Under a field: whether its value is the Nitrate Metadata DB's (and where the database got it), or
+ * what the database has instead, with Use. Nothing when the database has no value for it.
+ */
+@Composable
+private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate.core.admin.DbField, meta: ItemMetadata, label: String, onUse: (ItemMetadata) -> Unit) {
+    val mark = db.mark(field, meta) ?: return
+    when (mark) {
+        is dev.nitrate.core.admin.DbMark.Same -> Text(
+            dbSource(mark.source), style = MaterialTheme.typography.labelSmall, color = accentColor(),
+            modifier = Modifier.padding(start = 4.dp),
+        )
+        is dev.nitrate.core.admin.DbMark.Differs -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 4.dp)) {
+            Text(
+                stringResource(Res.string.manage_item_db_differs, mark.theirs), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            val useFor = stringResource(Res.string.manage_item_db_use_for, label)
+            TextButton(onClick = { onUse(db.use(field, meta)) }, modifier = Modifier.semantics { contentDescription = useFor }) {
+                Text(stringResource(Res.string.manage_item_db_use))
+            }
+        }
+    }
+}
+
+/** Where a database value came from, in words. */
+@Composable
+private fun dbSource(source: dev.nitrate.core.admin.FieldSource?): String = when {
+    source == null -> stringResource(Res.string.manage_item_db_from_unknown)
+    source.byContributor -> stringResource(Res.string.manage_item_db_from_contributor)
+    source.aiGenerated -> stringResource(Res.string.manage_item_db_from_ai, source.name.orEmpty())
+    else -> stringResource(Res.string.manage_item_db_from, source.name.orEmpty())
 }
 
 @Composable

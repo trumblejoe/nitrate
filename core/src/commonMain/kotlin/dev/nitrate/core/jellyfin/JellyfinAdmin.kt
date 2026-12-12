@@ -294,6 +294,30 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
         }
     }
 
+    /**
+     * The Nitrate Metadata DB plugin's values for a title (its own route, open to anyone who can see
+     * the title). Only a hint for the Details tab: without the plugin (404) or on any refusal, none.
+     */
+    suspend fun databaseValues(itemId: String): dev.nitrate.core.admin.DatabaseValues {
+        val o = try {
+            JellyfinJson.parseToJsonElement(c.get("NitrateMetadataDb", "Items", dashless(itemId), "Values").bodyAsText()) as? JsonObject
+        } catch (e: ClientRequestException) {
+            if (e.response.status.value in 400..499) null else throw e
+        } ?: return dev.nitrate.core.admin.DatabaseValues.NONE
+        val entry = o.ci("entryId")?.jsonPrimitive?.contentOrNull ?: return dev.nitrate.core.admin.DatabaseValues.NONE
+        val fields = dev.nitrate.core.admin.DbField.entries
+        val sources = o.ci("sources") as? JsonObject ?: JsonObject(emptyMap())
+        return dev.nitrate.core.admin.DatabaseValues(
+            entryId = entry,
+            values = fields.filter { !it.isList }.mapNotNull { f -> (o.ci(f.wire) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let { f to it } }.toMap(),
+            lists = fields.filter { it.isList }.associateWith { f -> o.ci(f.wire)?.strings().orEmpty() },
+            sources = fields.mapNotNull { f ->
+                val s = sources.ci(f.wire) as? JsonObject ?: return@mapNotNull null
+                f to dev.nitrate.core.admin.FieldSource(s.ci("source")?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null, s.ci("aiGenerated")?.jsonPrimitive?.booleanOrNull == true)
+            }.toMap(),
+        )
+    }
+
     suspend fun externalIdFields(itemId: String): List<dev.nitrate.core.admin.ExternalIdField> =
         (if (viaCompanion()) JellyfinJson.parseToJsonElement(editor("GET", "Items", item(itemId), "ExternalIdInfos").bodyAsText()) else json("Items", itemId, "ExternalIdInfos")).jsonArray.mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null

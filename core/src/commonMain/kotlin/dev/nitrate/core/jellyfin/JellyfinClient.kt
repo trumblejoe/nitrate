@@ -1913,6 +1913,7 @@ class JellyfinClient(
     override suspend fun saveMetadata(metadata: ItemMetadata) = admin.saveMetadata(metadata)
     override suspend fun remoteSearch(item: MediaItem, name: String, year: Int?, providerIds: Map<String, String>): List<RemoteMatch> = admin.remoteSearch(item, name, year, providerIds)
     override suspend fun externalIdFields(itemId: String) = admin.externalIdFields(itemId)
+    override suspend fun databaseValues(itemId: String) = admin.databaseValues(itemId)
     override suspend fun libraryMetadataSettings() = admin.libraryMetadataSettings()
     override suspend fun saveLibraryMetadataSettings(settings: dev.nitrate.core.admin.LibraryMetadataSettings) = admin.saveLibraryMetadataSettings(settings)
     override suspend fun metadataLanguages() = admin.metadataLanguages()

@@ -5359,6 +5359,12 @@ class TvScreenshotTest {
 
     @Test fun manageItem() = shoot("tv-manage-item") { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
 
+    /** Manage → Details with the Nitrate Metadata DB plugin: values that are the database's marked with their source, others with the database's and Use. */
+    @Test fun manageItemDatabase() = shoot("tv-manage-item-database", setup = { c -> (c.server as FakeServer).metadataDbMatched = true }, act = {
+        compose.onAllNodesWithText("From Nitrate Metadata DB: Wikidata").onFirst().assertExists()
+        compose.onAllNodesWithText("Nitrate Metadata DB has: Nitrate").onFirst().assertExists()
+    }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1") }
+
     @Test fun serverAdmin() = shoot("tv-server-admin") { c -> dev.nitrate.tv.ui.admin.ServerAdminScreen(c.server) }
 
     /** Manage → Refresh for an admin with the Companion's credits report: the Credits check in a few words (Copy is on the phone). */

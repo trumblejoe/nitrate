@@ -40,6 +40,15 @@
     <string name="manage_item_load_metadata_failed">Could not load metadata: %1$s</string>
     <string name="manage_item_field_title">Title</string>
     <string name="manage_item_field_original_title">Original title</string>
+    <!-- ManageItem.kt: each value against the Nitrate Metadata DB plugin's (Jellyfin keeps no record of which provider gave which value) -->
+    <string name="manage_item_db_entry">Matched to Nitrate Metadata DB entry %1$s. Values that are the database's are marked.</string>
+    <string name="manage_item_db_from">From Nitrate Metadata DB: %1$s</string>
+    <string name="manage_item_db_from_ai">From Nitrate Metadata DB: %1$s, written by an AI</string>
+    <string name="manage_item_db_from_contributor">From Nitrate Metadata DB: added by a contributor</string>
+    <string name="manage_item_db_from_unknown">From Nitrate Metadata DB</string>
+    <string name="manage_item_db_differs">Nitrate Metadata DB has: %1$s</string>
+    <string name="manage_item_db_use">Use</string>
+    <string name="manage_item_db_use_for">Use the Nitrate Metadata DB value for %1$s</string>
     <string name="manage_item_field_sort_title">Sort title</string>
     <string name="manage_item_field_tagline">Tagline</string>
     <string name="manage_item_field_overview">Overview</string>

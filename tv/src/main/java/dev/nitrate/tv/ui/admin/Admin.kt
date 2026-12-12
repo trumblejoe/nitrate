@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.admin
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.saidText
 import dev.nitrate.android.words.string
@@ -155,11 +157,44 @@ fun ManageItemScreen(
 }
 
 @Composable
-private fun LabeledField(label: String, value: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+private fun LabeledField(label: String, value: String, modifier: Modifier = Modifier, below: (@Composable () -> Unit)? = null, onChange: (String) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TvTextField(value, onChange, placeholder = label)
+        below?.invoke()
     }
+}
+
+/**
+ * Under a field: whether its value is the Nitrate Metadata DB's (and where the database got it), or
+ * what the database has instead, with Use. Nothing when the database has no value for it.
+ */
+@Composable
+private fun DbLine(db: dev.nitrate.core.admin.DatabaseValues, field: dev.nitrate.core.admin.DbField, meta: ItemMetadata, label: String, onUse: (ItemMetadata) -> Unit) {
+    val mark = db.mark(field, meta) ?: return
+    when (mark) {
+        is dev.nitrate.core.admin.DbMark.Same -> Text(dbSource(mark.source), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        is dev.nitrate.core.admin.DbMark.Differs -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(R.string.admin_db_differs, mark.theirs), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            val useFor = stringResource(R.string.admin_db_use_for, label)
+            OutlinedButton(
+                onClick = { onUse(db.use(field, meta)) },
+                modifier = Modifier.semantics { contentDescription = useFor },
+            ) { Text(stringResource(R.string.admin_db_use)) }
+        }
+    }
+}
+
+/** Where a database value came from, in words. */
+@Composable
+private fun dbSource(source: dev.nitrate.core.admin.FieldSource?): String = when {
+    source == null -> stringResource(R.string.admin_db_from_unknown)
+    source.byContributor -> stringResource(R.string.admin_db_from_contributor)
+    source.aiGenerated -> stringResource(R.string.admin_db_from_ai, source.name.orEmpty())
+    else -> stringResource(R.string.admin_db_from, source.name.orEmpty())
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -170,6 +205,10 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     LaunchedEffect(item.id) { runCatching { repository.metadata(item.id) }.onSuccess { m = it }.onFailure { error = it.said() } }
+    // What the Nitrate Metadata DB plugin would fill, to mark the values that are the database's (none without it).
+    val db by produceState(dev.nitrate.core.admin.DatabaseValues.NONE, item.id) {
+        value = runCatching { repository.databaseValues(item.id) }.getOrDefault(dev.nitrate.core.admin.DatabaseValues.NONE)
+    }
     val meta = m ?: run { Text(error?.let { stringResource(R.string.admin_load_failed, it) } ?: stringResource(R.string.admin_loading)); return }
     var newGenre by remember { mutableStateOf("") }
     val theme by produceState<Result<dev.nitrate.core.model.ThemeMusicInfo>?>(null, item.id) { value = runCatching { repository.themeMusicInfo(item.id) } }
@@ -179,8 +218,12 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
     fun toggleLock(f: dev.nitrate.core.admin.LockableField) {
         m = meta.copy(lockedFields = (if (f in locked) locked - f else locked + f).sortedBy { it.ordinal }.map { it.wire })
     }
+    fun mark(field: dev.nitrate.core.admin.DbField, label: String): @Composable () -> Unit = { DbLine(db, field, meta, label) { m = it } }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().fadingEdges(listState), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp)) {
+        db.entryId?.let { entry ->
+            item { Text(stringResource(R.string.admin_db_entry, entry), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         // Where the file is on the server: folder and file names often say which film or edition it is.
         meta.path?.let { path ->
             item {
@@ -213,28 +256,28 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LabeledField(stringResource(R.string.admin_field_title), meta.name, Modifier.weight(2f)) { m = meta.copy(name = it) }
+                LabeledField(stringResource(R.string.admin_field_title), meta.name, Modifier.weight(2f), below = mark(dev.nitrate.core.admin.DbField.NAME, stringResource(R.string.admin_field_title))) { m = meta.copy(name = it) }
                 LabeledField(stringResource(R.string.admin_field_sort_title), meta.sortName.orEmpty(), Modifier.weight(1f)) { m = meta.copy(sortName = it) }
-                LabeledField(stringResource(R.string.admin_field_original_title), meta.originalTitle.orEmpty(), Modifier.weight(1f)) { m = meta.copy(originalTitle = it) }
+                LabeledField(stringResource(R.string.admin_field_original_title), meta.originalTitle.orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.ORIGINAL_TITLE, stringResource(R.string.admin_field_original_title))) { m = meta.copy(originalTitle = it) }
             }
         }
-        item { LabeledField(stringResource(R.string.admin_field_tagline), meta.tagline.orEmpty()) { m = meta.copy(tagline = it) } }
-        item { LabeledField(stringResource(R.string.admin_field_overview), meta.overview.orEmpty()) { m = meta.copy(overview = it) } }
+        item { LabeledField(stringResource(R.string.admin_field_tagline), meta.tagline.orEmpty(), below = mark(dev.nitrate.core.admin.DbField.TAGLINE, stringResource(R.string.admin_field_tagline))) { m = meta.copy(tagline = it) } }
+        item { LabeledField(stringResource(R.string.admin_field_overview), meta.overview.orEmpty(), below = mark(dev.nitrate.core.admin.DbField.OVERVIEW, stringResource(R.string.admin_field_overview))) { m = meta.copy(overview = it) } }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LabeledField(stringResource(R.string.admin_field_year), meta.productionYear?.toString().orEmpty(), Modifier.weight(1f)) { m = meta.copy(productionYear = it.toIntOrNull()) }
-                LabeledField(stringResource(R.string.admin_field_released), meta.premiereDate.orEmpty(), Modifier.weight(1f)) { m = meta.copy(premiereDate = it) }
-                LabeledField(stringResource(R.string.admin_field_age_rating), meta.officialRating.orEmpty(), Modifier.weight(1f)) { m = meta.copy(officialRating = it) }
+                LabeledField(stringResource(R.string.admin_field_year), meta.productionYear?.toString().orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.YEAR, stringResource(R.string.admin_field_year))) { m = meta.copy(productionYear = it.toIntOrNull()) }
+                LabeledField(stringResource(R.string.admin_field_released), meta.premiereDate.orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.PREMIERE_DATE, stringResource(R.string.admin_field_released))) { m = meta.copy(premiereDate = it) }
+                LabeledField(stringResource(R.string.admin_field_age_rating), meta.officialRating.orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.OFFICIAL_RATING, stringResource(R.string.admin_field_age_rating))) { m = meta.copy(officialRating = it) }
                 LabeledField(stringResource(R.string.admin_field_rating), meta.communityRating?.toString().orEmpty(), Modifier.weight(1f)) { m = meta.copy(communityRating = it.toFloatOrNull()) }
             }
         }
         if (item.kind == ItemKind.EPISODE) item {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LabeledField(stringResource(R.string.admin_field_season), meta.parentIndexNumber?.toString().orEmpty(), Modifier.weight(1f)) { m = meta.copy(parentIndexNumber = it.toIntOrNull()) }
-                LabeledField(stringResource(R.string.admin_field_episode), meta.indexNumber?.toString().orEmpty(), Modifier.weight(1f)) { m = meta.copy(indexNumber = it.toIntOrNull()) }
-                LabeledField(stringResource(R.string.admin_field_airs_before_season), meta.airsBeforeSeason?.toString().orEmpty(), Modifier.weight(1f)) { m = meta.copy(airsBeforeSeason = it.toIntOrNull()) }
-                LabeledField(stringResource(R.string.admin_field_airs_before_episode), meta.airsBeforeEpisode?.toString().orEmpty(), Modifier.weight(1f)) { m = meta.copy(airsBeforeEpisode = it.toIntOrNull()) }
-                LabeledField(stringResource(R.string.admin_field_airs_after_season), meta.airsAfterSeason?.toString().orEmpty(), Modifier.weight(1f)) { m = meta.copy(airsAfterSeason = it.toIntOrNull()) }
+                LabeledField(stringResource(R.string.admin_field_season), meta.parentIndexNumber?.toString().orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.SEASON, stringResource(R.string.admin_field_season))) { m = meta.copy(parentIndexNumber = it.toIntOrNull()) }
+                LabeledField(stringResource(R.string.admin_field_episode), meta.indexNumber?.toString().orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.NUMBER, stringResource(R.string.admin_field_episode))) { m = meta.copy(indexNumber = it.toIntOrNull()) }
+                LabeledField(stringResource(R.string.admin_field_airs_before_season), meta.airsBeforeSeason?.toString().orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.AIRS_BEFORE_SEASON, stringResource(R.string.admin_field_airs_before_season))) { m = meta.copy(airsBeforeSeason = it.toIntOrNull()) }
+                LabeledField(stringResource(R.string.admin_field_airs_before_episode), meta.airsBeforeEpisode?.toString().orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.AIRS_BEFORE_EPISODE, stringResource(R.string.admin_field_airs_before_episode))) { m = meta.copy(airsBeforeEpisode = it.toIntOrNull()) }
+                LabeledField(stringResource(R.string.admin_field_airs_after_season), meta.airsAfterSeason?.toString().orEmpty(), Modifier.weight(1f), below = mark(dev.nitrate.core.admin.DbField.AIRS_AFTER_SEASON, stringResource(R.string.admin_field_airs_after_season))) { m = meta.copy(airsAfterSeason = it.toIntOrNull()) }
             }
         }
         item {
@@ -243,6 +286,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     meta.genres.forEach { g -> FilterChip(selected = true, onClick = { m = meta.copy(genres = meta.genres - g) }) { Text("$g  ✕") } }
                 }
+                mark(dev.nitrate.core.admin.DbField.GENRES, stringResource(R.string.admin_genres_remove))()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(320.dp)) { TvTextField(newGenre, { newGenre = it }, placeholder = stringResource(R.string.admin_add_genre)) }
                     OutlinedButton(onClick = { if (newGenre.isNotBlank()) m = meta.copy(genres = meta.genres + newGenre.trim()); newGenre = "" }) { Text(stringResource(R.string.admin_add)) }

@@ -412,6 +412,24 @@ class FakeServer : MediaServer {
             path = "/media/Movies/${i.name} (${i.productionYear})/${i.name} (${i.productionYear}) - Bluray-1080p.mkv",
         )
     }
+    /** Set: the Nitrate Metadata DB plugin is on the server and every title matches an entry, agreeing on some values and not others. */
+    var metadataDbMatched = false
+    override suspend fun databaseValues(itemId: String): dev.nitrate.core.admin.DatabaseValues {
+        if (!metadataDbMatched) return dev.nitrate.core.admin.DatabaseValues.NONE
+        val m = metadata(itemId)
+
+        return dev.nitrate.core.admin.DatabaseValues(
+            entryId = "mv-8f2h4j6k",
+            values = mapOf(dev.nitrate.core.admin.DbField.NAME to m.name, dev.nitrate.core.admin.DbField.YEAR to m.productionYear.toString(), dev.nitrate.core.admin.DbField.PREMIERE_DATE to "2023-10-20", dev.nitrate.core.admin.DbField.OVERVIEW to "A projectionist finds a reel that should not exist, and the cinema it came from.", dev.nitrate.core.admin.DbField.ORIGINAL_TITLE to m.name),
+            lists = mapOf(dev.nitrate.core.admin.DbField.GENRES to m.genres, dev.nitrate.core.admin.DbField.TAGS to listOf("cult", "Film archive")),
+            sources = mapOf(
+                dev.nitrate.core.admin.DbField.NAME to dev.nitrate.core.admin.FieldSource("wikidata"),
+                dev.nitrate.core.admin.DbField.YEAR to dev.nitrate.core.admin.FieldSource("wikidata"),
+                dev.nitrate.core.admin.DbField.GENRES to dev.nitrate.core.admin.FieldSource("contributor"),
+                dev.nitrate.core.admin.DbField.ORIGINAL_TITLE to dev.nitrate.core.admin.FieldSource("wikipedia:en", aiGenerated = true),
+            ),
+        )
+    }
     override suspend fun remoteSearch(item: MediaItem, name: String, year: Int?, providerIds: Map<String, String>) = listOf(
         dev.nitrate.core.admin.RemoteMatch("Nitrate", 2023, "A projectionist discovers a reel that shouldn't exist.", art("m1-poster"), "TheMovieDb", mapOf("Tmdb" to "12345"), "{}"),
         dev.nitrate.core.admin.RemoteMatch("Nitrate (Director's Cut)", 2024, null, art("m3-poster"), "TheMovieDb", mapOf("Tmdb" to "67890"), "{}"),

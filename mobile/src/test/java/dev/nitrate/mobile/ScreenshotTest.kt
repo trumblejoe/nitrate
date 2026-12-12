@@ -2824,6 +2824,17 @@ class ScreenshotTest {
 
     @Test fun manageDetails() = shoot("phone-manage-details") { ManageItemScreen(it, "m1") }
 
+    /** Manage → Details with the Nitrate Metadata DB plugin: values that are the database's marked with their source, others with the database's and Use. */
+    @Test fun manageDetailsDatabase() = shoot("phone-manage-details-database", setup = { c -> (c.server as FakeServer).metadataDbMatched = true }, act = {
+        compose.onAllNodesWithText("From Nitrate Metadata DB: Wikidata").onFirst().assertExists()
+        // The original title is the first that differs: Use takes the database's.
+        compose.onAllNodesWithText("Nitrate Metadata DB has: Nitrate").onFirst().assertExists()
+        compose.onAllNodesWithText("Use").onFirst().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("From Nitrate Metadata DB: Wikipedia (en), written by an AI").onFirst().assertExists()
+        compose.onAllNodesWithText("Nitrate Metadata DB has: 2023-10-20").onFirst().performScrollTo().assertExists()
+    }) { ManageItemScreen(it, "m1") }
+
     @Test fun serverAdmin() = shoot("phone-server-admin") { ServerAdminScreen(it) }
 
     /** Manage → Refresh for an admin whose Companion has the credits report: the Credits check in a few words, and Copy report. */

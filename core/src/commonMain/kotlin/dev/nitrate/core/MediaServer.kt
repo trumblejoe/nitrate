@@ -540,6 +540,13 @@ interface MediaServer {
     /** Identify by ID: with [providerIds] (e.g. Tmdb → 603) the providers look the title up by them. */
     suspend fun remoteSearch(item: MediaItem, name: String, year: Int?, providerIds: Map<String, String>): List<RemoteMatch> = unsupported()
 
+    /**
+     * What the Nitrate Metadata DB plugin would fill for this title, to mark which of its values are
+     * the database's ([dev.nitrate.core.admin.DatabaseValues.NONE] without the plugin, or when the
+     * title matches no entry).
+     */
+    suspend fun databaseValues(itemId: String): dev.nitrate.core.admin.DatabaseValues = dev.nitrate.core.admin.DatabaseValues.NONE
+
     /** The IDs the server's providers accept for this title (Jellyfin's ExternalIdInfos). */
     suspend fun externalIdFields(itemId: String): List<dev.nitrate.core.admin.ExternalIdField> = emptyList()
     suspend fun applyMatch(itemId: String, match: RemoteMatch, replaceImages: Boolean): Unit = unsupported()
