@@ -216,6 +216,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onMore = { nav.navigate(MoreRoute, fromHome) },
                 onPlaylist = { id -> nav.navigate(PlaylistRoute(id), fromHome) },
                 onTitle = { item -> nav.openItem(item) },
+                onPlayTitle = { item -> if (item.isPlayable || dev.nitrate.core.playback.PlayTargets.needsEpisode(item)) gate.play(item) else nav.openItem(item) },
                 onPreviewWanted = menuPreviewFetch,
                 onSection = { stop, section ->
                     startSection.set(stop, section)

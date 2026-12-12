@@ -48,6 +48,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import dev.nitrate.tv.ui.components.onPlayKey
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
@@ -108,6 +109,8 @@ internal fun MenuPopup(
     modifier: Modifier = Modifier,
     /** Opens a title from the preview row (null: the row only shows). */
     openTitle: ((dev.nitrate.core.model.MediaItem) -> Unit)? = null,
+    /** Plays a title from the preview row with the remote's Play key (null: Play does nothing there). */
+    playTitle: ((dev.nitrate.core.model.MediaItem) -> Unit)? = null,
     /** Asks for titles for a stop shown with none kept (its page never opened on this device). */
     wantPreview: ((String) -> Unit)? = null,
 ) {
@@ -247,6 +250,7 @@ internal fun MenuPopup(
                     held = held,
                     shuffle = shuffle,
                     openTitle = openTitle,
+                    playTitle = playTitle,
                     rowFocus = firstTitle,
                 )
             }
@@ -263,7 +267,7 @@ internal fun MenuPopup(
  * - The picture: the focused title's, else the first title's; the page's own only where it has no titles.
  * - What's waiting there (core `MenuPreview`: in progress, next up, recently added, then a few picked
  *   at random), from what was last loaded for the page or section in focus. Down from the buttons
- *   reaches them; OK opens the title's page ([openTitle]; without it they only show).
+ *   reaches them; OK opens the title's page ([openTitle]; without it they only show), Play plays it ([playTitle]).
  *
  * [showing] is the section the page shows (focus starts there); [focusedTile] the button in focus.
  */
@@ -282,6 +286,7 @@ private fun StopPane(
     /** This opening's shuffle: the titles picked at random change each time the menu opens. */
     shuffle: Int,
     openTitle: ((dev.nitrate.core.model.MediaItem) -> Unit)?,
+    playTitle: ((dev.nitrate.core.model.MediaItem) -> Unit)?,
     /** The row's first title (▶ from a line with no buttons, ▼ from the buttons). */
     rowFocus: FocusRequester,
 ) {
@@ -411,6 +416,7 @@ private fun StopPane(
                         modifier = Modifier.weight(1f)
                             .then(if (i == 0) Modifier.focusRequester(rowFocus) else Modifier)
                             .onFocusChanged { if (it.isFocused) cardFocus = p.item.id }
+                            .then(if (openTitle != null) Modifier.onPlayKey(playTitle?.let { play -> { onChoose { play(p.item) } } }) else Modifier)
                             .then(if (i == picks.lastIndex) Modifier.focusProperties { right = FocusRequester.Cancel } else Modifier),
                     )
                 }

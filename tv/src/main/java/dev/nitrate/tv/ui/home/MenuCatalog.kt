@@ -127,6 +127,8 @@ class MenuActions(
     val onSection: (String, String) -> Unit = { _, _ -> },
     /** A title from the pop-up's preview row: its page. */
     val onTitle: ((MediaItem) -> Unit)? = null,
+    /** A title from the pop-up's preview row with the remote's Play key: plays it (through the guards). */
+    val onPlayTitle: ((MediaItem) -> Unit)? = null,
     /** The pop-up showing a stop (by id) that has no titles kept: fetch a few for it (rememberMenuPreviewFetch). */
     val onPreviewWanted: ((String) -> Unit)? = null,
 )
@@ -144,11 +146,13 @@ class MenuCatalog(
     val signOut: (() -> Unit)? = null,
     /** Opening a title's page, from the pop-up's preview row (null: the row only shows). */
     val openTitle: ((MediaItem) -> Unit)? = null,
+    /** Playing a title from the pop-up's preview row with the remote's Play key (null: Play does nothing there). */
+    val playTitle: ((MediaItem) -> Unit)? = null,
     /** Asks for titles for a stop the pop-up shows with none kept (null: it never asks). */
     val wantPreview: ((String) -> Unit)? = null,
 ) {
     /** The same stops with [id] underlined as the page you're on. */
-    fun current(id: String) = MenuCatalog(entries.mapValues { (k, e) -> e.copy(selected = k == id) }, defaults, nowPlaying, moreDefaults, signOut, openTitle, wantPreview)
+    fun current(id: String) = MenuCatalog(entries.mapValues { (k, e) -> e.copy(selected = k == id) }, defaults, nowPlaying, moreDefaults, signOut, openTitle, playTitle, wantPreview)
 
     /** Stop ids that exist, groups included. */
     fun available(prefs: DisplayPrefs): Set<String> = entries.keys + prefs.tvMenuGroups.map { MenuStops.group(it.id) }
@@ -277,6 +281,7 @@ fun menuCatalog(
         moreDefaults = MenuStops.defaultMore(list.map { it.id }) { it in listsLike },
         signOut = actions.onSignOut,
         openTitle = actions.onTitle,
+        playTitle = actions.onPlayTitle,
         wantPreview = actions.onPreviewWanted,
     )
 }
