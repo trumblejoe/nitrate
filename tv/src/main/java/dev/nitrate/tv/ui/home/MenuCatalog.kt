@@ -108,6 +108,8 @@ class MenuActions(
     val onChannels: (() -> Unit)? = null,
     /** "What should we watch?" (a movie night), null where it can't open. */
     val onTonight: (() -> Unit)? = null,
+    /** Watch groups (the user's groups' pages), null without the Companion's watch groups or any group. */
+    val onWatchGroups: (() -> Unit)? = null,
     val onComics: () -> Unit = {},
     val onSettings: () -> Unit = {},
     val onProfiles: () -> Unit = {},
@@ -255,6 +257,7 @@ fun menuCatalog(
         add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_search), NavIcons.search, id = MenuStops.SEARCH, onClick = actions.onSearch))
         add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_home), NavIcons.home, id = MenuStops.HOME, onClick = actions.onHome))
         actions.onTonight?.let { add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_tonight), NavIcons.tonight, id = MenuStops.TONIGHT, onClick = it)) }
+        actions.onWatchGroups?.let { add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_watch_groups), NavIcons.together, id = MenuStops.WATCH_GROUPS, onClick = it)) }
         libraries.forEach { lib -> add(NavEntry(lib.name, NavIcons.library(lib), id = MenuStops.library(lib.id)) { actions.onLibrary(lib) }) }
         pages.forEach { p -> add(NavEntry(p.title, NavIcons.pages, id = MenuStops.page(p.id)) { actions.onPage(p.id) }) }
         playlists.forEach { (id, name) -> add(NavEntry(name, NavIcons.playlist, id = MenuStops.playlist(id)) { actions.onPlaylist(id) }) }

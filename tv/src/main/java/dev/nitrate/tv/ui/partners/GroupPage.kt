@@ -461,3 +461,51 @@ private fun WholeConversation(shown: ShownConversation?, onSeen: () -> Unit, onC
         }
     }
 }
+
+/**
+ * The menu's Watch groups stop (with more than one group; one group opens its page straight away):
+ * each group as its first title's poster with who's in it, OK opening the group's page, and
+ * Manage watch groups (Settings → Watch groups: invitations, schedules, inviting, leaving).
+ */
+@Composable
+fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) -> Unit, onManage: () -> Unit) {
+    val info by container.partners.collectAsState()
+    LaunchedEffect(Unit) { container.refreshPartners() }
+    val groups = info?.groups.orEmpty()
+    val first = remember { FocusRequester() }
+    // The cards' row runs to the screen's edges (its padding inside it), so a focused card grows without being clipped.
+    Column(Modifier.fillMaxSize().padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.watch_partners_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 58.dp))
+        if (groups.isEmpty()) Text(
+            if (info == null) stringResource(R.string.watch_partners_loading) else stringResource(R.string.watch_partners_none_yet),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 58.dp),
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(28.dp), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 20.dp)) {
+            items(groups, key = { it.id }) { g ->
+                val names = g.titleNames.text()
+                val people = g.label.text()
+                val spoken = stringResource(R.string.watch_groups_card, names, people)
+                Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Card(
+                        onClick = { onOpenGroup(g.id) },
+                        modifier = Modifier.width(150.dp).height(225.dp).semantics { contentDescription = spoken }
+                            .then(if (g.id == groups.first().id) Modifier.focusRequester(first) else Modifier),
+                        shape = CardDefaults.shape(MaterialTheme.shapes.medium),
+                        border = themedCardFrame(),
+                    ) {
+                        (g.titles.firstOrNull()?.let { MediaItem(it.id, it.name, ItemKind.SERIES) } ?: MediaItem(g.seriesId, g.seriesName, ItemKind.SERIES))
+                            .let { container.server.imageUrl(it, ImageKind.PRIMARY, 400) }
+                            ?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    }
+                    Text(names, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                    Avatars(g.others.map { it.name })
+                    Text(stringResource(R.string.watch_partners_with_label, people), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        OutlinedButton(onClick = onManage, modifier = Modifier.padding(horizontal = 58.dp).then(if (groups.isEmpty()) Modifier.focusRequester(first) else Modifier)) {
+            Text(stringResource(R.string.watch_groups_manage))
+        }
+    }
+    LaunchedEffect(groups.isEmpty()) { delay(80); runCatching { first.requestFocus() } }
+}

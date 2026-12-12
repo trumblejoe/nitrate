@@ -670,6 +670,9 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.GroupScreen(it, "g2") }
 
+    /** The user's watch groups (Home's Watching together heading): each group's poster, titles, people and line, Manage watch groups below. */
+    @Test fun watchGroups() = shoot("phone-watch-groups", setup = { c -> c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WatchGroupsScreen(it) }
+
     /** The group's whole conversation: headings where it was said, the user's own on the right, further on locked, the message box. */
     @Test fun groupConversation() = shoot("phone-group-conversation", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")

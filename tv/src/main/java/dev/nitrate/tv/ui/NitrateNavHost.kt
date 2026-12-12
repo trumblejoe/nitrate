@@ -168,6 +168,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     // Watch partners: the server's Companion plugin has them and the plugin is on.
     val partnersOn = companion?.features?.contains(dev.nitrate.core.partners.WatchPartners.FEATURE) == true &&
         dev.nitrate.core.partners.WatchPartnersPlugin.ID in enabledIds
+    // The menu's Watch groups stop: with the Companion's watch groups and at least one group.
+    val partnersInfo by container.partners.collectAsState()
+    val watchGroupsOn = partnersOn && partnersInfo?.groups.orEmpty().isNotEmpty()
     // The Watching together row's cards: handled (and the row shown) unless Watch groups is off here or the
     // server is known to lack it; before its answer this run the row shows at once, as it loaded.
     val togetherRowOn = dev.nitrate.core.partners.WatchPartnersPlugin.ID in enabledIds &&
@@ -184,7 +187,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     val startSection = remember { dev.nitrate.tv.ui.home.StartSection() }
     val resources = androidx.compose.ui.platform.LocalContext.current.resources
     val saySection = dev.nitrate.android.words.rememberSay(*dev.nitrate.core.pages.PageSections.labelKeys)
-    val menuCatalog = remember(libraries, customPages, nav, channelsOn, menuPlaylists, menuSections, saySection, menuPreviewFetch) {
+    val menuCatalog = remember(libraries, customPages, nav, channelsOn, watchGroupsOn, menuPlaylists, menuSections, saySection, menuPreviewFetch) {
         dev.nitrate.tv.ui.home.menuCatalog(
             resources, libraries, customPages, playlists = menuPlaylists, sections = menuSections, say = saySection, actions =
             dev.nitrate.tv.ui.home.MenuActions(
@@ -200,6 +203,11 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onPages = { nav.navigate(PagesRoute, fromHome) },
                 onChannels = if (channelsOn) ({ nav.navigate(ChannelsRoute, fromHome) }) else null,
                 onTonight = { nav.navigate(MovieNightRoute, fromHome) },
+                // One group: straight to its page; more: the list of them.
+                onWatchGroups = if (watchGroupsOn) ({
+                    val groups = container.partners.value?.groups.orEmpty()
+                    if (groups.size == 1) nav.navigate(GroupRoute(groups.single().id), fromHome) else nav.navigate(WatchGroupsRoute, fromHome)
+                }) else null,
                 onComics = { nav.navigate(CatalogsRoute, fromHome) },
                 onSettings = { nav.navigate(SettingsHubRoute, fromHome) },
                 onProfiles = { nav.navigate(ProfilesRoute) },
@@ -409,6 +417,11 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     val title = runCatching { container.server.getItem(id) }.getOrNull()
                     if (title == null) nav.navigate(DetailsRoute(id, group = group)) else nav.openItem(title, group)
                 }
+            }
+        }
+        composable<WatchGroupsRoute> {
+            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.WATCH_GROUPS, overlay = false) {
+                dev.nitrate.tv.ui.partners.WatchGroupsScreen(container, onOpenGroup = { id -> nav.navigate(GroupRoute(id)) }, onManage = { nav.navigate(WatchPartnersRoute) })
             }
         }
         composable<GroupRoute> { entry ->

@@ -83,6 +83,8 @@ import org.jetbrains.compose.resources.stringResource
 /** A watch group's page ([titleId]: which of its titles to show first). */
 @Serializable data class GroupRoute(val groupId: String, val titleId: String? = null)
 /** A watch group's whole conversation on one of its titles. */
+/** The user's watch groups (Home's Watching together heading, with more than one group). */
+@Serializable object WatchGroupsRoute
 @Serializable data class GroupChatRoute(val groupId: String, val titleId: String)
 @Serializable data class PersonRoute(val personId: String, val name: String, val studio: String? = null, val year: Int? = null)
 
@@ -538,6 +540,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             }
             screen<PlaylistRoute> { entry -> entry.toRoute<PlaylistRoute>().let { r -> PlaylistScreen(actions, r.playlistId, group = r.group, at = r.at) } }
             screen<GroupRoute> { entry -> entry.toRoute<GroupRoute>().let { r -> GroupScreen(actions, r.groupId, r.titleId) } }
+            screen<WatchGroupsRoute> { WatchGroupsScreen(actions) }
             screen<GroupChatRoute> { entry -> entry.toRoute<GroupChatRoute>().let { r -> GroupConversationScreen(actions, r.groupId, r.titleId) } }
             screen<ManageItemRoute> { entry -> entry.toRoute<ManageItemRoute>().let { ManageItemScreen(actions, it.itemId, it.images, if (it.run) actions.container.imageFixRun else emptyList()) } }
             screen<ServerAdminRoute> { ServerAdminScreen(actions) }

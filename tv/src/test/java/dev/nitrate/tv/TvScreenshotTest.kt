@@ -4717,6 +4717,11 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
     }
 
+    /** The menu's Watch groups stop with several groups: each group's poster and who's in it (the first focused), Manage watch groups below. */
+    @Test fun watchGroups() = shoot("tv-watch-groups", setup = { c -> c.refreshCompanionForTests() }) { c ->
+        dev.nitrate.tv.ui.partners.WatchGroupsScreen(c, onOpenGroup = {}, onManage = {})
+    }
+
     @Test fun partnerRequest() = shoot("tv-partner-request", setup = { c -> c.refreshCompanionForTests() }) { c ->
         dev.nitrate.tv.ui.partners.InviteAnswerDialog(c, (c.server as dev.nitrate.testing.FakeServer).partnerInfo.incoming.first()) {}
     }

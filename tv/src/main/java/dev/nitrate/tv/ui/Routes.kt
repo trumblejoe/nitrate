@@ -96,6 +96,8 @@ import kotlinx.serialization.Serializable
 @Serializable object MoreRoute
 @Serializable object WatchPartnersRoute
 /** A watch group's page ([titleId]: which of its titles to show first). */
+/** The menu's Watch groups stop with more than one group: each group, opening its page. */
+@Serializable object WatchGroupsRoute
 @Serializable data class GroupRoute(val groupId: String, val titleId: String? = null)
 @Serializable data class ChannelEditorRoute(val channelId: String = "")
 @Serializable object ProfilesRoute

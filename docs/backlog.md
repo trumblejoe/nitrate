@@ -3,6 +3,7 @@
 Open work only, one line each, newest at the bottom of its section. When something is done it is removed from here (git history and the feature docs record what was done). Search it rather than reading it whole.
 
 ## To try on real devices
+- Watch groups menu stop: on the Fire Stick, the stop appearing once groups load (and before Settings in a menu arranged earlier), the list of groups with the D-pad; on a phone, the Watching together heading's Group page(s) button.
 - Watch group pages: on the Fire Stick, the conversation panel's message box and the side panel with the D-pad; on a phone, writing a message between episodes and seeing it on the other account's page (not in its playback).
 
 - Check with your phone: thresholds (HDR peak ratio, tone heard, film-motion steps) need real measurements; Android phones at 60 fps answer film motion "Not sure".
@@ -23,7 +24,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Track fixes on real files: how often mkvmerge-made MKV files have padding after the track list (otherwise tags that must be added are refused); Jellyfin's rescan picking up changed tags and the new `….forced.ass/.srt` files, and naming them from the file name; the sign heuristics and the frame-text thresholds (`FrameText.MinMarks`/`MinSharp`) on real anime and live-action episodes; hearing-impaired language marks across real SDH tracks.
 
 ## Ideas offered, not yet chosen
-- Watch group pages: open them from a title's details page too (now from Settings → Watch groups and Home's Watching together cards; the owner is unsure about details pages); an older thread's conversation on the page.
+- Watch group pages: open them from a title's details page too (now from the TV menu's Watch groups stop, the phone's Watching together heading, Settings → Watch groups and Home's Watching together cards; the owner is unsure about details pages); an older thread's conversation on the page.
 - Watch group pages: on the Fire Stick, reacting and replying from the whole conversation; on a phone, a reply and a reaction seen from the other account.
 - Windows keyboard on a real PC: Backspace and Alt+Left going back (Esc in the window, as the mouse's back button), the first arrow with nothing focused (the window's own onKeyEvent), and the arrows through every page (library grids, details, Settings); and that letters typed into Search land there (a test's key presses don't type).
 - In-player chat beside the picture: on the Fire Stick, the smaller picture snapping in and out as the column opens and closes (a SurfaceView), focus through the column and its messages with the D-pad, and the column opening again on the next episode; on a phone, turning it upright and sideways with the chat open (the video view is rebuilt as the split changes), the keyboard over the pane, and on an iPhone and in Windows the same pane.

@@ -112,6 +112,10 @@ import dev.nitrate.mobile.ui.res.watch_partners_leave_last
 import dev.nitrate.mobile.ui.res.watch_partners_leave_others
 import dev.nitrate.mobile.ui.res.watch_partners_leave_title
 import dev.nitrate.mobile.ui.res.watch_partners_loading
+import dev.nitrate.mobile.ui.res.watch_partners_no_groups
+import dev.nitrate.mobile.ui.res.watch_partners_screen_title
+import dev.nitrate.mobile.ui.res.watch_groups_card
+import dev.nitrate.mobile.ui.res.watch_groups_manage
 import dev.nitrate.mobile.ui.res.watch_partners_stay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -534,5 +538,50 @@ internal fun Reactions(reactions: List<ReactionCount>, onReaction: ((ReactionCou
                 Text(r.count.toString(), style = MaterialTheme.typography.labelMedium)
             }
         }
+    }
+}
+
+/** Home's Watching together heading: one group opens its page; more open [WatchGroupsScreen]. */
+fun openWatchGroups(actions: AppActions) {
+    val groups = actions.container.partners.value?.groups.orEmpty()
+    if (groups.size == 1) actions.nav.navigate(GroupRoute(groups.single().id)) else actions.nav.navigate(WatchGroupsRoute)
+}
+
+/**
+ * The user's watch groups, from Home's Watching together heading: each group's first title's poster,
+ * its titles and its line, a tap opening the group's page; Manage watch groups below (Settings →
+ * Watch groups: invitations, schedules, inviting, leaving).
+ */
+@Composable
+fun WatchGroupsScreen(actions: AppActions) {
+    val info by actions.container.partners.collectAsState()
+    LaunchedEffect(Unit) { actions.container.refreshPartners() }
+    val groups = info?.groups.orEmpty()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item("title") { Text(stringResource(Res.string.watch_partners_screen_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        if (groups.isEmpty()) item("none") {
+            Text(if (info == null) stringResource(Res.string.watch_partners_loading) else stringResource(Res.string.watch_partners_no_groups), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(groups, key = { it.id }) { g ->
+            val names = g.titleNames.text()
+            val spoken = stringResource(Res.string.watch_groups_card, names, g.label.text())
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = spoken) { actions.nav.navigate(GroupRoute(g.id)) }
+                    .semantics(mergeDescendants = true) { contentDescription = spoken }.padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(72.dp).height(108.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    val first = g.titles.firstOrNull()?.let { dev.nitrate.core.model.MediaItem(it.id, it.name, dev.nitrate.core.model.ItemKind.SERIES) }
+                        ?: dev.nitrate.core.model.MediaItem(g.seriesId, g.seriesName, dev.nitrate.core.model.ItemKind.SERIES)
+                    actions.server.imageUrl(first, ImageKind.PRIMARY, 240)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(names, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Avatars(g.others.map { it.name }, size = 26.dp)
+                    Text(groupLine(g), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        item("manage") { TextButton(onClick = { actions.nav.navigate(WatchPartnersRoute) }) { Text(stringResource(Res.string.watch_groups_manage)) } }
     }
 }

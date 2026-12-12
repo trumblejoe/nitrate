@@ -208,6 +208,7 @@
     <string name="menu_stop_home">Home</string>
     <string name="menu_stop_tonight">What should we watch?</string>
     <string name="menu_stop_channels">Channels</string>
+    <string name="menu_stop_watch_groups">Watch groups</string>
     <string name="menu_stop_pages">Your pages</string>
     <string name="menu_stop_comics">Comics</string>
     <string name="menu_stop_more">More</string>
@@ -259,4 +260,6 @@
     <string name="group_page_reaction_yours">Includes yours</string>
     <string name="group_page_not_found">This watch group is no longer available.</string>
     <string name="group_page_open_group">Group page</string>
+    <string name="watch_groups_card">%1$s, with %2$s</string>
+    <string name="watch_groups_manage">Manage watch groups</string>
 </resources>

@@ -105,6 +105,8 @@ import dev.nitrate.mobile.ui.res.home_screen_show_cards
 import dev.nitrate.mobile.ui.res.home_screen_time_left
 import dev.nitrate.mobile.ui.res.home_screen_titles_under
 import dev.nitrate.mobile.ui.res.home_screen_watch
+import dev.nitrate.mobile.ui.res.watch_groups_heading_many
+import dev.nitrate.mobile.ui.res.watch_groups_heading_one
 import org.jetbrains.compose.resources.stringResource
 
 /** Home: the user's rows, artwork first, each styled from its own header. */
@@ -304,7 +306,11 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
             // Above the row it heads: the film strip is tilted and runs past its own bounds, over the
             // header's right end, where it hid (and took the clicks of) the row's style and Customize.
             Box(Modifier.zIndex(1f)) {
-                SectionHeader(row.title.text()) { if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions) }
+                SectionHeader(row.title.text()) {
+                    // Watching together: the way to the groups' pages (a card's long press is only a shortcut).
+                    if (cards != null) WatchGroupsLink(rowActions)
+                    if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions)
+                }
             }
             when (display.style) {
                 RowStyle.FILM_STRIP -> FilmStripRow(row, actions)
@@ -424,6 +430,17 @@ private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDi
  * background (the poster upright, the backdrop sideways); swipe sideways through the titles and
  * scroll on to the next row. The row's name and style choice sit over the artwork.
  */
+/** Beside the Watching together heading, with any groups: "Group page" (one) or "Group pages" ([openWatchGroups]). */
+@Composable
+private fun WatchGroupsLink(actions: AppActions) {
+    val info by actions.container.partners.collectAsState()
+    val count = info?.groups.orEmpty().size
+    if (count == 0) return
+    androidx.compose.material3.TextButton(onClick = { openWatchGroups(actions) }) {
+        Text(if (count == 1) stringResource(Res.string.watch_groups_heading_one) else stringResource(Res.string.watch_groups_heading_many))
+    }
+}
+
 @Composable
 private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActions, onDisplay: ((RowDisplay) -> Unit)?) {
     if (row.items.isEmpty()) return
@@ -446,6 +463,7 @@ private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActi
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(row.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+            if (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS) WatchGroupsLink(actions)
             if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions)
         }
         Text(

@@ -21,6 +21,12 @@ object MenuStops {
     /** "What should we watch?": a movie night (who's here, time, mood, three picks). */
     const val TONIGHT = "tonight"
 
+    /**
+     * Watch groups: the user's groups, each opening its page (one group: straight to its page).
+     * Shown only with the Companion's watch groups and at least one group.
+     */
+    const val WATCH_GROUPS = "watch-groups"
+
     /** Comic catalogs (OPDS, CLU): not in the menu until added in Menu stops. */
     const val COMICS = "comics"
     const val SETTINGS = "settings"
@@ -58,9 +64,9 @@ object MenuStops {
     /** Spots per ring on the dial. */
     const val SPOKES = 4
 
-    /** The menu before the user changes it: Search, Home, What should we watch?, each library, pinned pages, then the rest. */
+    /** The menu before the user changes it: Search, Home, What should we watch?, Watch groups, each library, pinned pages, then the rest. */
     fun defaults(libraryIds: List<String>, pinnedPageIds: List<String>): List<String> =
-        listOf(SEARCH, HOME, TONIGHT) + libraryIds.map(::library) + pinnedPageIds.map(::page) + listOf(CHANNELS, PAGES, SETTINGS, PROFILES)
+        listOf(SEARCH, HOME, TONIGHT, WATCH_GROUPS) + libraryIds.map(::library) + pinnedPageIds.map(::page) + listOf(CHANNELS, PAGES, SETTINGS, PROFILES)
 
     /**
      * What to show: the saved slots (or [defaults]) without stops that no longer exist (a removed

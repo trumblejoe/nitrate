@@ -8,10 +8,12 @@ class MenuStopsTest {
     private val available = defaults.toSet()
 
     @Test fun defaultsInOrder() {
-        assertEquals(listOf("search", "home", "tonight", "library:m", "library:s", "page:p1", "channels", "pages", "settings", "profiles"), defaults)
+        assertEquals(listOf("search", "home", "tonight", "watch-groups", "library:m", "library:s", "page:p1", "channels", "pages", "settings", "profiles"), defaults)
         assertEquals(defaults, MenuStops.arrange(null, available, defaults))
         // Without channels on this server the defaults close up (no gap on the dial).
         assertEquals(defaults - "channels", MenuStops.arrange(null, available - "channels", defaults))
+        // Watch groups shows only with groups to open: without them it closes up too.
+        assertEquals(defaults - "watch-groups", MenuStops.arrange(null, available - "watch-groups", defaults))
     }
 
     @Test fun dropsMissingStopsAndKeepsSettings() {

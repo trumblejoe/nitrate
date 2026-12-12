@@ -773,4 +773,8 @@
     <string name="group_page_reaction_yours">Includes yours</string>
     <string name="group_page_not_found">This watch group is no longer available.</string>
     <string name="group_page_open_group">Open the group page</string>
+    <string name="watch_groups_card">%1$s, with %2$s</string>
+    <string name="watch_groups_manage">Manage watch groups</string>
+    <string name="watch_groups_heading_one">Group page</string>
+    <string name="watch_groups_heading_many">Group pages</string>
 </resources>
