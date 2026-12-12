@@ -234,7 +234,7 @@ object PlaybackPredictor {
             (video?.level ?: 0) > c.maxLevel && (video?.height ?: 0) in 1..CapabilityRules.SOFTWARE_MAX_HEIGHT && settings.overrides[codec] != Override.ALWAYS
         return when {
             c.decoderName == DeviceCapabilities.SOFTWARE_VIDEO_DECODER -> DecoderTier.NITRATE_SOFTWARE to null
-            profile != null && profile in c.missingProfiles && c.softwareProfiles -> DecoderTier.NITRATE_SOFTWARE to null
+            profile != null && profile in c.missingProfiles && c.softwareProfiles && !(codec == "h264" && settings.overrides[CapabilityRules.H264_422] == Override.NEVER) -> DecoderTier.NITRATE_SOFTWARE to null
             tenBit && !c.tenBit && c.softwareTenBit -> DecoderTier.NITRATE_SOFTWARE to null
             aboveLevel -> DecoderTier.NITRATE_SOFTWARE to null
             !c.hardware -> DecoderTier.DEVICE_SOFTWARE to c.decoderName

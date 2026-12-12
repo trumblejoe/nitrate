@@ -98,7 +98,7 @@ data class PictureChoices(
 ) {
     companion object {
         fun of(s: PlaybackSettings) = PictureChoices(
-            serverConverts = s.overrides.filterValues { it == Override.NEVER }.keys.filter { it.startsWith("range:") || it in DeviceCapabilities.VIDEO_CODECS }.sorted(),
+            serverConverts = s.overrides.filterValues { it == Override.NEVER }.keys.filter { it.startsWith("range:") || it in DeviceCapabilities.VIDEO_CODECS || it == CapabilityRules.H264_422 }.sorted(),
             eightBitOnly = s.eightBitOnly.sorted(),
             heightLimits = s.codecMaxHeight.entries.sortedBy { it.key }.associate { it.key to it.value },
         )

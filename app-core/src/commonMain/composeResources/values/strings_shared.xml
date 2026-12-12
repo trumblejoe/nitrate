@@ -730,6 +730,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="tvcheck_server_converts_av">Server converts AV1</string>
     <string name="tvcheck_played_here_but_set">%1$s played here, but it is set to Server converts.</string>
     <string name="tvcheck_convert_bit_h">Convert 10-bit H.264</string>
+    <string name="tvcheck_convert_422">Server converts H.264 4:2:2 and 4:4:4</string>
     <string name="tvcheck_looked_combed_here">%1$s looked combed here.</string>
     <string name="tvcheck_server_deinterlaces">Server deinterlaces</string>
     <string name="tvcheck_you_saw_tv_show">You saw the TV show %1$s in the TV check</string>
@@ -755,7 +756,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="tvcheck_grain_not_drawn_by">AV1's film grain is not drawn here (%1$s): AV1 films look smoother than they were made. The server can convert AV1 instead (with the grain in the picture), at the cost of converting.</string>
     <string name="tvcheck_did_not_play_here">%1$s did not play here.</string>
     <string name="tvcheck_stuttered_here">%1$s stuttered here.</string>
-    <string name="tvcheck_use_convert_this_time">For files like it (from some cameras), use Convert this time in the playback fixer.</string>
     <string name="tvcheck_shown_phone">%1$s: shown, measured by your phone in the TV check (%2$s)</string>
     <string name="tvcheck_not_shown_phone">%1$s: not shown, measured by your phone in the TV check (%2$s)</string>
     <string name="tvcheck_receiver_showed_reported">The receiver showed %1$s in the check (it reported %2$s)</string>
@@ -1135,6 +1135,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="devplays_server_deinterlaces_it">server deinterlaces it</string>
     <string name="devplays_deinterlaced_here">deinterlaced here</string>
     <string name="devplays_combed_but_here">Looked combed in the TV check, but it is deinterlaced here</string>
+    <string name="devplays_422_android">not in the device's decoders; Nitrate's software decoder takes it up to 1080p</string>
+    <string name="devplays_422_here">decoded by Nitrate's software decoder</string>
+    <string name="devplays_422_stuttered">It did not play smoothly in the checks, but it is decoded here in software</string>
     <string name="devplays_server_deinterlaces">Server deinterlaces</string>
     <string name="devplays_not_smooth">did not play smoothly</string>
     <string name="devplays_hardest_smooth">your hardest file: smooth</string>

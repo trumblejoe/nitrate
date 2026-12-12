@@ -410,6 +410,12 @@ private fun LazyListScope.advancedPage(
             )
             CapabilityRow(cap, reported, limits, settings, update, measured = dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.text(), nitrateDecodes = capabilities.nitrateDecodes)
         }
+        // H.264 4:2:2 and 4:4:4 that the device's decoders lack: Nitrate's software decoder (Automatic) or the server.
+        CapabilityRules.h264Profiles(capabilities, settings)?.let { cap ->
+            item(key = cap.id) {
+                CapabilityRow(cap, stringResource(R.string.playback_settings_h264_profiles), emptyList(), settings, update, prefix = "")
+            }
+        }
 
         section(R.string.playback_settings_hdr_formats, R.string.playback_settings_hdr_formats_detail)
         items(CapabilityRules.hdrFormats(capabilities, settings), key = { it.id }) { cap ->

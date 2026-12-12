@@ -162,6 +162,20 @@ class JellyfinDeviceProfileTest {
         assertEquals("1080", soft.conditions.first { it.property == "Height" }.value)
         assertEquals("-ts", soft.container)
 
+        // Server converts for H.264 4:2:2 and 4:4:4 (a box too slow to decode them in software): to the server again.
+        val converts = PlaybackSettings(overrides = mapOf(dev.nitrate.core.playback.CapabilityRules.H264_422 to Override.NEVER))
+        val toServer = profiles(h264Hw.copy(softwareProfiles = true), converts).filter { it.codec == "h264" }
+        assertEquals(listOf("high 4:2:2", "high 4:4:4 predictive"), toServer.first { it.applyConditions.isEmpty() }.conditions.filter { it.property == "VideoProfile" }.map { it.value })
+        assertTrue(toServer.none { it.applyConditions.any { c -> c.property == "VideoProfile" } })
+        // Offered only where Nitrate's decoder takes them, and flipped Automatic ↔ Server converts.
+        val c = caps(video = listOf(h264Hw.copy(softwareProfiles = true)))
+        assertEquals(true, dev.nitrate.core.playback.CapabilityRules.h264Profiles(c, PlaybackSettings())?.allowed)
+        assertEquals(false, dev.nitrate.core.playback.CapabilityRules.h264Profiles(c, converts)?.allowed)
+        assertEquals(null, dev.nitrate.core.playback.CapabilityRules.h264Profiles(caps(video = listOf(h264Hw)), PlaybackSettings()))
+        val id = dev.nitrate.core.playback.CapabilityRules.H264_422
+        assertEquals(converts.overrides, dev.nitrate.core.playback.NitrateDecoder.next(PlaybackSettings(), id, available = true).overrides)
+        assertEquals(emptyMap<String, Override>(), dev.nitrate.core.playback.NitrateDecoder.next(converts, id, available = true).overrides)
+
         // "Always" for the codec: the user says it plays everything.
         val always = profiles(h264Hw, PlaybackSettings(overrides = mapOf("hevc" to Override.ALWAYS))).first { it.codec == "hevc" && it.applyConditions.isEmpty() }
         assertTrue(always.conditions.none { it.property == "VideoProfile" })

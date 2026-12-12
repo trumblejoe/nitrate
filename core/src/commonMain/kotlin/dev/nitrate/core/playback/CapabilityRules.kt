@@ -72,6 +72,19 @@ object CapabilityRules {
         return Profile7Choice.of(way, settings.deviceCheck, layers, canConvert)
     }
 
+    /**
+     * The format choice for H.264's 4:2:2 and 4:4:4 profiles (from cameras and editors, some anime
+     * releases) where the device's decoders lack them and Nitrate's software decoder takes them
+     * instead: Automatic leaves them to that decoder (to 1080p), Server converts has the server send
+     * them as ordinary H.264, for boxes too slow to decode them in software. The stored id: never rename.
+     */
+    const val H264_422 = "h264-422"
+
+    /** The [H264_422] choice, where it applies here (the device lacks those profiles and Nitrate's decoder takes them); null elsewhere. */
+    fun h264Profiles(caps: DeviceCapabilities, settings: PlaybackSettings): EffectiveCapability? =
+        caps.video["h264"]?.takeIf { it.softwareProfiles && it.missingProfiles.isNotEmpty() }
+            ?.let { EffectiveCapability(H264_422, claimed = true, allowed = settings.overrides[H264_422] != Override.NEVER) }
+
     /** The tallest video a software-only decoder is trusted with. */
     const val SOFTWARE_MAX_HEIGHT = 1080
 
@@ -134,7 +147,8 @@ object CapabilityRules {
                 progressiveOnly = settings.deinterlaceOnServer || (c != null && !c.hardware && settings.overrides[cap.id] != Override.ALWAYS),
                 // "Always" for the codec: the user says it plays everything.
                 missingProfiles = if (settings.overrides[cap.id] == Override.ALWAYS) emptySet() else c?.missingProfiles.orEmpty(),
-                softwareProfiles = c?.softwareProfiles == true,
+                // Server converts for H.264 4:2:2/4:4:4: those profiles go to the server, not Nitrate's decoder.
+                softwareProfiles = c?.softwareProfiles == true && !(cap.id == "h264" && settings.overrides[H264_422] == Override.NEVER),
                 userLevel = settings.codecMaxLevel[cap.id],
                 userRefs = settings.codecMaxRefs[cap.id],
             ).let { limit -> speedLimits(limit, c, settings.overrides[cap.id] == Override.ALWAYS) }

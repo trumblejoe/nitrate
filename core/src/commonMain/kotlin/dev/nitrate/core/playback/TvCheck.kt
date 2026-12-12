@@ -293,8 +293,12 @@ object TvCheck {
                 }
                 H264_10BIT -> if (s.answer == Answer.NO && "h264" !in settings.eightBitOnly)
                     add(TestAdvice(failed, SettingsChange.EightBitOnly("h264"), words("tvcheck_convert_bit_h")))
-                H264_422 -> if (s.answer == Answer.NO)
-                    add(TestAdvice(listOf(failed, words("tvcheck_use_convert_this_time")).joined(words("words_space"))))
+                H264_422 -> when {
+                    s.answer == Answer.NO && settings.overrides[CapabilityRules.H264_422] != Override.NEVER ->
+                        add(TestAdvice(failed, SettingsChange.ConvertHere(CapabilityRules.H264_422), words("tvcheck_convert_422")))
+                    s.answer == Answer.YES && settings.overrides[CapabilityRules.H264_422] == Override.NEVER ->
+                        add(TestAdvice(words("tvcheck_played_here_but_set", s.shownTitle), SettingsChange.ClearOverride(CapabilityRules.H264_422), words("tvcheck_set_back_automatic", s.shownTitle)))
+                }
                 INTERLACED -> if (s.answer == Answer.NO && !settings.deinterlaceOnServer)
                     add(TestAdvice(words("tvcheck_looked_combed_here", s.shownTitle), SettingsChange.DeinterlaceOnServer, words("tvcheck_server_deinterlaces")))
             }

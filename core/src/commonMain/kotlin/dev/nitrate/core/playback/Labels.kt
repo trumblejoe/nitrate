@@ -28,6 +28,7 @@ fun capabilityLabel(id: String): String = when (id) {
     "range:HLG" -> "HLG"
     "range:DOVI" -> "Dolby Vision"
     ToneMapping.ID -> "HDR to SDR"
+    CapabilityRules.H264_422 -> "H.264 4:2:2 and 4:4:4"
     else -> id
 }
 

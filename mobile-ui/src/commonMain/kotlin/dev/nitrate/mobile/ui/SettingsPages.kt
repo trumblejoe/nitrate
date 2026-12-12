@@ -275,6 +275,7 @@ import dev.nitrate.mobile.ui.res.settings_pages_sync_scripts_with
 import dev.nitrate.mobile.ui.res.settings_pages_theme_music
 import dev.nitrate.mobile.ui.res.settings_pages_three_d
 import dev.nitrate.mobile.ui.res.settings_pages_tone_mapping
+import dev.nitrate.mobile.ui.res.settings_pages_h264_profiles
 import dev.nitrate.mobile.ui.res.settings_pages_true_black
 import dev.nitrate.mobile.ui.res.settings_pages_unwatched_check
 import dev.nitrate.mobile.ui.res.settings_pages_unwatched_check_previous
@@ -522,7 +523,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     }
                 }
                 heading(headingFormats)
-                items(CapabilityRules.videoCodecs(caps, playback) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback)) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
+                items(CapabilityRules.videoCodecs(caps, playback) + listOfNotNull(CapabilityRules.h264Profiles(caps, playback)) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback)) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
                     Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id)?.text(), caps)
                 }
             }
@@ -867,7 +868,8 @@ internal fun Capability(
         headlineContent = { Text(capabilityLabel(cap.id)) },
         supportingContent = {
             Text(
-                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) stringResource(Res.string.settings_pages_tone_mapping) + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · " + it.text() } ?: "") else if (cap.claimed) stringResource(Res.string.settings_pages_device_supports) else stringResource(Res.string.settings_pages_device_does_not_report)) +
+                (if (cap.id == CapabilityRules.H264_422) stringResource(Res.string.settings_pages_h264_profiles)
+                else if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) stringResource(Res.string.settings_pages_tone_mapping) + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · " + it.text() } ?: "") else if (cap.claimed) stringResource(Res.string.settings_pages_device_supports) else stringResource(Res.string.settings_pages_device_does_not_report)) +
                     (decodedBy?.let { " · " + stringResource(Res.string.settings_pages_decoded_by, it) } ?: "") +
                     (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · ${it.text()}" } ?: ""),
             )

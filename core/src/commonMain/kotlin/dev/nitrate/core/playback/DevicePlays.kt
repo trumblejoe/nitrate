@@ -44,7 +44,7 @@ object DevicePlays {
 
     /** Every row, picture then HDR then sound then subtitles; formats nothing reports or checked left out, except the common ones. */
     fun rows(caps: DeviceCapabilities, settings: PlaybackSettings): List<Row> =
-        picture(caps, settings) + listOfNotNull(interlaced(caps, settings)) + hdr(caps, settings) + sound(caps, settings) + subtitles(caps, settings)
+        picture(caps, settings) + listOfNotNull(h264Profiles(caps, settings), interlaced(caps, settings)) + hdr(caps, settings) + sound(caps, settings) + subtitles(caps, settings)
 
     /** A subtitle row's id ("sub:pgs"). */
     fun subtitleId(kind: SubtitleKind) = "sub:${kind.id}"
@@ -128,6 +128,30 @@ object DevicePlays {
             else -> row
         }
         return row
+    }
+
+    /**
+     * H.264 4:2:2 and 4:4:4 ([CapabilityRules.H264_422]), where the device's decoders lack them and
+     * Nitrate's software decoder takes them: the playback test's and the TV check's 4:2:2 clips, and
+     * Server converts offered when either stuttered (a slow box can't decode them in software).
+     */
+    private fun h264Profiles(caps: DeviceCapabilities, settings: PlaybackSettings): Row? {
+        val cap = CapabilityRules.h264Profiles(caps, settings) ?: return null
+        val name = capabilityLabel(cap.id)
+        val clip = PlaybackTest.CLIPS.firstOrNull { it.profile == "high 4:2:2" }
+        val test = clip?.let { settings.deviceCheck?.clips?.get(it.key)?.outcome }
+        val seen = TvCheck.byFormat(settings.deviceCheck?.seen.orEmpty())[TvCheck.H264_422]
+        val checks = listOfNotNull(
+            test?.let { words("devplays_test", it.lower) },
+            seen?.let { words("devplays_tv_check", when (it.answer) { Answer.YES -> words("outcome_passed_lower"); Answer.NO -> words("devplays_not_smooth"); else -> words("devplays_not_sure") }) },
+        ).takeIf { it.isNotEmpty() }?.joined()
+        val choice = settings.overrides[cap.id]
+        val row = Row(cap.id, Words.of(name), Group.PICTURE, words("devplays_422_android"), null, checks, choice,
+            if (cap.allowed) words("devplays_422_here") else Decoders.serverConverts(cap.id))
+        val badly = seen?.answer == Answer.NO || (test != null && test != Outcome.PASSED && test != Outcome.FALLBACK)
+        return if (badly && choice == null) row.copy(
+            disagreement = words("devplays_422_stuttered"),
+            fix = SettingsChange.ConvertHere(cap.id), fixLabel = words("devplays_server_converts", name)) else row
     }
 
     /** How many rows disagree. */

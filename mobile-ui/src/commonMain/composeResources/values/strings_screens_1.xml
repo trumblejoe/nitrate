@@ -120,6 +120,7 @@
     <string name="settings_pages_episode_pictures">Episode pictures</string>
     <string name="settings_pages_episode_pictures_detail">On cards in rows</string>
     <string name="settings_pages_tone_mapping">HDR on this screen without HDR</string>
+    <string name="settings_pages_h264_profiles">Not supported by this device's decoders: Nitrate's software decoder takes it up to 1080p</string>
     <string name="settings_pages_device_supports">Device supports it</string>
     <string name="settings_pages_device_does_not_report">Device does not report it</string>
     <string name="settings_pages_decoded_by">decoded by %1$s</string>

@@ -44,12 +44,17 @@ class TvCheckDecodeTest {
         val advice = TvCheck.advice(all, caps, PlaybackSettings())
         val changes = advice.mapNotNull { it.change }
         assertEquals(
-            listOf(SettingsChange.ConvertHere("av1"), SettingsChange.EightBitOnly("h264"), SettingsChange.DeinterlaceOnServer, SettingsChange.ConvertHere("mp2")),
+            listOf(
+                SettingsChange.ConvertHere("av1"), SettingsChange.EightBitOnly("h264"), SettingsChange.ConvertHere(CapabilityRules.H264_422),
+                SettingsChange.DeinterlaceOnServer, SettingsChange.ConvertHere("mp2"),
+            ),
             changes,
         )
         assertEquals("AV1 did not play here.", advice.first().text)
         assertEquals("Server converts MP2 sound (TV recordings)", advice.first { it.change == SettingsChange.ConvertHere("mp2") }.changeLabel)
-        assertTrue(advice.any { it.change == null && it.text.startsWith("H.264 4:2:2 stuttered") })
+        val h422 = advice.first { it.change == SettingsChange.ConvertHere(CapabilityRules.H264_422) }
+        assertEquals("H.264 4:2:2 stuttered here.", h422.text)
+        assertEquals("Server converts H.264 4:2:2 and 4:4:4", h422.changeLabel)
         // Decode clips aren't receiver answers.
         assertTrue(advice.none { "receiver" in it.text })
         assertTrue(TvCheck.quoted(all, null, "mp2").isEmpty())
@@ -66,6 +71,9 @@ class TvCheckDecodeTest {
         val all = mapOf(seen(TvCheck.VP9, "VP9", Answer.YES))
         val a = TvCheck.advice(all, caps, PlaybackSettings(overrides = mapOf("vp9" to Override.NEVER))).single()
         assertEquals(SettingsChange.ClearOverride("vp9"), a.change)
+        val h422 = mapOf(seen(TvCheck.H264_422, "H.264 4:2:2", Answer.YES))
+        val b = TvCheck.advice(h422, caps, PlaybackSettings(overrides = mapOf(CapabilityRules.H264_422 to Override.NEVER))).single()
+        assertEquals(SettingsChange.ClearOverride(CapabilityRules.H264_422), b.change)
     }
 }
 

@@ -42,6 +42,8 @@ object NitrateDecoder {
             overrides = if (o == null) settings.overrides - id else settings.overrides + (id to o),
             nitrateDecoder = if (n) settings.nitrateDecoder + id else settings.nitrateDecoder - id,
         )
+        // H.264 4:2:2/4:4:4 is Nitrate's decoder or the server's, nothing else: Automatic ↔ Server converts.
+        if (id == CapabilityRules.H264_422) return set(if (override == Override.NEVER) null else Override.NEVER, false)
         return when {
             nitrate -> set(Override.NEVER, false)
             override == null -> set(Override.ALWAYS, false)
