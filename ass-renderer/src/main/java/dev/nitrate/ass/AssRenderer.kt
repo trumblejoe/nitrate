@@ -24,6 +24,18 @@ class AssRenderer private constructor(private var handle: Long) {
     fun setSize(frameWidth: Int, frameHeight: Int, storageWidth: Int, storageHeight: Int, barTop: Int = 0, barBottom: Int = 0) =
         nativeSetSize(handle, frameWidth, frameHeight, storageWidth, storageHeight, barTop, barBottom)
 
+    /**
+     * Where the script's own lines go, for a script Nitrate wrote (null: as the script says). Each is
+     * how far from the bitmap's edge (pixels): [bottomOne] a bottom line on its own, [bottomMore] the
+     * lowest of two or more, [topOne] and [topMore] the same at the top; lines of two or more sit
+     * [tight] of their usual height apart. Lines placed with a position of their own stay where they are.
+     */
+    fun place(bottomOne: Int, bottomMore: Int, topOne: Int, topMore: Int, tight: Float) =
+        nativePlace(handle, true, bottomOne, bottomMore, topOne, topMore, tight)
+
+    /** Lines back where the script puts them. */
+    fun unplace() = nativePlace(handle, false, 0, 0, 0, 0, 1f)
+
     /** Draws [timeMs] into [bitmap] (ARGB_8888) when it changed (or [force]). */
     fun render(timeMs: Long, bitmap: Bitmap, force: Boolean = false): Result = when (nativeRender(handle, timeMs, bitmap, force)) {
         0 -> Result.UNCHANGED
@@ -49,6 +61,7 @@ class AssRenderer private constructor(private var handle: Long) {
         @JvmStatic private external fun nativeSetFonts(handle: Long, path: String?, family: String?)
         @JvmStatic private external fun nativeLoadTrack(handle: Long, script: ByteArray): Boolean
         @JvmStatic private external fun nativeSetSize(handle: Long, frameWidth: Int, frameHeight: Int, storageWidth: Int, storageHeight: Int, barTop: Int, barBottom: Int)
+        @JvmStatic private external fun nativePlace(handle: Long, on: Boolean, bottomOne: Int, bottomMore: Int, topOne: Int, topMore: Int, tight: Float)
         @JvmStatic private external fun nativeRender(handle: Long, timeMs: Long, bitmap: Bitmap, force: Boolean): Int
         @JvmStatic private external fun nativeRelease(handle: Long)
     }

@@ -24,10 +24,18 @@ class AssTrack(
     val second: Int? = null,
     /**
      * The script's bottom margin as a share of the picture's height when Nitrate wrote it (the smart
-     * looks), so a black bar can take its lines lower; null for a file's own script, whose margins stay.
+     * looks), whose lines the player then places around the picture ([AssLines]); null for a file's
+     * own script, whose margins stay.
      */
     val marginShare: Float? = null,
 )
+
+/**
+ * Where Nitrate's own lines (a smart script) go in the libass layer, each as how far from the layer's
+ * edge (view pixels): a bottom line on its own, the lowest of two or more, a top line on its own and
+ * the highest of two or more, with lines of two or more [tight] of their usual height apart.
+ */
+data class AssLines(val bottomOne: Int, val bottomMore: Int, val topOne: Int, val topMore: Int, val tight: Float)
 
 /**
  * ASS/SSA subtitles drawn by libass in their own view over the picture. Nothing touches the video
@@ -52,6 +60,7 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
     // How much of this layer above and below the picture is black bar (view pixels), on the UI thread.
     private var barTop = 0
     private var barBottom = 0
+    private var lines: AssLines? = null
 
     private var track: AssTrack? = null
     // libass works here; there while attached to a window, made again when attached again.
@@ -81,6 +90,14 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
         if (top == barTop && bottom == barBottom) return
         barTop = top
         barBottom = bottom
+        front = null
+        invalidate()
+    }
+
+    /** Where Nitrate's own lines go ([AssTrack.marginShare] set); a file's own script keeps its places. */
+    fun setLines(next: AssLines?) {
+        if (next == lines) return
+        lines = next
         front = null
         invalidate()
     }
@@ -153,6 +170,7 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
         val video = p.videoSize
         val top = (barTop * scale).toInt()
         val bottom = (barBottom * scale).toInt()
+        val placing = lines?.takeIf { track?.marginShare != null }
         val time = p.currentPosition - offsetMs
         val nothingShown = front == null
         val target = spare?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -161,9 +179,16 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
         handler.post {
             val r = renderer
             val result = if (r == null) AssRenderer.Result.EMPTY else {
-                val key = "$w×$h/${video.width}×${video.height}/$top/$bottom"
+                val key = "$w×$h/${video.width}×${video.height}/$top/$bottom/$placing"
                 val resized = key != sizeKey
-                if (resized) { r.setSize(w, h, video.width, video.height, top, bottom); sizeKey = key }
+                if (resized) {
+                    r.setSize(w, h, video.width, video.height, top, bottom)
+                    if (placing == null) r.unplace() else {
+                        fun px(v: Int) = (v * scale).toInt()
+                        r.place(px(placing.bottomOne), px(placing.bottomMore), px(placing.topOne), px(placing.topMore), placing.tight)
+                    }
+                    sizeKey = key
+                }
                 // "Unchanged" leaves what's shown; anything else is drawn in full into [target].
                 r.render(time, target, force = resized || nothingShown)
             }

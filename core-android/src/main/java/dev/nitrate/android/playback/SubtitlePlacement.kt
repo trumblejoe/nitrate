@@ -181,14 +181,9 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         val assBelow = (below - inBottom).coerceAtLeast(0)
         val assTop = frameTop - assAbove
         val assHeight = frameH + assAbove + assBelow
-        // A smart script carries its own margin (a share of the frame); where the bar needs a smaller
-        // one, libass's layer reaches that much past the screen's bottom, so its lines land where Media3's do.
-        val assMargin = ass.marginShare?.let { (it * frameH).roundToInt() }
-        val belowText = (assTop + assHeight) - (top + height)
-        val overhang = if (below > 0 && assMargin != null) (assMargin - bars.margin - belowText).coerceAtLeast(0) else 0
         val fromBottom = h - (top + height)
         val lift = liftPx - fromBottom
-        val key = listOf(frameLeft, frameTop, frameW, frameH, inTop, inBottom, bars, overhang, style, liftPx, pictureView != null).toString()
+        val key = listOf(frameLeft, frameTop, frameW, frameH, inTop, inBottom, bars, style, liftPx, pictureView != null).toString()
         if (key == placed) return
         placed = key
         fun lay(layer: View, layerTop: Int, layerHeight: Int) {
@@ -209,7 +204,7 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
         )
         text?.let { lay(it, top, height) }
         pictureView?.let { lay(it, top, height) }
-        lay(ass, assTop, assHeight + overhang)
+        lay(ass, assTop, assHeight)
         text?.let { view ->
             // A share of the picture's height, whatever part of the bars the layer takes in.
             val toPicture = picH.toFloat() / height
@@ -218,7 +213,27 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
             val padPx = maxOf(bars.oneLine, lift).toFloat()
             view.setBottomPaddingFraction(padPx / height)
         }
-        ass.setBars(assAbove, assBelow + overhang)
+        ass.setBars(assAbove, assBelow)
+        // A smart script's lines where Media3's go: libass measures from its own layer's edges.
+        val g = geometry!!
+        val belowLayer = (assTop + assHeight) - (top + height)
+        val aboveLayer = top - assTop
+        val lifted = g.lifted
+        fun topGap(lines: Int): Int {
+            if (above <= 0) return bars.margin
+            // In the middle of the bar above (libass's lines carry their outline, so no margin on top).
+            val need = g.lineHeight * lines * (if (lines > 1) TIGHT_LINES else 1f)
+            return maxOf((above - need) / 2, 0f).roundToInt()
+        }
+        ass.setLines(
+            AssLines(
+                bottomOne = belowLayer + maxOf(bars.oneLine, lift),
+                bottomMore = belowLayer + if (lifted) lift else bars.margin,
+                topOne = aboveLayer + topGap(1),
+                topMore = aboveLayer + topGap(2),
+                tight = if (below > 0 && !lifted) TIGHT_LINES else 1f,
+            ),
+        )
         showCues()
         pictureView?.reapply()
     }
