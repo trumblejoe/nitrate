@@ -435,7 +435,7 @@ internal class SubtitlePlacement(private val playerView: PlayerView) : View.OnLa
 
     private companion object {
         /** Lines in a bar sit this much of their usual spacing apart (their letters keep their size). */
-        const val TIGHT_LINES = 0.85f
+        const val TIGHT_LINES = 0.8f
 
         /** [text] with its lines closer together ([TightLines]). */
         fun tight(text: CharSequence): CharSequence {
