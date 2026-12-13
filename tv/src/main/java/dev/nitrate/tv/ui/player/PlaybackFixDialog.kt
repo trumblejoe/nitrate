@@ -88,7 +88,7 @@ fun PlaybackFixDialog(
                                     Text(f.title.text(), style = MaterialTheme.typography.titleMedium)
                                     Text(f.text.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     f.adminTip?.let {
-                                        Text(stringResource(R.string.playback_fix_admin_tip, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.playback_fix_admin_tip, it.text()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
