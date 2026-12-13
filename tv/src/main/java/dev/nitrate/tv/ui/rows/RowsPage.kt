@@ -129,6 +129,8 @@ fun RowsPage(
     }
     // One row at a time, along the bottom (the picture gets the rest), unless the user stacks them.
     val oneAtATime = !LocalDisplayPrefs.current.tvArrangement.stacked
+    // The rows run across the screen (along the top or bottom), not down a side.
+    val rowsAcross = LocalDisplayPrefs.current.tvRowPlace.horizontal
     // The room above the first row (one at a time), so any row can sit at the bottom; px.
     var roomAbove by remember { mutableStateOf(0) }
     // Something on the page (not the menu or a dialog) has focus.
@@ -159,6 +161,27 @@ fun RowsPage(
                 kotlinx.coroutines.delay(32)
                 if (focusedRowIndex == index) return@launch
                 runCatching { rowEntry[target.key]?.requestFocus() }
+            }
+        }
+        return true
+    }
+    // One at a time, rows along the top or bottom: Up and Down go to the row above or below themselves,
+    // as full art does. The row arriving shows in the same frame as the page jumps to it, and focus
+    // follows into it (its card left, else its first). Searching for the next row's cards, as stacked
+    // rows do, found nothing in a row the page hadn't scrolled past, and went on to the row after it.
+    var landedRow by remember { mutableStateOf(-1) }
+    fun stepRow(by: Int): Boolean {
+        val from = if (focusedRowIndex in rows.indices) focusedRowIndex else return false
+        var to = from + by
+        while (to in rows.indices && rows[to].items.isEmpty()) to += by
+        val target = rows.getOrNull(to) ?: return false
+        focusedRowIndex = to
+        listState.requestScrollToItem(to, roomAbove)
+        pageScope.launch {
+            repeat(30) {
+                if (landedRow == to) return@launch
+                runCatching { rowEntry[target.key]?.requestFocus() }
+                kotlinx.coroutines.delay(16)
             }
         }
         return true
@@ -201,6 +224,20 @@ fun RowsPage(
         }
     }
     PrefetchRows(listState, rows, overrides, repository)
+    // One at a time: the picture behind the rows above and below (their card left, else their first title,
+    // or a cards-hidden row's own) decoded into memory ahead, as full art does, so the background changes
+    // as the row does instead of after its picture has loaded.
+    if (oneAtATime) LaunchedEffect(focusedRowIndex, rows) {
+        val at = if (focusedRowIndex in rows.indices) focusedRowIndex else 0
+        val loader = coil3.SingletonImageLoader.get(context)
+        listOfNotNull(rows.getOrNull(at + 1), rows.getOrNull(at - 1)).forEach { r ->
+            val url = if ((overrides[r.key] ?: r.defaultDisplay).normalized().cardsHidden) {
+                cardlessArt[r.key] ?: r.items.getOrNull((showcaseIndex[r.key] ?: 0).coerceIn(0, (r.items.size - 1).coerceAtLeast(0)))
+                    ?.let { repository.backdropUrls(it).firstOrNull() ?: repository.backdropUrl(it) }
+            } else (rowLast[r.key]?.let { id -> r.items.firstOrNull { it.id == id } } ?: r.items.firstOrNull())?.let { repository.backdropUrl(it) }
+            url?.let { loader.enqueue(coil3.request.ImageRequest.Builder(context).data(it).build()) }
+        }
+    }
 
     // Holding OK on a row opens the Customize panel (pages/CustomizePanel) when the page's rows are
     // known; else the row's own dialog.
@@ -264,7 +301,7 @@ fun RowsPage(
     LaunchedEffect(focusedRowIndex) {
         if (oneAtATime && focusedRowIndex == HEADER_FOCUSED && rows.isNotEmpty()) {
             kotlinx.coroutines.delay(32)
-            listState.animateScrollToItem(0, roomAbove)
+            listState.scrollToItem(0, roomAbove)
         }
     }
 
@@ -277,10 +314,19 @@ fun RowsPage(
         // Holding ▲ on a row: straight to the first row (on a long page that's many presses). The first
         // press has moved up one already; the repeats are taken here, so they never run on off the page.
         .onPreviewKeyEvent { e ->
-            if (e.key != Key.DirectionUp || e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount == 0) return@onPreviewKeyEvent false
-            if (focusedRowIndex !in rows.indices) return@onPreviewKeyEvent false
-            if (e.nativeKeyEvent.repeatCount == 1 && focusedRowIndex > 0) toRow(0)
-            true
+            if (e.type != KeyEventType.KeyDown || focusedRowIndex !in rows.indices) return@onPreviewKeyEvent false
+            if (e.key == Key.DirectionUp && e.nativeKeyEvent.repeatCount > 0) {
+                if (e.nativeKeyEvent.repeatCount == 1 && focusedRowIndex > 0) toRow(0)
+                return@onPreviewKeyEvent true
+            }
+            // One at a time with rows across the screen (rows down a side move along their column first).
+            if (!oneAtATime || !rowsAcross) return@onPreviewKeyEvent false
+            when (e.key) {
+                Key.DirectionDown -> stepRow(1)
+                // Up from the first row goes on to what's above the page, as before.
+                Key.DirectionUp -> stepRow(-1)
+                else -> false
+            }
         }
         .focusProperties {
             if (startOnRows) enter = {
@@ -363,9 +409,8 @@ fun RowsPage(
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             val viewport = with(density) { maxHeight.roundToPx() }
-            val bottomGap = with(density) { 36.dp.toPx() }
             if (oneAtATime) roomAbove = (viewport - 1).coerceAtLeast(0)
-            val spec = remember(oneAtATime, bottomGap) { if (oneAtATime) RowAtBottom(bottomGap) else RowAtTop }
+            val spec = if (oneAtATime) RowStaysPut else RowAtTop
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
             LazyColumn(
                 state = listState,
@@ -379,12 +424,12 @@ fun RowsPage(
                     // "Load more": the row grows as focus nears its end (the row's own look says so).
                     val (row, moreOnFocus, allLoaded) = rememberLoadMore(loadedRow, (overrides[loadedRow.key] ?: loadedRow.defaultDisplay).normalized().loadMore, repository)
                     // Rows added or removed by a reload slide and fade rather than jump.
-                    // Moving into a row scrolls the whole row into view, its title included (a tall
-                    // row otherwise brings only the focused card in, leaving its title out of sight).
-                    val wholeRow = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-                    // Into its place: along the bottom (one at a time), else at the top of the list.
+                    // Into its place: one at a time, straight there (every row is a screen tall, so the
+                    // page jumps a whole row and the new one simply replaces the old, as full art does;
+                    // gliding there showed the row leaving, the one arriving and their captions over each
+                    // other on a slow TV); stacked, scrolled to the top of the list.
                     val placeRow: suspend () -> Unit = {
-                        if (oneAtATime) wholeRow.placeRow(spec)
+                        if (oneAtATime) rows.indexOfFirst { it.key == row.key }.takeIf { it >= 0 }?.let { listState.requestScrollToItem(it, roomAbove) }
                         else placeAtTop(listState) { rows.indexOfFirst { it.key == row.key } }
                     }
                     val rowScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -403,21 +448,28 @@ fun RowsPage(
                     // The look a Fast-forward/Rewind asked for and not yet saved: quick presses step on from
                     // it, not from the saved look (two presses used to pick the same style).
                     var pendingLook by remember { mutableStateOf<RowDisplay?>(null) }
-                    // One at a time: only the row in use shows (the first while the tabs have focus).
+                    // One at a time: only the row in use shows (the first while the tabs have focus), at once:
+                    // a fade left the row before it showing through the new one.
                     val current = if (focusedRowIndex in rows.indices) focusedRowIndex else 0
-                    val shown by androidx.compose.animation.core.animateFloatAsState(if (!oneAtATime || rowIndex == current) 1f else 0f, label = "row")
+                    val shown = if (!oneAtATime || rowIndex == current) 1f else 0f
                     androidx.compose.foundation.layout.Box(
                         Modifier.animateItem()
                             .graphicsLayer { alpha = shown }
-                            .bringIntoViewRequester(wholeRow)
                             // Opening the page (and while on the tabs): the first row up into its place
                             // along the bottom, again whenever it changes size (its art and titles arriving).
                             // The row in use back into place whenever it changes size: a showcase growing to
                             // the full screen, art and titles arriving (the first row also while on the tabs).
                             .then(if (oneAtATime) Modifier.onSizeChanged {
-                                if (rowIndex == current) rowScope.launch { wholeRow.placeRow(spec) }
+                                if (rowIndex == current) rowScope.launch { placeRow() }
                             } else Modifier)
-                            .onFocusChanged { if (it.hasFocus) { focusedRowIndex = rowIndex; rowScope.launch { placeRow() } } }
+                            .onFocusChanged {
+                                if (!it.hasFocus) return@onFocusChanged
+                                focusedRowIndex = rowIndex
+                                landedRow = rowIndex
+                                // Into its place, however focus came here (Up and Down have put it there already;
+                                // the menu, Back from a title or a row changing under focus haven't).
+                                rowScope.launch { placeRow() }
+                            }
                             // Fast-forward / Rewind on a row: its next / previous artwork style, there and then.
                             .onPreviewKeyEvent { e ->
                                 val by = when (e.key) { Key.MediaFastForward -> 1; Key.MediaRewind -> -1; else -> 0 }
@@ -684,27 +736,12 @@ private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.n
 }
 
 /**
- * Scrolls only as far as needed to show what asked to be seen (all of it, when it fits). Something
- * taller than the list (an art card drawn at its design size reports that size, not the shrunk
- * one) is left alone while its top is in the upper part of the list, else brought to the top.
+ * One at a time: nothing asking to be seen moves the page. The row in use is put in its place by
+ * jumping the list to it (`placeRow` in [RowsPage]), and a card's own request (focus landing on it)
+ * would only pull the row up the screen (art cards report their design size, larger than drawn).
  */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-/** One at a time: the row in use sits along the bottom, [gap] px up from the edge (a taller one from the top). */
-private class RowAtBottom(private val gap: Float) : androidx.compose.foundation.gestures.BringIntoViewSpec {
-    /** Set while a row asks to come into place; a card's own request (focus landing on it) only scrolls when it's out of view. */
-    var rowRequest = false
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
-        // A card's own request never moves the page: its row is already in place (focus arriving in a
-        // row places it), and art cards report their design size, larger than drawn, which pulled the
-        // row up the screen.
-        !rowRequest -> 0f
-        // Every row is a screen tall here: a much smaller request arriving while a row is being placed
-        // is a card's (focus landing on it at the same moment), never the row's. Art-row cards (Cressida,
-        // Lightning) report their design size, and taking theirs left the row half below the screen.
-        size < containerSize * 0.75f -> 0f
-        size + gap <= containerSize -> offset + size - (containerSize - gap)
-        else -> offset
-    }
+private object RowStaysPut : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
 
 /**
@@ -725,13 +762,6 @@ private suspend fun placeAtTop(list: androidx.compose.foundation.lazy.LazyListSt
         }
         kotlinx.coroutines.delay(40)
     }
-}
-
-/** Brings a row into its place along the bottom (one at a time) or whole into view. */
-private suspend fun androidx.compose.foundation.relocation.BringIntoViewRequester.placeRow(spec: androidx.compose.foundation.gestures.BringIntoViewSpec) {
-    val atBottom = spec as? RowAtBottom
-    atBottom?.rowRequest = true
-    try { bringIntoView() } finally { atBottom?.rowRequest = false }
 }
 
 /**
