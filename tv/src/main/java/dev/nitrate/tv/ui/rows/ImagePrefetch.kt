@@ -20,35 +20,23 @@ import dev.nitrate.core.rows.RowStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Fetches pictures before they're on screen so a card's picture is ready when it scrolls in: into
- * the disk cache, or for what's about to slide in ([ready]) decoded into memory too, so the card
- * draws its picture at once instead of empty while the picture is read and decoded (on a Fire TV
- * Stick that showed as the row arriving dark). Each address is asked for once per app run in
- * each way.
+ * Fetches pictures into the disk cache before they're near the screen, so a card further along a
+ * row or further down the page doesn't wait on the network. The row about to slide in needs none
+ * of this: the page builds it ahead, cards and pictures included (`PageCacheWindow` in RowsPage).
+ * Each address is asked for once per app run.
  */
 object ImagePrefetch {
     private val asked = object : LinkedHashMap<String, Unit>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > 4000
     }
-    private val decoded = object : LinkedHashMap<String, Unit>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > 200
-    }
 
-    fun enqueue(context: Context, urls: List<String?>, ready: Boolean = false) {
-        val seen = if (ready) decoded else asked
-        val fresh = synchronized(seen) { urls.filterNotNull().filter { seen.put(it, Unit) == null } }
+    fun enqueue(context: Context, urls: List<String?>) {
+        val fresh = synchronized(asked) { urls.filterNotNull().filter { asked.put(it, Unit) == null } }
         if (fresh.isEmpty()) return
-        // Decoded into memory goes through the disk cache too: no need to download it again.
-        if (ready) synchronized(asked) { fresh.forEach { asked[it] = Unit } }
         val loader = SingletonImageLoader.get(context)
         fresh.forEach { url ->
-            loader.enqueue(
-                // Ready: the server already sized the picture for its card (the address asks for it),
-                // so it's decoded whole and the card finds it in memory. Else what matters is the
-                // download into the disk cache; decoding a tiny copy keeps the CPU free.
-                if (ready) ImageRequest.Builder(context).data(url).build()
-                else ImageRequest.Builder(context).data(url).memoryCachePolicy(CachePolicy.DISABLED).size(64, 64).build(),
-            )
+            // What matters is the download into the disk cache; decoding a tiny copy keeps the CPU free.
+            loader.enqueue(ImageRequest.Builder(context).data(url).memoryCachePolicy(CachePolicy.DISABLED).size(64, 64).build())
         }
     }
 }
@@ -80,8 +68,10 @@ fun <T> PrefetchAlongRow(state: LazyListState, items: List<T>, ahead: Int = 6, u
 }
 
 /**
- * Down the page: the first [perRow] cards of the [rowsAhead] rows below the last one on screen,
- * and the full-screen backdrop of each one's first title (what focus lands on moving down).
+ * Down the page, into the disk cache: the first [perRow] cards of the [rowsAhead] rows below the
+ * last one on screen (the nearest is built ahead by the page itself; this keeps the ones after it
+ * off the network), and the full-screen backdrop of each one's first title (what focus lands on
+ * moving down).
  */
 @Composable
 fun PrefetchRows(
@@ -99,10 +89,9 @@ fun PrefetchRows(
             .distinctUntilChanged()
             .collect { lastKey ->
                 val last = keys.indexOf(lastKey)
-                rows.drop(last + 1).take(rowsAhead).forEachIndexed { i, row ->
+                rows.drop(last + 1).take(rowsAhead).forEach { row ->
                     val display = overrides[row.key] ?: row.defaultDisplay
-                    // The next row is the one that slides in: its first cards decoded, ready to draw.
-                    ImagePrefetch.enqueue(context, row.items.take(perRow).flatMap { server.rowCardImages(it, display) }, ready = i == 0)
+                    ImagePrefetch.enqueue(context, row.items.take(perRow).flatMap { server.rowCardImages(it, display) })
                     row.items.firstOrNull()?.let { ImagePrefetch.enqueue(context, listOf(server.backdropUrl(it))) }
                 }
             }

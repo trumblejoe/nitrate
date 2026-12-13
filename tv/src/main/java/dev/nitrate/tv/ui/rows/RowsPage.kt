@@ -144,7 +144,10 @@ fun RowsPage(
     val cardlessArt = remember { mutableStateMapOf<String, String?>() }
     var editing by remember { mutableStateOf<MediaRow?>(null) }
     var listingRows by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    // The rows just below the screen are built ahead, cards and pictures included, even while the
+    // page is at rest, so the row Down brings in is already drawn when it slides up; the row just
+    // left above stays built for Up. Half a screen covers the next row in every style.
+    val listState = rememberLazyListState(cacheWindow = PageCacheWindow)
     val pageScope = androidx.compose.runtime.rememberCoroutineScope()
     // Style names for the note Fast-forward and Rewind show, written outside composition.
     val say = dev.nitrate.android.words.rememberSay(*(dev.nitrate.core.rows.RowStyle.entries.map { it.label.key } + "rowstyle_cards_hidden").toTypedArray())
@@ -750,6 +753,18 @@ private object RowAtTop : androidx.compose.foundation.gestures.BringIntoViewSpec
 
 /** A little room under a row along the bottom, so a focused (enlarged) card stays on screen. */
 private val RowFoot = 14.dp
+
+/**
+ * How far past the screen the page's rows are kept built: half a screen below (the next row, in
+ * every style), a quarter above (the row just left), and built while the page is at rest too, not
+ * only while it scrolls, so the next row is ready before Down is pressed.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private val PageCacheWindow = androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(
+    aheadFraction = 0.5f,
+    behindFraction = 0.25f,
+    isNonScrollCachingEnabled = true,
+)
 
 /** How much of the page a row part way takes (one at a time). */
 private const val PartialShare = 0.62f
