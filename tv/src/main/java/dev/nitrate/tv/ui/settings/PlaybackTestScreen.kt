@@ -275,7 +275,11 @@ fun PlaybackTestScreen(
                 // With them, the library's own HE-AAC and profile 7 files not tried here yet.
                 val kept = store.current().deviceCheck?.clips.orEmpty()
                 ownFiles = ownFilesNow().filter { it.key !in kept }
-                for (clip in PlaybackTest.CLIPS.filter { it.key in only } + ownFiles) results += playOne(clip)
+                // Formats the library gained since (a 4:2:2 show added): their hardest files.
+                val newLibrary = only.filter { it.startsWith(PlaybackTest.libraryKey("")) }.map { it.removePrefix(PlaybackTest.libraryKey("")) }
+                libraryList = if (newLibrary.isEmpty()) emptyList() else runCatching { server?.heaviestFiles(newLibrary).orEmpty() }.getOrDefault(emptyList())
+                    .filter { it.codec in newLibrary && PlaybackTest.worthSampling(capabilities, it) && server?.videoFileUrl(it.itemId) != null }.map(PlaybackTest::librarySample)
+                for (clip in PlaybackTest.CLIPS.filter { it.key in only } + libraryList + ownFiles) results += playOne(clip)
                 running = null
                 player.stop()
                 store.update { s ->
@@ -289,7 +293,10 @@ fun PlaybackTestScreen(
             val heavy = runCatching { server?.checkClips().orEmpty().any { it.id == PlaybackTest.HEAVY_FEL_CLIP } }.getOrDefault(false)
             profile7List = PlaybackTest.profile7Clips(heavy, native)
             // The library's hardest file of each format decoded only in software, and of hardware ones near their limits.
-            libraryList = runCatching { server?.heaviestFiles(PlaybackTest.sampleCodecs(capabilities)).orEmpty() }.getOrDefault(emptyList())
+            // With the kinds of a codec decoded in software here (10-bit, 4:2:2 H.264), timed apart from it.
+            val heaviest = runCatching { server?.heaviestFiles(PlaybackTest.sampleCodecs(capabilities, store.current())) }.getOrNull()
+            heaviest?.let { files -> store.update { it.copy(libraryFormats = PlaybackTest.libraryFormats(capabilities, files)) } }
+            libraryList = heaviest.orEmpty()
                 .filter { PlaybackTest.worthSampling(capabilities, it) && server?.videoFileUrl(it.itemId) != null }.map(PlaybackTest::librarySample)
             ownFiles = ownFilesNow()
             for (clip in PlaybackTest.CLIPS + libraryList + ownFiles + profile7List) results += playOne(clip)
@@ -402,18 +409,18 @@ fun PlaybackTestScreen(
                 ResultRow(clip, results.firstOrNull { it.clip == clip }, clip.claimed(capabilities), clip == running)
             }
             // The library's hardest file of each format decoded only in software, and of hardware ones near their limits, timed as a real watch.
-            val software = PlaybackTest.softwareOnly(capabilities)
+            val software = PlaybackTest.softwareOnly(capabilities) + dev.nitrate.core.playback.DecodeGroups.here(capabilities, saved ?: dev.nitrate.core.playback.PlaybackSettings())
             if (software.isNotEmpty() || libraryList.isNotEmpty()) item(key = "library") {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.playback_test_hardest_files), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        software.takeIf { it.isNotEmpty() }?.joinToString { dev.nitrate.core.playback.codecLabel(it) }?.let { stringResource(R.string.playback_test_hardest_software, it) }
+                        software.takeIf { it.isNotEmpty() }?.joinToString { dev.nitrate.core.playback.DecodeGroups.label(it) }?.let { stringResource(R.string.playback_test_hardest_software, it) }
                             ?: stringResource(R.string.playback_test_hardest_hardware),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     saved?.deviceCheck?.takeIf { libraryList.isEmpty() }?.let { check ->
-                        PlaybackTest.sampleCodecs(capabilities).mapNotNull { c -> check.clips[PlaybackTest.libraryKey(c)]?.let { c to it } }.forEach { (c, r) ->
-                            Text(if (r.shown + r.dropped > 0) stringResource(R.string.playback_test_library_result_dropped, dev.nitrate.core.playback.codecLabel(c), r.outcome.label, r.dropped, r.shown + r.dropped) else stringResource(R.string.playback_test_library_result, dev.nitrate.core.playback.codecLabel(c), r.outcome.label),
+                        PlaybackTest.sampleCodecs(capabilities, saved ?: dev.nitrate.core.playback.PlaybackSettings()).mapNotNull { c -> check.clips[PlaybackTest.libraryKey(c)]?.let { c to it } }.forEach { (c, r) ->
+                            Text(if (r.shown + r.dropped > 0) stringResource(R.string.playback_test_library_result_dropped, dev.nitrate.core.playback.DecodeGroups.label(c), r.outcome.label, r.dropped, r.shown + r.dropped) else stringResource(R.string.playback_test_library_result, dev.nitrate.core.playback.DecodeGroups.label(c), r.outcome.label),
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }

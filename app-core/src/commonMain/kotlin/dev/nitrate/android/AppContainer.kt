@@ -1623,6 +1623,8 @@ class AppContainer(
         val clips = if (!askClips) null else runCatching {
             server.checkClips().filter { it.isPicture || it.isDecode || it.isLook || it.kind.equals("Sound", ignoreCase = true) }
         }.getOrNull()
+        // What the library holds to time here, asked with the clips (the Checkup's own pages only).
+        if (askClips && note) noteLibraryFormats()
         return dev.nitrate.core.setup.CheckupFacts(
             tv = tv,
             settings = playbackSettings.current(),
@@ -1635,6 +1637,21 @@ class AppContainer(
             system = platform.systemBuild(),
             caps = capabilities,
         )
+    }
+
+    /**
+     * Reads what the library holds that the device check times on its own files here (the Companion's
+     * format index, [dev.nitrate.core.playback.PlaybackTest.libraryFormats]) and keeps it
+     * ([dev.nitrate.core.playback.PlaybackSettings.libraryFormats]) when it changed: a format with
+     * nothing timed here becomes a new part of the playback test. Nothing without the Companion.
+     */
+    suspend fun noteLibraryFormats(files: List<dev.nitrate.core.playback.HeaviestFile>? = null) {
+        val settings = playbackSettings.current()
+        val read = files ?: kotlinx.coroutines.withTimeoutOrNull(8_000) {
+            runCatching { server.heaviestFiles(dev.nitrate.core.playback.PlaybackTest.sampleCodecs(capabilities, settings)) }.getOrNull()
+        } ?: return
+        val found = dev.nitrate.core.playback.PlaybackTest.libraryFormats(capabilities, read)
+        if (found != settings.libraryFormats) playbackSettings.update { it.copy(libraryFormats = found) }
     }
 
     /**

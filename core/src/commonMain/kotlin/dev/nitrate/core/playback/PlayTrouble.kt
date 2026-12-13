@@ -85,13 +85,14 @@ object PlayTrouble {
 
     /**
      * How a picture plays here: "picture|hevc|10|hdr10|2160|hw" (codec, bit depth, range or "sdr",
-     * size class "2160"/"1080"/"sd", hardware or software decoder).
+     * size class "2160"/"1080"/"sd", hardware or software decoder), and "|422" after it for H.264 with
+     * a 4:2:2 or 4:4:4 profile ([CapabilityRules.H264_422]), which has a fix of its own.
      */
     fun pictureKey(codec: String, bits: Int?, range: String?, height: Int, software: Boolean): String =
         pictureKey(codec, bits, range, height, if (software) DecoderTier.NITRATE_SOFTWARE else DecoderTier.HARDWARE)
 
-    /** As above, by who decoded it: "hw", "sw" (Android's software decoder) or "nitrate" (Nitrate's decoder). */
-    fun pictureKey(codec: String, bits: Int?, range: String?, height: Int, decoder: DecoderTier): String {
+    /** As above, by who decoded it: "hw", "sw" (Android's software decoder) or "nitrate" (Nitrate's decoder); [profile] as Jellyfin names it ("High 4:2:2"). */
+    fun pictureKey(codec: String, bits: Int?, range: String?, height: Int, decoder: DecoderTier, profile: String? = null): String {
         val size = when {
             height > 1440 -> "2160"
             height > 720 -> "1080"
@@ -102,15 +103,19 @@ object PlayTrouble {
             DecoderTier.NITRATE_SOFTWARE -> "nitrate"
             else -> "hw"
         }
-        return listOf(PICTURE, codec.lowercase(), if ((bits ?: 8) >= 10) "10" else "8", range ?: "sdr", size, who).joinToString("|")
+        val chroma = CHROMA.takeIf { codec.equals("h264", ignoreCase = true) && profile != null && ("4:2:2" in profile || "4:4:4" in profile) }
+        return listOfNotNull(PICTURE, codec.lowercase(), if ((bits ?: 8) >= 10) "10" else "8", range ?: "sdr", size, who, chroma).joinToString("|")
     }
 
-    private data class Picture(val codec: String, val tenBit: Boolean, val range: String, val size: String, val software: Boolean, val nitrate: Boolean)
+    /** The key's last part for H.264 4:2:2 and 4:4:4. */
+    private const val CHROMA = "422"
+
+    private data class Picture(val codec: String, val tenBit: Boolean, val range: String, val size: String, val software: Boolean, val nitrate: Boolean, val chroma: Boolean)
 
     private fun picture(key: String): Picture? {
         val p = key.split('|')
-        if (p.size != 6 || p[0] != PICTURE) return null
-        return Picture(p[1], p[2] == "10", p[3], p[4], p[5] == "sw" || p[5] == "nitrate", p[5] == "nitrate")
+        if (p.size !in 6..7 || p[0] != PICTURE) return null
+        return Picture(p[1], p[2] == "10", p[3], p[4], p[5] == "sw" || p[5] == "nitrate", p[5] == "nitrate", p.getOrNull(6) == CHROMA)
     }
 
     /** "HEVC 10-bit HDR10 4K", "· software" when decoded in software. */
@@ -128,7 +133,7 @@ object PlayTrouble {
             "1080" -> "HD"
             else -> "SD"
         }
-        val what = listOfNotNull(codecLabel(p.codec), "10-bit".takeIf { p.tenBit }, range, size).joinToString(" ")
+        val what = listOfNotNull(codecLabel(p.codec), "10-bit".takeIf { p.tenBit }, "4:2:2/4:4:4".takeIf { p.chroma }, range, size).joinToString(" ")
         return when {
             p.nitrate -> words("trouble_picture_nitrate", what)
             p.software -> words("trouble_picture_software", what)
@@ -185,7 +190,12 @@ object PlayTrouble {
             !p.nitrate && p.codec in nitrateDecodes && p.codec !in settings.nitrateDecoder && p.size != "2160" && (!p.tenBit || p.codec == "h264")
         }
         val fix = when {
+            // H.264 4:2:2/4:4:4 left to Nitrate's decoder: the server converts those profiles only, not all of H.264.
+            p.chroma && p.codec == "h264" -> SettingsChange.ConvertHere(CapabilityRules.H264_422) to words("trouble_server_converts")
             nitrate != null -> nitrate
+            // 10-bit H.264 left to Nitrate's decoder by 8-bit hardware: the server converts 10-bit only.
+            p.nitrate && p.tenBit && p.codec == "h264" && "h264" !in settings.nitrateDecoder ->
+                SettingsChange.EightBitOnly(p.codec) to words("trouble_convert_ten_bit")
             p.software -> always
             p.size == "2160" -> SettingsChange.LimitHeight(p.codec, 1080) to words("trouble_convert_above_1080")
             p.tenBit -> SettingsChange.EightBitOnly(p.codec) to words("trouble_convert_ten_bit")

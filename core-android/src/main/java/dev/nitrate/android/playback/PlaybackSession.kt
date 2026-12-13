@@ -370,7 +370,7 @@ class PlaybackSession(
         val height = format?.height?.takeIf { it > 0 } ?: stream.height ?: return null
         val range = ClipPlayers.rangeOf(format) ?: stream.rangeType?.lowercase()?.takeIf { it != "sdr" }
         val decoder = _videoDecoder.value?.let(dev.nitrate.core.playback.Decoders::tierOf) ?: dev.nitrate.core.playback.DecoderTier.HARDWARE
-        return dev.nitrate.core.playback.PlayTrouble.pictureKey(codec, stream.bitDepth, range, height, decoder)
+        return dev.nitrate.core.playback.PlayTrouble.pictureKey(codec, stream.bitDepth, range, height, decoder, stream.profile)
     }
 
     private fun syncChanged() {

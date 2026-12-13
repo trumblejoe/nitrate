@@ -476,6 +476,7 @@ internal data class HeaviestFileDto(
     val bitDepth: Int? = null,
     val interlaced: Boolean = false,
     val runTimeMs: Long = 0,
+    val files: Int = 1,
 )
 
 /** One kind of request across the household (Companion, admins). */

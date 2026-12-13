@@ -213,6 +213,12 @@ data class PlaybackSettings(
     val ownMeterCorrection: Int? = null,
     /** How real plays went here over the last 30 days ([PlayQuality]): for the admin's Household devices. */
     val playQuality: PlayQuality? = null,
+    /**
+     * What the library holds that the device check times on its own files here ([PlaybackTest.sampleCodecs]
+     * keys worth a play, [DecodeGroups] included), and how many files of each, as the Companion's
+     * format index last said (read with the Checkup): a format with none timed here is a new part.
+     */
+    val libraryFormats: Map<String, Int> = emptyMap(),
 ) {
     /** How the box is wired now: as the user chose it, else as found here (null: not known). */
     val wiringNow: WiringFound?

@@ -129,6 +129,22 @@ public class OptimizationTests
     }
 
     [Fact]
+    public void H264KindsLeftToSoftwareAreNamedOnTheirOwnAndCounted()
+    {
+        IReadOnlyList<HeaviestFile> L(int n, string? profile, int bits) =>
+            FormatIndex.LoadsOf(G(n), new[] { new MediaStream { Type = MediaStreamType.Video, Codec = "h264", Width = 1440, Height = 1080, Profile = profile, BitDepth = bits } }, 60_000_0000);
+        Assert.Equal(new[] { "h264", FormatIndex.H264Chroma }, L(20, "High 4:2:2", 10).Select(f => f.Codec));
+        Assert.Equal(new[] { "h264", FormatIndex.H264Chroma }, L(21, "High 4:4:4 Predictive", 8).Select(f => f.Codec));
+        Assert.Equal(new[] { "h264", FormatIndex.H264TenBit }, L(22, "High 10", 10).Select(f => f.Codec));
+        Assert.Equal(new[] { "h264" }, L(23, "High", 8).Select(f => f.Codec));
+
+        var picked = FormatIndex.Pick(L(20, "High 4:2:2", 10).Concat(L(21, "High 4:4:4 Predictive", 8)).Concat(L(22, "High 10", 10)).Concat(L(23, "High", 8)));
+        Assert.Equal(4, picked.Single(f => f.Codec == "h264").Files);
+        Assert.Equal(2, picked.Single(f => f.Codec == FormatIndex.H264Chroma).Files);
+        Assert.Equal(1, picked.Single(f => f.Codec == FormatIndex.H264TenBit).Files);
+    }
+
+    [Fact]
     public void HouseholdShowsShapesNeverValues()
     {
         var time = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(1_000));

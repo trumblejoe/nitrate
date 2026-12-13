@@ -68,7 +68,17 @@ class PlayTroubleTest {
         fun fix(key: String) = PlayTrouble.pictureFix(key, PlaybackSettings())!!
         assertEquals("Convert 10-bit", fix(PlayTrouble.pictureKey("hevc", 10, null, 1080, false)).second)
         assertEquals(SettingsChange.EightBitOnly("hevc"), fix(PlayTrouble.pictureKey("hevc", 10, null, 1080, false)).first)
-        assertEquals("Server converts", fix(PlayTrouble.pictureKey("h264", 10, null, 1080, software = true)).second)
+        // 10-bit H.264 in Nitrate's decoder (8-bit hardware): 10-bit only, not all of H.264.
+        assertEquals(SettingsChange.EightBitOnly("h264"), fix(PlayTrouble.pictureKey("h264", 10, null, 1080, software = true)).first)
+        // H.264 4:2:2 in Nitrate's decoder: those profiles only.
+        val h422 = PlayTrouble.pictureKey("h264", 10, null, 1080, DecoderTier.NITRATE_SOFTWARE, "High 4:2:2")
+        assertEquals("picture|h264|10|sdr|1080|nitrate|422", h422)
+        assertEquals(SettingsChange.ConvertHere(CapabilityRules.H264_422) to "Server converts", fix(h422).let { it.first to it.second.english() })
+        assertEquals("H.264 10-bit 4:2:2/4:4:4 HD · Nitrate's decoder", PlayTrouble.pictureLabel(h422))
+        assertNull(PlayTrouble.pictureFix(h422, PlaybackSettings(overrides = mapOf(CapabilityRules.H264_422 to Override.NEVER))))
+        assertEquals("picture|h264|8|sdr|1080|hw", PlayTrouble.pictureKey("h264", 8, null, 1080, DecoderTier.HARDWARE, "High"))
+        // Nitrate's decoder chosen for all of H.264: Server converts, as before.
+        assertEquals(SettingsChange.ConvertHere("h264"), PlayTrouble.pictureFix(PlayTrouble.pictureKey("h264", 10, null, 1080, software = true), PlaybackSettings(nitrateDecoder = setOf("h264")))!!.first)
         assertEquals(SettingsChange.ConvertHere("vc1"), fix(PlayTrouble.pictureKey("vc1", 8, null, 1080, false)).first)
         assertEquals("H.264 10-bit HD · Nitrate's decoder", PlayTrouble.pictureLabel(PlayTrouble.pictureKey("h264", 10, null, 1080, true)))
         // Already converting that codec: nothing more to offer.

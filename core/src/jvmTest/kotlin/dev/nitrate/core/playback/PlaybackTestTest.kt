@@ -95,6 +95,47 @@ class PlaybackTestTest {
         assertEquals("Device check: your hardest VC-1 file was too demanding for this device (90 of 480 frames dropped); Server converts suits it", PlaybackTest.measured(check, "vc1"))
         assertEquals(null, PlaybackTest.measured(check, "mpeg2video"))
     }
+
+    /** The Big O on a Fire TV: H.264 in hardware, its 4:2:2 and 10-bit files in Nitrate's decoder, each timed on its own. */
+    @Test
+    fun `kinds of a hardware codec decoded in software here are timed apart and converted alone`() {
+        val stick = caps(video = listOf(video("h264").copy(tenBit = false, softwareTenBit = true, missingProfiles = setOf("high 4:2:2"), softwareProfiles = true)))
+        assertEquals(listOf(DecodeGroups.H264_TEN_BIT, DecodeGroups.H264_422), DecodeGroups.here(stick, PlaybackSettings()))
+        assertEquals(listOf("h264", DecodeGroups.H264_TEN_BIT, DecodeGroups.H264_422), PlaybackTest.sampleCodecs(stick, PlaybackSettings()))
+        // Sent to the server already, or all of H.264 one way: not timed.
+        assertEquals(listOf(DecodeGroups.H264_TEN_BIT), DecodeGroups.here(stick, PlaybackSettings(overrides = mapOf(CapabilityRules.H264_422 to Override.NEVER))))
+        assertTrue(DecodeGroups.here(stick, PlaybackSettings(nitrateDecoder = setOf("h264"))).isEmpty())
+        assertTrue(DecodeGroups.here(caps(video = listOf(video("h264"))), PlaybackSettings()).isEmpty())
+
+        val file = HeaviestFile(DecodeGroups.H264_422, "bigo", 1440, 1080, 23.976, 11_000_000, 10, runTimeMs = 1_500_000, files = 26)
+        assertTrue(PlaybackTest.worthSampling(stick, file))
+        assertTrue(!PlaybackTest.worthSampling(stick, file.copy(height = 2160)))
+        assertEquals(mapOf(DecodeGroups.H264_422 to 26), PlaybackTest.libraryFormats(stick, listOf(file)))
+        val sample = PlaybackTest.librarySample(file)
+        assertEquals("library:h264:422", sample.key)
+        assertEquals("h264", sample.codec)
+        assertEquals("Your hardest H.264 4:2:2 and 4:4:4 file (1080p, 10-bit, 11 Mbps, 23.976 fps)", sample.shown)
+
+        val slow = ClipResult(sample, Outcome.SLOW, "nitrate.ffmpeg.h264", dev.nitrate.core.words.Words.plain("Dropped 120 of 480 frames"), 360, 120)
+        val s = applyAll(listOf(slow), stick)
+        assertEquals(mapOf(CapabilityRules.H264_422 to Override.NEVER), s.overrides)
+        assertTrue(PlaybackTest.suggestions(listOf(slow), stick, s).isEmpty())
+        val tenBit = PlaybackTest.librarySample(file.copy(codec = DecodeGroups.H264_TEN_BIT))
+        val t = applyAll(listOf(ClipResult(tenBit, Outcome.SLOW, "nitrate.ffmpeg.h264", dev.nitrate.core.words.Words.plain(""), 360, 120)), stick)
+        assertEquals(setOf("h264"), t.eightBitOnly)
+        assertTrue(t.overrides.isEmpty())
+
+        // Not timed yet: the Checkup names it, and What this device plays counts its files.
+        val before = PlaybackSettings(deviceCheck = DeviceCheck(1, "AFTKRT", clips = mapOf("h264_1080p.mp4" to CheckedClip(Outcome.PASSED))), libraryFormats = mapOf(DecodeGroups.H264_422 to 26))
+        assertTrue("library:h264:422" in dev.nitrate.core.setup.Checkup.newPlaybackClips(before, stick))
+        assertEquals("26 H.264 4:2:2 and 4:4:4 files in your library, not yet timed here", DecodeGroups.libraryNote(before, DecodeGroups.H264_422))
+        val timed = before.copy(deviceCheck = before.deviceCheck!!.copy(clips = before.deviceCheck!!.clips + ("library:h264:422" to CheckedClip(Outcome.SLOW, shown = 360, dropped = 120))))
+        assertTrue("library:h264:422" !in dev.nitrate.core.setup.Checkup.newPlaybackClips(timed, stick))
+        // Set to Server converts since: no longer a part to run.
+        assertTrue("library:h264:422" !in dev.nitrate.core.setup.Checkup.newPlaybackClips(before.copy(overrides = mapOf(CapabilityRules.H264_422 to Override.NEVER)), stick))
+        val row = DevicePlays.rows(stick, timed).first { it.id == CapabilityRules.H264_422 }
+        assertEquals(SettingsChange.ConvertHere(CapabilityRules.H264_422), row.fix)
+    }
 }
 
 class DolbyVisionAdviceTest {

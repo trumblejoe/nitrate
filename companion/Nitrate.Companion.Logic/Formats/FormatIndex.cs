@@ -37,7 +37,8 @@ public record TitleFormats(Guid Id, IReadOnlyList<VideoFormat> Video, IReadOnlyL
 /// <param name="BitDepth">Bits per sample, when known.</param>
 /// <param name="Interlaced">Whether the picture is interlaced.</param>
 /// <param name="RunTimeMs">How long the file runs.</param>
-public record HeaviestFile(string Codec, Guid ItemId, int Width, int Height, double? FrameRate, int? BitRate, int? BitDepth, bool Interlaced, long RunTimeMs);
+/// <param name="Files">How many files of the format the person can see (filled in by [FormatIndex.Pick]).</param>
+public record HeaviestFile(string Codec, Guid ItemId, int Width, int Height, double? FrameRate, int? BitRate, int? BitDepth, bool Interlaced, long RunTimeMs, int Files = 1);
 
 /// <summary>
 /// A file with one surround sound format, for the sound timing check: the app plays a few minutes of
@@ -191,21 +192,23 @@ public class FormatIndex : IHostedService
     private static bool Rich(string? profile) => profile != null &&
         (profile.Contains("MA", StringComparison.Ordinal) || profile.Contains("X", StringComparison.Ordinal) || profile.Contains("Atmos", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The hardest file of each codec in [files].</summary>
+    /// <summary>The hardest file of each codec in [files], with how many files of it there are.</summary>
     public static IReadOnlyList<HeaviestFile> Pick(IEnumerable<HeaviestFile> files) => files
         .GroupBy(f => f.Codec, StringComparer.OrdinalIgnoreCase)
-        .Select(g => g.OrderByDescending(Load).ThenByDescending(f => f.BitRate ?? 0).First())
+        .Select(g => g.OrderByDescending(Load).ThenByDescending(f => f.BitRate ?? 0).First() with { Files = g.Select(f => f.ItemId).Distinct().Count() })
         .OrderBy(f => f.Codec, StringComparer.Ordinal)
         .ToList();
 
     /// <summary>
     /// One file's video streams as decoding loads (only streams with a known size); a Dolby Vision
     /// profile 7 stream also as "hevc:dv7" (the apps test profile 7 on the library's own files: no
-    /// free encoder makes one with real disc metadata).
+    /// free encoder makes one with real disc metadata); an H.264 stream with a 4:2:2 or 4:4:4 profile
+    /// also as "h264:422", else a 10-bit one as "h264:10bit" (kinds many devices leave to the apps'
+    /// software decoder, timed on their own).
     /// </summary>
     public static IReadOnlyList<HeaviestFile> LoadsOf(Guid itemId, IEnumerable<MediaStream> streams, long? runTimeTicks) => streams
         .Where(s => s.Type == MediaStreamType.Video && !string.IsNullOrEmpty(s.Codec) && s.Width > 0 && s.Height > 0)
-        .SelectMany(s => s.DvProfile == 7 ? new[] { s.Codec!.ToLowerInvariant(), DolbyVision7 } : new[] { s.Codec!.ToLowerInvariant() }, (s, codec) => new HeaviestFile(
+        .SelectMany(Keys, (s, codec) => new HeaviestFile(
             codec,
             itemId,
             s.Width!.Value,
@@ -216,6 +219,36 @@ public class FormatIndex : IHostedService
             s.IsInterlaced,
             (runTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond))
         .ToList();
+
+    /// <summary>What the apps ask for to get H.264 files with a 4:2:2 or 4:4:4 profile.</summary>
+    public const string H264Chroma = "h264:422";
+
+    /// <summary>What the apps ask for to get 10-bit H.264 files (4:2:0).</summary>
+    public const string H264TenBit = "h264:10bit";
+
+    /// <summary>The keys one video stream is filed under: its codec, and the kind of it the apps time apart.</summary>
+    public static IEnumerable<string> Keys(MediaStream s)
+    {
+        var codec = s.Codec!.ToLowerInvariant();
+        yield return codec;
+        if (s.DvProfile == 7)
+        {
+            yield return DolbyVision7;
+        }
+
+        if (codec == "h264")
+        {
+            var profile = s.Profile ?? string.Empty;
+            if (profile.Contains("4:2:2", StringComparison.Ordinal) || profile.Contains("4:4:4", StringComparison.Ordinal))
+            {
+                yield return H264Chroma;
+            }
+            else if (s.BitDepth > 8)
+            {
+                yield return H264TenBit;
+            }
+        }
+    }
 
     /// <summary>Pixels a second, rounded to tens of thousands so bit rate decides between near-equals.</summary>
     private static long Load(HeaviestFile f) => (long)(f.Width * (long)f.Height * (f.FrameRate is > 0 ? f.FrameRate.Value : 24.0) / 10_000);

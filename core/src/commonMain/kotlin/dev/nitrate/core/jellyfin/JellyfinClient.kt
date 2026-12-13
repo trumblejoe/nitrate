@@ -2289,7 +2289,7 @@ class JellyfinClient(
         if (codecs.isEmpty() || !companionHas("formats")) return emptyList()
         return get("Nitrate", "Formats", "Heaviest", query = mapOf("codecs" to codecs.sorted().joinToString(","))).decode<List<HeaviestFileDto>>().map {
             dev.nitrate.core.playback.HeaviestFile(
-                Codecs.normalize(it.codec) ?: it.codec, normalizeId(it.itemId), it.width, it.height, it.frameRate, it.bitRate, it.bitDepth, it.interlaced, it.runTimeMs,
+                Codecs.normalize(it.codec) ?: it.codec, normalizeId(it.itemId), it.width, it.height, it.frameRate, it.bitRate, it.bitDepth, it.interlaced, it.runTimeMs, it.files,
             )
         }
     }

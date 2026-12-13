@@ -131,6 +131,17 @@ object DevicePlays {
     }
 
     /**
+     * [codec]'s 10-bit files where Nitrate's software decoder takes them here ([DecodeGroups.H264_TEN_BIT]):
+     * what the device check found on the library's own (or how many it hasn't timed), and whether
+     * they were too slow; null where that's not how they play.
+     */
+    private fun tenBitGroup(caps: DeviceCapabilities, settings: PlaybackSettings, codec: String): Pair<Words?, Boolean>? {
+        val key = DecodeGroups.H264_TEN_BIT.takeIf { codec == DecodeGroups.codecOf(it) && it in DecodeGroups.here(caps, settings) } ?: return null
+        val r = settings.deviceCheck?.clips?.get(PlaybackTest.libraryKey(key))
+        return DecodeGroups.libraryNote(settings, key) to (r != null && r.outcome != Outcome.PASSED && r.outcome != Outcome.FALLBACK)
+    }
+
+    /**
      * H.264 4:2:2 and 4:4:4 ([CapabilityRules.H264_422]), where the device's decoders lack them and
      * Nitrate's software decoder takes them: the playback test's and the TV check's 4:2:2 clips, and
      * Server converts offered when either stuttered (a slow box can't decode them in software).
@@ -141,14 +152,17 @@ object DevicePlays {
         val clip = PlaybackTest.CLIPS.firstOrNull { it.profile == "high 4:2:2" }
         val test = clip?.let { settings.deviceCheck?.clips?.get(it.key)?.outcome }
         val seen = TvCheck.byFormat(settings.deviceCheck?.seen.orEmpty())[TvCheck.H264_422]
+        // The library's own 4:2:2 files, timed here (or how many aren't yet).
+        val library = settings.deviceCheck?.clips?.get(PlaybackTest.libraryKey(DecodeGroups.H264_422))?.outcome
         val checks = listOfNotNull(
             test?.let { words("devplays_test", it.lower) },
             seen?.let { words("devplays_tv_check", when (it.answer) { Answer.YES -> words("outcome_passed_lower"); Answer.NO -> words("devplays_not_smooth"); else -> words("devplays_not_sure") }) },
+            DecodeGroups.libraryNote(settings, DecodeGroups.H264_422),
         ).takeIf { it.isNotEmpty() }?.joined()
         val choice = settings.overrides[cap.id]
         val row = Row(cap.id, Words.of(name), Group.PICTURE, words("devplays_422_android"), null, checks, choice,
             if (cap.allowed) words("devplays_422_here") else Decoders.serverConverts(cap.id))
-        val badly = seen?.answer == Answer.NO || (test != null && test != Outcome.PASSED && test != Outcome.FALLBACK)
+        val badly = seen?.answer == Answer.NO || listOfNotNull(test, library).any { it != Outcome.PASSED && it != Outcome.FALLBACK }
         return if (badly && choice == null) row.copy(
             disagreement = words("devplays_422_stuttered"),
             fix = SettingsChange.ConvertHere(cap.id), fixLabel = words("devplays_server_converts", name)) else row
@@ -174,8 +188,9 @@ object DevicePlays {
             val checks = listOfNotNull(
                 test?.let { words("devplays_test", it.lower) },
                 tvCheck?.let { words("devplays_tv_check", if (it.answer == Answer.YES) words("outcome_passed_lower") else if (it.answer == Answer.NO) words("devplays_not_smooth") else words("devplays_not_sure")) },
-                PlaybackTest.measured(settings.deviceCheck, id)?.let { if (it.key == "ptest_hardest_smooth" || it.key == "ptest_hardest_smooth_frames") words("devplays_hardest_smooth") else words("devplays_hardest_demanding") },
-            ).takeIf { it.isNotEmpty() }?.joined()
+                PlaybackTest.measured(settings.deviceCheck, id)?.let { if (it.key == "ptest_hardest_smooth" || it.key == "ptest_hardest_smooth_frames") words("devplays_hardest_smooth") else words("devplays_hardest_demanding") }
+                    ?: DecodeGroups.libraryNote(settings, id),
+            ).plus(listOfNotNull(tenBitGroup(caps, settings, id)?.first)).takeIf { it.isNotEmpty() }?.joined()
             val plays = test?.let { it == Outcome.PASSED || it == Outcome.FALLBACK } ?: tvCheck?.answer?.let { if (it == Answer.UNSURE) null else it == Answer.YES }
             val choice = settings.overrides[id]
             val name = capabilityLabel(id)
@@ -184,7 +199,12 @@ object DevicePlays {
             // The level and frame-rate clips against the decoder's rating.
             val rated = speedClips(settings.deviceCheck, id, v)
             row = row.copy(checks = listOfNotNull(row.checks, rated?.first).takeIf { it.isNotEmpty() }?.joined())
+            val tenBitSlow = tenBitGroup(caps, settings, id)?.second == true
             row = when {
+                // Its 10-bit files, decoded in software here, too much for this box: the server converts 10-bit only.
+                tenBitSlow && choice == null -> row.copy(
+                    disagreement = words("devplays_ten_bit_slow"),
+                    fix = SettingsChange.EightBitOnly(id), fixLabel = words("tvcheck_convert_bit_h"))
                 rated?.second != null && choice == null -> row.copy(
                     disagreement = rated.second,
                     fix = rated.third, fixLabel = rated.third?.let { words("devplays_set_this_device", name) })

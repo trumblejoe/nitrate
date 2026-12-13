@@ -98,6 +98,8 @@ data class HeaviestFile(
     val bitDepth: Int? = null,
     val interlaced: Boolean = false,
     val runTimeMs: Long = 0,
+    /** How many files of the format the library holds. */
+    val files: Int = 1,
 ) {
     /** "1080p, 24 Mbps, 23.976 fps". */
     val describe: String get() = listOfNotNull(
@@ -265,17 +267,26 @@ object PlaybackTest {
         val r = check?.clips?.get(libraryKey(codec)) ?: return null
         val total = (r.shown + r.dropped).takeIf { it > 0 }
         return when (r.outcome) {
-            Outcome.PASSED, Outcome.FALLBACK -> total?.let { words("ptest_hardest_smooth_frames", codecLabel(codec), r.dropped, it) } ?: words("ptest_hardest_smooth", codecLabel(codec))
-            Outcome.SLOW -> total?.let { words("ptest_hardest_demanding_frames", codecLabel(codec), r.dropped, it) } ?: words("ptest_hardest_demanding", codecLabel(codec))
-            Outcome.FAILED -> words("ptest_hardest_failed", codecLabel(codec))
+            Outcome.PASSED, Outcome.FALLBACK -> total?.let { words("ptest_hardest_smooth_frames", DecodeGroups.label(codec), r.dropped, it) } ?: words("ptest_hardest_smooth", DecodeGroups.label(codec))
+            Outcome.SLOW -> total?.let { words("ptest_hardest_demanding_frames", DecodeGroups.label(codec), r.dropped, it) } ?: words("ptest_hardest_demanding", DecodeGroups.label(codec))
+            Outcome.FAILED -> words("ptest_hardest_failed", DecodeGroups.label(codec))
         }
     }
 
     /** Video formats this device decodes only in software (no hardware decoder of its own). */
     fun softwareOnly(caps: DeviceCapabilities): List<String> = caps.video.values.filter { !it.hardware }.map { it.codec }.distinct().sorted()
 
-    /** Formats whose hardest library file is worth asking for: the software-only ones, and every hardware one (kept only when near its limits, [worthSampling]). */
-    fun sampleCodecs(caps: DeviceCapabilities): List<String> = caps.video.keys.sorted()
+    /**
+     * Formats whose hardest library file is worth asking for: the software-only ones, every hardware
+     * one (kept only when near its limits, [worthSampling]), and the kinds of a hardware codec that
+     * Nitrate's software decoder takes here ([DecodeGroups]).
+     */
+    fun sampleCodecs(caps: DeviceCapabilities, settings: PlaybackSettings = PlaybackSettings()): List<String> =
+        caps.video.keys.sorted() + DecodeGroups.here(caps, settings)
+
+    /** What the library holds worth timing here, by key, with how many files of each ([PlaybackSettings.libraryFormats]). */
+    fun libraryFormats(caps: DeviceCapabilities, files: List<HeaviestFile>): Map<String, Int> =
+        files.filter { worthSampling(caps, it) }.associate { it.codec to it.files }
 
     /**
      * Whether the library's hardest [file] of its format is worth a 20-second play here: always for
@@ -284,6 +295,8 @@ object PlaybackTest {
      * 60 Mbps and more), so a test isn't spent on files it plays with room to spare.
      */
     fun worthSampling(caps: DeviceCapabilities, file: HeaviestFile): Boolean {
+        // Decoded in software here, like a software-only codec (asked for only where that's so).
+        if (DecodeGroups.isGroup(file.codec)) return file.height <= CapabilityRules.SOFTWARE_MAX_HEIGHT && !file.interlaced
         val c = caps.video[file.codec] ?: return false
         if (!c.hardware) return true
         if (file.height > c.maxHeight) return false
@@ -298,11 +311,13 @@ object PlaybackTest {
      */
     fun librarySample(file: HeaviestFile): TestClip = TestClip(
         asset = libraryKey(file.codec),
-        label = "${codecLabel(file.codec)} (${file.describe})",
-        title = words("ptest_clip_hardest", codecLabel(file.codec), file.describe),
-        inSentence = words("ptest_clip_hardest_lower", codecLabel(file.codec), file.describe),
+        label = "${DecodeGroups.label(file.codec)} (${file.describe})",
+        title = words("ptest_clip_hardest", DecodeGroups.label(file.codec), file.describe),
+        inSentence = words("ptest_clip_hardest_lower", DecodeGroups.label(file.codec), file.describe),
         kind = ClipKind.VIDEO,
-        codec = file.codec,
+        // A group's files are their codec's ("h264:422" plays as H.264), its profile said for whether it's claimed.
+        codec = DecodeGroups.codecOf(file.codec),
+        profile = "high 4:2:2".takeIf { file.codec == DecodeGroups.H264_422 },
         height = file.height,
         tenBit = (file.bitDepth ?: 8) > 8,
         fromLibrary = file.itemId,
@@ -355,6 +370,14 @@ object PlaybackTest {
         // The library's hardest file of a software-only format, too much for this device: the server converts that format here.
         // (Its HE-AAC and profile 7 files only say what happened: no setting is narrower than the whole format.)
         for (r in all.filter { it.clip.fromLibrary != null && it.clip.asset.removePrefix("library:") !in LIBRARY_ONLY && !it.ok }) {
+            // A kind of a codec decoded in software here (10-bit or 4:2:2 H.264): the server converts that kind only.
+            val group = r.clip.asset.removePrefix("library:").takeIf(DecodeGroups::isGroup)
+            if (group != null) {
+                val change = DecodeGroups.convert(group) ?: continue
+                if (DecodeGroups.converted(group, current)) continue
+                out += Suggestion(words("ptest_have_server_convert_here", DecodeGroups.label(group), r.clip.lower, r.outcome.lower)) { change.apply(it) }
+                continue
+            }
             val codec = r.clip.codec
             if (current.overrides[codec] == Override.NEVER) continue
             // A hardware format whose hardest file (4K, near the decoder's limits) was too much: only above 1080p, not the whole format.

@@ -258,10 +258,12 @@ object Checkup {
         return if (new.isNotEmpty()) {
             // Clips played before, asked again only for HDR to SDR here, are named so.
             val again = new.count { it in dc.clips }
-            // Subtitle kinds are named apart from sound and picture formats.
+            // Subtitle kinds are named apart from sound and picture formats, and the library's own formats apart from both.
             val subtitles = new.count { k -> k !in dc.clips && PlaybackTest.CLIPS.any { it.key == k && it.subtitle != null } }
+            val library = new.count { it.startsWith(PlaybackTest.libraryKey("")) }
             val reasons = listOfNotNull(
-                (new.size - again - subtitles).takeIf { it > 0 }?.let { plural("checkup_new_formats", it, it) },
+                (new.size - again - subtitles - library).takeIf { it > 0 }?.let { plural("checkup_new_formats", it, it) },
+                library.takeIf { it > 0 }?.let { plural("checkup_library_formats", it, it) },
                 subtitles.takeIf { it > 0 }?.let { plural("checkup_subtitle_kinds", it, it) },
                 words("checkup_hdr_to_sdr").takeIf { again > 0 },
             )
@@ -270,18 +272,24 @@ object Checkup {
     }
 
     /**
-     * The playback test's clips this device hasn't played yet (an update added them), and HDR clips
-     * played before the test asked the decoder for SDR on a screen without that HDR ([ToneMapping]).
+     * The playback test's clips this device hasn't played yet (an update added them), HDR clips
+     * played before the test asked the decoder for SDR on a screen without that HDR ([ToneMapping]),
+     * and formats the library now holds that weren't timed on its own files here
+     * ([PlaybackSettings.libraryFormats], as [PlaybackTest.libraryKey]s: a 4:2:2 show added since).
      */
     fun newPlaybackClips(settings: PlaybackSettings, caps: dev.nitrate.core.playback.DeviceCapabilities? = null): List<String> {
         val done = settings.deviceCheck?.clips.orEmpty()
         val toneMap = caps != null && dev.nitrate.core.playback.ToneMapping.applies(caps, settings)
-        return PlaybackTest.CLIPS.filter { clip ->
+        val clips = PlaybackTest.CLIPS.filter { clip ->
             val c = done[clip.key] ?: return@filter true
             val t = dev.nitrate.core.playback.ToneMapping.transferOf(clip.hdr)
             toneMap && t != null && clip.dolbyVisionProfile == null && c.toneMapped == null &&
                 !dev.nitrate.core.playback.ToneMapping.screenShows(caps!!, settings, t)
         }.map { it.key }
+        // Only what's still timed here (a kind since set to Server converts drops out).
+        val sampled = caps?.let { PlaybackTest.sampleCodecs(it, settings).toSet() }
+        val library = settings.libraryFormats.keys.filter { (sampled == null || it in sampled) && PlaybackTest.libraryKey(it) !in done }.sorted().map(PlaybackTest::libraryKey)
+        return clips + library
     }
 
     private fun tvCheck(f: CheckupFacts): CheckupItem {

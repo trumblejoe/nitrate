@@ -1137,6 +1137,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="devplays_combed_but_here">Looked combed in the TV check, but it is deinterlaced here</string>
     <string name="devplays_422_android">not in the device's decoders; Nitrate's software decoder takes it up to 1080p</string>
     <string name="devplays_422_here">decoded by Nitrate's software decoder</string>
+    <string name="devplays_ten_bit_slow">Its 10-bit files are decoded here in software, and the library's hardest one did not play smoothly</string>
     <string name="devplays_422_stuttered">It did not play smoothly in the checks, but it is decoded here in software</string>
     <string name="devplays_server_deinterlaces">Server deinterlaces</string>
     <string name="devplays_not_smooth">did not play smoothly</string>
@@ -1571,6 +1572,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="checkup_hdmi_changed">TV or receiver changed: %1$s</string>
     <string name="checkup_receiver_updated">Receiver software was updated: %1$s %2$s</string>
     <string name="checkup_said_updated">TV or receiver was updated</string>
+    <plurals name="checkup_library_formats">
+        <item quantity="one">%1$s format in your library not yet timed here</item>
+        <item quantity="other">%1$s formats in your library not yet timed here</item>
+    </plurals>
+    <plurals name="decodegroups_not_checked">
+        <item quantity="one">%1$s %2$s file in your library, not yet timed here</item>
+        <item quantity="other">%1$s %2$s files in your library, not yet timed here</item>
+    </plurals>
     <plurals name="checkup_new_formats">
         <item quantity="one">%1$s new format</item>
         <item quantity="other">%1$s new formats</item>
