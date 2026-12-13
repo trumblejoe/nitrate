@@ -50,6 +50,15 @@ class PlaybackReportTest {
         assertTrue("api_key=<removed>" in text)
     }
 
+    /** The report says the display's rate and that Nitrate is keeping a film's rate, so 24 Hz menus read as the choice they are. */
+    @Test fun saysTheDisplayRateAndTheHold() = runBlocking {
+        val settings = PlaybackSettings(frameRateMatch = FrameRateMatch.ALWAYS, refreshHold = RefreshHold.ALWAYS)
+        val text = PlaybackReport("Nitrate", "dev", "now", caps(), settings, display = DisplayNow(23.976f, keptForFilm = true)).render { it.english() }
+        assertTrue(text, "Match frame rate: ALWAYS, stay at film's rate ALWAYS." in text)
+        assertTrue(text, "Display now: 23.976 Hz, kept at a film's rate by Nitrate" in text)
+        assertTrue(DisplayNow(60f, keptForFilm = false).describe() == "60 Hz, the TV's own rate")
+    }
+
     /** Shared text (a stream's level, who decodes the sound, how it's wired) is read in English, never printed as code. */
     @Test fun sharedTextIsReadInEnglish() = runBlocking {
         val h264 = MediaStream(0, StreamKind.VIDEO, codec = "h264", profile = "High 4:2:2", width = 1440, height = 1080, bitDepth = 10, level = 50, refFrames = 1)

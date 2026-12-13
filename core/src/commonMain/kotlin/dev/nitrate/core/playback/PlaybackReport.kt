@@ -29,6 +29,8 @@ data class PlaybackReport(
     val uiFrames: List<String> = emptyList(),
     /** How smoothly each of the app's screens drew since it started, by screen ([FrameStats.lines]). */
     val screenFrames: List<String> = emptyList(),
+    /** The display's refresh rate as the report was made, and whether Nitrate is holding it at a film's rate (null where unknown). */
+    val display: DisplayNow? = null,
 ) {
     /** The report as text, [say] reading shared text ([Words]) in English (app-core's `Words.string()`). */
     suspend fun render(say: suspend (Words) -> String): String = buildString {
@@ -101,7 +103,8 @@ data class PlaybackReport(
         line("Ranges shown as they are: ${CapabilityRules.allowedRangeTypes(caps, settings).joinToString(", ")}")
         line("Max bitrate ${settings.maxBitrate / 1_000_000} Mbps, max resolution ${settings.maxResolution.name}, direct play ${settings.allowDirectPlay}, direct stream ${settings.allowDirectStream}")
         settings.wiringNow?.let { w -> line("Connected: ${w.wiring.name}${if (w.earc == true) " eARC" else if (w.earc == false) " ARC" else ""} (${w.source.name}${w.why.takeIf { !it.isBlank }?.let { ", " + say(it) } ?: ""})") }
-        line("Match frame rate: ${settings.frameRateMatch.name}. Tunneled playback ${if (settings.tunneling) "on" else "off"}, server deinterlaces ${if (settings.deinterlaceOnServer) "on" else "off"}, server converts at ${settings.convertSize.name}, audio sync ${settings.audioDelayMs} ms, sound ${SoundMode.of(settings).name}, 3D: ${settings.threeD.name}")
+        line("Match frame rate: ${settings.frameRateMatch.name}" + (if (settings.frameRateMatch == FrameRateMatch.ALWAYS) ", stay at film's rate ${settings.refreshHold.name}" else "") + ". Tunneled playback ${if (settings.tunneling) "on" else "off"}, server deinterlaces ${if (settings.deinterlaceOnServer) "on" else "off"}, server converts at ${settings.convertSize.name}, audio sync ${settings.audioDelayMs} ms, sound ${SoundMode.of(settings).name}, 3D: ${settings.threeD.name}")
+        display?.let { line("Display now: ${it.describe()}") }
         line("Dolby Vision profile 7 plays ${CapabilityRules.profile7(caps, settings).name}")
         if (settings.overrides.isNotEmpty()) line("Format choices: ${settings.overrides.entries.joinToString(", ") { "${it.key}=${it.value.name}" }}")
         if (settings.codecMaxHeight.isNotEmpty()) line("Height limits: ${settings.codecMaxHeight}")
@@ -149,5 +152,14 @@ data class PlaybackReport(
             .filter { it.kind == StreamKind.VIDEO || it.kind == StreamKind.AUDIO }
             .map { s -> listOfNotNull(s.kind.name.lowercase(), s.codec, s.bitDepth?.let { b -> "$b-bit" }, s.rangeType, s.frameRate?.let { f -> "${formatFps(f)} fps" }, CodecLevels.describeStream(s)?.let { say(it) }).joinToString(" ") }
             .joinToString("; ")
+    }
+}
+
+/** The display's refresh rate now ([hz]), and whether Nitrate asked for that mode to suit a film ([keptForFilm]) rather than the TV's own. */
+data class DisplayNow(val hz: Float, val keptForFilm: Boolean) {
+    /** "23.976 Hz, kept at a film's rate by Nitrate" or "60 Hz, the TV's own rate". */
+    fun describe(): String {
+        val rate = ((hz * 1000).toLong() / 1000.0).toString().trimEnd('0').trimEnd('.')
+        return "$rate Hz, " + if (keptForFilm) "kept at a film's rate by Nitrate (menus refresh at this rate too)" else "the TV's own rate"
     }
 }

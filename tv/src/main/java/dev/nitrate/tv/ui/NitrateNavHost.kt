@@ -143,7 +143,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     screenNow[0] = screenName(backEntry?.destination?.route)
     val drawingView = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.DisposableEffect(drawingView) {
-        val window = drawingView.context.findActivityOrNull()?.window
+        val activity = drawingView.context.findActivityOrNull()
+        val window = activity?.window
+        // The playback report says what rate the screens were drawn at, and whether a film's rate was kept.
+        activity?.let { a -> container.displayNow = { dev.nitrate.tv.ui.player.displayNow(a) } }
         val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             val first = android.os.Build.VERSION.SDK_INT >= 26 && metrics.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) == 1L
             if (!first && screenNow[0] != PLAYER_SCREEN) {
@@ -152,7 +155,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             }
         }
         runCatching { window?.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper())) }
-        onDispose { runCatching { window?.removeOnFrameMetricsAvailableListener(listener) } }
+        onDispose {
+            runCatching { window?.removeOnFrameMetricsAvailableListener(listener) }
+            container.displayNow = { null }
+        }
     }
     // The main menu: the same stops on every top-level page (Home, libraries, custom pages).
     // Going somewhere from it starts from Home, so Back always leads home.

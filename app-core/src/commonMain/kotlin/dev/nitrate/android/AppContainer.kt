@@ -1258,6 +1258,9 @@ class AppContainer(
      */
     val screenDrawing = dev.nitrate.core.playback.FrameStats(prefix = "On")
 
+    /** The display's refresh rate now, for the playback report: set by an app that can read it (the TV app). */
+    var displayNow: () -> dev.nitrate.core.playback.DisplayNow? = { null }
+
     suspend fun playbackReport(player: PlayerReport? = null, screens: List<String> = emptyList()): String =
         dev.nitrate.core.playback.PlaybackReport(
             app = clientName,
@@ -1273,6 +1276,7 @@ class AppContainer(
             error = player?.error?.string(),
             uiFrames = player?.uiFrames.orEmpty(),
             screenFrames = screens,
+            display = runCatching { displayNow() }.getOrNull(),
         ).render { it.string() }
 
     /**

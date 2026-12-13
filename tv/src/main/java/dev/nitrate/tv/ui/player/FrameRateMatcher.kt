@@ -187,6 +187,13 @@ private const val SETTLE_MS = 1_200L
 /** The least time the TV keeps a matched rate after the player closes (next episode, an extra). */
 private const val KEEP_MS = 15_000L
 
+/** The display's rate now, and whether Nitrate asked for that mode (a film's rate, kept after the player as Stay at film's rate says). */
+fun displayNow(activity: Activity): dev.nitrate.core.playback.DisplayNow? {
+    val hz = activity.windowManager.defaultDisplay?.refreshRate?.takeIf { it > 1f } ?: return null
+    val asked = Build.VERSION.SDK_INT >= 23 && activity.window.attributes.preferredDisplayModeId != 0
+    return dev.nitrate.core.playback.DisplayNow(hz, keptForFilm = asked)
+}
+
 /** Gives the TV its usual refresh rate back at once: Nitrate going out of view. */
 fun resetRefreshRate(activity: Activity) = ModeHold.resetNow(activity)
 
