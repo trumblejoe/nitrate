@@ -407,7 +407,14 @@ fun RowsPage(
                     var pendingLook by remember { mutableStateOf<RowDisplay?>(null) }
                     // One at a time: only the row in use shows (the first while the tabs have focus).
                     val current = if (focusedRowIndex in rows.indices) focusedRowIndex else 0
-                    val shown by androidx.compose.animation.core.animateFloatAsState(if (!oneAtATime || rowIndex == current) 1f else 0f, label = "row")
+                    // The row coming into use shows at once; only the row left fades. Rows are built ahead
+                    // (PageCacheWindow) while hidden, so fading in would show two rows at once while it ran.
+                    val inUse = !oneAtATime || rowIndex == current
+                    val shown by androidx.compose.animation.core.animateFloatAsState(
+                        if (inUse) 1f else 0f,
+                        animationSpec = if (inUse) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(),
+                        label = "row",
+                    )
                     androidx.compose.foundation.layout.Box(
                         Modifier.animateItem()
                             .graphicsLayer { alpha = shown }
