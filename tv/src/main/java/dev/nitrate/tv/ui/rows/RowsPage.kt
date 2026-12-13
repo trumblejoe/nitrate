@@ -200,6 +200,7 @@ fun RowsPage(
             if (focused?.id == cameBackTo.second) return@LaunchedEffect
         }
     }
+    PrefetchRows(listState, rows, overrides, repository)
 
     // Holding OK on a row opens the Customize panel (pages/CustomizePanel) when the page's rows are
     // known; else the row's own dialog.
@@ -373,9 +374,6 @@ fun RowsPage(
                 contentPadding = PaddingValues(top = if (oneAtATime) with(density) { roomAbove.toDp() } else 12.dp, bottom = if (oneAtATime) 0.dp else (maxHeight - 48.dp).coerceAtLeast(48.dp)),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
                 modifier = Modifier.fillMaxSize(),
-                // The rows just below the screen are built ahead, cards and pictures included, even while
-                // the page is at rest, so the row Down brings in is already drawn when it slides up.
-                cacheWindow = PageCacheWindow,
             ) {
                 itemsIndexed(rows, key = { _, row -> row.key }) { rowIndex, loadedRow ->
                     // "Load more": the row grows as focus nears its end (the row's own look says so).
@@ -407,14 +405,7 @@ fun RowsPage(
                     var pendingLook by remember { mutableStateOf<RowDisplay?>(null) }
                     // One at a time: only the row in use shows (the first while the tabs have focus).
                     val current = if (focusedRowIndex in rows.indices) focusedRowIndex else 0
-                    // The row coming into use shows at once; only the row left fades. Rows are built ahead
-                    // (PageCacheWindow) while hidden, so fading in would show two rows at once while it ran.
-                    val inUse = !oneAtATime || rowIndex == current
-                    val shown by androidx.compose.animation.core.animateFloatAsState(
-                        if (inUse) 1f else 0f,
-                        animationSpec = if (inUse) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(),
-                        label = "row",
-                    )
+                    val shown by androidx.compose.animation.core.animateFloatAsState(if (!oneAtATime || rowIndex == current) 1f else 0f, label = "row")
                     androidx.compose.foundation.layout.Box(
                         Modifier.animateItem()
                             .graphicsLayer { alpha = shown }
@@ -759,18 +750,6 @@ private object RowAtTop : androidx.compose.foundation.gestures.BringIntoViewSpec
 
 /** A little room under a row along the bottom, so a focused (enlarged) card stays on screen. */
 private val RowFoot = 14.dp
-
-/**
- * How far past the screen the page's rows are kept built: half a screen below (the next row, in
- * every style), a quarter above (the row just left), and built while the page is at rest too, not
- * only while it scrolls, so the next row is ready before Down is pressed.
- */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private val PageCacheWindow = androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(
-    aheadFraction = 0.5f,
-    behindFraction = 0.25f,
-    isNonScrollCachingEnabled = true,
-)
 
 /** How much of the page a row part way takes (one at a time). */
 private const val PartialShare = 0.62f
