@@ -826,6 +826,30 @@ class JellyfinLiveTest {
         assertTrue(same.url, !Regex("[?&]MaxWidth=320(&|$)", RegexOption.IGNORE_CASE).containsMatchIn(same.url))
     }
 
+    /**
+     * A box whose hardware decodes only 8-bit H.264 without 4:2:2 (Nitrate's software decoder adds
+     * those, for direct play only): a conversion asks the server for 8-bit H.264 in a profile the
+     * hardware takes, never the source's own (a Fire TV was sent 10-bit 4:2:2 H.264 and failed).
+     */
+    @Test
+    fun `a conversion is made for the hardware decoder`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-hw", "Hardware"), MemorySessionStorage(), { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        val film = client.views().first { it.collection == dev.nitrate.core.model.CollectionKind.MOVIES }
+            .let { client.queryPage(dev.nitrate.core.pages.BrowseOptions().query(it.id, it.collection), 0, 10).first.first() }
+        val h264 = dev.nitrate.core.playback.video("h264", tenBit = false)
+            .copy(softwareTenBit = true, softwareProfiles = true, missingProfiles = setOf("high 4:2:2", "high 4:4:4 predictive"))
+        val box = caps(video = listOf(h264))
+        val plan = client.resolvePlayback(film.id, false, 0, forceTranscode = true, deviceCaps = box)
+        val query = plan.url.substringAfter("?")
+        println("Conversion for the hardware: ${plan.method} $query")
+        assertEquals(dev.nitrate.core.model.PlayMethod.TRANSCODE, plan.method)
+        assertTrue(query, Regex("[?&]h264-videobitdepth=8(&|$)", RegexOption.IGNORE_CASE).containsMatchIn(plan.url))
+        val profile = Regex("[?&]h264-profile=([^&]*)", RegexOption.IGNORE_CASE).find(plan.url)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty()
+        assertTrue(query, "high" in profile.split(',') && "4:2:2" !in profile)
+    }
+
     @Test
     fun `browses a library with filters and A to Z`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)

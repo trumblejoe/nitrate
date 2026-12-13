@@ -206,6 +206,13 @@ object JellyfinDeviceProfile {
                         conditions = listOf(ProfileConditionDto("LessThanEqual", "VideoFramerate", rate(fps))),
                     )
                 },
+                // What a conversion makes must suit the device's own decoder: Jellyfin copies the source's
+                // bit depth and profile into the encode where the rules allow them, and a 10-bit 4:2:2 film
+                // came back 10-bit 4:2:2 H.264, which only the software decoder (direct play only) takes.
+                // So conversions (the HLS container) are 8-bit and in the profiles the hardware decodes.
+                hardwareOutput(limit)?.takeIf { !apple }?.let { conditions ->
+                    CodecProfileDto(type = "Video", codec = limit.codec, container = transcodeContainer, conditions = conditions)
+                },
                 // 10-bit only from the software decoder, which keeps to 1080p.
                 limit.tenBitMaxHeight?.let { h ->
                     CodecProfileDto(
@@ -277,5 +284,25 @@ object JellyfinDeviceProfile {
     }
 
     /** A frame rate for a condition: whole when it is ("30"), else to three places ("29.97"). */
+    /**
+     * The conditions that keep a conversion to what the device's hardware decodes, where it lacks
+     * something Nitrate's software decoder adds (10-bit, or profiles such as H.264 4:2:2); null: nothing to add.
+     */
+    internal fun hardwareOutput(limit: CapabilityRules.VideoLimit): List<ProfileConditionDto>? {
+        val profiles = HARDWARE_PROFILES[limit.codec]?.takeIf { limit.missingProfiles.isNotEmpty() }
+        val eightBit = limit.tenBitMaxHeight != null
+        if (profiles == null && !eightBit) return null
+        return listOfNotNull(
+            ProfileConditionDto("LessThanEqual", "VideoBitDepth", "8").takeIf { eightBit },
+            profiles?.let { ProfileConditionDto("EqualsAny", "VideoProfile", it.joinToString("|")) },
+        )
+    }
+
+    /** The profiles (Jellyfin's names) every hardware decoder of the codec takes, for conversions. */
+    private val HARDWARE_PROFILES = mapOf(
+        "h264" to listOf("high", "main", "constrained baseline", "baseline"),
+        "hevc" to listOf("main", "main 10"),
+    )
+
     private fun rate(fps: Float): String = if (fps % 1f == 0f) fps.toInt().toString() else ((kotlin.math.round(fps * 1000.0)) / 1000.0).toString()
 }

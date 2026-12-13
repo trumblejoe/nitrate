@@ -230,4 +230,17 @@ class PlaybackPredictionTest {
         assertTrue(limit.tenBit)
         assertEquals(CapabilityRules.SOFTWARE_MAX_HEIGHT, limit.tenBitMaxHeight)
     }
+
+    /** Rules only for conversions (the HLS container) don't count against a file played as it is. */
+    @Test
+    fun conversionRulesDontStopPlayingAFileAsItIs() {
+        val h264 = video("h264", tenBit = false).copy(softwareTenBit = true)
+        val source = MediaSource(
+            id = "s", container = "mkv", bitrate = 8_000_000,
+            streams = listOf(MediaStream(0, StreamKind.VIDEO, codec = "h264", profile = "High 10", width = 1920, height = 1080, bitDepth = 10), MediaStream(1, StreamKind.AUDIO, codec = "aac", channels = 2)),
+        )
+        val c = caps(video = listOf(h264))
+        assertTrue(ProfileCheck.forContainer(null, listOf("mkv")) && ProfileCheck.forContainer("-ts", listOf("mkv")) && !ProfileCheck.forContainer("ts", listOf("mkv")))
+        kotlin.test.assertEquals(PredictedDelivery.DIRECT, ProfileCheck.verdict(c, PlaybackSettings(), source).delivery)
+    }
 }

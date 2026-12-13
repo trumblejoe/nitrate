@@ -181,6 +181,27 @@ class JellyfinDeviceProfileTest {
         assertTrue(always.conditions.none { it.property == "VideoProfile" })
     }
 
+    /**
+     * The Big O on a Fire TV (H.264 High 4:2:2 10-bit, Server converts): Jellyfin copied the source's
+     * bit depth and profile into the encode, and the hardware decoder failed on what came back.
+     * Conversions are 8-bit and in the profiles the hardware decodes.
+     */
+    @Test
+    fun `a conversion is made for the hardware decoder, not the software one`() {
+        val h264 = dev.nitrate.core.playback.video("h264", tenBit = false).copy(softwareTenBit = true, softwareProfiles = true, missingProfiles = setOf("high 4:2:2", "high 4:4:4 predictive"))
+        val converts = PlaybackSettings(overrides = mapOf(dev.nitrate.core.playback.CapabilityRules.H264_422 to Override.NEVER))
+        for (settings in listOf(PlaybackSettings(), converts)) {
+            val profiles = JellyfinDeviceProfile.create(caps(video = listOf(h264, dev.nitrate.core.playback.video("hevc"))), settings).codecProfiles
+            val forConversions = profiles.single { it.codec == "h264" && it.container == "ts" }
+            assertEquals("8", forConversions.conditions.single { it.property == "VideoBitDepth" }.value)
+            assertEquals("high|main|constrained baseline|baseline", forConversions.conditions.single { it.property == "VideoProfile" }.value)
+            // 10-bit HEVC decoded in hardware: nothing added for its conversions.
+            assertTrue(profiles.none { it.codec == "hevc" && it.container == "ts" })
+        }
+        // A device whose hardware takes everything: nothing added.
+        assertTrue(JellyfinDeviceProfile.create(caps(), PlaybackSettings()).codecProfiles.none { it.container == "ts" })
+    }
+
     @Test
     fun `a profile is missing only when none of the decoders takes it`() {
         val a = dev.nitrate.core.playback.video("h264").copy(missingProfiles = setOf("high 4:2:2", "high 4:4:4 predictive"))

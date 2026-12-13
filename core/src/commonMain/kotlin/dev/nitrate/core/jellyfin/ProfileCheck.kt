@@ -45,7 +45,7 @@ object ProfileCheck {
         val videoListed = videoCodec == null || direct.any { videoCodec in list(it.videoCodec) }
         val containerOk = containers.isEmpty() || direct.any { p -> containers.any { it in list(p.container) } && (videoCodec == null || videoCodec in list(p.videoCodec)) }
         val audioOk = audioCodec == null || direct.any { audioCodec in list(it.audioCodec) }
-        val pictureLimits = video?.let { pictureFailures(profile, it, caps, settings) }.orEmpty()
+        val pictureLimits = video?.let { pictureFailures(profile, it, containers, caps, settings) }.orEmpty()
         val bitrateOk = (source.bitrate ?: 0) <= profile.maxStreamingBitrate
         // DVD/DVB pictures the Companion hands out (Media3 draws them itself): never burned in.
         val drawnHere = picturesFromCompanion && caps.engine == dev.nitrate.core.playback.PlayerEngine.MEDIA3 &&
@@ -85,10 +85,10 @@ object ProfileCheck {
     }
 
     /** The picture's limits from the profile's codec rules that this video breaks, in plain words. */
-    private fun pictureFailures(profile: DeviceProfileDto, video: MediaStream, caps: DeviceCapabilities, settings: PlaybackSettings): List<Words> {
+    private fun pictureFailures(profile: DeviceProfileDto, video: MediaStream, containers: List<String>, caps: DeviceCapabilities, settings: PlaybackSettings): List<Words> {
         val codec = video.codec?.lowercase() ?: return emptyList()
         val name = codecLabel(codec)
-        return profile.codecProfiles.filter { it.type == "Video" && codec in list(it.codec) && it.applyConditions.all { c -> holds(c, video) } }
+        return profile.codecProfiles.filter { it.type == "Video" && codec in list(it.codec) && forContainer(it.container, containers) && it.applyConditions.all { c -> holds(c, video) } }
             .flatMap { it.conditions }
             .filterNot { holds(it, video) }
             .map { c ->
@@ -132,6 +132,18 @@ object ProfileCheck {
         val methods = profile.subtitleProfiles.filter { it.format == format }.map { it.method }.toSet()
         if (methods.isEmpty()) return false // text the server can hand over as SRT
         return if (subtitle.isExternal) "External" !in methods && "Hls" !in methods else "Embed" !in methods && "Hls" !in methods
+    }
+
+    /**
+     * Whether a codec rule for [container] (Jellyfin's form: none for every container, "ts" for those
+     * listed, "-ts" for all but those) applies to a file in [containers] played as it is. Unknown: applies.
+     */
+    internal fun forContainer(container: String?, containers: List<String>): Boolean {
+        if (container.isNullOrBlank() || containers.isEmpty()) return true
+        val negated = container.startsWith("-")
+        val listed = list(container.removePrefix("-"))
+        val any = containers.any { it in listed }
+        return if (negated) !any else any
     }
 
     /** Whether a profile condition holds for this video (unknown values count as holding). */
