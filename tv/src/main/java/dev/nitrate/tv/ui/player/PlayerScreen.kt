@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.tv.ui.isFirst
+import dev.nitrate.tv.ui.record
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
@@ -595,10 +597,9 @@ fun PlayerScreen(
     DisposableEffect(session, hostView) {
         val window = hostView.context.findActivity()?.window
         val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
-            val first = android.os.Build.VERSION.SDK_INT >= 26 && metrics.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) == 1L
-            if (!first) {
+            if (!metrics.isFirst()) {
                 val hz = hostView.display?.refreshRate?.takeIf { it > 1f } ?: 60f
-                session.frames.record(drawingWhat[0], metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000.0, 1000.0 / hz)
+                session.frames.record(drawingWhat[0], metrics, hz)
             }
         }
         runCatching { window?.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper())) }
@@ -1082,16 +1083,8 @@ fun PlayerScreen(
 
         if (panel == Panel.INFO && p != null) {
             // Over the video with the controls out of the way; ▲▼ scroll it, Back closes it.
-            PlaybackInfoPanel(p, videoDecoder, audioDecoder, Modifier.align(Alignment.Center).padding(horizontal = 32.dp, vertical = 24.dp), audio = session.audioPath.collectAsState().value,
-                quality = session.quality.collectAsState().value,
-                video = androidx.compose.runtime.produceState<dev.nitrate.core.playback.VideoPath?>(null, session) { session.videoPath().collect { value = it } }.value,
-                trail = androidx.compose.runtime.produceState<dev.nitrate.core.playback.PlaybackTrail?>(null, session, capabilities) {
-                    val caps = capabilities ?: return@produceState
-                    while (true) {
-                        value = session.trail(caps)
-                        kotlinx.coroutines.delay(2_000)
-                    }
-                }.value)
+            // Its own composable, so what keeps changing (every second or two) rebuilds only the panel, never the player.
+            LivePlaybackInfoPanel(session, capabilities, p, videoDecoder, audioDecoder, Modifier.align(Alignment.Center).padding(horizontal = 32.dp, vertical = 24.dp))
         }
 
         (logMessage ?: notice?.text())?.let {

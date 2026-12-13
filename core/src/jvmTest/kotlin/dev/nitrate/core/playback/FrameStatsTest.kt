@@ -20,4 +20,22 @@ class FrameStatsTest {
             f.lines(),
         )
     }
+
+    @Test fun lateFramesSayWhereTheirTimeWentAndWhichDrewByThemselves() {
+        val f = FrameStats(prefix = "On")
+        val refresh = 1000.0 / 60
+        f.record("Home", 10.0, refresh, FramePhases(input = 1.0, composing = 3.0, layout = 2.0, drawing = 2.0, renderThread = 2.0))
+        f.record("Home", 40.0, refresh, FramePhases(composing = 25.0, layout = 5.0, drawing = 4.0, renderThread = 6.0), unprompted = true)
+        f.record("Home", 48.0, refresh, FramePhases(composing = 30.0, layout = 6.0, drawing = 4.0, renderThread = 8.0), unprompted = true)
+        f.record("Home", 300.0, refresh, FramePhases(waiting = 2.0, layout = 280.0, drawing = 10.0, renderThread = 8.0, gpu = 12.0))
+        assertEquals(
+            listOf(
+                "On Home: 4 frames, 3 late (over one refresh, 16.6 ms), 1 over 100 ms, typical 48 ms, worst 300 ms; " +
+                    "late frames typically: waiting 0 ms, input 0 ms, composing and animations 25 ms, layout 6 ms, drawing 4 ms, render thread 8 ms, graphics chip 12 ms; " +
+                    "worst frame: waiting 2 ms, input 0 ms, composing and animations 0 ms, layout 280 ms, drawing 10 ms, render thread 8 ms, graphics chip 12 ms; " +
+                    "2 drawn with no key pressed for a second (2 late)",
+            ),
+            f.lines(),
+        )
+    }
 }

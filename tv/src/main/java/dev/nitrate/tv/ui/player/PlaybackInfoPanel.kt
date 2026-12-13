@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
@@ -24,6 +26,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -86,7 +89,10 @@ fun PlaybackInfoPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // In the order the picture travels: the file, the server, this device, the screen.
-                plan.infoSections(videoDecoder, audioDecoder, soundPassedThrough = audio?.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM, quality = quality, video = video).forEach { section ->
+                val sections = remember(plan, videoDecoder, audioDecoder, audio?.delivery, quality, video) {
+                    plan.infoSections(videoDecoder, audioDecoder, soundPassedThrough = audio?.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM, quality = quality, video = video)
+                }
+                sections.forEach { section ->
                     Text(section.title.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
                     InfoRows(section.rows)
                 }
@@ -119,3 +125,32 @@ private fun InfoRows(rows: List<Pair<dev.nitrate.core.words.Words, dev.nitrate.c
     }
 }
 
+
+/**
+ * The player's Info, reading what changes while it's open (the picture's path every second, the
+ * decision trail every 2 seconds, the audio and quality) here rather than in the player's own body:
+ * an update then rebuilds only this panel, not the whole player under it.
+ */
+@Composable
+internal fun LivePlaybackInfoPanel(
+    session: dev.nitrate.android.playback.PlaybackSession,
+    capabilities: dev.nitrate.core.playback.DeviceCapabilities?,
+    plan: PlaybackPlan,
+    videoDecoder: String?,
+    audioDecoder: String?,
+    modifier: Modifier = Modifier,
+) {
+    val audio by session.audioPath.collectAsState()
+    val quality by session.quality.collectAsState()
+    val video by androidx.compose.runtime.produceState<dev.nitrate.core.playback.VideoPath?>(null, session) {
+        session.videoPath().distinctUntilChanged().collect { value = it }
+    }
+    val trail by androidx.compose.runtime.produceState<dev.nitrate.core.playback.PlaybackTrail?>(null, session, capabilities) {
+        val caps = capabilities ?: return@produceState
+        while (true) {
+            session.trail(caps)?.let { if (it != value) value = it }
+            kotlinx.coroutines.delay(2_000)
+        }
+    }
+    PlaybackInfoPanel(plan, videoDecoder, audioDecoder, modifier, audio = audio, quality = quality, video = video, trail = trail)
+}

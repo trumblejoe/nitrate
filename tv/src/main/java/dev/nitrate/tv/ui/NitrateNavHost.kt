@@ -148,10 +148,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         // The playback report says what rate the screens were drawn at, and whether a film's rate was kept.
         activity?.let { a -> container.displayNow = { dev.nitrate.tv.ui.player.displayNow(a) } }
         val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
-            val first = android.os.Build.VERSION.SDK_INT >= 26 && metrics.getMetric(android.view.FrameMetrics.FIRST_DRAW_FRAME) == 1L
-            if (!first && screenNow[0] != PLAYER_SCREEN) {
+            if (!metrics.isFirst() && screenNow[0] != PLAYER_SCREEN) {
                 val hz = drawingView.display?.refreshRate?.takeIf { it > 1f } ?: 60f
-                container.screenDrawing.record(screenNow[0], metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000.0, 1000.0 / hz)
+                container.screenDrawing.record(screenNow[0], metrics, hz)
             }
         }
         runCatching { window?.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper())) }
