@@ -426,6 +426,17 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             )
         }
         item {
+            // Every page's rows: how many titles each loads at first (`rows/RowTitles`).
+            val titles = dev.nitrate.core.rows.RowTitles.of(prefs.rowTitles)
+            ListItem(
+                selected = false,
+                onClick = { update { it.copy(rowTitles = dev.nitrate.core.rows.RowTitles.next(titles)) } },
+                headlineContent = { Text(stringResource(R.string.pages_row_titles)) },
+                supportingContent = { Text(stringResource(R.string.pages_row_titles_detail)) },
+                trailingContent = { Text("$titles  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+            )
+        }
+        item {
             // A library's full list: the focused title's details held at the top above the grid, or not.
             val on = prefs.tvGridDetails
             val onOffState = if (on) stringResource(R.string.pages_on) else stringResource(R.string.pages_off)

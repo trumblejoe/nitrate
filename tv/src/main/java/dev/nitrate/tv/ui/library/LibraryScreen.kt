@@ -183,6 +183,7 @@ fun LibraryScreen(
                             load = repository::queryItems,
                             skip = skip,
                             more = repository::moreOfQuery,
+                            limit = repository.rowLimit,
                         ), complete = true))
                     }
                 },

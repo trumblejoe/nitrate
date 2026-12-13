@@ -143,6 +143,14 @@ class JellyfinClient(
     /** Every request made, for the query analyzer. */
     override val queryLog: dev.nitrate.core.diagnostics.QueryLog = dev.nitrate.core.diagnostics.QueryLog(),
 ) : MediaServer {
+    /** Titles per row (`MediaServer.rowLimit`): every row request reads it as it's made. */
+    @kotlin.concurrent.Volatile
+    override var rowLimit: Int = dev.nitrate.core.rows.RowTitles.DEFAULT
+        set(value) { field = dev.nitrate.core.rows.RowTitles.of(value) }
+
+    /** Home's Next Up request (the plugin's bundle is kept under it too). */
+    internal fun nextUpQuery(): Map<String, Any?> = mapOf("limit" to rowLimit, "fields" to ROW_FIELDS)
+
     internal val http = HttpClient(engine) {
         expectSuccess = true
         install(ContentNegotiation) { json(JellyfinJson) }
@@ -1354,7 +1362,7 @@ class JellyfinClient(
         val rows = dev.nitrate.core.rows.AppRows
         fun row(items: List<MediaItem>, title: Words, display: RowDisplay = WIDE_DEFAULT, more: dev.nitrate.core.rows.RowMore? = null) =
             if (items.isEmpty()) null else MediaRow("app/$key", title, items, display, more)
-        val nextUpQuery = mapOf("limit" to ROW_LIMIT, "fields" to ROW_FIELDS, "parentId" to libraryId)
+        val nextUpQuery = mapOf("limit" to rowLimit, "fields" to ROW_FIELDS, "parentId" to libraryId)
         return when (key) {
             rows.CONTINUE_WATCHING -> row(resumeItems(libraryId, null), words("row_continue_watching"), more = resumeMore(libraryId, null))
             rows.NEXT_UP -> row(items("Shows", "NextUp", query = nextUpQuery), words("row_next_up"), more = rowMore("Shows", "NextUp", query = nextUpQuery))
@@ -1374,7 +1382,7 @@ class JellyfinClient(
                 row(latestIn(view), words("row_latest_in", view.name), RowDisplay(), latestMore(view))
             }
             rows.CONTINUE_LISTENING -> row(
-                items("UserItems", "Resume", query = mapOf("limit" to ROW_LIMIT, "fields" to ROW_FIELDS, "mediaTypes" to "Audio", "includeItemTypes" to "AudioBook")),
+                items("UserItems", "Resume", query = mapOf("limit" to rowLimit, "fields" to ROW_FIELDS, "mediaTypes" to "Audio", "includeItemTypes" to "AudioBook")),
                 words("row_continue_listening"), RowDisplay(),
             )
             rows.CONTINUE_READING -> row(continueReading(libraryId), words("row_continue_reading"), RowDisplay())
@@ -1415,7 +1423,7 @@ class JellyfinClient(
     override suspend fun libraryRows(library: MediaItem): List<MediaRow> = libraryRowsProgress(library).last().rows
 
     override suspend fun continueReading(libraryId: String?): List<MediaItem> = coroutineScope {
-        val reading = async { books(libraryId, "IsResumable", ROW_LIMIT) }
+        val reading = async { books(libraryId, "IsResumable", rowLimit) }
         val finished = async { books(libraryId, "IsPlayed", 10) }
         dev.nitrate.core.comics.ComicSeries.continueReading(reading.await(), finished.await(), issuesOf = ::seriesIssues)
     }
@@ -3226,9 +3234,6 @@ class JellyfinClient(
         /** Request parts that make a list's titles follow watch state. */
         val WATCH_STATE_FILTERS = listOf("IsPlayed", "IsUnplayed", "IsResumable", "IsFavorite", "DatePlayed", "isPlayed=", "isFavorite=")
 
-        /** Home's Next Up request (the plugin's bundle is kept under it too). */
-        val NEXT_UP_QUERY: Map<String, Any?> = mapOf("limit" to ROW_LIMIT, "fields" to ROW_FIELDS)
-
         /** The longest a page reloading waits for "stopped" reports on their way (`stopsSettled`). */
         const val STOPS_SETTLE_MS = 3_000L
 
@@ -3263,7 +3268,6 @@ class JellyfinClient(
 
         /** Each request's tag, so the Companion plugin can time it under the app's own name. */
         const val QUERY_TAG_HEADER = "X-Nitrate-Query"
-        const val ROW_LIMIT = 24
         const val ROW_FIELDS = "Overview,PrimaryImageAspectRatio,Genres"
         const val PROBE_TIMEOUT_MS = 5_000L
         /** How long "Because you watched" is reused before it's worked out again. */

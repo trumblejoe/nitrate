@@ -983,6 +983,8 @@
     <string name="pages_row_position">Row position</string>
     <string name="pages_row_length">Row length</string>
     <string name="pages_letter_bar">A–Z bar</string>
+    <string name="pages_row_titles">Titles per row</string>
+    <string name="pages_row_titles_detail">How many titles each row loads at first, on every page. Rows set to Load more fetch further titles as you reach the end.</string>
     <string name="pages_grid_details">Stationary title details</string>
     <string name="pages_main_menu">Main menu</string>
     <string name="pages_pages_cards">Pages and cards</string>

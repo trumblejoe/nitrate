@@ -12,9 +12,7 @@ import dev.nitrate.core.jellyfin.JellyfinClient.Companion.ROW_FIELDS
 
 import dev.nitrate.core.jellyfin.JellyfinClient.Companion.WIDE_DEFAULT
 
-import dev.nitrate.core.jellyfin.JellyfinClient.Companion.NEXT_UP_QUERY
 
-import dev.nitrate.core.jellyfin.JellyfinClient.Companion.ROW_LIMIT
 
 import dev.nitrate.core.LibrarySort
 import dev.nitrate.core.MediaServer
@@ -176,23 +174,23 @@ internal suspend fun JellyfinClient.homeBundle(skip: Set<String>, combine: Boole
             get(
                 "Nitrate", "Home",
                 query = mapOf(
-                    "resume" to wantsResume, "nextUp" to wantsNextUp, "because" to false, "limit" to ROW_LIMIT,
+                    "resume" to wantsResume, "nextUp" to wantsNextUp, "because" to false, "limit" to rowLimit,
                     "reading" to wantsReading.takeIf { it }, "listening" to wantsListening.takeIf { it },
                     "latest" to libraries.joinToString(",") { (v, kind) -> "${dashless(listOf(v.id))}:$kind" }.ifEmpty { null },
                 ),
             ).decode<HomeBundleDto>()
         }
         bundle.resume?.let { keepList(arrayOf("UserItems", "Resume"), resumeQuery(null, null), it.map { d -> d.toMediaItem() }) }
-        bundle.nextUp?.let { keepList(arrayOf("Shows", "NextUp"), NEXT_UP_QUERY, it.map { d -> d.toMediaItem() }) }
+        bundle.nextUp?.let { keepList(arrayOf("Shows", "NextUp"), nextUpQuery(), it.map { d -> d.toMediaItem() }) }
         bundle.latest.forEach { l ->
             val id = normalizeId(l.libraryId)
             val (view, kind) = libraries.firstOrNull { it.first.id == id } ?: return@forEach
             keepList(arrayOf("Items"), queryParams(view.id, kind, if (kind == "Movie") "DateCreated" else "DateLastContentAdded", "Descending", null, null), l.items.map { d -> d.toMediaItem() })
         }
         // An older Companion leaves these out: the rows then ask as usual.
-        bundle.reading?.let { keepList(arrayOf("Items"), booksQuery(null, "IsResumable", ROW_LIMIT), it.map { d -> d.toMediaItem() }) }
+        bundle.reading?.let { keepList(arrayOf("Items"), booksQuery(null, "IsResumable", rowLimit), it.map { d -> d.toMediaItem() }) }
         bundle.readingDone?.let { keepList(arrayOf("Items"), booksQuery(null, "IsPlayed", 10), it.map { d -> d.toMediaItem() }) }
-        bundle.listening?.let { keepList(arrayOf("UserItems", "Resume"), LISTENING_QUERY, it.map { d -> d.toMediaItem() }) }
+        bundle.listening?.let { keepList(arrayOf("UserItems", "Resume"), listeningQuery(), it.map { d -> d.toMediaItem() }) }
     }
 }
 
@@ -246,7 +244,7 @@ internal suspend fun JellyfinClient.stillQuiet(row: String): Boolean = quietLock
 internal suspend fun JellyfinClient.keepQuiet(row: String) = quietLock.withLock { quietRows[quietKey(row)] = nowEpochMs() + QUIET_ROW_MS }
 
 internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combine: Boolean): List<dev.nitrate.core.rows.RowJob> {
-    suspend fun nextUp() = items("Shows", "NextUp", query = NEXT_UP_QUERY)
+    suspend fun nextUp() = items("Shows", "NextUp", query = nextUpQuery())
     // What's half-watched with a group lives on the group's card when Watching together is shown, never twice.
     suspend fun ownResume(): List<MediaItem> {
         val items = resumeItems(parentId = null, types = null)
@@ -271,13 +269,13 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
             ownResume().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_watching", words("row_continue_watching"), it, WIDE_DEFAULT, resumeMore(null, null))) }
         },
         dev.nitrate.core.rows.RowJob(words("row_next_up"), "home/next_up") {
-            nextUp().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/next_up", words("row_next_up"), it, WIDE_DEFAULT, rowMore("Shows", "NextUp", query = mapOf("limit" to ROW_LIMIT, "fields" to ROW_FIELDS)))) }
+            nextUp().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/next_up", words("row_next_up"), it, WIDE_DEFAULT, rowMore("Shows", "NextUp", query = mapOf("limit" to rowLimit, "fields" to ROW_FIELDS)))) }
         },
     )
     return watching + listOf(
         dev.nitrate.core.rows.RowJob(words("row_continue_listening"), "home/continue_listening") {
             if (!mayHoldBooks() || stillQuiet("home/continue_listening")) return@RowJob emptyList()
-            items("UserItems", "Resume", query = LISTENING_QUERY).also { if (it.isEmpty()) keepQuiet("home/continue_listening") }.let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_listening", words("row_continue_listening"), it, RowDisplay())) }
+            items("UserItems", "Resume", query = listeningQuery()).also { if (it.isEmpty()) keepQuiet("home/continue_listening") }.let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_listening", words("row_continue_listening"), it, RowDisplay())) }
         },
         dev.nitrate.core.rows.RowJob(words("row_continue_reading"), "home/continue_reading") {
             if (!mayHoldBooks() || stillQuiet("home/continue_reading")) return@RowJob emptyList()
@@ -406,7 +404,7 @@ internal fun JellyfinClient.latestMore(view: MediaItem): dev.nitrate.core.rows.R
 }
 
 internal suspend fun JellyfinClient.latest(parentId: String): List<MediaItem> =
-    get("Items", "Latest", query = mapOf("parentId" to parentId, "fields" to ROW_FIELDS, "limit" to ROW_LIMIT))
+    get("Items", "Latest", query = mapOf("parentId" to parentId, "fields" to ROW_FIELDS, "limit" to rowLimit))
         .decode<List<ItemDto>>().map { it.toMediaItem() }
 
 /** A library's overview rows as independent jobs, all started at once. */
@@ -425,7 +423,7 @@ internal fun JellyfinClient.libraryJobs(library: MediaItem): List<dev.nitrate.co
             add("continue_reading", words("row_continue_reading")) { continueReading(id) }
             // Audiobooks live in Books libraries too: carried on in the listening player.
             add("continue_listening", words("row_continue_listening")) {
-                items("UserItems", "Resume", query = mapOf("parentId" to id, "limit" to ROW_LIMIT, "fields" to ROW_FIELDS, "mediaTypes" to "Audio", "includeItemTypes" to "AudioBook"))
+                items("UserItems", "Resume", query = mapOf("parentId" to id, "limit" to rowLimit, "fields" to ROW_FIELDS, "mediaTypes" to "Audio", "includeItemTypes" to "AudioBook"))
             }
             add("recently_added", words("row_recently_added"), more = queryMore(id, "Book,AudioBook", "DateCreated")) { query(id, "Book,AudioBook", "DateCreated") }
             add("unread", words("row_not_read_yet")) { query(id, "Book,AudioBook", "Random", filters = "IsUnplayed") }
@@ -433,7 +431,7 @@ internal fun JellyfinClient.libraryJobs(library: MediaItem): List<dev.nitrate.co
         }
         CollectionKind.TV_SHOWS -> {
             add("continue_watching", words("row_continue_watching"), WIDE_DEFAULT, more = resumeMore(id, "Episode")) { resumeItems(id, "Episode") }
-            add("next_up", words("row_next_up"), WIDE_DEFAULT, more = rowMore("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to ROW_LIMIT, "fields" to ROW_FIELDS))) { items("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to ROW_LIMIT, "fields" to ROW_FIELDS)) }
+            add("next_up", words("row_next_up"), WIDE_DEFAULT, more = rowMore("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to rowLimit, "fields" to ROW_FIELDS))) { items("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to rowLimit, "fields" to ROW_FIELDS)) }
             add("recently_added", words("row_recently_added"), more = queryMore(id, "Series", "DateLastContentAdded")) { query(id, "Series", "DateLastContentAdded") }
             add("recently_released", words("row_recently_aired"), WIDE_DEFAULT, more = queryMore(id, "Episode", "PremiereDate", maxPremiere = now)) { query(id, "Episode", "PremiereDate", maxPremiere = now) }
             add("top_unwatched", words("row_top_unwatched"), more = queryMore(id, "Series", "CommunityRating", filters = "IsUnplayed")) { query(id, "Series", "CommunityRating", filters = "IsUnplayed") }
@@ -459,10 +457,10 @@ internal fun JellyfinClient.booksQuery(parentId: String?, filters: String, limit
 )
 
 /** Continue Listening's request: audiobooks under way. */
-internal val LISTENING_QUERY: Map<String, Any?> = mapOf("limit" to ROW_LIMIT, "fields" to ROW_FIELDS, "mediaTypes" to "Audio", "includeItemTypes" to "AudioBook")
+internal fun JellyfinClient.listeningQuery(): Map<String, Any?> = mapOf("limit" to rowLimit, "fields" to ROW_FIELDS, "mediaTypes" to "Audio", "includeItemTypes" to "AudioBook")
 
 internal fun JellyfinClient.resumeQuery(parentId: String?, types: String?) =
-    mapOf("parentId" to parentId, "limit" to ROW_LIMIT, "fields" to ROW_FIELDS, "mediaTypes" to "Video", "includeItemTypes" to types)
+    mapOf("parentId" to parentId, "limit" to rowLimit, "fields" to ROW_FIELDS, "mediaTypes" to "Video", "includeItemTypes" to types)
 
 internal suspend fun JellyfinClient.resumeItems(parentId: String?, types: String?) = items("UserItems", "Resume", query = resumeQuery(parentId, types))
 
@@ -502,7 +500,7 @@ internal fun JellyfinClient.queryParams(
         "sortOrder" to "$order,Ascending",
         "filters" to filters,
         "maxPremiereDate" to maxPremiere,
-        "limit" to ROW_LIMIT,
+        "limit" to rowLimit,
         "fields" to ROW_FIELDS,
         "enableTotalRecordCount" to false,
     )

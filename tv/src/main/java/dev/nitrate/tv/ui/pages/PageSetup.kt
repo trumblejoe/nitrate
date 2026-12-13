@@ -374,7 +374,7 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
                         when (tab.kind) {
                             LibraryTabKind.RECOMMENDED -> server.libraryRows(lib)
                             LibraryTabKind.OWN -> emptyList()
-                            else -> LibraryTabs.rows(lib.id, tab.kind, types, { server.genres(lib.id) }, { server.studios(lib.id) }, { server.libraryFilters(lib.id, types).years }, server::queryItems)
+                            else -> LibraryTabs.rows(lib.id, tab.kind, types, { server.genres(lib.id) }, { server.studios(lib.id) }, { server.libraryFilters(lib.id, types).years }, server::queryItems, limit = server.rowLimit)
                         }
                     },
                     container.displaySettings, server, container.serverChanges,

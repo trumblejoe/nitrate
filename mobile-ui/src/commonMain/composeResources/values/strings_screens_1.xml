@@ -81,6 +81,8 @@
     <string name="settings_pages_card_titles">Titles under cards</string>
     <string name="settings_pages_combine_continue">Continue and Next Up together</string>
     <string name="settings_pages_combine_continue_detail">One row on Home</string>
+    <string name="settings_pages_row_titles">Titles per row</string>
+    <string name="settings_pages_row_titles_detail">How many titles each row loads at first, on every page. Rows set to Load more fetch further titles as you reach the end.</string>
     <string name="settings_pages_group_chat">Group chat</string>
     <string name="settings_pages_group_chat_detail">A watch group's conversation in the player</string>
     <string name="settings_pages_credit_scenes">Skip to scenes in the credits</string>

@@ -24,6 +24,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -135,10 +137,22 @@ class RowsViewModel(
                 if (custom.value.isEmpty()) custom.value = cached.custom
                 if (lastRows == null) { lastRows = cached.builtIn; stamps = cached.stamps; customStamps.putAll(cached.customStamps) }
             }
+            // Titles per row: the server asks for the user's count from the first load on.
+            runCatching { rowTitles().first() }.getOrNull()?.let { server.rowLimit = it }
             cacheRead.complete(Unit)
             refresh(checked = true)
         }
         watchChanges()
+        // Titles per row changed: every row loaded again at the new length (none kept as unchanged).
+        viewModelScope.launch {
+            rowTitles().drop(1).collect { n ->
+                server.rowLimit = n
+                lastToken = null
+                customStamps.clear()
+                refresh()
+                loadCustom(layout.value.entries.filter { it.isCustom })
+            }
+        }
         // Load custom rows whenever the page's custom entries change.
         viewModelScope.launch {
             layout.map { l -> l.entries.filter { it.isCustom } }.collect { loadCustom(it) }
@@ -150,6 +164,11 @@ class RowsViewModel(
         val saved = userId?.let { runCatching { store.layout(it, pageKey).first() }.getOrNull() } ?: return emptySet()
         return saved.entries.filter { it.hidden && !it.isCustom }.map { it.rowKey }.toSet()
     }
+
+    /** The user's Titles per row (`rows/RowTitles`), as it changes. */
+    private fun rowTitles(): Flow<Int> =
+        (userId?.let { id -> store.prefs(id).map { dev.nitrate.core.rows.RowTitles.of(it.rowTitles) } } ?: flowOf(dev.nitrate.core.rows.RowTitles.DEFAULT))
+            .distinctUntilChanged()
 
     /** Loads the page again, every row (pull to refresh, a setting changed). */
     fun refresh() = refresh(checked = false)
@@ -295,7 +314,7 @@ class RowsViewModel(
                         is RowSource.Query -> server.queryItems(src.query)
                         is RowSource.Collection -> server.collectionItems(src.id)
                         // Only the row's first page: a long playlist is never read whole for a row.
-                        is RowSource.Playlist -> server.playlistRow(src.id, CUSTOM_ROW_LIMIT)
+                        is RowSource.Playlist -> server.playlistRow(src.id, server.rowLimit)
                         is RowSource.BuiltIn -> emptyList()
                         // The app's own rows answer from Home's shared requests.
                         is RowSource.AppRow -> server.appRow(src.key, src.libraryId)?.also { appRows[e.id] = it }?.items.orEmpty()
@@ -375,7 +394,6 @@ private const val LIVE_REFRESH_DEBOUNCE_MS = 300L
 private const val TOKEN_REUSE_MS = 5_000L
 
 /** How many titles a custom playlist row reads at first (more as it's scrolled, `RowMore`). */
-private const val CUSTOM_ROW_LIMIT = 24
 
 /**
  * Home's rows for [RowsViewModel] (`loadProgressSkipping`): the page's hidden rows left out, and

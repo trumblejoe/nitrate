@@ -2,6 +2,8 @@ package dev.nitrate.mobile.ui
 
 import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.settings_pages_details_layout
+import dev.nitrate.mobile.ui.res.settings_pages_row_titles
+import dev.nitrate.mobile.ui.res.settings_pages_row_titles_detail
 import dev.nitrate.mobile.ui.res.settings_pages_show_layout
 import dev.nitrate.mobile.ui.res.settings_pages_subtitle_in_bars
 import dev.nitrate.mobile.ui.res.settings_pages_subtitle_in_bars_note
@@ -720,6 +722,11 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
     }
     // A Home layout choice (it was in What's shown).
     item(key = "combine") { Toggle(stringResource(Res.string.settings_pages_combine_continue), stringResource(Res.string.settings_pages_combine_continue_detail), prefs.combineContinueNextUp) { v -> update { it.copy(combineContinueNextUp = v) } } }
+    item(key = "row-titles") {
+        // Every page's rows: how many titles each loads at first (`rows/RowTitles`).
+        val titles = dev.nitrate.core.rows.RowTitles.of(prefs.rowTitles)
+        Choice(stringResource(Res.string.settings_pages_row_titles), titles.toString(), stringResource(Res.string.settings_pages_row_titles_detail)) { update { it.copy(rowTitles = dev.nitrate.core.rows.RowTitles.next(titles)) } }
+    }
 }
 
 /** What Nitrate does around what you play (display profile settings). */

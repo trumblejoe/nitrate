@@ -81,14 +81,14 @@ object LibraryTabs {
     fun typesFor(collection: dev.nitrate.core.model.CollectionKind?): List<ItemKind> = Browse.typesFor(collection)
 
     /** One row's query in a genre/studio/decade tab: newest first, as many as a row shows. */
-    fun genreQuery(libraryId: String, types: List<ItemKind>, genre: String) =
-        ItemQuery(libraryId = libraryId, types = types, genres = listOf(genre), sort = QuerySort.DATE_ADDED, descending = true, limit = ROW_LIMIT)
+    fun genreQuery(libraryId: String, types: List<ItemKind>, genre: String, limit: Int = dev.nitrate.core.rows.RowTitles.DEFAULT) =
+        ItemQuery(libraryId = libraryId, types = types, genres = listOf(genre), sort = QuerySort.DATE_ADDED, descending = true, limit = limit)
 
-    fun studioQuery(libraryId: String, types: List<ItemKind>, studio: String) =
-        ItemQuery(libraryId = libraryId, types = types, studios = listOf(studio), sort = QuerySort.RELEASE_DATE, descending = true, limit = ROW_LIMIT)
+    fun studioQuery(libraryId: String, types: List<ItemKind>, studio: String, limit: Int = dev.nitrate.core.rows.RowTitles.DEFAULT) =
+        ItemQuery(libraryId = libraryId, types = types, studios = listOf(studio), sort = QuerySort.RELEASE_DATE, descending = true, limit = limit)
 
-    fun decadeQuery(libraryId: String, types: List<ItemKind>, decade: Int) =
-        ItemQuery(libraryId = libraryId, types = types, yearFrom = decade, yearTo = decade + 9, sort = QuerySort.RATING, descending = true, limit = ROW_LIMIT)
+    fun decadeQuery(libraryId: String, types: List<ItemKind>, decade: Int, limit: Int = dev.nitrate.core.rows.RowTitles.DEFAULT) =
+        ItemQuery(libraryId = libraryId, types = types, yearFrom = decade, yearTo = decade + 9, sort = QuerySort.RATING, descending = true, limit = limit)
 
     /** Row keys stay stable (row looks are saved against them): the library, the tab kind and the value. */
     fun rowKey(libraryId: String, kind: LibraryTabKind, value: String) = "${PageKeys.library(libraryId)}/${kind.name.lowercase()}/$value"
@@ -106,11 +106,13 @@ object LibraryTabs {
         skip: Set<String> = emptySet(),
         /** How each row could be continued (`MediaServer.moreOfQuery`). */
         more: (ItemQuery) -> dev.nitrate.core.rows.RowMore? = { null },
+        /** Titles per row (`rows/RowTitles`). */
+        limit: Int = dev.nitrate.core.rows.RowTitles.DEFAULT,
     ): List<MediaRow> = kotlinx.coroutines.coroutineScope {
         val specs: List<Triple<String, Words, ItemQuery>> = when (kind) {
-            LibraryTabKind.GENRES -> genres().take(MAX_ROWS).map { Triple(it, Words.plain(it), genreQuery(libraryId, types, it)) }
-            LibraryTabKind.STUDIOS -> studios().take(MAX_ROWS).map { Triple(it, Words.plain(it), studioQuery(libraryId, types, it)) }
-            LibraryTabKind.DECADES -> Browse.decadesFor(years()).take(MAX_ROWS).map { Triple("${it}s", words("row_decade", it), decadeQuery(libraryId, types, it)) }
+            LibraryTabKind.GENRES -> genres().take(MAX_ROWS).map { Triple(it, Words.plain(it), genreQuery(libraryId, types, it, limit)) }
+            LibraryTabKind.STUDIOS -> studios().take(MAX_ROWS).map { Triple(it, Words.plain(it), studioQuery(libraryId, types, it, limit)) }
+            LibraryTabKind.DECADES -> Browse.decadesFor(years()).take(MAX_ROWS).map { Triple("${it}s", words("row_decade", it), decadeQuery(libraryId, types, it, limit)) }
             else -> emptyList()
         }
         specs.filterNot { (value, _, _) -> rowKey(libraryId, kind, value) in skip }.map { (value, title, query) ->
@@ -121,6 +123,5 @@ object LibraryTabs {
         }.awaitAll().filter { it.items.isNotEmpty() }
     }
 
-    private const val ROW_LIMIT = 24
     private const val MAX_ROWS = 30
 }

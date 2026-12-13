@@ -55,6 +55,14 @@ interface MediaServer {
     /** Signed-in user's id; scopes per-user settings. */
     val userId: String?
 
+    /**
+     * How many titles each row asks for at first (`rows/RowTitles`, the user's Titles per row):
+     * set by the pages before they load their rows.
+     */
+    var rowLimit: Int
+        get() = dev.nitrate.core.rows.RowTitles.DEFAULT
+        set(_) {}
+
     /** Address of the signed-in server, for messages. */
     val serverUrl: String?
 
