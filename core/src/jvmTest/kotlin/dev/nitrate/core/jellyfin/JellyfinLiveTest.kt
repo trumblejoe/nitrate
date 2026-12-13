@@ -1008,7 +1008,7 @@ class JellyfinLiveTest {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-log", "Log"), MemorySessionStorage(), { caps() }, settings)
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
-        val name = client.sendClientLog(dev.nitrate.core.playback.PlaybackReport("Nitrate", "test", "now", caps(), dev.nitrate.core.playback.PlaybackSettings()).render())
+        val name = client.sendClientLog(dev.nitrate.core.playback.PlaybackReport("Nitrate", "test", "now", caps(), dev.nitrate.core.playback.PlaybackSettings()).render { it.english() })
         println("Client log saved as $name")
         assertTrue(name.isNotBlank())
     }

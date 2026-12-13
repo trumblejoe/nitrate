@@ -1273,7 +1273,7 @@ class AppContainer(
             error = player?.error?.string(),
             uiFrames = player?.uiFrames.orEmpty(),
             screenFrames = screens,
-        ).render()
+        ).render { it.string() }
 
     /**
      * Sends a playback report to the signed-in Jellyfin server as a client log, and returns the

@@ -1,6 +1,6 @@
 package dev.nitrate.core.playback
 
-import dev.nitrate.core.words.code
+import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.isBlank
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.PlaybackPlan
@@ -10,6 +10,7 @@ import dev.nitrate.core.model.StreamKind
  * A plain-text report for working out a playback problem: the app and device, what the device
  * reports and what Nitrate allows from it, the file's streams, what the server decided and why,
  * and what the player did. Sent to the user's own Jellyfin server as a client log; no tokens.
+ * English on purpose (a copied-out report); the shared text in it is read through [render]'s `say`.
  */
 data class PlaybackReport(
     val app: String,
@@ -29,7 +30,8 @@ data class PlaybackReport(
     /** How smoothly each of the app's screens drew since it started, by screen ([FrameStats.lines]). */
     val screenFrames: List<String> = emptyList(),
 ) {
-    fun render(): String = buildString {
+    /** The report as text, [say] reading shared text ([Words]) in English (app-core's `Words.string()`). */
+    suspend fun render(say: suspend (Words) -> String): String = buildString {
         line("$app $version playback report, $createdAt")
         line("Device: ${caps.model}, display ${caps.displayWidth}x${caps.displayHeight}")
         line()
@@ -54,7 +56,7 @@ data class PlaybackReport(
                     s.codec, s.profile,
                     s.width?.let { w -> s.height?.let { h -> "${w}x$h" } },
                     s.bitDepth?.let { "$it-bit" }, s.rangeType, s.frameRate?.let { "$it fps" },
-                    CodecLevels.describeStream(s),
+                    CodecLevels.describeStream(s)?.let { say(it) },
                     s.channelLayout ?: s.channels?.let { "$it ch" },
                     s.language, s.delivery?.name?.lowercase(),
                     "default".takeIf { s.isDefault }, "forced".takeIf { s.isForced }, "external".takeIf { s.isExternal },
@@ -78,7 +80,7 @@ data class PlaybackReport(
                 if (v.softwareTenBit) ", plus 10-bit in software (FFmpeg) up to ${CapabilityRules.SOFTWARE_MAX_HEIGHT}p" else "")
         }
         caps.audio.values.sortedBy { it.codec }.forEach { a ->
-            line("Audio ${a.codec}: decoded by ${a.decoder?.let(Decoders::describeReported) ?: "nothing here"}, passthrough ${if (a.passthrough) "yes (the TV or receiver can decode it)" else "no"}")
+            line("Audio ${a.codec}: decoded by ${a.decoder?.let { say(Decoders.describeReported(it)) } ?: "nothing here"}, passthrough ${if (a.passthrough) "yes (the TV or receiver can decode it)" else "no"}")
         }
         line("Also passed through untouched: ${caps.passthroughExtras.sorted().joinToString(", ").ifEmpty { "none (DTS-HD goes out as its DTS core, Atmos in E-AC-3 as plain E-AC-3)" }}")
         line("HDR on the display: ${caps.hdr.sorted().joinToString(", ").ifEmpty { "none" }}")
@@ -98,7 +100,7 @@ data class PlaybackReport(
         line("Audio: ${CapabilityRules.audioCodecs(caps, settings).filter { it.allowed }.joinToString(", ") { it.id }}")
         line("Ranges shown as they are: ${CapabilityRules.allowedRangeTypes(caps, settings).joinToString(", ")}")
         line("Max bitrate ${settings.maxBitrate / 1_000_000} Mbps, max resolution ${settings.maxResolution.name}, direct play ${settings.allowDirectPlay}, direct stream ${settings.allowDirectStream}")
-        settings.wiringNow?.let { w -> line("Connected: ${w.wiring.name}${if (w.earc == true) " eARC" else if (w.earc == false) " ARC" else ""} (${w.source.name}${w.why.takeIf { !it.isBlank }?.let { ", " + it.code() } ?: ""})") }
+        settings.wiringNow?.let { w -> line("Connected: ${w.wiring.name}${if (w.earc == true) " eARC" else if (w.earc == false) " ARC" else ""} (${w.source.name}${w.why.takeIf { !it.isBlank }?.let { ", " + say(it) } ?: ""})") }
         line("Match frame rate: ${settings.frameRateMatch.name}. Tunneled playback ${if (settings.tunneling) "on" else "off"}, server deinterlaces ${if (settings.deinterlaceOnServer) "on" else "off"}, server converts at ${settings.convertSize.name}, audio sync ${settings.audioDelayMs} ms, sound ${SoundMode.of(settings).name}, 3D: ${settings.threeD.name}")
         line("Dolby Vision profile 7 plays ${CapabilityRules.profile7(caps, settings).name}")
         if (settings.overrides.isNotEmpty()) line("Format choices: ${settings.overrides.entries.joinToString(", ") { "${it.key}=${it.value.name}" }}")
@@ -142,9 +144,10 @@ data class PlaybackReport(
 
         fun redact(url: String): String = url.replace(SECRET_PARAMS, "$1$2=<removed>")
 
-        /** Which streams a plan carries, for an event line. */
-        fun streamSummary(plan: PlaybackPlan): String = plan.source.streams
+        /** Which streams a plan carries, for an event line ([say] as in [render]). */
+        suspend fun streamSummary(plan: PlaybackPlan, say: suspend (Words) -> String): String = plan.source.streams
             .filter { it.kind == StreamKind.VIDEO || it.kind == StreamKind.AUDIO }
-            .joinToString("; ") { listOfNotNull(it.kind.name.lowercase(), it.codec, it.bitDepth?.let { b -> "$b-bit" }, it.rangeType, it.frameRate?.let { f -> "${formatFps(f)} fps" }, CodecLevels.describeStream(it)).joinToString(" ") }
+            .map { s -> listOfNotNull(s.kind.name.lowercase(), s.codec, s.bitDepth?.let { b -> "$b-bit" }, s.rangeType, s.frameRate?.let { f -> "${formatFps(f)} fps" }, CodecLevels.describeStream(s)?.let { say(it) }).joinToString(" ") }
+            .joinToString("; ")
     }
 }

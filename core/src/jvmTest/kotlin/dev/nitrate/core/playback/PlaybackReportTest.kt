@@ -5,6 +5,8 @@ import dev.nitrate.core.model.MediaStream
 import dev.nitrate.core.model.PlayMethod
 import dev.nitrate.core.model.PlaybackPlan
 import dev.nitrate.core.model.StreamKind
+import dev.nitrate.core.words.english
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,13 +31,13 @@ class PlaybackReportTest {
         transcodeReasons = listOf("VideoBitDepthNotSupported"),
     )
 
-    @Test fun reportsTheDecisionAndHidesTokens() {
+    @Test fun reportsTheDecisionAndHidesTokens() = runBlocking {
         val eightBitHevc = caps(video = listOf(video("h264"), video("hevc", tenBit = false)))
         val text = PlaybackReport(
             app = "Nitrate", version = "dev.20", createdAt = "2026-11-12 10:00", caps = eightBitHevc, settings = PlaybackSettings(),
             plan = plan, videoDecoder = "OMX.MTK.VIDEO.DECODER.AVC", audioDecoder = "c2.android.aac.decoder",
             events = listOf("10:00:00.000  Server: TRANSCODE because VideoBitDepthNotSupported"),
-        ).render()
+        ).render { it.english() }
         assertTrue(text, "Method: TRANSCODE" in text)
         assertTrue("Reasons: VideoBitDepthNotSupported" in text)
         assertTrue("#0 VIDEO: hevc, Main 10, 720x480, 10-bit, SDR" in text)
@@ -46,6 +48,18 @@ class PlaybackReportTest {
         assertTrue("Player events" in text)
         assertFalse("The access token never leaves in a report", "SECRET123" in text)
         assertTrue("api_key=<removed>" in text)
+    }
+
+    /** Shared text (a stream's level, who decodes the sound, how it's wired) is read in English, never printed as code. */
+    @Test fun sharedTextIsReadInEnglish() = runBlocking {
+        val h264 = MediaStream(0, StreamKind.VIDEO, codec = "h264", profile = "High 4:2:2", width = 1440, height = 1080, bitDepth = 10, level = 50, refFrames = 1)
+        val p = plan.copy(source = plan.source.copy(streams = listOf(h264, plan.source.streams[1])))
+        val settings = PlaybackSettings(wiringFound = WiringFound(Wiring.TV_THEN_RECEIVER, WiringSource.HDMI, why = dev.nitrate.core.words.words("wiring_why_in_front", "AFTKRT")))
+        val text = PlaybackReport("Nitrate", "dev", "now", caps(), settings, plan = p).render { it.english() }
+        assertFalse(text, "Words(" in text)
+        assertFalse(text, "lvl_" in text || "decoders_" in text || "wiring_why" in text)
+        assertTrue(text, "Audio aac: decoded by " in text)
+        assertTrue(PlaybackReport.streamSummary(p) { it.english() }.let { "Words(" !in it && "video h264 10-bit" in it })
     }
 
     @Test fun redactsOtherTokenNames() {

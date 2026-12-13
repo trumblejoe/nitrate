@@ -124,7 +124,8 @@ class PlaybackSession(
         val format = exo.audioFormat ?: return
         if (format.channelCount != 2 || _plan.value == null) return
         if (upmixLayout() == upmix.active) return
-        log("Upmix ${upmixLayout()?.label ?: "off"} ($why): setting the sound up again")
+        val layout = upmixLayout()
+        logSaid { "Upmix ${layout?.label?.string() ?: "off"} ($why): setting the sound up again" }
         _plan.value?.let { play(it, exo.currentPosition, _item.value?.name.orEmpty(), keepPaused = !exo.playWhenReady) }
     }
 
@@ -299,9 +300,11 @@ class PlaybackSession(
         val measured = dev.nitrate.core.playback.AvSync.delayFor(s.copy(audioDelayMs = 0), device, out, rate, range, size, interlaced)
         if (measured * 1000L != outputDelayUs) {
             outputDelayUs = measured * 1000L
-            log("Audio sync measured by the phone on ${m?.label ?: device} for $out" +
-                listOfNotNull(rate, size, range).joinToString("") { " · $it" } +
-                ": ${dev.nitrate.core.playback.AvSync.signed(measured)}")
+            logSaid {
+                "Audio sync measured by the phone on ${m?.label?.string() ?: device} for $out" +
+                    listOfNotNull(rate, size, range).joinToString("") { " · $it" } +
+                    ": ${dev.nitrate.core.playback.AvSync.signed(measured)}"
+            }
         }
     }
     /** The encoded format going out untouched to a receiver now (server codec name), if any. */
@@ -349,9 +352,11 @@ class PlaybackSession(
             jerky = dev.nitrate.core.playback.PlayTrouble.jerky(dropped, played),
             picture = picture,
         )
-        log("Counted for ${outcome.deviceLabel} · ${out ?: "sound not known"}" +
-            (picture?.let { " · picture $it" } ?: "") + ": ${played / 60_000} min" +
-            listOfNotNull("drifted".takeIf { outcome.drifted }, "dropped out".takeIf { outcome.dropouts }, "stuttered".takeIf { outcome.jerky }).joinToString("") { ", $it" })
+        logSaid {
+            "Counted for ${outcome.deviceLabel.string()} · ${out ?: "sound not known"}" +
+                (picture?.let { " · picture $it" } ?: "") + ": ${played / 60_000} min" +
+                listOfNotNull("drifted".takeIf { outcome.drifted }, "dropped out".takeIf { outcome.dropouts }, "stuttered".takeIf { outcome.jerky }).joinToString("") { ", $it" }
+        }
         appScope.launch { runCatching { settings.update { dev.nitrate.core.playback.PlayTrouble.record(it, outcome, System.currentTimeMillis()) } } }
     }
 
@@ -577,6 +582,9 @@ class PlaybackSession(
 
     /** A log line with [words] in it, added once they are read in the app's language. */
     private fun log(words: Words, line: (String) -> String) { appScope.launch { log(line(words.string())) } }
+
+    /** A log line with shared text in it, read in the app's language ([Words.string]) before it's added: never a [Words]' code. */
+    private fun logSaid(line: suspend () -> String) { appScope.launch { log(line()) } }
 
     private fun log(message: String) = synchronized(events) {
         if (events.size >= MAX_EVENTS) events.removeFirst()
@@ -1028,8 +1036,8 @@ class PlaybackSession(
         val said = r.describe().code() + notes.joinToString("") { "|${it.code()}" }
         if (said == hdmiLogged) return
         hdmiLogged = said
-        log("HDMI device reports: ${r.describe().code()}")
-        notes.forEach { log("HDMI device and this box disagree: ${it.code()}") }
+        log("HDMI device reports: ${r.describe().string()}")
+        notes.forEach { log("HDMI device and this box disagree: ${it.string()}") }
     }
 
     // Declared before init: its settings collector runs at once and sets these.
@@ -1716,7 +1724,7 @@ class PlaybackSession(
                     if (behind != null && !offeredBehind && _lowerQualityOffer.value == null && _plan.value?.playSessionId == p.playSessionId) {
                         nextLowerQuality(p)?.let { to ->
                             offeredBehind = true
-                            log("Server can't keep up: ${behind.headline.code()}; offering $to bps")
+                            log(behind.headline) { "Server can't keep up: $it; offering $to bps" }
                             _lowerQualityWhy.value = behind
                             _lowerQualityOffer.value = to
                             scope.launch {
@@ -1729,10 +1737,11 @@ class PlaybackSession(
                         }
                     }
                     // In the log when it first arrives and whenever what it does changes (not every speed reading).
-                    val doing = r.copy(fps = null).describe(null).code()
+                    val said = r.copy(fps = null).describe(null)
+                    val doing = said.code()
                     if (doing != serverReportLogged) {
                         serverReportLogged = doing
-                        log("Server doing: $doing" + (r.fps?.takeIf { it > 0 }?.let { " · ${it.toInt()} fps" } ?: ""))
+                        log(said) { "Server doing: $it" + (r.fps?.takeIf { f -> f > 0 }?.let { f -> " · ${f.toInt()} fps" } ?: "") }
                     }
                     if (r.keepsUp(p.source.streams.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate) == false && !serverBehindLogged) {
                         serverBehindLogged = true
@@ -1916,7 +1925,8 @@ class PlaybackSession(
         stallCounter.reset()
         val before = _quality.value ?: dev.nitrate.core.playback.QualityDecision(dev.nitrate.core.playback.NetworkPlace.HOME, dev.nitrate.core.playback.PlaybackSettings.NO_LIMIT)
         _quality.value = before.copy(limitBps = to, lowered = true)
-        log("Lowered the quality to $to bps: " + (_lowerQualityWhy.value?.headline?.code() ?: "it kept buffering"))
+        val why = _lowerQualityWhy.value?.headline
+        logSaid { "Lowered the quality to $to bps: " + (why?.string() ?: "it kept buffering") }
         _lowerQualityWhy.value = null
         restart(exo.currentPosition, forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
     }
@@ -1982,7 +1992,7 @@ class PlaybackSession(
             _skipOffer.value = false
             stallCounter.reset()
             _quality.value = runCatching { qualityFor() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
-            _quality.value?.let { log("Quality: ${it.describe().code()}") }
+            _quality.value?.let { q -> log(q.describe()) { "Quality: $it" } }
         }
         // At home (not lowered) the settings' own limit, so a change made while playing counts.
         val maxBitrate = _quality.value?.takeIf { it.place != dev.nitrate.core.playback.NetworkPlace.HOME || it.lowered }?.limitBps
@@ -2043,7 +2053,7 @@ class PlaybackSession(
                 // Another item (not a track change): past the credits it was watched.
                 server.reportStopped(old, if (old.itemId != p.itemId) stopAt(old.itemId, exo.currentPosition) else exo.currentPosition)
             }
-            log(dev.nitrate.core.playback.Decoders.serverWords(p)) { "Server: $it (${p.method})" + (if (p.transcodeReasons.isNotEmpty()) " because ${p.transcodeReasons.joinToString(", ")}" else "") + "; ${dev.nitrate.core.playback.PlaybackReport.streamSummary(p)}" }
+            logSaid { "Server: ${dev.nitrate.core.playback.Decoders.serverWords(p).string()} (${p.method})" + (if (p.transcodeReasons.isNotEmpty()) " because ${p.transcodeReasons.joinToString(", ")}" else "") + "; ${dev.nitrate.core.playback.PlaybackReport.streamSummary(p) { it.string() }}" }
             // The TV's refresh-rate switch, before the player sets anything up: the HDMI link drops
             // while the TV changes mode, and sound prepared then is decoded (the output takes only
             // PCM for that moment). The gate keeps its own time limits.
