@@ -14,15 +14,14 @@ import coil3.request.ImageRequest
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.MediaItem
-import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
 import dev.nitrate.core.rows.RowStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Fetches pictures into the disk cache before they're near the screen, so a card further along a
- * row or further down the page doesn't wait on the network. The row about to slide in needs none
- * of this: the page builds it ahead, cards and pictures included (`PageCacheWindow` in RowsPage).
+ * Fetches pictures into the disk cache before they're on screen, so a card further along a row
+ * doesn't wait on the network. Down the page needs none of this: the page builds the rows just
+ * past the screen ahead, cards and pictures included (`PageCacheWindow` in RowsPage).
  * Each address is asked for once per app run.
  */
 object ImagePrefetch {
@@ -63,37 +62,6 @@ fun <T> PrefetchAlongRow(state: LazyListState, items: List<T>, ahead: Int = 6, u
             .collect { last ->
                 val from = (last + 1).coerceAtMost(items.size)
                 ImagePrefetch.enqueue(context, items.subList(from, (from + ahead).coerceAtMost(items.size)).flatMap(urlsFor))
-            }
-    }
-}
-
-/**
- * Down the page, into the disk cache: the first [perRow] cards of the [rowsAhead] rows below the
- * last one on screen (the nearest is built ahead by the page itself; this keeps the ones after it
- * off the network), and the full-screen backdrop of each one's first title (what focus lands on
- * moving down).
- */
-@Composable
-fun PrefetchRows(
-    state: LazyListState,
-    rows: List<MediaRow>,
-    overrides: Map<String, RowDisplay>,
-    server: MediaServer,
-    rowsAhead: Int = 3,
-    perRow: Int = 8,
-) {
-    val context = LocalContext.current
-    LaunchedEffect(state, rows, overrides) {
-        val keys = rows.map { it.key }
-        snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull { it.key in keys }?.key }
-            .distinctUntilChanged()
-            .collect { lastKey ->
-                val last = keys.indexOf(lastKey)
-                rows.drop(last + 1).take(rowsAhead).forEach { row ->
-                    val display = overrides[row.key] ?: row.defaultDisplay
-                    ImagePrefetch.enqueue(context, row.items.take(perRow).flatMap { server.rowCardImages(it, display) })
-                    row.items.firstOrNull()?.let { ImagePrefetch.enqueue(context, listOf(server.backdropUrl(it))) }
-                }
             }
     }
 }

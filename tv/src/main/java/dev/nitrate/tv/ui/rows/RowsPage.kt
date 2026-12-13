@@ -144,10 +144,7 @@ fun RowsPage(
     val cardlessArt = remember { mutableStateMapOf<String, String?>() }
     var editing by remember { mutableStateOf<MediaRow?>(null) }
     var listingRows by remember { mutableStateOf(false) }
-    // The rows just below the screen are built ahead, cards and pictures included, even while the
-    // page is at rest, so the row Down brings in is already drawn when it slides up; the row just
-    // left above stays built for Up. Half a screen covers the next row in every style.
-    val listState = rememberLazyListState(cacheWindow = PageCacheWindow)
+    val listState = rememberLazyListState()
     val pageScope = androidx.compose.runtime.rememberCoroutineScope()
     // Style names for the note Fast-forward and Rewind show, written outside composition.
     val say = dev.nitrate.android.words.rememberSay(*(dev.nitrate.core.rows.RowStyle.entries.map { it.label.key } + "rowstyle_cards_hidden").toTypedArray())
@@ -203,7 +200,6 @@ fun RowsPage(
             if (focused?.id == cameBackTo.second) return@LaunchedEffect
         }
     }
-    PrefetchRows(listState, rows, overrides, repository)
 
     // Holding OK on a row opens the Customize panel (pages/CustomizePanel) when the page's rows are
     // known; else the row's own dialog.
@@ -377,6 +373,9 @@ fun RowsPage(
                 contentPadding = PaddingValues(top = if (oneAtATime) with(density) { roomAbove.toDp() } else 12.dp, bottom = if (oneAtATime) 0.dp else (maxHeight - 48.dp).coerceAtLeast(48.dp)),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
                 modifier = Modifier.fillMaxSize(),
+                // The rows just below the screen are built ahead, cards and pictures included, even while
+                // the page is at rest, so the row Down brings in is already drawn when it slides up.
+                cacheWindow = PageCacheWindow,
             ) {
                 itemsIndexed(rows, key = { _, row -> row.key }) { rowIndex, loadedRow ->
                     // "Load more": the row grows as focus nears its end (the row's own look says so).
