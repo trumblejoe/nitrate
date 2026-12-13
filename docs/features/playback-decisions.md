@@ -76,20 +76,21 @@ Software decoding is held to 1080p and progressive (`SOFTWARE_MAX_HEIGHT`), unle
 
 ### Jellyfin behaviours the profile has to work around
 
-These are how Jellyfin 12.4 reads a profile. Each one has broken playback before.
+These are how Jellyfin 12.4 reads a profile. Each has caused a failed or degraded play.
 
 1. **Codec rules also shape the conversion.** When Jellyfin converts, it copies the codec profile's limits into the encoder's settings: `h264-videobitdepth`, `h264-profile`, `h264-level`, sizes. If the rules allow 10-bit H.264, a 10-bit source is converted to 10-bit H.264.
 2. **A profile rule is copied as the encoder's profile.** A `VideoProfile` condition is turned into the `h264-profile` URL option, even a `NotEquals` one. The "not 4:2:2" rule came back as `h264-profile=high4:2:2`.
 3. **`applyConditions` are tested against the source even when converting.** Jellyfin then caps the whole conversion by the smallest size of any matching rule. This made a 10-bit 4K HEVC film convert at 1080p, because 10-bit H.264 was software-only.
 4. **HEVC encoding is off by default** ("Allow encoding in HEVC format" in the server's settings). Conversions then come out as H.264, even though Nitrate asks for HEVC first. Server settings in Nitrate shows this setting.
-5. **`api_key` query authentication is refused**: always send the Authorization header.
+5. **The encoder makes the first profile listed.** An `EqualsAny` profile list is copied into the URL in order (`hevc-profile=main,main10`), and the encoder uses the first one, even for a 10-bit source.
+6. **`api_key` query authentication is refused**: always send the Authorization header.
 
 ### How the profile handles them
 
 - **Rules that hold only for playing a file as it is** carry `container = "-ts"`, so they never apply to conversions. Examples: Nitrate's decoder taking H.264 4:2:2, and 10-bit H.264 in software up to 1080p.
 - **Rules only for conversions** carry `container = "ts"`, through `JellyfinDeviceProfile.hardwareOutput`. A conversion must suit the device's own hardware decoder, never the software one, because converting only happens when playing as it is wasn't good enough:
   - 8-bit, where only software takes 10-bit (`VideoLimit.convertEightBit`), or where the codec is sent to Nitrate's decoder (8-bit is lighter in software);
-  - profiles every hardware decoder takes (H.264 High, Main and Baseline; HEVC Main and Main 10), where the hardware lacks some.
+  - profiles the hardware decodes (H.264 High, Main and Baseline; HEVC Main), where the hardware lacks some. Where the hardware decodes 10-bit, the 10-bit profile (High 10, Main 10) **leads the list: Jellyfin's encoder makes the first profile listed**. With `main,main10`, a 10-bit film came out as 8-bit HEVC on a box that decodes 10-bit HEVC.
 - **Where the hardware decodes 10-bit**, nothing is added, and conversions may stay 10-bit.
 - **A file that plays as it is never loses quality** to these rules. They only shape files the server converts anyway. With the server's HEVC encoding on, conversions keep 10-bit as HEVC on any box with a 10-bit HEVC decoder.
 
@@ -151,7 +152,7 @@ Settings → Send playback report (or Send log in the player) saves it on the se
 5. **What Nitrate allows**: the limits sent (Stage 3), including "Format choices", "10-bit allowed by test", "Conversions asked for", and "Display now".
 6. **Player events**: the sequence, including "Video in" (what actually arrived, such as `avc1.7A0032`), decoder errors, and the retries.
 
-Codec strings worth recognising: `avc1.64…` is H.264 High (8-bit), `avc1.6E…` is High 10, `avc1.7A…` is High 4:2:2, and `avc1.F4…` is High 4:4:4.
+Codec strings worth recognising: `avc1.64…` is H.264 High (8-bit), `avc1.6E…` is High 10, `avc1.7A…` is High 4:2:2, and `avc1.F4…` is High 4:4:4; `hvc1.1…` is HEVC Main (8-bit) and `hvc1.2…` is Main 10. The last two numbers of the "Video in" line are the luma and chroma bit depths.
 
 ## A worked example: The Big O on a Fire TV (December 2026)
 
@@ -159,7 +160,8 @@ The file was H.264 High 4:2:2 10-bit, 1440x1080, 23.976 fps. The Fire TV 4K Max'
 
 1. **Automatic**: Nitrate's decoder played it with 4 threads and dropped 50–150 frames every few seconds. The box is too slow for 10-bit 4:2:2 in software. The fix was the "H.264 4:2:2 and 4:4:4" choice set to Server converts, which the TV check and real plays now offer.
 2. **Server converts, first try**: the server converted, but to H.264 High 4:2:2 10-bit again (`avc1.7A0032`), because of Jellyfin behaviours 1 and 2. The hardware decoder failed and the play ended. Two fixes followed: conversion-only rules (8-bit, hardware profiles), and the conversion retry.
-3. **Now**: the server converts to 8-bit H.264 High, which the hardware decodes. If something still fails, Nitrate's decoder takes the conversion, or the server converts again as plain 8-bit H.264. With the server's HEVC encoding on, the conversion would be 10-bit HEVC instead.
+3. **Then**: the server converted to 8-bit H.264 High, which the hardware decodes, and it played smoothly. If something still fails, Nitrate's decoder takes the conversion, or the server converts again as plain 8-bit H.264.
+4. **HEVC encoding turned on in the server**: the conversion came as HEVC (`hevc_qsv`), decoded in hardware, but 8-bit (`hvc1.1…`, "8/8" in Video in), because the profile list read `main,main10` and the encoder makes the first one (behaviour 5). The 10-bit profile now leads where the hardware decodes 10-bit, so the conversion should come as 10-bit HEVC (`hvc1.2…`, Main 10); the live test checks the server asks for it.
 
 ## Tests that guard this path
 

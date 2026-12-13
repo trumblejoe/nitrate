@@ -840,7 +840,7 @@ class JellyfinLiveTest {
             .let { client.queryPage(dev.nitrate.core.pages.BrowseOptions().query(it.id, it.collection), 0, 10).first.first() }
         val h264 = dev.nitrate.core.playback.video("h264", tenBit = false)
             .copy(softwareTenBit = true, softwareProfiles = true, missingProfiles = setOf("high 4:2:2", "high 4:4:4 predictive"))
-        val box = caps(video = listOf(h264))
+        val box = caps(video = listOf(h264, dev.nitrate.core.playback.video("hevc").copy(missingProfiles = setOf("rext"))))
         val plan = client.resolvePlayback(film.id, false, 0, forceTranscode = true, deviceCaps = box)
         val query = plan.url.substringAfter("?")
         println("Conversion for the hardware: ${plan.method} $query")
@@ -848,6 +848,9 @@ class JellyfinLiveTest {
         assertTrue(query, Regex("[?&]h264-videobitdepth=8(&|$)", RegexOption.IGNORE_CASE).containsMatchIn(plan.url))
         val profile = Regex("[?&]h264-profile=([^&]*)", RegexOption.IGNORE_CASE).find(plan.url)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty()
         assertTrue(query, "high" in profile.split(',') && "4:2:2" !in profile)
+        // HEVC (hardware 10-bit): Main 10 first, as the encoder makes the first profile listed.
+        val hevcProfile = Regex("[?&]hevc-profile=([^&]*)", RegexOption.IGNORE_CASE).find(plan.url)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty()
+        assertEquals(query, "main10", hevcProfile.split(',').first())
     }
 
     @Test

@@ -198,6 +198,14 @@ class JellyfinDeviceProfileTest {
             // 10-bit HEVC decoded in hardware: nothing added for its conversions.
             assertTrue(profiles.none { it.codec == "hevc" && it.container == "ts" })
         }
+        // Hardware that decodes 10-bit but lacks a profile: the 10-bit profile leads, as Jellyfin's
+        // encoder makes the first one (main,main10 made a 10-bit film 8-bit HEVC on the Fire TV).
+        val fireTv = JellyfinDeviceProfile.create(caps(video = listOf(h264, dev.nitrate.core.playback.video("hevc").copy(missingProfiles = setOf("rext")))), PlaybackSettings()).codecProfiles
+        assertEquals("main 10|main", fireTv.single { it.codec == "hevc" && it.container == "ts" }.conditions.single { it.property == "VideoProfile" }.value)
+        val tenBitH264 = dev.nitrate.core.playback.video("h264").copy(missingProfiles = setOf("high 4:2:2"))
+        assertEquals("high 10|high|main|constrained baseline|baseline", JellyfinDeviceProfile.create(caps(video = listOf(tenBitH264)), PlaybackSettings()).codecProfiles
+            .single { it.codec == "h264" && it.container == "ts" }.conditions.single { it.property == "VideoProfile" }.value)
+
         // A device whose hardware takes everything: nothing added, 10-bit conversions kept.
         assertTrue(JellyfinDeviceProfile.create(caps(), PlaybackSettings()).codecProfiles.none { it.container == "ts" })
 

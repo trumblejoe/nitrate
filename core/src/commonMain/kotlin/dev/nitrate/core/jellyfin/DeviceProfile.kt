@@ -297,8 +297,8 @@ object JellyfinDeviceProfile {
      */
     internal fun hardwareOutput(limit: CapabilityRules.VideoLimit, plain: Boolean = false): List<ProfileConditionDto>? {
         val plainH264 = plain && limit.codec == "h264"
-        val profiles = HARDWARE_PROFILES[limit.codec]?.takeIf { limit.missingProfiles.isNotEmpty() || plainH264 }
         val eightBit = limit.convertEightBit || plainH264
+        val profiles = hardwareProfiles(limit.codec, tenBit = limit.tenBit && !eightBit)?.takeIf { limit.missingProfiles.isNotEmpty() || plainH264 }
         if (profiles == null && !eightBit) return null
         return listOfNotNull(
             ProfileConditionDto("LessThanEqual", "VideoBitDepth", "8").takeIf { eightBit },
@@ -326,11 +326,17 @@ object JellyfinDeviceProfile {
         return codecs.replace(",", ", ") + (if (rules.isNotEmpty()) " ($rules)" else " (bit depth and profile as the device's rules allow)")
     }
 
-    /** The profiles (Jellyfin's names) every hardware decoder of the codec takes, for conversions. */
-    private val HARDWARE_PROFILES = mapOf(
-        "h264" to listOf("high", "main", "constrained baseline", "baseline"),
-        "hevc" to listOf("main", "main 10"),
-    )
+    /**
+     * The profiles (Jellyfin's names) the hardware decoder of the codec takes, for conversions. Order
+     * matters: Jellyfin's encoder makes the first one, so the 10-bit profile leads where the hardware
+     * decodes 10-bit ([tenBit]) and a 10-bit film stays 10-bit (`main,main10` made a 10-bit film 8-bit
+     * HEVC). Null: no list for this codec.
+     */
+    private fun hardwareProfiles(codec: String, tenBit: Boolean): List<String>? = when (codec) {
+        "h264" -> listOfNotNull("high 10".takeIf { tenBit }, "high", "main", "constrained baseline", "baseline")
+        "hevc" -> listOfNotNull("main 10".takeIf { tenBit }, "main")
+        else -> null
+    }
 
     private fun rate(fps: Float): String = if (fps % 1f == 0f) fps.toInt().toString() else ((kotlin.math.round(fps * 1000.0)) / 1000.0).toString()
 }
