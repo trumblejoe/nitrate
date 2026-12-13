@@ -43,7 +43,9 @@ class SoftwareVideoProfileTest {
     @Test
     fun `10-bit H_264 plays up to 1080p through the software decoder when the hardware is 8-bit only`() {
         val h264 = profile.codecProfiles.filter { it.codec == "h264" }
-        val main = h264.single { it.applyConditions.isEmpty() }
+        val main = h264.single { it.applyConditions.isEmpty() && it.container == null }
+        // Conversions (the HLS container) are made 8-bit, for the hardware decoder.
+        assertEquals("8", h264.single { it.container == "ts" }.conditions.single { it.property == "VideoBitDepth" }.value)
         // 4K 8-bit stays with the hardware.
         assertEquals("2160", main.conditions.first { it.property == "Height" }.value)
         assertEquals("10", main.conditions.first { it.property == "VideoBitDepth" }.value)
