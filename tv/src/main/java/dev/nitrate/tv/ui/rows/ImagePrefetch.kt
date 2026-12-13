@@ -20,21 +20,35 @@ import dev.nitrate.core.rows.RowStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Fetches pictures before they're on screen (into the disk cache, not memory) so a card's picture
- * is ready when it scrolls in. Each address is asked for once per app run.
+ * Fetches pictures before they're on screen so a card's picture is ready when it scrolls in: into
+ * the disk cache, or for what's about to slide in ([ready]) decoded into memory too, so the card
+ * draws its picture at once instead of empty while the picture is read and decoded (on a Fire TV
+ * Stick that showed as the row arriving dark). Each address is asked for once per app run in
+ * each way.
  */
 object ImagePrefetch {
     private val asked = object : LinkedHashMap<String, Unit>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > 4000
     }
+    private val decoded = object : LinkedHashMap<String, Unit>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > 200
+    }
 
-    fun enqueue(context: Context, urls: List<String?>) {
-        val fresh = synchronized(asked) { urls.filterNotNull().filter { asked.put(it, Unit) == null } }
+    fun enqueue(context: Context, urls: List<String?>, ready: Boolean = false) {
+        val seen = if (ready) decoded else asked
+        val fresh = synchronized(seen) { urls.filterNotNull().filter { seen.put(it, Unit) == null } }
         if (fresh.isEmpty()) return
+        // Decoded into memory goes through the disk cache too: no need to download it again.
+        if (ready) synchronized(asked) { fresh.forEach { asked[it] = Unit } }
         val loader = SingletonImageLoader.get(context)
-        // What matters is the download into the disk cache; decoding a tiny copy keeps the CPU free.
         fresh.forEach { url ->
-            loader.enqueue(ImageRequest.Builder(context).data(url).memoryCachePolicy(CachePolicy.DISABLED).size(64, 64).build())
+            loader.enqueue(
+                // Ready: the server already sized the picture for its card (the address asks for it),
+                // so it's decoded whole and the card finds it in memory. Else what matters is the
+                // download into the disk cache; decoding a tiny copy keeps the CPU free.
+                if (ready) ImageRequest.Builder(context).data(url).build()
+                else ImageRequest.Builder(context).data(url).memoryCachePolicy(CachePolicy.DISABLED).size(64, 64).build(),
+            )
         }
     }
 }
@@ -85,9 +99,10 @@ fun PrefetchRows(
             .distinctUntilChanged()
             .collect { lastKey ->
                 val last = keys.indexOf(lastKey)
-                rows.drop(last + 1).take(rowsAhead).forEach { row ->
+                rows.drop(last + 1).take(rowsAhead).forEachIndexed { i, row ->
                     val display = overrides[row.key] ?: row.defaultDisplay
-                    ImagePrefetch.enqueue(context, row.items.take(perRow).flatMap { server.rowCardImages(it, display) })
+                    // The next row is the one that slides in: its first cards decoded, ready to draw.
+                    ImagePrefetch.enqueue(context, row.items.take(perRow).flatMap { server.rowCardImages(it, display) }, ready = i == 0)
                     row.items.firstOrNull()?.let { ImagePrefetch.enqueue(context, listOf(server.backdropUrl(it))) }
                 }
             }
