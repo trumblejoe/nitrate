@@ -88,7 +88,14 @@ object JellyfinDeviceProfile {
      * passes the picture through; or a picture format, so it converts only the picture and copies
      * the original sound.
      */
+    /**
+     * In `convert`: the server's conversion failed to decode here, so this play asks for the plainest
+     * one (8-bit H.264 in a profile every hardware decoder takes). For that play only.
+     */
+    const val PLAIN_CONVERSION = "conversion:plain"
+
     fun create(caps: DeviceCapabilities, settings: PlaybackSettings, convert: Set<String> = emptySet()): DeviceProfileDto {
+        val plain = PLAIN_CONVERSION in convert
         val video = CapabilityRules.videoCodecs(caps, settings).filter { it.allowed && it.id !in convert }.map { it.id }
         val audio = CapabilityRules.audioCodecs(caps, settings).filter { it.allowed && it.id !in convert }.map { it.id } + listOf("pcm_s16le", "pcm_s24le")
         val ranges = CapabilityRules.allowedRangeTypes(caps, settings)
@@ -110,7 +117,7 @@ object JellyfinDeviceProfile {
         }
 
         // Prefer HEVC output when allowed: half the bitrate of H.264 for the same quality.
-        val transcodeVideo = listOfNotNull("hevc".takeIf { it in video }, "h264").joinToString(",")
+        val transcodeVideo = listOfNotNull("hevc".takeIf { it in video && !plain }, "h264").joinToString(",")
         // AVPlayer takes HEVC and HDR only in fragmented MP4 segments.
         val transcodeContainer = if (apple) "mp4" else "ts"
         val transcodeAudio = conversionSound(caps, settings, copies = !apple).filter { it in audio }.ifEmpty { listOf("aac") }.joinToString(",")
@@ -210,7 +217,7 @@ object JellyfinDeviceProfile {
                 // bit depth and profile into the encode where the rules allow them, and a 10-bit 4:2:2 film
                 // came back 10-bit 4:2:2 H.264, which only the software decoder (direct play only) takes.
                 // So conversions (the HLS container) are 8-bit and in the profiles the hardware decodes.
-                hardwareOutput(limit)?.takeIf { !apple }?.let { conditions ->
+                hardwareOutput(limit, plain)?.takeIf { !apple }?.let { conditions ->
                     CodecProfileDto(type = "Video", codec = limit.codec, container = transcodeContainer, conditions = conditions)
                 },
                 // 10-bit only from the software decoder, which keeps to 1080p.
@@ -288,14 +295,35 @@ object JellyfinDeviceProfile {
      * The conditions that keep a conversion to what the device's hardware decodes, where it lacks
      * something Nitrate's software decoder adds (10-bit, or profiles such as H.264 4:2:2); null: nothing to add.
      */
-    internal fun hardwareOutput(limit: CapabilityRules.VideoLimit): List<ProfileConditionDto>? {
-        val profiles = HARDWARE_PROFILES[limit.codec]?.takeIf { limit.missingProfiles.isNotEmpty() }
-        val eightBit = limit.tenBitMaxHeight != null
+    internal fun hardwareOutput(limit: CapabilityRules.VideoLimit, plain: Boolean = false): List<ProfileConditionDto>? {
+        val plainH264 = plain && limit.codec == "h264"
+        val profiles = HARDWARE_PROFILES[limit.codec]?.takeIf { limit.missingProfiles.isNotEmpty() || plainH264 }
+        val eightBit = limit.convertEightBit || plainH264
         if (profiles == null && !eightBit) return null
         return listOfNotNull(
             ProfileConditionDto("LessThanEqual", "VideoBitDepth", "8").takeIf { eightBit },
             profiles?.let { ProfileConditionDto("EqualsAny", "VideoProfile", it.joinToString("|")) },
         )
+    }
+
+    /**
+     * What conversions are asked for, for the playback report: "hevc, h264 (h264: 8-bit; high/main/…)".
+     * English on purpose (a copied-out report).
+     */
+    fun conversionSummary(caps: DeviceCapabilities, settings: PlaybackSettings): String {
+        val profile = create(caps, settings)
+        val codecs = profile.transcodingProfiles.firstOrNull { it.type == "Video" }?.videoCodec.orEmpty()
+        val rules = profile.codecProfiles.filter { it.container == profile.transcodingProfiles.firstOrNull { t -> t.type == "Video" }?.container }
+            .joinToString("; ") { p ->
+                p.codec + ": " + p.conditions.joinToString(", ") { c ->
+                    when (c.property) {
+                        "VideoBitDepth" -> "${c.value}-bit"
+                        "VideoProfile" -> c.value.replace("|", "/")
+                        else -> "${c.property} ${c.value}"
+                    }
+                }
+            }
+        return codecs.replace(",", ", ") + (if (rules.isNotEmpty()) " ($rules)" else " (bit depth and profile as the device's rules allow)")
     }
 
     /** The profiles (Jellyfin's names) every hardware decoder of the codec takes, for conversions. */

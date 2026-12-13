@@ -922,6 +922,7 @@ class PlaybackSession(
                 // Where it happened (Media3's own messages don't say), so a report tells whose code failed.
                 whereFailed(e)?.let { "; at $it" }.orEmpty())
             val failed = _plan.value
+            if (failed != null && failed.method == PlayMethod.TRANSCODE && localProgress == null && e.errorCode in DECODER_ERRORS && retryConversion(failed, e)) return
             if (failed == null || failed.method == PlayMethod.TRANSCODE || localProgress != null) {
                 _error.value = dev.nitrate.core.words.words("player_failed_code", e.errorCodeName)
                 return
@@ -1609,6 +1610,39 @@ class PlaybackSession(
         nitrateMimes = ids.mapNotNull { dev.nitrate.core.playback.DeviceCapabilities.VIDEO_CODECS[it] ?: dev.nitrate.core.playback.DeviceCapabilities.AUDIO_CODECS[it] }.toSet()
     }
 
+    /** This play asks the server for the plainest conversion ([JellyfinDeviceProfile.PLAIN_CONVERSION]): its first one failed to decode here. */
+    @Volatile private var plainConversion = false
+
+    /**
+     * The server's conversion failed in the device's picture decoder (a device that reports more than
+     * it decodes, or a server that copied too much of the source): tried once with Nitrate's decoder
+     * where it takes what came, else converted again as plain 8-bit H.264. This play only, nothing
+     * learned. False: nothing left to try (the error shows).
+     */
+    private fun retryConversion(failed: PlaybackPlan, e: PlaybackException): Boolean {
+        val mime = (e as? ExoPlaybackException)?.takeIf { it.type == ExoPlaybackException.TYPE_RENDERER }?.rendererFormat?.sampleMimeType
+        if (!MimeTypes.isVideo(mime)) return false
+        val out = dev.nitrate.core.playback.DeviceCapabilities.VIDEO_CODECS.entries.firstOrNull { it.value == mime }?.key
+        val at = exo.currentPosition
+        val nitrateFailed = out == null || out in nitrateTried || out in (measuredIn?.nitrateDecoder ?: emptySet())
+        if (!nitrateFailed && nitrateTakes(out!!, failed, picture = true)) {
+            nitrateTried = nitrateTried + out
+            updateNitrateMimes()
+            showNotice(dev.nitrate.core.playback.PlayerNotice.nitrateDecodesConversion(deviceNoun, dev.nitrate.core.playback.codecLabel(out), e.errorCodeName))
+            log("The server's conversion ($out) failed in the device's decoder at ${at}ms: Nitrate's decoder takes it, this play only")
+        } else if (!plainConversion) {
+            plainConversion = true
+            showNotice(dev.nitrate.core.playback.PlayerNotice.simplerConversion(deviceNoun, e.errorCodeName))
+            log("The server's conversion (${out ?: mime}) failed to decode at ${at}ms: asking for plain 8-bit H.264, this play only")
+        } else {
+            return false
+        }
+        server.reportStopped(failed, at)
+        _plan.value = null
+        restart(at, forceTranscode = true, audioIndex = failed.audioIndex, subtitleIndex = failed.subtitleIndex, convert = converted)
+        return true
+    }
+
     /** Whether Nitrate's decoder is in this app and takes [part] of [p] (a picture within 1080p, progressive). */
     private fun nitrateTakes(part: String, p: PlaybackPlan, picture: Boolean): Boolean {
         if (!dev.nitrate.core.playback.NitrateDecoder.takes(part)) return false
@@ -1978,6 +2012,7 @@ class PlaybackSession(
         if (nitrateItem != current.id) {
             nitrateItem = current.id
             nitrateTried = emptySet()
+            plainConversion = false
             updateNitrateMimes()
         }
         val sound = convert ?: kept
@@ -2031,7 +2066,7 @@ class PlaybackSession(
         }
         val audioIndex = audio
         val subtitleIndex = subtitle
-        log("Ask the server how to play ${current.id} from ${startMs}ms (forceTranscode=$forceTranscode, audio=$audioIndex, subtitle=$subtitleIndex" + (if (sound.isNotEmpty()) ", converted: ${sound.joinToString()}" else "") + ")")
+        log("Ask the server how to play ${current.id} from ${startMs}ms (forceTranscode=$forceTranscode, audio=$audioIndex, subtitle=$subtitleIndex" + (if (sound.isNotEmpty()) ", converted: ${sound.joinToString()}" else "") + (if (plainConversion) ", plain 8-bit H.264 conversion" else "") + ")")
         runCatching {
             server.resolvePlayback(
                 itemId = current.id,
@@ -2040,7 +2075,7 @@ class PlaybackSession(
                 forceTranscode = forceTranscode,
                 audioIndex = audioIndex,
                 subtitleIndex = subtitleIndex,
-                convert = sound,
+                convert = if (plainConversion) sound + dev.nitrate.core.jellyfin.JellyfinDeviceProfile.PLAIN_CONVERSION else sound,
                 maxBitrate = maxBitrate,
                 repackage = repackaged,
                 // The same version on a track change; otherwise the one chosen on the details page, if any.

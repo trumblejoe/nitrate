@@ -198,8 +198,26 @@ class JellyfinDeviceProfileTest {
             // 10-bit HEVC decoded in hardware: nothing added for its conversions.
             assertTrue(profiles.none { it.codec == "hevc" && it.container == "ts" })
         }
-        // A device whose hardware takes everything: nothing added.
+        // A device whose hardware takes everything: nothing added, 10-bit conversions kept.
         assertTrue(JellyfinDeviceProfile.create(caps(), PlaybackSettings()).codecProfiles.none { it.container == "ts" })
+
+        // H.264 sent to Nitrate's decoder: its conversions are 8-bit too (lighter in software).
+        val toNitrate = JellyfinDeviceProfile.create(caps(), PlaybackSettings(nitrateDecoder = setOf("h264"))).codecProfiles
+        assertEquals("8", toNitrate.single { it.codec == "h264" && it.container == "ts" }.conditions.single { it.property == "VideoBitDepth" }.value)
+
+        // A conversion that failed to decode: the plainest one this play, H.264 only, 8-bit, common profiles.
+        val plain = JellyfinDeviceProfile.create(caps(), PlaybackSettings(), setOf(JellyfinDeviceProfile.PLAIN_CONVERSION))
+        assertEquals("h264", plain.transcodingProfiles.first { it.type == "Video" }.videoCodec)
+        val plainRule = plain.codecProfiles.single { it.codec == "h264" && it.container == "ts" }
+        assertEquals("8", plainRule.conditions.single { it.property == "VideoBitDepth" }.value)
+        assertEquals("high|main|constrained baseline|baseline", plainRule.conditions.single { it.property == "VideoProfile" }.value)
+        // The plain marker is no codec: nothing else is left out of the profile.
+        assertEquals(JellyfinDeviceProfile.create(caps(), PlaybackSettings()).directPlayProfiles, plain.directPlayProfiles)
+
+        // The report says what conversions are asked for.
+        assertEquals("hevc, h264 (h264: 8-bit, high/main/constrained baseline/baseline)",
+            JellyfinDeviceProfile.conversionSummary(caps(video = listOf(h264, dev.nitrate.core.playback.video("hevc"))), PlaybackSettings()))
+        assertEquals("hevc, h264 (bit depth and profile as the device's rules allow)", JellyfinDeviceProfile.conversionSummary(caps(), PlaybackSettings()))
     }
 
     @Test

@@ -116,6 +116,11 @@ object CapabilityRules {
         val userLevel: Int? = null,
         /** The user's own reference-frame limit (the fixer's "Always convert with more than … reference frames"), at every size. */
         val userRefs: Int? = null,
+        /**
+         * Conversions into this codec are asked for 8-bit: the hardware decodes only 8-bit (10-bit is
+         * software only), or the user sends the codec to Nitrate's decoder, where 8-bit is lighter.
+         */
+        val convertEightBit: Boolean = false,
     )
 
     /** Limits for every allowed video codec, after per-codec and global caps. */
@@ -151,6 +156,7 @@ object CapabilityRules {
                 softwareProfiles = c?.softwareProfiles == true && !(cap.id == "h264" && settings.overrides[H264_422] == Override.NEVER),
                 userLevel = settings.codecMaxLevel[cap.id],
                 userRefs = settings.codecMaxRefs[cap.id],
+                convertEightBit = softTenBit || nitrate,
             ).let { limit -> speedLimits(limit, c, settings.overrides[cap.id] == Override.ALWAYS) }
         }
     }

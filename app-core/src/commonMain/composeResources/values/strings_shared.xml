@@ -1846,6 +1846,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="notice_nitrate_decodes_audio">%1$s could not decode this audio (%2$s, %3$s). Nitrate's decoder takes it this time; nothing is converted.</string>
     <string name="notice_server_converts_audio">%1$s could not decode this audio (%2$s, %3$s). The server converts just the audio this time; the picture still plays as it is. To always convert %2$s here: Why converting? in the player, or Settings → Picture &amp; Sound → Advanced → Formats.</string>
     <string name="notice_server_converts_picture">%1$s could not decode this picture (%2$s, %3$s). The server converts just the picture this time; the audio still plays as it is. To always convert %2$s here: Why converting? in the player, or Settings → Picture &amp; Sound → Advanced → Formats.</string>
+    <string name="notice_nitrate_decodes_conversion">%1$s could not decode the server's conversion (%2$s, %3$s). Nitrate's decoder takes it this time.</string>
+    <string name="notice_simpler_conversion">%1$s could not decode the server's conversion (%2$s). The server converts it again as 8-bit H.264 this time.</string>
     <string name="notice_server_converts_file">%1$s could not play this file as it is (%2$s). The server converts it this time; other files still play as they are.</string>
     <string name="notice_second_subtitle_failed">Could not load the second subtitle: %1$s</string>
     <string name="notice_lowered_quality">Lowered the quality to %1$s: it kept buffering</string>

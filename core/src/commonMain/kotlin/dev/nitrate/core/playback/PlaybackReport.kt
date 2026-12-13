@@ -105,6 +105,7 @@ data class PlaybackReport(
         settings.wiringNow?.let { w -> line("Connected: ${w.wiring.name}${if (w.earc == true) " eARC" else if (w.earc == false) " ARC" else ""} (${w.source.name}${w.why.takeIf { !it.isBlank }?.let { ", " + say(it) } ?: ""})") }
         line("Match frame rate: ${settings.frameRateMatch.name}" + (if (settings.frameRateMatch == FrameRateMatch.ALWAYS) ", stay at film's rate ${settings.refreshHold.name}" else "") + ". Tunneled playback ${if (settings.tunneling) "on" else "off"}, server deinterlaces ${if (settings.deinterlaceOnServer) "on" else "off"}, server converts at ${settings.convertSize.name}, audio sync ${settings.audioDelayMs} ms, sound ${SoundMode.of(settings).name}, 3D: ${settings.threeD.name}")
         display?.let { line("Display now: ${it.describe()}") }
+        line("Conversions asked for: ${dev.nitrate.core.jellyfin.JellyfinDeviceProfile.conversionSummary(caps, settings)}. HEVC only where the server allows encoding it.")
         line("Dolby Vision profile 7 plays ${CapabilityRules.profile7(caps, settings).name}")
         if (settings.overrides.isNotEmpty()) line("Format choices: ${settings.overrides.entries.joinToString(", ") { "${it.key}=${it.value.name}" }}")
         if (settings.codecMaxHeight.isNotEmpty()) line("Height limits: ${settings.codecMaxHeight}")

@@ -19,6 +19,12 @@ object PlayerNotice {
     /** [device] could not play the file as it is: the server converts it this time. */
     fun serverConvertsFile(device: String, error: String): Words = words("notice_server_converts_file", device, error)
 
+    /** [device] could not decode the server's conversion ([codec], [error]): Nitrate's decoder takes it this time. */
+    fun nitrateDecodesConversion(device: String, codec: String, error: String): Words = words("notice_nitrate_decodes_conversion", device, codec, error)
+
+    /** [device] could not decode the server's conversion ([error]): converted again as plain 8-bit H.264 this time. */
+    fun simplerConversion(device: String, error: String): Words = words("notice_simpler_conversion", device, error)
+
     fun secondSubtitleFailed(error: String): Words = words("notice_second_subtitle_failed", error)
 
     fun loweredQuality(bps: Int): Words = words("notice_lowered_quality", formatBitrate(bps))
