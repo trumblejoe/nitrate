@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -70,44 +68,56 @@ fun CleanBackdrop(url: String?, modifier: Modifier = Modifier) {
     }
 }
 
+/** One picture in a [HeldCrossfade], at its own strength. */
+private class Faded(val url: String, start: Float) { val alpha = Animatable(start) }
+
 /**
  * A cross-fade that keeps the picture showing until the next one has loaded, then fades the new one
  * in over it (a plain Crossfade fades the old one out while the new is still empty, so the page
- * flashes black between titles whose pictures aren't cached yet). Going to no picture fades the old
- * one out. [layer] draws one picture with the modifier it's given and calls its `loaded` once its
- * picture is there (or failed).
+ * flashes black between titles whose pictures aren't cached yet). Moving on mid-fade leaves what's on
+ * screen exactly as it is, half-faded picture included, and fades the next one in over all of it
+ * (dropping or finishing the half-faded one made the pictures jump at a second quick press); what's
+ * underneath goes once a picture is fully in. Going to no picture fades everything out. [layer] draws
+ * one picture with the modifier it's given and calls its `loaded` once its picture is there (or failed).
  */
 @Composable
-private fun HeldCrossfade(url: String?, modifier: Modifier, durationMs: Int = 400, layer: @Composable (String, () -> Unit, Modifier) -> Unit) {
-    var shown by remember { mutableStateOf(url) }
-    var ready by remember { mutableStateOf<String?>(null) }
-    var fadingIn by remember { mutableStateOf(false) }
-    val fade = remember { Animatable(0f) }
-    LaunchedEffect(url, ready) {
-        if (url == shown) return@LaunchedEffect
-        if (url != null && ready != url) return@LaunchedEffect
-        fade.snapTo(0f)
-        fadingIn = true
-        try {
-            fade.animateTo(1f, tween(durationMs))
-            shown = url
-        } finally {
-            // Moved on mid-fade: keep whichever picture was mostly showing, so it never jumps back.
-            if (shown != url && fade.value > 0.5f) shown = url
-            fadingIn = false
+internal fun HeldCrossfade(url: String?, modifier: Modifier, durationMs: Int = 400, layer: @Composable (String, () -> Unit, Modifier) -> Unit) {
+    // Bottom to top; the first picture is simply there.
+    val stack = remember { androidx.compose.runtime.mutableStateListOf<Faded>().apply { url?.let { add(Faded(it, 1f)) } } }
+    val loaded = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    val wanted = url != null && loaded[url] == true
+    LaunchedEffect(url, wanted) {
+        if (url == null) {
+            kotlinx.coroutines.coroutineScope { stack.toList().forEach { f -> launch { f.alpha.animateTo(0f, tween(durationMs)) } } }
+            stack.clear()
+            return@LaunchedEffect
         }
+        val top = stack.lastOrNull()
+        val coming = if (top?.url == url) top else {
+            if (!wanted) return@LaunchedEffect
+            // At most three at once: the one least seen goes (they're full-screen pictures, each one a cost).
+            while (stack.size >= 3) stack.remove(stack.minBy { seen(stack, it) })
+            Faded(url, 0f).also { stack.add(it) }
+        }
+        coming.alpha.animateTo(1f, tween((durationMs * (1f - coming.alpha.value)).toInt().coerceAtLeast(1)))
+        // Fully in: nothing under it shows any more.
+        stack.retainAll { it === coming }
+        loaded.keys.retainAll { it == url }
     }
     Box(modifier) {
-        listOfNotNull(shown, url).distinct().forEach { u ->
-            key(u) {
-                layer(u, { if (u == url) ready = u }, Modifier.graphicsLayer {
-                    alpha = when {
-                        u == shown -> if (url == null && fadingIn) 1f - fade.value else 1f
-                        fadingIn -> fade.value
-                        else -> 0f
-                    }
-                })
-            }
+        stack.forEach { f ->
+            key(f) { layer(f.url, { loaded[f.url] = true }, Modifier.graphicsLayer { alpha = f.alpha.value }) }
+        }
+        // The next picture, loading unseen until it's ready to fade in.
+        if (url != null && stack.lastOrNull()?.url != url) key(url) {
+            layer(url, { loaded[url] = true }, Modifier.graphicsLayer { alpha = 0f })
         }
     }
+}
+
+/** How much of [f] shows through the pictures over it. */
+private fun seen(stack: List<Faded>, f: Faded): Float {
+    var share = f.alpha.value
+    for (i in stack.indexOf(f) + 1 until stack.size) share *= 1f - stack[i].alpha.value
+    return share
 }

@@ -625,7 +625,8 @@ fun RowsPage(
                                 }
                                 val partial = p.tvRowExtent == dev.nitrate.core.pages.RowExtent.PARTIAL
                                 Box(Modifier.alpha(if (hidden) 0f else 1f).fillMaxWidth().height(with(density) { viewport.toDp() })) {
-                                    dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (place.horizontal) null else place == dev.nitrate.core.pages.RowPlace.RIGHT)
+                                    // From the caption's side too, as full art shades it (rows down a side: from that side).
+                                    dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (place.horizontal) capEnd else place == dev.nitrate.core.pages.RowPlace.RIGHT)
                                     if (place.horizontal && capTop != (place == dev.nitrate.core.pages.RowPlace.TOP)) dev.nitrate.tv.ui.components.ArtCaptionShade(top = !capTop)
                                     CompositionLocalProvider(LocalRowTitle provides false) {
                                         if (place.horizontal) {
