@@ -1,0 +1,171 @@
+# How a file comes to play
+
+How Nitrate and the Jellyfin server decide how a video plays on a device: what the device says it can do, what Nitrate tells the server, what the server does, what the player does with it, and what happens when any of that turns out to be wrong. This is the most important path in the client and the easiest to break, so it is written down here as a whole. `playback.md` has the detail of each part; this page is the map.
+
+Read CLAUDE.md first: its playback rules (nothing learned from failures, checks only find and offer, playback settings per device) apply throughout.
+
+## The parties
+
+| Party | What it does | Where |
+| --- | --- | --- |
+| The device | Reports its decoders, display and sound output. The report can be wrong. | Android: `core-android/playback/DeviceProbe`. iOS and Windows: `ios.md`, `windows.md` |
+| Nitrate's rules | Turn the report and the user's choices into limits. | core `playback/CapabilityRules` |
+| The device profile | Those limits written in Jellyfin's terms and sent with every play. | core `jellyfin/DeviceProfile.kt` (`JellyfinDeviceProfile.create`) |
+| The server | Compares the file with the profile, then plays it as it is, repackages it, or converts part or all of it. | Jellyfin's `PlaybackInfo` |
+| The player | Picks a decoder for what arrives, plays it, and recovers when a decoder fails. | core-android `playback/PlaybackSession` |
+| The checks and records | Find out what the report got wrong and offer a fix. | `TvCheck`, `PlaybackTest`, `PlayTrouble`, `DevicePlays`, `PlaybackDoctor` (`diagnostics.md`) |
+
+## The order things play in
+
+For each part of a file (picture, sound), the first of these that can take it plays it:
+
+1. **Direct play**: the file as it is, decoded by the device's **hardware** decoder.
+2. The device's own **software** decoder (Android's `c2.android.*`), mostly for sound.
+3. **Nitrate's decoder**: FFmpeg built into the app (`:ffmpeg-decoder`). For the picture it handles H.264 (including 10-bit, 4:2:2 and 4:4:4), MPEG-2, MPEG-4 Part 2, VC-1, VP9 and AV1, up to 1080p, progressive and SDR. For sound it handles DTS, TrueHD, ALAC, MP2 and multichannel Opus.
+4. **Repackaging**: the server copies the streams into another container, unchanged.
+5. **Partial conversion**: the server converts only the sound or only the picture, and copies the other part untouched.
+6. **Full conversion**: the server converts both.
+
+Each step costs more than the one before it: a conversion loads the server and can lose quality. Nitrate always aims for the earliest step that plays smoothly.
+
+## Stage 1: what the device reports
+
+`DeviceProbe.probe` (Android) reads `MediaCodecList` once per app run and builds `DeviceCapabilities`. For each video codec (`VideoCodecCaps`) it records:
+
+- the decoder's name, and whether it is hardware;
+- the largest picture it takes;
+- whether it takes 10-bit (`tenBit`);
+- its highest level, and the frame rates it claims at 4K and 1080p;
+- the profiles it lacks (`missingProfiles`, from `CHECKED_PROFILES`: H.264 4:2:2 and 4:4:4, HEVC Range Extensions).
+
+Where Nitrate's decoder fills a gap, the probe says so:
+
+- `softwareTenBit`: the hardware decodes only 8-bit H.264, and Nitrate's decoder takes 10-bit.
+- `softwareProfiles`: Nitrate's decoder takes H.264 profiles the hardware lacks.
+- A codec with no decoder on the device at all is reported as Nitrate's decoder alone, up to 1080p.
+
+For sound, the probe records each format's decoder and whether HDMI takes it untouched (passthrough). For the display it records HDR types and Dolby Vision profiles.
+
+**The report is a claim, not a fact.** Vendors list decoders that stutter, levels they can't sustain, and 10-bit they can't decode. Everything after this stage has to allow for that (see "When the device's report is wrong").
+
+## Stage 2: Nitrate's rules
+
+`CapabilityRules.videoLimits(caps, settings)` turns the report into one `VideoLimit` per allowed codec, then applies the user's choices. All of these choices are per device and never synced (`PlaybackSettings`):
+
+| Setting | Stored as | Effect |
+| --- | --- | --- |
+| Formats: Automatic / This device / Nitrate's decoder / Server converts | `overrides[codec]` = none / `ALWAYS` / (`nitrateDecoder`) / `NEVER` | Automatic follows the report and the checks. This device trusts the device for everything in that format. Nitrate's decoder sends the whole format to Nitrate's decoder. Server converts never plays that format as it is. |
+| H.264 4:2:2 and 4:4:4 | `overrides["h264-422"]` = none / `NEVER` | Automatic lets Nitrate's decoder take those profiles. Server converts sends them to the server (for boxes too slow to decode them in software). |
+| 10-bit only in software, or not at all | `eightBitOnly` | The hardware claimed 10-bit and failed. Only 8-bit is played as it is. |
+| 10-bit allowed by test | `tenBitAllowed` | The hardware claimed 8-bit only, but the check played 10-bit. |
+| The fixer's level and reference-frame limits | `codecMaxLevel`, `codecMaxRefs` | Files above them stuttered here, so they are converted. |
+| Server deinterlaces | `deinterlaceOnServer` | Interlaced video is always converted. |
+| Maximum resolution and bitrate, Convert at | `maxResolution`, `maxBitrate`, `convertSize` | Limits for everything, and the size of conversions. |
+
+Software decoding is held to 1080p and progressive (`SOFTWARE_MAX_HEIGHT`), unless the codec is set to This device.
+
+## Stage 3: the device profile sent to the server
+
+`JellyfinDeviceProfile.create(caps, settings, convert)` writes those limits as a Jellyfin `DeviceProfile`, sent with every `PlaybackInfo` request. It has three parts that matter here:
+
+- **Direct play profiles**: the containers, video codecs and audio codecs the device plays as they are.
+- **Codec profiles**: conditions per codec, such as width, height, bit depth, range type, interlacing, profile, level, reference frames and frame rate. A file that breaks any of them is not played as it is.
+- **Transcoding profiles**: what the server converts into. That is HLS in MPEG-TS on Android and Windows (fMP4 on Apple), with HEVC first and then H.264, and the sound the device takes.
+
+`convert` names parts the server must convert for this one play (a format whose decoder just failed). It can also carry `PLAIN_CONVERSION`, described in Stage 5.
+
+### Jellyfin behaviours the profile has to work around
+
+These are how Jellyfin 12.4 reads a profile. Each one has broken playback before.
+
+1. **Codec rules also shape the conversion.** When Jellyfin converts, it copies the codec profile's limits into the encoder's settings: `h264-videobitdepth`, `h264-profile`, `h264-level`, sizes. If the rules allow 10-bit H.264, a 10-bit source is converted to 10-bit H.264.
+2. **A profile rule is copied as the encoder's profile.** A `VideoProfile` condition is turned into the `h264-profile` URL option, even a `NotEquals` one. The "not 4:2:2" rule came back as `h264-profile=high4:2:2`.
+3. **`applyConditions` are tested against the source even when converting.** Jellyfin then caps the whole conversion by the smallest size of any matching rule. This made a 10-bit 4K HEVC film convert at 1080p, because 10-bit H.264 was software-only.
+4. **HEVC encoding is off by default** ("Allow encoding in HEVC format" in the server's settings). Conversions then come out as H.264, even though Nitrate asks for HEVC first. Server settings in Nitrate shows this setting.
+5. **`api_key` query authentication is refused**: always send the Authorization header.
+
+### How the profile handles them
+
+- **Rules that hold only for playing a file as it is** carry `container = "-ts"`, so they never apply to conversions. Examples: Nitrate's decoder taking H.264 4:2:2, and 10-bit H.264 in software up to 1080p.
+- **Rules only for conversions** carry `container = "ts"`, through `JellyfinDeviceProfile.hardwareOutput`. A conversion must suit the device's own hardware decoder, never the software one, because converting only happens when playing as it is wasn't good enough:
+  - 8-bit, where only software takes 10-bit (`VideoLimit.convertEightBit`), or where the codec is sent to Nitrate's decoder (8-bit is lighter in software);
+  - profiles every hardware decoder takes (H.264 High, Main and Baseline; HEVC Main and Main 10), where the hardware lacks some.
+- **Where the hardware decodes 10-bit**, nothing is added, and conversions may stay 10-bit.
+- **A file that plays as it is never loses quality** to these rules. They only shape files the server converts anyway. With the server's HEVC encoding on, conversions keep 10-bit as HEVC on any box with a 10-bit HEVC decoder.
+
+## Stage 4: the server's decision, and Nitrate's prediction
+
+Jellyfin answers `PlaybackInfo` with a method (direct play, direct stream, transcode), its reasons (`TranscodeReasons`, such as `VideoProfileNotSupported` or `AudioCodecNotSupported`), and a URL. For a conversion, the URL's options say what the encoder is asked to make. Read them first when a conversion misbehaves, for example `VideoCodec=hevc,h264`, `h264-videobitdepth`, `h264-profile` and `MaxWidth`.
+
+Nitrate also predicts that answer without asking the server (`ProfileCheck.verdict`, through `PlaybackPredictor`). The prediction is used on details pages (How it plays), the playback overview of a whole library, and the fixer. It reads the same profile the way Jellyfin does, including container-scoped rules (`ProfileCheck.forContainer`). **When Jellyfin's behaviour changes, the prediction must change with it**, or the app will predict one thing and get another. The server's own answer is always the final word.
+
+## Stage 5: the player
+
+`PlaybackSession` (Android) plays what the server sends:
+
+- **Choosing the decoder.** Media3 uses the device's decoders first, falls back to another decoder when one fails to start (`setEnableDecoderFallback`), and uses Nitrate's FFmpeg renderers for formats the device has no decoder for. Formats in `nitrateMimes` (set to Nitrate's decoder, or being retried with it) hide the device's decoders, so Nitrate's decoder takes them.
+- **Before playing**, the TV matches the display's refresh rate to the film (`FrameRateMatcher`), and the sound output is set up for passthrough or decoding.
+
+**When a decoder fails (`onPlayerError`):**
+
+| What failed | What happens, for that play only (nothing is learned) |
+| --- | --- |
+| A part played as it is (direct play) | Retried once with Nitrate's decoder where it takes that format. Then the server converts just that part (`convert`), with the other part copied untouched. Anything else: the whole file is converted. |
+| A server conversion, in the device's picture decoder (`retryConversion`) | Retried once with Nitrate's decoder where it takes what arrived. Otherwise the server converts again as plain 8-bit H.264 in the common profiles (`PLAIN_CONVERSION`: H.264 only, 8-bit, High/Main/Baseline). |
+| Anything still failing | The error shows. |
+| The file is missing on the server (404) | Not converted, because the server can't read it either. A missing subtitle file just drops the subtitles. |
+
+A notice on screen says what happened each time.
+
+**After a play** that ran long enough, `PlayTrouble` records how it went: dropped frames, audio drift, dropouts, which decoder played it, and the H.264 4:2:2 kind. Fixes are offered from that record (Stage 6). Nothing is changed by itself.
+
+## Stage 6: finding out what the report got wrong
+
+Checks only find and offer. They never change a setting by themselves (CLAUDE.md).
+
+- **The TV check** (`TvCheck`, with the Companion's test clips) plays clips of each format and asks what the user saw. It offers narrow fixes: "Server converts" for one format, "10-bit only in software", "Server deinterlaces", and audio sync.
+- **The device check** (`PlaybackTest`) times decoding with bundled clips. It also times the library's own hardest file for each format left to software (`/Nitrate/Formats/Heaviest`), including the decode groups `h264:10bit` and `h264:422` (`DecodeGroups`). A new format in the library that has never been timed is offered by the Checkup (`Checkup.newPlaybackClips`).
+- **Real plays** (`PlayTrouble`) offer a fix when the same kind of file keeps stuttering, for example "H.264 4:2:2: server converts" or "10-bit H.264: 8-bit only".
+- **What this device plays** (`DevicePlays`) shows, for each format: the report, what was measured, the fix offered, and any disagreement between them.
+- **The fixer** (`PlaybackDoctor`, "Why is it converting?") explains one play and offers Play original, Convert this time, or Always convert here.
+
+## When the device's report is wrong
+
+| Wrong how | What catches it | Where it ends up |
+| --- | --- | --- |
+| Claims a format it can't decode | The play fails, then Nitrate's decoder, then the server converts that part. The TV check offers Server converts. | `overrides[codec] = NEVER` |
+| Claims 10-bit it can't decode | Same as above. The check or fixer offers 10-bit only in software. | `eightBitOnly`. Conversions follow, because the base rule says 8-bit. |
+| Claims a level or frame rate it can't sustain | Stutter, recorded by `PlayTrouble`. The fixer offers a limit. | `codecMaxLevel`, `codecMaxRefs` |
+| Says 8-bit only, but decodes 10-bit | The check's 10-bit clip. | `tenBitAllowed`. Until then, conversions are 8-bit (slight banding, still plays). |
+| Software decoding too slow for a profile (H.264 4:2:2 on a Fire TV) | The library's hardest-file timing, or real plays. | `overrides["h264-422"] = NEVER` |
+| A conversion it can't decode | `retryConversion`: Nitrate's decoder, then plain 8-bit H.264. | Nothing stored. |
+
+## Reading a playback report
+
+Settings → Send playback report (or Send log in the player) saves it on the server under Dashboard → Logs. Read these sections in this order:
+
+1. **Server decision**: the method, the reasons, and the URL's encoder options (Stage 4).
+2. **File streams**: what the file really is (codec, profile, bit depth, level, reference frames).
+3. **Decoders in use**: who decoded each part.
+4. **What this device reports**: the probe (Stage 1).
+5. **What Nitrate allows**: the limits sent (Stage 3), including "Format choices", "10-bit allowed by test", "Conversions asked for", and "Display now".
+6. **Player events**: the sequence, including "Video in" (what actually arrived, such as `avc1.7A0032`), decoder errors, and the retries.
+
+Codec strings worth recognising: `avc1.64…` is H.264 High (8-bit), `avc1.6E…` is High 10, `avc1.7A…` is High 4:2:2, and `avc1.F4…` is High 4:4:4.
+
+## A worked example: The Big O on a Fire TV (December 2026)
+
+The file was H.264 High 4:2:2 10-bit, 1440x1080, 23.976 fps. The Fire TV 4K Max's hardware decodes only 8-bit H.264 without 4:2:2.
+
+1. **Automatic**: Nitrate's decoder played it with 4 threads and dropped 50–150 frames every few seconds. The box is too slow for 10-bit 4:2:2 in software. The fix was the "H.264 4:2:2 and 4:4:4" choice set to Server converts, which the TV check and real plays now offer.
+2. **Server converts, first try**: the server converted, but to H.264 High 4:2:2 10-bit again (`avc1.7A0032`), because of Jellyfin behaviours 1 and 2. The hardware decoder failed and the play ended. Two fixes followed: conversion-only rules (8-bit, hardware profiles), and the conversion retry.
+3. **Now**: the server converts to 8-bit H.264 High, which the hardware decodes. If something still fails, Nitrate's decoder takes the conversion, or the server converts again as plain 8-bit H.264. With the server's HEVC encoding on, the conversion would be 10-bit HEVC instead.
+
+## Tests that guard this path
+
+- `JellyfinDeviceProfileTest`: the profile for each kind of device and choice, including the conversion-only rules and the plain conversion.
+- `PlaybackPredictionTest` and `ProfileCheck`: the prediction matches Jellyfin's reading, including container scoping.
+- `TvCheckDecodeTest`, `PlaybackTestTest`, `PlayTroubleTest`, `DevicePlaysTest`: what the checks and records find and offer.
+- `PlaybackReportTest`: the report reads in plain English.
+- `JellyfinContractTest`: the profile's fields against Jellyfin's API.
+- `JellyfinLiveTest` (GitHub's Live server run, against a real Jellyfin): among others, "a conversion is made for the hardware decoder" and "a re-encoded picture is made no bigger than the screen". **Jellyfin's behaviours (Stage 3) are only proven here**: when Jellyfin is upgraded, read this run first.

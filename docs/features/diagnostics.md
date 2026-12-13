@@ -2,6 +2,8 @@
 
 Playback fixer, predictions, test plays and the TV check, reports, server settings, library health, stats, speed check and the query analyzer.
 
+How the checks fit into deciding how a file plays, and how to read a playback report: `playback-decisions.md`.
+
 Read CLAUDE.md first: its rules (keys, ids, privacy, licences, focus, server load) apply here too.
 
 - The baseline first (core `playback/Baseline`): what the screen and the sound output already tell the box (the HDR kinds Android lists, the sound formats taken untouched, the channels) sets what the checks confirm instead of rediscovering. The TV & receiver check leaves out of Check them all, New ones only and the Checkup's count every clip whose answer that gives (`Baseline.known`: an HDR kind the screen doesn't take, a sound format the output doesn't take untouched, 7.1 PCM to fewer channels), shows it as "Known: …" and never records it as a failure, so no advice nags about it; it can still be played on its own. An output listing no formats is taken as not saying; Android's HDR list isn't trusted where the TV showed HDR in the check though Android listed none. The phone's audio sync check skips HDR clips the screen can't show (the TV says what it takes as each clip starts, `RemoteSync.screenHdr`, `AvSync.screenShows`), as they'd play as ordinary picture.
