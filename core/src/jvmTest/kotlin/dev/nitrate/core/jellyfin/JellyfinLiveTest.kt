@@ -526,8 +526,10 @@ class JellyfinLiveTest {
             val renamed = client.saveChannel(made.copy(name = "Renamed"), startOver = true)
             assertEquals("Renamed", renamed.name)
             val bad = runCatching { client.saveChannel(made.copy(alignMinutes = 7)) }
-            println("Refused: ${bad.exceptionOrNull()?.message}")
-            assertTrue(bad.exceptionOrNull()?.message.orEmpty().contains("minute"))
+            // The Companion refuses with a code, worded by the apps (srv_…).
+            val refused = (bad.exceptionOrNull() as? dev.nitrate.core.words.WordsException)?.words?.english().orEmpty()
+            println("Refused: $refused")
+            assertTrue(refused, refused.contains("minute"))
         } finally {
             client.deleteChannel(made.id)
         }
@@ -1390,7 +1392,7 @@ class JellyfinLiveTest {
         val specials = all.filter { it.seasonNumber == 0 }
         println("Specials: " + specials.map { "${it.name} before=${it.airsBeforeSeason}/${it.airsBeforeEpisode} after=${it.airsAfterSeason}" })
         val order = dev.nitrate.core.episodes.UpNext.inOrder(all)
-        println("Viewing order: " + order.map { dev.nitrate.core.details.DetailsFacts.label(it) })
+        println("Viewing order: " + order.map { dev.nitrate.core.details.DetailsFacts.label(it).english() })
         val next = client.nextAiring(show.id)
         println("Next to air: ${next?.let { dev.nitrate.core.details.DetailsFacts.nextAiringLine(it) }}")
         val people = client.episodePeople(show.id)
@@ -1404,7 +1406,7 @@ class JellyfinLiveTest {
         assertEquals(listOf("Sunday"), full.airing?.days)
         assertTrue("the network", "Nitrate Pictures" in full.studios)
         assertEquals("the special's placement arrives", 2, specials.single().airsBeforeSeason)
-        assertEquals(listOf("S1:E1", "S1:E2", "Special 1", "S2:E1", "S2:E2"), order.map { dev.nitrate.core.details.DetailsFacts.label(it) })
+        assertEquals(listOf("S1:E1", "S1:E2", "Special 1", "S2:E1", "S2:E2"), order.map { dev.nitrate.core.details.DetailsFacts.label(it).english() })
         assertEquals("S2:E2 is the next to air", order.last().id, next?.id)
         assertTrue("each episode's people", people.values.any { list -> list.any { it.name == "Maya Ortiz" } })
         assertNotNull("an episode's file", facts?.video)
