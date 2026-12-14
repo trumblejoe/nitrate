@@ -32,4 +32,5 @@ internal fun FrameStats.record(what: String, metrics: FrameMetrics, refreshHz: F
         1000.0 / refreshHz,
         phases = metrics.phases(),
         unprompted = TvIdle.idleMs() > FrameStats.UNPROMPTED_MS,
+        vsyncMs = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) / 1_000_000.0,
     )

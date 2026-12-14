@@ -44,7 +44,9 @@ data class FramePhases(
 /**
  * How smoothly a screen drew, by what was showing (a page, or in the player what was open): each
  * frame's time against the screen's refresh, for the reports. A frame slower than one refresh is
- * late (a hitch); over [SLOW_MS] is a lag someone notices on a key press. Where the frame's parts
+ * late (a hitch), except a frame drawn by itself (an effect's), which is late only when slower than
+ * its own pace: the effects change about 30 times a second, so a frame they draw has until the next
+ * one is due, not one refresh. Over [SLOW_MS] is a lag someone notices on a key press. Where the frame's parts
  * are known ([FramePhases]), the report says where late frames' time typically went and where the
  * worst one's did, so a slow page shows whether the app's own work or the graphics chip is behind.
  * Frames drawn with no key pressed for a second are counted apart: something drawing by itself
@@ -60,6 +62,7 @@ class FrameStats(private val prefix: String = "With") {
         var refreshMs = 0.0
         var unprompted = 0
         var unpromptedLate = 0
+        var paced = 0
         // The most recent frames' times (for a typical one), at most [KEPT].
         val recent = ArrayDeque<Double>()
         // The most recent late frames' parts, at most [KEPT].
@@ -67,16 +70,21 @@ class FrameStats(private val prefix: String = "With") {
     }
 
     private val tallies = linkedMapOf<String, Tally>()
+    private var lastVsyncMs: Double? = null
 
     /**
      * One frame drawn in [durationMs] while [what] was showing, the screen refreshing every
      * [refreshMs]; [phases] where its time went, when known; [unprompted] when no key had been
-     * pressed for a second.
+     * pressed for a second; [vsyncMs] when it was meant to start (any steady clock), so a frame drawn
+     * by itself is judged against the time since the frame before it (at least one refresh, at most [SLOW_MS]).
      */
-    fun record(what: String, durationMs: Double, refreshMs: Double, phases: FramePhases? = null, unprompted: Boolean = false) {
+    fun record(what: String, durationMs: Double, refreshMs: Double, phases: FramePhases? = null, unprompted: Boolean = false, vsyncMs: Double? = null) {
         val t = tallies.getOrPut(what) { Tally() }
         t.frames++
-        val late = durationMs > refreshMs
+        val gap = vsyncMs?.let { now -> lastVsyncMs?.let { now - it } }
+        if (vsyncMs != null) lastVsyncMs = vsyncMs
+        val pace = if (unprompted && gap != null && gap > refreshMs * 1.5) gap.coerceAtMost(SLOW_MS).also { t.paced++ } else refreshMs
+        val late = durationMs > pace
         if (late) t.late++
         if (durationMs > SLOW_MS) t.slow++
         if (durationMs > t.worstMs) { t.worstMs = durationMs; t.worstPhases = phases }
@@ -98,7 +106,7 @@ class FrameStats(private val prefix: String = "With") {
     fun lines(): List<String> = tallies.map { (what, t) ->
         val typical = t.recent.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] }
         buildString {
-            append("$prefix $what: ${t.frames} frames, ${t.late} late (over one refresh, ${one(t.refreshMs)} ms), ${t.slow} over ${SLOW_MS.toInt()} ms, ")
+            append("$prefix $what: ${t.frames} frames, ${t.late} late (over one refresh, ${one(t.refreshMs)} ms${if (t.paced > 0) ", or an effect's frame over its own pace" else ""}), ${t.slow} over ${SLOW_MS.toInt()} ms, ")
             append("typical ${typical.toInt()} ms, worst ${t.worstMs.toInt()} ms")
             FramePhases.typical(t.latePhases)?.let { append("; late frames typically: ${it.describe()}") }
             t.worstPhases?.let { append("; worst frame: ${it.describe()}") }
