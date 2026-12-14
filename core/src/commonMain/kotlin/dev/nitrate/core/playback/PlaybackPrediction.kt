@@ -326,7 +326,7 @@ object PlaybackPredictor {
         audioCodec?.let { SoundTiming.quoted(check, it) }?.let { add(it) }
         if (audioCodec != null) {
             // The format's plain clip before its 5.1 walk.
-            check.clips.entries.filter { (asset, _) -> clips[asset]?.let { it.kind == ClipKind.AUDIO && it.codec == audioCodec } == true }.minByOrNull { (asset, _) -> clips.getValue(asset).channels }?.let { (asset, r) ->
+            check.clips.entries.filter { (asset, _) -> clips[asset]?.let { it.kind == ClipKind.AUDIO && it.codec == audioCodec && !it.decodedHere } == true }.minByOrNull { (asset, _) -> clips.getValue(asset).channels }?.let { (asset, r) ->
                 val label = clips.getValue(asset).shown
                 add(when {
                     r.outcome != Outcome.PASSED -> words("predict_clip_outcome", label, r.outcome.lower)

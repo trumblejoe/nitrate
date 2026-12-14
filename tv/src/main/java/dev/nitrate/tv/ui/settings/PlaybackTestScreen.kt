@@ -106,6 +106,8 @@ fun PlaybackTestScreen(
     var audioEncoding by remember { mutableStateOf<Int?>(null) }
     // The decoded sound, channel by channel, for the 5.1 walks (ChannelPlacement).
     val tap = remember { dev.nitrate.android.playback.ChannelLevelTap() }
+    // A "decoded here" clip: its sound isn't passed through, as a Sound choice has it (TestClip.decodedHere).
+    val decodeNow = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     // How a profile 7 file really opened (converted, base layer, as it is), as the extractor says.
     val profile7Used = remember { java.util.concurrent.atomic.AtomicReference<dev.nitrate.core.playback.Profile7Playback?>(null) }
     // The preview, for the subtitle kinds: whether a line really reached the screen.
@@ -124,13 +126,22 @@ fun PlaybackTestScreen(
                     eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
                 ) {
                     super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+                    // The device's decoders asked for every channel, as playback asks (NitrateAudioRenderer).
+                    dev.nitrate.android.playback.NitrateAudioRenderer.replaceIn(
+                        out, context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink,
+                        nightOn = { false }, onLoudness = {}, onDecoded = {},
+                    )
                     out.add(0, dev.nitrate.ffmpeg.MultichannelOpusRenderer(eventHandler, eventListener, audioSink))
                 }
 
-                // The tap hears decoded sound unchanged on its way out.
+                // The tap hears decoded sound unchanged on its way out; "decoded here" clips are never passed through.
                 override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
-                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(tap))
-                        .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
+                    dev.nitrate.android.playback.ChoosingAudioSink(
+                        androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(tap))
+                            .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build(),
+                        decode = { f -> decodeNow.get() && f.sampleMimeType != androidx.media3.common.MimeTypes.AUDIO_RAW },
+                        coreOnly = { false },
+                    )
 
                 override fun buildVideoRenderers(
                     context: android.content.Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
@@ -224,6 +235,7 @@ fun PlaybackTestScreen(
         toneMapped.set(null)
         profile7Used.set(null)
         tap.clear()
+        decodeNow.set(clip.decodedHere)
         clip.profile7?.let(profile7Way::set)
         if (clip.kind == ClipKind.SUBTITLE) return player.runSubtitleClip(clip, context, playerView)
         val uri = clip.fromServer?.let { id -> server?.checkClipUrl(id) }
@@ -233,6 +245,10 @@ fun PlaybackTestScreen(
             val channels = tap.channels.takeIf { it > 0 }
             result = result.copy(channels = channels, placement = if (clip.channels > 2) dev.nitrate.core.playback.ChannelPlacement.judge(tap.levels()) else null)
             if (clip.channels > 2) result = result.copy(detail = listOf(result.detail, dev.nitrate.core.playback.ChannelPlacement.words(result.placement, channels, inSentence = true)).joined(dev.nitrate.core.words.words("words_semicolon")))
+            // Decoded here: whether every channel came through (a folded-down one says how many did).
+            if (clip.decodedHere && channels != null && channels < PlaybackTest.SURROUND_CHANNELS) {
+                result = result.copy(detail = listOf(result.detail, dev.nitrate.core.playback.ChannelPlacement.words(null, channels, inSentence = true)).joined(dev.nitrate.core.words.words("words_semicolon")))
+            }
         }
         if (clip.profile7 != null && result.outcome != Outcome.FAILED) {
             val waiting = kotlinx.coroutines.CompletableDeferred<dev.nitrate.core.playback.Answer>()
@@ -261,7 +277,7 @@ fun PlaybackTestScreen(
     fun checked(r: ClipResult) = dev.nitrate.core.playback.CheckedClip(
         r.outcome, r.decoder, passthrough[r.clip.key], r.framesRendered, r.framesDropped, r.toneMapped,
         channels = r.channels, placement = r.placement, drawer = r.drawer, profile7 = r.profile7,
-        detail = r.detail.takeIf { r.clip.kind == ClipKind.SUBTITLE || r.clip.channels > 2 || r.clip.fromLibrary != null },
+        detail = r.detail.takeIf { r.clip.kind == ClipKind.SUBTITLE || r.clip.channels > 2 || r.clip.decodedHere || r.clip.fromLibrary != null },
     )
 
     /** The whole test, or (an update added formats) only [only]'s clips, kept beside the earlier results. */

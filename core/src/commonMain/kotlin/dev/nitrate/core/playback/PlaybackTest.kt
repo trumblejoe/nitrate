@@ -41,6 +41,13 @@ data class TestClip(
     val title: Words? = null,
     /** [title] within a sentence ("your hardest HEVC file"). */
     val inSentence: Words? = null,
+    /**
+     * Surround decoded on this device rather than passed through, as a Sound choice (Clearer
+     * dialogue, Fuller dialogue, Night) or Decode here has it: how many channels the device's
+     * decoder gives when asked for them all ([DecoderChannels]); one that folds 5.1 down is offered
+     * Nitrate's decoder for the format.
+     */
+    val decodedHere: Boolean = false,
 ) {
     /** Its name on screen. */
     val shown: Words get() = title ?: Words.plain(label)
@@ -54,13 +61,13 @@ data class TestClip(
      * What its result is kept under: the file, for profile 7 with the way it was played, for the
      * subtitle clip with the kind; a library file by what it samples ("library:hevc:dv7").
      */
-    val key: String get() = if (fromLibrary != null) asset else asset + (profile7?.let { "#${it.name}" } ?: "") + (subtitle?.let { "#${it.id}" } ?: "")
+    val key: String get() = if (fromLibrary != null) asset else asset + (profile7?.let { "#${it.name}" } ?: "") + (subtitle?.let { "#${it.id}" } ?: "") + (if (decodedHere) "#decoded" else "")
 
     /** Whether the device's reported capabilities say this clip should play. */
     fun claimed(caps: DeviceCapabilities): Boolean = when (kind) {
         // Every Android player takes these: whether they're drawn is what the test finds out.
         ClipKind.SUBTITLE -> true
-        ClipKind.AUDIO -> caps.audio[codec]?.supported == true
+        ClipKind.AUDIO -> if (decodedHere) caps.audio[codec]?.decoder != null || codec in caps.nitrateDecodes else caps.audio[codec]?.supported == true
         ClipKind.VIDEO -> if (profile7 != null) {
             val v = caps.video[codec]
             val decodes = v != null && v.maxHeight >= height && (!tenBit || v.tenBit)
@@ -177,6 +184,11 @@ object PlaybackTest {
         TestClip("eac3_51.mka", "Dolby Digital Plus 5.1", ClipKind.AUDIO, "eac3"),
         TestClip("dts_51.mka", "DTS 5.1", ClipKind.AUDIO, "dts"),
         TestClip("truehd_51.mka", "Dolby TrueHD 5.1", ClipKind.AUDIO, "truehd"),
+        // The same 5.1 decoded here, as a Sound choice has it: does the device's decoder keep every channel?
+        decodedHere("dts_51.mka", "DTS 5.1", "dts"),
+        decodedHere("ac3_51.mka", "Dolby Digital 5.1", "ac3"),
+        decodedHere("eac3_51.mka", "Dolby Digital Plus 5.1", "eac3"),
+        decodedHere("truehd_51.mka", "Dolby TrueHD 5.1", "truehd"),
         TestClip("opus_stereo.webm", "Opus stereo", ClipKind.AUDIO, "opus"),
         // Decoded by Nitrate's FFmpeg on Android (MultichannelOpusRenderer): some devices put the centre in the front left.
         TestClip("opus_51.mka", "Opus 5.1", ClipKind.AUDIO, "opus", channels = 6),
@@ -187,6 +199,14 @@ object PlaybackTest {
     ) + SubtitleKind.entries.map { kind ->
         TestClip(SUBTITLE_CLIP, "${kind.label} subtitles", ClipKind.SUBTITLE, kind.formats.first(), subtitle = kind)
     }
+
+    /** The channels a [TestClip.decodedHere] clip has (5.1). */
+    const val SURROUND_CHANNELS = 6
+
+    private fun decodedHere(asset: String, label: String, codec: String) = TestClip(
+        asset, label, ClipKind.AUDIO, codec, decodedHere = true,
+        title = words("ptest_clip_decoded_here", label), inSentence = words("ptest_clip_decoded_here_lower", label),
+    )
 
     /** The subtitle clip: a track of each [SubtitleKind] over a grey picture. */
     const val SUBTITLE_CLIP = "subtitles.mkv"
@@ -473,6 +493,16 @@ object PlaybackTest {
 
         for (result in results.filter { it.clip.kind == ClipKind.AUDIO }) {
             val codec = result.clip.codec
+            // 5.1 decoded here that the device's decoder folded down: Nitrate's decoder keeps every channel.
+            if (result.clip.decodedHere) {
+                val gave = result.channels
+                if (result.ok && gave != null && gave < SURROUND_CHANNELS && codec !in current.nitrateDecoder && codec in caps.nitrateDecodes) {
+                    out += Suggestion(words("ptest_nitrate_decoder_all_channels", codecLabel(codec), gave)) {
+                        it.copy(nitrateDecoder = it.nitrateDecoder + codec, overrides = it.overrides - codec)
+                    }
+                }
+                continue
+            }
             val claimed = result.clip.claimed(caps)
             // A 5.1 walk: wrong speakers are the decoder's doing; the server converting the format puts them right.
             val misplaced = result.placement?.takeIf { !it.placed }

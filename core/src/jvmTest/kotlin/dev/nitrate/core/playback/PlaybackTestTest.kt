@@ -11,6 +11,35 @@ class PlaybackTestTest {
     private fun applyAll(results: List<ClipResult>, caps: DeviceCapabilities = caps(), start: PlaybackSettings = PlaybackSettings()) =
         PlaybackTest.suggestions(results, caps, start).fold(start) { s, suggestion -> suggestion.apply(s) }
 
+    private val dtsDecoded = PlaybackTest.CLIPS.first { it.codec == "dts" && it.decodedHere }
+    private fun decoded(channels: Int) = ClipResult(dtsDecoded, Outcome.PASSED, "c2.dolby.eac3.decoder", dev.nitrate.core.words.Words.plain(""), channels = channels)
+    private val withNitrate = caps().copy(nitrateDecodes = setOf("dts", "truehd"))
+
+    @Test
+    fun `5_1 decoded here and folded to stereo is offered Nitrate's decoder`() {
+        val s = applyAll(listOf(decoded(2)), withNitrate)
+        assertTrue("dts" in s.nitrateDecoder)
+        assertTrue("dts" !in s.overrides)
+    }
+
+    @Test
+    fun `5_1 decoded here with every channel is left alone`() {
+        assertTrue(PlaybackTest.suggestions(listOf(decoded(6)), withNitrate, PlaybackSettings()).isEmpty())
+    }
+
+    @Test
+    fun `a fold-down is not offered Nitrate's decoder where the build has none, or once chosen`() {
+        assertTrue(PlaybackTest.suggestions(listOf(decoded(2)), caps(), PlaybackSettings()).isEmpty())
+        assertTrue(PlaybackTest.suggestions(listOf(decoded(2)), withNitrate, PlaybackSettings(nitrateDecoder = setOf("dts"))).isEmpty())
+    }
+
+    @Test
+    fun `decoded here clips are kept apart from the passthrough ones`() {
+        val dts = PlaybackTest.CLIPS.filter { it.codec == "dts" }
+        assertEquals(2, dts.map { it.key }.distinct().size)
+        assertEquals("dts_51.mka#decoded", dtsDecoded.key)
+    }
+
     @Test
     fun `4K failure with 1080p passing limits resolution, not the codec`() {
         val s = applyAll(listOf(pass("H.264 1080p"), slow("H.264 4K")))

@@ -14,7 +14,7 @@ import androidx.media3.exoplayer.audio.ForwardingAudioSink
  * passthrough).
  */
 @OptIn(UnstableApi::class)
-internal open class ChoosingAudioSink(
+open class ChoosingAudioSink(
     sink: AudioSink,
     private val decode: (Format) -> Boolean,
     private val coreOnly: () -> Boolean,
