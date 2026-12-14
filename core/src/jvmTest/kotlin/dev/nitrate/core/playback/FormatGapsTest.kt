@@ -101,7 +101,8 @@ class FormatGapsTest {
         val old = PlaybackTest.CLIPS.filter { it.channels == 0 && it.subtitle == null && it.asset !in setOf("av1_2160p_hdr10.mp4", "vp9_2160p_hdr10.webm") }
         val s = PlaybackSettings(deviceCheck = DeviceCheck(1, "Box", clips = old.associate { it.key to CheckedClip(Outcome.PASSED) }))
         val new = Checkup.newPlaybackClips(s)
-        assertEquals(setOf("opus_51.mka", "aac_51.m4a", "av1_2160p_hdr10.mp4", "vp9_2160p_hdr10.webm") + SubtitleKind.entries.map { "subtitles.mkv#${it.id}" }, new.toSet())
+        assertEquals(setOf("opus_51.mka", "aac_51.m4a", "av1_2160p_hdr10.mp4", "vp9_2160p_hdr10.webm") + SubtitleKind.entries.map { "subtitles.mkv#${it.id}" } +
+            PlaybackTest.CLIPS.filter { it.decodedHere }.map { it.key }, new.toSet())
     }
 
     // Suggestions
