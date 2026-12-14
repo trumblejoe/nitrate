@@ -644,6 +644,7 @@ class PlaybackSession(
                 }.getOrDefault(false)
                 if (!accepts) continue
                 log("The output takes ${f.sampleMimeType} again after the display change: rebuilding the sound to pass it through")
+                seekedAt = System.currentTimeMillis()
                 val params = exo.trackSelectionParameters
                 exo.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
                 delay(60)
@@ -1617,6 +1618,8 @@ class PlaybackSession(
         sourceId: String? = null, before: (suspend () -> Unit)? = null, convert: Set<String>? = null,
     ) {
         startJob?.cancel()
+        // Started again by Nitrate (a sound change, a decoder switch): its buffering isn't a stall.
+        seekedAt = System.currentTimeMillis()
         startJob = scope.launch {
             before?.invoke()
             start(startMs, forceTranscode, audioIndex, subtitleIndex, useMemory, sourceId, convert)
@@ -2299,6 +2302,7 @@ class PlaybackSession(
             aacNightAsked = nightMode.enabled
             nightMode.decoderEvensOut = false
             val params = exo.trackSelectionParameters
+            seekedAt = System.currentTimeMillis()
             exo.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             exo.trackSelectionParameters = params
             return
@@ -2309,6 +2313,8 @@ class PlaybackSession(
         // through again once it's off).
         if (changed && exo.playbackState != Player.STATE_IDLE && exo.audioFormat?.sampleMimeType?.let { it != MimeTypes.AUDIO_RAW && NightModeDecoding.decodeInstead(exo.audioFormat!!) } == true) {
             log("$what ${if (on) "on: decoding the sound here" else "off: passing the sound through again"}")
+            // The rebuffer this causes is Nitrate's own, not the network's: no stall.
+            seekedAt = System.currentTimeMillis()
             val params = exo.trackSelectionParameters
             exo.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             exo.trackSelectionParameters = params
@@ -2702,7 +2708,8 @@ class PlaybackSession(
 
     /**
      * Points the exo at the plan's audio and subtitle streams. Embedded tracks line up with the
-     * server's streams by order within their type; side-loaded subtitles carry a "jf-<index>" id.
+     * server's streams by order within their type, in the file's order ([inFileOrder]); side-loaded
+     * subtitles carry a "jf-<index>" id.
      */
     private fun applySelection(plan: PlaybackPlan) {
         val streams = plan.source.streams
@@ -2712,13 +2719,13 @@ class PlaybackSession(
         // HLS carries only the audio the server picked, so there is nothing to choose client-side.
         if (plan.method == PlayMethod.DIRECT_PLAY) {
             val embeddedAudio = streams.filter { it.kind == StreamKind.AUDIO && !it.isExternal }.map { it.index }
-            val audioGroups = groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            val audioGroups = inFileOrder(groups.filter { it.type == C.TRACK_TYPE_AUDIO })
             audioGroups.getOrNull(embeddedAudio.indexOf(plan.audioIndex))?.let {
                 params.setOverrideForType(TrackSelectionOverride(it.mediaTrackGroup, 0))
             }
         }
 
-        val textGroups = groups.filter { it.type == C.TRACK_TYPE_TEXT }
+        val textGroups = inFileOrder(groups.filter { it.type == C.TRACK_TYPE_TEXT })
         val (sideLoaded, embeddedText) = textGroups.partition { g -> g.getTrackFormat(0).id?.contains("jf-") == true }
         val subtitle = streams.firstOrNull { it.index == plan.subtitleIndex && it.kind == StreamKind.SUBTITLE }
         // Drawn by libass in its own layer: Media3 shows no text for it.
@@ -2743,6 +2750,10 @@ class PlaybackSession(
         }
         exo.trackSelectionParameters = params.build()
     }
+
+    /** [groups] in the file's track order, which Media3's list isn't (core `TrackOrder`). */
+    private fun inFileOrder(groups: List<Tracks.Group>): List<Tracks.Group> =
+        dev.nitrate.core.playback.TrackOrder.inFileOrder(groups.map { it.mediaTrackGroup.id }).map { groups[it] }
 
     /** Reports the stop to the server and frees the exo. Call once, when leaving playback. */
     fun release() {
