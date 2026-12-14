@@ -299,7 +299,7 @@ private fun TestQuestionsAndAdvice(container: dev.nitrate.android.AppContainer, 
             if (change != null) {
                 val key = (a.changeLabel ?: a.text).code()
                 if (key in applied) Text(stringResource(Res.string.playback_overview_done_test_again), style = MaterialTheme.typography.labelMedium, color = accentColor())
-                else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel?.text() ?: stringResource(Res.string.playback_overview_change_it)) }
+                else OutlinedButton(onClick = { scope.launch { container.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.OVERVIEW, change::apply); applied = applied + key } }) { Text(a.changeLabel?.text() ?: stringResource(Res.string.playback_overview_change_it)) }
             }
         }
     }

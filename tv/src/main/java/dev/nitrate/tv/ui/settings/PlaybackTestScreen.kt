@@ -378,7 +378,7 @@ fun PlaybackTestScreen(
                         for (s in suggestions) Text("• ${s.description.text()}", style = MaterialTheme.typography.bodyMedium)
                         Button(onClick = {
                             scope.launch {
-                                store.update { current -> suggestions.fold(current) { acc, s -> s.apply(acc) } }
+                                store.updateBy(dev.nitrate.core.playback.SetBySource.PLAYBACK_TEST) { current -> suggestions.fold(current) { acc, s -> s.apply(acc) } }
                                 applied++
                             }
                         }) { Text(stringResource(R.string.playback_test_apply)) }

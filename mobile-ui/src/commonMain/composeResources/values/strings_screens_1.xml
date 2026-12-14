@@ -25,9 +25,6 @@
     <string name="settings_pages_audio_sync_reset">Reset</string>
     <string name="settings_pages_keep_audio_in_sync">Keep audio in sync</string>
     <string name="settings_pages_hdmi_report">HDMI device report</string>
-    <string name="settings_pages_codec_decoded_here">%1$s decoded here</string>
-    <string name="settings_pages_codec_drifted">Drifted when passed through</string>
-    <string name="settings_pages_codec_pass_through_again">Pass through again</string>
     <string name="settings_pages_background_audio">Keep playing in the background</string>
     <string name="settings_pages_picture_in_picture">Picture-in-picture</string>
     <string name="settings_pages_swipe_controls">Swipe for brightness and volume</string>
@@ -125,7 +122,6 @@
     <string name="settings_pages_h264_profiles">Not supported by this device's decoders: Nitrate's software decoder takes it up to 1080p</string>
     <string name="settings_pages_device_supports">Device supports it</string>
     <string name="settings_pages_device_does_not_report">Device does not report it</string>
-    <string name="settings_pages_decoded_by">decoded by %1$s</string>
     <string name="settings_pages_notify_blocked">Blocked by the phone · tap to allow</string>
     <string name="settings_pages_notify_new_episodes">New episodes</string>
     <string name="settings_pages_notify_new_episodes_detail">Shows you follow</string>
@@ -780,4 +776,12 @@
     <string name="settings_page_title_remote">Control a device</string>
     <string name="settings_page_title_updates">Updates</string>
     <string name="settings_page_title_plugins">Plugins</string>
+    <string name="settings_pages_formats_changed_only">Show changed formats only</string>
+    <string name="settings_pages_formats_all_automatic">Set every format back to Automatic</string>
+    <string name="settings_pages_formats_all_automatic_go">Reset</string>
+    <string name="settings_pages_formats_all_automatic_confirm">Tap again to reset</string>
+    <plurals name="settings_pages_formats_all_automatic_detail">
+        <item quantity="one">%1$d format is changed from Automatic.</item>
+        <item quantity="other">%1$d formats are changed from Automatic.</item>
+    </plurals>
 </resources>

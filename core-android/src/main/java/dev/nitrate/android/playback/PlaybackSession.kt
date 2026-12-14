@@ -1939,7 +1939,7 @@ class PlaybackSession(
                 restart(at, forceTranscode = false, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex, convert = converted + fix.codec)
             }
             is dev.nitrate.core.playback.PlaybackFix.Change ->
-                restart(at, forceTranscode = false, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex, before = { settings.update(fix.change::apply) })
+                restart(at, forceTranscode = false, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex, before = { settings.updateBy(dev.nitrate.core.playback.SetBySource.FIXER, fix.change::apply) })
         }
     }
 

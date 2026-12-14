@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -104,6 +105,8 @@ fun PlaybackSettingsScreen(
     // (receiver offers come later and never take it).
     val troubled = dev.nitrate.core.playback.PlayTrouble.suggestions(settings, capabilities.nitrateDecodes).isNotEmpty()
     LaunchedEffect(troubled) { runCatching { first.requestFocus() } }
+    // Formats: every format, or only those changed from Automatic.
+    val changedOnly = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = PagePadding, vertical = 36.dp),
@@ -130,7 +133,7 @@ fun PlaybackSettingsScreen(
         }
         when (page) {
             PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, capabilities.hdr, hdmiReport, sendLog, onYourSetup, capabilities.nitrateDecodes)
-            PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first)
+            PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first, changedOnly)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
     }
@@ -274,14 +277,6 @@ private fun LazyListScope.mainPage(
             }
         }
     }
-    // Other formats chosen to be decoded here because they kept drifting: each can go back to the receiver.
-    (settings.decodeHere - "dts").sorted().forEach { codec ->
-        item {
-            ChoiceRow(
-                stringResource(R.string.playback_settings_codec_decoded_here, dev.nitrate.core.playback.codecLabel(codec)), stringResource(R.string.playback_settings_pass_through_again), null,
-            ) { update { it.copy(decodeHere = it.decodeHere - codec) } }
-        }
-    }
     section(R.string.playback_settings_picture)
     // The TV this device shows on: the wiring guide names its maker, the household summary carries it.
     item {
@@ -347,6 +342,7 @@ private fun LazyListScope.advancedPage(
     store: PlaybackSettingsStore,
     scope: kotlinx.coroutines.CoroutineScope,
     first: FocusRequester,
+    changedOnly: androidx.compose.runtime.MutableState<Boolean>,
 ) {
     section(R.string.playback_settings_picture)
     item {
@@ -390,8 +386,37 @@ private fun LazyListScope.advancedPage(
     item { ToggleRow(stringResource(R.string.playback_settings_direct_play), settings.allowDirectPlay, null) { v -> update { it.copy(allowDirectPlay = v) } } }
     item { ToggleRow(stringResource(R.string.playback_settings_direct_stream), settings.allowDirectStream, null) { v -> update { it.copy(allowDirectStream = v) } } }
 
+        // Formats at a glance: what goes where, how many are changed, and the way back to Automatic.
+        val videoCaps = CapabilityRules.videoCodecs(capabilities, settings)
+        val audioCaps = CapabilityRules.audioCodecs(capabilities, settings)
+        val hdrCaps = CapabilityRules.hdrFormats(capabilities, settings)
+        val allIds = (videoCaps + audioCaps + hdrCaps).map { it.id } + listOfNotNull(CapabilityRules.h264Profiles(capabilities, settings)?.id)
+        fun shown(id: String) = !changedOnly.value || !dev.nitrate.core.playback.FormatChoices.isAutomatic(settings, id)
+        section(R.string.playback_settings_formats_summary)
+        item(key = "formats-summary") {
+            ListItem(
+                selected = false, onClick = {},
+                headlineContent = { Text(dev.nitrate.core.playback.FormatChoices.summaryWords(dev.nitrate.core.playback.FormatChoices.summary(capabilities, settings, audioCaps.map { it.id }, allIds)).text(), style = MaterialTheme.typography.bodyMedium) },
+            )
+        }
+        item(key = "formats-changed-only") {
+            ToggleRow(stringResource(R.string.playback_settings_formats_changed_only), changedOnly.value, null) { v -> changedOnly.value = v }
+        }
+        val changedIds = allIds.filter { !dev.nitrate.core.playback.FormatChoices.isAutomatic(settings, it) }
+        if (changedIds.isNotEmpty()) item(key = "formats-all-automatic") {
+            // Two presses: the first says what the second will do.
+            var armed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            ChoiceRow(
+                stringResource(R.string.playback_settings_formats_all_automatic),
+                stringResource(if (armed) R.string.playback_settings_formats_all_automatic_confirm else R.string.playback_settings_formats_all_automatic_go),
+                pluralStringResource(R.plurals.playback_settings_formats_all_automatic_detail, changedIds.size, changedIds.size),
+            ) {
+                if (armed) { update { dev.nitrate.core.playback.FormatChoices.allAutomatic(it, changedIds) }; armed = false } else armed = true
+            }
+        }
+
         section(R.string.playback_settings_formats_video, R.string.playback_settings_formats_video_detail)
-        items(CapabilityRules.videoCodecs(capabilities, settings), key = { it.id }) { cap ->
+        items(videoCaps.filter { shown(it.id) }, key = { it.id }) { cap ->
             val c = capabilities.video[cap.id]
             val reported = c?.let {
                 stringResource(
@@ -411,7 +436,7 @@ private fun LazyListScope.advancedPage(
             CapabilityRow(cap, reported, limits, settings, update, measured = dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.text(), nitrateDecodes = capabilities.nitrateDecodes)
         }
         // H.264 4:2:2 and 4:4:4 that the device's decoders lack: Nitrate's software decoder (Automatic) or the server.
-        CapabilityRules.h264Profiles(capabilities, settings)?.let { cap ->
+        CapabilityRules.h264Profiles(capabilities, settings)?.takeIf { shown(it.id) }?.let { cap ->
             item(key = cap.id) {
                 CapabilityRow(
                     cap, stringResource(R.string.playback_settings_h264_profiles), emptyList(), settings, update, prefix = "",
@@ -421,11 +446,11 @@ private fun LazyListScope.advancedPage(
         }
 
         section(R.string.playback_settings_hdr_formats, R.string.playback_settings_hdr_formats_detail)
-        items(CapabilityRules.hdrFormats(capabilities, settings), key = { it.id }) { cap ->
+        items(hdrCaps.filter { shown(it.id) }, key = { it.id }) { cap ->
             CapabilityRow(cap, if (cap.claimed) stringResource(R.string.playback_settings_display_supports) else null, emptyList(), settings, update)
         }
         // HDR on this screen without HDR: tone-mapped by the decoder here rather than the server, once proven.
-        dev.nitrate.core.playback.ToneMapping.capability(capabilities, settings)?.let { cap ->
+        dev.nitrate.core.playback.ToneMapping.capability(capabilities, settings)?.takeIf { shown(it.id) }?.let { cap ->
             item(key = cap.id) {
                 CapabilityRow(
                     cap, dev.nitrate.core.playback.ToneMapping.found(settings.deviceCheck)?.text() ?: stringResource(R.string.playback_settings_not_run_yet),
@@ -435,10 +460,8 @@ private fun LazyListScope.advancedPage(
         }
 
         section(R.string.playback_settings_formats_audio)
-        items(CapabilityRules.audioCodecs(capabilities, settings), key = { it.id }) { cap ->
-            val a = capabilities.audio[cap.id]
-            val reported = a?.let { dev.nitrate.core.playback.Decoders.decodedBy(capabilities, cap.id)?.let { d -> stringResource(R.string.playback_settings_decoded_by, d.text()) } }
-            CapabilityRow(cap, reported, emptyList(), settings, update, nitrateDecodes = capabilities.nitrateDecodes)
+        items(audioCaps.filter { shown(it.id) }, key = { it.id }) { cap ->
+            AudioFormatRow(cap.id, capabilities, settings, update)
         }
         item(key = "passthrough-extras") {
             // What the receiver takes as it is beyond the basic formats (sent automatically when it can).
@@ -714,6 +737,7 @@ private fun CapabilityRow(
                 Text(prefix + (reported ?: stringResource(R.string.playback_settings_not_supported)), style = MaterialTheme.typography.bodySmall)
                 if (limits.isNotEmpty()) Text(limits.joinToString(" · ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 measured?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary) }
+                dev.nitrate.core.playback.FormatChoices.setByWords(settings, cap.id)?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         },
         trailingContent = {
@@ -726,6 +750,33 @@ private fun CapabilityRow(
                 )
             }
         },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/**
+ * A sound format in Formats: its choice (Automatic, Nitrate's decoder, Decoded to PCM, Decoded to
+ * PCM by Nitrate's decoder, Server converts; core `FormatChoices`), what will happen to it here on
+ * Normal and with a Sound choice, and who set it.
+ */
+@Composable
+private fun AudioFormatRow(
+    id: String,
+    capabilities: DeviceCapabilities,
+    settings: PlaybackSettings,
+    update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
+) {
+    ListItem(
+        selected = false,
+        onClick = { update { s -> dev.nitrate.core.playback.FormatChoices.nextAudio(s, id, id in capabilities.nitrateDecodes) } },
+        headlineContent = { Text(capabilityLabel(id)) },
+        supportingContent = {
+            Column {
+                Text(dev.nitrate.core.playback.FormatChoices.audioPath(capabilities, settings, id).text(), style = MaterialTheme.typography.bodySmall)
+                dev.nitrate.core.playback.FormatChoices.setByWords(settings, id)?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        },
+        trailingContent = { Text(dev.nitrate.core.playback.FormatChoices.audioChoice(settings, id).label.text(), color = MaterialTheme.colorScheme.primary) },
         modifier = Modifier.fillMaxWidth(),
     )
 }

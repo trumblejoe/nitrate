@@ -79,7 +79,7 @@ fun DevicePlaysScreen(
                     selected = false,
                     onClick = {
                         val fix = r.fix
-                        if (fix != null) scope.launch { container.playbackSettings.update(fix::apply) }
+                        if (fix != null) scope.launch { container.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.PLAYBACK_TEST, fix::apply) }
                         else if (r.group == DevicePlays.Group.SUBTITLES) onSubtitles() else onFormats()
                     },
                     headlineContent = { Text(if (r.disagreement != null) stringResource(R.string.device_plays_row_warning, r.name.text()) else r.name.text()) },

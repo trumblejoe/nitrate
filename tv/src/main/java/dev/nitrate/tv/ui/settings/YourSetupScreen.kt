@@ -76,7 +76,7 @@ fun YourSetupScreen(
     val settings by container.playbackSettings.settings.collectAsState(null)
     val s = settings ?: return
     val scope = rememberCoroutineScope()
-    val update: ((PlaybackSettings) -> PlaybackSettings) -> Unit = { f -> scope.launch { container.playbackSettings.update(f) } }
+    val update: ((PlaybackSettings) -> PlaybackSettings) -> Unit = { f -> scope.launch { container.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.YOUR_SETUP, f) } }
     val context = LocalContext.current
     val output by dev.nitrate.android.playback.SoundOutputs.current(context).collectAsState()
     val display = rememberDisplaySeen()

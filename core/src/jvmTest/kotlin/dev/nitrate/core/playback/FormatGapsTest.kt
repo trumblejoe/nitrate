@@ -188,7 +188,7 @@ class FormatGapsTest {
         ))
         val rows = DevicePlays.rows(caps(audio = mapOf("aac" to true, "opus" to true)), PlaybackSettings(deviceCheck = check))
         val opus = rows.first { it.id == "opus" }
-        assertEquals("Playback test: stereo plays · 5.1 plays (Nitrate's FFmpeg (ffmpeg6.1-opus), 6 channels, every speaker on its own channel)", opus.checks)
+        assertEquals("Playback test: stereo plays · 5.1 plays (Nitrate's decoder (ffmpeg6.1-opus), 6 channels, every speaker on its own channel)", opus.checks)
         assertNull(opus.disagreement)
         val aac = rows.first { it.id == "aac" }
         assertEquals("In the playback test, speakers in the wrong place: Centre from Front left", aac.disagreement)

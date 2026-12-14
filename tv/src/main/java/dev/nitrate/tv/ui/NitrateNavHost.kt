@@ -1011,7 +1011,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     // Picture & Sound as they were, for the Checkup's Undo.
                     container.beforeCheck(dev.nitrate.core.setup.CheckupPart.AUDIO_SYNC.id)
                     var calibration: Int? = null
-                    container.playbackSettings.update { s ->
+                    container.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.SOUND_SYNC) { s ->
                         // Corrections only when some were sent (a SAVE of fixes alone keeps those measured before);
                         // an iPhone's calibrated against an Android phone's on the same setup (MeterCalibration).
                         val timed = if (ask.delays.isEmpty() && ask.pictures.isEmpty()) s

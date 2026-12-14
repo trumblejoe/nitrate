@@ -452,7 +452,7 @@ fun TvCheckScreen(
                     if (change != null) {
                         val key = (a.changeLabel ?: a.text).code()
                         if (key in applied) Text(stringResource(R.string.tv_check_done), color = MaterialTheme.colorScheme.primary)
-                        else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel?.text() ?: stringResource(R.string.tv_check_change_it)) }
+                        else OutlinedButton(onClick = { scope.launch { container.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.TV_CHECK, change::apply); applied = applied + key } }) { Text(a.changeLabel?.text() ?: stringResource(R.string.tv_check_change_it)) }
                     }
                 }
             }

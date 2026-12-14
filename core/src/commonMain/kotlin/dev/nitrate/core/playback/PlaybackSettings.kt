@@ -224,6 +224,8 @@ data class PlaybackSettings(
      * format index last said (read with the Checkup): a format with none timed here is a new part.
      */
     val libraryFormats: Map<String, Int> = emptyMap(),
+    /** Who set each format's choice and when (core `FormatChoices.stamp`): shown in Formats. */
+    val setBy: Map<String, SetBy> = emptyMap(),
 ) {
     /** How the box is wired now: as the user chose it, else as found here (null: not known). */
     val wiringNow: WiringFound?
@@ -271,6 +273,8 @@ interface PlaybackSettingsRepository {
     val settings: Flow<PlaybackSettings>
     suspend fun current(): PlaybackSettings
     suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings)
+    /** [update], with the formats it changes marked as set by [by] (`FormatChoices.stamp`); plain [update] marks them as the user's. */
+    suspend fun updateBy(by: SetBySource, transform: (PlaybackSettings) -> PlaybackSettings) = update(transform)
     /** Lets go of what older versions learned from failures ([LearnedFailure]); writes only when there's something. */
     suspend fun clearFailures() {
         if (current().let { it.learnedFailures.isNotEmpty() || it.failedTitles.isNotEmpty() }) {

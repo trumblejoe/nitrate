@@ -60,10 +60,14 @@ class PlaybackSettingsStore(private val store: DataStore<Preferences>) : Playbac
 
     suspend fun markCheckupSeen(keys: Set<String>) { store.edit { it[seenKey] = keys } }
 
-    override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) {
+    override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) = updateBy(dev.nitrate.core.playback.SetBySource.YOU, transform)
+
+    override suspend fun updateBy(by: dev.nitrate.core.playback.SetBySource, transform: (PlaybackSettings) -> PlaybackSettings) {
         store.edit { prefs ->
             val current = prefs[key]?.let { runCatching { json.decodeFromString<PlaybackSettings>(it) }.getOrNull() } ?: PlaybackSettings()
-            prefs[key] = json.encodeToString(transform(current))
+            val changed = transform(current)
+            // Each format whose choice changed remembers who set it (shown in Formats).
+            prefs[key] = json.encodeToString(dev.nitrate.core.playback.FormatChoices.stamp(current, changed, by, dev.nitrate.android.nowMs()))
         }
     }
 }

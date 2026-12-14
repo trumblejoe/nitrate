@@ -1819,7 +1819,7 @@ class AppContainer(
     /** Applies a fix found by [checkPlayback] (settings and versions; tracks are chosen in the player). */
     suspend fun applyPlaybackFix(itemId: String, fix: dev.nitrate.core.playback.PlaybackFix) {
         when (fix) {
-            is dev.nitrate.core.playback.PlaybackFix.Change -> playbackSettings.update(fix.change::apply)
+            is dev.nitrate.core.playback.PlaybackFix.Change -> playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.FIXER, fix.change::apply)
             is dev.nitrate.core.playback.PlaybackFix.UseVersion -> dev.nitrate.android.playback.VersionChoices.set(itemId, fix.versionId)
             else -> Unit
         }

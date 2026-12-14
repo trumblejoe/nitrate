@@ -49,7 +49,7 @@ class PlayQualityTest {
         repeat(4) { q = PlayQuality.record(q, 1_000, 1_000, hour, 0, 0, PlaybackQuality.ORIGINAL, DecoderTier.HARDWARE) }
         repeat(2) { q = PlayQuality.record(q, 1_000, 1_000, hour, 0, 0, PlaybackQuality.ORIGINAL, DecoderTier.NITRATE_SOFTWARE, stuttered = true) }
         val lines = PlayQuality.lines(q, 2_000)
-        kotlin.test.assertEquals("4 by this device's hardware · 2 by Nitrate's FFmpeg · stuttered in 2 of 6", lines.single { it.label.english() == "Picture decoded" }.value?.english())
+        kotlin.test.assertEquals("4 by this device's hardware · 2 by Nitrate's decoder · stuttered in 2 of 6", lines.single { it.label.english() == "Picture decoded" }.value?.english())
         kotlin.test.assertTrue(PlayQuality.problems(q, 2_000).contains("Plays · the picture stuttered in 2 of 6"))
     }
 }

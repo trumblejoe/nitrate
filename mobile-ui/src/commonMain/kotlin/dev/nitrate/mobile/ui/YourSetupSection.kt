@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import kotlinx.coroutines.launch
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun YourSetupSection(c: dev.nitrate.android.AppContainer, playback: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit) {
+    val setupScope = androidx.compose.runtime.rememberCoroutineScope()
     val platform = c.platform
     val facts by produceState<Pair<dev.nitrate.core.playback.EdidFacts, dev.nitrate.core.playback.SoundOutput?>?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -75,7 +77,7 @@ internal fun YourSetupSection(c: dev.nitrate.android.AppContainer, playback: Pla
                                 }) { Text(a.label.text()) }
                             }
                             // Settings changes it offers: made only when pressed.
-                            v.offers.forEach { o -> TextButton(onClick = { update { o.change.apply(it) } }) { Text(o.label.text()) } }
+                            v.offers.forEach { o -> TextButton(onClick = { setupScope.launch { c.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.YOUR_SETUP, o.change::apply) } }) { Text(o.label.text()) } }
                         }
                     }
                 },

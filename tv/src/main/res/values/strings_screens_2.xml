@@ -812,8 +812,6 @@
     <string name="playback_settings_sync_from_phone">Measured by your phone · %1$s</string>
     <string name="playback_settings_sync_all">All %1$s</string>
     <string name="playback_settings_clear">Clear</string>
-    <string name="playback_settings_codec_decoded_here">%1$s decoded here</string>
-    <string name="playback_settings_pass_through_again">Pass through again</string>
     <string name="playback_settings_picture">Picture</string>
     <string name="playback_settings_match_frame_rate">Match frame rate</string>
     <string name="playback_settings_stay_film_rate">Stay at the film\'s rate</string>
@@ -839,10 +837,10 @@
     <string name="playback_settings_direct_stream">Allow direct stream</string>
     <string name="playback_settings_formats_video">Formats: video</string>
     <string name="playback_settings_formats_video_detail">Automatic → This device → Nitrate\'s decoder → Server converts · hold OK: clear limits</string>
-    <string name="playback_settings_video_10bit">%1$s×%2$s, 10-bit; decoded by %3$s</string>
-    <string name="playback_settings_video_8bit">%1$s×%2$s, 8-bit; decoded by %3$s</string>
-    <string name="playback_settings_video_10bit_ffmpeg">%1$s×%2$s, 10-bit; decoded by %3$s; 10-bit by Nitrate\'s FFmpeg up to 1080p</string>
-    <string name="playback_settings_video_8bit_ffmpeg">%1$s×%2$s, 8-bit; decoded by %3$s; 10-bit by Nitrate\'s FFmpeg up to 1080p</string>
+    <string name="playback_settings_video_10bit">%1$s×%2$s, 10-bit · %3$s</string>
+    <string name="playback_settings_video_8bit">%1$s×%2$s, 8-bit · %3$s</string>
+    <string name="playback_settings_video_10bit_ffmpeg">%1$s×%2$s, 10-bit · %3$s · 10-bit by Nitrate\'s decoder up to 1080p</string>
+    <string name="playback_settings_video_8bit_ffmpeg">%1$s×%2$s, 8-bit · %3$s · 10-bit by Nitrate\'s decoder up to 1080p</string>
     <string name="playback_settings_limit_height">limited to %1$sp</string>
     <string name="playback_settings_limit_level">up to level %1$s</string>
     <string name="playback_settings_limit_refs">up to %1$s reference frames</string>
@@ -856,7 +854,15 @@
     <string name="playback_settings_h264_profiles">Not supported by this device\'s decoders. Automatic: Nitrate\'s software decoder, up to 1080p. Server converts suits boxes too slow for it.</string>
     <string name="playback_settings_prefix_test">"Playback test: "</string>
     <string name="playback_settings_formats_audio">Formats: audio</string>
-    <string name="playback_settings_decoded_by">decoded by %1$s</string>
+    <string name="playback_settings_formats_summary">Formats</string>
+    <string name="playback_settings_formats_changed_only">Show changed formats only</string>
+    <string name="playback_settings_formats_all_automatic">Set every format back to Automatic</string>
+    <string name="playback_settings_formats_all_automatic_go">Reset</string>
+    <string name="playback_settings_formats_all_automatic_confirm">Press again to reset</string>
+    <plurals name="playback_settings_formats_all_automatic_detail">
+        <item quantity="one">%1$d format is changed from Automatic.</item>
+        <item quantity="other">%1$d formats are changed from Automatic.</item>
+    </plurals>
     <string name="playback_settings_extra_passed">%1$s: passed through</string>
     <string name="playback_settings_extra_no">%1$s: no</string>
     <string name="playback_settings_lossless">Lossless and object audio</string>
@@ -898,7 +904,7 @@
     <string name="playback_settings_auto_install">Install updates automatically</string>
     <string name="playback_settings_auto_install_quiet">Downloaded quietly, installed when you leave Nitrate and nothing is playing</string>
     <string name="playback_settings_auto_install_ask">This TV asks once: after Nitrate has updated itself one time (Android 12 and later), later updates need no confirmation</string>
-    <string name="playback_settings_prefix_tv">"TV reports: "</string>
+    <string name="playback_settings_prefix_tv">"This device reports: "</string>
     <string name="playback_settings_not_supported">not supported</string>
     <string name="playback_settings_close">Close</string>
     <string name="playback_settings_refresh_stutter_title">Why films can stutter</string>

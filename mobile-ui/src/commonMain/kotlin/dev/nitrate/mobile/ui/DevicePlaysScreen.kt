@@ -82,7 +82,7 @@ fun DevicePlaysScreen(
                             Text(listOfNotNull(stringResource(Res.string.device_plays_device, r.android.text()), r.hdmi?.let { stringResource(Res.string.device_plays_hdmi, it.text()) }, r.checks?.text()).joinToString(" · "))
                             r.disagreement?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
                             val fix = r.fix
-                            if (fix != null) TextButton(onClick = { scope.launch { c.playbackSettings.update(fix::apply) } }) { Text(r.fixLabel?.text() ?: stringResource(Res.string.device_plays_change)) }
+                            if (fix != null) TextButton(onClick = { scope.launch { c.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.PLAYBACK_TEST, fix::apply) } }) { Text(r.fixLabel?.text() ?: stringResource(Res.string.device_plays_change)) }
                         }
                     },
                     trailingContent = {

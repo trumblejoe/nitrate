@@ -229,7 +229,7 @@ object SoundTiming {
             val verdict = verdict(passed, decoded)
             val wanted = change(file.codec, verdict, caps)
             var result = SoundTimingResult(file.codec, verdict, passed, decoded, null, file = file.describe, atMs = nowMs())
-            settings.update { s ->
+            settings.updateBy(SetBySource.SOUND_SYNC) { s ->
                 val made = changes(s, file.codec, wanted)
                 result = result.copy(change = wanted.takeIf { made })
                 val after = apply(s, file.codec, wanted)

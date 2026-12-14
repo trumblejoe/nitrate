@@ -17,10 +17,10 @@ class DecodersTest {
     @Test fun whoDecodesInPlainWordsWithTheNameInBrackets() {
         assertEquals("This device's hardware (OMX.MTK.VIDEO.DECODER.AV1)", Decoders.describe("OMX.MTK.VIDEO.DECODER.AV1"))
         assertEquals("Android's software decoder (c2.android.opus.decoder)", Decoders.describe("c2.android.opus.decoder"))
-        // Nitrate's FFmpeg: the sound decoder's Media3 name, and the picture decoder's label with its codec.
-        assertEquals("Nitrate's FFmpeg (ffmpeg6.0-opus)", Decoders.describe("ffmpeg6.0-opus"))
-        assertEquals("Nitrate's FFmpeg (hevc)", Decoders.describe("FFmpeg (software) hevc"))
-        assertEquals("Nitrate's FFmpeg", Decoders.describe("FFmpeg (software)"))
+        // Nitrate's decoder: the sound decoder's Media3 name, and the picture decoder's label with its codec.
+        assertEquals("Nitrate's decoder (ffmpeg6.0-opus)", Decoders.describe("ffmpeg6.0-opus"))
+        assertEquals("Nitrate's decoder (hevc)", Decoders.describe("FFmpeg (software) hevc"))
+        assertEquals("Nitrate's decoder", Decoders.describe("FFmpeg (software)"))
         assertEquals(DecoderTier.NITRATE_SOFTWARE, Decoders.tierOf("nitrate.ffmpeg.vc1"))
     }
 
@@ -28,7 +28,7 @@ class DecodersTest {
         assertEquals(Decoders.PASSED_THROUGH, Decoders.describeSound("c2.dolby.eac3.decoder", passedThrough = true))
         assertNull(Decoders.describeSound(null, passedThrough = false))
         assertEquals(
-            "Android's software decoder (c2.android.opus.decoder) for stereo; Nitrate's FFmpeg for 5.1 and 7.1",
+            "Android's software decoder (c2.android.opus.decoder) for stereo; Nitrate's decoder for 5.1 and 7.1",
             Decoders.describeReported("c2.android.opus.decoder for stereo; FFmpeg (software) for 5.1 and 7.1"),
         )
     }

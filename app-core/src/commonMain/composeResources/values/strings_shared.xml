@@ -881,7 +881,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="predict_device_s_hardware">This device's hardware</string>
     <string name="predict_android_s_software_decoder">Android's software decoder</string>
     <string name="predict_nitrate_s_software_decoder">Nitrate's software decoder (FFmpeg)</string>
-    <string name="predict_nitrate_s_ffmpeg">Nitrate's FFmpeg</string>
+    <string name="predict_nitrate_s_ffmpeg">Nitrate's decoder</string>
     <string name="predict_no_picture">No picture</string>
     <string name="predict_nothing">Nothing</string>
     <string name="predict_sent_untouched_tv_receiver">Sent untouched for the TV or receiver to decode</string>
@@ -1532,6 +1532,31 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Nitrate decoder choice -->
     <string name="ndec_label">Nitrate's decoder</string>
     <string name="ndec_automatic">Automatic</string>
+    <string name="fchoice_pcm">Decoded to PCM</string>
+    <string name="fchoice_pcm_nitrate">Decoded to PCM by Nitrate's decoder</string>
+    <string name="fchoice_set_earlier">Set before choices were recorded</string>
+    <string name="fchoice_set_by_you">Set by you, %1$s</string>
+    <string name="fchoice_set_by_playback_test">Set by the playback test, %1$s</string>
+    <string name="fchoice_set_by_tv_check">Set by the TV check, %1$s</string>
+    <string name="fchoice_set_by_sound_sync">Set by the audio sync test, %1$s</string>
+    <string name="fchoice_set_by_fixer">Set by the playback fixer, %1$s</string>
+    <string name="fchoice_set_by_your_setup">Set by Your setup, %1$s</string>
+    <string name="fchoice_set_by_overview">Set by the library playback overview, %1$s</string>
+    <string name="fchoice_by_nitrate">decoded by Nitrate's decoder</string>
+    <string name="fchoice_by_device">decoded by this device's decoder</string>
+    <string name="fchoice_by_device_folds">decoded by this device's decoder, which gives only %1$s channels</string>
+    <string name="fchoice_untouched">sent untouched to the TV or receiver</string>
+    <string name="fchoice_path_two">On Normal: %1$s. With a Sound choice: %2$s.</string>
+    <string name="fchoice_path_untouched_only">Sent untouched to the TV or receiver; this device cannot decode it.</string>
+    <string name="fchoice_path_always">Always %1$s.</string>
+    <string name="fchoice_path_server">The server converts it.</string>
+    <string name="fchoice_none">none</string>
+    <string name="fchoice_none_changed">All formats are set to Automatic.</string>
+    <plurals name="fchoice_changed">
+        <item quantity="one">%1$d format changed from Automatic, %2$d of them by a check or fixer.</item>
+        <item quantity="other">%1$d formats changed from Automatic, %2$d of them by a check or fixer.</item>
+    </plurals>
+    <string name="fchoice_summary">Sent untouched: %1$s. Nitrate's decoder: %2$s. Server converts: %3$s. %4$s</string>
     <!-- Receiver fixes -->
     <string name="rfix_do_the_same">Do the same</string>
     <string name="rfix_reports_delay">%1$s reports picture %2$s ms, audio %3$s ms: audio sync %4$s</string>

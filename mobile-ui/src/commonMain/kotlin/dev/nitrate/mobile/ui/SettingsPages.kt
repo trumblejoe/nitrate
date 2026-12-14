@@ -141,9 +141,6 @@ import dev.nitrate.mobile.ui.res.settings_pages_change_it
 import dev.nitrate.mobile.ui.res.settings_pages_check_automatically
 import dev.nitrate.mobile.ui.res.settings_pages_check_now
 import dev.nitrate.mobile.ui.res.settings_pages_checking
-import dev.nitrate.mobile.ui.res.settings_pages_codec_decoded_here
-import dev.nitrate.mobile.ui.res.settings_pages_codec_drifted
-import dev.nitrate.mobile.ui.res.settings_pages_codec_pass_through_again
 import dev.nitrate.mobile.ui.res.settings_pages_combine_continue
 import dev.nitrate.mobile.ui.res.settings_pages_combine_continue_detail
 import dev.nitrate.mobile.ui.res.settings_pages_companion_title
@@ -152,8 +149,12 @@ import dev.nitrate.mobile.ui.res.settings_pages_convert_profile7
 import dev.nitrate.mobile.ui.res.settings_pages_convert_size
 import dev.nitrate.mobile.ui.res.settings_pages_count_again
 import dev.nitrate.mobile.ui.res.settings_pages_credit_scenes
-import dev.nitrate.mobile.ui.res.settings_pages_decoded_by
 import dev.nitrate.mobile.ui.res.settings_pages_deinterlace
+import dev.nitrate.mobile.ui.res.settings_pages_formats_changed_only
+import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic
+import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic_go
+import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic_confirm
+import dev.nitrate.mobile.ui.res.settings_pages_formats_all_automatic_detail
 import dev.nitrate.mobile.ui.res.settings_pages_deinterlace_detail
 import dev.nitrate.mobile.ui.res.settings_pages_details_pages
 import dev.nitrate.mobile.ui.res.settings_pages_details_pages_own
@@ -321,6 +322,8 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
     val headingProfile = dev.nitrate.core.settings.SettingScope.PROFILE.label(tv = false, profile).text()
     val headingAllDevices = stringResource(Res.string.settings_pages_heading_all_devices)
     val headingThisDevice = stringResource(Res.string.settings_pages_heading_this_device)
+    // Formats: every format, or only those changed from Automatic.
+    var changedOnly by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
@@ -459,15 +462,6 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     val o = playback.dtsOutput
                     Choice("DTS", o.label.text()) { updatePlayback { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
                 }
-                (playback.decodeHere - "dts").sorted().forEach { codec ->
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(Res.string.settings_pages_codec_decoded_here, dev.nitrate.core.playback.codecLabel(codec))) },
-                            supportingContent = { Text(stringResource(Res.string.settings_pages_codec_drifted)) },
-                            trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { it.copy(decodeHere = it.decodeHere - codec) } }) { Text(stringResource(Res.string.settings_pages_codec_pass_through_again)) } },
-                        )
-                    }
-                }
                 heading(headingPlayer)
                 item { Toggle(stringResource(Res.string.settings_pages_background_audio), null, playback.backgroundAudio) { v -> updatePlayback { it.copy(backgroundAudio = v) } } }
                 item { Toggle(stringResource(Res.string.settings_pages_picture_in_picture), null, playback.pictureInPicture) { v -> updatePlayback { it.copy(pictureInPicture = v) } } }
@@ -525,9 +519,26 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     }
                 }
                 heading(headingFormats)
-                items(CapabilityRules.videoCodecs(caps, playback) + listOfNotNull(CapabilityRules.h264Profiles(caps, playback)) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback)) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
+                val pictureCaps = CapabilityRules.videoCodecs(caps, playback) + listOfNotNull(CapabilityRules.h264Profiles(caps, playback)) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback))
+                val audioCaps = CapabilityRules.audioCodecs(caps, playback)
+                val allIds = (pictureCaps + audioCaps).map { it.id }
+                val changedIds = allIds.filter { !dev.nitrate.core.playback.FormatChoices.isAutomatic(playback, it) }
+                // Formats at a glance: what goes where, how many are changed, and the way back to Automatic.
+                item(key = "formats-summary") { ListItem(headlineContent = { Text(dev.nitrate.core.playback.FormatChoices.summaryWords(dev.nitrate.core.playback.FormatChoices.summary(caps, playback, audioCaps.map { it.id }, allIds)).text(), style = MaterialTheme.typography.bodyMedium) }) }
+                item(key = "formats-changed-only") { Toggle(stringResource(Res.string.settings_pages_formats_changed_only), null, changedOnly) { changedOnly = it } }
+                if (changedIds.isNotEmpty()) item(key = "formats-all-automatic") {
+                    // Two presses: the first says what the second will do.
+                    var armed by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+                    Choice(
+                        stringResource(Res.string.settings_pages_formats_all_automatic),
+                        stringResource(if (armed) Res.string.settings_pages_formats_all_automatic_confirm else Res.string.settings_pages_formats_all_automatic_go),
+                        org.jetbrains.compose.resources.pluralStringResource(Res.plurals.settings_pages_formats_all_automatic_detail, changedIds.size, changedIds.size),
+                    ) { if (armed) { updatePlayback { dev.nitrate.core.playback.FormatChoices.allAutomatic(it, changedIds) }; armed = false } else armed = true }
+                }
+                items(pictureCaps.filter { !changedOnly || it.id in changedIds }, key = { it.id }) { cap ->
                     Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id)?.text(), caps)
                 }
+                items(audioCaps.filter { !changedOnly || it.id in changedIds }, key = { it.id }) { cap -> AudioFormat(cap.id, caps, playback, updatePlayback) }
             }
             SettingsPage.SUBTITLES -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
@@ -877,8 +888,9 @@ internal fun Capability(
             Text(
                 (if (cap.id == CapabilityRules.H264_422) stringResource(Res.string.settings_pages_h264_profiles)
                 else if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) stringResource(Res.string.settings_pages_tone_mapping) + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · " + it.text() } ?: "") else if (cap.claimed) stringResource(Res.string.settings_pages_device_supports) else stringResource(Res.string.settings_pages_device_does_not_report)) +
-                    (decodedBy?.let { " · " + stringResource(Res.string.settings_pages_decoded_by, it) } ?: "") +
-                    (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · ${it.text()}" } ?: ""),
+                    (decodedBy?.let { " · $it" } ?: "") +
+                    (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · ${it.text()}" } ?: "") +
+                    (dev.nitrate.core.playback.FormatChoices.setByWords(settings, cap.id)?.let { "\n" + it.text() } ?: ""),
             )
         },
         trailingContent = {
@@ -887,6 +899,23 @@ internal fun Capability(
                 color = if (cap.allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
         },
+    )
+}
+
+/**
+ * A sound format in Formats: its choice (Automatic, Nitrate's decoder, Decoded to PCM, Decoded to
+ * PCM by Nitrate's decoder, Server converts; core `FormatChoices`), what will happen to it here on
+ * Normal and with a Sound choice, and who set it.
+ */
+@Composable
+internal fun AudioFormat(id: String, caps: dev.nitrate.core.playback.DeviceCapabilities, settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable { update { s -> dev.nitrate.core.playback.FormatChoices.nextAudio(s, id, id in caps.nitrateDecodes) } },
+        headlineContent = { Text(capabilityLabel(id)) },
+        supportingContent = {
+            Text(dev.nitrate.core.playback.FormatChoices.audioPath(caps, settings, id).text() + (dev.nitrate.core.playback.FormatChoices.setByWords(settings, id)?.let { "\n" + it.text() } ?: ""))
+        },
+        trailingContent = { Text(dev.nitrate.core.playback.FormatChoices.audioChoice(settings, id).label.text(), color = MaterialTheme.colorScheme.primary) },
     )
 }
 

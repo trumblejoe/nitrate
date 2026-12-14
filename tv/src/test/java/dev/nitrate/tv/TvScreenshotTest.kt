@@ -3706,9 +3706,31 @@ class TvScreenshotTest {
         press("ok")
         repeat(20) { if (!focusedHasText("Core only")) { Thread.sleep(25); settle(100) } }
         check(focusedHasText("Core only")) { "then the core alone; focused: ${focusedNodes()}" }
-        press("down")
-        check(focusedHasText("decoded here")) { "other formats can be undone; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities) }
+
+    /**
+     * Formats: the summary, and each sound format's choice with what will happen on Normal and with
+     * a Sound choice, and who set it (core `FormatChoices`); Decoded to PCM lives here, not under Sync.
+     */
+    @Test fun formatsAudio() = shoot("tv-formats-audio", setup = { c ->
+        // Stored settings outlive a test: start from none set, then the user's DTS and the test's Dolby Digital Plus.
+        c.playbackSettings.update { dev.nitrate.core.playback.PlaybackSettings(decodeHere = setOf("dts")) }
+        c.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.PLAYBACK_TEST) { it.copy(nitrateDecoder = setOf("eac3")) }
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToKey("eac3")
+        settle(300)
+        check(shows("Set by the playback test")) { "who set Dolby Digital Plus" }
+        check(shows("Decoded to PCM")) { "DTS's choice" }
+        check(shows("Set by you")) { "who set DTS" }
+    }) { c ->
+        // The Fire TV: its own Dolby decoders and passthrough, no DTS decoder, Nitrate's decoder built in.
+        val a = { id: String, d: String?, pass: Boolean -> id to dev.nitrate.core.playback.AudioCodecCaps(id, d, pass) }
+        val caps = c.capabilities.copy(
+            audio = c.capabilities.audio + mapOf(a("ac3", "c2.dolby.ac3.decoder", true), a("eac3", "c2.dolby.eac3.decoder", true), a("dts", null, true), a("truehd", null, true), a("aac", "c2.android.aac.decoder", false)),
+            nitrateDecodes = setOf("ac3", "eac3", "dts", "truehd", "opus", "alac", "mp2", "mp3"),
+        )
+        dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, caps, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED)
+    }
 
     /**
      * Fixes offered from what real plays showed and from another device on the same receiver, and

@@ -2752,6 +2752,20 @@ class ScreenshotTest {
 
     @Test fun pictureAndSound() = shoot("phone-picture-and-sound") { SettingsPageScreen(it, SettingsPage.SOUND) }
 
+    /** Formats: each sound format's choice and who set it. The test phone reports no sound decoders, so every line reads "The server converts it" (the TV test shows a real device's lines). */
+    @Test fun formatsAudio() = shoot("phone-formats-audio", setup = { c ->
+        // Stored settings outlive a test: start from none set, then the user's DTS and the test's Dolby Digital Plus.
+        c.playbackSettings.update { dev.nitrate.core.playback.PlaybackSettings(decodeHere = setOf("dts")) }
+        c.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.PLAYBACK_TEST) { it.copy(nitrateDecoder = setOf("eac3")) }
+    }, act = {
+        scrollTo("formats-summary")
+        settle(300)
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("eac3")
+        settle(300)
+        compose.onNodeWithText("Set by the playback test", substring = true).assertExists()
+        compose.onNodeWithText("Decoded to PCM").assertExists()
+    }) { SettingsPageScreen(it, SettingsPage.ADVANCED) }
+
     /** Suggestions from real plays head the Sound page, each with its fix and Not now. */
     @Test fun soundSuggestions() = shoot("phone-sound-suggestions", setup = { c ->
         c.playbackSettings.update {
