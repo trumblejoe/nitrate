@@ -77,12 +77,13 @@ data class PlaybackReport(
 
         section("What this device reports")
         caps.video.values.sortedBy { it.codec }.forEach { v ->
-            line("Video ${v.codec}: ${v.decoderName} (${if (v.hardware) "hardware" else "software"}), up to ${v.maxWidth}x${v.maxHeight}, ${if (v.tenBit) "10-bit" else "8-bit"}" +
+            val name = if (v.decoderName == DeviceCapabilities.SOFTWARE_VIDEO_DECODER) "Nitrate's decoder" else v.decoderName // English on purpose: report
+            line("Video ${v.codec}: $name (${if (v.hardware) "hardware" else "software"}), up to ${v.maxWidth}x${v.maxHeight}, ${if (v.tenBit) "10-bit" else "8-bit"}" +
                 (CodecLevels.describeDecoder(v)?.let { ", $it" } ?: "") +
                 if (v.softwareTenBit) ", plus 10-bit in software (FFmpeg) up to ${CapabilityRules.SOFTWARE_MAX_HEIGHT}p" else "")
         }
         caps.audio.values.sortedBy { it.codec }.forEach { a ->
-            line("Audio ${a.codec}: decoded by ${a.decoder?.let { say(Decoders.describeReported(it)) } ?: "nothing here"}, passthrough ${if (a.passthrough) "yes (the TV or receiver can decode it)" else "no"}")
+            line("Audio ${a.codec}: decoded by ${a.decoder?.let { say(Decoders.describeReported(it)).replaceFirst("This device's", "this device's") } ?: "nothing here"}, passthrough ${if (a.passthrough) "yes (the TV or receiver can decode it)" else "no"}")
         }
         line("Also passed through untouched: ${caps.passthroughExtras.sorted().joinToString(", ").ifEmpty { "none (DTS-HD goes out as its DTS core, Atmos in E-AC-3 as plain E-AC-3)" }}")
         line("HDR on the display: ${caps.hdr.sorted().joinToString(", ").ifEmpty { "none" }}")
@@ -109,6 +110,11 @@ data class PlaybackReport(
         line("Conversions asked for: ${dev.nitrate.core.jellyfin.JellyfinDeviceProfile.conversionSummary(caps, settings)}. HEVC only where the server allows encoding it.")
         line("Dolby Vision profile 7 plays ${CapabilityRules.profile7(caps, settings).name}")
         if (settings.overrides.isNotEmpty()) line("Format choices: ${settings.overrides.entries.joinToString(", ") { "${it.key}=${it.value.name}" }}")
+        caps.audio.keys.sorted().filter { FormatChoices.audioChoice(settings, it) != AudioChoice.AUTOMATIC }.takeIf { it.isNotEmpty() }?.let { ids ->
+            line("Audio format choices: " + ids.map { id ->
+                "$id ${say(FormatChoices.audioChoice(settings, id).label)}" + (FormatChoices.setByWords(settings, id)?.let { " (${say(it)})" } ?: "")
+            }.joinToString("; "))
+        }
         if (settings.codecMaxHeight.isNotEmpty()) line("Height limits: ${settings.codecMaxHeight}")
         if (settings.codecMaxLevel.isNotEmpty()) line("Level limits: " + settings.codecMaxLevel.entries.joinToString { "${it.key} ${CodecLevels.label(it.key, it.value)}" })
         if (settings.codecMaxRefs.isNotEmpty()) line("Reference-frame limits: ${settings.codecMaxRefs}")
