@@ -1114,6 +1114,12 @@ interface MediaServer {
     suspend fun serverBars(itemId: String): dev.nitrate.core.playback.Letterbox? = null
 
     /**
+     * How [itemId]'s dialogue sits in its mix, as the Companion measured it overnight (feature `mix`,
+     * "Measure the dialogue mix"): null when not measured yet, or no plugin.
+     */
+    suspend fun mixReport(itemId: String): dev.nitrate.core.playback.MixReport? = null
+
+    /**
      * The Companion's Credits check for [itemId] (feature `creditsreport`, admins): what its credits
      * reader decided and the features of every frame it read; `reading` while it reads the title.
      */

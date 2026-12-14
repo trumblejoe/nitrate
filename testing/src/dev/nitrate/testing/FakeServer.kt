@@ -349,6 +349,11 @@ class FakeServer : MediaServer {
 
     /** The Companion's watch-change timing, as the server would have it (null: none yet). */
     var watchTiming: dev.nitrate.core.diagnostics.WatchTimingReport? = null
+
+    /** Titles' mixes as the Companion would measure them (feature `mix`); none to begin with. */
+    var mixReports: Map<String, dev.nitrate.core.playback.MixReport> = emptyMap()
+
+    override suspend fun mixReport(itemId: String): dev.nitrate.core.playback.MixReport? = mixReports[itemId]
     override suspend fun watchTimingReport() = watchTiming
     override suspend fun startWatchTiming(minutes: Int) =
         dev.nitrate.core.diagnostics.WatchTimingReport(true, true, 1, emptyList(), emptyList(), emptyList()).also { watchTiming = it }

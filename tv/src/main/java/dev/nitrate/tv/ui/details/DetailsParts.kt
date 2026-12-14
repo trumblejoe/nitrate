@@ -234,3 +234,69 @@ internal fun ChaptersRow(item: MediaItem, repository: MediaServer, onPlayFrom: (
         }
     }
 }
+
+/**
+ * The Mix panel (Companion feature `mix`): how a film's or episode's dialogue sits in its mix, as the
+ * server measured it overnight: four figures, a line on what they mean, and one unmarked chart
+ * through the whole title (core [dev.nitrate.core.playback.MixFacts], show-views
+ * [dev.nitrate.showviews.MixChart]); OK switches between how loud the dialogue is and how much body
+ * the voice has. Focusable, so the D-pad brings it into view. Nothing in it names or marks a scene,
+ * and nothing shows until the title has been measured.
+ */
+@Composable
+internal fun MixPanel(report: dev.nitrate.core.playback.MixReport, modifier: Modifier = Modifier) {
+    val facts = dev.nitrate.core.playback.MixFacts
+    val bodyShown = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val body = bodyShown.value
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val dialogue = MaterialTheme.colorScheme.primary
+    val grid = MaterialTheme.colorScheme.border.copy(alpha = 0.5f)
+    val spoken = facts.spoken(report).text()
+    Card(
+        onClick = { bodyShown.value = !bodyShown.value },
+        modifier = modifier.fillMaxWidth(),
+        colors = androidx.tv.material3.CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.details_mix_title), style = MaterialTheme.typography.labelLarge, color = dialogue)
+            Text(facts.summary(report).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                facts.figures(report).forEach { f ->
+                    Column(Modifier.weight(1f)) {
+                        Text(f.value.text(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(f.label.text(), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            Text(
+                stringResource(if (body) R.string.details_mix_body else R.string.details_mix_loudness) + "  ·  " +
+                    stringResource(if (body) R.string.details_mix_ok_loudness else R.string.details_mix_ok_body),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                val entries = if (body) listOf(dialogue to R.string.details_mix_dialogue, muted to R.string.details_mix_usual)
+                else listOf(dialogue to R.string.details_mix_dialogue, muted to R.string.details_mix_others)
+                entries.forEach { (color, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(18.dp).height(2.dp).background(color, RoundedCornerShape(1.dp)))
+                        Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+            if (body) dev.nitrate.showviews.MixChart(
+                report.points, listOf(dev.nitrate.showviews.MixLine(dialogue) { it.bodyDb }),
+                facts.BODY_LO, facts.BODY_HI, 4.0, listOf(report.bodyDb), grid, muted, spoken, height = 120.dp,
+            ) else dev.nitrate.showviews.MixChart(
+                report.points,
+                listOf(dev.nitrate.showviews.MixLine(muted) { it.othersLufs }, dev.nitrate.showviews.MixLine(dialogue) { it.dialogueLufs }),
+                facts.LOUD_LO, facts.LOUD_HI, 10.0, listOf(report.dialogueLufs), grid, muted, spoken, height = 120.dp,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatClock(report.points.firstOrNull()?.atMs ?: 0), style = MaterialTheme.typography.labelSmall, color = muted)
+                Text(facts.source(report).text(), style = MaterialTheme.typography.labelSmall, color = muted)
+                Text(formatClock(report.points.lastOrNull()?.atMs ?: 0), style = MaterialTheme.typography.labelSmall, color = muted)
+            }
+        }
+    }
+}
+

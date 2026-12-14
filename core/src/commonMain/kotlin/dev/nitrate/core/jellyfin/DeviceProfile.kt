@@ -72,7 +72,7 @@ object JellyfinDeviceProfile {
      */
     fun conversionSound(caps: DeviceCapabilities, settings: PlaybackSettings, copies: Boolean = false): List<String> {
         val passes = caps.audio["eac3"]?.passthrough == true || caps.audio["ac3"]?.passthrough == true
-        val needsDecoded = settings.nightMode || settings.dialogueBoost || "eac3" in settings.decodeHere || "ac3" in settings.decodeHere
+        val needsDecoded = settings.nightMode || settings.dialogueBoost || settings.fullerDialogue || "eac3" in settings.decodeHere || "ac3" in settings.decodeHere
         val converted = if (passes && !needsDecoded) listOf("eac3", "ac3", "aac") else listOf("aac", "ac3", "eac3")
         // Last, so never what sound is converted to: DTS (DTS-HD MA too) is copied untouched into the
         // conversion's MPEG-TS segments when only the picture is converted, rather than made AC-3.

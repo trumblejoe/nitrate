@@ -68,7 +68,8 @@ object DesktopPlayback {
      * [Speakers.upmixTo]) on a [channels]-channel track, built from FFmpeg's own LGPL filters; ""
      * for none. In order: stereo spread over the speakers (`surround`), voices lifted (stereo:
      * `dialoguenhance` pulls the centre out and it's mixed back in, louder; 3.1, 5.1 and 7.1: the
-     * centre raised against the rest), then for Night, loud parts held down (`acompressor`) with a
+     * centre raised against the rest; Fuller dialogue: the voice alone given body and quiet speech
+     * raised, the rest untouched), then for Night, loud parts held down (`acompressor`) with a
      * limiter. Mono and unusual layouts keep their voices as they are.
      */
     fun audioFilter(mode: SoundMode, channels: Int?, upmixTo: Int?): String {
@@ -79,7 +80,22 @@ object DesktopPlayback {
             chain += "surround=chl_out=$upmix"
             c = upmixTo
         }
-        if (mode != SoundMode.NORMAL) {
+        if (mode == SoundMode.FULLER_DIALOGUE) {
+            // mpv can't run Nitrate's own Fuller dialogue (core FullerDialogue), so FFmpeg's filters
+            // come close on the voice alone: a fixed body lift and dynaudnorm raising quiet speech.
+            val voice = "equalizer=f=$BODY_HZ:t=q:w=0.8:g=$BODY_DB:c=FC,dynaudnorm=f=400:g=15:p=0.9:m=$FULLER_MAX_GAIN:t=0.003:h=FC"
+            when {
+                c == 2 -> {
+                    chain += "dialoguenhance=original=1:enhance=1:voice=2"
+                    chain += voice
+                    chain += "pan=stereo|c0=c0+0.5*c2|c1=c1+0.5*c2"
+                }
+                LAYOUTS[c] != null -> {
+                    chain += voice
+                    chain += "alimiter=limit=0.97"
+                }
+            }
+        } else if (mode != SoundMode.NORMAL) {
             val layout = LAYOUTS[c]
             when {
                 c == 2 -> {
@@ -111,6 +127,9 @@ object DesktopPlayback {
     /** Channel counts FFmpeg names, as decoders order them (FL FR FC LFE, then the rest). */
     private val LAYOUTS = mapOf(4 to "3.1", 6 to "5.1", 8 to "7.1")
     private const val CENTRE = 2
+    private const val BODY_HZ = 160
+    private const val BODY_DB = 3
+    private const val FULLER_MAX_GAIN = 2.5
     private const val LFE = 3
 
     private val EIGHT_BIT_ONLY = setOf("mpeg2video", "mpeg4", "vc1")

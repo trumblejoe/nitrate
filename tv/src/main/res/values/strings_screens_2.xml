@@ -130,6 +130,14 @@
 
     <!-- Details: facts lines and chapters -->
     <string name="details_parts_technical">Technical details</string>
+    <string name="details_mix_title">Mix</string>
+    <string name="details_mix_loudness">How loud the dialogue is (LUFS)</string>
+    <string name="details_mix_body">How much body the voice has (dB)</string>
+    <string name="details_mix_dialogue">Dialogue</string>
+    <string name="details_mix_others">Music and effects</string>
+    <string name="details_mix_usual">The title\'s usual</string>
+    <string name="details_mix_ok_body">OK shows how much body the voice has</string>
+    <string name="details_mix_ok_loudness">OK shows how loud the dialogue is</string>
     <string name="details_parts_ends_at">Ends %1$s</string>
     <string name="details_parts_chapters">Chapters</string>
     <string name="details_parts_chapter_number">Chapter %1$d</string>

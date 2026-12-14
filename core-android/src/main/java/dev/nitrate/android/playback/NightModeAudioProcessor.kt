@@ -12,7 +12,8 @@ import kotlin.math.exp
 import kotlin.math.pow
 
 /**
- * Dialogue boost ([dialogueBoost], core [dev.nitrate.core.playback.DialogueBoost]) and night mode.
+ * Dialogue boost ([dialogueBoost], core [dev.nitrate.core.playback.DialogueBoost]), Fuller dialogue
+ * ([fullerDialogue], core [dev.nitrate.core.playback.FullerDialogue]) and night mode.
  * Night mode: lifts the centre (dialogue) channel of surround tracks, then evens out loud and
  * quiet passages with a compressor and makeup gain, and a limiter so peaks never clip. Works on
  * decoded PCM only, so it has no effect when audio is passed through to a receiver.
@@ -26,6 +27,18 @@ class NightModeAudioProcessor : BaseAudioProcessor() {
     @Volatile
     var dialogueBoost: Boolean = false
 
+    /** Quiet, thin conversations given their level and body back, the rest left as mixed. */
+    @Volatile
+    var fullerDialogue: Boolean = false
+
+    /** The title's own dialogue level and body, when the Companion measured them; else learned while playing. */
+    @Volatile
+    var norms: dev.nitrate.core.playback.MixNorms? = null
+        set(value) {
+            field = value
+            if (value != null) fuller?.useNorms(value)
+        }
+
     /**
      * The AAC decoder is evening out loud and quiet itself, from the stream's own loudness data
      * ([AacNightRenderer]): night mode then only lifts the centre and limits peaks.
@@ -34,9 +47,10 @@ class NightModeAudioProcessor : BaseAudioProcessor() {
     var decoderEvensOut: Boolean = false
 
     /** Either is on: the sound has to be decoded here. */
-    val active: Boolean get() = enabled || dialogueBoost
+    val active: Boolean get() = enabled || dialogueBoost || fullerDialogue
 
     private var boost: dev.nitrate.core.playback.DialogueBoost? = null
+    private var fuller: dev.nitrate.core.playback.FullerDialogue? = null
 
     private var channels = 2
     private var float = false
@@ -55,6 +69,7 @@ class NightModeAudioProcessor : BaseAudioProcessor() {
         release = exp(-1f / (RELEASE_S * rate))
         envelope = 0f
         boost = dev.nitrate.core.playback.DialogueBoost(inputAudioFormat.sampleRate, channels)
+        fuller = dev.nitrate.core.playback.FullerDialogue(inputAudioFormat.sampleRate, channels, norms)
         return inputAudioFormat
     }
 
@@ -64,7 +79,8 @@ class NightModeAudioProcessor : BaseAudioProcessor() {
         val out = replaceOutputBuffer(size)
         val night = enabled
         val voices = if (dialogueBoost) boost else null
-        if (!night && voices == null) {
+        val fullness = if (fullerDialogue) fuller else null
+        if (!night && voices == null && fullness == null) {
             out.put(inputBuffer)
             out.flip()
             return
@@ -75,6 +91,7 @@ class NightModeAudioProcessor : BaseAudioProcessor() {
         val frames = size / (bytesPerSample * channels)
         repeat(frames) {
             for (c in 0 until channels) frame[c] = if (float) input.float else input.short / 32768f
+            fullness?.process(frame)
             voices?.process(frame)
             if (!night) {
                 for (c in 0 until channels) if (float) out.putFloat(frame[c]) else out.putShort((frame[c] * 32767f).toInt().toShort())
@@ -103,6 +120,7 @@ class NightModeAudioProcessor : BaseAudioProcessor() {
     override fun onFlush() {
         envelope = 0f
         boost?.reset()
+        fuller?.reset()
     }
 
     private companion object {

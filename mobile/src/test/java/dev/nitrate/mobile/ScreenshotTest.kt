@@ -467,6 +467,14 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(20.dp)) { dev.nitrate.mobile.ui.TrackLine(actions, anime) }
     }
 
+    /** A film's Mix panel: four figures, what they mean, and the two unmarked charts. */
+    @Test fun detailsMix() = shoot("phone-details-mix", setup = { c ->
+        (c.server as FakeServer).mixReports = mapOf("m1" to dev.nitrate.testing.SampleMix.film)
+    }) { actions ->
+        val film = kotlinx.coroutines.runBlocking { actions.server.getItem("m1") }
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(20.dp)) { dev.nitrate.mobile.ui.MixPanel(actions.server, film) }
+    }
+
     /** Easy mode keeps the way of watching and drops the per-episode track pills. */
     @Test fun detailsTrackLineEasy() = shoot("phone-details-track-line-easy", setup = { c ->
         ways(c); c.refreshCompanionForTests()

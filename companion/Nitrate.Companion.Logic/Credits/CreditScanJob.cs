@@ -47,13 +47,15 @@ public class CreditScanJob : IScheduledTask
     private readonly Nitrate.Companion.Lines.LineIndex _lines;
     private readonly ILogger<CreditScanJob> _log;
     private readonly Nitrate.Companion.Bars.BarStore _bars;
+    private readonly Nitrate.Companion.Mix.MixStore _mix;
 
     private readonly Nitrate.Companion.Scanning.ReadFailures _failures;
 
     /// <summary>Initializes a new instance of the <see cref="CreditScanJob"/> class.</summary>
-    public CreditScanJob(CreditStore store, ILibraryManager library, IMediaEncoder encoder, MediaBrowser.Controller.MediaSegments.IMediaSegmentManager segments, Nitrate.Companion.Lines.LineIndex lines, ILogger<CreditScanJob> log, Nitrate.Companion.Storage.CompanionDb db, Nitrate.Companion.Bars.BarStore bars, IMediaSourceManager? sources = null, MediaBrowser.Controller.Configuration.IServerConfigurationManager? config = null)
+    public CreditScanJob(CreditStore store, ILibraryManager library, IMediaEncoder encoder, MediaBrowser.Controller.MediaSegments.IMediaSegmentManager segments, Nitrate.Companion.Lines.LineIndex lines, ILogger<CreditScanJob> log, Nitrate.Companion.Storage.CompanionDb db, Nitrate.Companion.Bars.BarStore bars, Nitrate.Companion.Mix.MixStore mix, IMediaSourceManager? sources = null, MediaBrowser.Controller.Configuration.IServerConfigurationManager? config = null)
     {
         _bars = bars;
+        _mix = mix;
         _sources = sources;
         _config = config;
         _failures = new Nitrate.Companion.Scanning.ReadFailures(db, "credits");
@@ -72,7 +74,7 @@ public class CreditScanJob : IScheduledTask
     public string Key => "NitrateFindCreditScenes";
 
     /// <inheritdoc />
-    public string Description => "Reads the end of films and episodes so every app can skip the final credits, and Nitrate can skip to scenes during and after them. Also measures the black bars inside each video, so Nitrate's subtitles sit in them from the first frame.";
+    public string Description => "Reads the end of films and episodes so every app can skip the final credits, and Nitrate can skip to scenes during and after them. Also measures the black bars inside each video, so Nitrate's subtitles sit in them from the first frame, and how each film's dialogue sits in its mix, for Nitrate's Mix panel and Fuller dialogue.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";
@@ -343,7 +345,94 @@ public class CreditScanJob : IScheduledTask
         run.Finish();
         // Then the black bars inside each video, as their own run in the log.
         await MeasureBarsAsync(InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) > 0)), cancellationToken).ConfigureAwait(false);
+        // Then how each title's dialogue sits in its mix (films first), as its own run in the log.
+        await MeasureMixAsync(InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond >= MinRuntimeMs)), cancellationToken).ConfigureAwait(false);
         progress.Report(100);
+    }
+
+    /// <summary>
+    /// How long a night's run spends measuring mixes: each title's sound is decoded whole (minutes a
+    /// film, mostly reading the file), so a library is done over many nights the first time, films
+    /// first, then only new files.
+    /// </summary>
+    public static readonly TimeSpan MixBudget = TimeSpan.FromHours(2);
+
+    /// <summary>[item]'s mix, when measured for its current file (<see cref="Nitrate.Companion.Mix.MixResult.Sure"/> or not).</summary>
+    public Nitrate.Companion.Mix.MixResult? MixOf(BaseItem item) =>
+        _mix.Get(item.Id) is { } r && r.Version == VersionOf(item) ? r : null;
+
+    private async Task MeasureMixAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken)
+    {
+        _mix.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
+        var run = new Nitrate.Companion.Scanning.TaskRun("Dialogue mix", _log, SlowAfter);
+        var work = items.Where(i => _mix.Needs(i.Id, VersionOf(i))).ToList();
+        run.Looked = items.Count;
+        run.AlreadyDone = items.Count - work.Count;
+        var clock = Stopwatch.StartNew();
+        foreach (var item in work)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (clock.Elapsed >= MixBudget)
+            {
+                run.Later++;
+                continue;
+            }
+
+            try
+            {
+                using var title = run.Title(Label(item), item.Path, cancellationToken);
+                var result = await MeasureMixAsync(item, title.Token).ConfigureAwait(false);
+                run.Read++;
+                run.Note(Label(item) + ": " + MixSaid(result));
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                run.Failed++;
+                run.Note("couldn't measure " + Label(item) + ": " + e.Message, warning: true);
+            }
+        }
+
+        run.Finish();
+    }
+
+    /// <summary>A measurement as the log says it: "dialogue -20.9 LUFS, 8.1 dB under the title (subtitles)".</summary>
+    public static string MixSaid(Nitrate.Companion.Mix.MixResult? result) => result switch
+    {
+        null => "file not found, or its sound couldn't be decoded",
+        { Sure: false } => "too little speech to say",
+        _ => string.Format(
+            CultureInfo.InvariantCulture,
+            "dialogue {0:0.0} LUFS, {1:0.0} dB under the title, {2:0.0} dB between quiet and loud conversations ({3})",
+            result.DialogueLufs,
+            result.TitleLufs - result.DialogueLufs,
+            result.SpreadDb,
+            result.SpeechFromSubtitles ? "speech from the subtitles" : "speech from the sound"),
+    };
+
+    private async Task<Nitrate.Companion.Mix.MixResult?> MeasureMixAsync(BaseItem item, CancellationToken cancellationToken)
+    {
+        var version = VersionOf(item);
+        if (!File.Exists(item.Path))
+        {
+            return null;
+        }
+
+        var channels = item.GetMediaStreams().FirstOrDefault(s => s.Type == MediaBrowser.Model.Entities.MediaStreamType.Audio)?.Channels ?? 2;
+        var meter = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(
+            () => Nitrate.Companion.Mix.MixReader.ReadAsync(_encoder.EncoderPath, item.Path, channels, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        if (meter == null)
+        {
+            return null;
+        }
+
+        var lines = (Dialogue(item.Id, 0, long.MaxValue) ?? new List<DialogueLine>())
+            .Where(l => !l.Sung)
+            .Select(l => (l.StartMs, l.EndMs))
+            .ToList();
+        var result = Nitrate.Companion.Mix.MixFinder.Find(version, meter.Blocks, meter.Channels, lines, DateTimeOffset.UtcNow);
+        _mix.Put(item.Id, result);
+        return result;
     }
 
     /// <summary>

@@ -216,6 +216,12 @@ fun DetailsScreen(
         val people = (soFar ?: item.people).filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast && !episodeHidden }.orEmpty()
         val peopleTitle = if (soFar != null) stringResource(R.string.details_screen_cast_so_far) else if (item.kind == dev.nitrate.core.model.ItemKind.EPISODE) stringResource(R.string.details_screen_in_this_episode) else stringResource(R.string.details_screen_cast_crew)
         val seasonPlayable = state.episodes.filter { !it.isMissing }
+        // The Mix panel's measurement (Companion feature `mix`): films and episodes only, asked once per page.
+        val mixWanted = item.isPlayable && (item.kind == dev.nitrate.core.model.ItemKind.MOVIE || item.kind == dev.nitrate.core.model.ItemKind.EPISODE) &&
+            prefs.shows(dev.nitrate.core.details.DetailsPart.MIX)
+        val mix = androidx.compose.runtime.produceState<dev.nitrate.core.playback.MixReport?>(null, item.id, mixWanted) {
+            value = if (mixWanted) runCatching { repository.mixReport(item.id) }.getOrNull() else null
+        }.value
         val currentSeason = state.nextUp?.seasonId ?: (seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull())?.seasonId
         // TVs scroll focus to a fixed "pivot"; while focus is among List with preview's or Timeline's
         // episodes (brought whole to the top as focus arrives), the page holds still.
@@ -321,6 +327,10 @@ fun DetailsScreen(
             // A film's or episode's chapters (Display → Details pages → Chapters).
             if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.nitrate.core.details.DetailsPart.CHAPTERS)) {
                 item(key = "chapters") { ChaptersRow(item, repository, onPlayFrom) }
+            }
+            // How the dialogue sits in the mix (Display → Details pages → Mix), once the Companion has measured it.
+            if (mix != null && prefs.shows(dev.nitrate.core.details.DetailsPart.MIX)) {
+                item(key = "mix") { MixPanel(mix, Modifier.padding(horizontal = PagePadding, vertical = 12.dp)) }
             }
             // An episode's page: the rest of its season (and the show's other seasons).
             if (item.kind == ItemKind.EPISODE && state.seasons.isNotEmpty()) {

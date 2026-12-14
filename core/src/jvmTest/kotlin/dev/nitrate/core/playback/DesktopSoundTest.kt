@@ -36,4 +36,13 @@ class DesktopSoundTest {
         assertTrue(f, f.startsWith("lavfi=[pan=7.1|") && f.endsWith("acompressor=threshold=0.125:ratio=4:attack=20:release=300:makeup=2,alimiter=limit=0.95]"))
         assertEquals("lavfi=[acompressor=threshold=0.125:ratio=4:attack=20:release=300:makeup=2,alimiter=limit=0.95]", DesktopPlayback.audioFilter(SoundMode.NIGHT, 1, null))
     }
+
+    @Test
+    fun fullerDialogueWorksOnTheVoiceAlone() {
+        val surround = DesktopPlayback.audioFilter(SoundMode.FULLER_DIALOGUE, 6, null)
+        assertTrue(surround, "c=FC" in surround && "h=FC" in surround && "pan=" !in surround)
+        val stereo = DesktopPlayback.audioFilter(SoundMode.FULLER_DIALOGUE, 2, null)
+        assertTrue(stereo, stereo.startsWith("lavfi=[dialoguenhance") && stereo.endsWith("pan=stereo|c0=c0+0.5*c2|c1=c1+0.5*c2]"))
+        assertEquals("", DesktopPlayback.audioFilter(SoundMode.FULLER_DIALOGUE, 1, null))
+    }
 }

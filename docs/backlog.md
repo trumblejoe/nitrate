@@ -44,6 +44,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Family: the TV's Family page listing children on other accounts with Give more time, as the phone's does for admins; Settings' tools (test plays, sound checks) behind the parent PIN on a locked device.
 - Second subtitles over the main ones' top lines on iPhone (Apple's player draws the main subtitles) and on the PC in the plain looks (mpv draws the track as it is): move the second line below a main line placed at the top there too.
 - Forced tracks: where an episode has translations burned into the picture for some foreign lines, leave out the foreign lines without one as untranslated on purpose (offered, not chosen: it would drop lines on releases that burn in some translations and put others in a subtitle track).
+- Fuller dialogue "always for this title" (a per-title Sound choice, synced like the subtitle look); and try it on real devices: the Alfred-leaves and Bane-and-Daggett conversations of The Dark Knight Rises on a 5.1 receiver and on TV speakers (stereo), and whether the desktop mpv approximation sounds like the Android processor.
+- Mix: a loudness strip under the seek bar and live channel meters in the player's Info while sound is decoded here; a scene-by-scene breakdown behind a reveal (spoilers), as in the owner's artifact "The Dark Knight Rises: the dialogue mix".
 
 ## Windows, not done yet
 

@@ -25,6 +25,7 @@ enum class DetailsPart(val label: Words, val detail: Words, val page: DetailsPag
     CREDITS(words("dparts_episode_credits"), words("dparts_credits_detail"), DetailsPageKind.EPISODE),
     NEIGHBOURS(words("dparts_previous_next"), Words.plain("◀ S2:E3   S2:E5 ▶"), DetailsPageKind.EPISODE),
     TECHNICAL(words("dparts_technical_details"), words("dparts_technical_detail"), DetailsPageKind.EPISODE),
+    MIX(words("dparts_mix"), words("dparts_mix_detail"), DetailsPageKind.EPISODE),
     TIME_LEFT(words("dparts_time_left"), words("dparts_time_left_detail"), DetailsPageKind.EVERY),
     HISTORY(words("dparts_watch_history"), words("dparts_history_detail"), DetailsPageKind.EVERY),
     FINISH(words("dparts_finish_time"), words("dparts_finish_detail"), DetailsPageKind.EVERY),

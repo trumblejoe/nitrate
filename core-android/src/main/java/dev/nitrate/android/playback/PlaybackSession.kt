@@ -152,7 +152,7 @@ class PlaybackSession(
     val dialogueBoostOn: StateFlow<Boolean> = _dialogueBoostOn
     private val _soundMode = MutableStateFlow(dev.nitrate.core.playback.SoundMode.NORMAL)
 
-    /** The Sound choice now (Normal, Clearer dialogue, Night). */
+    /** The Sound choice now (Normal, Clearer dialogue, Fuller dialogue, Night). */
     val soundMode: StateFlow<dev.nitrate.core.playback.SoundMode> = _soundMode
 
     /** Original text of retimed subtitles, so repeated changes shift from the original. */
@@ -240,7 +240,7 @@ class PlaybackSession(
 
     private fun updateProcessing() {
         _audioPath.value = _audioPath.value.copy(
-            processing = listOfNotNull(words("predict_dialogue_boost").takeIf { nightMode.dialogueBoost }, words("predict_night_mode").takeIf { nightMode.enabled }),
+            processing = listOfNotNull(words("predict_dialogue_boost").takeIf { nightMode.dialogueBoost }, words("predict_fuller_dialogue").takeIf { nightMode.fullerDialogue }, words("predict_night_mode").takeIf { nightMode.enabled }),
         )
     }
 
@@ -1439,6 +1439,14 @@ class PlaybackSession(
                 Letterboxes.fromServer(itemId, bars)
             }
         }
+        // The title's own dialogue level and voice body for Fuller dialogue, when the Companion
+        // measured its mix; until then (and without one) they're learned while playing.
+        nightMode.norms = null
+        scope.launch {
+            val mix = runCatching { server.mixReport(itemId) }.getOrNull() ?: return@launch
+            nightMode.norms = mix.norms
+            log("Mix: dialogue ${"%.1f".format(mix.dialogueLufs)} LUFS, ${"%.1f".format(mix.dialogueUnderDb)} dB under the title; Fuller dialogue aims for ${"%.1f".format(mix.voiceDb)} dBFS, body ${"%.1f".format(mix.bodyDb)} dB")
+        }
         scope.launch {
             _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
             if (!quiet) runCatching { findCreditScenes(itemId, thumbnails) }.onFailure { log("Credit scenes: ${it.message}") }
@@ -2217,14 +2225,15 @@ class PlaybackSession(
         else -> "Encoding $encoding"
     }
 
-    /** Sets both night mode and dialogue boost for [mode], deciding the sound path once. */
+    /** Sets night mode, dialogue boost and Fuller dialogue for [mode], deciding the sound path once. */
     fun setSoundMode(mode: dev.nitrate.core.playback.SoundMode) {
         val wasActive = nightMode.active
         _soundMode.value = mode
         _nightModeOn.value = mode == dev.nitrate.core.playback.SoundMode.NIGHT
-        _dialogueBoostOn.value = mode != dev.nitrate.core.playback.SoundMode.NORMAL
+        _dialogueBoostOn.value = mode == dev.nitrate.core.playback.SoundMode.CLEARER_DIALOGUE || mode == dev.nitrate.core.playback.SoundMode.NIGHT
         nightMode.enabled = _nightModeOn.value
         nightMode.dialogueBoost = _dialogueBoostOn.value
+        nightMode.fullerDialogue = mode == dev.nitrate.core.playback.SoundMode.FULLER_DIALOGUE
         redecideAudio(wasActive, "Sound ${mode.name}", mode != dev.nitrate.core.playback.SoundMode.NORMAL)
         updateProcessing()
     }

@@ -510,6 +510,7 @@ object SettingsUndo {
             line(words("checkup_undo_dts"), current.dtsOutput.label, back.dtsOutput.label)
             line(words("checkup_undo_night_mode"), onOff(current.nightMode), onOff(back.nightMode))
             line(words("checkup_undo_dialogue_boost"), onOff(current.dialogueBoost), onOff(back.dialogueBoost))
+            line(words("checkup_undo_fuller_dialogue"), onOff(current.fullerDialogue), onOff(back.fullerDialogue))
             line(words("checkup_undo_resync"), onOff(current.autoResync), onOff(back.autoResync))
             line(words("checkup_undo_receiver_models"), list(current.receiverModels.values), list(back.receiverModels.values))
             line(words("checkup_undo_tv_model"), current.tvModel.ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"), back.tvModel.ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"))

@@ -102,6 +102,8 @@ public class CompanionController : ControllerBase
         features.Add("creditsreport");
         // The black bars inside a title's video: GET /Nitrate/Credits/{itemId}/Bars.
         features.Add("bars");
+        // How a title's dialogue sits in its mix (the nightly "Find scenes in the credits"): GET /Nitrate/Mix/{itemId}.
+        features.Add("mix");
         features.Add("timing");
         // Track kinds and ways of watching: GET /Nitrate/Tracks(/{itemId}), GET /Nitrate/Ways, PUT /Nitrate/Ways/Household/{language} and /Nitrate/Ways/Mine.
         features.Add("tracks");

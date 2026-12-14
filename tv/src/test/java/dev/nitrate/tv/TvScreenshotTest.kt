@@ -2389,6 +2389,13 @@ class TvScreenshotTest {
         )
     }
 
+    /** A film's Mix panel, focused: four figures, what they mean, and the loudness chart (OK shows the body). */
+    @Test fun detailsMix() = shoot("tv-details-mix", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).mixReports = mapOf("m1" to dev.nitrate.testing.SampleMix.film)
+    }) { _ ->
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(40.dp)) { dev.nitrate.tv.ui.details.MixPanel(dev.nitrate.testing.SampleMix.film) }
+    }
+
     private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
 
     /** The player's subtitle list: each track's labels as pills (kind from what it holds), its own title underneath. */

@@ -41,6 +41,12 @@ import dev.nitrate.mobile.ui.res.details_parts_chapters
 import dev.nitrate.mobile.ui.res.details_parts_ends
 import dev.nitrate.mobile.ui.res.details_parts_watched
 import dev.nitrate.mobile.ui.res.details_parts_technical
+import dev.nitrate.mobile.ui.res.details_mix_body
+import dev.nitrate.mobile.ui.res.details_mix_dialogue
+import dev.nitrate.mobile.ui.res.details_mix_loudness
+import dev.nitrate.mobile.ui.res.details_mix_others
+import dev.nitrate.mobile.ui.res.details_mix_title
+import dev.nitrate.mobile.ui.res.details_mix_usual
 import org.jetbrains.compose.resources.stringResource
 
 /*
@@ -144,6 +150,83 @@ internal fun TechnicalPanel(item: MediaItem) {
     ) {
         Text(stringResource(Res.string.details_parts_technical), style = MaterialTheme.typography.labelLarge, color = accentTextColor())
         lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
+    }
+}
+
+/**
+ * The Mix panel (Companion feature `mix`): how a film's or episode's dialogue sits in its mix, as the
+ * server measured it overnight: four figures, a line on what they mean (and whether Fuller dialogue
+ * helps), and two unmarked charts through the whole title (core [dev.nitrate.core.playback.MixFacts],
+ * show-views [dev.nitrate.showviews.MixChart]). Nothing in it names or marks a scene. Nothing shows
+ * until the title has been measured.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun MixPanel(server: dev.nitrate.core.MediaServer, item: MediaItem) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.MIX)) return
+    if (item.kind != dev.nitrate.core.model.ItemKind.MOVIE && item.kind != dev.nitrate.core.model.ItemKind.EPISODE) return
+    val report = androidx.compose.runtime.produceState<dev.nitrate.core.playback.MixReport?>(null, item.id) {
+        value = runCatching { server.mixReport(item.id) }.getOrNull()
+    }.value ?: return
+    val facts = dev.nitrate.core.playback.MixFacts
+    val shape = MaterialTheme.shapes.medium
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val dialogue = accentTextColor()
+    val grid = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(stringResource(Res.string.details_mix_title), style = MaterialTheme.typography.labelLarge, color = dialogue)
+        Text(facts.summary(report).text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            facts.figures(report).forEach { f ->
+                Column(Modifier.width(140.dp)) {
+                    Text(f.value.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(f.label.text(), style = MaterialTheme.typography.bodySmall, color = muted)
+                }
+            }
+        }
+        val spoken = facts.spoken(report).text()
+        Text(stringResource(Res.string.details_mix_loudness), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+        MixLegend(listOf(dialogue to stringResource(Res.string.details_mix_dialogue), muted to stringResource(Res.string.details_mix_others)))
+        dev.nitrate.showviews.MixChart(
+            report.points,
+            listOf(dev.nitrate.showviews.MixLine(muted) { it.othersLufs }, dev.nitrate.showviews.MixLine(dialogue) { it.dialogueLufs }),
+            facts.LOUD_LO, facts.LOUD_HI, 10.0, listOf(report.dialogueLufs), grid, muted, spoken,
+        )
+        MixTimes(report)
+        Text(stringResource(Res.string.details_mix_body), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+        MixLegend(listOf(dialogue to stringResource(Res.string.details_mix_dialogue), muted to stringResource(Res.string.details_mix_usual)))
+        dev.nitrate.showviews.MixChart(
+            report.points, listOf(dev.nitrate.showviews.MixLine(dialogue) { it.bodyDb }),
+            facts.BODY_LO, facts.BODY_HI, 4.0, listOf(report.bodyDb), grid, muted, spoken, height = 100.dp,
+        )
+        MixTimes(report)
+        Text(facts.source(report).text(), style = MaterialTheme.typography.bodySmall, color = muted)
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun MixLegend(entries: List<Pair<Color, String>>) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        entries.forEach { (color, label) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(16.dp).height(2.dp).background(color, RoundedCornerShape(1.dp)))
+                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MixTimes(report: dev.nitrate.core.playback.MixReport) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatClock(report.points.firstOrNull()?.atMs ?: 0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(formatClock(report.points.lastOrNull()?.atMs ?: 0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

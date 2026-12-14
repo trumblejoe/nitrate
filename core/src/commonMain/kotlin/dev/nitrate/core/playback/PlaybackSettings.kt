@@ -129,6 +129,11 @@ data class PlaybackSettings(
     /** Lifts voices over music and effects (decodes sound that would go to a receiver untouched). */
     val dialogueBoost: Boolean = false,
     /**
+     * Gives quiet, thin conversations their level and body back, leaving music and effects as the
+     * mix has them ([FullerDialogue]; decodes sound that would go to a receiver untouched).
+     */
+    val fullerDialogue: Boolean = false,
+    /**
      * Automatic (on): stereo films and episodes are spread over the output's speakers (3.1, 5.1
      * or 7.1), as answered once per output. Off: always stereo.
      */

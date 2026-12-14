@@ -223,4 +223,10 @@
     <string name="settings_pages_show_layout">Show pages</string>
     <string name="settings_pages_season_layout">Season pages</string>
     <string name="details_parts_technical">Technical details</string>
+    <string name="details_mix_title">Mix</string>
+    <string name="details_mix_loudness">How loud the dialogue is (LUFS)</string>
+    <string name="details_mix_body">How much body the voice has (dB)</string>
+    <string name="details_mix_dialogue">Dialogue</string>
+    <string name="details_mix_others">Music and effects</string>
+    <string name="details_mix_usual">The title's usual</string>
 </resources>

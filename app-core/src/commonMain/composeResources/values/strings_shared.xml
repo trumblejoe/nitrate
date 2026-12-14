@@ -901,6 +901,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="predict_converted">%1$s, converted to %2$s</string>
     <string name="predict_kept_server_converts_bit">%1$s kept: the server converts it to 10-bit %2$s, no tone-mapping</string>
     <string name="predict_dialogue_boost">dialogue boost</string>
+    <string name="predict_fuller_dialogue">fuller dialogue</string>
     <string name="predict_night_mode">night mode</string>
     <string name="predict_decoded_here">decoded here</string>
     <string name="predict_drawn_into_picture_server">Drawn into the picture by the server</string>
@@ -1382,9 +1383,23 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="smode_sound_file_has">Sound as the file has it</string>
     <string name="smode_clearer_dialogue">Clearer dialogue</string>
     <string name="smode_voices_lifted_over_music">Voices lifted over music and effects. For mumbled lines and loud scores</string>
+    <string name="mix_lufs">%1$s LUFS</string>
+    <string name="mix_db">%1$s dB</string>
+    <string name="mix_percent">%1$s%</string>
+    <string name="mix_dialogue_level">Dialogue while someone speaks</string>
+    <string name="mix_dialogue_under">Dialogue under the title as a whole</string>
+    <string name="mix_spread">Between the quietest and loudest conversations</string>
+    <string name="mix_others_louder">Of the time someone speaks, music and effects are louder than the voice</string>
+    <string name="mix_summary_fuller_helps">Conversations sit well under the rest of the mix. Fuller dialogue, under Sound in the player's More, raises them and gives thin voices their body back.</string>
+    <string name="mix_summary_even">Conversations sit evenly in this mix.</string>
+    <string name="mix_from_subtitles">Measured on the server; speech found with the subtitles.</string>
+    <string name="mix_from_sound">Measured on the server; speech found from the audio.</string>
+    <string name="mix_chart_spoken">Chart of the dialogue through the title: %1$s LUFS overall, %2$s dB under the title, %3$s dB between the quietest and loudest conversations.</string>
+    <string name="smode_fuller_dialogue">Fuller dialogue</string>
+    <string name="smode_quiet_conversations_fuller">Quiet, thin conversations given their level and body back; music and effects left as mixed</string>
     <string name="smode_night">Night</string>
     <string name="smode_quieter_explosions_louder_voices">Quieter explosions, louder voices. For late-night watching</string>
-    <string name="smode_clearer_dialogue_night_decode">Clearer dialogue and Night decode audio here that would otherwise go to a receiver as it is (no Atmos while on).</string>
+    <string name="smode_clearer_dialogue_night_decode">Clearer dialogue, Fuller dialogue and Night decode audio here that would otherwise go to a receiver as it is (no Atmos while on).</string>
     <!-- 3D (core playback/ThreeD) -->
     <string name="threed_d_side_side">3D side by side</string>
     <string name="threed_d_side_side_full">3D side by side (full)</string>
@@ -1469,6 +1484,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="checkup_undo_dts">DTS</string>
     <string name="checkup_undo_night_mode">Night mode</string>
     <string name="checkup_undo_dialogue_boost">Dialogue boost</string>
+    <string name="checkup_undo_fuller_dialogue">Fuller dialogue</string>
     <string name="checkup_undo_resync">Sync drifting audio</string>
     <string name="checkup_undo_receiver_models">Receiver models</string>
     <string name="checkup_undo_tv_model">TV model</string>
@@ -2012,7 +2028,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_licences">About › Open-source licences</string>
     <string name="ssearch_picture_sound">Picture &amp; Sound</string>
     <string name="ssearch_picture_sound_find">audio video playback quality</string>
-    <string name="ssearch_sound_normal_clearer_dialogue">Sound: Normal, Clearer dialogue, Night</string>
+    <string name="ssearch_sound_normal_clearer_dialogue">Sound: Normal, Clearer dialogue, Fuller dialogue, Night</string>
     <string name="ssearch_sound_normal_clearer_dialogue_find">night mode dialogue boost voices quiet loud compress</string>
     <string name="ssearch_speakers">Speakers</string>
     <string name="ssearch_speakers_find">upmix stereo surround 5.1 7.1 receiver soundbar keep stereo layout</string>
@@ -2830,7 +2846,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_turn_tv_receiver_then">Turn the TV, the receiver and then the device off and on again, then run the TV &amp; receiver check.</string>
     <string name="guide_surround_comes_out_pcm">Surround comes out as PCM, or not at all</string>
     <string name="guide_sent_untouched_means_receiver">"Sent untouched" means the receiver decodes the sound itself and should show its format. "Decoded here" means the device decoded it to plain PCM: all channels are still there, but the receiver shows PCM.</string>
-    <string name="guide_info_s_why_decoded">Info's Why decoded says the reason: Night mode or Clearer dialogue on, a speed other than normal, or the output not taking the format.</string>
+    <string name="guide_info_s_why_decoded">Info's Why decoded says the reason: Night, Clearer dialogue or Fuller dialogue on, a speed other than normal, or the output not taking the format.</string>
     <string name="guide_fire_tv_set_display">On a Fire TV, set Display &amp; Sounds → Audio → Surround Sound to Best available.</string>
     <string name="guide_receiver_set_input_s">On the receiver, set the input's decode mode to Auto.</string>
     <string name="guide_if_only_happens_after">If it only happens after the TV switches refresh rate, try Refresh rate: Only when seamless.</string>
@@ -3193,6 +3209,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dparts_credits_detail">Director, writers and guest stars</string>
     <string name="dparts_previous_next">Previous and next</string>
     <string name="dparts_technical_details">Technical details</string>
+    <string name="dparts_mix">Mix</string>
+    <string name="dparts_mix_detail">How the dialogue sits in the mix, measured on the server</string>
     <string name="dparts_technical_detail">4K · Dolby Vision · TrueHD Atmos 7.1, subtitles, file size</string>
     <string name="dparts_time_left">Time left</string>
     <string name="dparts_time_left_detail">18h left on a show, 4h 12m on a season</string>

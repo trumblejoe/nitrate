@@ -163,7 +163,7 @@ object PlaybackPredictor {
         }
 
         // Sound.
-        val processing = listOfNotNull(words("predict_dialogue_boost").takeIf { settings.dialogueBoost }, words("predict_night_mode").takeIf { settings.nightMode })
+        val processing = listOfNotNull(words("predict_dialogue_boost").takeIf { settings.dialogueBoost }, words("predict_fuller_dialogue").takeIf { settings.fullerDialogue }, words("predict_night_mode").takeIf { settings.nightMode })
         val audioCodec = audio?.codec?.lowercase()
         val audioDesc = audio?.let { a -> listOfNotNull(codecLabel(a.codec), channels(a.channels)).joinToString(" ") }
         val (sound, soundDetail) = when {

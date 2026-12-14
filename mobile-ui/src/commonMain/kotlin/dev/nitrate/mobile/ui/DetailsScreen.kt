@@ -343,6 +343,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     // The tracks Play starts with, and a way to change them (a show's page: its next episode).
                     if (!music) (if (item.isPlayable) item else playTarget)?.let { TrackLine(actions, it, chat = actions.container.detailsChat(LocalViewing.current?.groupId)) }
                     if (item.isPlayable && !music) { if (factsPanel) TechnicalPanel(item) else TechnicalLines(item) }
+                    // How the dialogue sits in the mix, once the Companion has measured it.
+                    if (item.isPlayable && !music) MixPanel(server, item)
                     // One short row: watched, favourite, the trailer, downloading, playing elsewhere; the rest under More.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.

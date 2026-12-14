@@ -157,6 +157,25 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
  */
 @kotlinx.serialization.Serializable internal data class CreditSkipDto(val creditsStartMs: Long, val sceneStartMs: Long, val afterCredits: Boolean, val spoken: Boolean = false)
 @kotlinx.serialization.Serializable internal data class BarsDto(val top: Double, val bottom: Double)
+
+/** A title's mix (`GET /Nitrate/Mix/{itemId}`); each point is [atMs, dialogue LUFS, others LUFS, body dB], null where too little was spoken. */
+@kotlinx.serialization.Serializable internal data class MixDto(
+    val titleLufs: Double,
+    val dialogueLufs: Double,
+    val spreadDb: Double,
+    val othersLouder: Double,
+    val voiceDb: Double,
+    val bodyDb: Double,
+    val thinShare: Double = 0.0,
+    val speechFromSubtitles: Boolean = false,
+    val channels: Int = 2,
+    val points: List<List<Double?>> = emptyList(),
+) {
+    fun toReport() = dev.nitrate.core.playback.MixReport(
+        titleLufs, dialogueLufs, spreadDb, othersLouder, voiceDb, bodyDb, thinShare, speechFromSubtitles, channels,
+        points.filter { it.size >= 4 && it[0] != null }.map { dev.nitrate.core.playback.MixPoint(it[0]!!.toLong(), it[1], it[2], it[3]) },
+    )
+}
 @kotlinx.serialization.Serializable internal data class CreditsDto(val skips: List<CreditSkipDto> = emptyList())
 @kotlinx.serialization.Serializable internal data class VetoedStretchDto(val startMs: Long, val endMs: Long, val why: dev.nitrate.core.companion.SaidDto = dev.nitrate.core.companion.SaidDto())
 @kotlinx.serialization.Serializable internal data class CreditReportDto(
@@ -423,6 +442,13 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     suspend fun bars(itemId: String): dev.nitrate.core.playback.Letterbox? = try {
         JellyfinJson.decodeFromString<BarsDto>(client.get("Nitrate", "Credits", itemId, "Bars").bodyAsText())
             .let { dev.nitrate.core.playback.Letterbox(it.top.toFloat(), it.bottom.toFloat()) }
+    } catch (e: ClientRequestException) {
+        if (e.response.status == HttpStatusCode.NotFound) null else throw e
+    }
+
+    /** How [itemId]'s dialogue sits in its mix (feature `mix`); null when not measured yet. */
+    suspend fun mix(itemId: String): dev.nitrate.core.playback.MixReport? = try {
+        JellyfinJson.decodeFromString<MixDto>(client.get("Nitrate", "Mix", itemId).bodyAsText()).toReport()
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }
