@@ -991,6 +991,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="audiopath_audio_file">Audio in file</string>
     <string name="audiopath_sent_untouched_tv_receiver">Sent untouched for the TV or receiver to decode</string>
     <string name="audiopath_decoded_device">Decoded on this device</string>
+    <string name="audiopath_nitrate_decoder_device_folded">Decoded by Nitrate's decoder, as this device's own gave only %1$s of the %2$s</string>
+    <string name="audiopath_decoded_device_folded">Decoded on this device, which gave only %1$s of the %2$s</string>
     <string name="audiopath_audio_out">Audio out</string>
     <string name="audiopath_why_decoded">Why decoded</string>
     <string name="audiopath_android_mixer">Android mixer</string>

@@ -41,7 +41,7 @@ class NightModeAudioProcessor : BaseAudioProcessor() {
 
     /**
      * The AAC decoder is evening out loud and quiet itself, from the stream's own loudness data
-     * ([AacNightRenderer]): night mode then only lifts the centre and limits peaks.
+     * ([NitrateAudioRenderer]): night mode then only lifts the centre and limits peaks.
      */
     @Volatile
     var decoderEvensOut: Boolean = false

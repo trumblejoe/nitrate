@@ -36,6 +36,13 @@ data class AudioPath(
     val processing: List<Words> = emptyList(),
     /** For surround formats a receiver could take untouched but that were decoded here: why. */
     val decodedWhy: Words? = null,
+    /**
+     * This device's decoder gave only this many of the file's channels ([DecoderChannels]): the
+     * sound went to Nitrate's decoder instead ([nitrateTookOver]), or stayed folded down where
+     * Nitrate's decoder isn't in this app or doesn't take the format.
+     */
+    val deviceFoldedTo: Int? = null,
+    val nitrateTookOver: Boolean = false,
 ) {
     /** Rows for the Info panel, after the general ones. */
     fun rows(): List<Pair<Words, Words>> = buildList {
@@ -43,7 +50,7 @@ data class AudioPath(
         if (file.isNotEmpty()) add(words("audiopath_audio_file") to file.joinedAll())
         when (delivery) {
             AudioDelivery.BITSTREAM -> add(words("audiopath_handling") to words("audiopath_sent_untouched_tv_receiver"))
-            AudioDelivery.DECODED -> add(words("audiopath_handling") to listOfNotNull(words("audiopath_decoded_device"), upmixedTo?.let { words("audiopath_upmixed", it) }).plus(processing).joined())
+            AudioDelivery.DECODED -> add(words("audiopath_handling") to listOfNotNull(decodedBy(), upmixedTo?.let { words("audiopath_upmixed", it) }).plus(processing).joined())
             null -> Unit
         }
         val out = listOfNotNull(outFormat, channels(outChannels), rate(outRateHz))
@@ -66,6 +73,14 @@ data class AudioPath(
                 words("audiopath_stereo_pcm_receiver_can")
             else -> null
         }
+    }
+
+    /** Who decoded it, and when this device's own decoder folded it down, what it gave. */
+    private fun decodedBy(): Words {
+        val folded = deviceFoldedTo?.let { channels(it) } ?: return words("audiopath_decoded_device")
+        val file = channels(inChannels) ?: return words("audiopath_decoded_device")
+        return if (nitrateTookOver) words("audiopath_nitrate_decoder_device_folded", folded, file)
+        else words("audiopath_decoded_device_folded", folded, file)
     }
 
     private fun channels(n: Int?) = when (n) {

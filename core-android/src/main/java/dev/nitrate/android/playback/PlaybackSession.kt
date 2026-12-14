@@ -248,7 +248,7 @@ class PlaybackSession(
     @Volatile private var audioInFormat: androidx.media3.common.Format? = null
     @Volatile private var droppedFrames = 0
 
-    /** Whether AAC's decoder was last started with night mode's loudness settings ([AacNightRenderer]). */
+    /** Whether AAC's decoder was last started with night mode's loudness settings ([NitrateAudioRenderer]). */
     @Volatile private var aacNightAsked = false
 
     /** HDR on a screen without it, this play: true when the decoder turned it into SDR, false when it ignored the request, null when not asked ([ToneMappingVideoRenderer]). */
@@ -672,6 +672,15 @@ class PlaybackSession(
     @Volatile private var nitrateTried: Set<String> = emptySet()
     @Volatile private var nitrateItem: String? = null
 
+    /**
+     * This item's sound folded down by the device's decoder: the channels it gave, and whether
+     * Nitrate's decoder took over ([deviceDecoded]); Info says so. Kept across the restart it causes.
+     */
+    @Volatile private var foldedTo: Folded? = null
+
+    /** A sound format ([mime]) the device's decoder gave only [channels] of; [nitrate]: Nitrate's decoder took it over. */
+    private data class Folded(val mime: String?, val channels: Int, val nitrate: Boolean)
+
     /** The mime types the device's decoders are skipped for: the formats set to Nitrate's decoder, and those tried with it. */
     @Volatile private var nitrateMimes: Set<String> = emptySet()
 
@@ -709,14 +718,16 @@ class PlaybackSession(
                 eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
             ) {
                 super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
-                // Night mode on AAC: the decoder evens it out from the stream's own loudness data (AacNightRenderer).
-                AacNightRenderer.replaceIn(
+                // The device's sound decoders asked for every channel (and night mode on AAC: the decoder evens
+                // it out from the stream's own loudness data): NitrateAudioRenderer.
+                NitrateAudioRenderer.replaceIn(
                     out, context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink,
                     nightOn = { nightMode.enabled },
                     onLoudness = { evened ->
                         if (evened != nightMode.decoderEvensOut) log(if (evened) "Night mode: the AAC decoder evens out this sound from its own loudness data" else "Night mode: evened out here")
                         nightMode.decoderEvensOut = evened
                     },
+                    onDecoded = { channels -> scope.launch { deviceDecoded(channels) } },
                 )
                 out.add(0, dev.nitrate.ffmpeg.MultichannelOpusRenderer(eventHandler, eventListener, audioSink))
             }
@@ -1220,7 +1231,9 @@ class PlaybackSession(
                     dev.nitrate.core.playback.AudioPath.decodeReason(path.inCodec, path.processing, exo.playbackParameters.speed, accepts, chosen)
                         ?.also { w -> log(w) { if (chosen) it else "Decoded rather than passed through: $it" } }
                 }
-                _audioPath.value = _audioPath.value.copy(decodedWhy = why)
+                // A fold-down by the device's decoder, for the format playing now (another track is its own).
+                val folded = foldedTo?.takeIf { it.mime == audioInFormat?.sampleMimeType }
+                _audioPath.value = _audioPath.value.copy(decodedWhy = why, deviceFoldedTo = folded?.channels, nitrateTookOver = folded?.nitrate == true)
                 // What drift warnings name, and what "decode it here" would apply to.
                 passedThrough = if (decoded) null else audioInFormat?.let { NightModeDecoding.codecOf(it) }
                 // The audio sync the phone measured for this way out (the TV and receiver's own delay).
@@ -1651,6 +1664,37 @@ class PlaybackSession(
         return true
     }
 
+    /**
+     * The device's sound decoder started and gave [channels]: when it folded the file's surround down
+     * (core `DecoderChannels`: fewer than the file has and the way out takes; some decoders, Fire
+     * OS's on Android 11, give stereo whatever is asked), the play goes on from here with Nitrate's
+     * decoder, which keeps every channel. This play only, nothing learned; Info says which decoder
+     * and why. Where Nitrate's decoder can't take it, it stays folded down and Info says that.
+     */
+    private fun deviceDecoded(channels: Int) {
+        val p = _plan.value ?: return
+        val format = audioInFormat ?: return
+        val output = soundOutput.value
+        val takes = output?.maxChannels ?: dev.nitrate.core.playback.Speakers.layout(output, speakerLayouts)?.upmixChannels
+        if (!dev.nitrate.core.playback.DecoderChannels.foldedDown(format.channelCount, channels, takes)) return
+        val part = dev.nitrate.core.playback.DeviceCapabilities.AUDIO_CODECS.entries.firstOrNull { it.value == format.sampleMimeType }?.key
+        val tried = part == null || part in nitrateTried || part in (measuredIn?.nitrateDecoder ?: emptySet())
+        if (tried || !nitrateTakes(part!!, p, picture = false)) {
+            foldedTo = Folded(format.sampleMimeType, channels, nitrate = false)
+            _audioPath.value = _audioPath.value.copy(deviceFoldedTo = channels, nitrateTookOver = false)
+            log("Sound: the device's decoder gave $channels of the file's ${format.channelCount} channels; Nitrate's decoder can't take ${part ?: format.sampleMimeType}, so it stays folded down")
+            return
+        }
+        val at = exo.currentPosition
+        nitrateTried = nitrateTried + part
+        foldedTo = Folded(format.sampleMimeType, channels, nitrate = true)
+        updateNitrateMimes()
+        log("Sound: the device's decoder gave $channels of the file's ${format.channelCount} channels: Nitrate's decoder takes it ($part) from ${at}ms, this play only")
+        server.reportStopped(p, at)
+        _plan.value = null
+        restart(at, forceTranscode = false, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex, convert = converted)
+    }
+
     /** Whether Nitrate's decoder is in this app and takes [part] of [p] (a picture within 1080p, progressive). */
     private fun nitrateTakes(part: String, p: PlaybackPlan, picture: Boolean): Boolean {
         if (!dev.nitrate.core.playback.NitrateDecoder.takes(part)) return false
@@ -2020,6 +2064,7 @@ class PlaybackSession(
         if (nitrateItem != current.id) {
             nitrateItem = current.id
             nitrateTried = emptySet()
+            foldedTo = null
             plainConversion = false
             updateNitrateMimes()
         }
