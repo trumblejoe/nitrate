@@ -59,6 +59,15 @@ class PlaybackReportTest {
         assertTrue(DisplayNow(60f, keptForFilm = false).describe() == "60 Hz, the TV's own rate")
     }
 
+    /** The report says what size pages are drawn at, and whether the device scales them up to the display's mode. */
+    @Test fun saysWhatSizePagesAreDrawnAt() = runBlocking {
+        val scaled = DisplayNow(60f, keptForFilm = false, drawnWidth = 1920, drawnHeight = 1080, modeWidth = 3840, modeHeight = 2160)
+        val text = PlaybackReport("Nitrate", "dev", "now", caps(), PlaybackSettings(), display = scaled).render { it.english() }
+        assertTrue(text, "Pages drawn at: 1920x1080, scaled up by the device to the display's 3840x2160" in text)
+        assertTrue(DisplayNow(60f, false, 3840, 2160, 3840, 2160).pages() == "3840x2160, the display's own size")
+        assertTrue(DisplayNow(60f, false).pages() == null)
+    }
+
     /** Shared text (a stream's level, who decodes the sound, how it's wired) is read in English, never printed as code. */
     @Test fun sharedTextIsReadInEnglish() = runBlocking {
         val h264 = MediaStream(0, StreamKind.VIDEO, codec = "h264", profile = "High 4:2:2", width = 1440, height = 1080, bitDepth = 10, level = 50, refFrames = 1)

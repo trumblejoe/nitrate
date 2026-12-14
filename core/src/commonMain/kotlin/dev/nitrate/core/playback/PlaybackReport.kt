@@ -105,6 +105,7 @@ data class PlaybackReport(
         settings.wiringNow?.let { w -> line("Connected: ${w.wiring.name}${if (w.earc == true) " eARC" else if (w.earc == false) " ARC" else ""} (${w.source.name}${w.why.takeIf { !it.isBlank }?.let { ", " + say(it) } ?: ""})") }
         line("Match frame rate: ${settings.frameRateMatch.name}" + (if (settings.frameRateMatch == FrameRateMatch.ALWAYS) ", stay at film's rate ${settings.refreshHold.name}" else "") + ". Tunneled playback ${if (settings.tunneling) "on" else "off"}, server deinterlaces ${if (settings.deinterlaceOnServer) "on" else "off"}, server converts at ${settings.convertSize.name}, audio sync ${settings.audioDelayMs} ms, sound ${SoundMode.of(settings).name}, 3D: ${settings.threeD.name}")
         display?.let { line("Display now: ${it.describe()}") }
+        display?.pages()?.let { line("Pages drawn at: $it") }
         line("Conversions asked for: ${dev.nitrate.core.jellyfin.JellyfinDeviceProfile.conversionSummary(caps, settings)}. HEVC only where the server allows encoding it.")
         line("Dolby Vision profile 7 plays ${CapabilityRules.profile7(caps, settings).name}")
         if (settings.overrides.isNotEmpty()) line("Format choices: ${settings.overrides.entries.joinToString(", ") { "${it.key}=${it.value.name}" }}")
@@ -157,7 +158,31 @@ data class PlaybackReport(
 }
 
 /** The display's refresh rate now ([hz]), and whether Nitrate asked for that mode to suit a film ([keptForFilm]) rather than the TV's own. */
-data class DisplayNow(val hz: Float, val keptForFilm: Boolean) {
+data class DisplayNow(
+    val hz: Float,
+    val keptForFilm: Boolean,
+    /** The size of the app's own canvas in pixels (what pages are drawn at), 0 where unknown. */
+    val drawnWidth: Int = 0,
+    val drawnHeight: Int = 0,
+    /** The size of the mode the display is in, 0 where unknown. */
+    val modeWidth: Int = 0,
+    val modeHeight: Int = 0,
+) {
+    /**
+     * "1920x1080, scaled up by the device to the display's 3840x2160" or "3840x2160, the display's own
+     * size": whether pages (and their pictures) reach the screen at its full resolution. English on
+     * purpose: a copied-out report.
+     */
+    fun pages(): String? {
+        if (drawnWidth <= 0 || drawnHeight <= 0) return null
+        val drawn = "${drawnWidth}x$drawnHeight"
+        return when {
+            modeWidth <= 0 || modeHeight <= 0 -> drawn
+            drawnWidth >= modeWidth && drawnHeight >= modeHeight -> "$drawn, the display's own size"
+            else -> "$drawn, scaled up by the device to the display's ${modeWidth}x$modeHeight"
+        }
+    }
+
     /** "23.976 Hz, kept at a film's rate by Nitrate" or "60 Hz, the TV's own rate". */
     fun describe(): String {
         val rate = ((hz * 1000).toLong() / 1000.0).toString().trimEnd('0').trimEnd('.')

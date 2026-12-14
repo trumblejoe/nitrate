@@ -191,7 +191,14 @@ private const val KEEP_MS = 15_000L
 fun displayNow(activity: Activity): dev.nitrate.core.playback.DisplayNow? {
     val hz = activity.windowManager.defaultDisplay?.refreshRate?.takeIf { it > 1f } ?: return null
     val asked = Build.VERSION.SDK_INT >= 23 && activity.window.attributes.preferredDisplayModeId != 0
-    return dev.nitrate.core.playback.DisplayNow(hz, keptForFilm = asked)
+    // The app's canvas (its window's root, in pixels) against the mode the display is in.
+    val root = activity.window.decorView
+    val mode = if (Build.VERSION.SDK_INT >= 23) activity.windowManager.defaultDisplay?.mode else null
+    return dev.nitrate.core.playback.DisplayNow(
+        hz, keptForFilm = asked,
+        drawnWidth = root.width, drawnHeight = root.height,
+        modeWidth = mode?.physicalWidth ?: 0, modeHeight = mode?.physicalHeight ?: 0,
+    )
 }
 
 /** Gives the TV its usual refresh rate back at once: Nitrate going out of view. */

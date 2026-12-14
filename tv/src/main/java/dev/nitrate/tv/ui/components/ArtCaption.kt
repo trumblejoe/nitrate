@@ -7,7 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -119,13 +121,20 @@ fun ArtCaptionShade(modifier: Modifier = Modifier, top: Boolean = false, side: B
     // Reaching up past the caption's top line (its row label sits about 60% down), so the label stays
     // readable over light pictures too.
     val mid = dev.nitrate.tv.ui.theme.scrim(0.42f)
-    val brush = if (top) Brush.verticalGradient(0f to dark, 0.38f to mid, 0.6f to Color.Transparent, 1f to Color.Transparent)
-    else Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color.Transparent, 0.62f to mid, 1f to dark)
-    Box(modifier.fillMaxSize().background(brush))
-    side?.let { end ->
-        val b = if (end) Brush.horizontalGradient(0f to Color.Transparent, 0.6f to Color.Transparent, 1f to dark.copy(alpha = 0.6f))
-        else Brush.horizontalGradient(0f to dark.copy(alpha = 0.6f), 0.4f to Color.Transparent, 1f to Color.Transparent)
-        Box(modifier.fillMaxSize().background(b))
+    // Each shade covers only the part of the screen it darkens (the rest of it was clear), drawn with
+    // the same gradient over that part: the same look, a fraction of the screen for the TV to fill.
+    // Along the bottom: clear down to 40%, the mid shade at 62%, dark at the edge (the top the same, mirrored at 60%).
+    val reach = 0.6f
+    val brush = if (top) Brush.verticalGradient(0f to dark, 0.38f / reach to mid, 1f to Color.Transparent)
+    else Brush.verticalGradient(0f to Color.Transparent, (0.62f - 0.4f) / reach to mid, 1f to dark)
+    Box(modifier.fillMaxSize()) {
+        Box(Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(reach).background(brush))
+        // From the side: clear across 60% of the width, then darkening to the edge.
+        side?.let { end ->
+            val b = if (end) Brush.horizontalGradient(0f to Color.Transparent, 1f to dark.copy(alpha = 0.6f))
+            else Brush.horizontalGradient(0f to dark.copy(alpha = 0.6f), 1f to Color.Transparent)
+            Box(Modifier.align(if (end) Alignment.CenterEnd else Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.4f).background(b))
+        }
     }
 }
 
