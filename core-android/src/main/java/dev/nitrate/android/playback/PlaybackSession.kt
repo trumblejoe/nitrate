@@ -2312,7 +2312,7 @@ class PlaybackSession(
         // makes the player choose again, decoding it here while night mode is on (and passing it
         // through again once it's off).
         if (changed && exo.playbackState != Player.STATE_IDLE && exo.audioFormat?.sampleMimeType?.let { it != MimeTypes.AUDIO_RAW && NightModeDecoding.decodeInstead(exo.audioFormat!!) } == true) {
-            log("$what ${if (on) "on: decoding the sound here" else "off: passing the sound through again"}")
+            log("$what: ${if (on) "decoding the sound here" else "passing the sound through again"}")
             // The rebuffer this causes is Nitrate's own, not the network's: no stall.
             seekedAt = System.currentTimeMillis()
             val params = exo.trackSelectionParameters
