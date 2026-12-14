@@ -2470,7 +2470,7 @@ class ScreenshotTest {
     /** Settings search: settings found by the words around them, with where each lives. */
     @Test fun settingsSearch() {
         shoot("phone-settings-search") { SettingsScreen(it, {}, initialQuery = "night") }
-        compose.onAllNodesWithText("Sound: Normal, Clearer dialogue, Night").onFirst().assertExists()
+        compose.onAllNodesWithText("Sound: Normal, Clearer dialogue, Fuller dialogue, Night").onFirst().assertExists()
     }
 
     /** Admins: the server's Nitrate Companion with a newer version waiting for a restart (Settings → Updates). */
