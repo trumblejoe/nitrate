@@ -66,7 +66,8 @@ fun EffectsLayer(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, mo
         // Words some occasions show (from the strings file, read here since the scene draws without one).
         val festivus = androidx.compose.ui.res.stringArrayResource(dev.nitrate.tv.R.array.effects_festivus_words).toList()
         if (drawTheme || drawOccasion) {
-            DrawnScene(Triple(theme, occasion, depths), at = at, still = prefs.reduceMotion) { t ->
+            val width = if (drawTheme && theme in FINE_THEMES) FINE_WIDTH else RENDER_WIDTH
+            DrawnScene(Triple(theme, occasion, depths), at = at, still = prefs.reduceMotion, renderWidth = width) { t ->
                 Pass.with(depths) {
                     if (drawTheme) drawTheme(theme!!, t, k)
                     if (drawOccasion) drawOccasion(occasion!!, t, k, festivus)
@@ -84,7 +85,7 @@ fun EffectsLayer(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, mo
  * tests) and run as fast as the device allows, up to ~30 fps, without slowing the page.
  */
 @Composable
-private fun DrawnScene(key: Any, at: Float?, still: Boolean, draw: DrawScope.(Float) -> Unit) {
+private fun DrawnScene(key: Any, at: Float?, still: Boolean, renderWidth: Float, draw: DrawScope.(Float) -> Unit) {
     if (at != null) {
         Canvas(Modifier.fillMaxSize()) { draw(at) }
         return
@@ -93,11 +94,11 @@ private fun DrawnScene(key: Any, at: Float?, still: Boolean, draw: DrawScope.(Fl
     var area by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
     val onScreen = remember { java.util.concurrent.atomic.AtomicReference<ImageBitmap?>(null) }
-    LaunchedEffect(key, area, still) {
+    LaunchedEffect(key, area, still, renderWidth) {
         if (area.width <= 0 || area.height <= 0) return@LaunchedEffect
         val full = Size(area.width.toFloat(), area.height.toFloat())
-        // Drawn at up to 1280 wide and scaled up: the scenes are soft light, and it keeps each frame quick.
-        val scale = (RENDER_WIDTH / full.width).coerceAtMost(1f)
+        // Drawn smaller and scaled up: the scenes are soft light, and it keeps each frame quick.
+        val scale = (renderWidth / full.width).coerceAtMost(1f)
         val w = (full.width * scale).toInt().coerceAtLeast(1)
         val h = (full.height * scale).toInt().coerceAtLeast(1)
         // Three bitmaps in turn, so the one on screen is never the one being drawn.
@@ -128,7 +129,11 @@ private fun DrawnScene(key: Any, at: Float?, still: Boolean, draw: DrawScope.(Fl
     }
 }
 
-private const val RENDER_WIDTH = 1280f
+/** Most scenes are soft glows and look the same drawn at 960 wide, for about 44% less work a frame. */
+private const val RENDER_WIDTH = 960f
+/** Rain streaks and thin lines soften at 960, so these themes keep 1280. */
+private const val FINE_WIDTH = 1280f
+private val FINE_THEMES = setOf(PageTheme.THUNDERSTORM, PageTheme.NIGHT_WATCH, PageTheme.NEON_ARCADE, PageTheme.LIGHTNING_RUN)
 private const val FRAME_MS = 33L
 
 /** Today's occasion (in the device's time zone), checked again every hour. */
