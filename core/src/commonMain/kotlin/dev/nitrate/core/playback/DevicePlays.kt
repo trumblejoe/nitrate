@@ -90,10 +90,10 @@ object DevicePlays {
             val name: Any = if (c.decodedHere) words("devplays_decoded_here_name", plain) else plain
             if (r.placement?.placed == false) misplaced = r
             val played = r.outcome == Outcome.PASSED || r.outcome == Outcome.FALLBACK
-            val how = if ((c.channels > 2 || c.decodedHere) && played) listOfNotNull(
+            val how = if (c.channels > 2 && played) listOfNotNull(
                 r.decoder?.let(Decoders::describe),
                 r.channels?.let { plural("devplays_channels", it, it) },
-                ChannelPlacement.words(r.placement, r.channels, inSentence = true).takeIf { if (c.decodedHere) (r.channels ?: PlaybackTest.SURROUND_CHANNELS) < PlaybackTest.SURROUND_CHANNELS else r.channels != null || r.placement != null },
+                ChannelPlacement.words(r.placement, r.channels, inSentence = true).takeIf { r.channels != null || r.placement != null },
             ).takeIf { it.isNotEmpty() }?.joined(words("words_comma")) else null
             how?.let { words("devplays_clip_outcome_how", name, r.outcome.lower, it) } ?: words("devplays_clip_outcome", name, r.outcome.lower)
         }

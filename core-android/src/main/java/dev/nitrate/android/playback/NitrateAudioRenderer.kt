@@ -38,7 +38,7 @@ class NitrateAudioRenderer(
     handler: android.os.Handler, listener: AudioRendererEventListener, sink: AudioSink,
     private val nightOn: () -> Boolean,
     private val onLoudness: (Boolean) -> Unit,
-    private val onDecoded: (channels: Int) -> Unit,
+    private val onDecoded: (channels: Int, unusualMask: Int?) -> Unit,
 ) : MediaCodecAudioRenderer(context, adapters, selector, fallback, handler, listener, sink) {
     @Volatile private var asked = false
 
@@ -61,8 +61,12 @@ class NitrateAudioRenderer(
 
     override fun onOutputFormatChanged(format: Format, mediaFormat: MediaFormat?) {
         super.onOutputFormatChanged(format, mediaFormat)
-        (mediaFormat?.takeIf { it.containsKey(MediaFormat.KEY_CHANNEL_COUNT) }?.getInteger(MediaFormat.KEY_CHANNEL_COUNT) ?: format.channelCount)
-            .takeIf { it > 0 }?.let(onDecoded)
+        val channels = mediaFormat?.takeIf { it.containsKey(MediaFormat.KEY_CHANNEL_COUNT) }?.getInteger(MediaFormat.KEY_CHANNEL_COUNT) ?: format.channelCount
+        // Media3 places a decoder's channels in Android's usual order for their count; a decoder
+        // that reports another layout (side for back surrounds, a missing LFE) is named in the log.
+        val mask = mediaFormat?.takeIf { it.containsKey(MediaFormat.KEY_CHANNEL_MASK) }?.getInteger(MediaFormat.KEY_CHANNEL_MASK)?.takeIf { it != 0 }
+        val usual = androidx.media3.common.util.Util.getAudioTrackChannelConfig(channels)
+        if (channels > 0) onDecoded(channels, mask?.takeIf { usual != android.media.AudioFormat.CHANNEL_INVALID && it != usual })
         if (!asked) { onLoudness(false); return }
         // The decoder says the loudness it delivered only when the stream carried loudness data.
         val delivered = Build.VERSION.SDK_INT >= 30 && mediaFormat != null && mediaFormat.containsKey(MediaFormat.KEY_AAC_DRC_OUTPUT_LOUDNESS) &&
@@ -84,7 +88,7 @@ class NitrateAudioRenderer(
         fun replaceIn(
             out: java.util.ArrayList<Renderer>, context: Context, adapters: MediaCodecAdapter.Factory, selector: MediaCodecSelector,
             fallback: Boolean, handler: android.os.Handler, listener: AudioRendererEventListener, sink: AudioSink,
-            nightOn: () -> Boolean, onLoudness: (Boolean) -> Unit, onDecoded: (Int) -> Unit,
+            nightOn: () -> Boolean, onLoudness: (Boolean) -> Unit, onDecoded: (channels: Int, unusualMask: Int?) -> Unit,
         ) {
             val i = out.indexOfFirst { it is MediaCodecAudioRenderer && it !is NitrateAudioRenderer }
             if (i >= 0) out[i] = NitrateAudioRenderer(context, adapters, selector, fallback, handler, listener, sink, nightOn, onLoudness, onDecoded)

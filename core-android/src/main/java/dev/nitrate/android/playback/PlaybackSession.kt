@@ -727,7 +727,7 @@ class PlaybackSession(
                         if (evened != nightMode.decoderEvensOut) log(if (evened) "Night mode: the AAC decoder evens out this sound from its own loudness data" else "Night mode: evened out here")
                         nightMode.decoderEvensOut = evened
                     },
-                    onDecoded = { channels -> scope.launch { deviceDecoded(channels) } },
+                    onDecoded = { channels, unusualMask -> scope.launch { deviceDecoded(channels, unusualMask) } },
                 )
                 out.add(0, dev.nitrate.ffmpeg.MultichannelOpusRenderer(eventHandler, eventListener, audioSink))
             }
@@ -755,6 +755,11 @@ class PlaybackSession(
                 }
             }
         }.setEnableDecoderFallback(true)
+            // Decoded sound as float where the decoder gives it (Nitrate's decoder, and device decoders
+            // that take the request): 24-bit masters (DTS-HD MA, TrueHD, FLAC) keep their resolution
+            // through the sound processing and out, instead of being cut to 16-bit first. Media3 runs
+            // the processors on float as well (Upmix, NightMode both take it).
+            .setEnableAudioFloatOutput(true)
             // FFmpeg (ffmpeg-decoder) only for audio the device has no decoder for.
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             // Formats set to Nitrate's decoder (or tried with it after the device's failed): the
@@ -1671,7 +1676,11 @@ class PlaybackSession(
      * decoder, which keeps every channel. This play only, nothing learned; Info says which decoder
      * and why. Where Nitrate's decoder can't take it, it stays folded down and Info says that.
      */
-    private fun deviceDecoded(channels: Int) {
+    private fun deviceDecoded(channels: Int, unusualMask: Int?) {
+        if (unusualMask != null) {
+            val usual = androidx.media3.common.util.Util.getAudioTrackChannelConfig(channels)
+            log("Sound: the decoder reports $channels channels as layout 0x${unusualMask.toString(16)}, not Android's usual 0x${usual.toString(16)}; they're placed in the usual order (the playback test's walks check where they land)")
+        }
         val p = _plan.value ?: return
         val format = audioInFormat ?: return
         val output = soundOutput.value

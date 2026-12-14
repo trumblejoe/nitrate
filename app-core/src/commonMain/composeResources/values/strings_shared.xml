@@ -1220,6 +1220,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ptest_have_server_convert">Have the server convert %1$s: in %2$s, %3$s</string>
     <string name="ptest_have_server_convert_tv">Have the server convert %1$s: the TV reports it but it fails</string>
     <string name="ptest_nitrate_decoder_all_channels">Use Nitrate's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder gave only %2$s of the 5.1 channels</string>
+    <string name="ptest_nitrate_decoder_misplaced">Use Nitrate's decoder for %1$s: decoded here (as Clearer dialogue, Fuller dialogue and Night need), this device's own decoder left %2$s</string>
     <string name="ptest_clip_decoded_here">%1$s decoded here</string>
     <string name="ptest_clip_decoded_here_lower">%1$s decoded on this device</string>
     <string name="devplays_decoded_here_name">%1$s decoded here</string>

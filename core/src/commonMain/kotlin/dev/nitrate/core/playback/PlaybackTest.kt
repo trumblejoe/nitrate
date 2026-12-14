@@ -44,8 +44,9 @@ data class TestClip(
     /**
      * Surround decoded on this device rather than passed through, as a Sound choice (Clearer
      * dialogue, Fuller dialogue, Night) or Decode here has it: how many channels the device's
-     * decoder gives when asked for them all ([DecoderChannels]); one that folds 5.1 down is offered
-     * Nitrate's decoder for the format.
+     * decoder gives when asked for them all ([DecoderChannels]), and as a walk ([channels]) whether
+     * each is in its own place; one that folds 5.1 down or misplaces a speaker is offered Nitrate's
+     * decoder for the format.
      */
     val decodedHere: Boolean = false,
 ) {
@@ -184,11 +185,12 @@ object PlaybackTest {
         TestClip("eac3_51.mka", "Dolby Digital Plus 5.1", ClipKind.AUDIO, "eac3"),
         TestClip("dts_51.mka", "DTS 5.1", ClipKind.AUDIO, "dts"),
         TestClip("truehd_51.mka", "Dolby TrueHD 5.1", ClipKind.AUDIO, "truehd"),
-        // The same 5.1 decoded here, as a Sound choice has it: does the device's decoder keep every channel?
-        decodedHere("dts_51.mka", "DTS 5.1", "dts"),
-        decodedHere("ac3_51.mka", "Dolby Digital 5.1", "ac3"),
-        decodedHere("eac3_51.mka", "Dolby Digital Plus 5.1", "eac3"),
-        decodedHere("truehd_51.mka", "Dolby TrueHD 5.1", "truehd"),
+        // The same formats decoded here, as a Sound choice has them, as 5.1 walks: does the device's
+        // decoder keep every channel, each in its own place?
+        decodedHere("dts_51_walk.mka", "DTS 5.1", "dts"),
+        decodedHere("ac3_51_walk.mka", "Dolby Digital 5.1", "ac3"),
+        decodedHere("eac3_51_walk.mka", "Dolby Digital Plus 5.1", "eac3"),
+        decodedHere("truehd_51_walk.mka", "Dolby TrueHD 5.1", "truehd"),
         TestClip("opus_stereo.webm", "Opus stereo", ClipKind.AUDIO, "opus"),
         // Decoded by Nitrate's FFmpeg on Android (MultichannelOpusRenderer): some devices put the centre in the front left.
         TestClip("opus_51.mka", "Opus 5.1", ClipKind.AUDIO, "opus", channels = 6),
@@ -204,7 +206,7 @@ object PlaybackTest {
     const val SURROUND_CHANNELS = 6
 
     private fun decodedHere(asset: String, label: String, codec: String) = TestClip(
-        asset, label, ClipKind.AUDIO, codec, decodedHere = true,
+        asset, label, ClipKind.AUDIO, codec, channels = SURROUND_CHANNELS, decodedHere = true,
         title = words("ptest_clip_decoded_here", label), inSentence = words("ptest_clip_decoded_here_lower", label),
     )
 
@@ -493,19 +495,22 @@ object PlaybackTest {
 
         for (result in results.filter { it.clip.kind == ClipKind.AUDIO }) {
             val codec = result.clip.codec
-            // 5.1 decoded here that the device's decoder folded down: Nitrate's decoder keeps every channel.
+            val misplaced = result.placement?.takeIf { !it.placed }
+            // 5.1 decoded here that the device's decoder folded down or misplaced: Nitrate's decoder keeps every channel in its place.
             if (result.clip.decodedHere) {
                 val gave = result.channels
-                if (result.ok && gave != null && gave < SURROUND_CHANNELS && codec !in current.nitrateDecoder && codec in caps.nitrateDecodes) {
-                    out += Suggestion(words("ptest_nitrate_decoder_all_channels", codecLabel(codec), gave)) {
-                        it.copy(nitrateDecoder = it.nitrateDecoder + codec, overrides = it.overrides - codec)
-                    }
+                val offer = result.ok && codec !in current.nitrateDecoder && codec in caps.nitrateDecodes
+                val why = when {
+                    !offer -> null
+                    gave != null && gave < SURROUND_CHANNELS -> words("ptest_nitrate_decoder_all_channels", codecLabel(codec), gave)
+                    misplaced != null -> words("ptest_nitrate_decoder_misplaced", codecLabel(codec), ChannelPlacement.words(misplaced, null, inSentence = true))
+                    else -> null
                 }
+                why?.let { out += Suggestion(it) { s -> s.copy(nitrateDecoder = s.nitrateDecoder + codec, overrides = s.overrides - codec) } }
                 continue
             }
             val claimed = result.clip.claimed(caps)
             // A 5.1 walk: wrong speakers are the decoder's doing; the server converting the format puts them right.
-            val misplaced = result.placement?.takeIf { !it.placed }
             if (misplaced != null && current.overrides[codec] != Override.NEVER) {
                 out += Suggestion(words("ptest_have_server_convert", codecLabel(codec), result.clip.lower, ChannelPlacement.words(misplaced, null, inSentence = true))) {
                     it.copy(overrides = it.overrides + (codec to Override.NEVER))

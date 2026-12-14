@@ -64,6 +64,12 @@ WALK="aevalsrc=exprs='$(slot 0 660)|$(slot 0.5 660)|$(slot 1 660)|$(slot 1.5 50)
 "${FF[@]}" -f lavfi -i "$WALK" -c:a libopus -b:a 192k opus_51.mka
 # AAC 5.1 from FFmpeg's own encoder (LGPL; HE-AAC needs libfdk_aac, which is non-free, so HE-AAC is checked on the library's own files).
 "${FF[@]}" -f lavfi -i "$WALK" -c:a aac -b:a 256k aac_51.m4a
+# The surround formats as walks too, for the playback test's "decoded here" clips (PlaybackTest
+# TestClip.decodedHere): a device decoder that puts a speaker in the wrong channel shows there.
+"${FF[@]}" -f lavfi -i "$WALK" -c:a ac3 -b:a 384k ac3_51_walk.mka
+"${FF[@]}" -f lavfi -i "$WALK" -c:a eac3 -b:a 384k eac3_51_walk.mka
+"${FF[@]}" -f lavfi -i "$WALK" -c:a dca -strict -2 -b:a 768k dts_51_walk.mka
+"${FF[@]}" -f lavfi -i "$WALK" -c:a truehd -strict -2 truehd_51_walk.mka
 
 # HDR10 in AV1 (with mastering display and light level metadata in the stream) and in VP9 (profile
 # 2: VP9 has no place for mastering metadata, so the colour tags only, as VP9 HDR10 files are).

@@ -23,8 +23,16 @@ class PlaybackTestTest {
     }
 
     @Test
+    fun `5_1 decoded here with a speaker misplaced is offered Nitrate's decoder`() {
+        val wrong = decoded(6).copy(placement = Placement(placed = false, misplaced = listOf(dev.nitrate.core.words.Words.plain("Center from Front left"))))
+        val s = applyAll(listOf(wrong), withNitrate)
+        assertTrue("dts" in s.nitrateDecoder)
+        assertTrue("dts" !in s.overrides)
+    }
+
+    @Test
     fun `5_1 decoded here with every channel is left alone`() {
-        assertTrue(PlaybackTest.suggestions(listOf(decoded(6)), withNitrate, PlaybackSettings()).isEmpty())
+        assertTrue(PlaybackTest.suggestions(listOf(decoded(6).copy(placement = Placement(placed = true))), withNitrate, PlaybackSettings()).isEmpty())
     }
 
     @Test
@@ -37,7 +45,7 @@ class PlaybackTestTest {
     fun `decoded here clips are kept apart from the passthrough ones`() {
         val dts = PlaybackTest.CLIPS.filter { it.codec == "dts" }
         assertEquals(2, dts.map { it.key }.distinct().size)
-        assertEquals("dts_51.mka#decoded", dtsDecoded.key)
+        assertEquals("dts_51_walk.mka#decoded", dtsDecoded.key)
     }
 
     @Test

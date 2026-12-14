@@ -27,6 +27,7 @@ extern "C" {
 #endif
 #include <libavcodec/avcodec.h>
 #include <libavutil/channel_layout.h>
+#include <libavutil/dict.h>
 #include <libavutil/error.h>
 #include <libavutil/opt.h>
 #include <libswresample/swresample.h>
@@ -257,7 +258,15 @@ AVCodecContext* createContext(JNIEnv* env, const AVCodec* codec,
     av_channel_layout_default(&context->ch_layout, rawChannelCount);
   }
   context->err_recognition = AV_EF_IGNORE_ERR;
-  int result = avcodec_open2(context, codec, NULL);
+  // Nitrate: Dolby Digital and Dolby Digital Plus as mixed. FFmpeg applies the stream's full
+  // dynamic-range compression by default (drc_scale 1), which flattens a film's loud and quiet
+  // parts; mpv, Kodi's default and Nitrate's Windows player leave it off. Night mode does its own.
+  AVDictionary* options = NULL;
+  if (context->codec_id == AV_CODEC_ID_AC3 || context->codec_id == AV_CODEC_ID_EAC3) {
+    av_dict_set(&options, "drc_scale", "0", 0);
+  }
+  int result = avcodec_open2(context, codec, &options);
+  av_dict_free(&options);
   if (result < 0) {
     logError("avcodec_open2", result);
     releaseContext(context);

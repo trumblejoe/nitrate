@@ -129,7 +129,7 @@ fun PlaybackTestScreen(
                     // The device's decoders asked for every channel, as playback asks (NitrateAudioRenderer).
                     dev.nitrate.android.playback.NitrateAudioRenderer.replaceIn(
                         out, context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink,
-                        nightOn = { false }, onLoudness = {}, onDecoded = {},
+                        nightOn = { false }, onLoudness = {}, onDecoded = { _, _ -> },
                     )
                     out.add(0, dev.nitrate.ffmpeg.MultichannelOpusRenderer(eventHandler, eventListener, audioSink))
                 }
@@ -155,7 +155,7 @@ fun PlaybackTestScreen(
                         onToneMapped = { toneMapped.set(it) },
                     )
                 }
-            }.setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+            }.setEnableDecoderFallback(true).setEnableAudioFloatOutput(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
                     androidx.media3.datasource.DefaultDataSource.Factory(context, http),
@@ -245,10 +245,6 @@ fun PlaybackTestScreen(
             val channels = tap.channels.takeIf { it > 0 }
             result = result.copy(channels = channels, placement = if (clip.channels > 2) dev.nitrate.core.playback.ChannelPlacement.judge(tap.levels()) else null)
             if (clip.channels > 2) result = result.copy(detail = listOf(result.detail, dev.nitrate.core.playback.ChannelPlacement.words(result.placement, channels, inSentence = true)).joined(dev.nitrate.core.words.words("words_semicolon")))
-            // Decoded here: whether every channel came through (a folded-down one says how many did).
-            if (clip.decodedHere && channels != null && channels < PlaybackTest.SURROUND_CHANNELS) {
-                result = result.copy(detail = listOf(result.detail, dev.nitrate.core.playback.ChannelPlacement.words(null, channels, inSentence = true)).joined(dev.nitrate.core.words.words("words_semicolon")))
-            }
         }
         if (clip.profile7 != null && result.outcome != Outcome.FAILED) {
             val waiting = kotlinx.coroutines.CompletableDeferred<dev.nitrate.core.playback.Answer>()
