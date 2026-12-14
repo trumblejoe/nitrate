@@ -202,6 +202,8 @@ fun PlayerScreen(
      */
     watchGroups: dev.nitrate.android.AppContainer? = null,
 ) {
+    // Counted for the test that keeps the controls and More from rebuilding the whole player.
+    PlayerBuilds.count++
     val context = LocalContext.current
     // Moving on to the next one (Up Next, the queue, Still watching): the chat stays as it was.
     val beforeRollOn = remember { arrayOf<() -> Unit>({}) }
@@ -449,11 +451,14 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(controlsVisible) {
-        // Focus goes to play/pause only from the player itself (or from nowhere): a pop-up that has
-        // it (Up Next, Skip intro/recap/credits, a credits-scene banner) keeps it, so the key that
-        // brought the controls back, and OK after it, act on the pop-up.
-        if (controlsVisible && (rootFocused || !playerHasFocus) && creditAction == null && lowerOffer == null && !skipOffer) controlFocus.playPause()
+    // Focus goes to play/pause only from the player itself (or from nowhere): a pop-up that has
+    // it (Up Next, Skip intro/recap/credits, a credits-scene banner) keeps it, so the key that
+    // brought the controls back, and OK after it, act on the pop-up. Keyed in a scope of its own
+    // (a key read by the screen rebuilt it all), and run once the controls are built again.
+    Reading({ controlsVisible }) { visible ->
+        LaunchedEffect(visible) {
+            if (visible && (rootFocused || !playerHasFocus) && creditAction == null && lowerOffer == null && !skipOffer) controlFocus.playPause()
+        }
     }
     // A pop-up closed: the controls stay up a while longer (presses in it weren't counted) and focus
     // goes back to the button that opened it, so one Back closes it and the next hides the controls.
@@ -577,20 +582,24 @@ fun PlayerScreen(
     }
     val pastUpNext by remember(upNextAt) { derivedStateOf { upNextAt != null && position >= upNextAt } }
     val showUpNext = nextUp != null && onPlayNext != null && !upNextHidden && !sleepAtEndState.value && panel == Panel.NONE && pastUpNext
-    val showSkip = skipSegment != null && (skipSegment != skipFaded || controlsVisible) && !showUpNext && creditAction == null &&
+    // Whether the controls are up changes this only while a faded skip lasts (derived, so the screen
+    // isn't rebuilt each time the controls come and go).
+    val skipStillOffered by remember(skipSegment, skipFaded) { derivedStateOf { skipSegment != skipFaded || controlsVisible } }
+    val showSkip = skipSegment != null && skipStillOffered && !showUpNext && creditAction == null &&
         panel == Panel.NONE && person == null && stillAsk == null
-    // The controls as drawn (More, Info and Chat take their place).
-    val controlsShown = controlsVisible && panel != Panel.MORE && panel != Panel.INFO && panel != Panel.CHAT
+    // The controls as drawn (More, Info and Chat take their place). A function, called only where it's
+    // used (the controls, the action corner, the subtitle view, the drawing tally): read in the screen
+    // itself, the controls coming and going rebuilt the whole player, about 0.4 s a time on a Fire TV.
+    fun controlsShown() = controlsVisible && panel != Panel.MORE && panel != Panel.INFO && panel != Panel.CHAT
 
-    // How smoothly the screen draws, by what's open, for the playback report ("Screen drawing").
-    // What's open is kept in a plain holder (not state), so measuring never redraws anything.
-    val drawingWhat = remember { arrayOf("nothing open") }
-    drawingWhat[0] = when {
+    // How smoothly the screen draws, by what's open, for the playback report ("Screen drawing"),
+    // read as each frame is counted, so measuring never redraws anything.
+    fun drawingWhat() = when {
         panel == Panel.MORE -> "More open"
         panel == Panel.INFO -> "Info open"
         panel == Panel.CHAT -> "the chat open"
         panel != Panel.NONE || person != null || openPanel != null -> "a pop-up or panel open"
-        controlsShown -> "the controls up"
+        controlsShown() -> "the controls up"
         else -> "nothing open"
     }
     val hostView = androidx.compose.ui.platform.LocalView.current
@@ -599,7 +608,7 @@ fun PlayerScreen(
         val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             if (!metrics.isFirst()) {
                 val hz = hostView.display?.refreshRate?.takeIf { it > 1f } ?: 60f
-                session.frames.record(drawingWhat[0], metrics, hz)
+                session.frames.record(drawingWhat(), metrics, hz)
             }
         }
         runCatching { window?.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper())) }
@@ -622,20 +631,21 @@ fun PlayerScreen(
     var buttonsRow by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var playerBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val actionBottom = with(density) {
+    // Both read by what they place (the action corner, the subtitle view), never by the screen itself.
+    fun actionBottom() = with(density) {
         val row = buttonsRow
         val box = playerBox
         when {
-            !controlsShown -> 48.dp
+            !controlsShown() -> 48.dp
             row == null || box == null || actionSize.width == 0 -> CONTROLS_HEIGHT
             // Docked: centred on the buttons, with a gap after the last one.
             box.right - 48.dp.toPx() - actionSize.width >= row.right + 24.dp.toPx() -> (box.bottom - row.center.y - actionSize.height / 2f).coerceAtLeast(0f).toDp()
             else -> CONTROLS_HEIGHT
         }
     }
-    val subtitleLift = with(density) {
+    fun subtitleLift() = with(density) {
         when {
-            controlsShown -> CONTROLS_HEIGHT + 8.dp
+            controlsShown() -> CONTROLS_HEIGHT + 8.dp
             actionShowing && actionSize.height > 0 -> 48.dp + actionSize.height.toDp() + 12.dp
             else -> 0.dp
         }
@@ -750,11 +760,13 @@ fun PlayerScreen(
             },
             update = {
                 // Restyled only when something about it changed (each restyle lays the subtitles out again).
-                val look = listOf(settingsNow.subtitleStyle, lookNow, plan?.styledSubtitle == true, subtitleLift, it.height)
+                // The lift is read here, so it moving with the controls reruns only this, not the screen.
+                val lift = subtitleLift()
+                val look = listOf(settingsNow.subtitleStyle, lookNow, plan?.styledSubtitle == true, lift, it.height)
                 if (look != subtitleLook[0]) {
                     subtitleLook[0] = look
                     // Above the action pop-up or the controls, never under them (and never lower than the user's own margin).
-                    it.applySubtitleStyle(settingsNow.subtitleStyle.forLook(lookNow), plan?.styledSubtitle == true, with(density) { subtitleLift.roundToPx() })
+                    it.applySubtitleStyle(settingsNow.subtitleStyle.forLook(lookNow), plan?.styledSubtitle == true, with(density) { lift.roundToPx() })
                 }
                 // Styled subtitles drawn by libass in their own layer over the picture.
                 it.assSubtitles().apply {
@@ -783,8 +795,9 @@ fun PlayerScreen(
         val p = plan
         // The More panel takes the controls' place while it's open.
         // More and Info take the controls' place while they're open.
-        androidx.compose.animation.AnimatedVisibility(
-            visible = controlsShown, enter = fadeIn(), exit = fadeOut(),
+        // Whether they're up is read in a scope of its own: showing or hiding them rebuilds only them.
+        Reading({ controlsShown() }) { shown -> androidx.compose.animation.AnimatedVisibility(
+            visible = shown, enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomStart).onFocusChanged { controlsHaveFocus = it.hasFocus },
         ) {
             // Info and Chat open beside the video: their buttons close them again.
@@ -847,7 +860,7 @@ fun PlayerScreen(
                 note = withChip?.label?.takeIf { easy }?.text(),
                 onButtonsPlaced = { buttonsRow = it },
             )
-        }
+        } }
 
         if (groupChat != null && chatAvailable && panel != Panel.CHAT) {
             // Pop-ups from the others, out of the way of the controls (with the chat open, its column says the same).
@@ -888,7 +901,7 @@ fun PlayerScreen(
         if (showUpNext && nextUp != null) {
             // Read once (the card counts down by itself), not from the clock state, so the screen isn't rebuilt by it.
             val remaining = remember(nextUp.id) { ((player.duration - player.currentPosition) / 1000).toInt() }
-            ActionCorner(actionBottom, onSize = { actionSize = it }) {
+            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {
                 UpNextCard(
                     nextUp, repository, seconds = remaining.coerceIn(5, 15).takeIf { !film },
                     onPlay = { rollOnTo(nextUp) },
@@ -945,7 +958,7 @@ fun PlayerScreen(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SessionNoticeBanner(sessionNotice, controlsUp = controlsVisible)
+            Reading({ controlsVisible }) { up -> SessionNoticeBanner(sessionNotice, controlsUp = up) }
             speakerBanner?.let { o -> SpeakersBanner(o, { speakerBanner = null }) }
         }
 
@@ -982,10 +995,10 @@ fun PlayerScreen(
 
         if (showSkip && skipSegment != null) {
             val seg = skipSegment
-            ActionCorner(actionBottom, onSize = { actionSize = it }) { SkipSegmentButton(
+            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) { Reading({ rootFocused }) { rootHasIt -> SkipSegmentButton(
                 seg,
                 // Only when nothing else is in use: never from the controls someone is moving through.
-                takeFocus = rootFocused,
+                takeFocus = rootHasIt,
                 onSkip = {
                     item?.let { skipWatch?.skipped(it.id, seg, System.currentTimeMillis()) }
                     player.seekTo(seg.endMs)
@@ -994,19 +1007,19 @@ fun PlayerScreen(
                     refocus()
                 },
                 onFocus = { skipFocused = it },
-            ) }
+            ) } }
         }
         // Gone while it had focus (faded or its part ended): focus goes back where it belongs.
         LaunchedEffect(showSkip) { if (!showSkip && skipFocused) { skipFocused = false; refocus() } }
 
         if (showRepackage) {
-            ActionCorner(actionBottom, onSize = { actionSize = it }) {
+            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {
                 RepackageBanner(takeFocus = true, onRepackage = { session.repackageForSkipping(); refocus() })
             }
         }
 
         if (showLower) lowerOffer?.let { to ->
-            ActionCorner(actionBottom, onSize = { actionSize = it }) {
+            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {
                 LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() }, headline = lowerWhy?.headline?.text() ?: stringResource(R.string.player_screen_keeps_buffering))
             }
         }
@@ -1030,7 +1043,7 @@ fun PlayerScreen(
                 creditAction = null
                 refocus()
             }
-            ActionCorner(actionBottom, onSize = { actionSize = it }) { CreditSceneBanner(
+            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) { CreditSceneBanner(
                 a,
                 // Never takes focus from More, Info or a dialog; Back closes those first anyway.
                 takeFocus = panel == Panel.NONE && person == null,
@@ -1048,7 +1061,9 @@ fun PlayerScreen(
             ) }
         }
 
-        if (panel == Panel.MORE && p != null) {
+        // In a scope of its own: its Settings tab follows the speed, sound mode and delays, and a change
+        // to one rebuilds only More, not the player.
+        if (panel == Panel.MORE && p != null) Apart {
             MoreSheet(
                 moreTabs(
                     current = item,
@@ -1144,12 +1159,13 @@ fun PlayerScreen(
 
 /**
  * The action corner, bottom right: where whatever OK acts on over the video shows (Up Next, Skip
- * intro/recap/credits, a scene in the credits), sliding in from the right; [bottom] glides as the
+ * intro/recap/credits, a scene in the credits), sliding in from the right; [bottom] (read here) glides as the
  * controls come and go. [onSize]: how big it is, so subtitles lift above it and it docks in the controls.
  */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.ActionCorner(bottom: androidx.compose.ui.unit.Dp, onSize: (androidx.compose.ui.unit.IntSize) -> Unit, content: @Composable () -> Unit) {
-    val y by androidx.compose.animation.core.animateDpAsState(bottom, label = "action-corner")
+private fun androidx.compose.foundation.layout.BoxScope.ActionCorner(bottom: () -> androidx.compose.ui.unit.Dp, onSize: (androidx.compose.ui.unit.IntSize) -> Unit, content: @Composable () -> Unit) {
+    // Read here, so the corner gliding as the controls come and go never rebuilds the player.
+    val y by androidx.compose.animation.core.animateDpAsState(bottom(), label = "action-corner")
     val shown = remember { androidx.compose.animation.core.MutableTransitionState(false) }.apply { targetState = true }
     androidx.compose.animation.AnimatedVisibility(
         visibleState = shown,
@@ -1161,3 +1177,16 @@ private fun androidx.compose.foundation.layout.BoxScope.ActionCorner(bottom: and
 /** [read] read in a scope of its own, so a value that changes often (the clock) redraws only [content]. */
 @Composable
 internal fun <T> Reading(read: () -> T, content: @Composable (T) -> Unit) = content(read())
+
+/** [content] in a scope of its own: what it reads rebuilds only it, never the screen around it. */
+@Composable
+internal fun Apart(content: @Composable () -> Unit) = content()
+
+/**
+ * How many times the player's screen has been built, for tests: whatever keeps changing (the clock,
+ * the controls coming and going, More's settings) must rebuild only its own part. A plain count, not
+ * state, so counting never redraws anything.
+ */
+internal object PlayerBuilds {
+    @Volatile var count = 0
+}

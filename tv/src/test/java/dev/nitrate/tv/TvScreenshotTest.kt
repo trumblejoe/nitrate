@@ -2784,6 +2784,54 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
     }
 
+    /**
+     * The controls coming and going rebuild only the controls, never the whole player (on a Fire TV
+     * each rebuild of it took about 0.4 s, a pause every time they appeared or went).
+     */
+    @Test fun playerControlsRebuildAlone() = shoot("tv-player-controls-rebuild-alone", act = {
+        settle(1_000)
+        val before = dev.nitrate.tv.ui.player.PlayerBuilds.count
+        press("menu")
+        settle(800)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Subtitles")).fetchSemanticsNodes().isEmpty()) { "Menu should hide the controls" }
+        press("menu")
+        settle(800)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Subtitles")).fetchSemanticsNodes().isNotEmpty()) { "Menu should show the controls" }
+        val builds = dev.nitrate.tv.ui.player.PlayerBuilds.count - before
+        check(builds == 0) { "hiding and showing the controls rebuilt the whole player $builds times" }
+    }) { c ->
+        dev.nitrate.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {})
+    }
+
+    /**
+     * More's Settings tab, set apart as the player sets it: changing the speed rebuilds only More,
+     * never the screen around it (in the tests the player never gets far enough to open More itself).
+     */
+    @Test fun playerMoreRebuildsAlone() {
+        var session: dev.nitrate.android.playback.PlaybackSession? = null
+        var builds = 0
+        shoot("tv-player-more-rebuilds-alone", act = {
+            val before = builds
+            compose.runOnIdle { session!!.setSpeed(1.25f) }
+            settle(800)
+            check(shows("1.25×")) { "More should show the new speed" }
+            check(builds == before) { "changing the speed rebuilt the screen around More ${builds - before} times" }
+        }) { c ->
+            builds++
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val s = androidx.compose.runtime.remember {
+                dev.nitrate.android.playback.PlaybackSession(context, c.server, c.playbackSettings, deviceNoun = "This TV", onEnded = {}, trackMemory = c.trackMemory).also { session = it }
+            }
+            Box(Modifier.fillMaxSize()) {
+                dev.nitrate.tv.ui.player.Apart {
+                    val choices = dev.nitrate.tv.ui.player.rememberPlayerChoices(s, c.playbackSettings, c.server, null, false, onSleep = { _, _ -> }, onDone = {})
+                    dev.nitrate.tv.ui.player.MoreSheet(listOf(dev.nitrate.tv.ui.player.MoreTab("settings", "Settings") { dev.nitrate.tv.ui.player.PlayerChoicesTab(choices) }), null, {},
+                        Modifier.align(androidx.compose.ui.Alignment.BottomStart))
+                }
+            }
+        }
+    }
+
     /** The real player on an episode with group notes (Companion `notes`), its group chat a [chatAt] into the episode. */
     private fun groupChatPlayer(name: String, easy: Boolean = false, act: () -> Unit) = shoot(name, setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += "notes"
