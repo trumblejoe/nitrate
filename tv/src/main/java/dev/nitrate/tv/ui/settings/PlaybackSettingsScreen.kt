@@ -132,7 +132,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, capabilities.hdr, hdmiReport, sendLog, onYourSetup, capabilities.nitrateDecodes)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, capabilities.hdr, hdmiReport, sendLog, onYourSetup, capabilities.nitrateDecodes, capabilities.audio["ac3"]?.passthrough == true)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first, changedOnly)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -151,6 +151,7 @@ private fun LazyListScope.mainPage(
     sendLog: (suspend (String) -> String)? = null,
     onYourSetup: (() -> Unit)? = null,
     nitrateDecodes: Set<String> = emptySet(),
+    takesDolby: Boolean = false,
 ) {
     // Your setup first: picture, HDR and sound in plain verdicts, the details behind it.
     if (onYourSetup != null) item {
@@ -210,6 +211,12 @@ private fun LazyListScope.mainPage(
             trailingContent = { Text("${mode.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             modifier = if (suggestions.isNotEmpty()) Modifier else Modifier.focusRequester(first),
         )
+    }
+    // Processed sound sent as Dolby Digital, where this device passes Dolby Digital to the TV or receiver.
+    if (takesDolby) item {
+        ToggleRow(
+            stringResource(R.string.playback_settings_processed_as_dolby), settings.processedAsDolby, stringResource(R.string.playback_settings_processed_as_dolby_note),
+        ) { v -> update { it.copy(processedAsDolby = v) } }
     }
     item {
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()

@@ -807,6 +807,8 @@
     <string name="playback_settings_sync">Sync</string>
     <string name="playback_settings_audio_sync">Audio sync</string>
     <string name="playback_settings_keep_in_sync">Keep audio in sync</string>
+    <string name="playback_settings_processed_as_dolby">Send processed audio as Dolby Digital</string>
+    <string name="playback_settings_processed_as_dolby_note">With Fuller dialogue, Clearer dialogue or Night mode on, the audio is encoded to Dolby Digital 5.1 so a soundbar or receiver keeps its own surround and sound modes. Off: sent as PCM.</string>
     <string name="playback_settings_dts">DTS</string>
     <string name="playback_settings_sync_from_hdmi">HDMI report · %1$s</string>
     <string name="playback_settings_sync_from_phone">Measured by your phone · %1$s</string>

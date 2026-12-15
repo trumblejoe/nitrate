@@ -178,6 +178,12 @@ data class PlaybackSettings(
      */
     val dtsCoreOnly: Boolean = false,
     /**
+     * Sound Nitrate processes (Fuller dialogue, Clearer dialogue, Night mode) encoded to Dolby
+     * Digital before it leaves (Android, where the output takes Dolby Digital), so a soundbar or
+     * receiver that applies its surround and sound modes only to Dolby or DTS still does. Off: PCM.
+     */
+    val processedAsDolby: Boolean = false,
+    /**
      * Audio sync measured by the phone's audio sync check ([AvSync]), by sound output
      * ([AvSync.deviceKey]: the output's [SoundOutput.key], "#tunneled" added for tunneled playback):
      * a correction per way the sound goes out and per picture, added to [audioDelayMs].

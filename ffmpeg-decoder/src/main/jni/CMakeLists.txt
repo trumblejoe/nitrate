@@ -54,7 +54,9 @@ add_library(ffmpegJNI
             SHARED
             ffmpeg_jni.cc
             # Nitrate's software video decoder (not part of Media3's extension).
-            ffmpeg_video_jni.cc)
+            ffmpeg_video_jni.cc
+            # Nitrate's Dolby Digital encoder, for processed sound sent on as Dolby Digital.
+            ffmpeg_ac3_jni.cc)
 
 set_target_properties(ffmpegJNI PROPERTIES
                       CXX_VISIBILITY_PRESET hidden

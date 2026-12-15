@@ -264,6 +264,8 @@ class PlaybackSession(
     @Volatile private var decodeHere: Set<String> = emptySet()
     /** DTS-HD MA and DTS:X sent as their DTS core ([dev.nitrate.core.playback.PlaybackSettings.dtsCoreOnly]). */
     @Volatile private var dtsCoreOnly = false
+    /** Processed sound sent on as Dolby Digital ([dev.nitrate.core.playback.PlaybackSettings.processedAsDolby], [DolbyEncodingSink]). */
+    @Volatile private var processedAsDolby = false
     /** The settings holding the phone's measurements ([dev.nitrate.core.playback.AvSync]). */
     @Volatile private var measuredIn: dev.nitrate.core.playback.PlaybackSettings? = null
     /** How the sound goes out now ([ClipPlayers.outputOf]), once the audio track says. */
@@ -741,8 +743,16 @@ class PlaybackSession(
                 // Night mode only works on decoded sound: while it's on, encoded formats this
                 // device can decode aren't passed through, so the player decodes them instead; so
                 // are formats the user chose to decode here. DTS core only: see ChoosingAudioSink.
+                // Processed sound (dialogue, night mode) encoded to Dolby Digital where the user asked for it.
+                val encoding = DolbyEncodingSink(
+                    sink, listOf(upmix, nightMode),
+                    wanted = { processedAsDolby && nightMode.active },
+                    onEncoding = { channels, bitrate ->
+                        if (channels != null) log("Sound out: Dolby Digital ${if (channels >= 6) "5.1" else if (channels == 2) "2.0" else "1.0"} at ${bitrate / 1000} kbps, encoded here after ${processingLine(saySource = false)}") // English on purpose: the playback log
+                    },
+                )
                 return object : ChoosingAudioSink(
-                    sink,
+                    encoding,
                     decode = { format ->
                         NightModeDecoding.decodeInstead(format) && (nightMode.active || NightModeDecoding.codecOf(format) in decodeHere)
                     },
@@ -1112,6 +1122,7 @@ class PlaybackSession(
                 autoResync = s.autoResync
                 decodeHere = s.decodeHere
                 dtsCoreOnly = s.dtsCoreOnly
+                processedAsDolby = s.processedAsDolby
                 measuredIn = s
                 updateNitrateMimes(s)
                 val upmixChanged = s.upmixStereo != upmixOn || s.speakerLayouts != speakerLayouts
@@ -2323,8 +2334,10 @@ class PlaybackSession(
         // Sound passed through to a receiver can't be evened out: switching the audio off and on
         // makes the player choose again, decoding it here while night mode is on (and passing it
         // through again once it's off).
-        if (changed && exo.playbackState != Player.STATE_IDLE && exo.audioFormat?.sampleMimeType?.let { it != MimeTypes.AUDIO_RAW && NightModeDecoding.decodeInstead(exo.audioFormat!!) } == true) {
-            log("$what: ${if (on) "decoding the sound here for ${processingLine(saySource = false)}" else "passing the sound through again"}")
+        val passable = exo.audioFormat?.sampleMimeType?.let { it != MimeTypes.AUDIO_RAW && NightModeDecoding.decodeInstead(exo.audioFormat!!) } == true
+        // Sound decoded here anyway goes out as Dolby Digital only while processed: started again to switch.
+        if (changed && exo.playbackState != Player.STATE_IDLE && (passable || processedAsDolby)) {
+            log("$what: ${if (!passable) "${processingLine()}; the sound restarted to go out as ${if (on) "Dolby Digital" else "PCM"}" else if (on) "decoding the sound here for ${processingLine(saySource = false)}" else "passing the sound through again"}")
             // The rebuffer this causes is Nitrate's own, not the network's: no stall.
             seekedAt = System.currentTimeMillis()
             val params = exo.trackSelectionParameters

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds FFmpeg for Nitrate's software decoders (ffmpeg-decoder): LGPL 2.1+ only (no --enable-gpl,
-# no non-free parts), only the decoders below, static libraries for armeabi-v7a and arm64-v8a, placed
+# no non-free parts), only the decoders (and the one encoder) below, static libraries for armeabi-v7a and arm64-v8a, placed
 # where ffmpeg-decoder/src/main/jni/CMakeLists.txt links them into libffmpegJNI.so.
 #
 #   tools/build-ffmpeg.sh [path to the Android NDK]
@@ -19,6 +19,10 @@ DECODERS+=(mp1 mp2 mp3)
 # "Hi10P" included), MPEG-2, MPEG-4 Part 2, VC-1; VP9 (FFmpeg's own) and AV1 (through dav1d,
 # VideoLAN's BSD-2-Clause decoder: FFmpeg's own AV1 decoder only works with hardware).
 DECODERS+=(h264 mpeg2video mpeg4 vc1 vp9 libdav1d)
+# Encoders: Dolby Digital (AC-3, FFmpeg's own, LGPL; the patents have run out), so sound Nitrate
+# processes (dialogue, night mode) can go to a soundbar or receiver as Dolby Digital again
+# (dev.nitrate.ffmpeg.Ac3Encoder), where it applies its own surround and sound modes.
+ENCODERS=(ac3)
 DAV1D_VERSION="1.5.1"
 API=24
 
@@ -74,6 +78,7 @@ OPTIONS=(
     --extra-ldexeflags=-pie --enable-libdav1d --pkg-config="$(command -v pkg-config)" --pkg-config-flags=--static
 )
 for d in "${DECODERS[@]}"; do OPTIONS+=("--enable-decoder=$d"); done
+for e in "${ENCODERS[@]}"; do OPTIONS+=("--enable-encoder=$e"); done
 
 build() {
     local abi="$1" arch="$2" cpu="$3" prefix="$4"; shift 4
@@ -94,4 +99,4 @@ build_dav1d armeabi-v7a arm armv7 "armv7a-linux-androideabi$API-" "'-march=armv7
 build_dav1d arm64-v8a aarch64 armv8 "aarch64-linux-android$API-"
 build armeabi-v7a arm armv7-a "armv7a-linux-androideabi$API-" --extra-cflags="-march=armv7-a -mfloat-abi=softfp" --extra-ldflags="-Wl,--fix-cortex-a8"
 build arm64-v8a aarch64 armv8-a "aarch64-linux-android$API-"
-echo "FFmpeg ($FFMPEG_BRANCH, LGPL, ${DECODERS[*]}) with dav1d $DAV1D_VERSION built into $JNI/ffmpeg/android-libs"
+echo "FFmpeg ($FFMPEG_BRANCH, LGPL, ${DECODERS[*]}; encoders ${ENCODERS[*]}) with dav1d $DAV1D_VERSION built into $JNI/ffmpeg/android-libs"

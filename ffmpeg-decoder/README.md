@@ -28,3 +28,11 @@ decoders are then left out for that format (`PlaybackSession`'s codec selector).
 
 Updating Media3: copy the new extension sources over these (keeping the video renderer out) and
 re-run `tools/build-ffmpeg.sh`.
+
+## Dolby Digital encoder
+
+The same FFmpeg build has one encoder, Dolby Digital (AC-3, FFmpeg's own, LGPL): `Ac3Encoder`
+(`dev.nitrate.ffmpeg`, `ffmpeg_ac3_jni.cc`) encodes audio Nitrate has processed (Fuller dialogue,
+Clearer dialogue, Night mode) so a soundbar or receiver gets Dolby Digital rather than PCM, when
+the user turns on "Send processed audio as Dolby Digital" (core-android `DolbyEncodingSink`,
+`docs/features/playback.md`).

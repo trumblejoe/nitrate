@@ -123,6 +123,7 @@ object DeviceBackups {
         playback(words("backup_direct_stream"), onOff(a.allowDirectStream), onOff(n.allowDirectStream))
         playback(words("backup_sound"), dev.nitrate.core.playback.SoundMode.of(a).label, dev.nitrate.core.playback.SoundMode.of(n).label)
         playback(words("backup_upmix_stereo"), onOff(a.upmixStereo), onOff(n.upmixStereo))
+        playback(words("backup_processed_as_dolby"), onOff(a.processedAsDolby), onOff(n.processedAsDolby))
         (a.speakerLayouts.keys + n.speakerLayouts.keys).sorted().forEach { k ->
             hardware(words("backup_speakers_on", k.substringAfter(':').ifBlank { k.substringBefore(':') }), a.speakerLayouts[k]?.label ?: words("backup_not_set"), n.speakerLayouts[k]?.label ?: words("backup_not_set"))
         }

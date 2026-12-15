@@ -1450,6 +1450,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="backup_direct_stream">Direct stream</string>
     <string name="backup_sound">Sound</string>
     <string name="backup_upmix_stereo">Upmix stereo</string>
+    <string name="backup_processed_as_dolby">Processed audio as Dolby Digital</string>
     <string name="backup_speakers_on">Speakers on %1$s</string>
     <string name="backup_not_set">Not set</string>
     <string name="backup_still_watching">Ask "Still watching?"</string>
