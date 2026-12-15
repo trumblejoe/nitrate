@@ -317,12 +317,13 @@ internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, 
 }
 
 @Composable
-internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit) {
+internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     val now = settings.wiringNow
     ListItem(
         selected = false,
         onClick = { open = true },
+        modifier = modifier,
         headlineContent = { Text(stringResource(R.string.receiver_settings_connected)) },
         supportingContent = now?.let { n -> { Text(n.source.label.text() + (n.why.takeIf { !it.isBlank && n.source != dev.nitrate.core.playback.WiringSource.CHOSEN }?.let { " · " + it.text() } ?: "")) } },
         trailingContent = { Text("${now?.label?.text() ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },

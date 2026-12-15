@@ -3785,8 +3785,9 @@ class TvScreenshotTest {
      * a receiver on the network: each a line reached with the D-pad, nothing changed until chosen.
      */
     @Test fun troubleSettings() = shoot("tv-trouble-settings", setup = { c ->
+        // From clean settings: an earlier test's choices (driftSettings decodes DTS here) would hide the suggestion.
         c.playbackSettings.update {
-            it.copy(
+            dev.nitrate.core.playback.PlaybackSettings().copy(
                 troubles = mapOf("HDMI:DENON-AVR|dtshd" to dev.nitrate.core.playback.TroubleTally(dev.nitrate.core.words.Words.plain("DENON-AVR (HDMI) · DTS-HD MA / DTS:X untouched"), plays = 4, drifted = 3, lastMs = 1)),
                 receiver = dev.nitrate.core.receiver.ReceiverLink(dev.nitrate.core.receiver.ReceiverBrand.DENON, "192.168.1.40", "Living Room"),
             )
