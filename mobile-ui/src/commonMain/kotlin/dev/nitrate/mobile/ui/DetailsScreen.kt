@@ -282,8 +282,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         )
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.53f), 0.25f to Color.Transparent, 1f to Color.Transparent)))
                         if (cinematic) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to scrim(0.8f))))
-                        // Title theme: the title's own cutout (its ClearArt) standing beside the title, lit in its colour.
-                        dev.nitrate.core.themes.TitleThemes.detailsCutout(prefs, showLayout, item, server.clearArtUrl(item))?.let { cutout ->
+                        // Title theme: the title's own cutout (its ClearArt, or one the Companion made) standing beside the title, lit in its colour.
+                        if (dev.nitrate.core.themes.TitleThemes.detailsWanted(prefs, showLayout, item)) dev.nitrate.showviews.look.rememberTitleCutout(
+                            actions.container.titleCutouts, dev.nitrate.core.themes.themeOwnerId(item), server.clearArtUrl(item), item.id,
+                        )?.let { cutout ->
                             // A different treatment each visit (kept while the page is in the back stack, so coming back from the player is the same visit).
                             val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(actions.container.titleThemes, dev.nitrate.core.themes.themeOwnerId(item), item.id)
                             dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.82f).fillMaxWidth(0.62f).padding(end = 8.dp, bottom = 8.dp), rim = 4.dp,
@@ -928,7 +930,7 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
     // The show's own title theme (its ClearArt drawn one way, or a different way each visit), where the page has one.
     val prefs = LocalDisplayPrefs.current
     val themeOwner = dev.nitrate.core.themes.themeOwnerId(item)
-    val themeOn = !prefs.easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && actions.server.clearArtUrl(item) != null
+    val themeOn = !prefs.easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && item.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && (actions.server.clearArtUrl(item) != null || container.companionOffers("cutouts"))
     val themeChoice by remember(themeOwner) { container.titleThemes.choice(themeOwner) }.collectAsState(dev.nitrate.core.themes.TitleThemeChoice())
     val themeChoiceLabel = themeChoice.label.text()
     val inUse = dev.nitrate.core.words.words("ttheme_in_use").text()

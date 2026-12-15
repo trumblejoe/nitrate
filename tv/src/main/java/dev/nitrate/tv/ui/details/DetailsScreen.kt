@@ -184,8 +184,10 @@ fun DetailsScreen(
         // Cinematic lets the artwork show more; Magazine frames it beside the title, so behind the page
         // it's only a faint wash; Poster and tabs quietens it so the poster stands out.
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), strength = if (showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC) 0.8f else 1f, centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
-        // Title theme: the title's own cutout (its ClearArt) standing beside the title, lit in its colour.
-        dev.nitrate.core.themes.TitleThemes.detailsCutout(prefs, showLayout, item, repository.clearArtUrl(item))?.let { cutout ->
+        // Title theme: the title's own cutout (its ClearArt, or one the Companion made) standing beside the title, lit in its colour.
+        if (dev.nitrate.core.themes.TitleThemes.detailsWanted(prefs, showLayout, item)) dev.nitrate.showviews.look.rememberTitleCutout(
+            dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleCutouts, dev.nitrate.core.themes.themeOwnerId(item), repository.clearArtUrl(item), item.id,
+        )?.let { cutout ->
             // A different treatment each visit (kept while the page is in the back stack, so coming back from the player is the same visit).
             val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleThemes, dev.nitrate.core.themes.themeOwnerId(item), item.id)
             dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.9f).fillMaxWidth(0.46f).padding(end = 48.dp, bottom = 24.dp),

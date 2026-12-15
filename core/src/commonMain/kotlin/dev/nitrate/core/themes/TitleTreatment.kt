@@ -44,6 +44,18 @@ data class TitleThemeChoice(val treatment: TitleTreatment? = null) {
  */
 class TitleThemeVisits(private val random: Random = Random.Default) {
     private val last = HashMap<String, TitleTreatment>()
+    private val lastPose = HashMap<String, Int>()
+
+    /**
+     * Which of [pool] (a title's cutouts, `TitleThemes.pool`) this visit shows: the next one after
+     * last time's, so every pose comes round before any repeats; null with none.
+     */
+    fun pose(showId: String, pool: List<String>): String? {
+        if (pool.isEmpty()) return null
+        val index = lastPose[showId]?.let { (it + 1) % pool.size } ?: 0
+        lastPose[showId] = index
+        return pool[index]
+    }
 
     fun next(showId: String, choice: TitleThemeChoice? = null): TitleTreatment {
         choice?.treatment?.let { return it }

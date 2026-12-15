@@ -39,7 +39,7 @@ class ThemeBehind {
      */
     var clean by mutableStateOf(false)
     var titles by mutableIntStateOf(0)
-    /** The focused title's title-theme cutout (its ClearArt), and whose theme it is (core `themes/themeOwnerId`). */
+    /** The focused title's ClearArt (null without), and whose title theme it is (core `themes/themeOwnerId`; null: none, not a film or show). */
     var cutout by mutableStateOf<String?>(null)
     var cutoutOwner by mutableStateOf<String?>(null)
     /** Where the page leaves room for it: the start side (the caption is at the end), and how far down its feet stand (a share of the page's height). */
@@ -72,7 +72,7 @@ fun PageBackdropSlot(
     }
     DisposableEffect(behind) {
         behind.titles++
-        onDispose { behind.titles--; if (behind.titles == 0) { behind.artwork = null; behind.cutout = null } }
+        onDispose { behind.titles--; if (behind.titles == 0) { behind.artwork = null; behind.cutout = null; behind.cutoutOwner = null } }
     }
     SideEffect {
         behind.artwork = url; behind.clean = clean

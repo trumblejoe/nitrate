@@ -1,0 +1,354 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.MediaEncoding;
+using MediaBrowser.Model.Entities;
+using Microsoft.Extensions.Logging;
+using Nitrate.Companion.Hosting;
+
+namespace Nitrate.Companion.Cutouts;
+
+/// <summary>One cutout made for a show or film.</summary>
+/// <param name="Id">Its name on disk and in its address (32 hex digits, new each time it's made).</param>
+/// <param name="Kind">"backdrop" (from the title's own backdrops) or "frame" (from a frame of an episode, or of the film).</param>
+/// <param name="From">The item it came from: the title itself for a backdrop, the episode (or film) for a frame.</param>
+/// <param name="Width">Pixels across.</param>
+/// <param name="Height">Pixels down.</param>
+/// <param name="File">Its file name (the id and the format: .webp, or .png where the server's ffmpeg has no WebP).</param>
+/// <param name="Score">How good a cutout it made (<see cref="MaskReading.Score"/>).</param>
+public sealed record Cutout(string Id, string Kind, Guid From, int Width, int Height, string File, double Score);
+
+/// <summary>A show's or film's cutouts, and which version of its pictures they were made from.</summary>
+/// <param name="Version">Its backdrops and the episodes read (made again when they change).</param>
+/// <param name="Cutouts">The cutouts, best first.</param>
+/// <param name="Made">When.</param>
+/// <param name="Problem">Why none could be made (the engine or model missing), tried again a day later; null when made.</param>
+public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, DateTimeOffset Made, string? Problem = null);
+
+/// <summary>
+/// Makes title themes' cutouts (feature <c>cutouts</c>): a show's or film's characters cut out of its
+/// own backdrops and of frames of its episodes (or the film), by the shell's segmentation model
+/// (<see cref="ICutting"/>). Made on demand, the first time an app asks for a title, one title at a
+/// time in the background, its frames read under the file-reading gate; kept until its pictures
+/// change. Frames are listed only to people who have watched what they came from (spoilers).
+/// </summary>
+public sealed partial class CutoutMaker
+{
+    /// <summary>Backdrops read at most.</summary>
+    public const int Backdrops = 4;
+
+    /// <summary>Episodes (spread through the show) a frame is taken from at most.</summary>
+    public const int Episodes = 6;
+
+    /// <summary>Where in an episode (or film) frames are taken, as shares of its running time.</summary>
+    public static readonly double[] FrameAt = { 0.36, 0.64 };
+
+    /// <summary>Cutouts kept per title at most.</summary>
+    public const int Kept = 8;
+
+    /// <summary>The tallest a cutout is kept.</summary>
+    public const int MaxHeight = 1000;
+
+    /// <summary>Pictures are read at most this size (either side) before cutting.</summary>
+    public const int WorkingSize = 1600;
+
+    /// <summary>A title whose cutouts couldn't be made is tried again after this long.</summary>
+    public static readonly TimeSpan RetryAfter = TimeSpan.FromDays(1);
+
+    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> Queued = new();
+
+    private readonly CutoutStore _store;
+    private readonly ILibraryManager _library;
+    private readonly IUserDataManager _userData;
+    private readonly IMediaEncoder _encoder;
+    private readonly ILogger<CutoutMaker> _log;
+    private readonly ICutting? _cutting;
+
+    /// <summary>Initializes a new instance of the <see cref="CutoutMaker"/> class.</summary>
+    public CutoutMaker(CutoutStore store, ILibraryManager library, IUserDataManager userData, IMediaEncoder encoder, ILogger<CutoutMaker> log, ICutting? cutting = null)
+    {
+        _store = store;
+        _library = library;
+        _userData = userData;
+        _encoder = encoder;
+        _log = log;
+        _cutting = cutting;
+    }
+
+    /// <summary>Whose cutouts an item's are: an episode's or season's show, else the item itself (films and shows only).</summary>
+    public BaseItem? OwnerOf(BaseItem item) => item switch
+    {
+        Episode e => e.Series,
+        Season s => s.Series,
+        Series or Movie => item,
+        _ => null,
+    };
+
+    /// <summary>
+    /// <paramref name="owner"/>'s cutouts <paramref name="user"/> may see (frames only from what they've
+    /// watched), and whether they're being made now; queues making them when they're missing or out of date.
+    /// </summary>
+    public (IReadOnlyList<Cutout> Cutouts, bool Making) For(BaseItem owner, User user)
+    {
+        var set = _store.Get(owner.Id);
+        var making = Queued.ContainsKey(owner.Id);
+        if (!making && _cutting != null && Needs(owner, set))
+        {
+            making = MakeSoon(owner);
+        }
+
+        var shown = (set?.Cutouts ?? Array.Empty<Cutout>())
+            .Where(c => c.Kind != "frame" || (_library.GetItemById(c.From) is { } from && _userData.GetUserData(user, from)?.Played == true))
+            .ToList();
+        return (shown, making);
+    }
+
+    /// <summary>The file of cutout <paramref name="id"/>, if it's still kept.</summary>
+    public string? FileOf(string id) => _store.FileOf(id);
+
+    /// <summary>Whether <paramref name="owner"/>'s cutouts need making: never made, made from other pictures, or failed a day ago.</summary>
+    public bool Needs(BaseItem owner, CutoutSet? set) =>
+        set == null
+        || (set.Problem != null && DateTimeOffset.UtcNow - set.Made >= RetryAfter)
+        || (set.Problem == null && set.Version != VersionOf(owner));
+
+    /// <summary>Makes <paramref name="owner"/>'s cutouts in the background; false when already queued.</summary>
+    public bool MakeSoon(BaseItem owner)
+    {
+        if (!Queued.TryAdd(owner.Id, true))
+        {
+            return false;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            await OneAtATime.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await MakeAsync(owner, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Cutouts: couldn't make {Name}'s: {Message}", owner.Name, e.Message);
+            }
+            finally
+            {
+                OneAtATime.Release();
+                Queued.TryRemove(owner.Id, out _);
+            }
+        });
+        return true;
+    }
+
+    /// <summary>What <paramref name="owner"/>'s cutouts are made from: its backdrops (and their dates) and the episodes read.</summary>
+    public string VersionOf(BaseItem owner)
+    {
+        var backdrops = BackdropsOf(owner).Select(b => b.Path + "@" + b.DateModified.Ticks);
+        var frames = FrameSources(owner).Select(f => f.Id.ToString("N") + "@" + f.DateModified.Ticks);
+        return string.Join("|", backdrops.Concat(frames));
+    }
+
+    private async Task MakeAsync(BaseItem owner, CancellationToken cancellationToken)
+    {
+        var cutting = _cutting!;
+        var version = VersionOf(owner);
+        var problem = await cutting.PrepareAsync(cancellationToken).ConfigureAwait(false);
+        if (problem != null)
+        {
+            _log.LogWarning("Cutouts: {Problem}", problem);
+            _store.Put(owner.Id, new CutoutSet(version, _store.Get(owner.Id)?.Cutouts ?? Array.Empty<Cutout>(), DateTimeOffset.UtcNow, problem));
+            return;
+        }
+
+        var clock = Stopwatch.StartNew();
+        var made = new List<Cutout>();
+        var notes = new List<string>();
+        foreach (var backdrop in BackdropsOf(owner))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await CutAsync(cutting, new[] { "-i", backdrop.Path }, "backdrop", owner.Id, notes, cancellationToken).ConfigureAwait(false) is { } c)
+            {
+                made.Add(c);
+            }
+        }
+
+        foreach (var source in FrameSources(owner))
+        {
+            var runtimeMs = (source.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+            Cutout? best = null;
+            foreach (var at in FrameAt)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var seconds = (runtimeMs * at / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                using (await Nitrate.Companion.Scanning.FileReading.Gate.EnterAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    var c = await CutAsync(cutting, new[] { "-ss", seconds, "-i", source.Path }, "frame", source.Id, notes, cancellationToken).ConfigureAwait(false);
+                    if (c != null && (best == null || c.Score > best.Score))
+                    {
+                        if (best != null)
+                        {
+                            _store.DeleteFile(best.File);
+                        }
+
+                        best = c;
+                    }
+                    else if (c != null)
+                    {
+                        _store.DeleteFile(c.File);
+                    }
+                }
+            }
+
+            if (best != null)
+            {
+                made.Add(best);
+            }
+        }
+
+        var kept = made.OrderByDescending(c => c.Score).Take(Kept).ToList();
+        foreach (var dropped in made.Except(kept))
+        {
+            _store.DeleteFile(dropped.File);
+        }
+
+        _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow));
+        var said = owner.Name + ": " + kept.Count + " cutout" + (kept.Count == 1 ? string.Empty : "s") + " in " + Math.Round(clock.Elapsed.TotalSeconds) + " s" + (notes.Count > 0 ? " (" + string.Join(", ", notes.Distinct()) + ")" : string.Empty);
+        _log.LogInformation("Cutouts: {Said}", said);
+        Nitrate.Companion.Scanning.TaskLog.Write("Title cutouts", said);
+    }
+
+    /// <summary>One picture (ffmpeg's input arguments) cut out, written and described; null when it makes no cutout.</summary>
+    private async Task<Cutout?> CutAsync(ICutting cutting, string[] input, string kind, Guid from, List<string> notes, CancellationToken cancellationToken)
+    {
+        var size = cutting.Size;
+        // Square pixels first (a DVD's frames), then the model's square, and the picture to cut from.
+        const string Square = "scale=trunc(iw*sar/2)*2:ih,setsar=1";
+        var model = await DecodeAsync(input, Square + ",scale=" + size + ":" + size + ":flags=bicubic", "rgb24", cancellationToken).ConfigureAwait(false);
+        if (model is not { } m || m.Width != size || m.Height != size)
+        {
+            notes.Add("unreadable picture");
+            return null;
+        }
+
+        var mask = await cutting.MaskAsync(m.Data, cancellationToken).ConfigureAwait(false);
+        var reading = CutoutShape.Read(mask, size, size);
+        if (!reading.Keep)
+        {
+            notes.Add(reading.Why ?? "no figure");
+            return null;
+        }
+
+        var fit = Square + ",scale=w=" + WorkingSize + ":h=" + WorkingSize + ":force_original_aspect_ratio=decrease:flags=bicubic";
+        if (await DecodeAsync(input, fit, "rgb24", cancellationToken).ConfigureAwait(false) is not { } picture)
+        {
+            notes.Add("unreadable picture");
+            return null;
+        }
+
+        var (rgba, w, h) = CutoutShape.Cut(picture.Data, picture.Width, picture.Height, mask, size, reading.Box);
+        var outW = w;
+        var outH = h;
+        if (h > MaxHeight)
+        {
+            outH = MaxHeight;
+            outW = Math.Max(2, (int)Math.Round(w * (MaxHeight / (double)h) / 2) * 2);
+        }
+
+        var id = Guid.NewGuid().ToString("N");
+        var file = await _store.WriteAsync(id, rgba, w, h, outW, outH, _encoder.EncoderPath, cancellationToken).ConfigureAwait(false);
+        return file == null ? null : new Cutout(id, kind, from, outW, outH, file, reading.Score);
+    }
+
+    /// <summary>Decodes the first frame of <paramref name="input"/> through <paramref name="filter"/>; its pixels and size.</summary>
+    private async Task<(byte[] Data, int Width, int Height)?> DecodeAsync(string[] input, string filter, string pixels, CancellationToken cancellationToken)
+    {
+        var info = new ProcessStartInfo(_encoder.EncoderPath)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var arg in new[] { "-hide_banner", "-nostdin" }.Concat(input).Concat(new[] { "-frames:v", "1", "-an", "-sn", "-vf", filter, "-pix_fmt", pixels, "-f", "rawvideo", "-" }))
+        {
+            info.ArgumentList.Add(arg);
+        }
+
+        using var process = Process.Start(info);
+        if (process == null)
+        {
+            return null;
+        }
+
+        await using var registration = cancellationToken.Register(() =>
+        {
+            try
+            {
+                process.Kill(true);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+        var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        using var data = new MemoryStream();
+        await process.StandardOutput.BaseStream.CopyToAsync(data, cancellationToken).ConfigureAwait(false);
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        var log = await errors.ConfigureAwait(false);
+        if (process.ExitCode != 0 || OutputSize(log) is not { } size)
+        {
+            return null;
+        }
+
+        var bytes = data.ToArray();
+        var channels = pixels == "rgb24" ? 3 : 4;
+        return bytes.Length == size.Width * size.Height * channels ? (bytes, size.Width, size.Height) : null;
+    }
+
+    /// <summary>The size of the picture ffmpeg wrote, from its log's output stream ("Video: rawvideo …, 1600x900").</summary>
+    public static (int Width, int Height)? OutputSize(string log)
+    {
+        var output = log.LastIndexOf("Output #0", StringComparison.Ordinal);
+        if (output < 0)
+        {
+            return null;
+        }
+
+        var match = SizePattern().Match(log, output);
+        return match.Success ? (int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), int.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)) : null;
+    }
+
+    private static IEnumerable<ItemImageInfo> BackdropsOf(BaseItem owner) => owner.ImageInfos
+        .Where(i => i.Type == ImageType.Backdrop && i.IsLocalFile && !string.IsNullOrEmpty(i.Path) && File.Exists(i.Path))
+        .Take(Backdrops);
+
+    /// <summary>What frames are taken from: a film itself, or episodes spread through a show (not specials).</summary>
+    private IReadOnlyList<BaseItem> FrameSources(BaseItem owner)
+    {
+        if (owner is Movie)
+        {
+            return string.IsNullOrEmpty(owner.Path) || (owner.RunTimeTicks ?? 0) <= 0 ? Array.Empty<BaseItem>() : new[] { owner };
+        }
+
+        var episodes = _library.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { BaseItemKind.Episode },
+            Recursive = true,
+            IsVirtualItem = false,
+            AncestorIds = new[] { owner.Id },
+        }).OfType<Episode>()
+            .Where(e => !string.IsNullOrEmpty(e.Path) && (e.RunTimeTicks ?? 0) > 0 && (e.ParentIndexNumber ?? 1) > 0)
+            .OrderBy(e => e.ParentIndexNumber ?? 0).ThenBy(e => e.IndexNumber ?? 0)
+            .ToList();
+        return CutoutShape.Spread(episodes.Count, Episodes).Select(i => (BaseItem)episodes[i]).ToList();
+    }
+
+    [GeneratedRegex(@"Video: [^\n]*?, (\d{2,5})x(\d{2,5})")]
+    private static partial Regex SizePattern();
+}

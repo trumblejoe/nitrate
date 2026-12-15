@@ -116,7 +116,7 @@ internal fun MorePanel(
     // The show's own title theme (its ClearArt drawn one way, or a different way each visit), where the page has one.
     val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
     val themeOwner = dev.nitrate.core.themes.themeOwnerId(item)
-    val themeChoices = container?.titleThemes?.takeIf { !easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && repository.clearArtUrl(item) != null }
+    val themeChoices = container?.titleThemes?.takeIf { !easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && item.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && (repository.clearArtUrl(item) != null || container?.companionOffers("cutouts") == true) }
     val themeChoice = themeChoices?.let { remember(it, themeOwner) { it.choice(themeOwner) }.collectAsState(dev.nitrate.core.themes.TitleThemeChoice()).value }
     val themeChoiceLabel = themeChoice?.label?.text()
     if (open == null) {

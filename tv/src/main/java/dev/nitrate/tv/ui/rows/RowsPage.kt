@@ -354,7 +354,8 @@ fun RowsPage(
         // The picture whole on every arrangement (no wash over it): words get the caption's own shade or box.
         // With a title theme on, the focused title's cutout stands in the picture above the rows.
         dev.nitrate.tv.ui.effects.PageBackdropSlot(artKey?.let(artFor) ?: focused?.let(repository::backdropUrl), clean = true,
-            cutout = focused?.takeIf { artKey == null }?.let(repository::clearArtUrl), cutoutOwner = focused?.let { dev.nitrate.core.themes.themeOwnerId(it) },
+            cutout = focused?.let(repository::clearArtUrl),
+            cutoutOwner = focused?.takeIf { artKey == null && it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
             cutoutBottom = if (oneAtATime) 1f else RowsCutoutBottom)
         if (!oneAtATime && activeShowcase == null) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
         androidx.compose.animation.AnimatedVisibility(

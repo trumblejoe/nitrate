@@ -159,6 +159,11 @@ its settings: never change it.
 GPL-3.0-or-later (see `LICENSE`), because it builds on Jellyfin's own GPL libraries. This covers
 only this folder; the Nitrate apps talk to it over HTTP.
 
+It ships, or downloads once on first use, these others' works, all under the MIT licence:
+Whisper.net and whisper.cpp's tiny model (OpenAI Whisper) and the Silero speech detector, to
+listen when making subtitle tracks; ONNX Runtime and BiRefNet lite (Peng Zheng et al.), to cut a
+title's characters out of its own pictures for title themes; SharpCompress, to read comics.
+
 ## Smart collections
 
 Admins add rules on the plugin's settings page (Dashboard → Plugins → Nitrate Companion). Each rule keeps an ordinary

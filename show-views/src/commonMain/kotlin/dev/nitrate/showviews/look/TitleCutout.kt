@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -188,4 +189,23 @@ fun rememberTitleTreatment(choices: dev.nitrate.android.themes.TitleThemeChoices
     val choice by flow.collectAsState(dev.nitrate.core.themes.TitleThemeChoice())
     val name = androidx.compose.runtime.saveable.rememberSaveable(visit, choice.treatment) { dev.nitrate.core.themes.TitleThemeVisits.shared.next(ownerId, choice).name }
     return TitleTreatment.valueOf(name)
+}
+
+/**
+ * The cutout this visit to [ownerId]'s title shows (core `themes/TitleThemeVisits.pose`): from its
+ * ClearArt ([clearArt]) and the Companion's cutouts ([cutouts]), the next one after last time's.
+ * Chosen once per [visit] (saved with the page); null with none, or while the Companion is asked
+ * for the first time (up to three seconds).
+ */
+@Composable
+fun rememberTitleCutout(cutouts: dev.nitrate.android.themes.TitleCutouts?, ownerId: String, clearArt: String?, visit: Any = ownerId): String? {
+    var chosen by androidx.compose.runtime.saveable.rememberSaveable(visit) {
+        androidx.compose.runtime.mutableStateOf((if (cutouts == null) emptyList() else cutouts.known(ownerId))?.let { dev.nitrate.core.themes.TitleThemeVisits.shared.pose(ownerId, dev.nitrate.core.themes.TitleThemes.pool(clearArt, it)) })
+    }
+    androidx.compose.runtime.LaunchedEffect(visit, cutouts) {
+        if (chosen != null) return@LaunchedEffect
+        val got = cutouts?.let { kotlinx.coroutines.withTimeoutOrNull(3_000) { it.get(ownerId) } }.orEmpty()
+        chosen = dev.nitrate.core.themes.TitleThemeVisits.shared.pose(ownerId, dev.nitrate.core.themes.TitleThemes.pool(clearArt, got))
+    }
+    return chosen
 }

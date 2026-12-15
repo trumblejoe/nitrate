@@ -1117,6 +1117,14 @@ interface MediaServer {
     suspend fun serverBars(itemId: String): dev.nitrate.core.playback.Letterbox? = null
 
     /**
+     * Title themes' cutouts of the show or film [ownerId] (core `themes/themeOwnerId`), made by the
+     * Companion from its backdrops and frames (feature `cutouts`): picture addresses, best first,
+     * frames only from what the user has watched. Asking queues making them, so the first answer is
+     * often empty ([TitleCutoutsAnswer.making]); empty without the plugin.
+     */
+    suspend fun titleCutouts(ownerId: String): dev.nitrate.core.themes.TitleCutoutsAnswer = dev.nitrate.core.themes.TitleCutoutsAnswer()
+
+    /**
      * How [itemId]'s dialogue sits in its mix, as the Companion measured it overnight (feature `mix`,
      * "Measure the dialogue mix"): null when not measured yet, or no plugin.
      */

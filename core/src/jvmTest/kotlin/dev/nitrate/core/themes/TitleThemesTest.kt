@@ -31,15 +31,20 @@ class TitleThemesTest {
         assertTrue(TitleThemes.on(back, PageKeys.library("films")))
     }
 
-    @Test fun aCutoutNeedsClearArtRoomAndTheSwitch() {
-        assertEquals(art, TitleThemes.detailsCutout(DisplayPrefs(), ShowLayout.CLASSIC, film, art))
-        assertEquals(art, TitleThemes.detailsCutout(DisplayPrefs(), ShowLayout.CINEMATIC, film, art))
-        assertNull(TitleThemes.detailsCutout(DisplayPrefs(), ShowLayout.CLASSIC, film, null))
-        assertNull(TitleThemes.detailsCutout(DisplayPrefs(), ShowLayout.MAGAZINE, film, art))
-        assertNull(TitleThemes.detailsCutout(DisplayPrefs(), ShowLayout.POSTER, film, art))
-        assertNull(TitleThemes.detailsCutout(DisplayPrefs(detailsLayout = DetailsLayout.CENTRED), ShowLayout.CLASSIC, film, art))
-        assertNull(TitleThemes.detailsCutout(TitleThemes.set(DisplayPrefs(), PageKeys.DETAILS, false), ShowLayout.CLASSIC, film, art))
-        assertNull(TitleThemes.detailsCutout(DisplayPrefs(), ShowLayout.CLASSIC, MediaItem("a", "Album", ItemKind.MUSIC_ALBUM), art))
+    @Test fun aCutoutNeedsRoomAndTheSwitch() {
+        assertTrue(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.CLASSIC, film))
+        assertTrue(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.CINEMATIC, film))
+        assertFalse(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.MAGAZINE, film))
+        assertFalse(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.POSTER, film))
+        assertFalse(TitleThemes.detailsWanted(DisplayPrefs(detailsLayout = DetailsLayout.CENTRED), ShowLayout.CLASSIC, film))
+        assertFalse(TitleThemes.detailsWanted(TitleThemes.set(DisplayPrefs(), PageKeys.DETAILS, false), ShowLayout.CLASSIC, film))
+        assertFalse(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.CLASSIC, MediaItem("a", "Album", ItemKind.MUSIC_ALBUM)))
+    }
+
+    @Test fun theClearArtComesFirstThenTheServersCutouts() {
+        assertEquals(listOf(art, "c1", "c2"), TitleThemes.pool(art, listOf("c1", "c2")))
+        assertEquals(listOf("c1"), TitleThemes.pool(null, listOf("c1")))
+        assertEquals(emptyList<String>(), TitleThemes.pool(null, emptyList()))
     }
 }
 
@@ -59,6 +64,14 @@ class TitleThemeVisitsTest {
         assertEquals(TitleTreatment.RIM_LIGHT, TitleTreatment.PARTICLES.besidePageTheme(true))
         assertEquals(TitleTreatment.PARTICLES, TitleTreatment.PARTICLES.besidePageTheme(false))
         assertEquals(TitleTreatment.DUOTONE, TitleTreatment.DUOTONE.besidePageTheme(true))
+    }
+
+    @Test fun everyPoseComesRoundBeforeAnyRepeats() {
+        val visits = TitleThemeVisits(kotlin.random.Random(1))
+        val pool = listOf("a", "b", "c")
+        assertEquals(listOf("a", "b", "c", "a"), List(4) { visits.pose("show", pool) })
+        assertEquals("a", visits.pose("other", pool))
+        assertNull(visits.pose("none", emptyList()))
     }
 
     @Test fun episodesGoByTheirShow() {

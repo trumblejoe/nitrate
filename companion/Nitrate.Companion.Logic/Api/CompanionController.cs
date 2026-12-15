@@ -102,6 +102,8 @@ public class CompanionController : ControllerBase
         features.Add("creditsreport");
         // The black bars inside a title's video: GET /Nitrate/Credits/{itemId}/Bars.
         features.Add("bars");
+        // Title themes' cutouts, made on the server from a title's own backdrops and frames: GET /Nitrate/Cutouts/{itemId}.
+        features.Add("cutouts");
         // How a title's dialogue sits in its mix (the nightly "Find scenes in the credits"): GET /Nitrate/Mix/{itemId}.
         features.Add("mix");
         features.Add("timing");

@@ -186,6 +186,11 @@ public static class LogicServices
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "timing.json")));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Bars.BarStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
+        // Title themes' cutouts (made with the shell's ICutting, borrowed like the speech engine).
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Cutouts.CutoutStore(
+            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "cutouts")));
+        serviceCollection.AddSingleton<Nitrate.Companion.Cutouts.CutoutMaker>();
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Mix.MixStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Credits.CreditStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),

@@ -2248,6 +2248,7 @@ class JellyfinClient(
     override suspend fun checkClips() = companionApi.checkClips()
     override suspend fun serverCreditScenes(itemId: String) = companionApi.creditScenes(itemId)
     override suspend fun serverBars(itemId: String) = companionApi.bars(itemId)
+    override suspend fun titleCutouts(ownerId: String) = companionApi.cutouts(ownerId)
 
     override suspend fun mixReport(itemId: String): dev.nitrate.core.playback.MixReport? =
         if (!companionHas("mix")) null else companionApi.mix(itemId)

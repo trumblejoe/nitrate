@@ -491,7 +491,9 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.60f), 0.18f to Color.Transparent, 0.45f to Color.Transparent, 1f to scrim(0.95f))))
         // Title theme (on for this page): the title's own cutout standing in the picture, above its name and buttons.
         val page = LocalTitleThemePage.current
-        val cutout = server.clearArtUrl(item)?.takeIf { page != null && dev.nitrate.core.themes.TitleThemes.on(prefs, page) }
+        val cutout = if (page != null && dev.nitrate.core.themes.TitleThemes.on(prefs, page) && item.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART) {
+            dev.nitrate.showviews.look.rememberTitleCutout(actions.container.titleCutouts, dev.nitrate.core.themes.themeOwnerId(item), server.clearArtUrl(item), item.id)
+        } else null
         if (cutout != null) {
             val tint by rememberArtworkColor(server.fullShowcaseImage(item, portrait))
             val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(actions.container.titleThemes, dev.nitrate.core.themes.themeOwnerId(item), item.id)

@@ -157,6 +157,8 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
  */
 @kotlinx.serialization.Serializable internal data class CreditSkipDto(val creditsStartMs: Long, val sceneStartMs: Long, val afterCredits: Boolean, val spoken: Boolean = false)
 @kotlinx.serialization.Serializable internal data class BarsDto(val top: Double, val bottom: Double)
+@kotlinx.serialization.Serializable internal data class CutoutsDto(val cutouts: List<CutoutDto> = emptyList(), val making: Boolean = false)
+@kotlinx.serialization.Serializable internal data class CutoutDto(val id: String)
 
 /** A title's mix (`GET /Nitrate/Mix/{itemId}`); each point is [atMs, dialogue LUFS, others LUFS, body dB], null where too little was spoken. */
 @kotlinx.serialization.Serializable internal data class MixDto(
@@ -444,6 +446,14 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             .let { dev.nitrate.core.playback.Letterbox(it.top.toFloat(), it.bottom.toFloat()) }
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
+    }
+
+    /** Title themes' cutouts of [ownerId] (feature `cutouts`); the pictures are served without sign-in, as Jellyfin's images are. */
+    suspend fun cutouts(ownerId: String): dev.nitrate.core.themes.TitleCutoutsAnswer = try {
+        val dto = JellyfinJson.decodeFromString<CutoutsDto>(client.get("Nitrate", "Cutouts", ownerId).bodyAsText())
+        dev.nitrate.core.themes.TitleCutoutsAnswer(dto.cutouts.map { client.url("Nitrate", "Cutouts", ownerId, it.id) }, dto.making)
+    } catch (e: ClientRequestException) {
+        if (e.response.status == HttpStatusCode.NotFound) dev.nitrate.core.themes.TitleCutoutsAnswer() else throw e
     }
 
     /** How [itemId]'s dialogue sits in its mix (feature `mix`); null when not measured yet. */

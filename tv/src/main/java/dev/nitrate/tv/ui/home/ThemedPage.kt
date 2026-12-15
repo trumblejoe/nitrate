@@ -123,7 +123,12 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ni
             if (behind.titles > 0 || !backdrop.followsTitle) dev.nitrate.tv.ui.effects.PageBackground(backdrop, behind.artwork, clean = behind.clean)
             // Title theme: the focused title's cutout between the theme's far layer and its middle one
             // (snow falls in front of it); the title theme's own embers give way to a theme or occasion.
-            val cutout = rememberSettledCutout(behind).takeIf { pageKey != null && dev.nitrate.core.themes.TitleThemes.on(prefs, pageKey) }
+            val settled = rememberSettledCutout(behind).takeIf { pageKey != null && dev.nitrate.core.themes.TitleThemes.on(prefs, pageKey) }
+            // Its ClearArt or one of the Companion's cutouts, a different one each time the title comes round.
+            val cutoutsSource = dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleCutouts
+            val cutout = settled?.let { (art, owner) ->
+                androidx.compose.runtime.key(owner) { dev.nitrate.showviews.look.rememberTitleCutout(cutoutsSource, owner, art, owner) }?.let { it to owner }
+            }
             if (themed) dev.nitrate.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, depths = if (cutout != null) setOf(dev.nitrate.tv.ui.effects.Depth.BACK) else dev.nitrate.tv.ui.effects.BEHIND)
             if (cutout != null) {
                 val pageThemeShowing = themed && prefs.effects.on && (theme != null && theme != dev.nitrate.core.effects.PageTheme.NONE || occasion != null)
@@ -148,11 +153,11 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ni
     }
 }
 
-/** The page's cutout once focus has rested on its title a moment (so pressing along a row doesn't flash every title's), with its owner. */
+/** The focused title's ClearArt (if any) and owner once focus has rested on it a moment (so pressing along a row doesn't flash every title's). */
 @Composable
-private fun rememberSettledCutout(behind: dev.nitrate.tv.ui.effects.ThemeBehind): Pair<String, String>? {
-    var settled by remember { androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null) }
-    val now = behind.cutout?.let { it to (behind.cutoutOwner ?: it) }
+private fun rememberSettledCutout(behind: dev.nitrate.tv.ui.effects.ThemeBehind): Pair<String?, String>? {
+    var settled by remember { androidx.compose.runtime.mutableStateOf<Pair<String?, String>?>(null) }
+    val now = behind.cutoutOwner?.let { behind.cutout to it }
     androidx.compose.runtime.LaunchedEffect(now) {
         if (now != null) kotlinx.coroutines.delay(CutoutSettleMs)
         settled = now
