@@ -88,6 +88,8 @@
     <string name="settings_pages_recap_detail">After a break this long</string>
     <string name="settings_pages_audio_description">Audio description</string>
     <string name="settings_pages_theme_music">Theme music</string>
+    <string name="settings_pages_theme_videos">Theme videos</string>
+    <string name="settings_pages_theme_videos_detail">A title's theme video plays silently behind its details page, in place of its artwork. Not in Easy mode or with Reduce motion.</string>
     <string name="settings_pages_on_details_pages">On details pages</string>
     <string name="settings_pages_title_themes">Title themes on details pages</string>
     <string name="settings_pages_title_themes_detail">The title's own cutout artwork (ClearArt) stands beside its name, drawn a different way each visit.</string>

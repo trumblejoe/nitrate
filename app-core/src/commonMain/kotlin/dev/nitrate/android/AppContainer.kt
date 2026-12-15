@@ -1184,6 +1184,8 @@ class AppContainer(
     val titleThemes by lazy { dev.nitrate.android.themes.TitleThemeChoices(displaySettings) { server.userId } }
 
     /** Title themes' cutouts made by the Companion (feature `cutouts`), kept per account while the app runs. */
+    /** Theme videos behind details pages (asked only while they're on). */
+    val themeVideos by lazy { dev.nitrate.android.themes.ThemeVideoFinder(server) }
     val titleCutouts by lazy { dev.nitrate.android.themes.TitleCutouts(server, { companionOffers("cutouts") }) }
 
     /** Theme music behind details pages (each app's details screens ask for it; players stop it). */

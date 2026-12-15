@@ -1285,6 +1285,12 @@ interface MediaServer {
     /** The address to stream an audio file as it is (with [authorizationHeader]). */
     fun audioStreamUrl(itemId: String): String = unsupported()
 
+    /** A title's theme videos (its series' when it has none of its own), for the moving backdrop behind its details page. */
+    suspend fun themeVideos(itemId: String): List<MediaItem> = emptyList()
+
+    /** A theme video's file as it is (sent with the Authorization header); null where the server can't stream one. */
+    fun themeVideoUrl(itemId: String): String? = null
+
     /**
      * A song for the listening player: the file as it is, or converted to AAC ([convert]); fetched
      * with [authorizationHeader]. [playSessionId] ties it to its reports.

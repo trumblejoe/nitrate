@@ -315,3 +315,9 @@ actual fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplayS
         filmRate = modes.takeIf { it.isNotEmpty() }?.any { it.refreshRate in 23..24 },
     )
 }.getOrNull()
+
+// Theme videos aren't played here yet (docs/backlog.md).
+actual val playsThemeVideos: Boolean = false
+
+@androidx.compose.runtime.Composable
+actual fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit) = Unit

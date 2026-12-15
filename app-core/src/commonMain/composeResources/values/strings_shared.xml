@@ -2265,6 +2265,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_audio_description_find">described audio blind narration</string>
     <string name="ssearch_theme_music">Theme music</string>
     <string name="ssearch_theme_music_find">theme songs details pages</string>
+    <string name="ssearch_theme_videos">Theme videos</string>
+    <string name="ssearch_theme_videos_find">moving backdrop video details pages</string>
     <string name="ssearch_title_themes">Title themes</string>
     <string name="ssearch_title_themes_find">clearart cutout artwork character details pages home playlists collections duotone halftone</string>
     <!-- Title themes (core themes/TitleTreatment): how a title's cutout is drawn -->

@@ -1,0 +1,98 @@
+package dev.nitrate.android.themes
+
+import android.content.Context
+import android.graphics.Matrix
+import android.view.TextureView
+import androidx.annotation.OptIn
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+
+/**
+ * A title's theme video (core `themes/ThemeVideos`) playing silently on a loop, cropped to fill the
+ * view like the still artwork; a texture, so the page can fade and shade it like a picture. Each app
+ * shows it with `AndroidView` (and [release] as it goes). [onShown] says when its first frame is drawn
+ * and [onFailed] when it can't play (the artwork stays). Pauses while its screen is out of view (the
+ * app hidden, another page over it). Never takes audio focus: theme music and anything else play on.
+ */
+@OptIn(UnstableApi::class)
+class ThemeVideoView(
+    context: Context,
+    video: ThemeVideo,
+    private val onShown: () -> Unit,
+    private val onFailed: () -> Unit,
+) : TextureView(context), Player.Listener {
+    private val player = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultHttpDataSource.Factory().setDefaultRequestProperties(video.headers)))
+        .build().apply {
+            // Silent: no audio decoded at all.
+            trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
+            setVideoTextureView(this@ThemeVideoView)
+            addListener(this@ThemeVideoView)
+            setMediaItem(MediaItem.fromUri(video.url))
+            prepare()
+            playWhenReady = true
+        }
+    private var videoRatio = 0f
+    private var lifecycle: Lifecycle? = null
+    private val follow = LifecycleEventObserver { _, event ->
+        when (event) {
+            Lifecycle.Event.ON_RESUME -> player.play()
+            Lifecycle.Event.ON_PAUSE -> player.pause()
+            else -> Unit
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        lifecycle = findViewTreeLifecycleOwner()?.lifecycle?.also { it.addObserver(follow) }
+    }
+
+    override fun onDetachedFromWindow() {
+        lifecycle?.removeObserver(follow)
+        lifecycle = null
+        super.onDetachedFromWindow()
+    }
+
+    /** Lets go of the player (the page went). */
+    fun release() {
+        player.removeListener(this)
+        player.release()
+    }
+
+    override fun onRenderedFirstFrame() = onShown()
+
+    override fun onPlayerError(error: PlaybackException) = onFailed()
+
+    override fun onVideoSizeChanged(videoSize: VideoSize) {
+        if (videoSize.width == 0 || videoSize.height == 0) return
+        videoRatio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+        crop()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        crop()
+    }
+
+    /** Scales the picture past the view's shorter side so it fills, centred (the texture otherwise stretches). */
+    private fun crop() {
+        if (width == 0 || height == 0 || videoRatio == 0f) return
+        val viewRatio = width.toFloat() / height
+        val m = Matrix()
+        if (videoRatio > viewRatio) m.setScale(videoRatio / viewRatio, 1f, width / 2f, height / 2f)
+        else m.setScale(1f, viewRatio / videoRatio, width / 2f, height / 2f)
+        setTransform(m)
+    }
+}

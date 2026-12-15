@@ -285,6 +285,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 alpha = 1f - (scrolled / size.height).coerceIn(0f, 1f) * 0.6f
                             },
                         )
+                        // Theme video: the title's own (or its show's), silent and looping, fading in over the artwork (off unless chosen).
+                        ThemeVideoLayer(actions, item, MaterialTheme.colorScheme.background, Modifier.fillMaxSize())
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.53f), 0.25f to Color.Transparent, 1f to Color.Transparent)))
                         if (cinematic) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to scrim(0.8f))))
                         // Title theme: the title's own cutout (its ClearArt, or one the Companion made) standing beside the title, lit in its colour.

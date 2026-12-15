@@ -668,6 +668,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 }
                 item { Toggle(stringResource(R.string.pages_audio_description), null, prefs.describedAudio) { update { it.copy(describedAudio = !it.describedAudio) } } }
                 item { Toggle(stringResource(R.string.pages_theme_music), null, prefs.themeMusic ?: true) { update { it.copy(themeMusic = !(it.themeMusic ?: true)) } } }
+                item { Toggle(stringResource(R.string.pages_theme_videos), stringResource(R.string.pages_theme_videos_detail), prefs.themeVideos) { update { it.copy(themeVideos = !it.themeVideos) } } }
                 item {
                     val details = dev.nitrate.core.pages.PageKeys.DETAILS
                     Toggle(stringResource(R.string.pages_title_themes), stringResource(R.string.pages_title_themes_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, details)) {

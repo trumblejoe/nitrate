@@ -190,6 +190,7 @@ object SettingsSearch {
         SettingEntry(words("ssearch_hide_spoilers"), SettingsPlace.WATCHING, words("ssearch_hide_spoilers_find")),
         SettingEntry(words("ssearch_audio_description"), SettingsPlace.WATCHING, words("ssearch_audio_description_find")),
         SettingEntry(words("ssearch_theme_music"), SettingsPlace.WATCHING, words("ssearch_theme_music_find")),
+        SettingEntry(words("ssearch_theme_videos"), SettingsPlace.WATCHING, words("ssearch_theme_videos_find")),
         SettingEntry(words("ssearch_title_themes"), SettingsPlace.WATCHING, words("ssearch_title_themes_find")),
         SettingEntry(words("ssearch_still_watching"), SettingsPlace.WATCHING, words("ssearch_still_watching_find")),
         SettingEntry(words("ssearch_picture_in_picture"), SettingsPlace.WATCHING, words("ssearch_picture_in_picture_find")),

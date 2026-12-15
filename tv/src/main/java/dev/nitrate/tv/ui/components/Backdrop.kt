@@ -37,24 +37,30 @@ fun Backdrop(url: String?, modifier: Modifier = Modifier, strength: Float = 1f, 
                 onError = { loaded() },
                 modifier = layer.fillMaxSize().drawWithContent {
                     drawContent()
-                    // Words centred on the page (a centred details page): an even shade instead of one from the left.
-                    if (centred) drawRect(bg.copy(alpha = 0.6f * strength))
-                    // Held dark across the words' column (they run to about 60% of the width), so grey facts
-                    // stay readable over bright skies too, then clearing over the picture's right third.
-                    else drawRect(
-                        Brush.horizontalGradient(
-                            0f to bg.copy(alpha = 0.92f * strength),
-                            0.4f to bg.copy(alpha = 0.84f * strength),
-                            0.62f to bg.copy(alpha = 0.55f * strength),
-                            0.82f to bg.copy(alpha = 0.12f * strength),
-                            1f to Color.Transparent,
-                        ),
-                    )
-                    drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to bg.copy(alpha = 0.95f)))
+                    backdropShade(bg, strength, centred)
                 },
             )
         }
     }
+}
+
+/**
+ * The shade over a details page's artwork (and its theme video): even when the words are centred,
+ * else held dark across the words' column (they run to about 60% of the width), so grey facts stay
+ * readable over bright skies too, then clearing over the picture's right third; dark at the foot.
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.backdropShade(bg: Color, strength: Float, centred: Boolean) {
+    if (centred) drawRect(bg.copy(alpha = 0.6f * strength))
+    else drawRect(
+        Brush.horizontalGradient(
+            0f to bg.copy(alpha = 0.92f * strength),
+            0.4f to bg.copy(alpha = 0.84f * strength),
+            0.62f to bg.copy(alpha = 0.55f * strength),
+            0.82f to bg.copy(alpha = 0.12f * strength),
+            1f to Color.Transparent,
+        ),
+    )
+    drawRect(Brush.verticalGradient(0.45f to Color.Transparent, 1f to bg.copy(alpha = 0.95f)))
 }
 
 /**

@@ -189,6 +189,8 @@ fun DetailsScreen(
         // Cinematic lets the artwork show more; Magazine frames it beside the title, so behind the page
         // it's only a faint wash; Poster and tabs quietens it so the poster stands out.
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), strength = if (showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC) 0.8f else 1f, centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
+        // Theme video: the title's own (or its show's), silent and looping, fading in over the artwork (off unless chosen).
+        dev.nitrate.tv.ui.effects.ThemeVideoLayer(item, strength = if (showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC) 0.8f else 1f, centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
         // Title theme: the title's own cutout (its ClearArt, or one the Companion made) standing beside the title, lit in its colour.
         if (dev.nitrate.core.themes.TitleThemes.detailsWanted(prefs, showLayout, item)) dev.nitrate.showviews.look.rememberTitleCutout(
             dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleCutouts, dev.nitrate.core.themes.themeOwnerId(item), repository.clearArtUrl(item), item.id,

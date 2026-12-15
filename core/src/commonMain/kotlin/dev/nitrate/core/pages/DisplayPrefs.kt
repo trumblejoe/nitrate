@@ -46,6 +46,8 @@ data class DisplayPrefs(
     val hideSpoilers: Boolean = false,
     /** Theme music on details pages; null: the device's default (on for TV, off for phones). */
     val themeMusic: Boolean? = null,
+    /** A title's theme video playing silently behind its details page, in place of its still artwork (core `themes/ThemeVideos`). */
+    val themeVideos: Boolean = false,
     /**
      * Start with the audio-described track (a narrator describing what's on screen) when a title
      * has one in its language; off: avoid it when it would otherwise start. A pick for a show wins.

@@ -276,6 +276,8 @@ import dev.nitrate.mobile.ui.res.settings_pages_swipe_controls
 import dev.nitrate.mobile.ui.res.settings_pages_swipe_controls_detail
 import dev.nitrate.mobile.ui.res.settings_pages_sync_scripts_with
 import dev.nitrate.mobile.ui.res.settings_pages_theme_music
+import dev.nitrate.mobile.ui.res.settings_pages_theme_videos
+import dev.nitrate.mobile.ui.res.settings_pages_theme_videos_detail
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_detail
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_home
@@ -776,6 +778,9 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
         ) { v -> update { it.copy(describedAudio = v) } }
     }
     item(key = "theme") { Toggle(stringResource(Res.string.settings_pages_theme_music), stringResource(Res.string.settings_pages_on_details_pages), prefs.themeMusic ?: false) { v -> update { it.copy(themeMusic = v) } } }
+    if (dev.nitrate.mobile.platform.playsThemeVideos) item(key = "theme-videos") {
+        Toggle(stringResource(Res.string.settings_pages_theme_videos), stringResource(Res.string.settings_pages_theme_videos_detail), prefs.themeVideos) { v -> update { it.copy(themeVideos = v) } }
+    }
     item(key = "title-themes") {
         val details = dev.nitrate.core.pages.PageKeys.DETAILS
         Toggle(stringResource(Res.string.settings_pages_title_themes), stringResource(Res.string.settings_pages_title_themes_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, details)) { v ->

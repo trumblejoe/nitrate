@@ -2744,6 +2744,11 @@ class JellyfinClient(
         return dev.nitrate.core.model.ThemeMusicInfo(dto.items.map { it.toMediaItem() }, dto.ownerId?.let(::normalizeId))
     }
 
+    override suspend fun themeVideos(itemId: String): List<MediaItem> =
+        items("Items", itemId, "ThemeVideos", query = mapOf("userId" to userId, "inheritFromParent" to true))
+
+    override fun themeVideoUrl(itemId: String): String = url("Videos", itemId, "stream", query = mapOf("static" to true))
+
     override suspend fun intros(itemId: String): List<MediaItem> =
         items("Items", itemId, "Intros", query = mapOf("userId" to userId))
 

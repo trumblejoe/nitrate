@@ -950,6 +950,8 @@
     <string name="pages_credit_scenes">Skip to scenes in the credits</string>
     <string name="pages_audio_description">Audio description</string>
     <string name="pages_theme_music">Theme music</string>
+    <string name="pages_theme_videos">Theme videos</string>
+    <string name="pages_theme_videos_detail">A title\'s theme video plays silently behind its details page, in place of its artwork. Not in Easy mode or with Reduce motion.</string>
     <string name="pages_title_themes">Title themes on details pages</string>
     <string name="pages_title_themes_detail">The title\'s own cutout artwork (ClearArt) stands beside its name, drawn a different way each visit.</string>
     <string name="details_more_title_theme">Title theme</string>

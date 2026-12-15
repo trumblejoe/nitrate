@@ -351,6 +351,7 @@ class JellyfinContractTest {
         client.additionalParts(DASHED)
         client.extras(DASHED)
         client.themeSongs(DASHED)
+        client.themeVideos(DASHED)
         client.intros(DASHED)
         client.themeMusicInfo(DASHED)
         client.healthScan(DASHED)
