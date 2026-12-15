@@ -22,6 +22,8 @@ data class MpvMedia(
     val subtitleUrls: List<String> = emptyList(),
     /** A download's fonts for its styled subtitles (folder of font files), or null. */
     val fontsDir: String? = null,
+    /** A theme video behind a page: no audio track, looping, cropped to fill (mpv's panscan) rather than letterboxed. */
+    val backdrop: Boolean = false,
 )
 
 /** Where mpv is, as it last said (observed properties and events). Times are seconds. */

@@ -140,7 +140,10 @@ class LibMpvPlayer(
         api.command("change-list", "http-header-fields", "clr", "")
         media.headers.forEach { (k, v) -> api.command("change-list", "http-header-fields", "append", "$k: $v") }
         api.setProperty("start", formatSeconds(media.startSeconds))
-        api.setProperty("aid", media.audioId?.toString() ?: "auto")
+        api.setProperty("aid", if (media.backdrop) "no" else media.audioId?.toString() ?: "auto")
+        // A theme video behind a page: round and round, filling its place.
+        api.setProperty("loop-file", if (media.backdrop) "inf" else "no")
+        api.setProperty("panscan", if (media.backdrop) "1.0" else "0.0")
         // Subtitle files are added once the file is open; until then, the file's own or none.
         api.setProperty("sid", if (media.subtitleUrls.isEmpty()) sid(media.subtitleId) else "no")
         media.fontsDir?.let { api.setProperty("sub-fonts-dir", it) }

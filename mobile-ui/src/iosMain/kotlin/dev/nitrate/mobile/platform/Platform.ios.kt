@@ -351,9 +351,3 @@ object RemoteFollowing {
 actual val hasMobileData: Boolean = true
 
 actual fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplaySeen? = null
-
-// Theme videos aren't played here yet (docs/backlog.md).
-actual val playsThemeVideos: Boolean = false
-
-@androidx.compose.runtime.Composable
-actual fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit) = Unit
