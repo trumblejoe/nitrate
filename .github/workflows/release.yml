@@ -56,6 +56,7 @@ jobs:
       desktop: ${{ steps.apps.outputs.desktop }}
       ios: ${{ steps.apps.outputs.ios }}
       names: ${{ steps.apps.outputs.names }}
+      go: ${{ steps.apps.outputs.go }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,6 +68,14 @@ jobs:
           CHANNEL: ${{ inputs.channel || 'beta' }}
           EVERYTHING: ${{ inputs.everything == true }}
         run: |
+          # A tag whose release exists already: the run that made the release made the tag too
+          # (published with RELEASE_TOKEN, its tag starts this workflow again): nothing to do.
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            printf 'mobile=false\ntv=false\ndesktop=false\nios=false\nnames=\ngo=false\n' >> "$GITHUB_OUTPUT"
+            echo "::notice::$GITHUB_REF_NAME is released already; nothing to do."
+            exit 0
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
           channel="$CHANNEL"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then case "$GITHUB_REF_NAME" in *-beta*) channel=beta ;; *) channel=stable ;; esac; fi
           # Each app against the last release that carries its own file (a stable release: the last
@@ -114,6 +123,7 @@ jobs:
 
   release:
     needs: plan
+    if: needs.plan.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
@@ -265,7 +275,10 @@ jobs:
 
       - name: Publish
         env:
-          GH_TOKEN: ${{ github.token }}
+          # The owner's fine-grained token (this repository's contents only): since 15 December 2026
+          # GitHub refuses the workflow's own token when it creates a release (HTTP 403, "Resource
+          # not accessible by integration"), though it still uploads to releases that exist.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TAG: ${{ steps.setup.outputs.tag }}
           NAME: ${{ steps.setup.outputs.name }}
           CHANNEL: ${{ steps.setup.outputs.channel }}
