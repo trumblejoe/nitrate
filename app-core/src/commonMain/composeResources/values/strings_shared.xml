@@ -2264,6 +2264,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_audio_description_find">described audio blind narration</string>
     <string name="ssearch_theme_music">Theme music</string>
     <string name="ssearch_theme_music_find">theme songs details pages</string>
+    <string name="ssearch_title_themes">Title themes</string>
+    <string name="ssearch_title_themes_find">clearart cutout artwork character details pages</string>
     <string name="ssearch_picture_in_picture">Picture-in-picture</string>
     <string name="ssearch_picture_in_picture_find">pip small window</string>
     <string name="ssearch_show_missing_episodes">Show missing episodes</string>

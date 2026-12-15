@@ -89,6 +89,8 @@
     <string name="settings_pages_audio_description">Audio description</string>
     <string name="settings_pages_theme_music">Theme music</string>
     <string name="settings_pages_on_details_pages">On details pages</string>
+    <string name="settings_pages_title_themes">Title themes</string>
+    <string name="settings_pages_title_themes_detail">On details pages, the title's own cutout artwork (ClearArt) stands beside its name.</string>
     <string name="settings_pages_shown_community_rating">Community rating</string>
     <string name="settings_pages_shown_community_rating_example">★ 7.8</string>
     <string name="settings_pages_shown_critic_rating">Critic rating</string>

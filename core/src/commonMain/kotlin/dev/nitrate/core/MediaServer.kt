@@ -398,6 +398,9 @@ interface MediaServer {
     /** Every backdrop for the item (or its series), for artwork rotation. */
     fun backdropUrls(item: MediaItem): List<String>
     fun logoUrl(item: MediaItem): String?
+
+    /** The title's ClearArt (or its show's), a cutout on a clear ground that title themes stand on the page; null: it has none. */
+    fun clearArtUrl(item: MediaItem): String? = null
     fun personImageUrl(person: Person): String?
 
     // ---- Playback ----

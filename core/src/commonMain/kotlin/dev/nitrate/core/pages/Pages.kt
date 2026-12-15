@@ -153,6 +153,8 @@ data class CustomPage(val id: String, val title: String, val pinned: Boolean = t
 /** Page keys: what layouts are saved against. */
 object PageKeys {
     const val HOME = "home"
+    /** Every details page (films, shows, seasons, episodes): one setting for them all. */
+    const val DETAILS = "details"
     /** The "More from <studio/year/person>" pages (one setting for them all). */
     const val MORE_FROM = "more-from"
     fun library(id: String) = "library/$id"

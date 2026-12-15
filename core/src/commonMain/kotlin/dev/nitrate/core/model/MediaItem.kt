@@ -212,6 +212,10 @@ data class ItemImages(
     val parentLogoItemId: String? = null,
     val parentLogo: String? = null,
     val seriesPrimary: String? = null,
+    /** ClearArt (Jellyfin's "Art"): the title's characters or subject cut out on a clear ground; a season's or episode's comes from its show. */
+    val art: String? = null,
+    val parentArtItemId: String? = null,
+    val parentArt: String? = null,
     /** A track's album cover, when the track has no art of its own. */
     val albumPrimary: String? = null,
 )

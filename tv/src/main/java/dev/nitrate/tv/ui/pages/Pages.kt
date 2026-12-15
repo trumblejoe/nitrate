@@ -668,6 +668,12 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 }
                 item { Toggle(stringResource(R.string.pages_audio_description), null, prefs.describedAudio) { update { it.copy(describedAudio = !it.describedAudio) } } }
                 item { Toggle(stringResource(R.string.pages_theme_music), null, prefs.themeMusic ?: true) { update { it.copy(themeMusic = !(it.themeMusic ?: true)) } } }
+                item {
+                    val details = dev.nitrate.core.pages.PageKeys.DETAILS
+                    Toggle(stringResource(R.string.pages_title_themes), stringResource(R.string.pages_title_themes_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, details)) {
+                        update { dev.nitrate.core.themes.TitleThemes.set(it, details, !dev.nitrate.core.themes.TitleThemes.on(it, details)) }
+                    }
+                }
                 // The group's conversation in the player (it was in What's shown).
                 item { Toggle(stringResource(R.string.pages_group_chat), stringResource(R.string.pages_group_chat_detail), prefs.chatOn) { update { it.copy(chatOn = !it.chatOn) } } }
                 item { Heading(stringResource(R.string.pages_heading_everywhere), dev.nitrate.core.settings.SettingScope.EVERYWHERE) }

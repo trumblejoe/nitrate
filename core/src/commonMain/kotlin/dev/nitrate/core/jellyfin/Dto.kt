@@ -95,6 +95,9 @@ internal data class ItemDto(
     val parentBackdropImageTags: List<String>? = null,
     val parentLogoItemId: String? = null,
     val parentLogoImageTag: String? = null,
+    /** The show's ClearArt (Jellyfin's "Art": a picture cut out on a clear ground) for its seasons and episodes. */
+    val parentArtItemId: String? = null,
+    val parentArtImageTag: String? = null,
     val seriesPrimaryImageTag: String? = null,
     val people: List<PersonDto>? = null,
     val locationType: String? = null,

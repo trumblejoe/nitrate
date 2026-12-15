@@ -281,6 +281,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         )
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.53f), 0.25f to Color.Transparent, 1f to Color.Transparent)))
                         if (cinematic) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to scrim(0.8f))))
+                        // Title theme: the title's own cutout (its ClearArt) standing beside the title, lit in its colour.
+                        dev.nitrate.core.themes.TitleThemes.detailsCutout(prefs, showLayout, item, server.clearArtUrl(item))?.let { cutout ->
+                            dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.82f).fillMaxWidth(0.62f).padding(end = 8.dp, bottom = 8.dp), rim = 4.dp)
+                        }
                         Box(Modifier.align(if (centred) Alignment.BottomCenter else Alignment.BottomStart).padding(horizontal = ScreenPadding)) { heroTitle() }
                     }
                 }

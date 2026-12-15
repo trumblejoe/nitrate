@@ -1740,6 +1740,12 @@ class JellyfinClient(
         return item.images.parentLogo?.let { image(parent, "Logo", it, maxWidth = 800) }
     }
 
+    override fun clearArtUrl(item: MediaItem): String? {
+        item.images.art?.let { return image(item.id, "Art", it, maxWidth = 1000) }
+        val parent = item.images.parentArtItemId ?: return null
+        return item.images.parentArt?.let { image(parent, "Art", it, maxWidth = 1000) }
+    }
+
     override fun personImageUrl(person: Person): String? = person.imageTag?.let { image(person.id, "Primary", it, maxHeight = 300) }
 
     // ---- Playback ----

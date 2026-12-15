@@ -945,6 +945,8 @@
     <string name="pages_credit_scenes">Skip to scenes in the credits</string>
     <string name="pages_audio_description">Audio description</string>
     <string name="pages_theme_music">Theme music</string>
+    <string name="pages_title_themes">Title themes</string>
+    <string name="pages_title_themes_detail">The title\'s own cutout artwork (ClearArt) stands beside its name, lit in its colour.</string>
     <string name="pages_group_chat">Group chat</string>
     <string name="pages_group_chat_detail">A watch group\'s conversation in the player</string>
     <string name="pages_hide_spoilers">Hide spoilers</string>
