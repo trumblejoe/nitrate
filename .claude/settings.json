@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "trumblejoe-skills": {
+      "source": {
+        "source": "github",
+        "repo": "trumblejoe/claude-skills"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "personal@trumblejoe-skills": true,
+    "car-negotiation@trumblejoe-skills": true
+  }
+}
