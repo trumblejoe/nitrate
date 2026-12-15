@@ -809,6 +809,9 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { DetailsScreen(it, "series-1", null) }
 
+    /** A collection's page: its artwork, how many are watched, Continue with the one under way, its titles in release order. */
+    @Test fun collectionPage() = shoot("phone-collection") { DetailsScreen(it, "c1", null) }
+
     @Test fun recap() = shoot("phone-recap", setup = { c -> c.pendingRecap = (c.server as dev.nitrate.testing.FakeServer).sampleRecap() }) { dev.nitrate.mobile.ui.RecapScreen(it) }
 
     @Test fun licenses() = shoot("phone-licenses") { dev.nitrate.mobile.ui.LicensesScreen() }

@@ -167,6 +167,7 @@ class FakeServer : MediaServer {
     override suspend fun instantMix(itemId: String) = tracks.shuffled()
     override suspend fun getItem(id: String) = when (id) {
         "p1" -> MediaItem("p1", "Rainy day", ItemKind.PLAYLIST)
+        "c1" -> MediaItem("c1", "Reel Classics", ItemKind.BOX_SET, overview = "Three films about the projection booth.")
         album.id -> album
         series.id -> series
         movies.id -> movies

@@ -94,6 +94,8 @@
     <string name="details_screen_title_theme">Title theme</string>
     <string name="settings_pages_title_themes_playlists">Title themes on playlists</string>
     <string name="settings_pages_title_themes_playlists_detail">The cutout artwork of the entry marked NEXT stands above the playlist's buttons.</string>
+    <string name="settings_pages_title_themes_collections">Title themes on collections</string>
+    <string name="settings_pages_title_themes_collections_detail">The cutout artwork of the title marked NEXT stands in the collection's artwork.</string>
     <string name="settings_pages_title_themes_home">Title themes on Home</string>
     <string name="settings_pages_title_themes_home_detail">In a row shown full screen, the title's cutout artwork stands in its picture.</string>
     <string name="settings_pages_shown_community_rating">Community rating</string>

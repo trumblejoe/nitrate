@@ -681,6 +681,12 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     }
                 }
                 item {
+                    val collections = dev.nitrate.core.pages.PageKeys.COLLECTIONS
+                    Toggle(stringResource(R.string.pages_title_themes_collections), stringResource(R.string.pages_title_themes_collections_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, collections)) {
+                        update { dev.nitrate.core.themes.TitleThemes.set(it, collections, !dev.nitrate.core.themes.TitleThemes.on(it, collections)) }
+                    }
+                }
+                item {
                     val home = dev.nitrate.core.pages.PageKeys.HOME
                     Toggle(stringResource(R.string.pages_title_themes_home), stringResource(R.string.pages_title_themes_home_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, home)) {
                         update { dev.nitrate.core.themes.TitleThemes.set(it, home, !dev.nitrate.core.themes.TitleThemes.on(it, home)) }

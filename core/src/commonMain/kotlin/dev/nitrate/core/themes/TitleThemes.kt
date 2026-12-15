@@ -13,8 +13,8 @@ import dev.nitrate.core.pages.ShowLayout
  * named here.
  */
 object TitleThemes {
-    /** The pages title themes are on for when the user hasn't chosen: details pages, Home and playlists. */
-    private val onByDefault = setOf(PageKeys.DETAILS, PageKeys.HOME, PageKeys.PLAYLISTS)
+    /** The pages title themes are on for when the user hasn't chosen: details pages, Home, playlists and collections. */
+    private val onByDefault = setOf(PageKeys.DETAILS, PageKeys.HOME, PageKeys.PLAYLISTS, PageKeys.COLLECTIONS)
 
     /** Whether title themes are on for [pageKey] (a `PageKeys` key). */
     fun on(prefs: DisplayPrefs, pageKey: String): Boolean = prefs.titleThemes[pageKey] ?: (pageKey in onByDefault)

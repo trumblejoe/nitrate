@@ -160,6 +160,11 @@ fun DetailsScreen(
     var focusedEpisode by remember { mutableStateOf<MediaItem?>(null) }
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(item.id, state.tracks.isEmpty()) { runCatching { playFocus.requestFocus() } }
+    // A collection has a page of its own, shaped like a playlist's.
+    if (item.kind == ItemKind.BOX_SET) {
+        CollectionPage(item, state.contents, repository, vm, playFocus, onPlay, onOpen, onPlayQueue, onManage, canCollect)
+        return
+    }
 
     // Watch partners on this show: spoiler hiding goes by whoever is furthest behind.
     val showId = if (item.kind == ItemKind.SERIES) item.id else item.seriesId

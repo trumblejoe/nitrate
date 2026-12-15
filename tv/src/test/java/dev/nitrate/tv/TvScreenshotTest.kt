@@ -4233,6 +4233,17 @@ class TvScreenshotTest {
         compose.onAllNodesWithText("Compact view").assertCountEquals(0)
     }
 
+    /** A collection's page: its titles in release order, how many are watched, Continue with the one under way (marked NEXT). */
+    @Test fun collectionPage() {
+        shoot("tv-collection", settleMs = 2_000) { c ->
+            dev.nitrate.tv.ui.details.DetailsScreen(c.server, "c1", null, onPlay = { _, _ -> }, onOpen = {})
+        }
+        compose.onAllNodesWithText("Reel Classics", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("3 titles", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Continue: Nitrate").onFirst().assertExists()
+        compose.onAllNodesWithText("NEXT").onFirst().assertExists()
+    }
+
     /** Opened from a "Continue your playlists" card: at that title's entry, scrolled to and focused (OK plays from there). */
     @Test fun videoPlaylistOpenedAtAnEntry() {
         shoot("tv-playlist-at-entry", settleMs = 2_000) { c ->

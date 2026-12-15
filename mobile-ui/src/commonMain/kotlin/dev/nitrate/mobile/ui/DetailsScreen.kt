@@ -182,6 +182,11 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         if (state.error != null) ErrorMessage(state.error!!, vm::load) else DetailsPlaceholder()
         return
     }
+    // A collection has a page of its own, shaped like a playlist's.
+    if (item.kind == ItemKind.BOX_SET) {
+        CollectionPage(actions, item, state.contents, vm)
+        return
+    }
     val server = actions.server
     val backdrop = server.backdropUrl(item) ?: server.imageUrl(item, maxHeight = 1080)
     val headerStill = server.backdropUrl(item) == null && spoilerStill(item)
@@ -919,7 +924,7 @@ private fun placesOf(actions: AppActions, item: MediaItem, season: MediaItem?, s
 
 /** Everything the action row leaves out: how it plays, moments, chat, lists, more like it, managing. */
 @Composable
-private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), onDismiss: () -> Unit) {
+internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), onDismiss: () -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val container = actions.container
     val video = item.isPlayable && !music

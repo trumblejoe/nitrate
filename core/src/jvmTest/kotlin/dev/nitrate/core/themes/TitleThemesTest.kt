@@ -20,6 +20,7 @@ class TitleThemesTest {
         assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.DETAILS))
         assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.HOME))
         assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.PLAYLISTS))
+        assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.COLLECTIONS))
         assertFalse(TitleThemes.on(DisplayPrefs(), PageKeys.library("films")))
     }
 

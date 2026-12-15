@@ -431,6 +431,22 @@
     <string name="customize_sheet_on_every_page">On every page</string>
     <string name="customize_sheet_this_section">This section</string>
     <string name="customize_sheet_this_page">This page</string>
+    <string name="collection_page_continue">Continue: %1$s</string>
+    <string name="collection_page_play_in_order">Play in order</string>
+    <string name="collection_page_from_start">Start over</string>
+    <string name="collection_page_shuffle">Shuffle</string>
+    <string name="collection_page_favourite">Favourite</string>
+    <string name="collection_page_more">More</string>
+    <string name="collection_page_edit">Edit</string>
+    <string name="collection_page_done">Done</string>
+    <string name="collection_page_next_badge">NEXT</string>
+    <string name="collection_page_watched">Watched</string>
+    <string name="collection_page_play_title">Play %1$s</string>
+    <string name="collection_page_remove_title">Remove %1$s from this collection</string>
+    <plurals name="collection_page_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
     <string name="customize_sheet_title_theme">Title theme</string>
     <string name="customize_sheet_title_theme_detail">In a row shown full screen, the title's own cutout artwork stands in its picture.</string>
     <string name="customize_sheet_everywhere">Everywhere</string>
