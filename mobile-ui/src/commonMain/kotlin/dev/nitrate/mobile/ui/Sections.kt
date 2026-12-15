@@ -214,7 +214,7 @@ fun SectionRows(
                 }
                 items(shown, key = { it.key }) { row ->
                     Box(Modifier.animateItem()) {
-                        androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(pageName, vm, libraryId) }) {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(pageName, vm, libraryId) }, LocalTitleThemePage provides dev.nitrate.core.pages.PageLooks.ownerOf(pageKey)) {
                             CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) })
                         }
                     }

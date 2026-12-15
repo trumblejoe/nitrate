@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,8 @@ import dev.nitrate.mobile.ui.res.customize_sheet_show_ratings
 import dev.nitrate.mobile.ui.res.customize_sheet_size
 import dev.nitrate.mobile.ui.res.customize_sheet_style
 import dev.nitrate.mobile.ui.res.customize_sheet_this_page
+import dev.nitrate.mobile.ui.res.customize_sheet_title_theme
+import dev.nitrate.mobile.ui.res.customize_sheet_title_theme_detail
 import dev.nitrate.mobile.ui.res.customize_sheet_this_row
 import dev.nitrate.mobile.ui.res.customize_sheet_this_section
 import dev.nitrate.mobile.ui.res.customize_sheet_title
@@ -106,7 +109,10 @@ fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDis
                 NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(Res.string.customize_sheet_everywhere)) })
             }
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (tab == 0) ListSections(list, actions, divider = false)
+                if (tab == 0) {
+                    ListSections(list, actions, divider = false)
+                    if (list == null && panel != null) TitleThemeSwitch(panel.vm.pageKey, actions)
+                }
                 else EverywhereSection(actions, onDismiss)
             }
         }
@@ -159,6 +165,19 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
         }
     }
     Text(state.options.gridLayout.phoneDetail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** This page's title theme: the cutout of the title shown full screen standing in its picture (core `themes/TitleThemes`), on or off. */
+@Composable
+private fun TitleThemeSwitch(pageKey: String, actions: AppActions) {
+    val owner = dev.nitrate.core.pages.PageLooks.ownerOf(pageKey)
+    val on = dev.nitrate.core.themes.TitleThemes.on(LocalDisplayPrefs.current, owner)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Toggle(stringResource(Res.string.customize_sheet_title_theme), stringResource(Res.string.customize_sheet_title_theme_detail), on) { v ->
+        val user = actions.server.userId ?: return@Toggle
+        val settings = actions.container.displaySettings
+        scope.launch { settings.savePrefs(user, dev.nitrate.core.themes.TitleThemes.set(settings.prefs(user).first(), owner, v)) }
+    }
 }
 
 /**

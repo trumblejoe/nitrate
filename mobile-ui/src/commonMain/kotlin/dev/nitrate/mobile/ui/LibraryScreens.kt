@@ -443,6 +443,18 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         LazyColumn(Modifier.padding(padding).fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Title theme: the cutout of what's NEXT standing over the playlist's buttons.
+                    val themePrefs = LocalDisplayPrefs.current
+                    val themed = videoNext?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && dev.nitrate.core.themes.TitleThemes.on(themePrefs, dev.nitrate.core.pages.PageKeys.PLAYLISTS) }
+                    if (themed != null) androidx.compose.runtime.key(dev.nitrate.core.themes.themeOwnerId(themed)) {
+                        val owner = dev.nitrate.core.themes.themeOwnerId(themed)
+                        dev.nitrate.showviews.look.rememberTitleCutout(actions.container.titleCutouts, owner, server.clearArtUrl(themed), owner)?.let { cutout ->
+                            val tint by dev.nitrate.mobile.platform.rememberArtworkColor(server.backdropUrl(themed, 320))
+                            val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(actions.container.titleThemes, owner, owner)
+                            dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.fillMaxWidth().height(220.dp), treatment = treatment,
+                                alignment = Alignment.BottomCenter, rim = 4.dp, still = dev.nitrate.core.themes.TitleThemes.still(themePrefs))
+                        }
+                    }
                     // Group or Individual: the playlist's pill (in one of the user's groups).
                     playlist?.let { ViewingPill(actions, it) }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

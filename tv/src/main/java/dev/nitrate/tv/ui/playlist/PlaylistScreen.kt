@@ -178,6 +178,19 @@ fun PlaylistScreen(
     val shown = dev.nitrate.tv.ui.partners.spoilerSafe(focused ?: pl)
     Box(Modifier.fillMaxSize()) {
         Backdrop(repository.backdropUrl(shown) ?: list.firstNotNullOfOrNull(repository::backdropUrl), Modifier.fillMaxSize())
+        // Title theme: the cutout of the entry in focus, else of what's NEXT, standing beside the header.
+        val themed = (focused ?: next)?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && dev.nitrate.core.themes.TitleThemes.on(prefsNow, dev.nitrate.core.pages.PageKeys.PLAYLISTS) }
+        if (themed != null) androidx.compose.runtime.key(dev.nitrate.core.themes.themeOwnerId(themed)) {
+            val owner = dev.nitrate.core.themes.themeOwnerId(themed)
+            dev.nitrate.showviews.look.rememberTitleCutout(dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleCutouts, owner, repository.clearArtUrl(themed), owner)?.let { cutout ->
+                val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleThemes, owner, owner)
+                dev.nitrate.showviews.look.TitleCutout(
+                    cutout, dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(shown)),
+                    Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = PagePadding).fillMaxWidth(0.38f).height(300.dp),
+                    treatment = treatment, still = dev.nitrate.core.themes.TitleThemes.still(prefsNow),
+                )
+            }
+        }
 
         Column(Modifier.fillMaxSize()) {
             header?.invoke()

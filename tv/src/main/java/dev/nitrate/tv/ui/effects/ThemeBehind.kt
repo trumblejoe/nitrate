@@ -121,3 +121,6 @@ fun rememberArtColor(url: String?): Color? {
     }
     return colour
 }
+
+/** Pages of posters (a library's grids): a title theme's cutout stands in the top half, above the posters. */
+internal const val GridCutoutBottom = 0.5f

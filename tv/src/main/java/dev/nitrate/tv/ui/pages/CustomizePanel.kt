@@ -377,6 +377,8 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
         Column {
             ThemeItem(prefs.pageThemes[owner], first.takeIf { !hasRows && !hasTabs }) { open = "theme" }
             BackgroundItem(prefs.pageBackdrops[owner]) { open = "background" }
+            val titleTheme = dev.nitrate.core.themes.TitleThemes.on(prefs, owner)
+            TitleThemeItem(titleTheme) { container.changePrefs { dev.nitrate.core.themes.TitleThemes.set(it, owner, !dev.nitrate.core.themes.TitleThemes.on(it, owner)) } }
         }
         when (open) {
             "theme" -> ThemeChoice(container, owner, name) { open = null }

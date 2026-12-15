@@ -19,6 +19,7 @@ class TitleThemesTest {
     @Test fun onForDetailsPagesAndHomeUntilChosen() {
         assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.DETAILS))
         assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.HOME))
+        assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.PLAYLISTS))
         assertFalse(TitleThemes.on(DisplayPrefs(), PageKeys.library("films")))
     }
 

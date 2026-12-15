@@ -391,7 +391,10 @@ fun BrowseLibrary(
     val shownIndex = when { focusedIndex >= 0 -> focusedIndex; lastFocused >= 0 -> lastFocused; else -> 0 }
     val shown = safeItems.getOrNull(shownIndex)
     val backdropUrl = shown?.let { repository.backdropUrl(it) }
-    dev.nitrate.tv.ui.effects.PageBackdropSlot(backdropUrl, clean = true)
+    // With a title theme on for the page, the focused title's cutout stands in the picture above the posters.
+    dev.nitrate.tv.ui.effects.PageBackdropSlot(backdropUrl, clean = true,
+        cutout = shown?.let(repository::clearArtUrl), cutoutOwner = shown?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
+        cutoutBottom = dev.nitrate.tv.ui.effects.GridCutoutBottom)
     // The picture whole behind the details; darker under the posters so their words read.
     val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
     if (backdropChoice.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)

@@ -399,6 +399,16 @@ internal fun ThemeChoice(container: AppContainer, pageKey: String, name: String,
 
 /** The page's background: the title's picture, a colour from it, a gradient or a flat colour. */
 @Composable
+internal fun TitleThemeItem(on: Boolean, onClick: () -> Unit) {
+    // The focused title's own cutout standing in the page's picture (core themes/TitleThemes), on or off for this page.
+    ListItem(
+        selected = false, onClick = onClick,
+        headlineContent = { Text(stringResource(R.string.page_setup_title_theme)) },
+        trailingContent = { Text(stringResource(if (on) R.string.page_setup_title_theme_on else R.string.page_setup_title_theme_off), color = dev.nitrate.tv.ui.theme.accentText()) },
+    )
+}
+
+@Composable
 internal fun BackgroundItem(choice: dev.nitrate.core.effects.PageBackdrop?, onClick: () -> Unit) {
     val c = choice ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
     ListItem(

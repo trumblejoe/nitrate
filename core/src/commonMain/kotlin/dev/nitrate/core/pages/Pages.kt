@@ -155,6 +155,8 @@ object PageKeys {
     const val HOME = "home"
     /** Every details page (films, shows, seasons, episodes): one setting for them all. */
     const val DETAILS = "details"
+    /** Every playlist's page (for title themes: the entry marked NEXT, or the one in focus). */
+    const val PLAYLISTS = "playlists"
     /** The "More from <studio/year/person>" pages (one setting for them all). */
     const val MORE_FROM = "more-from"
     fun library(id: String) = "library/$id"

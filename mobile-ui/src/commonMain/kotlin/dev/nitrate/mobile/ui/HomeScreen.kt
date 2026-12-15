@@ -543,5 +543,5 @@ fun timeLeft(item: MediaItem): String? {
     return if (left > 60_000) stringResource(Res.string.home_screen_time_left, formatRuntime(left).text()) else null
 }
 
-/** The page a row is on, for title themes (on or off per page): Home provides it; elsewhere none yet. */
+/** The page a row is on, for title themes (on or off per page): Home, libraries and your own pages provide it. */
 val LocalTitleThemePage = androidx.compose.runtime.compositionLocalOf<String?> { null }

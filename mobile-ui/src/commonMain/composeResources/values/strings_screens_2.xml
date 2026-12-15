@@ -431,6 +431,8 @@
     <string name="customize_sheet_on_every_page">On every page</string>
     <string name="customize_sheet_this_section">This section</string>
     <string name="customize_sheet_this_page">This page</string>
+    <string name="customize_sheet_title_theme">Title theme</string>
+    <string name="customize_sheet_title_theme_detail">In a row shown full screen, the title's own cutout artwork stands in its picture.</string>
     <string name="customize_sheet_everywhere">Everywhere</string>
     <string name="customize_sheet_view">View</string>
     <string name="customize_sheet_pattern">Pattern</string>
