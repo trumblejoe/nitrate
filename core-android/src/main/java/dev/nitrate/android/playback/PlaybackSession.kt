@@ -2291,11 +2291,23 @@ class PlaybackSession(
         nightMode.enabled = _nightModeOn.value
         nightMode.dialogueBoost = _dialogueBoostOn.value
         nightMode.fullerDialogue = mode == dev.nitrate.core.playback.SoundMode.FULLER_DIALOGUE
-        redecideAudio(wasActive, "Sound ${mode.name}", mode != dev.nitrate.core.playback.SoundMode.NORMAL)
+        val logged = redecideAudio(wasActive, "Sound ${mode.name}", mode != dev.nitrate.core.playback.SoundMode.NORMAL)
+        // Every change is written down, also between modes that decode alike (Fuller, Clearer, Night), so a report shows what was on when.
+        if (!logged) log("Sound ${mode.name}: ${processingLine()}")
         updateProcessing()
     }
 
-    private fun redecideAudio(wasActive: Boolean, what: String, on: Boolean) {
+    /** What the sound processing does now, for the log. */
+    private fun processingLine(saySource: Boolean = true): String { // English on purpose: the playback log
+        val on = listOfNotNull("fuller dialogue".takeIf { nightMode.fullerDialogue }, "dialogue boost".takeIf { nightMode.dialogueBoost }, "night mode".takeIf { nightMode.enabled })
+        if (on.isEmpty()) return "no sound processing"
+        if (!saySource) return on.joinToString(" and ")
+        val how = if (exo.audioFormat?.sampleMimeType?.let { it != MimeTypes.AUDIO_RAW && NightModeDecoding.decodeInstead(exo.audioFormat!!) } == true) "decoded here" else "on the decoded sound"
+        return "${on.joinToString(" and ")} ($how)"
+    }
+
+    /** Makes the player choose the sound path again when [nightMode] now needs it decoded here (or no longer does); true when it wrote a log line. */
+    private fun redecideAudio(wasActive: Boolean, what: String, on: Boolean): Boolean {
         val changed = wasActive != nightMode.active
         // AAC decoded here takes night mode's loudness settings as its decoder starts: started afresh, it takes the new ones.
         if (nightMode.enabled != aacNightAsked && exo.playbackState != Player.STATE_IDLE && exo.audioFormat?.sampleMimeType == MimeTypes.AUDIO_AAC && android.os.Build.VERSION.SDK_INT >= 28) {
@@ -2305,20 +2317,22 @@ class PlaybackSession(
             seekedAt = System.currentTimeMillis()
             exo.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             exo.trackSelectionParameters = params
-            return
+            return false
         }
         aacNightAsked = nightMode.enabled
         // Sound passed through to a receiver can't be evened out: switching the audio off and on
         // makes the player choose again, decoding it here while night mode is on (and passing it
         // through again once it's off).
         if (changed && exo.playbackState != Player.STATE_IDLE && exo.audioFormat?.sampleMimeType?.let { it != MimeTypes.AUDIO_RAW && NightModeDecoding.decodeInstead(exo.audioFormat!!) } == true) {
-            log("$what: ${if (on) "decoding the sound here" else "passing the sound through again"}")
+            log("$what: ${if (on) "decoding the sound here for ${processingLine(saySource = false)}" else "passing the sound through again"}")
             // The rebuffer this causes is Nitrate's own, not the network's: no stall.
             seekedAt = System.currentTimeMillis()
             val params = exo.trackSelectionParameters
             exo.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             exo.trackSelectionParameters = params
+            return true
         }
+        return false
     }
 
     /**
