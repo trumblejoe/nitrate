@@ -40,14 +40,12 @@ actual val playsThemeVideos: Boolean = true
 actual fun ThemeVideoSurface(video: ThemeVideo, modifier: Modifier, onShown: () -> Unit, onFailed: () -> Unit) {
     val show = rememberUpdatedState(onShown)
     val fail = rememberUpdatedState(onFailed)
-    val playing = remember(video.url) {
-        val url = NSURL.URLWithString(video.url)
-        val item = url?.let { AVPlayerItem(asset = AVURLAsset(uRL = it, options = mapOf<Any?, Any?>(HEADER_FIELDS to video.headers))) }
-        AVPlayer(playerItem = item).apply { muted = true }
+    val item = remember(video.url) {
+        NSURL.URLWithString(video.url)?.let { AVPlayerItem(asset = AVURLAsset(uRL = it, options = mapOf<Any?, Any?>(HEADER_FIELDS to video.headers))) }
     }
+    val playing = remember(item) { AVPlayer(playerItem = item).apply { muted = true } }
     DisposableEffect(playing) {
         val center = NSNotificationCenter.defaultCenter
-        val item = playing.currentItem
         // Round and round while the page is open.
         val looping = center.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, item, NSOperationQueue.mainQueue) { _ ->
             playing.seekToTime(CMTimeMake(0, 1))
@@ -77,7 +75,7 @@ actual fun ThemeVideoSurface(video: ThemeVideo, modifier: Modifier, onShown: () 
     // Apple gives no callback in Kotlin for these without key-value observing: asked a few times a second until one holds.
     LaunchedEffect(controller) {
         repeat(SHOWN_CHECKS) {
-            if (playing.currentItem?.status == AVPlayerItemStatusFailed || playing.currentItem == null) { fail.value(); return@LaunchedEffect }
+            if (item == null || item.status == AVPlayerItemStatusFailed) { fail.value(); return@LaunchedEffect }
             if (controller.readyForDisplay) { show.value(); return@LaunchedEffect }
             delay(CHECK_MS)
         }
