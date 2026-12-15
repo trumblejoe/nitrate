@@ -1180,6 +1180,9 @@ class AppContainer(
     val catalogs by lazy { dev.nitrate.android.comics.CatalogStore(server, platform.stores.plugins, platform.downloadEngine()) }
     val comics by lazy { dev.nitrate.android.comics.ComicLibrary(server, platform.cacheDir, platform.downloadEngine(), pdf = platform.pdfPages(), pictures = platform.pictureReader(), now = ::nowMs) }
 
+    /** Each show's own title-theme choices (`ttheme:<id>`). */
+    val titleThemes by lazy { dev.nitrate.android.themes.TitleThemeChoices(displaySettings) { server.userId } }
+
     /** Theme music behind details pages (each app's details screens ask for it; players stop it). */
     val themeMusic: dev.nitrate.android.playback.ThemeMusic by lazy { platform.themeMusic(server) }
 

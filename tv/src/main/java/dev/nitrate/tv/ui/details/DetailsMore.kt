@@ -1,6 +1,8 @@
 package dev.nitrate.tv.ui.details
 
 import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.text
+import kotlinx.coroutines.launch
 import androidx.tv.material3.ListItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -111,6 +113,12 @@ internal fun MorePanel(
     val makeTrackLabel = androidx.compose.ui.res.stringResource(dev.nitrate.tv.R.string.make_track_entry)
     val makeTracksLabel = androidx.compose.ui.res.stringResource(if (item.kind == ItemKind.SEASON) dev.nitrate.tv.R.string.make_tracks_entry_season else dev.nitrate.tv.R.string.make_tracks_entry_show)
     val fromYear = year?.let { stringResource(R.string.details_more_from_year, it.toString()) }
+    // The show's own title theme (its ClearArt drawn one way, or a different way each visit), where the page has one.
+    val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
+    val themeOwner = dev.nitrate.core.themes.themeOwnerId(item)
+    val themeChoices = container?.titleThemes?.takeIf { !easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && repository.clearArtUrl(item) != null }
+    val themeChoice = themeChoices?.let { remember(it, themeOwner) { it.choice(themeOwner) }.collectAsState(dev.nitrate.core.themes.TitleThemeChoice()).value }
+    val themeChoiceLabel = themeChoice?.label?.text()
     if (open == null) {
         val first = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss) {
@@ -121,6 +129,7 @@ internal fun MorePanel(
                 if (video && ("notes" in features || "moments" in features)) add(Triple(stringResource(R.string.details_more_group_notes), null, { open = "moments" }))
                 if (together) add(Triple(stringResource(R.string.details_more_watch_group), null, { open = "together" }))
                 if (item.isPlayable || item.kind == ItemKind.SERIES) add(Triple(stringResource(R.string.details_more_add_to_list), null, { open = "add" }))
+                if (themeChoiceLabel != null) add(Triple(stringResource(R.string.details_more_title_theme), themeChoiceLabel, { open = "ttheme" }))
                 studio?.let { add(Triple(stringResource(R.string.details_more_more_from, it), null, { onDismiss(); onBrowse(it, it, null) })) }
                 year?.let { add(Triple(stringResource(R.string.details_more_more_from, it.toString()), null, { onDismiss(); onBrowse(fromYear.orEmpty(), null, it) })) }
                 if (onManage != null) add(Triple(stringResource(R.string.details_more_manage), null, { onDismiss(); onManage(item.id) }))
@@ -153,6 +162,7 @@ internal fun MorePanel(
         "plays" -> if (checkPlayback != null) CheckPlaybackDialog(item, checkPlayback, applyPlaybackFix, onDismiss) else PlaybackDecisionDialog(repository, item, onDismiss)
         "moments" -> GroupNotesDialog(repository, item, { at -> onPlayFrom(item, at) }, onDismiss)
         "add" -> dev.nitrate.tv.ui.lists.AddToListDialog(repository, item, canCollect, onDismiss)
+        "ttheme" -> if (themeChoices != null && themeChoice != null) TitleThemeDialog(themeChoice, { themeChoices.save(themeOwner, it) }, onDismiss)
         "comic" -> dev.nitrate.tv.ui.comics.ComicInfoDialog(repository, item, onDismiss)
         "together" -> if (container != null) {
             val info by container.partners.collectAsState()
@@ -200,4 +210,24 @@ internal fun CheckPlaybackDialog(
         canApply = { it is dev.nitrate.core.playback.PlaybackFix.Change || it is dev.nitrate.core.playback.PlaybackFix.UseVersion },
         sendLog = dev.nitrate.tv.ui.pages.LocalTvContainer.current?.takeIf { it.lastPlaybackLog(item.id) != null }?.let { c -> { c.sendLastPlaybackLog(item.id) } },
     )
+}
+
+/** A show's own title theme: changing each visit, or one treatment always. */
+@Composable
+private fun TitleThemeDialog(current: dev.nitrate.core.themes.TitleThemeChoice, save: suspend (dev.nitrate.core.themes.TitleThemeChoice) -> Unit, onDismiss: () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val first = remember { FocusRequester() }
+    dev.nitrate.tv.ui.lists.TvDialog(onDismiss) {
+        Text(stringResource(R.string.details_more_title_theme), style = MaterialTheme.typography.headlineSmall)
+        dev.nitrate.core.themes.TitleThemeChoice.offered.forEach { choice ->
+            ListItem(
+                selected = choice == current,
+                onClick = { scope.launch { save(choice); onDismiss() } },
+                headlineContent = { Text(choice.label.text()) },
+                supportingContent = if (choice == current) { { Text(dev.nitrate.core.words.words("ttheme_in_use").text()) } } else null,
+                modifier = if (choice == current) Modifier.focusRequester(first) else Modifier,
+            )
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 }

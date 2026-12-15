@@ -352,7 +352,10 @@ fun RowsPage(
         // One at a time the caption sits in a corner with its own shade: the picture whole, as the
         // screensaver shows it. Stacked keeps the wash for the summary over the top left.
         // The picture whole on every arrangement (no wash over it): words get the caption's own shade or box.
-        dev.nitrate.tv.ui.effects.PageBackdropSlot(artKey?.let(artFor) ?: focused?.let(repository::backdropUrl), clean = true)
+        // With a title theme on, the focused title's cutout stands in the picture above the rows.
+        dev.nitrate.tv.ui.effects.PageBackdropSlot(artKey?.let(artFor) ?: focused?.let(repository::backdropUrl), clean = true,
+            cutout = focused?.takeIf { artKey == null }?.let(repository::clearArtUrl), cutoutOwner = focused?.let { dev.nitrate.core.themes.themeOwnerId(it) },
+            cutoutBottom = if (oneAtATime) 1f else RowsCutoutBottom)
         if (!oneAtATime && activeShowcase == null) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
         androidx.compose.animation.AnimatedVisibility(
             visible = styleNote != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(),
@@ -806,3 +809,6 @@ private val RowLastSaver = androidx.compose.runtime.saveable.Saver<androidx.comp
     save = { m -> ArrayList(m.flatMap { listOf(it.key, it.value) }) },
     restore = { l -> mutableStateMapOf<String, String>().apply { l.chunked(2).forEach { (k, v) -> put(k, v) } } },
 )
+
+/** Stacked rows: the cutout's feet stand where the rows begin, so it never sits behind them. */
+private const val RowsCutoutBottom = 0.6f

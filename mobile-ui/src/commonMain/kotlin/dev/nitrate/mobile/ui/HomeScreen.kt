@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -183,7 +184,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                         items(s.rows, key = { it.key }) { row ->
                             // Rows added or removed by a reload slide and fade rather than jump.
                             Box(Modifier.animateItem()) {
-                                androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(homeName, vm, null) }) {
+                                androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(homeName, vm, null) }, LocalTitleThemePage provides PageKeys.HOME) {
                                     CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) })
                                 }
                             }
@@ -488,6 +489,18 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
         )
         // Dark at the top for the row's name, and deep at the bottom for the title and buttons.
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.60f), 0.18f to Color.Transparent, 0.45f to Color.Transparent, 1f to scrim(0.95f))))
+        // Title theme (on for this page): the title's own cutout standing in the picture, above its name and buttons.
+        val page = LocalTitleThemePage.current
+        val cutout = server.clearArtUrl(item)?.takeIf { page != null && dev.nitrate.core.themes.TitleThemes.on(prefs, page) }
+        if (cutout != null) {
+            val tint by rememberArtworkColor(server.fullShowcaseImage(item, portrait))
+            val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(actions.container.titleThemes, dev.nitrate.core.themes.themeOwnerId(item), item.id)
+            dev.nitrate.showviews.look.TitleCutout(
+                cutout, tint,
+                Modifier.align(Alignment.TopEnd).fillMaxWidth(if (portrait) 0.9f else 0.5f).fillMaxHeight(if (portrait) 0.58f else 0.8f).padding(top = 72.dp, end = 8.dp),
+                treatment = treatment, rim = 4.dp, still = dev.nitrate.core.themes.TitleThemes.still(prefs),
+            )
+        }
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = ScreenPadding, end = ScreenPadding, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -527,3 +540,6 @@ fun timeLeft(item: MediaItem): String? {
     val left = (runtime * (1 - pct / 100)).toLong()
     return if (left > 60_000) stringResource(Res.string.home_screen_time_left, formatRuntime(left).text()) else null
 }
+
+/** The page a row is on, for title themes (on or off per page): Home provides it; elsewhere none yet. */
+val LocalTitleThemePage = androidx.compose.runtime.compositionLocalOf<String?> { null }

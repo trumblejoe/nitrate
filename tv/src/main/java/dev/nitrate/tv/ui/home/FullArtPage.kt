@@ -186,8 +186,6 @@ fun FullArtPage(
             .focusRequester(pageFocus)
             .focusable(),
     ) {
-        // The picture (or the page's chosen background) and the theme over it, drawn by the menu.
-        dev.nitrate.tv.ui.effects.PageBackdropSlot(repository.backdropUrl(item), clean = true)
       androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.effects.LocalCardFx provides fx) {
         // Sparks over the whole picture, under the caption.
         Box(Modifier.fillMaxSize().then(Modifier.cardFx(item.id, click = false)))
@@ -197,6 +195,10 @@ fun FullArtPage(
         // or two, in a bottom corner that alternates side from one title to the next.
         val corner = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionCorner
         val (capTop, capEnd) = corner.resolve(current)
+        // The picture (or the page's chosen background) and the theme over it, drawn by the menu; with a
+        // title theme on, the title's cutout on the side the caption leaves free.
+        dev.nitrate.tv.ui.effects.PageBackdropSlot(repository.backdropUrl(item), clean = true,
+            cutout = repository.clearArtUrl(item), cutoutOwner = dev.nitrate.core.themes.themeOwnerId(item), cutoutAtStart = capEnd)
         // From below (or above) and from the caption's own side, so light pictures keep it readable.
         dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (corner.centred) null else capEnd)
         AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.id },

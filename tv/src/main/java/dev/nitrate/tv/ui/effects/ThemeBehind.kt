@@ -39,6 +39,12 @@ class ThemeBehind {
      */
     var clean by mutableStateOf(false)
     var titles by mutableIntStateOf(0)
+    /** The focused title's title-theme cutout (its ClearArt), and whose theme it is (core `themes/themeOwnerId`). */
+    var cutout by mutableStateOf<String?>(null)
+    var cutoutOwner by mutableStateOf<String?>(null)
+    /** Where the page leaves room for it: the start side (the caption is at the end), and how far down its feet stand (a share of the page's height). */
+    var cutoutAtStart by mutableStateOf(false)
+    var cutoutBottom by mutableStateOf(1f)
 }
 
 val LocalThemeBehind = staticCompositionLocalOf<ThemeBehind?> { null }
@@ -49,7 +55,16 @@ val LocalThemeBehind = staticCompositionLocalOf<ThemeBehind?> { null }
  * (previews, tests) the picture is drawn here.
  */
 @Composable
-fun PageBackdropSlot(url: String?, modifier: Modifier = Modifier, clean: Boolean = false) {
+fun PageBackdropSlot(
+    url: String?,
+    modifier: Modifier = Modifier,
+    clean: Boolean = false,
+    /** The focused title's title-theme cutout and its owner; the menu draws it when title themes are on for the page. */
+    cutout: String? = null,
+    cutoutOwner: String? = null,
+    cutoutAtStart: Boolean = false,
+    cutoutBottom: Float = 1f,
+) {
     val behind = LocalThemeBehind.current
     if (behind == null) {
         if (clean) dev.nitrate.tv.ui.components.CleanBackdrop(url, modifier.fillMaxSize()) else Backdrop(url, modifier.fillMaxSize())
@@ -57,9 +72,12 @@ fun PageBackdropSlot(url: String?, modifier: Modifier = Modifier, clean: Boolean
     }
     DisposableEffect(behind) {
         behind.titles++
-        onDispose { behind.titles--; if (behind.titles == 0) behind.artwork = null }
+        onDispose { behind.titles--; if (behind.titles == 0) { behind.artwork = null; behind.cutout = null } }
     }
-    SideEffect { behind.artwork = url; behind.clean = clean }
+    SideEffect {
+        behind.artwork = url; behind.clean = clean
+        behind.cutout = cutout; behind.cutoutOwner = cutoutOwner; behind.cutoutAtStart = cutoutAtStart; behind.cutoutBottom = cutoutBottom
+    }
 }
 
 /** The page's backdrop as chosen; [artwork] is the focused title's picture (null: none to follow). */

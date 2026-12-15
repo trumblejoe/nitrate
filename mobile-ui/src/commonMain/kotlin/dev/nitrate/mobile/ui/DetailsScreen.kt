@@ -86,6 +86,7 @@ import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.make_tracks_entry_season
 import dev.nitrate.mobile.ui.res.make_tracks_entry_show
 import dev.nitrate.mobile.ui.res.details_screen_add_to_list
+import dev.nitrate.mobile.ui.res.details_screen_title_theme
 import dev.nitrate.mobile.ui.res.details_screen_albums
 import dev.nitrate.mobile.ui.res.details_screen_back
 import dev.nitrate.mobile.ui.res.details_screen_by_artist
@@ -283,7 +284,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         if (cinematic) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to scrim(0.8f))))
                         // Title theme: the title's own cutout (its ClearArt) standing beside the title, lit in its colour.
                         dev.nitrate.core.themes.TitleThemes.detailsCutout(prefs, showLayout, item, server.clearArtUrl(item))?.let { cutout ->
-                            dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.82f).fillMaxWidth(0.62f).padding(end = 8.dp, bottom = 8.dp), rim = 4.dp)
+                            // A different treatment each visit (kept while the page is in the back stack, so coming back from the player is the same visit).
+                            val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(actions.container.titleThemes, dev.nitrate.core.themes.themeOwnerId(item), item.id)
+                            dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.82f).fillMaxWidth(0.62f).padding(end = 8.dp, bottom = 8.dp), rim = 4.dp,
+                                treatment = treatment, still = dev.nitrate.core.themes.TitleThemes.still(prefs))
                         }
                         Box(Modifier.align(if (centred) Alignment.BottomCenter else Alignment.BottomStart).padding(horizontal = ScreenPadding)) { heroTitle() }
                     }
@@ -921,6 +925,14 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
     val year = item.productionYear
     val standings by container.groupStandings.collectAsState()
     val together = dev.nitrate.core.partners.TogetherRow.titleOf(item, standings) in standings
+    // The show's own title theme (its ClearArt drawn one way, or a different way each visit), where the page has one.
+    val prefs = LocalDisplayPrefs.current
+    val themeOwner = dev.nitrate.core.themes.themeOwnerId(item)
+    val themeOn = !prefs.easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && actions.server.clearArtUrl(item) != null
+    val themeChoice by remember(themeOwner) { container.titleThemes.choice(themeOwner) }.collectAsState(dev.nitrate.core.themes.TitleThemeChoice())
+    val themeChoiceLabel = themeChoice.label.text()
+    val inUse = dev.nitrate.core.words.words("ttheme_in_use").text()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // A choice opening a dialog replaces the sheet with it; one going elsewhere closes it.
     if (open == null) ChoiceSheet(item.displayTitle, onDismiss, onChoose = {}) { entry ->
         // Where it belongs: "Go to show", "Go to season".
@@ -930,6 +942,7 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
         // In one of the user's watch groups: the same choices as a long press on its Watching together card.
         if (together) entry(stringResource(Res.string.details_screen_watch_group), null) { open = "together" }
         if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) entry(stringResource(Res.string.details_screen_add_to_list), null) { open = "add" }
+        if (themeOn) entry(stringResource(Res.string.details_screen_title_theme), themeChoiceLabel) { open = "ttheme" }
         studio?.let { entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) } }
         year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) } }
         if (canManage) entry(stringResource(Res.string.details_screen_manage), null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
@@ -950,6 +963,11 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)
         "maketracks" -> MakeTracksDialog(actions, item, onDismiss)
+        "ttheme" -> ChoiceSheet(stringResource(Res.string.details_screen_title_theme), onDismiss) { entry ->
+            dev.nitrate.core.themes.TitleThemeChoice.offered.forEach { choice ->
+                entry(choice.label.text(), inUse.takeIf { choice == themeChoice }) { scope.launch { container.titleThemes.save(themeOwner, choice) } }
+            }
+        }
     }
 }
 

@@ -186,7 +186,10 @@ fun DetailsScreen(
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), strength = if (showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC) 0.8f else 1f, centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
         // Title theme: the title's own cutout (its ClearArt) standing beside the title, lit in its colour.
         dev.nitrate.core.themes.TitleThemes.detailsCutout(prefs, showLayout, item, repository.clearArtUrl(item))?.let { cutout ->
-            dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.9f).fillMaxWidth(0.46f).padding(end = 48.dp, bottom = 24.dp))
+            // A different treatment each visit (kept while the page is in the back stack, so coming back from the player is the same visit).
+            val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleThemes, dev.nitrate.core.themes.themeOwnerId(item), item.id)
+            dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.9f).fillMaxWidth(0.46f).padding(end = 48.dp, bottom = 24.dp),
+                treatment = treatment, still = dev.nitrate.core.themes.TitleThemes.still(prefs))
         }
         val wash = when (showLayout) { dev.nitrate.core.pages.ShowLayout.MAGAZINE -> 0.86f; dev.nitrate.core.pages.ShowLayout.POSTER -> 0.5f; else -> 0f }
         if (wash > 0f) { val ground = MaterialTheme.colorScheme.background; Box(Modifier.fillMaxSize().drawBehind { drawRect(ground.copy(alpha = wash)) }) }

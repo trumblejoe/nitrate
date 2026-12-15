@@ -278,6 +278,8 @@ import dev.nitrate.mobile.ui.res.settings_pages_sync_scripts_with
 import dev.nitrate.mobile.ui.res.settings_pages_theme_music
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_detail
+import dev.nitrate.mobile.ui.res.settings_pages_title_themes_home
+import dev.nitrate.mobile.ui.res.settings_pages_title_themes_home_detail
 import dev.nitrate.mobile.ui.res.settings_pages_three_d
 import dev.nitrate.mobile.ui.res.settings_pages_tone_mapping
 import dev.nitrate.mobile.ui.res.settings_pages_h264_profiles
@@ -774,6 +776,12 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
         val details = dev.nitrate.core.pages.PageKeys.DETAILS
         Toggle(stringResource(Res.string.settings_pages_title_themes), stringResource(Res.string.settings_pages_title_themes_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, details)) { v ->
             update { dev.nitrate.core.themes.TitleThemes.set(it, details, v) }
+        }
+    }
+    item(key = "title-themes-home") {
+        val home = dev.nitrate.core.pages.PageKeys.HOME
+        Toggle(stringResource(Res.string.settings_pages_title_themes_home), stringResource(Res.string.settings_pages_title_themes_home_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, home)) { v ->
+            update { dev.nitrate.core.themes.TitleThemes.set(it, home, v) }
         }
     }
 }

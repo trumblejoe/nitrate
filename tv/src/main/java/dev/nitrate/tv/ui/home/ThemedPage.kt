@@ -95,6 +95,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.themes.besidePageTheme
 
 /**
  * What's behind and in front of a page, kept for as long as the page frame shows (so switching tabs
@@ -120,7 +121,15 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ni
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.effects.LocalThemeBehind provides behind) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             if (behind.titles > 0 || !backdrop.followsTitle) dev.nitrate.tv.ui.effects.PageBackground(backdrop, behind.artwork, clean = behind.clean)
-            if (themed) dev.nitrate.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, depths = dev.nitrate.tv.ui.effects.BEHIND)
+            // Title theme: the focused title's cutout between the theme's far layer and its middle one
+            // (snow falls in front of it); the title theme's own embers give way to a theme or occasion.
+            val cutout = rememberSettledCutout(behind).takeIf { pageKey != null && dev.nitrate.core.themes.TitleThemes.on(prefs, pageKey) }
+            if (themed) dev.nitrate.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, depths = if (cutout != null) setOf(dev.nitrate.tv.ui.effects.Depth.BACK) else dev.nitrate.tv.ui.effects.BEHIND)
+            if (cutout != null) {
+                val pageThemeShowing = themed && prefs.effects.on && (theme != null && theme != dev.nitrate.core.effects.PageTheme.NONE || occasion != null)
+                CutoutLayer(cutout, behind, pageThemeShowing, dev.nitrate.core.themes.TitleThemes.still(prefs), clear)
+                if (themed) dev.nitrate.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, depths = setOf(dev.nitrate.tv.ui.effects.Depth.MID))
+            }
             // The page's own layout, and the Customize panel held here so it outlives the page's
             // redraws (a row's new style, rows ↔ full-screen artwork).
             val customize = host ?: remember { dev.nitrate.tv.ui.pages.CustomizeHost() }
@@ -138,3 +147,39 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ni
         }
     }
 }
+
+/** The page's cutout once focus has rested on its title a moment (so pressing along a row doesn't flash every title's), with its owner. */
+@Composable
+private fun rememberSettledCutout(behind: dev.nitrate.tv.ui.effects.ThemeBehind): Pair<String, String>? {
+    var settled by remember { androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null) }
+    val now = behind.cutout?.let { it to (behind.cutoutOwner ?: it) }
+    androidx.compose.runtime.LaunchedEffect(now) {
+        if (now != null) kotlinx.coroutines.delay(CutoutSettleMs)
+        settled = now
+    }
+    return settled
+}
+
+/** The cutout, on the side the page leaves free, a new treatment for each title (core `themes/TitleThemeVisits`). */
+@Composable
+private fun CutoutLayer(cutout: Pair<String, String>, behind: dev.nitrate.tv.ui.effects.ThemeBehind, pageThemeShowing: Boolean, still: Boolean, clear: Modifier) {
+    val (url, owner) = cutout
+    val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleThemes, owner, url).besidePageTheme(pageThemeShowing)
+    val tint = dev.nitrate.tv.ui.effects.rememberArtColor(behind.artwork)
+    val start = behind.cutoutAtStart
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().then(clear)) {
+        androidx.compose.runtime.key(url) {
+            dev.nitrate.showviews.look.TitleCutout(
+                url, tint,
+                Modifier.align(if (start) androidx.compose.ui.Alignment.TopStart else androidx.compose.ui.Alignment.TopEnd)
+                    .padding(start = if (start) 72.dp else 0.dp, end = if (start) 0.dp else 72.dp)
+                    .fillMaxWidth(0.46f).height(maxHeight * behind.cutoutBottom),
+                treatment = treatment,
+                alignment = if (start) androidx.compose.ui.Alignment.BottomStart else androidx.compose.ui.Alignment.BottomEnd,
+                still = still,
+            )
+        }
+    }
+}
+
+private const val CutoutSettleMs = 450L

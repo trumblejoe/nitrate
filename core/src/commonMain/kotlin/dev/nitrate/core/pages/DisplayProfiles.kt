@@ -46,6 +46,8 @@ object DisplayProfiles {
      * are dropped ([OLD_PLAYLIST_RECORD]).
      */
     const val PLAYLIST_RECORD = "plrecord:"
+    /** One entry per show or film with its own title-theme choices ("ttheme:<id>", core `themes/TitleThemeChoice`); belongs to the profile. */
+    const val TITLE_THEME = "ttheme:"
     /** The old records' entries, removed wherever they're found. */
     const val OLD_PLAYLIST_RECORD = "plrec:"
 

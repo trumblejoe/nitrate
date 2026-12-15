@@ -2266,7 +2266,15 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_theme_music">Theme music</string>
     <string name="ssearch_theme_music_find">theme songs details pages</string>
     <string name="ssearch_title_themes">Title themes</string>
-    <string name="ssearch_title_themes_find">clearart cutout artwork character details pages</string>
+    <string name="ssearch_title_themes_find">clearart cutout artwork character details pages home duotone halftone</string>
+    <!-- Title themes (core themes/TitleTreatment): how a title's cutout is drawn -->
+    <string name="ttheme_each_visit">Changes each visit</string>
+    <string name="ttheme_in_use">In use</string>
+    <string name="ttheme_duotone">Duotone</string>
+    <string name="ttheme_halftone">Halftone</string>
+    <string name="ttheme_rim_light">Rim light</string>
+    <string name="ttheme_speed_lines">Speed lines</string>
+    <string name="ttheme_particles">Particles</string>
     <string name="ssearch_picture_in_picture">Picture-in-picture</string>
     <string name="ssearch_picture_in_picture_find">pip small window</string>
     <string name="ssearch_show_missing_episodes">Show missing episodes</string>

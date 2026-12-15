@@ -674,6 +674,12 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         update { dev.nitrate.core.themes.TitleThemes.set(it, details, !dev.nitrate.core.themes.TitleThemes.on(it, details)) }
                     }
                 }
+                item {
+                    val home = dev.nitrate.core.pages.PageKeys.HOME
+                    Toggle(stringResource(R.string.pages_title_themes_home), stringResource(R.string.pages_title_themes_home_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, home)) {
+                        update { dev.nitrate.core.themes.TitleThemes.set(it, home, !dev.nitrate.core.themes.TitleThemes.on(it, home)) }
+                    }
+                }
                 // The group's conversation in the player (it was in What's shown).
                 item { Toggle(stringResource(R.string.pages_group_chat), stringResource(R.string.pages_group_chat_detail), prefs.chatOn) { update { it.copy(chatOn = !it.chatOn) } } }
                 item { Heading(stringResource(R.string.pages_heading_everywhere), dev.nitrate.core.settings.SettingScope.EVERYWHERE) }

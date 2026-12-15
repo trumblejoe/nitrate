@@ -947,8 +947,11 @@
     <string name="pages_credit_scenes">Skip to scenes in the credits</string>
     <string name="pages_audio_description">Audio description</string>
     <string name="pages_theme_music">Theme music</string>
-    <string name="pages_title_themes">Title themes</string>
-    <string name="pages_title_themes_detail">The title\'s own cutout artwork (ClearArt) stands beside its name, lit in its colour.</string>
+    <string name="pages_title_themes">Title themes on details pages</string>
+    <string name="pages_title_themes_detail">The title\'s own cutout artwork (ClearArt) stands beside its name, drawn a different way each visit.</string>
+    <string name="details_more_title_theme">Title theme</string>
+    <string name="pages_title_themes_home">Title themes on Home</string>
+    <string name="pages_title_themes_home_detail">The focused title\'s cutout artwork stands in its picture. With a page theme, the two are drawn together.</string>
     <string name="pages_group_chat">Group chat</string>
     <string name="pages_group_chat_detail">A watch group\'s conversation in the player</string>
     <string name="pages_hide_spoilers">Hide spoilers</string>
