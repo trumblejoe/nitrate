@@ -88,6 +88,10 @@ class TvScreenshotTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    /** Where a test that runs over a minute waits, printed into its results (railSettingsCheckupDot takes about 190 s on GitHub only). */
+    @get:Rule
+    val slow = dev.nitrate.testing.SlowTestDump()
+
     private fun shoot(name: String, setup: suspend (AppContainer) -> Unit = {}, act: () -> Unit = {}, settleMs: Long = 1_000, content: @Composable (AppContainer) -> Unit) {
         val container = AppContainer(compose.activity, "test", "0", serverOverride = FakeServer())
         runBlocking {
