@@ -3,8 +3,12 @@ package dev.nitrate.core.themes
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.MediaSegment
+import dev.nitrate.core.model.MediaSource
+import dev.nitrate.core.model.StreamKind
 import dev.nitrate.core.model.SegmentKind
 import dev.nitrate.core.pages.DisplayPrefs
+import dev.nitrate.core.playback.DeviceCapabilities
+import dev.nitrate.core.playback.PlayerEngine
 
 /**
  * Openings behind details pages: a show's opening titles (the intro its first season's episodes mark
@@ -46,4 +50,38 @@ object TitleOpenings {
     /** An episode's opening among its [segments]: its intro, when it's an opening's length. */
     fun opening(segments: List<MediaSegment>): MediaSegment? =
         segments.firstOrNull { it.kind == SegmentKind.INTRO && it.endMs - it.startMs in SHORTEST_MS..LONGEST_MS }
+
+    /** The containers Apple's player reads (an MKV episode can't play behind the iPhone's page). */
+    private val APPLE_CONTAINERS = setOf("mp4", "m4v", "mov")
+
+    /**
+     * Whether this device plays [source]'s picture behind a page without strain. A backdrop never
+     * goes to a software decoder or the server: on Android (Media3) the device's own hardware decoder
+     * must take the codec, the size, 10-bit and the profile, Dolby Vision profile 5 only where it's
+     * listed (decoded as plain HEVC it comes out green and purple), and 4K only where the decoder says
+     * it keeps up at 4K; Apple's player only MP4 and MOV; mpv (Windows, the iPhone's mpv) everything.
+     * Unknown streams count against it.
+     */
+    fun playsHere(source: MediaSource, caps: DeviceCapabilities): Boolean {
+        val video = source.streams.firstOrNull { it.kind == StreamKind.VIDEO } ?: return false
+        val codec = video.codec?.lowercase() ?: return false
+        return when (caps.engine) {
+            PlayerEngine.MPV -> true
+            PlayerEngine.APPLE -> source.container?.lowercase()?.split(",")?.any { it.trim() in APPLE_CONTAINERS } == true && codec in setOf("h264", "hevc")
+            PlayerEngine.MEDIA3 -> {
+                val decoder = caps.video[codec]?.takeIf { it.hardware } ?: return false
+                val width = video.width ?: return false
+                val height = video.height ?: return false
+                val fits = (width <= decoder.maxWidth && height <= decoder.maxHeight) || (height <= decoder.maxWidth && width <= decoder.maxHeight)
+                val tenBit = (video.bitDepth ?: 8) <= 8 || decoder.tenBit
+                val profile = video.profile?.lowercase()?.let { it !in decoder.missingProfiles } ?: true
+                val dolbyVision = video.dvProfile != 5 || 5 in caps.dolbyVisionProfiles
+                val pace = height <= UHD_FROM || (decoder.fps4k ?: 0f) >= (video.frameRate ?: 30f)
+                fits && tenBit && profile && dolbyVision && pace
+            }
+        }
+    }
+
+    /** Pictures taller than this are 4K for [playsHere]'s pace check. */
+    private const val UHD_FROM = 1088
 }

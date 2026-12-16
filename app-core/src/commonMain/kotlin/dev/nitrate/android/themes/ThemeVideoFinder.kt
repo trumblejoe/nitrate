@@ -3,6 +3,7 @@ package dev.nitrate.android.themes
 import dev.nitrate.android.nowMs
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.playback.DeviceCapabilities
 import dev.nitrate.core.themes.ThemeVideos
 import dev.nitrate.core.themes.TitleOpenings
 import kotlinx.coroutines.sync.Mutex
@@ -21,7 +22,7 @@ data class ThemeVideo(val url: String, val headers: Map<String, String>, val sta
  * Each asked once per title (openings once per show) and kept while the app runs, per account; only
  * ever asked while the switch for it is on.
  */
-class ThemeVideoFinder(private val server: MediaServer) {
+class ThemeVideoFinder(private val server: MediaServer, private val capabilities: () -> DeviceCapabilities) {
     private val lock = Mutex()
     private val found = HashMap<String, String?>()
     private val openings = HashMap<String, ThemeVideo?>()
@@ -63,10 +64,21 @@ class ThemeVideoFinder(private val server: MediaServer) {
         made.getOrNull().also { if (made.isSuccess) openings[k] = it }
     }
 
+    /**
+     * [video] didn't play here (the player failed): it isn't offered again while the app runs, for
+     * [item]'s show (an opening) or [item] (a theme video).
+     */
+    suspend fun failed(item: MediaItem, video: ThemeVideo) = lock.withLock {
+        TitleOpenings.showOf(item)?.let { show -> if (openings[key(show)] == video) openings[key(show)] = null }
+        if (found[key(item.id)]?.let(::video) == video) found[key(item.id)] = null
+    }
+
     private suspend fun findOpening(show: String): ThemeVideo? {
         val season = TitleOpenings.firstSeason(server.seasons(show)) ?: return null
         for (episode in TitleOpenings.episodesToTry(server.episodes(show, season.id))) {
             val stretch = TitleOpenings.opening(server.mediaSegments(episode.id)) ?: continue
+            // Only a file this device decodes in hardware: never a struggling decoder behind the page.
+            if (!TitleOpenings.playsHere(server.mediaSource(episode.id), capabilities())) continue
             val url = server.themeVideoUrl(episode.id) ?: return null
             return ThemeVideo(url, headers(), stretch.startMs, stretch.endMs)
         }

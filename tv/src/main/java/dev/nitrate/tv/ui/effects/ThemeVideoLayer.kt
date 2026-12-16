@@ -22,6 +22,7 @@ import dev.nitrate.core.themes.ThemeVideos
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.tv.ui.components.backdropShade
 import dev.nitrate.tv.ui.pages.LocalTvContainer
+import kotlinx.coroutines.launch
 
 /**
  * [item]'s theme video, else its show's opening (core `themes/ThemeVideos`, `themes/TitleOpenings`;
@@ -40,11 +41,12 @@ internal fun ThemeVideoLayer(item: MediaItem, strength: Float, centred: Boolean)
     val video by produceState(finder.known(item, videos, openings), item.id, videos, openings) { value = finder.find(item, videos, openings) }
     val v = video ?: return
     var shown by remember(v.url) { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(ThemeVideos.FADE_IN_MS), label = "theme video")
     val bg = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }) {
         val show = rememberUpdatedState({ shown = true })
-        val fail = rememberUpdatedState({ shown = false })
+        val fail = rememberUpdatedState({ shown = false; scope.launch { finder.failed(item, v) } })
         androidx.compose.runtime.key(v.url) {
             AndroidView(factory = { ThemeVideoView(it, v, onShown = { show.value() }, onFailed = { fail.value() }) }, modifier = Modifier.fillMaxSize(), onRelease = { it.release() })
         }

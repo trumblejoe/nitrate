@@ -80,9 +80,16 @@ class ThemeVideoView(
         player.release()
     }
 
-    override fun onRenderedFirstFrame() = onShown()
+    override fun onRenderedFirstFrame() {
+        android.util.Log.i("NitrateThemeVideo", "Backdrop video showing: ${player.videoFormat?.let { "${it.sampleMimeType} ${it.width}x${it.height}" }}") // English on purpose: log only
+        onShown()
+    }
 
-    override fun onPlayerError(error: PlaybackException) = onFailed()
+    override fun onPlayerError(error: PlaybackException) {
+        // Written down for problem reports (Android's log goes with them).
+        android.util.Log.w("NitrateThemeVideo", "Backdrop video failed (${error.errorCodeName}), format ${player.videoFormat}", error) // English on purpose: log only
+        onFailed()
+    }
 
     override fun onVideoSizeChanged(videoSize: VideoSize) {
         if (videoSize.width == 0 || videoSize.height == 0) return
