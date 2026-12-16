@@ -1,7 +1,8 @@
 name: Build
 
 # Tests what a push or pull request changed, and only that:
-#  - "android": the Kotlin apps and core (Gradle tests, the iOS compile check, debug APKs);
+#  - "android": the Kotlin apps and core (Gradle tests, the iOS compile check, debug APKs), run as
+#    four parts side by side ("android-parts") and summed up in the one "android" result;
 #  - "companion": the Jellyfin server plugin's tests.
 # A change to documentation only runs neither. Release (release.yml) waits for these two jobs on
 # the same commit and skips its own tests when both passed, so a release never tests twice.
@@ -39,11 +40,38 @@ jobs:
           echo "$files"
           python3 tools/changed-parts.py $files >> "$GITHUB_OUTPUT"
 
-  android:
+  # The Gradle side, split across machines that run at once (about 10 minutes instead of 20+):
+  # the TV app's screenshot tests take two, its single test class split by the tests' first letters
+  # (tv/build.gradle.kts, -PtestShard); the phone app one; core, the shared modules, Windows and
+  # the iOS compile check one. Each builds only what its tests need.
+  android-parts:
     needs: changes
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      # Every part runs to the end, so one failing still shows how the others did.
+      fail-fast: false
+      matrix:
+        include:
+          - part: shared
+            # KMP core: jvmTest is not part of `test`; the iOS compile catches JVM-only APIs in
+            # commonMain. `test` includes :desktop:test (the Windows app's window and player, with
+            # fakes; no libmpv here). The two apps' tests run in their own parts.
+            tasks: test -x :tv:test -x :mobile:test :core:jvmTest :core:compileKotlinIosArm64
+          - part: tv-1
+            # The FFmpeg audio decoder isn't built here (tests don't need it; release.yml builds it),
+            # so these debug APKs leave DTS/TrueHD to the server.
+            tasks: :tv:test -PtestShard=1 :tv:assembleDebug
+            apk: tv/build/outputs/apk/debug/*.apk
+            apk-name: nitrate-tv-debug
+          - part: tv-2
+            tasks: :tv:test -PtestShard=2
+          - part: mobile
+            tasks: :mobile:test :mobile:assembleDebug
+            apk: mobile/build/outputs/apk/debug/*.apk
+            apk-name: nitrate-mobile-debug
+    name: android (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -54,35 +82,45 @@ jobs:
         with:
           packages: "platforms;android-37.2"
       - uses: gradle/actions/setup-gradle@v4
-      # The FFmpeg audio decoder isn't built here (tests don't need it; release.yml builds it), so
-      # these debug APKs leave DTS/TrueHD to the server.
-      # KMP core: jvmTest is not part of `test`; the iOS compile catches JVM-only APIs in commonMain.
-      # `test` includes :desktop:test (the Windows app's window and player, with fakes; no libmpv here).
-      - run: ./gradlew test :core:jvmTest :core:compileKotlinIosArm64 assembleDebug --console=plain
+      - run: ./gradlew ${{ matrix.tasks }} --console=plain
       - uses: actions/upload-artifact@v4
+        if: matrix.apk
         with:
-          name: nitrate-tv-debug
-          path: tv/build/outputs/apk/debug/*.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nitrate-mobile-debug
-          path: mobile/build/outputs/apk/debug/*.apk
+          name: ${{ matrix.apk-name }}
+          path: ${{ matrix.apk }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: |
             mobile/build/outputs/roborazzi/*.png
             tv/build/outputs/roborazzi/*.png
             desktop/build/outputs/desktop/*.png
+          if-no-files-found: ignore
       # When tests fail, their results with each failure's message (the log shows only the line).
       # Always kept (small): each test's time, to compare runs when a screen gets slower.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}
           path: "**/build/test-results/**/*.xml"
           retention-days: 7
+          if-no-files-found: ignore
+
+  # One result for the whole Gradle side, under the name release.yml reads ("android"): passed only
+  # when every part passed. Skipped, like the parts, when nothing of the Gradle side changed.
+  android:
+    needs: [changes, android-parts]
+    if: always() && needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          PARTS: ${{ needs.android-parts.result }}
+        run: |
+          echo "android parts: $PARTS"
+          [ "$PARTS" = "success" ]
 
   # The Nitrate Companion server plugin (C#, for Jellyfin's own .NET version).
   companion:

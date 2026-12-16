@@ -68,6 +68,20 @@ android {
         // Screenshot tests write PNGs to build/outputs/roborazzi (see ScreenshotTest).
         unitTests.all {
             it.systemProperty("roborazzi.test.record", "true")
+            // -PtestShard=1|2: half of the tests each, so CI runs them on two machines at once
+            // (build.yml). The screenshot tests are one class, so they're split by first letter:
+            // r and s (about half the time) plus every other class in 1, the other letters in 2.
+            (project.findProperty("testShard") as String?)?.let { shard ->
+                val otherLetters = ('a'..'z').filter { c -> c != 'r' && c != 's' }
+                it.filter {
+                    isFailOnNoMatchingTests = false
+                    when (shard) {
+                        "1" -> otherLetters.forEach { c -> excludeTestsMatching("*.TvScreenshotTest.$c*") }
+                        "2" -> otherLetters.forEach { c -> includeTestsMatching("*.TvScreenshotTest.$c*") }
+                        else -> error("testShard is 1 or 2") // English on purpose: a build setting's error
+                    }
+                }
+            }
             // SceneGalleryTest: -Pscenes=THEME,THEME draws those themes as pictures.
             (project.findProperty("scenes") as String?)?.let { s -> it.systemProperty("scenes", s) }
             (project.findProperty("sceneTimes") as String?)?.let { s -> it.systemProperty("sceneTimes", s) }
