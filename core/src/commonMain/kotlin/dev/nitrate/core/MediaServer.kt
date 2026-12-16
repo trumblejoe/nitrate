@@ -1142,6 +1142,9 @@ interface MediaServer {
     /** The libraries the skip marks overview counts, nothing counted yet (Companion feature `skipslibraries`, admins). */
     suspend fun skipLibraries(): List<dev.nitrate.core.companion.SkipLibraryName> = unsupported()
 
+    /** [libraryId]'s shows and films by name, nothing counted, filtered by [query] (Companion feature `skipslibraries`, admins). */
+    suspend fun skipNames(libraryId: String, query: String?): List<dev.nitrate.core.companion.SkipTitleName> = unsupported()
+
     /**
      * Shows and films with their skip marks (feature `skips`, admins), in [libraryId] or all,
      * filtered by [query]; [gaps] puts those missing the most first.

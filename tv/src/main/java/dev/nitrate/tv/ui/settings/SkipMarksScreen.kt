@@ -44,6 +44,7 @@ import dev.nitrate.core.companion.SkipMark
 import dev.nitrate.core.companion.SkipMarks
 import dev.nitrate.core.companion.SkipOverview
 import dev.nitrate.core.companion.SkipTitle
+import dev.nitrate.core.companion.SkipTitleName
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.delay
@@ -69,7 +70,10 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     var titles by remember { mutableStateOf<List<SkipTitle>?>(null) }
     var libraryId by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
-    var gaps by rememberSaveable { mutableStateOf(true) }
+    var gapsChosen by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // By name to begin with where the Companion lists names at once; most missing first needs the library counted.
+    val gaps = gapsChosen ?: !oneAtATime
+    var byName by remember { mutableStateOf<List<SkipTitleName>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     val context = LocalContext.current
@@ -83,9 +87,9 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
             runCatching { container.server.skipOverview() }.onSuccess { overview = it; names = it.libraries.map { l -> SkipLibraryName(l.id, l.name, l.off) }; counted = it.libraries.associateBy { l -> l.id } }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.said().toString()) }
         }
     }
-    LaunchedEffect(oneAtATime, libraryId) {
+    LaunchedEffect(oneAtATime, libraryId, gaps) {
         val id = libraryId ?: return@LaunchedEffect
-        if (!oneAtATime || id in counted) return@LaunchedEffect
+        if (!oneAtATime || !gaps || id in counted) return@LaunchedEffect
         runCatching { container.server.skipOverview(id) }
             .onSuccess { o -> waiting = waiting + (id to o); counted = counted + o.libraries.associateBy { it.id } }
             .onFailure { error = context.getString(R.string.skip_marks_unreachable, it.said().toString()) }
@@ -95,7 +99,14 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
         // Every library at once walks every episode on the server: only one library at a time.
         if (oneAtATime && libraryId == null) return@LaunchedEffect
         titles = null
+        byName = null
         delay(300)
+        val id = libraryId
+        if (oneAtATime && !gaps && id != null) {
+            // Names only: Jellyfin reads the shows and films, never their episodes, so this answers at once.
+            runCatching { container.server.skipNames(id, query) }.onSuccess { byName = it }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.said().toString()) }
+            return@LaunchedEffect
+        }
         runCatching { container.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.said().toString()) }
     }
     LaunchedEffect(names != null) { repeat(5) { runCatching { first.requestFocus() }; delay(60) } }
@@ -130,7 +141,7 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     supportingContent = {
                         if (l == null) {
                             Text(
-                                stringResource(if (libraryId == named.id) R.string.skip_marks_counting_now else R.string.skip_marks_not_counted),
+                                stringResource(if (libraryId == named.id && gaps) R.string.skip_marks_counting_now else R.string.skip_marks_not_counted),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (named.off) Text(stringResource(R.string.skip_marks_switched_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -152,8 +163,8 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvTextField(query, { query = it }, placeholder = stringResource(R.string.skip_marks_find), modifier = Modifier.widthIn(max = 600.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(gaps, { gaps = true }) { Text(stringResource(R.string.skip_marks_most_missing)) }
-                        FilterChip(!gaps, { gaps = false }) { Text(stringResource(R.string.skip_marks_by_name)) }
+                        FilterChip(gaps, { gapsChosen = true }) { Text(stringResource(R.string.skip_marks_most_missing)) }
+                        FilterChip(!gaps, { gapsChosen = false }) { Text(stringResource(R.string.skip_marks_by_name)) }
                     }
                 }
             }
@@ -167,7 +178,16 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     modifier = Modifier.widthIn(max = 1200.dp),
                 )
             }
-            if (titles?.isEmpty() == true) item { Text(stringResource(R.string.skip_marks_nothing_by_name), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(byName.orEmpty(), key = { "n-" + it.id }) { t ->
+                ListItem(
+                    selected = false,
+                    onClick = { onOpen(t.id) },
+                    headlineContent = { Text(t.name + (t.year?.let { " ($it)" } ?: "")) },
+                    trailingContent = { Text(stringResource(if (t.show) R.string.skip_marks_show else R.string.skip_marks_film)) },
+                    modifier = Modifier.widthIn(max = 1200.dp),
+                )
+            }
+            if (titles?.isEmpty() == true || byName?.isEmpty() == true) item { Text(stringResource(R.string.skip_marks_nothing_by_name), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

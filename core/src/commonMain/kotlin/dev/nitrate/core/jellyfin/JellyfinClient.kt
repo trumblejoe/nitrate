@@ -2255,6 +2255,7 @@ class JellyfinClient(
     override suspend fun creditsReport(itemId: String) = companionApi.creditsReport(itemId)
     override suspend fun skipOverview(libraryId: String?) = companionApi.skipOverview(libraryId)
     override suspend fun skipLibraries() = companionApi.skipLibraries()
+    override suspend fun skipNames(libraryId: String, query: String?) = companionApi.skipNames(libraryId, query)
     override suspend fun skipTitles(libraryId: String?, query: String?, gaps: Boolean) = companionApi.skipTitles(libraryId, query, gaps)
     override suspend fun skipDetail(itemId: String) = companionApi.skipDetail(itemId)
     override suspend fun skipHints(seriesId: String, season: Int?) = companionApi.skipHints(seriesId, season)

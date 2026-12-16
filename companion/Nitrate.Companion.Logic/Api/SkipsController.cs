@@ -36,6 +36,13 @@ public record SkipLibrary(Guid Id, string Name, int Films, int Shows, int Episod
 /// <param name="Off">The Companion is switched off among the library's media segment providers.</param>
 public record SkipLibraryName(Guid Id, string Name, bool Off);
 
+/// <summary>A show or film by name only, before anything in it is counted.</summary>
+/// <param name="Id">The show or film.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Year">Its year.</param>
+/// <param name="Show">A show (else a film).</param>
+public record SkipTitleName(Guid Id, string Name, int? Year, bool Show);
+
 /// <summary>Every library's skip marks.</summary>
 /// <param name="Libraries">Each library with films or episodes.</param>
 /// <param name="CreditEpisodesWaiting">Episodes whose credits aren't read yet (a night reads them for <paramref name="CreditHoursPerNight"/>, newest first).</param>
@@ -242,6 +249,37 @@ public class SkipsController : ControllerBase
         }
 
         return Ok(new SkipOverview(libraries, waiting, CreditScanJob.EpisodeBudget.TotalHours));
+    }
+
+    /// <summary>
+    /// One library's shows and films by name, nothing counted: only the shows and films themselves are
+    /// read from Jellyfin's database, never their episodes, so a large library answers at once. [q]
+    /// filters by name. At most [limit].
+    /// </summary>
+    [HttpGet("Names")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<IReadOnlyList<SkipTitleName>> Names([FromQuery] Guid libraryId, [FromQuery] string? q, [FromQuery] int limit = 2000)
+    {
+        if (Refused() is { } refused)
+        {
+            return refused;
+        }
+
+        var found = _library.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { BaseItemKind.Series, BaseItemKind.Movie },
+            Recursive = true,
+            IsVirtualItem = false,
+            AncestorIds = new[] { libraryId },
+            NameContains = string.IsNullOrWhiteSpace(q) ? null : q.Trim(),
+        });
+        return Ok(found
+            .Where(i => i is Series || !string.IsNullOrEmpty(i.Path))
+            .Select(i => new SkipTitleName(i.Id, i.Name, i.ProductionYear, i is Series))
+            .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.Year)
+            .Take(Math.Clamp(limit, 1, 5000))
+            .ToList());
     }
 
     /// <summary>

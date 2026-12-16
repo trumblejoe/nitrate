@@ -14,7 +14,10 @@ import kotlinx.serialization.Serializable
 object SkipMarks {
     const val FEATURE = "skips"
 
-    /** The libraries listed at once and counted one at a time ([dev.nitrate.core.MediaServer.skipLibraries]). */
+    /**
+     * The libraries ([dev.nitrate.core.MediaServer.skipLibraries]) and a library's shows and films
+     * ([dev.nitrate.core.MediaServer.skipNames]) listed at once; a library counted only when asked.
+     */
     const val LIBRARIES_FEATURE = "skipslibraries"
 
     /** An episode as the page names it: "S1 E2 · Chestnut"; a film by its name. */
@@ -132,6 +135,15 @@ data class SkipLibraryName(
     val name: String,
     /** The Companion is switched off among the library's media segment providers. */
     val off: Boolean = false,
+)
+
+/** A show or film by name, before anything in it is counted. */
+@Serializable
+data class SkipTitleName(
+    val id: String,
+    val name: String,
+    val year: Int? = null,
+    val show: Boolean = false,
 )
 
 /** Every library's marks. */
