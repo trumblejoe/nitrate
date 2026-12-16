@@ -43,6 +43,34 @@ public record SkipLibraryName(Guid Id, string Name, bool Off);
 /// <param name="Show">A show (else a film).</param>
 public record SkipTitleName(Guid Id, string Name, int? Year, bool Show);
 
+/// <summary>
+/// What a show or film has had found, without counting: at least one intro, recap, final credits or
+/// scene in the credits (marks reported wrong don't count).
+/// </summary>
+/// <param name="Id">The show or film.</param>
+/// <param name="Intro">An intro found.</param>
+/// <param name="Recap">A recap found.</param>
+/// <param name="Credits">Final credits found.</param>
+/// <param name="Scenes">A scene in the credits found.</param>
+public record SkipFinds(Guid Id, bool Intro, bool Recap, bool Credits, bool Scenes)
+{
+    /// <summary>Whether anything was found.</summary>
+    public bool Any => Intro || Recap || Credits || Scenes;
+
+    /// <summary>What [id]'s episodes (or the film itself) have had found, from their kept results.</summary>
+    public static SkipFinds Of(Guid id, IEnumerable<IntroResult?> intros, IEnumerable<CreditResult?> credits)
+    {
+        var found = intros.Where(r => r != null).Select(r => r!.Effective()).ToList();
+        var read = credits.Where(r => r != null).Select(r => r!.Effective()).ToList();
+        return new SkipFinds(
+            id,
+            found.Any(r => r.Intro != null),
+            found.Any(r => r.Recap != null),
+            read.Any(r => r.OutroStartMs != null),
+            read.Any(r => r.Skips.Count > 0));
+    }
+}
+
 /// <summary>Every library's skip marks.</summary>
 /// <param name="Libraries">Each library with films or episodes.</param>
 /// <param name="CreditEpisodesWaiting">Episodes whose credits aren't read yet (a night reads them for <paramref name="CreditHoursPerNight"/>, newest first).</param>
@@ -154,6 +182,9 @@ public class SkipsController : ControllerBase
 
     /// <summary>Each library's counts as last counted: counting a large library walks every episode.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (DateTimeOffset At, SkipLibrary? Library, int Waiting)> Counted = new();
+
+    /// <summary>Each show's or film's finds as last looked at.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (DateTimeOffset At, SkipFinds Finds)> FindsKept = new();
 
     /// <summary>
     /// The libraries the overview counts, at once: names and whether the Companion is switched off
@@ -280,6 +311,55 @@ public class SkipsController : ControllerBase
             .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.Year)
             .Take(Math.Clamp(limit, 1, 5000))
             .ToList());
+    }
+
+    /// <summary>
+    /// What each of a library's shows and films has had found (only those with something), without
+    /// counting: each show's episodes are asked of Jellyfin as ids only, and their results are already
+    /// in memory. Each title's finds are kept for <see cref="CountsKeptFor"/>.
+    /// </summary>
+    [HttpGet("Finds")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<IReadOnlyList<SkipFinds>> Finds([FromQuery] Guid libraryId)
+    {
+        if (Refused() is { } refused)
+        {
+            return refused;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var finds = new List<SkipFinds>();
+        foreach (var title in _library.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { BaseItemKind.Series, BaseItemKind.Movie },
+            Recursive = true,
+            IsVirtualItem = false,
+            AncestorIds = new[] { libraryId },
+        }))
+        {
+            if (!FindsKept.TryGetValue(title.Id, out var kept) || now - kept.At >= CountsKeptFor)
+            {
+                IReadOnlyList<Guid> ids = title is Series
+                    ? _library.GetItemIds(new InternalItemsQuery
+                    {
+                        IncludeItemTypes = new[] { BaseItemKind.Episode },
+                        Recursive = true,
+                        IsVirtualItem = false,
+                        AncestorIds = new[] { title.Id },
+                    })
+                    : new[] { title.Id };
+                kept = (now, SkipFinds.Of(title.Id, ids.Select(_intros.Get), ids.Select(_credits.Get)));
+                FindsKept[title.Id] = kept;
+            }
+
+            if (kept.Finds.Any)
+            {
+                finds.Add(kept.Finds);
+            }
+        }
+
+        return Ok(finds);
     }
 
     /// <summary>
@@ -465,6 +545,7 @@ public class SkipsController : ControllerBase
         {
             _creditJob.ReadSoon(film);
             Counted.Clear();
+        FindsKept.Clear();
             return Accepted();
         }
 
@@ -476,6 +557,7 @@ public class SkipsController : ControllerBase
         _introJob.CheckShowSoon(series.Id);
         _creditJob.CheckShowSoon(series.Id);
         Counted.Clear();
+        FindsKept.Clear();
         return Accepted();
     }
 

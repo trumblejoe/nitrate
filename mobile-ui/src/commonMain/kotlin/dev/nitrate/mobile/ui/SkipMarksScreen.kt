@@ -3,7 +3,9 @@ package dev.nitrate.mobile.ui
 import dev.nitrate.android.words.said
 import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +45,7 @@ import dev.nitrate.core.companion.SkipMarks
 import dev.nitrate.core.companion.SkipOverview
 import dev.nitrate.core.companion.SkipTitle
 import dev.nitrate.core.companion.SkipTitleName
+import dev.nitrate.core.companion.SkipFinds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
@@ -65,6 +68,11 @@ import dev.nitrate.mobile.ui.res.skip_marks_episodes
 import dev.nitrate.mobile.ui.res.skip_marks_film
 import dev.nitrate.mobile.ui.res.skip_marks_films
 import dev.nitrate.mobile.ui.res.skip_marks_find
+import dev.nitrate.mobile.ui.res.skip_marks_found_nothing
+import dev.nitrate.mobile.ui.res.skip_marks_found_scene
+import dev.nitrate.mobile.ui.res.skip_marks_found_credits
+import dev.nitrate.mobile.ui.res.skip_marks_found_recap
+import dev.nitrate.mobile.ui.res.skip_marks_found_intro
 import dev.nitrate.mobile.ui.res.skip_marks_held
 import dev.nitrate.mobile.ui.res.skip_marks_held_nothing
 import dev.nitrate.mobile.ui.res.skip_marks_intro_mark
@@ -117,6 +125,8 @@ fun SkipMarksScreen(actions: AppActions) {
     // By name to begin with where the Companion lists names at once; most missing first needs the library counted.
     val gaps = gapsChosen ?: !oneAtATime
     var byName by remember { mutableStateOf<List<SkipTitleName>?>(null) }
+    // Each library's titles with something found (absent: nothing yet), kept while the page is open.
+    var finds by remember { mutableStateOf(mapOf<String, Map<String, SkipFinds>>()) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(available, oneAtATime) {
         if (!available) return@LaunchedEffect
@@ -127,6 +137,11 @@ fun SkipMarksScreen(actions: AppActions) {
         } else {
             runCatching { actions.server.skipOverview() }.onSuccess { overview = it; names = it.libraries.map { l -> SkipLibraryName(l.id, l.name, l.off) }; counted = it.libraries.associateBy { l -> l.id } }.onFailure { error = getString(Res.string.server_unreachable, it.said().toString()) }
         }
+    }
+    LaunchedEffect(oneAtATime, libraryId) {
+        val id = libraryId ?: return@LaunchedEffect
+        if (!oneAtATime || id in finds) return@LaunchedEffect
+        runCatching { actions.server.skipFinds(id) }.onSuccess { found -> finds = finds + (id to found.associateBy { it.id }) }
     }
     LaunchedEffect(oneAtATime, libraryId, gaps) {
         val id = libraryId ?: return@LaunchedEffect
@@ -211,10 +226,34 @@ fun SkipMarksScreen(actions: AppActions) {
                 ListItem(
                     modifier = Modifier.clickable { actions.nav.navigate(SkipDetailRoute(t.id)) },
                     headlineContent = { Text(t.name + (t.year?.let { " ($it)" } ?: "")) },
+                    supportingContent = finds[libraryId]?.let { found -> { FoundMarks(found[t.id]) } },
                     trailingContent = { Text(stringResource(if (t.show) Res.string.skip_marks_show else Res.string.skip_marks_film), style = MaterialTheme.typography.labelMedium) },
                 )
             }
             if (titles?.isEmpty() == true || byName?.isEmpty() == true) item { Text(stringResource(Res.string.skip_marks_nothing_by_name), Modifier.padding(ScreenPadding), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+/** What a title has had found, as marks ("Intro", "Credits"…), or that nothing has been found yet. */
+@Composable
+private fun FoundMarks(found: SkipFinds?) {
+    val marks = listOfNotNull(
+        found?.intro?.takeIf { it }?.let { stringResource(Res.string.skip_marks_found_intro) },
+        found?.recap?.takeIf { it }?.let { stringResource(Res.string.skip_marks_found_recap) },
+        found?.credits?.takeIf { it }?.let { stringResource(Res.string.skip_marks_found_credits) },
+        found?.scenes?.takeIf { it }?.let { stringResource(Res.string.skip_marks_found_scene) },
+    )
+    if (marks.isEmpty()) {
+        Text(stringResource(Res.string.skip_marks_found_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+        marks.forEach { mark ->
+            Text(
+                mark,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
         }
     }
 }

@@ -956,6 +956,10 @@ class FakeServer : MediaServer {
         .map { dev.nitrate.core.companion.SkipTitleName(it.id, it.name, it.year, it.show) }
         .sortedBy { it.name }
 
+    override suspend fun skipFinds(libraryId: String) = skipTitlesAnswer
+        .map { dev.nitrate.core.companion.SkipFinds(it.id, (it.intros?.found ?: 0) > 0, it.recaps > 0, it.credits.found > 0, it.withScenes > 0) }
+        .filter { it.intro || it.recap || it.credits || it.scenes }
+
     var skipTitlesAsked = mutableListOf<Triple<String?, String?, Boolean>>()
     override suspend fun skipTitles(libraryId: String?, query: String?, gaps: Boolean): List<dev.nitrate.core.companion.SkipTitle> {
         skipTitlesAsked += Triple(libraryId, query, gaps)

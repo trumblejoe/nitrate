@@ -1145,6 +1145,9 @@ interface MediaServer {
     /** [libraryId]'s shows and films by name, nothing counted, filtered by [query] (Companion feature `skipslibraries`, admins). */
     suspend fun skipNames(libraryId: String, query: String?): List<dev.nitrate.core.companion.SkipTitleName> = unsupported()
 
+    /** What each of [libraryId]'s shows and films has had found, only those with something (Companion feature `skipslibraries`, admins). */
+    suspend fun skipFinds(libraryId: String): List<dev.nitrate.core.companion.SkipFinds> = unsupported()
+
     /**
      * Shows and films with their skip marks (feature `skips`, admins), in [libraryId] or all,
      * filtered by [query]; [gaps] puts those missing the most first.

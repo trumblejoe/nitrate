@@ -170,7 +170,7 @@ public class CompanionController : ControllerBase
         // Final credits are read for episodes too (an Outro for every episode with credits on a plain background).
         features.Add("skips");
         // Skip marks without waiting: the libraries (GET /Nitrate/Skips/Libraries) and a library's shows and films by name
-        // (Names) at once; one library's counts only when asked (Overview?libraryId=), kept 10 minutes.
+        // (Names) at once, then what each has had found (Finds); one library's counts only when asked (Overview?libraryId=), kept 10 minutes.
         features.Add("skipslibraries");
         // Only once the timing middleware is known to be in the server's pipeline.
         if (_queryTimes.Active)

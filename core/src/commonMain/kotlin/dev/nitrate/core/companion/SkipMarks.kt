@@ -146,6 +146,16 @@ data class SkipTitleName(
     val show: Boolean = false,
 )
 
+/** What a show or film has had found, without counting (marks reported wrong don't count). */
+@Serializable
+data class SkipFinds(
+    val id: String,
+    val intro: Boolean = false,
+    val recap: Boolean = false,
+    val credits: Boolean = false,
+    val scenes: Boolean = false,
+)
+
 /** Every library's marks. */
 @Serializable
 data class SkipOverview(

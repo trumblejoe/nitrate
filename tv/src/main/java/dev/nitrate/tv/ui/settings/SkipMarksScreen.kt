@@ -3,7 +3,9 @@ package dev.nitrate.tv.ui.settings
 import dev.nitrate.android.words.said
 import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,6 +47,7 @@ import dev.nitrate.core.companion.SkipMarks
 import dev.nitrate.core.companion.SkipOverview
 import dev.nitrate.core.companion.SkipTitle
 import dev.nitrate.core.companion.SkipTitleName
+import dev.nitrate.core.companion.SkipFinds
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.delay
@@ -74,6 +77,8 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     // By name to begin with where the Companion lists names at once; most missing first needs the library counted.
     val gaps = gapsChosen ?: !oneAtATime
     var byName by remember { mutableStateOf<List<SkipTitleName>?>(null) }
+    // Each library's titles with something found (absent: nothing yet), kept while the page is open.
+    var finds by remember { mutableStateOf(mapOf<String, Map<String, SkipFinds>>()) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     val context = LocalContext.current
@@ -86,6 +91,11 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
         } else {
             runCatching { container.server.skipOverview() }.onSuccess { overview = it; names = it.libraries.map { l -> SkipLibraryName(l.id, l.name, l.off) }; counted = it.libraries.associateBy { l -> l.id } }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.said().toString()) }
         }
+    }
+    LaunchedEffect(oneAtATime, libraryId) {
+        val id = libraryId ?: return@LaunchedEffect
+        if (!oneAtATime || id in finds) return@LaunchedEffect
+        runCatching { container.server.skipFinds(id) }.onSuccess { found -> finds = finds + (id to found.associateBy { it.id }) }
     }
     LaunchedEffect(oneAtATime, libraryId, gaps) {
         val id = libraryId ?: return@LaunchedEffect
@@ -183,11 +193,35 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     selected = false,
                     onClick = { onOpen(t.id) },
                     headlineContent = { Text(t.name + (t.year?.let { " ($it)" } ?: "")) },
+                    supportingContent = finds[libraryId]?.let { found -> { FoundMarks(found[t.id]) } },
                     trailingContent = { Text(stringResource(if (t.show) R.string.skip_marks_show else R.string.skip_marks_film)) },
                     modifier = Modifier.widthIn(max = 1200.dp),
                 )
             }
             if (titles?.isEmpty() == true || byName?.isEmpty() == true) item { Text(stringResource(R.string.skip_marks_nothing_by_name), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+/** What a title has had found, as marks ("Intro", "Credits"…), or that nothing has been found yet. */
+@Composable
+private fun FoundMarks(found: SkipFinds?) {
+    val marks = listOfNotNull(
+        found?.intro?.takeIf { it }?.let { stringResource(R.string.skip_marks_found_intro) },
+        found?.recap?.takeIf { it }?.let { stringResource(R.string.skip_marks_found_recap) },
+        found?.credits?.takeIf { it }?.let { stringResource(R.string.skip_marks_found_credits) },
+        found?.scenes?.takeIf { it }?.let { stringResource(R.string.skip_marks_found_scene) },
+    )
+    if (marks.isEmpty()) {
+        Text(stringResource(R.string.skip_marks_found_nothing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        marks.forEach { mark ->
+            Text(
+                mark,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
         }
     }
 }

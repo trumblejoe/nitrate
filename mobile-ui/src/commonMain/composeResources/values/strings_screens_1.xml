@@ -446,6 +446,11 @@
     </plurals>
     <string name="skip_marks_film">Film</string>
     <string name="skip_marks_show">Show</string>
+    <string name="skip_marks_found_intro">Intro</string>
+    <string name="skip_marks_found_recap">Recap</string>
+    <string name="skip_marks_found_credits">Credits</string>
+    <string name="skip_marks_found_scene">Scene in the credits</string>
+    <string name="skip_marks_found_nothing">Nothing found yet</string>
     <string name="skip_marks_nothing_by_name">Nothing by that name</string>
     <string name="skip_marks_title_intros">Intros %1$d of %2$d</string>
     <string name="skip_marks_title_recaps">Recaps %1$d</string>

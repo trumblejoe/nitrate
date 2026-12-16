@@ -488,6 +488,10 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     suspend fun skipLibraries(): List<dev.nitrate.core.companion.SkipLibraryName> =
         JellyfinJson.decodeFromString(report("Nitrate", "Skips", "Libraries"))
 
+    /** What a library's shows and films have had found (feature `skipslibraries`, admins). */
+    suspend fun skipFinds(libraryId: String): List<dev.nitrate.core.companion.SkipFinds> =
+        JellyfinJson.decodeFromString(report("Nitrate", "Skips", "Finds", query = mapOf("libraryId" to libraryId)))
+
     /** A library's shows and films by name, nothing counted (feature `skipslibraries`, admins). */
     suspend fun skipNames(libraryId: String, query: String?): List<dev.nitrate.core.companion.SkipTitleName> =
         JellyfinJson.decodeFromString(

@@ -13,6 +13,29 @@ namespace Nitrate.Companion.Tests;
 public class SkipMarkTests
 {
     [Fact]
+    public void AShowsFindsAreAcknowledgedWithoutCounting()
+    {
+        var show = Guid.NewGuid();
+        var at = DateTimeOffset.FromUnixTimeMilliseconds(1_000);
+        var intros = new IntroResult?[]
+        {
+            null,
+            new("v", null, at),
+            new("v", new Intro(60_000, 150_000), at, Recap: new Intro(0, 40_000), RecapRejected: true),
+        };
+        var credits = new CreditResult?[] { new("v", Array.Empty<CreditSkip>(), at, OutroStartMs: 2_400_000), null };
+
+        var finds = Nitrate.Companion.Api.SkipFinds.Of(show, intros, credits);
+
+        Assert.Equal(new Nitrate.Companion.Api.SkipFinds(show, Intro: true, Recap: false, Credits: true, Scenes: false), finds);
+        Assert.True(finds.Any);
+
+        // A film whose only find was reported wrong has nothing found.
+        var wrong = new CreditResult?[] { new("v", Array.Empty<CreditSkip>(), at, OutroStartMs: 5_000_000, OutroRejected: true) };
+        Assert.False(Nitrate.Companion.Api.SkipFinds.Of(show, Array.Empty<IntroResult?>(), wrong).Any);
+    }
+
+    [Fact]
     public void FfmpegsRealReasonIsGivenNotItsLastLine()
     {
         // ffmpeg 7+ on a file with no sound: the last line alone said nothing about the file.
