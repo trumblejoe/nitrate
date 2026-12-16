@@ -95,4 +95,53 @@ public class CutoutTests
         Assert.Equal((1600, 900), CutoutMaker.OutputSize(Log));
         Assert.Null(CutoutMaker.OutputSize("Input #0 only: Video: h264, 1920x1080"));
     }
+
+    [Fact]
+    public void PastTheCapTheTitlesAskedForLongestAgoGoFirst()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "cutouts-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var store = new CutoutStore(null, folder, maxBytes: 250);
+            Cutout Picture(string id)
+            {
+                File.WriteAllBytes(Path.Combine(folder, id + ".webp"), new byte[100]);
+                return new Cutout(id, "backdrop", Guid.Empty, 10, 10, id + ".webp", 1);
+            }
+
+            var (oldest, older, newest) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            var then = DateTimeOffset.UtcNow.AddDays(-3);
+            Assert.Equal(0, store.Replace(oldest, new CutoutSet("v", new[] { Picture(new string('a', 32)) }, then, Asked: then)));
+            Assert.Equal(0, store.Replace(older, new CutoutSet("v", new[] { Picture(new string('b', 32)) }, then, Asked: then.AddDays(1))));
+            Assert.Equal(200, store.Bytes);
+
+            // A third title goes past 250 bytes: the one asked for longest ago is forgotten, files and all.
+            Assert.Equal(1, store.Replace(newest, new CutoutSet("v", new[] { Picture(new string('c', 32)) }, DateTimeOffset.UtcNow)));
+            Assert.Null(store.Get(oldest));
+            Assert.NotNull(store.Get(older));
+            Assert.NotNull(store.Get(newest));
+            Assert.False(File.Exists(Path.Combine(folder, new string('a', 32) + ".webp")));
+            Assert.Null(store.FileOf(new string('a', 32)));
+            Assert.Equal(200, store.Bytes);
+
+            // Asking again moves a title to the back of the line.
+            store.Asked(older);
+            var another = Guid.NewGuid();
+            Assert.Equal(1, store.Replace(another, new CutoutSet("v", new[] { Picture(new string('d', 32)) }, DateTimeOffset.UtcNow, Asked: DateTimeOffset.UtcNow.AddMinutes(30))));
+            Assert.NotNull(store.Get(older));
+            Assert.Null(store.Get(newest));
+
+            // A title larger than the cap alone is still kept.
+            var big = Guid.NewGuid();
+            var huge = new Cutout(new string('e', 32), "backdrop", Guid.Empty, 10, 10, new string('e', 32) + ".webp", 1);
+            File.WriteAllBytes(Path.Combine(folder, huge.File), new byte[400]);
+            store.Replace(big, new CutoutSet("v", new[] { huge }, DateTimeOffset.UtcNow));
+            Assert.NotNull(store.Get(big));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
 }

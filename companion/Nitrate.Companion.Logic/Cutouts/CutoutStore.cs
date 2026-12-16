@@ -5,25 +5,54 @@ namespace Nitrate.Companion.Cutouts;
 /// <summary>
 /// Title themes' cutouts: one <see cref="CutoutSet"/> per show or film in the Companion's database
 /// (kind <c>cutouts</c>), their pictures in a folder of the server's data (<c>cutouts/</c>), each
-/// named by its id. Pictures no set holds any more are removed.
+/// named by its id. Pictures no set holds any more are removed, and the pictures together never take
+/// more than <see cref="MaxBytes"/>: past it, the titles asked for longest ago are forgotten (made
+/// again the next time someone asks).
 /// </summary>
 public class CutoutStore
 {
+    /// <summary>The most the pictures may take on disk together.</summary>
+    public const long MaxBytes = 250L * 1024 * 1024;
+
+    /// <summary>How often a title's last ask is written down at most (it orders what goes first past the cap).</summary>
+    public static readonly TimeSpan AskedEvery = TimeSpan.FromHours(1);
+
     private readonly Nitrate.Companion.Storage.CompanionDb? _db;
     private readonly string _folder;
     private readonly object _lock = new();
     private readonly Dictionary<Guid, CutoutSet> _sets;
     private readonly Dictionary<string, string> _files = new();
+    private readonly Dictionary<string, long> _sizes = new();
+    private readonly long _maxBytes;
 
-    /// <summary>Initializes a new instance of the <see cref="CutoutStore"/> class ([db] null: in memory only).</summary>
-    public CutoutStore(Nitrate.Companion.Storage.CompanionDb? db, string folder)
+    /// <summary>Initializes a new instance of the <see cref="CutoutStore"/> class ([db] null: in memory only; [maxBytes]: the cap, smaller in tests).</summary>
+    public CutoutStore(Nitrate.Companion.Storage.CompanionDb? db, string folder, long maxBytes = MaxBytes)
     {
         _db = db;
         _folder = folder;
+        _maxBytes = maxBytes;
         _sets = db?.Results<CutoutSet>("cutouts") ?? new();
         foreach (var c in _sets.Values.SelectMany(s => s.Cutouts))
         {
             _files[c.Id] = c.File;
+            _sizes[c.Id] = SizeOf(c.File);
+        }
+
+        lock (_lock)
+        {
+            Trim(null);
+        }
+    }
+
+    /// <summary>What the kept pictures take on disk together.</summary>
+    public long Bytes
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _sizes.Values.Sum();
+            }
         }
     }
 
@@ -50,18 +79,37 @@ public class CutoutStore
         }
     }
 
+    /// <summary>Notes that someone asked for [owner]'s cutouts now (written at most every <see cref="AskedEvery"/>).</summary>
+    public void Asked(Guid owner)
+    {
+        lock (_lock)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (_sets.TryGetValue(owner, out var set) && (set.Asked is not { } asked || now - asked >= AskedEvery))
+            {
+                _sets[owner] = set with { Asked = now };
+                _db?.PutResult("cutouts", owner, _sets[owner]);
+            }
+        }
+    }
+
     /// <summary>Keeps [set] for [owner] as it is (a failed try keeping the cutouts it had).</summary>
     public void Put(Guid owner, CutoutSet set)
     {
         lock (_lock)
         {
+            set = set with { Asked = set.Asked ?? DateTimeOffset.UtcNow };
             _sets[owner] = set;
             _db?.PutResult("cutouts", owner, set);
         }
     }
 
-    /// <summary>Keeps [set] for [owner], removing the pictures of the set it replaces.</summary>
-    public void Replace(Guid owner, CutoutSet set)
+    /// <summary>
+    /// Keeps [set] for [owner], removing the pictures of the set it replaces, then forgets the titles
+    /// asked for longest ago while the pictures take more than the cap (never [owner]'s own). How
+    /// many titles were forgotten.
+    /// </summary>
+    public int Replace(Guid owner, CutoutSet set)
     {
         lock (_lock)
         {
@@ -69,18 +117,81 @@ public class CutoutStore
             {
                 foreach (var c in old.Cutouts.Where(c => set.Cutouts.All(n => n.Id != c.Id)))
                 {
-                    _files.Remove(c.Id);
-                    DeleteFile(c.File);
+                    Forget(c);
                 }
             }
 
             foreach (var c in set.Cutouts)
             {
                 _files[c.Id] = c.File;
+                _sizes[c.Id] = SizeOf(c.File);
             }
 
+            set = set with { Asked = set.Asked ?? DateTimeOffset.UtcNow };
             _sets[owner] = set;
             _db?.PutResult("cutouts", owner, set);
+            return Trim(owner);
+        }
+    }
+
+    /// <summary>While the pictures take more than the cap, forgets the title asked for longest ago (never [keep]); how many. Under the lock.</summary>
+    private int Trim(Guid? keep)
+    {
+        var total = _sizes.Values.Sum();
+        if (total <= _maxBytes)
+        {
+            return 0;
+        }
+
+        var gone = new List<Guid>();
+        foreach (var (owner, set) in _sets.Where(e => e.Key != keep && e.Value.Cutouts.Count > 0).OrderBy(e => e.Value.Asked ?? e.Value.Made).ToList())
+        {
+            if (total <= _maxBytes)
+            {
+                break;
+            }
+
+            foreach (var c in set.Cutouts)
+            {
+                total -= _sizes.GetValueOrDefault(c.Id);
+                Forget(c);
+            }
+
+            _sets.Remove(owner);
+            gone.Add(owner);
+        }
+
+        if (gone.Count > 0)
+        {
+            _db?.DeleteResults("cutouts", gone);
+        }
+
+        return gone.Count;
+    }
+
+    /// <summary>Drops a cutout's picture from disk and from the lists. Under the lock.</summary>
+    private void Forget(Cutout c)
+    {
+        _files.Remove(c.Id);
+        _sizes.Remove(c.Id);
+        DeleteFile(c.File);
+    }
+
+    /// <summary>The size on disk of a picture, 0 when it's gone.</summary>
+    private long SizeOf(string file)
+    {
+        try
+        {
+            var info = new FileInfo(Path.Combine(_folder, Path.GetFileName(file)));
+            return info.Exists ? info.Length : 0;
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return 0;
         }
     }
 
@@ -94,8 +205,7 @@ public class CutoutStore
             {
                 foreach (var c in _sets[owner].Cutouts)
                 {
-                    _files.Remove(c.Id);
-                    DeleteFile(c.File);
+                    Forget(c);
                 }
 
                 _sets.Remove(owner);

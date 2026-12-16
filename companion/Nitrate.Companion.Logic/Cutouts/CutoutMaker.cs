@@ -28,7 +28,8 @@ public sealed record Cutout(string Id, string Kind, Guid From, int Width, int He
 /// <param name="Cutouts">The cutouts, best first.</param>
 /// <param name="Made">When.</param>
 /// <param name="Problem">Why none could be made (the engine or model missing), tried again a day later; null when made.</param>
-public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, DateTimeOffset Made, string? Problem = null);
+/// <param name="Asked">When someone last asked for them (to the hour, <see cref="CutoutStore.AskedEvery"/>): past the store's cap, those asked for longest ago go first.</param>
+public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, DateTimeOffset Made, string? Problem = null, DateTimeOffset? Asked = null);
 
 /// <summary>
 /// Makes title themes' cutouts (feature <c>cutouts</c>): a show's or film's characters cut out of its
@@ -96,6 +97,7 @@ public sealed partial class CutoutMaker
     /// </summary>
     public (IReadOnlyList<Cutout> Cutouts, bool Making) For(BaseItem owner, User user)
     {
+        _store.Asked(owner.Id);
         var set = _store.Get(owner.Id);
         var making = Queued.ContainsKey(owner.Id);
         if (!making && _cutting != null && Needs(owner, set))
@@ -217,7 +219,12 @@ public sealed partial class CutoutMaker
             _store.DeleteFile(dropped.File);
         }
 
-        _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow));
+        var forgotten = _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow));
+        if (forgotten > 0)
+        {
+            notes.Add(forgotten + " title" + (forgotten == 1 ? string.Empty : "s") + " not asked for lately removed to stay under " + (CutoutStore.MaxBytes / (1024 * 1024)) + " MB");
+        }
+
         var said = owner.Name + ": " + kept.Count + " cutout" + (kept.Count == 1 ? string.Empty : "s") + " in " + Math.Round(clock.Elapsed.TotalSeconds) + " s" + (notes.Count > 0 ? " (" + string.Join(", ", notes.Distinct()) + ")" : string.Empty);
         _log.LogInformation("Cutouts: {Said}", said);
         Nitrate.Companion.Scanning.TaskLog.Write("Title cutouts", said);
