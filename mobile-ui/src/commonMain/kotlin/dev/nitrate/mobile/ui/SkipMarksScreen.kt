@@ -37,6 +37,8 @@ import dev.nitrate.core.companion.SkipCounts
 import dev.nitrate.core.companion.SkipDetail
 import dev.nitrate.core.companion.SkipEpisode
 import dev.nitrate.core.companion.SkipHint
+import dev.nitrate.core.companion.SkipLibrary
+import dev.nitrate.core.companion.SkipLibraryName
 import dev.nitrate.core.companion.SkipMarks
 import dev.nitrate.core.companion.SkipOverview
 import dev.nitrate.core.companion.SkipTitle
@@ -56,6 +58,8 @@ import dev.nitrate.mobile.ui.res.skip_marks_credits_not_read
 import dev.nitrate.mobile.ui.res.skip_marks_credits_short
 import dev.nitrate.mobile.ui.res.skip_marks_credits_unreadable
 import dev.nitrate.mobile.ui.res.skip_marks_credits_waiting
+import dev.nitrate.mobile.ui.res.skip_marks_counting_now
+import dev.nitrate.mobile.ui.res.skip_marks_not_counted
 import dev.nitrate.mobile.ui.res.skip_marks_episodes
 import dev.nitrate.mobile.ui.res.skip_marks_film
 import dev.nitrate.mobile.ui.res.skip_marks_films
@@ -90,23 +94,47 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Settings → Tools → Skip marks (admins, Companion feature `skips`): how many episodes have an
  * intro, recap and final credits found, by library and by show or film, the ones missing most
- * first or found by name. A show opens [SkipDetailScreen].
+ * first or found by name. A show opens [SkipDetailScreen]. With `skipslibraries` the libraries
+ * are named at once and only the chosen one is counted and listed (the first to begin with), so a
+ * large server never makes the page wait for all of them.
  */
 @Composable
 fun SkipMarksScreen(actions: AppActions) {
     val companion by actions.container.companion.collectAsState()
     val available = companion?.features?.contains(SkipMarks.FEATURE) == true
+    val oneAtATime = companion?.features?.contains(SkipMarks.LIBRARIES_FEATURE) == true
     var overview by remember { mutableStateOf<SkipOverview?>(null) }
+    var names by remember { mutableStateOf<List<SkipLibraryName>?>(null) }
+    var counted by remember { mutableStateOf(mapOf<String, SkipLibrary>()) }
+    // One library's overview at a time says how many of its episodes' credits are waiting.
+    var waiting by remember { mutableStateOf(mapOf<String, SkipOverview>()) }
     var titles by remember { mutableStateOf<List<SkipTitle>?>(null) }
     var libraryId by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var gaps by rememberSaveable { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(available) {
-        if (available) runCatching { actions.server.skipOverview() }.onSuccess { overview = it }.onFailure { error = getString(Res.string.server_unreachable, it.said().toString()) }
+    LaunchedEffect(available, oneAtATime) {
+        if (!available) return@LaunchedEffect
+        if (oneAtATime) {
+            runCatching { actions.server.skipLibraries() }
+                .onSuccess { names = it; if (libraryId == null) libraryId = it.firstOrNull()?.id }
+                .onFailure { error = getString(Res.string.server_unreachable, it.said().toString()) }
+        } else {
+            runCatching { actions.server.skipOverview() }.onSuccess { overview = it; names = it.libraries.map { l -> SkipLibraryName(l.id, l.name, l.off) }; counted = it.libraries.associateBy { l -> l.id } }.onFailure { error = getString(Res.string.server_unreachable, it.said().toString()) }
+        }
+    }
+    LaunchedEffect(oneAtATime, libraryId) {
+        val id = libraryId ?: return@LaunchedEffect
+        if (!oneAtATime || id in counted) return@LaunchedEffect
+        runCatching { actions.server.skipOverview(id) }
+            .onSuccess { o -> waiting = waiting + (id to o); counted = counted + o.libraries.associateBy { it.id } }
+            .onFailure { error = getString(Res.string.server_unreachable, it.said().toString()) }
     }
     LaunchedEffect(available, libraryId, query, gaps) {
         if (!available) return@LaunchedEffect
+        // Every library at once walks every episode on the server: only one library at a time.
+        if (oneAtATime && libraryId == null) return@LaunchedEffect
+        titles = null
         delay(300) // typing settles first
         runCatching { actions.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = getString(Res.string.server_unreachable, it.said().toString()) }
     }
@@ -117,23 +145,27 @@ fun SkipMarksScreen(actions: AppActions) {
                 when {
                     !available -> Text(stringResource(Res.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
-                    overview == null -> CircularProgressIndicator()
-                    else -> overview!!.creditEpisodesWaiting.takeIf { it > 0 }?.let {
+                    names == null -> CircularProgressIndicator()
+                    else -> (if (oneAtATime) waiting[libraryId] else overview)?.let { o -> o.creditEpisodesWaiting.takeIf { it > 0 }?.let { it to o.creditHoursPerNight } }?.let { (count, hours) ->
                         Text(
-                            stringResource(Res.string.skip_marks_credits_waiting, it, overview!!.creditHoursPerNight.toInt()),
+                            stringResource(Res.string.skip_marks_credits_waiting, count, hours.toInt()),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
         }
-        overview?.libraries?.let { libraries ->
-            items(libraries, key = { "lib-" + it.id }) { l ->
+        names?.let { libraries ->
+            items(libraries, key = { "lib-" + it.id }) { named ->
+                val l = counted[named.id]
                 ListItem(
-                    modifier = Modifier.clickable { libraryId = if (libraryId == l.id) null else l.id },
-                    headlineContent = { Text((if (libraryId == l.id) "✓ " else "") + l.name) },
+                    modifier = Modifier.clickable { libraryId = if (libraryId == named.id && !oneAtATime) null else named.id },
+                    headlineContent = { Text((if (libraryId == named.id) "✓ " else "") + named.name) },
                     supportingContent = {
-                        Column {
+                        if (l == null) Column {
+                            Text(stringResource(if (libraryId == named.id) Res.string.skip_marks_counting_now else Res.string.skip_marks_not_counted))
+                            if (named.off) Text(stringResource(Res.string.skip_marks_switched_off), color = MaterialTheme.colorScheme.error)
+                        } else Column {
                             l.intros?.let { Text(stringResource(Res.string.skip_marks_intros_line, it.summary().text())) }
                             if (l.episodes > 0) Text(stringResource(Res.string.skip_marks_recaps_line, l.recaps))
                             Text(stringResource(Res.string.skip_marks_credits_line, l.credits.summary().text()))
@@ -141,7 +173,7 @@ fun SkipMarksScreen(actions: AppActions) {
                             if (l.off) Text(stringResource(Res.string.skip_marks_switched_off), color = MaterialTheme.colorScheme.error)
                         }
                     },
-                    trailingContent = { Text(listOfNotNull(l.shows.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.skip_marks_shows, it, it) }, l.films.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.skip_marks_films, it, it) }).joinToString("\n"), style = MaterialTheme.typography.labelMedium) },
+                    trailingContent = { if (l != null) Text(listOfNotNull(l.shows.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.skip_marks_shows, it, it) }, l.films.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.skip_marks_films, it, it) }).joinToString("\n"), style = MaterialTheme.typography.labelMedium) },
                 )
             }
         }

@@ -410,6 +410,8 @@
 
     <!-- Skip marks (SkipMarksScreen.kt) -->
     <string name="skip_marks_title">Skip marks</string>
+    <string name="skip_marks_counting_now">Counting this library…</string>
+    <string name="skip_marks_not_counted">Select to count this library</string>
     <string name="skip_marks_credits_waiting">Episodes' credits: %1$d waiting · read newest first, %2$d h a night</string>
     <string name="skip_marks_intros_line">Intros: %1$s</string>
     <string name="skip_marks_recaps_line">Recaps: %1$d</string>

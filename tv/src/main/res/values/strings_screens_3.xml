@@ -517,6 +517,8 @@
     <string name="skip_marks_title">Skip marks</string>
     <string name="skip_marks_requires_companion">Requires the Nitrate Companion on your server</string>
     <string name="skip_marks_contacting">Contacting the server…</string>
+    <string name="skip_marks_counting_now">Counting this library…</string>
+    <string name="skip_marks_not_counted">Select to count this library</string>
     <string name="skip_marks_credits_waiting">Episode credits: %1$d waiting · read newest first, %2$d h a night</string>
     <string name="skip_marks_intros">Intros: %1$s</string>
     <string name="skip_marks_recaps">Recaps: %1$d</string>

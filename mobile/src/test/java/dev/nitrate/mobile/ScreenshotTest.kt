@@ -448,7 +448,7 @@ class ScreenshotTest {
 
     /** Skip marks: each library's intros, recaps and credits, then the shows missing most first. */
     @Test fun skipMarks() = shoot("phone-skip-marks", setup = { c ->
-        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.companion.SkipMarks.FEATURE
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf(dev.nitrate.core.companion.SkipMarks.FEATURE, dev.nitrate.core.companion.SkipMarks.LIBRARIES_FEATURE)
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.SkipMarksScreen(it) }
 

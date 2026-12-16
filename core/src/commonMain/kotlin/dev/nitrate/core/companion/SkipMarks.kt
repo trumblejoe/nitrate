@@ -14,6 +14,9 @@ import kotlinx.serialization.Serializable
 object SkipMarks {
     const val FEATURE = "skips"
 
+    /** The libraries listed at once and counted one at a time ([dev.nitrate.core.MediaServer.skipLibraries]). */
+    const val LIBRARIES_FEATURE = "skipslibraries"
+
     /** An episode as the page names it: "S1 E2 · Chestnut"; a film by its name. */
     fun label(e: SkipEpisode): Words =
         if (e.number == null && e.season == null) Words.plain(e.name) else words("skip_episode_label", e.season ?: 0, e.number ?: 0, e.name)
@@ -120,6 +123,15 @@ data class SkipLibrary(
     val off: Boolean = false,
     /** Films and episodes with a scene during or after their credits. */
     val withScenes: Int = 0,
+)
+
+/** A library as the skip marks page lists it before counting anything in it. */
+@Serializable
+data class SkipLibraryName(
+    val id: String,
+    val name: String,
+    /** The Companion is switched off among the library's media segment providers. */
+    val off: Boolean = false,
 )
 
 /** Every library's marks. */

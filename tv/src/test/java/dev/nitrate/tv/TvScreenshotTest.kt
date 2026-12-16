@@ -2367,7 +2367,7 @@ class TvScreenshotTest {
 
     /** Skip marks: each library's intros, recaps and credits, then the shows missing most first. */
     @Test fun skipMarks() = shoot("tv-skip-marks", setup = { c ->
-        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.companion.SkipMarks.FEATURE
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf(dev.nitrate.core.companion.SkipMarks.FEATURE, dev.nitrate.core.companion.SkipMarks.LIBRARIES_FEATURE)
         c.refreshCompanionForTests()
     }) { c -> dev.nitrate.tv.ui.settings.SkipMarksScreen(c, onOpen = {}) }
 

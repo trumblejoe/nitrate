@@ -1137,7 +1137,10 @@ interface MediaServer {
     suspend fun creditsReport(itemId: String): dev.nitrate.core.playback.CreditsReport = unsupported()
 
     /** The skip marks overview by library (Companion feature `skips`, admins). */
-    suspend fun skipOverview(): dev.nitrate.core.companion.SkipOverview = unsupported()
+    suspend fun skipOverview(libraryId: String? = null): dev.nitrate.core.companion.SkipOverview = unsupported()
+
+    /** The libraries the skip marks overview counts, nothing counted yet (Companion feature `skipslibraries`, admins). */
+    suspend fun skipLibraries(): List<dev.nitrate.core.companion.SkipLibraryName> = unsupported()
 
     /**
      * Shows and films with their skip marks (feature `skips`, admins), in [libraryId] or all,

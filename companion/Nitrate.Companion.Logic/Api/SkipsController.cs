@@ -30,6 +30,12 @@ namespace Nitrate.Companion.Api;
 /// <param name="WithScenes">Films and episodes with a scene during or after their credits.</param>
 public record SkipLibrary(Guid Id, string Name, int Films, int Shows, int Episodes, SkipCounts? Intros, int Recaps, SkipCounts Credits, bool Off, int WithScenes = 0);
 
+/// <summary>A library the skip marks pages list before anything in it is counted.</summary>
+/// <param name="Id">The library.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Off">The Companion is switched off among the library's media segment providers.</param>
+public record SkipLibraryName(Guid Id, string Name, bool Off);
+
 /// <summary>Every library's skip marks.</summary>
 /// <param name="Libraries">Each library with films or episodes.</param>
 /// <param name="CreditEpisodesWaiting">Episodes whose credits aren't read yet (a night reads them for <paramref name="CreditHoursPerNight"/>, newest first).</param>
@@ -136,11 +142,50 @@ public class SkipsController : ControllerBase
         _segments = segments;
     }
 
-    /// <summary>Every library's counts.</summary>
+    /// <summary>How long a library's counts are kept before they're counted again (Check now counts again sooner).</summary>
+    public static readonly TimeSpan CountsKeptFor = TimeSpan.FromMinutes(10);
+
+    /// <summary>Each library's counts as last counted: counting a large library walks every episode.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (DateTimeOffset At, SkipLibrary? Library, int Waiting)> Counted = new();
+
+    /// <summary>
+    /// The libraries the overview counts, at once: names and whether the Companion is switched off
+    /// among each one's media segment providers, nothing counted (the apps then ask for one library's
+    /// counts at a time).
+    /// </summary>
+    [HttpGet("Libraries")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<IReadOnlyList<SkipLibraryName>> Libraries()
+    {
+        if (Refused() is { } refused)
+        {
+            return refused;
+        }
+
+        var names = new List<SkipLibraryName>();
+        foreach (var folder in _library.GetVirtualFolders())
+        {
+            if (!Guid.TryParse(folder.ItemId, out var id) || _library.GetItemById(id) is not { } library || !HasVideo(folder.CollectionType))
+            {
+                continue;
+            }
+
+            names.Add(new SkipLibraryName(id, folder.Name ?? library.Name, Off(library)));
+        }
+
+        return Ok(names);
+    }
+
+    /// <summary>Whether a library of this type can hold films or episodes (music, books and collections can't).</summary>
+    private static bool HasVideo(MediaBrowser.Model.Entities.CollectionTypeOptions? type) =>
+        type is not (MediaBrowser.Model.Entities.CollectionTypeOptions.music or MediaBrowser.Model.Entities.CollectionTypeOptions.books or MediaBrowser.Model.Entities.CollectionTypeOptions.boxsets);
+
+    /// <summary>Every library's counts, or only [libraryId]'s; each kept for <see cref="CountsKeptFor"/>.</summary>
     [HttpGet("Overview")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<SkipOverview> Overview()
+    public ActionResult<SkipOverview> Overview([FromQuery] Guid? libraryId)
     {
         if (Refused() is { } refused)
         {
@@ -151,8 +196,21 @@ public class SkipsController : ControllerBase
         var waiting = 0;
         foreach (var folder in _library.GetVirtualFolders())
         {
-            if (!Guid.TryParse(folder.ItemId, out var id) || _library.GetItemById(id) is not { } library)
+            if (!Guid.TryParse(folder.ItemId, out var id) || (libraryId is { } only && only != Guid.Empty && only != id) || _library.GetItemById(id) is not { } library)
             {
+                continue;
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            if (Counted.TryGetValue(id, out var kept) && now - kept.At < CountsKeptFor)
+            {
+                waiting += kept.Waiting;
+                if (kept.Library is { } k)
+                {
+                    // Whether the Companion is switched off is read fresh: it's a setting, not a count.
+                    libraries.Add(k with { Name = folder.Name ?? library.Name, Off = Off(library) });
+                }
+
                 continue;
             }
 
@@ -160,13 +218,15 @@ public class SkipsController : ControllerBase
             var episodes = Titles(id, BaseItemKind.Episode).OfType<Episode>().ToList();
             if (films.Count == 0 && episodes.Count == 0)
             {
+                Counted[id] = (now, null, 0);
                 continue;
             }
 
             var rows = EpisodeRows(episodes).ToList();
             var filmRows = films.Select(FilmRow).ToList();
-            waiting += rows.Count(r => r.Credits.State == SkipMark.NotYet);
-            libraries.Add(new SkipLibrary(
+            var libraryWaiting = rows.Count(r => r.Credits.State == SkipMark.NotYet);
+            waiting += libraryWaiting;
+            var counted = new SkipLibrary(
                 id,
                 folder.Name ?? library.Name,
                 films.Count,
@@ -176,7 +236,9 @@ public class SkipsController : ControllerBase
                 rows.Count(r => r.Recap?.State == SkipMark.Found),
                 SkipCounts.Of(rows.Concat(filmRows).Select(r => r.Credits)),
                 Off(library),
-                rows.Concat(filmRows).Count(r => r.Scenes.Count > 0)));
+                rows.Concat(filmRows).Count(r => r.Scenes.Count > 0));
+            Counted[id] = (now, counted, libraryWaiting);
+            libraries.Add(counted);
         }
 
         return Ok(new SkipOverview(libraries, waiting, CreditScanJob.EpisodeBudget.TotalHours));
@@ -364,6 +426,7 @@ public class SkipsController : ControllerBase
         if (item is Movie film)
         {
             _creditJob.ReadSoon(film);
+            Counted.Clear();
             return Accepted();
         }
 
@@ -374,6 +437,7 @@ public class SkipsController : ControllerBase
 
         _introJob.CheckShowSoon(series.Id);
         _creditJob.CheckShowSoon(series.Id);
+        Counted.Clear();
         return Accepted();
     }
 

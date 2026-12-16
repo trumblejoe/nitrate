@@ -169,6 +169,8 @@ public class CompanionController : ControllerBase
         // POST /Nitrate/Skips/{itemId}/Check): intros, recaps and final credits by library, show, season and episode.
         // Final credits are read for episodes too (an Outro for every episode with credits on a plain background).
         features.Add("skips");
+        // The skip marks libraries at once (GET /Nitrate/Skips/Libraries) and one library's counts at a time (Overview?libraryId=), kept 10 minutes.
+        features.Add("skipslibraries");
         // Only once the timing middleware is known to be in the server's pipeline.
         if (_queryTimes.Active)
         {

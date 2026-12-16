@@ -926,7 +926,14 @@ class FakeServer : MediaServer {
         creditEpisodesWaiting = 780,
         creditHoursPerNight = 2.0,
     )
-    override suspend fun skipOverview() = skipOverviewAnswer
+    var skipOverviewAsked = mutableListOf<String?>()
+    override suspend fun skipOverview(libraryId: String?): dev.nitrate.core.companion.SkipOverview {
+        skipOverviewAsked += libraryId
+        return if (libraryId == null) skipOverviewAnswer
+        else skipOverviewAnswer.copy(libraries = skipOverviewAnswer.libraries.filter { it.id == libraryId })
+    }
+    override suspend fun skipLibraries() =
+        skipOverviewAnswer.libraries.map { dev.nitrate.core.companion.SkipLibraryName(it.id, it.name, it.off) }
 
     var skipTitlesAnswer = listOf(
         dev.nitrate.core.companion.SkipTitle(
