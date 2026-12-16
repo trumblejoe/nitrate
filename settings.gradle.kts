@@ -1,8 +1,15 @@
+// Google's mirror of Maven Central comes before Maven Central itself, which answers 429 (too many
+// requests) to busy machines such as GitHub's runners (Build downloads on four at once); Maven
+// Central stays after it for anything the mirror hasn't copied yet.
+val centralMirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+
 pluginManagement {
     repositories {
         google()
-        mavenCentral()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") { name = "MavenCentralMirror" }
+        // Before Maven Central: Gradle stops at a refusal instead of trying the next repository.
         gradlePluginPortal()
+        mavenCentral()
     }
 }
 
@@ -10,6 +17,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        maven(centralMirror) { name = "MavenCentralMirror" }
         mavenCentral()
     }
 }
