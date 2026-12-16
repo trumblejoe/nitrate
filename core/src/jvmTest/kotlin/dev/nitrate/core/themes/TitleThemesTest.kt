@@ -16,12 +16,15 @@ class TitleThemesTest {
     private val film = MediaItem("f", "Film", ItemKind.MOVIE)
     private val art = "https://server/Items/f/Images/Art"
 
-    @Test fun onForDetailsPagesAndHomeUntilChosen() {
-        assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.DETAILS))
-        assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.HOME))
-        assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.PLAYLISTS))
-        assertTrue(TitleThemes.on(DisplayPrefs(), PageKeys.COLLECTIONS))
+    private val detailsOn = TitleThemes.set(DisplayPrefs(), PageKeys.DETAILS, true)
+
+    @Test fun offEverywhereUntilChosen() {
+        assertFalse(TitleThemes.on(DisplayPrefs(), PageKeys.DETAILS))
+        assertFalse(TitleThemes.on(DisplayPrefs(), PageKeys.HOME))
+        assertFalse(TitleThemes.on(DisplayPrefs(), PageKeys.PLAYLISTS))
+        assertFalse(TitleThemes.on(DisplayPrefs(), PageKeys.COLLECTIONS))
         assertFalse(TitleThemes.on(DisplayPrefs(), PageKeys.library("films")))
+        assertTrue(TitleThemes.on(detailsOn, PageKeys.DETAILS))
     }
 
     @Test fun turningAPageOffAndOnKeepsTheOtherPages() {
@@ -34,13 +37,13 @@ class TitleThemesTest {
     }
 
     @Test fun aCutoutNeedsRoomAndTheSwitch() {
-        assertTrue(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.CLASSIC, film))
-        assertTrue(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.CINEMATIC, film))
-        assertFalse(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.MAGAZINE, film))
-        assertFalse(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.POSTER, film))
-        assertFalse(TitleThemes.detailsWanted(DisplayPrefs(detailsLayout = DetailsLayout.CENTRED), ShowLayout.CLASSIC, film))
-        assertFalse(TitleThemes.detailsWanted(TitleThemes.set(DisplayPrefs(), PageKeys.DETAILS, false), ShowLayout.CLASSIC, film))
-        assertFalse(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.CLASSIC, MediaItem("a", "Album", ItemKind.MUSIC_ALBUM)))
+        assertTrue(TitleThemes.detailsWanted(detailsOn, ShowLayout.CLASSIC, film))
+        assertTrue(TitleThemes.detailsWanted(detailsOn, ShowLayout.CINEMATIC, film))
+        assertFalse(TitleThemes.detailsWanted(detailsOn, ShowLayout.MAGAZINE, film))
+        assertFalse(TitleThemes.detailsWanted(detailsOn, ShowLayout.POSTER, film))
+        assertFalse(TitleThemes.detailsWanted(detailsOn.copy(detailsLayout = DetailsLayout.CENTRED), ShowLayout.CLASSIC, film))
+        assertFalse(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.CLASSIC, film))
+        assertFalse(TitleThemes.detailsWanted(detailsOn, ShowLayout.CLASSIC, MediaItem("a", "Album", ItemKind.MUSIC_ALBUM)))
     }
 
     @Test fun theClearArtComesFirstThenTheServersCutouts() {
