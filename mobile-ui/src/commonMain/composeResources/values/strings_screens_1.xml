@@ -89,6 +89,8 @@
     <string name="settings_pages_audio_description">Audio description</string>
     <string name="settings_pages_theme_music">Theme music</string>
     <string name="settings_pages_theme_videos">Theme videos</string>
+    <string name="settings_pages_title_openings">Openings behind details pages</string>
+    <string name="settings_pages_title_openings_detail">A show's opening titles, from its first season, play silently behind its details pages. Only on the server's own network; not in Easy mode or with Reduce motion.</string>
     <string name="settings_pages_theme_videos_detail">A title's theme video plays silently behind its details page, in place of its artwork. Not in Easy mode or with Reduce motion.</string>
     <string name="settings_pages_on_details_pages">On details pages</string>
     <string name="settings_pages_title_themes">Title themes on details pages</string>

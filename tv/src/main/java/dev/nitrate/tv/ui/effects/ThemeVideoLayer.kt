@@ -24,15 +24,20 @@ import dev.nitrate.tv.ui.components.backdropShade
 import dev.nitrate.tv.ui.pages.LocalTvContainer
 
 /**
- * [item]'s theme video over its details page's artwork (core `themes/ThemeVideos`; off unless chosen):
+ * [item]'s theme video, else its show's opening (core `themes/ThemeVideos`, `themes/TitleOpenings`;
+ * each off unless chosen), over its details page's artwork:
  * silent and looping, shaded as the artwork is ([strength], [centred]), faded in once its first frame
  * is drawn; nothing shows (and nothing is asked) while it's off or the title has none.
  */
 @Composable
 internal fun ThemeVideoLayer(item: MediaItem, strength: Float, centred: Boolean) {
     val container = LocalTvContainer.current ?: return
-    if (!ThemeVideos.wanted(LocalDisplayPrefs.current, item)) return
-    val video by produceState(container.themeVideos.known(item.id), item.id) { value = container.themeVideos.get(item.id) }
+    val prefs = LocalDisplayPrefs.current
+    val videos = ThemeVideos.wanted(prefs, item)
+    val openings = dev.nitrate.core.themes.TitleOpenings.wanted(prefs, item)
+    if (!videos && !openings) return
+    val finder = container.themeVideos
+    val video by produceState(finder.known(item, videos, openings), item.id, videos, openings) { value = finder.find(item, videos, openings) }
     val v = video ?: return
     var shown by remember(v.url) { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(ThemeVideos.FADE_IN_MS), label = "theme video")

@@ -21,16 +21,21 @@ import dev.nitrate.mobile.platform.ThemeVideoSurface
 import dev.nitrate.mobile.platform.playsThemeVideos
 
 /**
- * [item]'s theme video over the details page's artwork (core `themes/ThemeVideos`; off unless chosen):
+ * [item]'s theme video, else its show's opening (core `themes/ThemeVideos`, `themes/TitleOpenings`;
+ * each off unless chosen), over the details page's artwork:
  * silent and looping, fading in once its first frame is drawn, darkening to [ground] at its foot like
  * the artwork; nothing shows (and nothing is asked) while it's off, on a platform without it, or when
  * the title has none.
  */
 @Composable
 internal fun ThemeVideoLayer(actions: AppActions, item: MediaItem, ground: Color, modifier: Modifier = Modifier) {
-    if (!playsThemeVideos || !ThemeVideos.wanted(LocalDisplayPrefs.current, item)) return
+    if (!playsThemeVideos) return
+    val prefs = LocalDisplayPrefs.current
+    val videos = ThemeVideos.wanted(prefs, item)
+    val openings = dev.nitrate.core.themes.TitleOpenings.wanted(prefs, item)
+    if (!videos && !openings) return
     val finder = actions.container.themeVideos
-    val video by produceState(finder.known(item.id), item.id) { value = finder.get(item.id) }
+    val video by produceState(finder.known(item, videos, openings), item.id, videos, openings) { value = finder.find(item, videos, openings) }
     val v = video ?: return
     var shown by remember(v.url) { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(ThemeVideos.FADE_IN_MS), label = "theme video")

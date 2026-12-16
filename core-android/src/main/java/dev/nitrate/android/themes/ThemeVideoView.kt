@@ -18,7 +18,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
 /**
- * A title's theme video (core `themes/ThemeVideos`) playing silently on a loop, cropped to fill the
+ * A title's theme video (core `themes/ThemeVideos`), or its show's opening cut from an episode (core
+ * `themes/TitleOpenings`), playing silently on a loop, cropped to fill the
  * view like the still artwork; a texture, so the page can fade and shade it like a picture. Each app
  * shows it with `AndroidView` (and [release] as it goes). [onShown] says when its first frame is drawn
  * and [onFailed] when it can't play (the artwork stays). Pauses while its screen is out of view (the
@@ -40,10 +41,18 @@ class ThemeVideoView(
             repeatMode = Player.REPEAT_MODE_ONE
             setVideoTextureView(this@ThemeVideoView)
             addListener(this@ThemeVideoView)
-            setMediaItem(MediaItem.fromUri(video.url))
+            setMediaItem(clipped(video))
             prepare()
             playWhenReady = true
         }
+    /** The file, cut to [ThemeVideo.startMs]..[ThemeVideo.endMs] (an opening inside an episode), which then loops alone. */
+    private fun clipped(video: ThemeVideo): MediaItem {
+        if (video.startMs <= 0 && video.endMs == null) return MediaItem.fromUri(video.url)
+        val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(video.startMs)
+        video.endMs?.let { clip.setEndPositionMs(it) }
+        return MediaItem.Builder().setUri(video.url).setClippingConfiguration(clip.build()).build()
+    }
+
     private var videoRatio = 0f
     private var lifecycle: Lifecycle? = null
     private val follow = LifecycleEventObserver { _, event ->

@@ -48,6 +48,8 @@ data class DisplayPrefs(
     val themeMusic: Boolean? = null,
     /** A title's theme video playing silently behind its details page, in place of its still artwork (core `themes/ThemeVideos`). */
     val themeVideos: Boolean = false,
+    /** A show's opening titles playing silently behind its details pages (core `themes/TitleOpenings`). */
+    val titleOpenings: Boolean = false,
     /**
      * Start with the audio-described track (a narrator describing what's on screen) when a title
      * has one in its language; off: avoid it when it would otherwise start. A pick for a show wins.

@@ -29,11 +29,11 @@ actual fun ThemeVideoSurface(video: ThemeVideo, modifier: Modifier, onShown: () 
     val fail = rememberUpdatedState(onFailed)
     val player = remember(video.url) { factory(MpvConfig(output = VideoOutput.SOFTWARE, hardwareDecoding = false, spdif = "", volume = 0, userAgent = "Nitrate")) } // English on purpose: a client name sent to the server
     DisposableEffect(player) {
-        player.load(MpvMedia(video.url, video.headers, startSeconds = 0.0, audioId = null, subtitleId = 0, backdrop = true))
+        player.load(MpvMedia(video.url, video.headers, startSeconds = video.startMs / 1000.0, audioId = null, subtitleId = 0, backdrop = true, loopEndSeconds = video.endMs?.let { it / 1000.0 }))
         onDispose { player.release() }
     }
     val state by player.state.collectAsState()
-    val started = state.positionSeconds > 0.0
+    val started = state.positionSeconds > video.startMs / 1000.0
     LaunchedEffect(started, state.error) {
         when {
             state.error != null -> fail.value()
