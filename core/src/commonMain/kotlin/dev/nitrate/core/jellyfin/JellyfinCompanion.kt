@@ -201,6 +201,9 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
 /** How long the apps wait for a track to be made (the Companion's own limit is 30 minutes). */
 internal const val MAKE_TRACK_WAIT_MS = 20 * 60_000L
 
+/** How long the skip marks reports may take on a large library (the Companion counts every episode as it's asked). */
+internal const val REPORT_WAIT_MS = 2 * 60_000L
+
 internal class JellyfinCompanion(private val client: JellyfinClient) {
 
     suspend fun updates(): dev.nitrate.core.companion.CompanionUpdates =
@@ -463,26 +466,40 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }
 
+    /**
+     * A report the Companion works out across the whole library as it's asked (skip marks): on a
+     * large library that takes longer than the usual wait for an answer, so these wait up to
+     * [REPORT_WAIT_MS].
+     */
+    private suspend fun report(vararg segments: String, query: Map<String, Any?> = emptyMap()): String =
+        client.http.get(client.url(*segments, query = query)) {
+            with(client) { auth() }
+            timeout {
+                requestTimeoutMillis = REPORT_WAIT_MS
+                socketTimeoutMillis = REPORT_WAIT_MS
+            }
+        }.bodyAsText()
+
     /** The skip marks overview (feature `skips`, admins). */
     suspend fun skipOverview(): dev.nitrate.core.companion.SkipOverview =
-        JellyfinJson.decodeFromString(client.get("Nitrate", "Skips", "Overview").bodyAsText())
+        JellyfinJson.decodeFromString(report("Nitrate", "Skips", "Overview"))
 
     /** Shows and films with their marks (feature `skips`, admins). */
     suspend fun skipTitles(libraryId: String?, query: String?, gaps: Boolean): List<dev.nitrate.core.companion.SkipTitle> =
         JellyfinJson.decodeFromString(
-            client.get(
+            report(
                 "Nitrate", "Skips", "Titles",
                 query = mapOf("libraryId" to libraryId, "q" to query?.takeIf { it.isNotBlank() }, "gaps" to gaps.takeIf { it }),
-            ).bodyAsText(),
+            ),
         )
 
     /** A show or film, episode by episode (feature `skips`, admins). */
     suspend fun skipDetail(itemId: String): dev.nitrate.core.companion.SkipDetail =
-        JellyfinJson.decodeFromString(client.get("Nitrate", "Skips", itemId).bodyAsText())
+        JellyfinJson.decodeFromString(report("Nitrate", "Skips", itemId))
 
     /** Why a season's episodes have no intro (feature `skips`, admins). */
     suspend fun skipHints(seriesId: String, season: Int?): List<dev.nitrate.core.companion.SkipHint> =
-        JellyfinJson.decodeFromString(client.get("Nitrate", "Skips", seriesId, "Closest", query = mapOf("season" to season)).bodyAsText())
+        JellyfinJson.decodeFromString(report("Nitrate", "Skips", seriesId, "Closest", query = mapOf("season" to season)))
 
     /** Checks a show or film again now on the server (feature `skips`, admins): 202. */
     suspend fun checkSkipsNow(itemId: String) {
