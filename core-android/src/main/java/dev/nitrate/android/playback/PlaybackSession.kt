@@ -241,8 +241,60 @@ class PlaybackSession(
      */
     fun setFrameRateMatch(match: dev.nitrate.core.playback.FrameRateMatch) {
         frameRateChoice = match
+        // Media3's own hint: "Only when seamless", for the device's decoders. Off, it never touches the
+        // surface, so the hint Nitrate sets itself ([applyFrameRateHint]) stays as set.
         exo.videoChangeFrameRateStrategy = if (match == dev.nitrate.core.playback.FrameRateMatch.SEAMLESS) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS
         else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
+        applyFrameRateHint()
+    }
+
+    /** The surface the picture is drawn on (PlayerView's), for [applyFrameRateHint]. */
+    @Volatile private var videoHolder: android.view.SurfaceHolder? = null
+
+    /** The hint Nitrate set on it: the rate and whether any switch; null: none. */
+    @Volatile private var hintSet: Pair<Float, Boolean>? = null
+
+    private val holderWatch = object : android.view.SurfaceHolder.Callback {
+        override fun surfaceCreated(holder: android.view.SurfaceHolder) { hintSet = null; applyFrameRateHint() }
+        override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) { applyFrameRateHint() }
+        override fun surfaceDestroyed(holder: android.view.SurfaceHolder) { hintSet = null }
+    }
+
+    private fun watchSurface(holder: android.view.SurfaceHolder?) {
+        if (holder === videoHolder) return
+        videoHolder?.removeCallback(holderWatch)
+        videoHolder = holder
+        hintSet = null
+        holder?.addCallback(holderWatch)
+        applyFrameRateHint()
+    }
+
+    /**
+     * Tells the system the video's frame rate on its surface ([FrameRateHint]), so it can change the
+     * TV's rate itself where the device shows apps no mode to ask for (Fire OS 8 with Match Original
+     * Frame Rate): with Always, for every decoder; with "Only when seamless", for Nitrate's software
+     * decoder (Media3 covers the device's own). Off: nothing, and Nitrate's own hint taken back.
+     */
+    private fun applyFrameRateHint() {
+        val surface = videoHolder?.surface?.takeIf { it.isValid } ?: return
+        val match = frameRateChoice
+        val fps = _videoFrameRate.value ?: _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate?.takeIf { it > 0 }
+        val software = _videoDecoder.value?.let(dev.nitrate.core.playback.Decoders::tierOf) == dev.nitrate.core.playback.DecoderTier.NITRATE_SOFTWARE
+        val want = fps?.let { rate ->
+            when {
+                match == dev.nitrate.core.playback.FrameRateMatch.ALWAYS -> rate to true
+                match == dev.nitrate.core.playback.FrameRateMatch.SEAMLESS && software -> rate to false
+                else -> null
+            }
+        }
+        if (want == hintSet) return
+        if (want == null) {
+            FrameRateHint.clear(surface)
+            hintSet = null
+            return
+        }
+        FrameRateHint.set(surface, want.first, want.second)?.let { log("Refresh rate: told the system the video runs at $it") }
+        hintSet = want
     }
 
     private val _audioPath = MutableStateFlow(dev.nitrate.core.playback.AudioPath())
@@ -828,6 +880,11 @@ class PlaybackSession(
      * pause and seek here ask the group instead, and the group's commands drive [exo].
      */
     val player: Player = object : ForwardingPlayer(exo) {
+        // The surface PlayerView draws on, watched for the frame-rate hint.
+        override fun setVideoSurfaceView(surfaceView: android.view.SurfaceView?) { super.setVideoSurfaceView(surfaceView); watchSurface(surfaceView?.holder) }
+        override fun clearVideoSurfaceView(surfaceView: android.view.SurfaceView?) { super.clearVideoSurfaceView(surfaceView); if (surfaceView?.holder === videoHolder) watchSurface(null) }
+        override fun setVideoSurfaceHolder(surfaceHolder: android.view.SurfaceHolder?) { super.setVideoSurfaceHolder(surfaceHolder); watchSurface(surfaceHolder) }
+        override fun clearVideoSurfaceHolder(surfaceHolder: android.view.SurfaceHolder?) { super.clearVideoSurfaceHolder(surfaceHolder); if (surfaceHolder === videoHolder) watchSurface(null) }
         override fun play() = group?.requestPlay() ?: super.play()
         override fun pause() = group?.requestPause() ?: super.pause()
         override fun setPlayWhenReady(playWhenReady: Boolean) {
@@ -1203,6 +1260,7 @@ class PlaybackSession(
             override fun onVideoDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 // Nitrate's software decoder reads as such in the Info panel and reports.
                 _videoDecoder.value = if (name.startsWith("nitrate.ffmpeg.")) "${dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER} ${name.removePrefix("nitrate.ffmpeg.")}" else name
+                applyFrameRateHint()
                 log("Video decoder: ${dev.nitrate.core.playback.Decoders.tierOf(name).name.lowercase()} ($name, ${initializationDurationMs}ms to start)")
             }
 
@@ -1217,6 +1275,7 @@ class PlaybackSession(
                 log("Video in: ${format.sampleMimeType} ${format.codecs ?: ""} ${format.width}x${format.height} ${format.frameRate}fps ${format.colorInfo?.toLogString() ?: ""}")
                 val fromServer = _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate
                 _videoFrameRate.value = format.frameRate.takeIf { it > 0 } ?: fromServer
+                applyFrameRateHint()
             }
 
             override fun onAudioInputFormatChanged(e: AnalyticsListener.EventTime, format: androidx.media3.common.Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
@@ -1281,6 +1340,7 @@ class PlaybackSession(
 
             override fun onRenderedFirstFrame(e: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                 if (firstFrameAt == null) firstFrameAt = System.currentTimeMillis()
+                _firstFrameShown.value = true
                 syncWatch.settling(System.currentTimeMillis())
             }
 
@@ -1586,6 +1646,7 @@ class PlaybackSession(
 
     private fun play(p: PlaybackPlan, startMs: Long, title: String, keepPaused: Boolean? = null) {
         _plan.value = p
+        applyFrameRateHint()
         // The server had to convert it for this device: the household's admins hear about it
         // (Companion "problems", once per title per run; never for test or recap clips).
         if (p.method == PlayMethod.TRANSCODE && localProgress == null && clipEndMs == null) {
@@ -1812,6 +1873,11 @@ class PlaybackSession(
 
     /** Whether the first picture has been shown for this title. */
     val hasShownPicture: Boolean get() = firstFrameAt != null
+
+    private val _firstFrameShown = MutableStateFlow(false)
+
+    /** [hasShownPicture], to follow: the TV's refresh-rate check waits for it. */
+    val firstFrameShown: StateFlow<Boolean> = _firstFrameShown
 
     /** How smoothly it's gone so far ([extra] adds what a test play measured, e.g. its seek). */
     fun smoothness(): dev.nitrate.core.playback.Smoothness {
@@ -2108,6 +2174,7 @@ class PlaybackSession(
         syncWatch.reset(System.currentTimeMillis())
         _syncWarning.value = null
         firstFrameAt = null
+        _firstFrameShown.value = false
         stalls = 0
         stalledMs = 0
         stallFrom = null
