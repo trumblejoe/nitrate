@@ -118,3 +118,12 @@ cp "$SUBS/s.ass" subtitles.ass
 
 ls -la "$OUT"
 du -sh "$OUT"
+
+# The moving-background test (TV Settings → While watching → Try a moving background): 10 seconds of
+# 720p H.264 at a real clip's bitrate, drawn by FFmpeg (a slow fractal over soft gradients, and a bar
+# crossing so a stutter shows), in its own folder because it isn't one of the playback test's clips.
+mkdir -p ../backdrop
+"${FF[@]}" -f lavfi -i "gradients=s=1280x720:r=24:d=10:n=4:speed=0.02:type=radial,format=yuv420p" \
+  -f lavfi -i "mandelbrot=s=1280x720:r=24:end_scale=0.05,format=yuva420p,colorchannelmixer=aa=0.45" \
+  -filter_complex "[0][1]overlay=shortest=1,drawbox=x='mod(t*320,1280)':y=0:w=24:h=ih:color=white@0.35:t=fill,trim=duration=10" \
+  -c:v libx264 -profile:v main -level 3.1 -pix_fmt yuv420p -b:v 2500k -maxrate 3000k -bufsize 3000k -g 48 -movflags +faststart -an ../backdrop/test_720p.mp4

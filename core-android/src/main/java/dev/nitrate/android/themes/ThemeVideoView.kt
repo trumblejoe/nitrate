@@ -13,7 +13,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
@@ -33,8 +35,14 @@ class ThemeVideoView(
     private val onFailed: () -> Unit,
 ) : TextureView(context), Player.Listener {
     private val player = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultHttpDataSource.Factory().setDefaultRequestProperties(video.headers)))
+        // The server's file over HTTP, or a clip inside the app (asset:///, the moving-background test).
+        .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setDefaultRequestProperties(video.headers))))
         .build().apply {
+            addAnalyticsListener(object : AnalyticsListener {
+                override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                    this@ThemeVideoView.decoderName = decoderName
+                }
+            })
             // Silent: no audio decoded at all.
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             volume = 0f
@@ -51,6 +59,30 @@ class ThemeVideoView(
         val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(video.startMs)
         video.endMs?.let { clip.setEndPositionMs(it) }
         return MediaItem.Builder().setUri(video.url).setClippingConfiguration(clip.build()).build()
+    }
+
+    private val startedAt = android.os.SystemClock.elapsedRealtime()
+
+    /** The decoder playing it, once one has started. */
+    var decoderName: String? = null
+        private set
+
+    /** How long its first picture took to show, once it has. */
+    var firstFrameMs: Long? = null
+        private set
+
+    /** Why it stopped, as Media3 names it ("ERROR_CODE_DECODER_INIT_FAILED"), when it failed. */
+    var failure: String? = null
+        private set
+
+    /** The picture's size and format, once known ("video/avc 1280x720"). */
+    val format: String? get() = player.videoFormat?.let { "${it.sampleMimeType} ${it.width}x${it.height}" }
+
+    /** Frames drawn and frames the decoder dropped (late) so far. */
+    fun frames(): Pair<Int, Int> {
+        val c = player.videoDecoderCounters ?: return 0 to 0
+        c.ensureUpdated()
+        return c.renderedOutputBufferCount to c.droppedBufferCount
     }
 
     private var videoRatio = 0f
@@ -81,11 +113,13 @@ class ThemeVideoView(
     }
 
     override fun onRenderedFirstFrame() {
+        if (firstFrameMs == null) firstFrameMs = android.os.SystemClock.elapsedRealtime() - startedAt
         android.util.Log.i("NitrateThemeVideo", "Backdrop video showing: ${player.videoFormat?.let { "${it.sampleMimeType} ${it.width}x${it.height}" }}") // English on purpose: log only
         onShown()
     }
 
     override fun onPlayerError(error: PlaybackException) {
+        failure = error.errorCodeName
         // Written down for problem reports (Android's log goes with them).
         android.util.Log.w("NitrateThemeVideo", "Backdrop video failed (${error.errorCodeName}), format ${player.videoFormat}", error) // English on purpose: log only
         onFailed()

@@ -670,6 +670,16 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 item { Toggle(stringResource(R.string.pages_theme_music), null, prefs.themeMusic ?: true) { update { it.copy(themeMusic = !(it.themeMusic ?: true)) } } }
                 item { Toggle(stringResource(R.string.pages_theme_videos), stringResource(R.string.pages_theme_videos_detail), prefs.themeVideos) { update { it.copy(themeVideos = !it.themeVideos) } } }
                 item { Toggle(stringResource(R.string.pages_title_openings), stringResource(R.string.pages_title_openings_detail), prefs.titleOpenings) { update { it.copy(titleOpenings = !it.titleOpenings) } } }
+                item(key = "backdrop-test") {
+                    var testing by remember { mutableStateOf(false) }
+                    ListItem(
+                        selected = false, onClick = { testing = true },
+                        headlineContent = { Text(stringResource(R.string.pages_backdrop_test)) },
+                        supportingContent = { Text(stringResource(R.string.pages_backdrop_test_detail)) },
+                        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    )
+                    if (testing) dev.nitrate.tv.ui.effects.BackdropTest(onDismiss = { testing = false })
+                }
                 item {
                     val details = dev.nitrate.core.pages.PageKeys.DETAILS
                     Toggle(stringResource(R.string.pages_title_themes), stringResource(R.string.pages_title_themes_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, details)) {
