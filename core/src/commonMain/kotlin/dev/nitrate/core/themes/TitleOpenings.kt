@@ -13,7 +13,7 @@ import dev.nitrate.core.pages.DisplayPrefs
  * `themes/OpeningClips`), so nothing is read from the episode's file while anyone watches, and every
  * device plays the clip in hardware. Always the first season's, so nothing later in the show is given
  * away. A theme video, when on and the title has one, comes first. Off unless chosen (Settings:
- * "Openings behind details pages"), never in Easy mode or with Reduce motion; nothing is asked of the
+ * "Background clips: On details pages"), never in Easy mode or with Reduce motion; nothing is asked of the
  * server while it's off, and without the Companion there are none.
  */
 object TitleOpenings {
@@ -40,10 +40,10 @@ object TitleOpenings {
 }
 
 /**
- * Clips behind the focused title on TV Home and library pages: once focus has rested on a title for
+ * Background clips behind the focused title on TV Home and library pages: once focus has rested on a title for
  * [DWELL_MS], its clip (its show's opening, else its moment; a film's moment: [TitleOpenings]) fades in over its picture,
  * silently, and stops the moment focus moves; one at a time, downloaded only while focus rests
- * (app-core `themes/OpeningClips`). Off unless chosen (Settings: "Clips behind titles on Home and
+ * (app-core `themes/OpeningClips`). Off unless chosen (Settings: Background clips, "On Home and
  * library pages"), never in Easy mode or with Reduce motion.
  */
 object FocusClips {

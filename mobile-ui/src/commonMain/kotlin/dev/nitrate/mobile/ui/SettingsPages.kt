@@ -287,6 +287,7 @@ import dev.nitrate.mobile.ui.res.settings_pages_clips_detail
 import dev.nitrate.mobile.ui.res.settings_pages_clips_intro
 import dev.nitrate.mobile.ui.res.settings_pages_clips_heading_clips
 import dev.nitrate.mobile.ui.res.settings_pages_clips_heading_server
+import dev.nitrate.mobile.ui.res.settings_pages_clips_heading_cutouts
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_detail
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_home
@@ -341,6 +342,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
     val headingProfile = dev.nitrate.core.settings.SettingScope.PROFILE.label(tv = false, profile).text()
     val headingClips = stringResource(Res.string.settings_pages_clips_heading_clips)
     val headingServer = stringResource(Res.string.settings_pages_clips_heading_server)
+    val headingCutouts = stringResource(Res.string.settings_pages_clips_heading_cutouts)
     val headingAllDevices = stringResource(Res.string.settings_pages_heading_all_devices)
     val headingThisDevice = stringResource(Res.string.settings_pages_heading_this_device)
     // Formats: every format, or only those changed from Automatic.
@@ -601,7 +603,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
             SettingsPage.CLIPS -> {
                 item { Text(stringResource(Res.string.settings_pages_clips_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                 heading(headingClips, dev.nitrate.core.settings.SettingScope.PROFILE, profile)
-                clipsSettings(prefs, updatePrefs)
+                clipsSettings(prefs, updatePrefs, headingCutouts)
                 heading(headingServer)
                 item(key = "title-clips") { TitleClipsOverview() }
             }
@@ -802,11 +804,12 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
     item(key = "clips") { Link(stringResource(Res.string.settings_pages_clips), stringResource(Res.string.settings_pages_clips_detail), onClips) }
 }
 
-/** Clips and cutouts (display profile settings): clips behind titles, cutouts in the player and title themes; the overview of what the server made comes after. */
-internal fun LazyListScope.clipsSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
+/** Clips and cutouts (display profile settings): background clips, then under [headingCutouts] cutouts in the player and title themes; the overview of what the server made comes after. */
+internal fun LazyListScope.clipsSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit, headingCutouts: String) {
     if (dev.nitrate.mobile.platform.playsThemeVideos) item(key = "title-openings") {
         Toggle(stringResource(Res.string.settings_pages_title_openings), stringResource(Res.string.settings_pages_title_openings_detail), prefs.titleOpenings) { v -> update { it.copy(titleOpenings = v) } }
     }
+    heading(headingCutouts)
     item(key = "player-cutouts") {
         Toggle(stringResource(Res.string.settings_pages_player_cutouts), stringResource(Res.string.settings_pages_player_cutouts_detail), prefs.playerCutouts) { v -> update { it.copy(playerCutouts = v) } }
     }
