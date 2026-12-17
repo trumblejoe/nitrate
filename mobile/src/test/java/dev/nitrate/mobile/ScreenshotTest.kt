@@ -389,7 +389,8 @@ class ScreenshotTest {
     /** Settings → Tools → Checkup on a phone: the TV's audio sync check and Undo for the last checks. */
     @Test fun checkup() = shoot("phone-checkup", setup = { c ->
         c.playbackSettings.beforeCheck("avsync", 1_700_000_000_000)
-        c.playbackSettings.update { it.copy(audioDelayMs = 60) }
+        // The check's change (as the audio sync check saves it): Undo puts it back.
+        c.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.SOUND_SYNC) { it.copy(audioDelayMs = 60) }
     }, act = {
         compose.onNodeWithText("Checkup").assertExists()
         compose.onNodeWithText("Undo").assertExists()

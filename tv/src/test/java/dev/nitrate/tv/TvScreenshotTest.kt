@@ -2634,7 +2634,8 @@ class TvScreenshotTest {
             "hdr10" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1_700_000_000_000),
         ))) }
         c.playbackSettings.beforeCheck("tvcheck", 1_700_000_000_000)
-        c.playbackSettings.update { it.copy(audioDelayMs = 60, speakerLayouts = mapOf("HDMI:DENON-AVR" to dev.nitrate.core.playback.SpeakerLayout.FIVE_ONE)) }
+        // The checks' changes (as they save them): Undo puts them back.
+        c.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.TV_CHECK) { it.copy(audioDelayMs = 60, speakerLayouts = mapOf("HDMI:DENON-AVR" to dev.nitrate.core.playback.SpeakerLayout.FIVE_ONE)) }
         // How long what the page reads takes on its own (CI compares runs with these).
         val t0 = System.nanoTime()
         val facts = c.checkupFacts(tv = true, note = false)
@@ -5902,7 +5903,7 @@ class TvScreenshotTest {
         repeat(4) { if (!focusedHasText("Finish")) press("up") }
         check(focusedHasText("Finish")) { "Up reaches Finish while the phone does its part; focused: ${focusedNodes()}" }
         // Meanwhile the phone's check saved a correction here.
-        kotlinx.coroutines.runBlocking { runContainer!!.playbackSettings.update { it.copy(audioDelayMs = 40) } }
+        kotlinx.coroutines.runBlocking { runContainer!!.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.SOUND_SYNC) { it.copy(audioDelayMs = 40) } }
         settle(300)
         press("ok")
         settle(800)

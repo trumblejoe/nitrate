@@ -45,7 +45,8 @@ fun DesktopSyncHost(container: AppContainer) {
                     var calibration: Int? = null
                     if (ask.delays.isNotEmpty() || ask.pictures.isNotEmpty()) {
                         container.beforeCheck(dev.nitrate.core.setup.CheckupPart.AUDIO_SYNC.id)
-                        container.playbackSettings.update { s ->
+                        // A check's change (the phone's audio sync): Checkup's Undo puts it back.
+                        container.playbackSettings.updateBy(dev.nitrate.core.playback.SetBySource.SOUND_SYNC) { s ->
                             MeterCalibration.onSave(s, ask.device ?: "unknown", ask.deviceLabel ?: dev.nitrate.core.words.Words.NONE, ask.delays, ask.pictures, ask.meter, ask.corrected, dev.nitrate.android.nowMs())
                                 .also { calibration = it.calibration }.settings
                         }
