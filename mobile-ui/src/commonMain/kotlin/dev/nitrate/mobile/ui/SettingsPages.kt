@@ -786,6 +786,7 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
     if (dev.nitrate.mobile.platform.playsThemeVideos) item(key = "title-openings") {
         Toggle(stringResource(Res.string.settings_pages_title_openings), stringResource(Res.string.settings_pages_title_openings_detail), prefs.titleOpenings) { v -> update { it.copy(titleOpenings = v) } }
     }
+    if (dev.nitrate.mobile.platform.playsThemeVideos && prefs.titleOpenings) item(key = "opening-clips") { OpeningClipsStatus() }
     item(key = "title-themes") {
         val details = dev.nitrate.core.pages.PageKeys.DETAILS
         Toggle(stringResource(Res.string.settings_pages_title_themes), stringResource(Res.string.settings_pages_title_themes_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, details)) { v ->

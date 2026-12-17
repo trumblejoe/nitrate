@@ -2249,6 +2249,10 @@ class JellyfinClient(
     override suspend fun serverCreditScenes(itemId: String) = companionApi.creditScenes(itemId)
     override suspend fun serverBars(itemId: String) = companionApi.bars(itemId)
     override suspend fun titleCutouts(ownerId: String) = companionApi.cutouts(ownerId)
+    override suspend fun openingClip(itemId: String) =
+        if (!companionHas("openings")) dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF) else companionApi.opening(itemId)
+    override suspend fun openingClipBytes(url: String) = companionApi.openingBytes(url)
+    override suspend fun openingClips() = if (!companionHas("openings")) null else companionApi.openings()
 
     override suspend fun mixReport(itemId: String): dev.nitrate.core.playback.MixReport? =
         if (!companionHas("mix")) null else companionApi.mix(itemId)

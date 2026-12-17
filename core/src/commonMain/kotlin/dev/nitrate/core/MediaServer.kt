@@ -1125,6 +1125,20 @@ interface MediaServer {
     suspend fun titleCutouts(ownerId: String): dev.nitrate.core.themes.TitleCutoutsAnswer = dev.nitrate.core.themes.TitleCutoutsAnswer()
 
     /**
+     * The opening clip of the show [itemId] belongs to (a show, season or episode), made by the
+     * Companion overnight (feature `openings`); asking only moves a show without one up the server's
+     * list. [dev.nitrate.core.themes.OpeningStatus.OFF] without the plugin.
+     */
+    suspend fun openingClip(itemId: String): dev.nitrate.core.themes.OpeningClipAnswer =
+        dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF)
+
+    /** An opening clip's file ([dev.nitrate.core.themes.OpeningClipAnswer.url]), whole: a few megabytes. */
+    suspend fun openingClipBytes(url: String): ByteArray = unsupported()
+
+    /** Every show this account can see with where its opening clip stands; null without the plugin. */
+    suspend fun openingClips(): dev.nitrate.core.themes.OpeningsReport? = null
+
+    /**
      * How [itemId]'s dialogue sits in its mix, as the Companion measured it overnight (feature `mix`,
      * "Measure the dialogue mix"): null when not measured yet, or no plugin.
      */

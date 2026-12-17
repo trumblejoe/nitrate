@@ -191,6 +191,19 @@ public static class LogicServices
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "cutouts")));
         serviceCollection.AddSingleton<Nitrate.Companion.Cutouts.CutoutMaker>();
+        // Opening clips: made overnight, downloaded once by each app.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Openings.OpeningStore(
+            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "openings")));
+        serviceCollection.AddSingleton<Nitrate.Companion.Openings.OpeningMaker>();
+        // Overnight work: one runner, in the admin's hours, for every kind made from the library's files (its jobs in order).
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Overnight.OvernightWork(
+            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
+            sp.GetService<ISessionManager>(),
+            sp.GetService<MediaBrowser.Controller.MediaEncoding.IMediaEncoder>(),
+            new Nitrate.Companion.Overnight.IOvernightJob[] { sp.GetRequiredService<Nitrate.Companion.Openings.OpeningMaker>() },
+            sp.GetRequiredService<ILogger<Nitrate.Companion.Overnight.OvernightWork>>()));
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Overnight.OvernightWork>());
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Mix.MixStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Credits.CreditStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),

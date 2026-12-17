@@ -670,6 +670,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 item { Toggle(stringResource(R.string.pages_theme_music), null, prefs.themeMusic ?: true) { update { it.copy(themeMusic = !(it.themeMusic ?: true)) } } }
                 item { Toggle(stringResource(R.string.pages_theme_videos), stringResource(R.string.pages_theme_videos_detail), prefs.themeVideos) { update { it.copy(themeVideos = !it.themeVideos) } } }
                 item { Toggle(stringResource(R.string.pages_title_openings), stringResource(R.string.pages_title_openings_detail), prefs.titleOpenings) { update { it.copy(titleOpenings = !it.titleOpenings) } } }
+                if (prefs.titleOpenings) item(key = "opening-clips") { dev.nitrate.tv.ui.effects.OpeningClipsStatus(container) }
                 item(key = "backdrop-test") {
                     var testing by remember { mutableStateOf(false) }
                     ListItem(

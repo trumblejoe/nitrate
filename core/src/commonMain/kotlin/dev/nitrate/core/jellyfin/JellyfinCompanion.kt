@@ -27,6 +27,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
@@ -159,6 +160,18 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
 @kotlinx.serialization.Serializable internal data class BarsDto(val top: Double, val bottom: Double)
 @kotlinx.serialization.Serializable internal data class CutoutsDto(val cutouts: List<CutoutDto> = emptyList(), val making: Boolean = false)
 @kotlinx.serialization.Serializable internal data class CutoutDto(val id: String)
+@kotlinx.serialization.Serializable internal data class OpeningDto(val status: String = "off", val id: String? = null, val bytes: Long = 0)
+@kotlinx.serialization.Serializable internal data class OpeningShowDto(val seriesId: String, val name: String = "", val status: String = "waiting", val bytes: Long = 0)
+@kotlinx.serialization.Serializable internal data class OpeningsDto(val on: Boolean = false, val startHour: Int = 2, val endHour: Int = 6, val shows: List<OpeningShowDto> = emptyList())
+
+/** An opening clip's status as the Companion names it ([dev.nitrate.core.themes.OpeningStatus]); one it doesn't know reads as off. */
+internal fun openingStatus(name: String): dev.nitrate.core.themes.OpeningStatus = when (name) {
+    "ready" -> dev.nitrate.core.themes.OpeningStatus.READY
+    "waiting" -> dev.nitrate.core.themes.OpeningStatus.WAITING
+    "none" -> dev.nitrate.core.themes.OpeningStatus.NONE
+    "failed" -> dev.nitrate.core.themes.OpeningStatus.FAILED
+    else -> dev.nitrate.core.themes.OpeningStatus.OFF
+}
 
 /** A title's mix (`GET /Nitrate/Mix/{itemId}`); each point is [atMs, dialogue LUFS, others LUFS, body dB], null where too little was spoken. */
 @kotlinx.serialization.Serializable internal data class MixDto(
@@ -203,6 +216,9 @@ internal const val MAKE_TRACK_WAIT_MS = 20 * 60_000L
 
 /** How long the skip marks reports may take on a large library (the Companion counts every episode as it's asked). */
 internal const val REPORT_WAIT_MS = 2 * 60_000L
+
+/** How long an opening clip's download may take (a few megabytes over a slow connection). */
+internal const val CLIP_WAIT_MS = 5 * 60_000L
 
 internal class JellyfinCompanion(private val client: JellyfinClient) {
 
@@ -457,6 +473,35 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         dev.nitrate.core.themes.TitleCutoutsAnswer(dto.cutouts.map { client.url("Nitrate", "Cutouts", ownerId, it.id) }, dto.making)
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) dev.nitrate.core.themes.TitleCutoutsAnswer() else throw e
+    }
+
+    /** The opening clip of [itemId]'s show (feature `openings`); off when the item isn't a show's. */
+    suspend fun opening(itemId: String): dev.nitrate.core.themes.OpeningClipAnswer = try {
+        val dto = JellyfinJson.decodeFromString<OpeningDto>(client.get("Nitrate", "Openings", itemId).bodyAsText())
+        val status = openingStatus(dto.status)
+        val id = dto.id?.takeIf { status == dev.nitrate.core.themes.OpeningStatus.READY }
+        dev.nitrate.core.themes.OpeningClipAnswer(status, id, id?.let { client.url("Nitrate", "Openings", itemId, it) }, dto.bytes)
+    } catch (e: ClientRequestException) {
+        if (e.response.status == HttpStatusCode.NotFound) dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF) else throw e
+    }
+
+    /** An opening clip's file, whole (a few megabytes; up to [CLIP_WAIT_MS] on a slow connection). */
+    suspend fun openingBytes(url: String): ByteArray =
+        client.http.get(url) {
+            with(client) { auth() }
+            timeout {
+                requestTimeoutMillis = CLIP_WAIT_MS
+                socketTimeoutMillis = CLIP_WAIT_MS
+            }
+        }.readRawBytes()
+
+    /** Every show the caller can see with its opening clip's status (feature `openings`). */
+    suspend fun openings(): dev.nitrate.core.themes.OpeningsReport {
+        val dto = JellyfinJson.decodeFromString<OpeningsDto>(client.get("Nitrate", "Openings").bodyAsText())
+        return dev.nitrate.core.themes.OpeningsReport(
+            dto.on, dto.startHour, dto.endHour,
+            dto.shows.map { dev.nitrate.core.themes.OpeningShow(it.seriesId, it.name, openingStatus(it.status), it.bytes) },
+        )
     }
 
     /** How [itemId]'s dialogue sits in its mix (feature `mix`); null when not measured yet. */
