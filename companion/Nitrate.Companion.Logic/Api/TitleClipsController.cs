@@ -50,13 +50,20 @@ public record TitleClipsOut(bool Cutouts, bool Openings, bool Moments, int Start
 /// <param name="Refused">How many times someone chose "Not this clip" (an admin's Restore forgets them).</param>
 public record ClipDetailOut(string Status, string? Id, long Bytes, bool Calm, string? From, long StartMs, string? Why, DateTimeOffset? At, int Refused);
 
+/// <summary>One cutout, as an administrator's overview lists it.</summary>
+/// <param name="Id">Its id (its picture: GET /Nitrate/Cutouts/{itemId}/{id}).</param>
+/// <param name="Kind">"backdrop" or "frame".</param>
+/// <param name="From">The episode a frame came from ("S1E2"); null for a backdrop or a film's frame.</param>
+public record CutoutItemOut(string Id, string Kind, string? From);
+
 /// <summary>A title's cutouts, as the overview shows them.</summary>
 /// <param name="Backdrops">Cutouts from its backdrops.</param>
 /// <param name="Frames">Cutouts from frames.</param>
 /// <param name="Made">When they were last made.</param>
 /// <param name="Said">What that making said (how many, and why pictures were left out), in English.</param>
 /// <param name="Problem">Why none could be made, in English.</param>
-public record CutoutsDetailOut(int Backdrops, int Frames, DateTimeOffset? Made, string? Said, string? Problem);
+/// <param name="Items">Each cutout, best first, for an administrator to look at and remove (empty for anyone else: frames could spoil).</param>
+public record CutoutsDetailOut(int Backdrops, int Frames, DateTimeOffset? Made, string? Said, string? Problem, IReadOnlyList<CutoutItemOut> Items);
 
 /// <summary>Everything made overnight for one title.</summary>
 /// <param name="ItemId">The show or film.</param>
@@ -68,7 +75,8 @@ public record CutoutsDetailOut(int Backdrops, int Frames, DateTimeOffset? Made, 
 /// <param name="Opening">Its opening clip (null for a film).</param>
 /// <param name="Moment">Its moment.</param>
 /// <param name="Cutouts">Its cutouts.</param>
-public record TitleClipOut(Guid ItemId, string Name, string Kind, bool Off, bool Making, bool Admin, ClipDetailOut? Opening, ClipDetailOut Moment, CutoutsDetailOut Cutouts);
+/// <param name="Later">A show's later moments, in airing order, each shown to a person only once they've reached it (empty for a film, and for anyone but an administrator: they could spoil).</param>
+public record TitleClipOut(Guid ItemId, string Name, string Kind, bool Off, bool Making, bool Admin, ClipDetailOut? Opening, ClipDetailOut Moment, CutoutsDetailOut Cutouts, IReadOnlyList<ClipDetailOut> Later);
 
 /// <summary>The per-title switch.</summary>
 /// <param name="Off">True to turn the title's clips and cutouts off.</param>
@@ -78,8 +86,8 @@ public record TitleClipSwitchIn(bool Off);
 /// One overview of everything the overnight work makes for a title (feature <c>titleclips</c>): its
 /// cutouts, opening clip and moment, with why one was left out; and an admin's actions on a title:
 /// Make now (all three made again as soon as nothing plays, whatever the hours), the per-title
-/// switch (off: nothing made or shown for it, what was made removed), and Restore (what "Not this
-/// clip" took is made again).
+/// switch (off: nothing made or shown for it, what was made removed), Restore (what "Not this
+/// clip" took is made again), and removing one clip (as "Not this clip") or one cutout.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -91,6 +99,7 @@ public class TitleClipsController : ControllerBase
 
     private readonly OpeningStore _openings;
     private readonly OpeningStore _moments;
+    private readonly MomentStore _allMoments;
     private readonly CutoutStore _cutouts;
     private readonly TitleSwitches _switches;
     private readonly OvernightWork _overnight;
@@ -102,6 +111,7 @@ public class TitleClipsController : ControllerBase
     {
         _openings = openings;
         _moments = moments.Clips;
+        _allMoments = moments;
         _cutouts = cutouts;
         _switches = switches;
         _overnight = overnight;
@@ -154,23 +164,33 @@ public class TitleClipsController : ControllerBase
             return NotFound();
         }
 
+        var admin = IsAdmin(user);
         var set = _cutouts.Get(title.Id);
         var cutouts = new CutoutsDetailOut(
             set?.Cutouts.Count(c => c.Kind == "backdrop") ?? 0,
             set?.Cutouts.Count(c => c.Kind == "frame") ?? 0,
             set?.Made,
             set?.Said,
-            set?.Problem);
+            set?.Problem,
+            admin ? (set?.Cutouts ?? Array.Empty<Cutout>()).Select(c => new CutoutItemOut(c.Id, c.Kind, c.Kind == "frame" && _library.GetItemById(c.From) is Episode e ? MomentMaker.EpisodeLabel(e) : null)).ToList() : Array.Empty<CutoutItemOut>());
+        var later = !admin || title is not Series ? new List<ClipDetailOut>() : _allMoments.LaterOf(title.Id)
+            .Select(l => (Episode: _library.GetItemById(l.Key) as Episode, Key: l.Key))
+            .Where(l => l.Episode != null)
+            .OrderBy(l => l.Episode!.ParentIndexNumber ?? 0)
+            .ThenBy(l => l.Episode!.IndexNumber ?? 0)
+            .Select(l => DetailOf(_allMoments.Later, l.Key))
+            .ToList();
         return Ok(new TitleClipOut(
             title.Id,
             title.Name,
             KindOf(title),
             _switches.IsOff(title.Id),
             _overnight.MakingNow(title.Id),
-            IsAdmin(user),
+            admin,
             title is Series ? DetailOf(_openings, title.Id) : null,
             DetailOf(_moments, title.Id),
-            cutouts));
+            cutouts,
+            later));
     }
 
     /// <summary>Make now (admins): the title's cutouts, opening and moment made again as soon as nothing plays, whatever the hours.</summary>
@@ -202,6 +222,7 @@ public class TitleClipsController : ControllerBase
         {
             _openings.Drop(title.Id);
             _moments.Drop(title.Id);
+            _allMoments.DropLater(title.Id);
             _cutouts.Drop(title.Id);
         }
 
@@ -216,9 +237,31 @@ public class TitleClipsController : ControllerBase
     public ActionResult Restore([FromRoute] Guid itemId) => AsAdmin(itemId, title =>
     {
         _openings.Restore(title.Id);
-        _moments.Restore(title.Id);
+        _allMoments.Restore(title.Id);
         return NoContent();
     });
+
+    /// <summary>
+    /// Removes one clip of the title (admins): its opening, its moment or one of its later moments, as
+    /// "Not this clip" does (another is made overnight from elsewhere; Restore brings it back).
+    /// </summary>
+    [HttpPost("{itemId}/Clips/{clipId}/Remove")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult RemoveClip([FromRoute] Guid itemId, [FromRoute] string clipId) => AsAdmin(itemId, title =>
+    {
+        var now = DateTimeOffset.UtcNow;
+        return _openings.Refuse(title.Id, clipId, now) || _allMoments.Refuse(title.Id, clipId, now) ? NoContent() : NotFound();
+    });
+
+    /// <summary>Removes one cutout of the title (admins), its picture too; kept out until the title's pictures change or Make now makes them all again.</summary>
+    [HttpPost("{itemId}/Cutouts/{cutoutId}/Remove")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult RemoveCutout([FromRoute] Guid itemId, [FromRoute] string cutoutId) => AsAdmin(itemId, title =>
+        _cutouts.Remove(title.Id, cutoutId) ? NoContent() : NotFound());
 
     /// <summary>The show or film [itemId] stands for, when the caller can see it.</summary>
     private BaseItem? TitleOf(Guid itemId, Jellyfin.Database.Implementations.Entities.User user)
@@ -258,13 +301,11 @@ public class TitleClipsController : ControllerBase
         : clip?.Status is { } s && s != OpeningStatus.Ready ? s
         : OpeningStatus.Waiting;
 
-    private ClipDetailOut DetailOf(OpeningStore store, Guid title)
+    private ClipDetailOut DetailOf(OpeningStore store, Guid key)
     {
-        var clip = store.Get(title);
+        var clip = store.Get(key);
         var status = StatusOf(store, clip);
-        var from = clip?.Episode is { } e && _library.GetItemById(e) is Episode ep
-            ? "S" + (ep.ParentIndexNumber ?? 0) + "E" + (ep.IndexNumber ?? 0) // English on purpose: the usual season and episode shorthand, the same in every language Nitrate may add
-            : null;
+        var from = (clip?.Episode ?? (clip?.Owner != null ? key : null)) is { } e && _library.GetItemById(e) is Episode ep ? MomentMaker.EpisodeLabel(ep) : null;
         return new ClipDetailOut(
             status,
             status == OpeningStatus.Ready ? clip?.Id : null,

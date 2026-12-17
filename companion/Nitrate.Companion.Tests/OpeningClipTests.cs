@@ -211,6 +211,90 @@ public class OpeningClipTests
         Assert.Equal(new[] { "film" }, Nitrate.Companion.Moments.MomentRules.SourcesOf(true, "film", Array.Empty<string>(), _ => null, _ => null));
     }
 
+    [Fact]
+    public void LaterMomentsComeFromEpisodesSpreadThroughTheShowPastTheFirst()
+    {
+        // 26 episodes in two seasons; the first moment is made from S1E1 to S1E3.
+        var episodes = Enumerable.Range(1, 13).Select(n => (Season: 1, Number: n))
+            .Concat(Enumerable.Range(1, 13).Select(n => (Season: 2, Number: n)))
+            .Append((Season: 0, Number: 1))
+            .ToList();
+        var first = episodes.Where(e => e.Season == 1 && e.Number <= 3).ToList();
+        var later = Nitrate.Companion.Moments.MomentRules.LaterSources(episodes, first, e => e.Season, e => e.Number);
+        // Every other one past the first three, specials left out.
+        Assert.Equal(11, later.Count);
+        Assert.Equal((1, 5), later[0]);
+        Assert.Contains((1, 13), later);
+        Assert.DoesNotContain(later, e => e.Season == 0 || first.Contains(e));
+
+        // A long show: at most twelve, spread evenly.
+        var long_ = Enumerable.Range(1, 200).Select(n => (Season: 1 + ((n - 1) / 20), Number: 1 + ((n - 1) % 20))).ToList();
+        var spread = Nitrate.Companion.Moments.MomentRules.LaterSources(long_, long_.Take(3).ToList(), e => e.Season, e => e.Number);
+        Assert.Equal(Nitrate.Companion.Moments.MomentRules.LaterPerShow, spread.Count);
+        Assert.True(spread[^1].Season >= 9);
+    }
+
+    [Fact]
+    public void SomeoneIsShownTheLatestMomentTheyHaveReached()
+    {
+        const long Start = 600_000;
+        Assert.True(Nitrate.Companion.Moments.MomentRules.Reached(true, 0, Start));
+        Assert.False(Nitrate.Companion.Moments.MomentRules.Reached(false, Start + 5_000, Start));
+        Assert.True(Nitrate.Companion.Moments.MomentRules.Reached(false, Start + 20_000, Start));
+        var shown = Nitrate.Companion.Moments.MomentRules.Shown(new[]
+        {
+            ("S2E5", 2, 5, false),
+            ("S1E1", 1, 1, true),
+            ("S1E13", 1, 13, true),
+            ("S1E7", 1, 7, true),
+        });
+        Assert.Equal("S1E13", shown);
+        Assert.Equal("S1E1", Nitrate.Companion.Moments.MomentRules.Shown(new[] { ("S1E1", 1, 1, true), ("S1E5", 1, 5, false) }));
+        Assert.Null(Nitrate.Companion.Moments.MomentRules.Shown(new[] { ("S1E5", 1, 5, false) }));
+    }
+
+    [Fact]
+    public void LaterMomentsAreKeptApartAndRefusedOrRemovedByTheirShow()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "nitrate-moments-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var moments = new Nitrate.Companion.Moments.MomentStore(null, folder);
+            Directory.CreateDirectory(moments.Later.Folder);
+            Assert.NotEqual(Path.GetFullPath(moments.Clips.Folder), Path.GetFullPath(moments.Later.Folder));
+            var show = Guid.NewGuid();
+            var other = Guid.NewGuid();
+            var episode = Guid.NewGuid();
+            var id = new string('d', 32);
+            File.WriteAllBytes(moments.Later.PathOf(id), new byte[40]);
+            moments.Later.Put(episode, new OpeningClip(OpeningStatus.Ready, id, 40, episode, "v", DateTimeOffset.UtcNow, StartMs: 700_000, Owner: show));
+            Assert.Equal(40, moments.Bytes);
+            Assert.NotNull(moments.FileOf(id));
+            Assert.Equal(episode, Assert.Single(moments.LaterOf(show)).Key);
+            Assert.Empty(moments.LaterOf(other));
+
+            // Only its own show can refuse it.
+            Assert.False(moments.Refuse(other, id, DateTimeOffset.UtcNow));
+            Assert.True(moments.Refuse(show, id, DateTimeOffset.UtcNow));
+            Assert.Null(moments.FileOf(id));
+            Assert.Equal(OpeningStatus.Refused, moments.Later.Get(episode)!.Status);
+            Assert.Equal(show, moments.Later.Get(episode)!.Owner);
+
+            moments.Restore(show);
+            Assert.Equal(OpeningStatus.Waiting, moments.Later.Get(episode)!.Status);
+
+            moments.DropLater(show);
+            Assert.Null(moments.Later.Get(episode));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+    }
+
     private sealed class NowJob(params bool[] answers) : IOvernightJob
     {
         private int _asked;

@@ -1150,12 +1150,20 @@ interface MediaServer {
     /** Restore (admins): what "Not this clip" took from [itemId] is made again. */
     suspend fun restoreTitleClips(itemId: String): Unit = unsupported()
 
+    /** Removes one clip of [itemId]'s title (admins), as "Not this clip" does: another is made from elsewhere, and Restore brings it back. */
+    suspend fun removeTitleClip(itemId: String, clipId: String): Unit = unsupported()
+
+    /** Removes one cutout of [itemId]'s title (admins); it stays out until the title's pictures change or Make now. */
+    suspend fun removeTitleCutout(itemId: String, cutoutId: String): Unit = unsupported()
+
     /**
-     * The moment clip of the film, or the show, [itemId] belongs to: a short clip from early in it,
-     * made by the Companion overnight and checked for violence and nudity (feature `momentclips`).
-     * [dev.nitrate.core.themes.OpeningStatus.OFF] without the plugin.
+     * The moment clip of the film, or the show, [itemId] belongs to: a short clip from early in it, or
+     * for a show the latest of its later moments this user has watched far enough to reach, made by
+     * the Companion overnight and checked for violence and nudity (feature `momentclips`); with
+     * [calmOnly] (a child's profile), only one calm enough. [dev.nitrate.core.themes.OpeningStatus.OFF]
+     * without the plugin.
      */
-    suspend fun momentClip(itemId: String): dev.nitrate.core.themes.OpeningClipAnswer =
+    suspend fun momentClip(itemId: String, calmOnly: Boolean = false): dev.nitrate.core.themes.OpeningClipAnswer =
         dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF)
 
     /**

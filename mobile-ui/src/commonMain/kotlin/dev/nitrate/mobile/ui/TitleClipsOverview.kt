@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.TextButton
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -37,6 +47,7 @@ import dev.nitrate.core.themes.TitleClipDetail
 import dev.nitrate.core.themes.TitleClipLine
 import dev.nitrate.core.themes.TitleClipPart
 import dev.nitrate.core.themes.TitleClipsOverview
+import dev.nitrate.core.themes.TitleCutoutItem
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.openings_status_failed
 import dev.nitrate.mobile.ui.res.openings_status_kept_out
@@ -55,7 +66,21 @@ import dev.nitrate.mobile.ui.res.title_clips_cutouts_last
 import dev.nitrate.mobile.ui.res.title_clips_cutouts_problem
 import dev.nitrate.mobile.ui.res.title_clips_failed
 import dev.nitrate.mobile.ui.res.title_clips_from
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.title_clips_cutout_backdrop
+import dev.nitrate.mobile.ui.res.title_clips_cutout_frame
+import dev.nitrate.mobile.ui.res.title_clips_cutout_frame_from
+import dev.nitrate.mobile.ui.res.title_clips_cutouts_choose
 import dev.nitrate.mobile.ui.res.title_clips_heading_cutouts
+import dev.nitrate.mobile.ui.res.title_clips_heading_later
+import dev.nitrate.mobile.ui.res.title_clips_later_detail
+import dev.nitrate.mobile.ui.res.title_clips_later_none
+import dev.nitrate.mobile.ui.res.title_clips_remove
+import dev.nitrate.mobile.ui.res.title_clips_remove_clip
+import dev.nitrate.mobile.ui.res.title_clips_remove_clip_detail
+import dev.nitrate.mobile.ui.res.title_clips_remove_clip_title
+import dev.nitrate.mobile.ui.res.title_clips_remove_cutout_detail
+import dev.nitrate.mobile.ui.res.title_clips_remove_cutout_title
 import dev.nitrate.mobile.ui.res.title_clips_heading_moment
 import dev.nitrate.mobile.ui.res.title_clips_heading_opening
 import dev.nitrate.mobile.ui.res.title_clips_kind_off
@@ -191,7 +216,8 @@ internal fun statusWords(status: OpeningStatus, opening: Boolean, megabytes: Str
 /**
  * Everything made for one title ([itemId]: a show, film, season or episode): its opening, moment and
  * cutouts, with the filter's reason when one was left out; for an administrator, Make now, the
- * per-title switch and Restore. [onChanged] after an action, so a list behind it asks again.
+ * per-title switch, Restore, a show's later moments, each cutout, and removing one clip or one
+ * cutout (each asked first). [onChanged] after an action, so a list behind it asks again.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -200,6 +226,8 @@ fun TitleClipSheet(container: AppContainer, itemId: String, onDismiss: () -> Uni
     var asked by remember { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<Result<TitleClipDetail?>?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var removingClip by remember { mutableStateOf<String?>(null) }
+    var removingCutout by remember { mutableStateOf<TitleCutoutItem?>(null) }
     LaunchedEffect(itemId, asked) { detail = runCatching { container.server.titleClip(itemId) } }
     fun act(action: suspend () -> Unit) {
         scope.launch {
@@ -251,14 +279,43 @@ fun TitleClipSheet(container: AppContainer, itemId: String, onDismiss: () -> Uni
                     if (d.off) {
                         item { Text(stringResource(Res.string.title_clips_off_line), modifier = Modifier.padding(16.dp)) }
                     } else {
-                        d.opening?.let { o -> item(key = "opening") { ClipPart(stringResource(Res.string.title_clips_heading_opening), o, opening = true) } }
-                        item(key = "moment") { ClipPart(stringResource(Res.string.title_clips_heading_moment), d.moment, opening = false) }
+                        val remove = { part: TitleClipPart -> part.id?.takeIf { d.admin && part.status == OpeningStatus.READY }?.let { id -> { removingClip = id } } }
+                        d.opening?.let { o -> item(key = "opening") { ClipPart(stringResource(Res.string.title_clips_heading_opening), o, opening = true, onRemove = remove(o)) } }
+                        item(key = "moment") { ClipPart(stringResource(Res.string.title_clips_heading_moment), d.moment, opening = false, onRemove = remove(d.moment)) }
+                        if (d.admin && !d.film) {
+                            item(key = "later") {
+                                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(Res.string.title_clips_heading_later), style = MaterialTheme.typography.titleMedium)
+                                    Text(stringResource(Res.string.title_clips_later_detail), style = MaterialTheme.typography.bodySmall)
+                                    if (d.later.isEmpty()) Text(stringResource(Res.string.title_clips_later_none))
+                                }
+                            }
+                            items(d.later.size, key = { "later-$it" }) { i ->
+                                val part = d.later[i]
+                                ClipPart(part.from.orEmpty(), part, opening = false, onRemove = remove(part), small = true)
+                            }
+                        }
                         item(key = "cutouts") {
                             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(stringResource(Res.string.title_clips_heading_cutouts), style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(Res.string.title_clips_cutouts_counts, d.cutouts.backdrops, d.cutouts.frames))
                                 d.cutouts.said?.let { Text(stringResource(Res.string.title_clips_cutouts_last, it), style = MaterialTheme.typography.bodySmall) }
                                 d.cutouts.problem?.let { Text(stringResource(Res.string.title_clips_cutouts_problem, it), style = MaterialTheme.typography.bodySmall) }
+                                if (d.cutouts.items.isNotEmpty()) Text(stringResource(Res.string.title_clips_cutouts_choose), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        if (d.cutouts.items.isNotEmpty()) item(key = "cutout-pictures") {
+                            LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(d.cutouts.items, key = { it.id }) { c ->
+                                    val said = cutoutWords(c)
+                                    AsyncImage(
+                                        c.url, null, contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(88.dp).clip(RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                                            .clickable { removingCutout = c }
+                                            .semantics { contentDescription = said },
+                                    )
+                                }
                             }
                         }
                     }
@@ -266,12 +323,53 @@ fun TitleClipSheet(container: AppContainer, itemId: String, onDismiss: () -> Uni
             }
         }
     }
+    removingClip?.let { id ->
+        NitrateDialog(
+            onDismissRequest = { removingClip = null },
+            title = { Text(stringResource(Res.string.title_clips_remove_clip_title)) },
+            text = { Text(stringResource(Res.string.title_clips_remove_clip_detail)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    removingClip = null
+                    act { container.server.removeTitleClip(itemId, id); container.themeVideos.forget(itemId) }
+                }) { Text(stringResource(Res.string.title_clips_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { removingClip = null }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+    removingCutout?.let { c ->
+        NitrateDialog(
+            onDismissRequest = { removingCutout = null },
+            title = { Text(stringResource(Res.string.title_clips_remove_cutout_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AsyncImage(c.url, cutoutWords(c), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                    Text(stringResource(Res.string.title_clips_remove_cutout_detail))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    removingCutout = null
+                    act { container.server.removeTitleCutout(itemId, c.id) }
+                }) { Text(stringResource(Res.string.title_clips_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { removingCutout = null }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+}
+
+/** What a cutout's picture is, for those who hear the screen. */
+@Composable
+private fun cutoutWords(c: TitleCutoutItem): String = when {
+    c.backdrop -> stringResource(Res.string.title_clips_cutout_backdrop)
+    c.from != null -> stringResource(Res.string.title_clips_cutout_frame_from, c.from!!)
+    else -> stringResource(Res.string.title_clips_cutout_frame)
 }
 
 @Composable
-private fun ClipPart(heading: String, part: TitleClipPart, opening: Boolean) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(heading, style = MaterialTheme.typography.titleMedium)
+private fun ClipPart(heading: String, part: TitleClipPart, opening: Boolean, onRemove: (() -> Unit)? = null, small: Boolean = false) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = if (small) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(heading, style = if (small) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
         Text(statusWords(part.status, opening, part.megabytes.takeIf { part.status == OpeningStatus.READY }))
         if (part.status == OpeningStatus.READY) {
             val at = Moments.clock(part.startMs)
@@ -280,5 +378,6 @@ private fun ClipPart(heading: String, part: TitleClipPart, opening: Boolean) {
         }
         part.why?.let { Text(stringResource(Res.string.title_clips_why, it), style = MaterialTheme.typography.bodySmall) }
         if (part.refused > 0) Text(stringResource(Res.string.title_clips_refused, part.refused), style = MaterialTheme.typography.bodySmall)
+        onRemove?.let { TextButton(onClick = it) { Text(stringResource(Res.string.title_clips_remove_clip)) } }
     }
 }

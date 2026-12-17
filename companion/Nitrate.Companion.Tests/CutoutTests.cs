@@ -177,6 +177,42 @@ public class CutoutTests
     }
 
     [Fact]
+    public void OneCutoutIsRemovedWithItsPicturesAndTheRestKept()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "cutouts-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var store = new CutoutStore(null, folder);
+            var a = new string('a', 32);
+            var b = new string('b', 32);
+            File.WriteAllBytes(Path.Combine(folder, a + ".webp"), new byte[100]);
+            File.WriteAllBytes(Path.Combine(folder, a + ".scene.jpg"), new byte[50]);
+            File.WriteAllBytes(Path.Combine(folder, b + ".webp"), new byte[30]);
+            var owner = Guid.NewGuid();
+            store.Replace(owner, new CutoutSet("v", new[]
+            {
+                new Cutout(a, "frame", Guid.Empty, 10, 10, a + ".webp", 1, a + ".scene.jpg"),
+                new Cutout(b, "backdrop", owner, 10, 10, b + ".webp", 0.5),
+            }, DateTimeOffset.UtcNow));
+
+            Assert.False(store.Remove(Guid.NewGuid(), a));
+            Assert.False(store.Remove(owner, new string('c', 32)));
+            Assert.True(store.Remove(owner, a));
+            Assert.Equal(new[] { b }, store.Get(owner)!.Cutouts.Select(c => c.Id));
+            Assert.Null(store.FileOf(a));
+            Assert.False(File.Exists(Path.Combine(folder, a + ".webp")));
+            Assert.False(File.Exists(Path.Combine(folder, a + ".scene.jpg")));
+            Assert.Equal(30, store.Bytes);
+            Assert.Equal("v", store.Get(owner)!.Version);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public void ASceneIsSmallBlurredAndDarker()
     {
         var args = CutoutStore.SceneArguments(1600, 900, "out.jpg");

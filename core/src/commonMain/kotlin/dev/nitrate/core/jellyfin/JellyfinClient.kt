@@ -2257,8 +2257,10 @@ class JellyfinClient(
     override suspend fun makeTitleClipsNow(itemId: String) = companionApi.makeTitleClipsNow(itemId)
     override suspend fun setTitleClipsOff(itemId: String, off: Boolean) = companionApi.setTitleClipsOff(itemId, off)
     override suspend fun restoreTitleClips(itemId: String) = companionApi.restoreTitleClips(itemId)
-    override suspend fun momentClip(itemId: String) =
-        if (!companionHas("momentclips")) dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF) else companionApi.moment(itemId)
+    override suspend fun removeTitleClip(itemId: String, clipId: String) = companionApi.removeTitleClip(itemId, clipId)
+    override suspend fun removeTitleCutout(itemId: String, cutoutId: String) = companionApi.removeTitleCutout(itemId, cutoutId)
+    override suspend fun momentClip(itemId: String, calmOnly: Boolean) =
+        if (!companionHas("momentclips")) dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF) else companionApi.moment(itemId, calmOnly)
     override suspend fun refuseClip(kind: dev.nitrate.core.themes.ClipKind, itemId: String, clipId: String) = companionApi.refuse(kind, itemId, clipId)
 
     override suspend fun mixReport(itemId: String): dev.nitrate.core.playback.MixReport? =

@@ -125,9 +125,10 @@ data class TitleClipsOverview(
 }
 
 /**
- * One clip of a title as the overview shows it: [from] the episode it came from ("S1E2"), [why] the
- * filter's or ffmpeg's own words for why it was left out or couldn't be made (English, technical:
- * "blood 0.62 at 12:04", "[GUNSHOTS]"), and how often someone chose "Not this clip" ([refused]).
+ * One clip of a title as the overview shows it: [id] when ready (for an administrator's Remove),
+ * [from] the episode it came from ("S1E2"), [why] the filter's or ffmpeg's own words for why it was
+ * left out or couldn't be made (English, technical: "blood 0.62 at 12:04", "[GUNSHOTS]"), and how
+ * often someone chose "Not this clip" ([refused]).
  */
 data class TitleClipPart(
     val status: OpeningStatus,
@@ -137,12 +138,25 @@ data class TitleClipPart(
     val startMs: Long = 0,
     val why: String? = null,
     val refused: Int = 0,
+    val id: String? = null,
 ) {
     val megabytes: String get() = megabytesOf(bytes)
 }
 
-/** A title's cutouts as the overview shows them; [said] and [problem] are the server's own words (English). */
-data class TitleCutoutsPart(val backdrops: Int = 0, val frames: Int = 0, val said: String? = null, val problem: String? = null)
+/** One cutout, as an administrator's overview lists it: its picture's address, and the episode a frame came from ("S1E2"). */
+data class TitleCutoutItem(val id: String, val url: String, val backdrop: Boolean, val from: String? = null)
+
+/**
+ * A title's cutouts as the overview shows them; [said] and [problem] are the server's own words
+ * (English); [items] each cutout, for an administrator only (frames could spoil).
+ */
+data class TitleCutoutsPart(
+    val backdrops: Int = 0,
+    val frames: Int = 0,
+    val said: String? = null,
+    val problem: String? = null,
+    val items: List<TitleCutoutItem> = emptyList(),
+)
 
 /** Everything made for one title (`GET /Nitrate/TitleClips/{itemId}`). */
 data class TitleClipDetail(
@@ -155,7 +169,9 @@ data class TitleClipDetail(
     val opening: TitleClipPart?,
     val moment: TitleClipPart,
     val cutouts: TitleCutoutsPart,
+    /** A show's later moments, in airing order (for an administrator only: they could spoil); each is shown to a person once they've watched that far. */
+    val later: List<TitleClipPart> = emptyList(),
 ) {
     /** Whether anything was taken by "Not this clip" (an admin can bring it back). */
-    val anyRefused: Boolean get() = (opening?.refused ?: 0) > 0 || moment.refused > 0 || opening?.status == OpeningStatus.REFUSED || moment.status == OpeningStatus.REFUSED
+    val anyRefused: Boolean get() = listOfNotNull(opening, moment).plus(later).any { it.refused > 0 || it.status == OpeningStatus.REFUSED }
 }

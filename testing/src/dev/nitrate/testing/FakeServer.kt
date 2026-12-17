@@ -517,8 +517,18 @@ class FakeServer : MediaServer {
     override suspend fun titleClip(itemId: String) = dev.nitrate.core.themes.TitleClipDetail(
         id = "series-1", name = "The Night Reel", film = false, off = false, making = false, admin = true,
         opening = dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, why = "weapon 0.47 at 1:12"),
-        moment = dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.READY, bytes = 3_250_000, calm = true, from = "S1E1", startMs = 402_000, refused = 1),
-        cutouts = dev.nitrate.core.themes.TitleCutoutsPart(backdrops = 2, frames = 4, said = "6 made; too small (3), kept out by the filter: blood"),
+        moment = dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.READY, id = "m1", bytes = 3_250_000, calm = true, from = "S1E1", startMs = 402_000, refused = 1),
+        cutouts = dev.nitrate.core.themes.TitleCutoutsPart(
+            backdrops = 2, frames = 4, said = "6 made; too small (3), kept out by the filter: blood",
+            items = listOf(
+                dev.nitrate.core.themes.TitleCutoutItem("c1", "https://example.invalid/c1", backdrop = true),
+                dev.nitrate.core.themes.TitleCutoutItem("c2", "https://example.invalid/c2", backdrop = false, from = "S1E4"),
+            ),
+        ),
+        later = listOf(
+            dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.READY, id = "l5", bytes = 2_900_000, from = "S1E5", startMs = 512_000),
+            dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, from = "S1E7", why = "blood 0.62 at 12:04"),
+        ),
     )
 
     override suspend fun makeTitleClipsNow(itemId: String) {}
@@ -526,6 +536,12 @@ class FakeServer : MediaServer {
     override suspend fun setTitleClipsOff(itemId: String, off: Boolean) {}
 
     override suspend fun restoreTitleClips(itemId: String) {}
+
+    val removedClips = mutableListOf<String>()
+    override suspend fun removeTitleClip(itemId: String, clipId: String) { removedClips += clipId }
+
+    val removedCutouts = mutableListOf<String>()
+    override suspend fun removeTitleCutout(itemId: String, cutoutId: String) { removedCutouts += cutoutId }
 
     override suspend fun followedSeries() = setOf("series-1")
     override suspend fun watchedSeries() = setOf("series-1")

@@ -49,7 +49,8 @@ public static class OpeningStatus
 /// <param name="Calm">Every frame is calm enough for a child's profile (<see cref="Clips.FrameVerdict.Calm"/>).</param>
 /// <param name="StartMs">Where in <paramref name="Episode"/> it starts.</param>
 /// <param name="Refused">A moment's starts someone chose "Not this clip" for (no moment is made near them again).</param>
-public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Asked = null, bool Calm = false, long StartMs = 0, IReadOnlyList<long>? Refused = null);
+/// <param name="Owner">For a show's later moment (kept by its episode): the show.</param>
+public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Asked = null, bool Calm = false, long StartMs = 0, IReadOnlyList<long>? Refused = null, Guid? Owner = null);
 
 /// <summary>An episode's opening that a clip may be cut from.</summary>
 /// <param name="Episode">The episode.</param>
@@ -330,6 +331,42 @@ public class OpeningStore
             }
 
             Keep(show, new OpeningClip(OpeningStatus.Waiting, null, 0, null, string.Empty, DateTimeOffset.UtcNow, Asked: old.Asked, Refused: old.Refused));
+        }
+    }
+
+    /// <summary>Forgets [key]'s record and its clip altogether (a later moment no longer wanted).</summary>
+    public void Remove(Guid key)
+    {
+        lock (_lock)
+        {
+            if (!_clips.Remove(key, out var old))
+            {
+                return;
+            }
+
+            if (old.Id is { } id)
+            {
+                DeleteFile(id);
+            }
+
+            _db?.DeleteResults(_kind, new List<Guid> { key });
+        }
+    }
+
+    /// <summary>The record holding clip [id], and its key, when one does.</summary>
+    public (Guid Key, OpeningClip Clip)? Holding(string id)
+    {
+        lock (_lock)
+        {
+            foreach (var (key, clip) in _clips)
+            {
+                if (clip.Id == id)
+                {
+                    return (key, clip);
+                }
+            }
+
+            return null;
         }
     }
 

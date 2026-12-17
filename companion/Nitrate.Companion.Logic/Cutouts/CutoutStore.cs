@@ -242,6 +242,23 @@ public class CutoutStore
         }
     }
 
+    /// <summary>Removes [owner]'s cutout [id] and its pictures (an administrator's choice); false when the set doesn't hold it.</summary>
+    public bool Remove(Guid owner, string id)
+    {
+        lock (_lock)
+        {
+            if (!_sets.TryGetValue(owner, out var set) || set.Cutouts.FirstOrDefault(c => c.Id == id) is not { } gone)
+            {
+                return false;
+            }
+
+            Forget(gone);
+            _sets[owner] = set with { Cutouts = set.Cutouts.Where(c => c.Id != id).ToList() };
+            _db?.PutResult("cutouts", owner, _sets[owner]);
+            return true;
+        }
+    }
+
     /// <summary>Forgets [owner]'s cutouts and their pictures (clips turned off for the title); made again when asked for after they're back on.</summary>
     public void Drop(Guid owner) => KeepOnly(new HashSet<Guid>(), owner);
 

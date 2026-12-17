@@ -27,7 +27,7 @@ class OpeningClipsTest {
         var momentsAsked = 0
         val refused = mutableListOf<String>()
         override suspend fun openingClip(itemId: String): OpeningClipAnswer { asked++; return answer }
-        override suspend fun momentClip(itemId: String): OpeningClipAnswer { momentsAsked++; return answer }
+        override suspend fun momentClip(itemId: String, calmOnly: Boolean): OpeningClipAnswer { momentsAsked++; return answer }
         override suspend fun refuseClip(kind: ClipKind, itemId: String, clipId: String) { refused += "$kind/$itemId/$clipId" }
         override suspend fun openingClipBytes(url: String): ByteArray { downloads++; return ByteArray(100) { 1 } }
     }
@@ -66,6 +66,28 @@ class OpeningClipsTest {
     }
 
     @Test
+    fun aShowsLaterMomentShowsOnceReachedAndNeverAnotherProfilesFile() = runBlocking {
+        val folder = File(temp.root.absolutePath + "/moments")
+        var clock = 1_000_000L
+        val server = Server(ready("first"))
+        val moments = OpeningClips(server, folder, now = { clock }, kind = ClipKind.MOMENT)
+        assertTrue(moments.get("show-1")!!.url.endsWith("show-1.first.mp4"))
+        // Watched far enough for a later one: asked again after ten minutes, the later one shown.
+        server.answer = ready("later")
+        assertTrue(moments.get("show-1")!!.url.endsWith("show-1.first.mp4"))
+        clock += OpeningClips.READY_RECHECK_MS + 1
+        assertTrue(moments.get("show-1")!!.url.endsWith("show-1.later.mp4"))
+        assertEquals("later", moments.keptId("show-1"))
+        // Another user on this device, not as far along: the later file kept here is never shown to them.
+        val other = OpeningClips(server, folder, now = { clock }, kind = ClipKind.MOMENT)
+        assertNull(other.known("show-1"))
+        server.answer = ready("first")
+        assertTrue(other.get("show-1")!!.url.endsWith("show-1.first.mp4"))
+        // Couldn't ask yet: nothing rather than a file the server didn't name.
+        assertNull(OpeningClips(server, folder, now = { clock }, kind = ClipKind.MOMENT).known("show-1"))
+    }
+
+    @Test
     fun aMomentMadeAfterItsPageWasOpenedShows() = runBlocking {
         val folder = File(temp.root.absolutePath + "/moments")
         var clock = 1_000_000L
@@ -87,11 +109,14 @@ class OpeningClipsTest {
         server.answer = ready("nnn")
         clock += OpeningClips.RECHECK_MS + 1
         assertNotNull(later.get("film-1"))
-        // A ready clip's answer is kept: not asked again.
+        // A ready moment's answer is kept for ten minutes (a later one may be reached since), then asked again.
         val asked = server.momentsAsked
-        clock += OpeningClips.RECHECK_MS * 10
+        clock += OpeningClips.READY_RECHECK_MS - 1
         later.get("film-1")
         assertEquals(asked, server.momentsAsked)
+        clock += 2
+        later.get("film-1")
+        assertEquals(asked + 1, server.momentsAsked)
     }
 
     @Test
