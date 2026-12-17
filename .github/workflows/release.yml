@@ -159,10 +159,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          state() { echo "$runs" | awk -v n="$1" '$1==n {print $2" "$3; exit}'; }
+          # Whole names only: Build's test parts are "android (tv-1)" and so on, and only the job named
+          # exactly "android" says they all passed.
+          state() { echo "$runs" | awk -F'\t' -v n="$1" '$1==n {print $2; exit}'; }
           for i in $(seq 1 120); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
-              -q '.check_runs[] | "\(.name) \(.status) \(.conclusion)"' || true)
+              -q '.check_runs[] | "\(.name)\t\(.status) \(.conclusion)"' || true)
             changes=$(state changes); android=$(state android); companion=$(state companion)
             # No Build at all for this commit (after a minute's grace for it to appear): test here.
             if [ -z "$changes" ] && [ "$i" -ge 4 ]; then break; fi
