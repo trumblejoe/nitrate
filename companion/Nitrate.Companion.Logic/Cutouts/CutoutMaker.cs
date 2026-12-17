@@ -21,7 +21,12 @@ namespace Nitrate.Companion.Cutouts;
 /// <param name="Height">Pixels down.</param>
 /// <param name="File">Its file name (the id and the format: .webp, or .png where the server's ffmpeg has no WebP).</param>
 /// <param name="Score">How good a cutout it made (<see cref="MaskReading.Score"/>).</param>
-public sealed record Cutout(string Id, string Kind, Guid From, int Width, int Height, string File, double Score);
+/// <param name="Scene">A frame's own picture behind it, blurred and darkened (JPEG file name), for the players' depth still; null for a backdrop.</param>
+/// <param name="Place">Where the cutout stands in <paramref name="Scene"/>.</param>
+public sealed record Cutout(string Id, string Kind, Guid From, int Width, int Height, string File, double Score, string? Scene = null, ScenePlace? Place = null);
+
+/// <summary>Where a cutout stands in its scene, as fractions of the scene's width and height.</summary>
+public sealed record ScenePlace(double Left, double Top, double Width, double Height);
 
 /// <summary>A show's or film's cutouts, and which version of its pictures they were made from.</summary>
 /// <param name="Version">Its backdrops and the episodes read (made again when they change).</param>
@@ -116,6 +121,9 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
     /// <summary>The file of cutout <paramref name="id"/>, if it's still kept.</summary>
     public string? FileOf(string id) => _store.FileOf(id);
 
+    /// <summary>The path of cutout [id]'s scene, if it has one.</summary>
+    public string? SceneOf(string id) => _store.SceneOf(id);
+
     /// <summary>Whether <paramref name="owner"/>'s cutouts need making: never made, made from other pictures, or failed a day ago.</summary>
     public bool Needs(BaseItem owner, CutoutSet? set) =>
         set == null
@@ -158,8 +166,11 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
     {
         var backdrops = BackdropsOf(owner).Select(b => b.Path + "@" + b.DateModified.Ticks);
         var frames = FrameSources(owner).Select(f => f.Id.ToString("N") + "@" + f.DateModified.Ticks);
-        return string.Join("|", backdrops.Concat(frames));
+        return Way + string.Join("|", backdrops.Concat(frames));
     }
+
+    /// <summary>How cutouts are made: raised when that changes, so every title's are made again (2: frames keep their scene).</summary>
+    public const string Way = "2:";
 
     // False when stopped because someone started playing (nothing kept).
     private async Task<bool> MakeAsync(BaseItem owner, Overnight.OvernightNight night, CancellationToken cancellationToken)
@@ -182,7 +193,7 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
             cancellationToken.ThrowIfCancellationRequested();
             if (night.Playing())
             {
-                made.ForEach(c => _store.DeleteFile(c.File));
+                made.ForEach(_store.DeleteFiles);
                 return false;
             }
 
@@ -201,7 +212,7 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
                 cancellationToken.ThrowIfCancellationRequested();
                 if (night.Playing())
                 {
-                    made.Concat(best is null ? [] : new[] { best }).ToList().ForEach(c => _store.DeleteFile(c.File));
+                    made.Concat(best is null ? [] : new[] { best }).ToList().ForEach(_store.DeleteFiles);
                     return false;
                 }
 
@@ -213,14 +224,14 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
                     {
                         if (best != null)
                         {
-                            _store.DeleteFile(best.File);
+                            _store.DeleteFiles(best);
                         }
 
                         best = c;
                     }
                     else if (c != null)
                     {
-                        _store.DeleteFile(c.File);
+                        _store.DeleteFiles(c);
                     }
                 }
             }
@@ -234,7 +245,7 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
         var kept = made.OrderByDescending(c => c.Score).Take(Kept).ToList();
         foreach (var dropped in made.Except(kept))
         {
-            _store.DeleteFile(dropped.File);
+            _store.DeleteFiles(dropped);
         }
 
         var forgotten = _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow));
@@ -277,7 +288,7 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
             return null;
         }
 
-        var (rgba, w, h) = CutoutShape.Cut(picture.Data, picture.Width, picture.Height, mask, size, reading.Box);
+        var (rgba, w, h, left, top) = CutoutShape.Cut(picture.Data, picture.Width, picture.Height, mask, size, reading.Box);
         var outW = w;
         var outH = h;
         if (h > MaxHeight)
@@ -288,7 +299,20 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
 
         var id = Guid.NewGuid().ToString("N");
         var file = await _store.WriteAsync(id, rgba, w, h, outW, outH, _encoder.EncoderPath, cancellationToken).ConfigureAwait(false);
-        return file == null ? null : new Cutout(id, kind, from, outW, outH, file, reading.Score);
+        if (file == null)
+        {
+            return null;
+        }
+
+        if (kind != "frame")
+        {
+            return new Cutout(id, kind, from, outW, outH, file, reading.Score);
+        }
+
+        // A frame keeps its scene too, blurred and darkened here once, so the players draw no blur of their own.
+        var scene = await _store.WriteSceneAsync(id, picture.Data, picture.Width, picture.Height, _encoder.EncoderPath, cancellationToken).ConfigureAwait(false);
+        var place = new ScenePlace(left / (double)picture.Width, top / (double)picture.Height, w / (double)picture.Width, h / (double)picture.Height);
+        return new Cutout(id, kind, from, outW, outH, file, reading.Score, scene, scene == null ? null : place);
     }
 
     /// <summary>Decodes the first frame of <paramref name="input"/> through <paramref name="filter"/>; its pixels and size.</summary>

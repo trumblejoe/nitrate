@@ -60,6 +60,19 @@ class TitleThemeVisitsTest {
         repeat(30) { val now = visits.next("show"); kotlin.test.assertNotEquals(previous, now); previous = now }
     }
 
+    @Test fun inTheSceneUnlessChosenOtherwise() {
+        val visits = TitleThemeVisits(kotlin.random.Random(2))
+        repeat(5) { assertEquals(TitleTreatment.SCENE, visits.next("show", TitleThemeChoice())) }
+        assertEquals(listOf(TitleThemeChoice(), TitleThemeChoice(null)), TitleThemeChoice.offered.take(2))
+        assertEquals(TitleTreatment.entries.size + 1, TitleThemeChoice.offered.size)
+    }
+
+    @Test fun eachVisitChoiceSurvivesSaving() {
+        val json = kotlinx.serialization.json.Json { encodeDefaults = false }
+        val raw = json.encodeToString(TitleThemeChoice.serializer(), TitleThemeChoice(null))
+        assertEquals(TitleThemeChoice(null), json.decodeFromString(TitleThemeChoice.serializer(), raw))
+    }
+
     @Test fun theShowsOwnChoiceWins() {
         val visits = TitleThemeVisits(kotlin.random.Random(1))
         repeat(5) { assertEquals(TitleTreatment.HALFTONE, visits.next("show", TitleThemeChoice(TitleTreatment.HALFTONE))) }

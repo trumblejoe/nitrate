@@ -2278,6 +2278,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Title themes (core themes/TitleTreatment): how a title's cutout is drawn -->
     <string name="ttheme_each_visit">Changes each visit</string>
     <string name="ttheme_in_use">In use</string>
+    <string name="ttheme_scene">In the scene</string>
     <string name="ttheme_duotone">Duotone</string>
     <string name="ttheme_halftone">Halftone</string>
     <string name="ttheme_rim_light">Rim light</string>

@@ -159,7 +159,8 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
 @kotlinx.serialization.Serializable internal data class CreditSkipDto(val creditsStartMs: Long, val sceneStartMs: Long, val afterCredits: Boolean, val spoken: Boolean = false)
 @kotlinx.serialization.Serializable internal data class BarsDto(val top: Double, val bottom: Double)
 @kotlinx.serialization.Serializable internal data class CutoutsDto(val cutouts: List<CutoutDto> = emptyList(), val making: Boolean = false)
-@kotlinx.serialization.Serializable internal data class CutoutDto(val id: String)
+@kotlinx.serialization.Serializable internal data class CutoutDto(val id: String, val place: ScenePlaceDto? = null)
+@kotlinx.serialization.Serializable internal data class ScenePlaceDto(val left: Double, val top: Double, val width: Double, val height: Double)
 @kotlinx.serialization.Serializable internal data class OpeningDto(val status: String = "off", val id: String? = null, val bytes: Long = 0)
 @kotlinx.serialization.Serializable internal data class OpeningShowDto(val seriesId: String, val name: String = "", val status: String = "waiting", val bytes: Long = 0)
 @kotlinx.serialization.Serializable internal data class OpeningsDto(val on: Boolean = false, val startHour: Int = 2, val endHour: Int = 6, val shows: List<OpeningShowDto> = emptyList())
@@ -470,7 +471,12 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     /** Title themes' cutouts of [ownerId] (feature `cutouts`); the pictures are served without sign-in, as Jellyfin's images are. */
     suspend fun cutouts(ownerId: String): dev.nitrate.core.themes.TitleCutoutsAnswer = try {
         val dto = JellyfinJson.decodeFromString<CutoutsDto>(client.get("Nitrate", "Cutouts", ownerId).bodyAsText())
-        dev.nitrate.core.themes.TitleCutoutsAnswer(dto.cutouts.map { client.url("Nitrate", "Cutouts", ownerId, it.id) }, dto.making)
+        val url = { id: String -> client.url("Nitrate", "Cutouts", ownerId, id) }
+        val scenes = dto.cutouts.mapNotNull { c ->
+            val p = c.place?.takeIf { it.width > 0 && it.height > 0 } ?: return@mapNotNull null
+            url(c.id) to dev.nitrate.core.themes.CutoutScene(client.url("Nitrate", "Cutouts", ownerId, c.id, "scene"), p.left.toFloat(), p.top.toFloat(), p.width.toFloat(), p.height.toFloat())
+        }.toMap()
+        dev.nitrate.core.themes.TitleCutoutsAnswer(dto.cutouts.map { url(it.id) }, dto.making, scenes)
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) dev.nitrate.core.themes.TitleCutoutsAnswer() else throw e
     }

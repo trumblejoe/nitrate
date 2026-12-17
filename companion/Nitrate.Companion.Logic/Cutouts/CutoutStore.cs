@@ -22,6 +22,7 @@ public class CutoutStore
     private readonly object _lock = new();
     private readonly Dictionary<Guid, CutoutSet> _sets;
     private readonly Dictionary<string, string> _files = new();
+    private readonly Dictionary<string, string> _scenes = new();
     private readonly Dictionary<string, long> _sizes = new();
     private readonly long _maxBytes;
 
@@ -34,8 +35,7 @@ public class CutoutStore
         _sets = db?.Results<CutoutSet>("cutouts") ?? new();
         foreach (var c in _sets.Values.SelectMany(s => s.Cutouts))
         {
-            _files[c.Id] = c.File;
-            _sizes[c.Id] = SizeOf(c.File);
+            Hold(c);
         }
 
         lock (_lock)
@@ -76,6 +76,20 @@ public class CutoutStore
         lock (_lock)
         {
             return _files.TryGetValue(id, out var file) && File.Exists(Path.Combine(_folder, file)) ? Path.Combine(_folder, file) : null;
+        }
+    }
+
+    /// <summary>The path of cutout [id]'s scene (its frame blurred and darkened), when a set still holds it and it's on disk.</summary>
+    public string? SceneOf(string id)
+    {
+        if (id.Length != 32 || !id.All(Uri.IsHexDigit))
+        {
+            return null;
+        }
+
+        lock (_lock)
+        {
+            return _scenes.TryGetValue(id, out var file) && File.Exists(Path.Combine(_folder, file)) ? Path.Combine(_folder, file) : null;
         }
     }
 
@@ -123,8 +137,7 @@ public class CutoutStore
 
             foreach (var c in set.Cutouts)
             {
-                _files[c.Id] = c.File;
-                _sizes[c.Id] = SizeOf(c.File);
+                Hold(c);
             }
 
             set = set with { Asked = set.Asked ?? DateTimeOffset.UtcNow };
@@ -169,12 +182,34 @@ public class CutoutStore
         return gone.Count;
     }
 
-    /// <summary>Drops a cutout's picture from disk and from the lists. Under the lock.</summary>
+    /// <summary>Lists a cutout's picture (and scene) and their size on disk. Under the lock.</summary>
+    private void Hold(Cutout c)
+    {
+        _files[c.Id] = c.File;
+        _sizes[c.Id] = SizeOf(c.File) + (c.Scene == null ? 0 : SizeOf(c.Scene));
+        if (c.Scene != null)
+        {
+            _scenes[c.Id] = c.Scene;
+        }
+    }
+
+    /// <summary>Drops a cutout's picture (and scene) from disk and from the lists. Under the lock.</summary>
     private void Forget(Cutout c)
     {
         _files.Remove(c.Id);
+        _scenes.Remove(c.Id);
         _sizes.Remove(c.Id);
+        DeleteFiles(c);
+    }
+
+    /// <summary>Removes a cutout's picture and scene (one never kept, or no longer).</summary>
+    public void DeleteFiles(Cutout c)
+    {
         DeleteFile(c.File);
+        if (c.Scene != null)
+        {
+            DeleteFile(c.Scene);
+        }
     }
 
     /// <summary>The size on disk of a picture, 0 when it's gone.</summary>
@@ -232,6 +267,69 @@ public class CutoutStore
         {
         }
     }
+
+    /// <summary>The longest side of a scene picture: it's shown blurred, so small is enough.</summary>
+    public const int SceneSize = 960;
+
+    /// <summary>
+    /// Writes [rgb] ([width] by [height]) as cutout [id]'s scene: at most <see cref="SceneSize"/> across,
+    /// blurred, a little darker and less saturated, as a JPEG. Its file name, or null.
+    /// </summary>
+    public async Task<string?> WriteSceneAsync(string id, byte[] rgb, int width, int height, string ffmpeg, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(_folder);
+        var file = id + ".scene.jpg";
+        var path = Path.Combine(_folder, file);
+        var info = new ProcessStartInfo(ffmpeg)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var arg in SceneArguments(width, height, path))
+        {
+            info.ArgumentList.Add(arg);
+        }
+
+        using var process = Process.Start(info);
+        if (process == null)
+        {
+            return null;
+        }
+
+        var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        try
+        {
+            await process.StandardInput.BaseStream.WriteAsync(rgb, cancellationToken).ConfigureAwait(false);
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // ffmpeg stopped reading: its exit code says so.
+        }
+
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        await errors.ConfigureAwait(false);
+        await output.ConfigureAwait(false);
+        if (process.ExitCode == 0 && File.Exists(path) && new FileInfo(path).Length > 0)
+        {
+            return file;
+        }
+
+        DeleteFile(file);
+        return null;
+    }
+
+    /// <summary>ffmpeg's arguments for a scene: raw RGB in, smaller, blurred, darker, JPEG out.</summary>
+    public static IReadOnlyList<string> SceneArguments(int width, int height, string output) => new[]
+    {
+        "-hide_banner", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", width + "x" + height, "-i", "-", "-frames:v", "1",
+        "-vf", "scale=w=" + SceneSize + ":h=" + SceneSize + ":force_original_aspect_ratio=decrease:flags=bicubic,scale=trunc(iw/2)*2:trunc(ih/2)*2,gblur=sigma=12,eq=brightness=-0.08:saturation=0.85",
+        "-q:v", "5", output,
+    };
 
     /// <summary>
     /// Writes [rgba] ([width] by [height]) at [outWidth] by [outHeight] as cutout [id]'s picture:

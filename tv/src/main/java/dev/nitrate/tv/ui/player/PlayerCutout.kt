@@ -20,5 +20,6 @@ internal fun PlayerCutout(item: MediaItem?, clearArt: String?, visit: Any, modif
     if (item == null || !TitleThemes.playerWanted(prefs, item)) return
     val owner = themeOwnerId(item)
     val cutout = dev.nitrate.showviews.look.rememberTitleCutout(LocalTvContainer.current?.titleCutouts, owner, clearArt, visit) ?: return
-    dev.nitrate.showviews.look.TitleCutout(cutout, null, modifier, still = true)
+    // A frame's cutout stands in its own frame, blurred behind it (a depth still).
+    dev.nitrate.showviews.look.TitleCutout(cutout, null, modifier, still = true, scene = LocalTvContainer.current?.titleCutouts?.sceneOf(cutout))
 }

@@ -57,9 +57,12 @@ public class CutoutTests
         }
 
         var mask = Mask(40, 20, 60, 100);
-        var (rgba, w, h) = CutoutShape.Cut(rgb, 200, 100, mask, Size, new MaskBox(40, 20, 60, 100), margin: 0);
+        var (rgba, w, h, left, top) = CutoutShape.Cut(rgb, 200, 100, mask, Size, new MaskBox(40, 20, 60, 100), margin: 0);
         Assert.Equal(40, w);
         Assert.Equal(80, h);
+        // Where it was cut from, for its scene.
+        Assert.Equal(80, left);
+        Assert.Equal(20, top);
         Assert.Equal(w * h * 4, rgba.Length);
         // The middle is the picture, fully there.
         var middle = (((h / 2) * w) + (w / 2)) * 4;
@@ -73,7 +76,7 @@ public class CutoutTests
     public void AMarginWidensTheCutoutButNeverPastThePicture()
     {
         var rgb = new byte[100 * 100 * 3];
-        var (_, w, h) = CutoutShape.Cut(rgb, 100, 100, Mask(0, 0, 50, 100), Size, new MaskBox(0, 0, 50, 100), margin: 0.1);
+        var (_, w, h, _, _) = CutoutShape.Cut(rgb, 100, 100, Mask(0, 0, 50, 100), Size, new MaskBox(0, 0, 50, 100), margin: 0.1);
         Assert.Equal(60, w);
         Assert.Equal(100, h);
     }
@@ -143,5 +146,45 @@ public class CutoutTests
         {
             Directory.Delete(folder, true);
         }
+    }
+
+    [Fact]
+    public void AFramesSceneIsKeptCountedAndRemovedWithIt()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "cutouts-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var store = new CutoutStore(null, folder);
+            var id = new string('f', 32);
+            File.WriteAllBytes(Path.Combine(folder, id + ".webp"), new byte[100]);
+            File.WriteAllBytes(Path.Combine(folder, id + ".scene.jpg"), new byte[50]);
+            var frame = new Cutout(id, "frame", Guid.Empty, 10, 10, id + ".webp", 1, id + ".scene.jpg", new ScenePlace(0.1, 0.2, 0.3, 0.4));
+            var owner = Guid.NewGuid();
+            store.Replace(owner, new CutoutSet("v", new[] { frame }, DateTimeOffset.UtcNow));
+            Assert.Equal(150, store.Bytes);
+            Assert.EndsWith(".scene.jpg", store.SceneOf(id));
+            Assert.Null(store.SceneOf("../" + id));
+
+            store.Replace(owner, new CutoutSet("w", Array.Empty<Cutout>(), DateTimeOffset.UtcNow));
+            Assert.Null(store.SceneOf(id));
+            Assert.False(File.Exists(Path.Combine(folder, id + ".scene.jpg")));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void ASceneIsSmallBlurredAndDarker()
+    {
+        var args = CutoutStore.SceneArguments(1600, 900, "out.jpg");
+        var filter = args[args.ToList().IndexOf("-vf") + 1];
+        Assert.Contains("scale=w=960:h=960:force_original_aspect_ratio=decrease", filter);
+        Assert.Contains("gblur=", filter);
+        Assert.Contains("brightness=-", filter);
+        Assert.Contains("1600x900", args);
+        Assert.Equal("out.jpg", args[^1]);
     }
 }

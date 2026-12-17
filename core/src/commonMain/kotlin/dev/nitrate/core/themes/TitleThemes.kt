@@ -57,5 +57,20 @@ object TitleThemes {
     )
 }
 
-/** The Companion's cutouts of a title ([MediaServer.titleCutouts]): picture addresses, best first, and whether more are being made. */
-data class TitleCutoutsAnswer(val pictures: List<String> = emptyList(), val making: Boolean = false)
+/**
+ * The Companion's cutouts of a title ([MediaServer.titleCutouts]): picture addresses, best first,
+ * whether more are being made, and for those cut from a frame, the frame they stand in ([scenes], by
+ * picture address).
+ */
+data class TitleCutoutsAnswer(
+    val pictures: List<String> = emptyList(),
+    val making: Boolean = false,
+    val scenes: Map<String, CutoutScene> = emptyMap(),
+)
+
+/**
+ * The frame a cutout was cut from, blurred and darkened by the Companion ([url]), and where the
+ * cutout stands in it, as fractions of its width and height: drawn behind the sharp figure in the
+ * players (a depth still).
+ */
+data class CutoutScene(val url: String, val left: Float, val top: Float, val width: Float, val height: Float)

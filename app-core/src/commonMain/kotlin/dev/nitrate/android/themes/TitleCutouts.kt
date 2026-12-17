@@ -2,6 +2,7 @@ package dev.nitrate.android.themes
 
 import dev.nitrate.android.nowMs
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.themes.CutoutScene
 import dev.nitrate.core.themes.TitleCutoutsAnswer
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,6 +39,12 @@ class TitleCutouts(
                 answer.pictures
             }
         }
+    }
+
+    /** The frame [picture] (one of this account's known cutouts) stands in, when it was cut from one. */
+    fun sceneOf(picture: String): CutoutScene? {
+        val mine = (server.userId ?: "") + "/"
+        return answers.entries.firstNotNullOfOrNull { (key, answer) -> if (key.startsWith(mine)) answer.first.scenes[picture] else null }
     }
 
     private fun key(ownerId: String) = (server.userId ?: "") + "/" + ownerId
