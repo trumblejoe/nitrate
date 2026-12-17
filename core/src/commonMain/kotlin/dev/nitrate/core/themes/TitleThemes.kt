@@ -43,6 +43,14 @@ object TitleThemes {
     /** Whether a title theme holds still (embers where they are): Easy mode, or Reduce motion. */
     fun still(prefs: DisplayPrefs): Boolean = prefs.easyMode || prefs.effects.reduceMotion
 
+    /**
+     * Whether the player's menus (More, Audio, Subtitles) show [item]'s cutout beside them: on unless
+     * turned off ("Cutouts beside the player's menus"), never in Easy mode. Always still; asked of the
+     * Companion once per title, and made by its overnight work, so nothing is read while playing.
+     */
+    fun playerWanted(prefs: DisplayPrefs, item: MediaItem?): Boolean =
+        prefs.playerCutouts && !prefs.easyMode && item != null && item.kind in WITH_ART
+
     /** The kinds of title that have cutouts: films, shows and episodes (by their show). */
     val WITH_ART = setOf(
         dev.nitrate.core.model.ItemKind.MOVIE, dev.nitrate.core.model.ItemKind.SERIES, dev.nitrate.core.model.ItemKind.EPISODE,

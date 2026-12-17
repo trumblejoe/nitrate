@@ -671,6 +671,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 item { Toggle(stringResource(R.string.pages_theme_videos), stringResource(R.string.pages_theme_videos_detail), prefs.themeVideos) { update { it.copy(themeVideos = !it.themeVideos) } } }
                 item { Toggle(stringResource(R.string.pages_title_openings), stringResource(R.string.pages_title_openings_detail), prefs.titleOpenings) { update { it.copy(titleOpenings = !it.titleOpenings) } } }
                 if (prefs.titleOpenings) item(key = "opening-clips") { dev.nitrate.tv.ui.effects.OpeningClipsStatus(container) }
+                item(key = "player-cutouts") { Toggle(stringResource(R.string.pages_player_cutouts), stringResource(R.string.pages_player_cutouts_detail), prefs.playerCutouts) { update { it.copy(playerCutouts = !it.playerCutouts) } } }
                 item(key = "backdrop-test") {
                     var testing by remember { mutableStateOf(false) }
                     ListItem(

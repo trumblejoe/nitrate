@@ -9,7 +9,8 @@ import kotlinx.coroutines.sync.withLock
 /**
  * The Companion's title-theme cutouts (feature `cutouts`), asked once per title and kept while the
  * app runs. Kept per account (frames are listed only to those who watched them), so another
- * account never sees this one's. An answer still being made is asked again after [AgainAfterMs].
+ * account never sees this one's. A title still waiting for the server's overnight work is asked again
+ * after [AgainAfterMs].
  */
 class TitleCutouts(
     private val server: MediaServer,
@@ -42,7 +43,7 @@ class TitleCutouts(
     private fun key(ownerId: String) = (server.userId ?: "") + "/" + ownerId
 
     companion object {
-        /** A title whose cutouts were being made is asked again after this long. */
-        const val AgainAfterMs = 3 * 60_000L
+        /** A title whose cutouts are waiting for the overnight work is asked again after this long. */
+        const val AgainAfterMs = 60 * 60_000L
     }
 }

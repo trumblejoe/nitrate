@@ -50,6 +50,8 @@ data class DisplayPrefs(
     val themeVideos: Boolean = false,
     /** A show's opening titles playing silently behind its details pages (core `themes/TitleOpenings`). */
     val titleOpenings: Boolean = false,
+    /** The title's cutout standing beside the player's menus (More, Audio, Subtitles; core `themes/TitleThemes.playerWanted`). */
+    val playerCutouts: Boolean = true,
     /**
      * Start with the audio-described track (a narrator describing what's on screen) when a title
      * has one in its language; off: avoid it when it would otherwise start. A pick for a show wins.

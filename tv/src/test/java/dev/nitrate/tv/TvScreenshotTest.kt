@@ -73,6 +73,8 @@ import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import org.junit.Rule
 import org.junit.Test
 import dev.nitrate.core.pages.applyEverywhere
@@ -3165,6 +3167,29 @@ class TvScreenshotTest {
                         choices = sampleChoices(),
                     ),
                     initial = tab, onTab = {},
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart),
+                )
+            }
+        }
+    }
+
+    /** The title's cutout stands on More's tab row at the right; still, no motion. */
+    @Test fun moreWithCutout() = shoot("tv-more-cutout") { c ->
+        val item by androidx.compose.runtime.produceState<dev.nitrate.core.model.MediaItem?>(null) { value = c.server.getItem("s1e2") }
+        item?.let { current ->
+            val playing = current.copy(kind = dev.nitrate.core.model.ItemKind.EPISODE, chapters = sampleChapters, people = sampleCast)
+            val figure = javaClass.getResource("/art/cutout-1.png")?.let { java.io.File(it.toURI()).path }
+            Box(Modifier.fillMaxSize()) {
+                coil3.compose.AsyncImage(c.server.imageUrl(current, dev.nitrate.core.model.ImageKind.BACKDROP, 1920), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                dev.nitrate.tv.ui.player.PlayerCutout(playing, figure, "visit",
+                    Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 48.dp, bottom = 300.dp).height(220.dp).fillMaxWidth(0.3f))
+                dev.nitrate.tv.ui.player.MoreSheet(
+                    dev.nitrate.tv.ui.player.moreTabs(
+                        current = playing, titleStrips = sampleStrips(c, current), cast = sampleCast,
+                        chapterImage = { null }, personImage = { null }, position = { 1_260_000L },
+                        onChapter = {}, onPerson = {}, choices = sampleChoices(),
+                    ),
+                    initial = "settings", onTab = {},
                     modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart),
                 )
             }

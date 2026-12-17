@@ -279,6 +279,8 @@ import dev.nitrate.mobile.ui.res.settings_pages_theme_music
 import dev.nitrate.mobile.ui.res.settings_pages_theme_videos
 import dev.nitrate.mobile.ui.res.settings_pages_theme_videos_detail
 import dev.nitrate.mobile.ui.res.settings_pages_title_openings
+import dev.nitrate.mobile.ui.res.settings_pages_player_cutouts
+import dev.nitrate.mobile.ui.res.settings_pages_player_cutouts_detail
 import dev.nitrate.mobile.ui.res.settings_pages_title_openings_detail
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_detail
@@ -787,6 +789,9 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
         Toggle(stringResource(Res.string.settings_pages_title_openings), stringResource(Res.string.settings_pages_title_openings_detail), prefs.titleOpenings) { v -> update { it.copy(titleOpenings = v) } }
     }
     if (dev.nitrate.mobile.platform.playsThemeVideos && prefs.titleOpenings) item(key = "opening-clips") { OpeningClipsStatus() }
+    item(key = "player-cutouts") {
+        Toggle(stringResource(Res.string.settings_pages_player_cutouts), stringResource(Res.string.settings_pages_player_cutouts_detail), prefs.playerCutouts) { v -> update { it.copy(playerCutouts = v) } }
+    }
     item(key = "title-themes") {
         val details = dev.nitrate.core.pages.PageKeys.DETAILS
         Toggle(stringResource(Res.string.settings_pages_title_themes), stringResource(Res.string.settings_pages_title_themes_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, details)) { v ->

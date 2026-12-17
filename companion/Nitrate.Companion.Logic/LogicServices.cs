@@ -201,7 +201,12 @@ public static class LogicServices
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             sp.GetService<ISessionManager>(),
             sp.GetService<MediaBrowser.Controller.MediaEncoding.IMediaEncoder>(),
-            new Nitrate.Companion.Overnight.IOvernightJob[] { sp.GetRequiredService<Nitrate.Companion.Openings.OpeningMaker>() },
+            new Nitrate.Companion.Overnight.IOvernightJob[]
+            {
+                // Cutouts first: few, quick, and only for titles someone asked for.
+                sp.GetRequiredService<Nitrate.Companion.Cutouts.CutoutMaker>(),
+                sp.GetRequiredService<Nitrate.Companion.Openings.OpeningMaker>(),
+            },
             sp.GetRequiredService<ILogger<Nitrate.Companion.Overnight.OvernightWork>>()));
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Overnight.OvernightWork>());
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Mix.MixStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
