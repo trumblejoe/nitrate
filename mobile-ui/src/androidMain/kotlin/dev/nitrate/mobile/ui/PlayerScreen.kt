@@ -510,6 +510,8 @@ actual fun PlayerScreen(
         if (!inPip) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_screen_keeps_buffering))
         val skipOffer by session.skipOffer.collectAsState()
         if (!inPip) RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
+        val stutterOffer by session.stutterOffer.collectAsState()
+        if (!inPip) StutterPrompt(stutterOffer?.takeIf { lowerOffer == null && !skipOffer && skipNow == null && !showUpNext }, onFix = session::takeStutterFix, onDismiss = session::dismissStutter)
         SkipButton(skipNow) {
             item?.let { i -> actions.container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
             session.seekTo(it.endMs)

@@ -64,3 +64,25 @@ fun RepackageBanner(takeFocus: Boolean, onRepackage: () -> Unit, modifier: Modif
         }
     }
 }
+
+/**
+ * The picture plainly stuttering in a picture decoded here ([dev.nitrate.core.playback.StutterOffer]):
+ * why, then "Convert this time" and the lasting fix ("Always convert H.264 4:2:2 and 4:4:4"), in the
+ * action corner, taking focus ([takeFocus]) on the first; Back puts it aside for this title.
+ */
+@Composable
+fun StutterBanner(offer: dev.nitrate.core.playback.StutterOffer, takeFocus: Boolean, onFix: (dev.nitrate.core.playback.PlaybackFix) -> Unit, modifier: Modifier = Modifier) {
+    val focus = rememberPromptFocus(offer, takeFocus)
+    Row(
+        modifier.clip(androidx.tv.material3.MaterialTheme.shapes.large).background(androidx.tv.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(offer.headline.text(), style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.weight(1f, fill = false))
+        Spacer(Modifier.width(18.dp))
+        Button(onClick = { onFix(offer.now) }, modifier = focus.modifier) { Text(offer.now.label.text()) }
+        offer.always?.let { always ->
+            Spacer(Modifier.width(10.dp))
+            Button(onClick = { onFix(always) }) { Text(always.label.text()) }
+        }
+    }
+}

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -221,6 +222,43 @@ fun BoxScope.RepackagePrompt(show: Boolean, onRepackage: () -> Unit, onDismiss: 
             )
             androidx.compose.material3.IconButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, stringResource(Res.string.player_overlays_not_now), tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The picture plainly stuttering in a picture decoded here ([dev.nitrate.core.playback.StutterOffer];
+ * null hides it): why, then "Convert this time" and the lasting fix ("Always convert H.264 4:2:2 and
+ * 4:4:4"); ✕ puts it aside for this title.
+ */
+@Composable
+fun BoxScope.StutterPrompt(offer: dev.nitrate.core.playback.StutterOffer?, onFix: (dev.nitrate.core.playback.PlaybackFix) -> Unit, onDismiss: () -> Unit) {
+    AnimatedVisibility(
+        offer != null,
+        enter = slideInHorizontally { it / 2 } + fadeIn(),
+        exit = slideOutHorizontally { it / 2 } + fadeOut(),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+    ) {
+        val o = offer ?: return@AnimatedVisibility
+        androidx.compose.foundation.layout.Column(
+            Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(20.dp)).background(scrim(0.9f)).padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(o.headline.text(), color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f).padding(top = 4.dp))
+                androidx.compose.material3.IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, stringResource(Res.string.player_overlays_not_now), tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+            }
+            Row(Modifier.padding(top = 4.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOfNotNull(o.now, o.always).forEachIndexed { i, fix ->
+                    if (i > 0) Spacer(Modifier.width(8.dp))
+                    Text(
+                        fix.label.text(),
+                        color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 2,
+                        modifier = Modifier.weight(1f, fill = false).clip(pillShape()).background(Color.White).pressable({ onFix(fix) }).padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
             }
         }
     }

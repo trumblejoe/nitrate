@@ -118,9 +118,9 @@ object PlayTrouble {
         return Picture(p[1], p[2] == "10", p[3], p[4], p[5] == "sw" || p[5] == "nitrate", p[5] == "nitrate", p.getOrNull(6) == CHROMA)
     }
 
-    /** "HEVC 10-bit HDR10 4K", "· software" when decoded in software. */
-    fun pictureLabel(key: String): Words {
-        val p = picture(key) ?: return Words.plain(key)
+    /** "HEVC 10-bit HDR10 4K", without who decodes it; null for a key that isn't a picture's. */
+    fun pictureWhat(key: String): String? {
+        val p = picture(key) ?: return null
         val range = when (p.range) {
             "hdr10" -> "HDR10"
             "hdr10plus" -> "HDR10+"
@@ -133,7 +133,16 @@ object PlayTrouble {
             "1080" -> "HD"
             else -> "SD"
         }
-        val what = listOfNotNull(codecLabel(p.codec), "10-bit".takeIf { p.tenBit }, "4:2:2/4:4:4".takeIf { p.chroma }, range, size).joinToString(" ")
+        return listOfNotNull(codecLabel(p.codec), "10-bit".takeIf { p.tenBit }, "4:2:2/4:4:4".takeIf { p.chroma }, range, size).joinToString(" ")
+    }
+
+    /** Whether [key]'s picture was decoded in software (Android's or Nitrate's decoder). */
+    fun pictureInSoftware(key: String): Boolean = picture(key)?.software == true
+
+    /** "HEVC 10-bit HDR10 4K", "· software" when decoded in software. */
+    fun pictureLabel(key: String): Words {
+        val p = picture(key) ?: return Words.plain(key)
+        val what = pictureWhat(key) ?: return Words.plain(key)
         return when {
             p.nitrate -> words("trouble_picture_nitrate", what)
             p.software -> words("trouble_picture_software", what)

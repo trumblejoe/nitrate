@@ -65,9 +65,11 @@
     <string name="group_marks_viewing_now">%1$s\u0020 ·\u0020 now</string>
     <string name="group_marks_marked_with">Marked watched with %1$s.</string>
     <string name="frame_rate_matcher_no_mode">This TV offers no refresh rate that suits %1$s fps at %2$dx%3$d.</string>
-    <string name="frame_rate_matcher_no_mode_fire_tv">This TV offers no refresh rate that suits %1$s fps at %2$dx%3$d. On Fire TV, check Match Original Frame Rate in Settings → Display &amp; Sounds → Display.</string>
+    <string name="frame_rate_matcher_no_mode_fire_tv">This TV offers no refresh rate that suits %1$s fps at %2$dx%3$d. On Fire TV, check that Video Resolution is set to Auto and Match Original Frame Rate is on, in Settings → Display &amp; Sounds → Display.</string>
+    <string name="frame_rate_matcher_one_rate">This device offers only %4$s Hz at %2$dx%3$d, so it cannot change to suit this %1$s fps video. Check that the device\'s own resolution setting is Auto rather than a fixed mode, and that its automatic frame rate setting, if it has one, is on.</string>
+    <string name="frame_rate_matcher_one_rate_fire_tv">This Fire TV offers only %4$s Hz at %2$dx%3$d, so it cannot change to suit this %1$s fps video. In Settings → Display &amp; Sounds → Display, set Video Resolution to Auto rather than a fixed mode; Match Original Frame Rate works only with Auto. If it already is, the TV is reporting fewer modes over HDMI: check its HDMI input settings.</string>
     <string name="frame_rate_matcher_stayed">The TV stayed at %1$s Hz: this device or TV did not allow the change.</string>
-    <string name="frame_rate_matcher_stayed_fire_tv">The TV stayed at %1$s Hz. On Fire TV, turn on Match Original Frame Rate in Settings → Display &amp; Sounds → Display.</string>
+    <string name="frame_rate_matcher_stayed_fire_tv">The TV stayed at %1$s Hz. On Fire TV, set Video Resolution to Auto and turn on Match Original Frame Rate, in Settings → Display &amp; Sounds → Display.</string>
     <string name="frame_rate_matcher_matching">Matching the TV to this video…</string>
     <string name="licenses_footage_credit">%1$s\nBy %2$s · %3$s\n%4$s</string>
     <string name="licenses_footage_unknown_author">unknown</string>

@@ -141,6 +141,28 @@ class CheckupTest {
         assertTrue(SettingsUndo.changes(back, snap).isEmpty())
     }
 
+    @Test fun `undo keeps the user's own changes made during the sitting`() {
+        val o = dev.nitrate.core.playback.Override.NEVER
+        val before = PlaybackSettings(audioDelayMs = 0, eightBitOnly = setOf("hevc"))
+        val snap = SettingsSnapshot("tvcheck", 5, before)
+        // A check: DTS converted, H.264 10-bit allowed, the audio delay set.
+        val checked = before.copy(audioDelayMs = 80, overrides = mapOf("dts" to o), tenBitAllowed = setOf("h264"))
+        // The user, after: H.264 4:2:2 converted, HEVC 8-bit only taken off, frame rate matched.
+        val mine = checked.copy(overrides = checked.overrides + ("h264-422" to o), eightBitOnly = emptySet(), frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.ALWAYS)
+        val carried = snap.copy(settings = SettingsUndo.carry(checked, mine, snap.settings))
+        val back = SettingsUndo.restore(mine, carried)
+        // The checks' changes undone...
+        assertEquals(0, back.audioDelayMs)
+        assertEquals(emptySet(), back.tenBitAllowed)
+        assertEquals(null, back.overrides["dts"])
+        // ...the user's kept.
+        assertEquals(o, back.overrides["h264-422"])
+        assertEquals(emptySet(), back.eightBitOnly)
+        assertEquals(dev.nitrate.core.playback.FrameRateMatch.ALWAYS, back.frameRateMatch)
+        // Nothing the user did: the snapshot as it was.
+        assertEquals(before, SettingsUndo.carry(mine, mine, before))
+    }
+
     @Test fun `one snapshot per sitting`() {
         val s = PlaybackSettings()
         assertTrue(SettingsUndo.shouldTake(null, s, 0))

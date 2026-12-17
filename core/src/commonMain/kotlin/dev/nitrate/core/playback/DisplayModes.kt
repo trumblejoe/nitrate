@@ -51,6 +51,14 @@ object DisplayModes {
         return pick(::nearFits)
     }
 
+    /**
+     * Whether the device offers no other refresh rate at [current]'s resolution than the one it's at:
+     * nothing to switch to whatever the video, which is the device's own setting (Fire TV with a
+     * fixed Video Resolution, a box without automatic frame rate), not the video's.
+     */
+    fun onlyRate(modes: List<DisplayMode>, current: DisplayMode): Boolean =
+        modes.filter { it.width == current.width && it.height == current.height }.all { abs(it.refreshRate - current.refreshRate) < 0.01f }
+
     /** How far off a near match may be: 0.2% (24.000 against 23.976 is 0.1%; 25 against 24 is 4%). */
     const val NEAR = 0.002f
 

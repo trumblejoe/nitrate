@@ -526,7 +526,7 @@
     <string name="playback_test_picture_unsure">Not sure</string>
     <string name="playback_test_refresh_no_film_rate">This TV offers no film rate (23.976 or 24 Hz) to switch to from %1$s Hz</string>
     <string name="playback_test_refresh_stayed">Asked for %1$s Hz, but the TV stayed at %2$s Hz</string>
-    <string name="playback_test_refresh_stayed_fire_tv">Asked for %1$s Hz, but the TV stayed at %2$s Hz (on Fire TV, turn on Match Original Frame Rate)</string>
+    <string name="playback_test_refresh_stayed_fire_tv">Asked for %1$s Hz, but the TV stayed at %2$s Hz (on Fire TV, set Video Resolution to Auto and turn on Match Original Frame Rate)</string>
     <string name="playback_test_refresh_black_about">about %1$.1f s</string>
     <string name="playback_test_refresh_black_moment">a moment</string>
     <string name="playback_test_refresh_no_surround">no surround passthrough to lose</string>

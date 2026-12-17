@@ -203,6 +203,18 @@ class PlaybackSession(
      */
     val lowerQualityWhy: StateFlow<dev.nitrate.core.playback.LowerReason?> = _lowerQualityWhy
 
+    private val _stutterOffer = MutableStateFlow<dev.nitrate.core.playback.StutterOffer?>(null)
+
+    /**
+     * The picture is plainly stuttering now (a quarter of its frames gone over ten seconds of steady
+     * play, [dev.nitrate.core.playback.StutterWatch]) in a picture decoded here: why, "Convert this
+     * time" and the narrowest lasting fix, for the player to show ([takeStutterFix],
+     * [dismissStutter]). Once per title; never applied by itself.
+     */
+    val stutterOffer: StateFlow<dev.nitrate.core.playback.StutterOffer?> = _stutterOffer
+    private val stutterWatch = dev.nitrate.core.playback.StutterWatch()
+    @Volatile private var stutterOffered = false
+
     private val _skipOffer = MutableStateFlow(false)
 
     /**
@@ -1169,6 +1181,7 @@ class PlaybackSession(
                 val steady = exo.isPlaying && exo.playbackState == Player.STATE_READY && exo.playbackParameters.speed == 1f && !quiet && group == null
                 val stallsBefore = syncWatch.stalls
                 if (steady) smoothMs += dev.nitrate.core.playback.SyncWatch.CLOCK_EVERY_MS
+                if (steady && System.currentTimeMillis() - seekedAt > SETTLE_AFTER_SEEK_MS) stutterWatch.played(dev.nitrate.core.playback.SyncWatch.CLOCK_EVERY_MS)
                 val fixed = syncWatch.clock(exo.currentPosition, System.currentTimeMillis(), steady)
                 if (syncWatch.stalls > stallsBefore) log(
                     if (syncWatch.lastJumpWasReturn) "Sound clock jumped back (${syncWatch.lastStallMs} ms): its timing wobbled, the sound didn't stop; not drift"
@@ -1272,7 +1285,7 @@ class PlaybackSession(
             }
 
             override fun onPositionDiscontinuity(e: AnalyticsListener.EventTime, oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-                if (reason == Player.DISCONTINUITY_REASON_SEEK) seekedAt = System.currentTimeMillis()
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) { seekedAt = System.currentTimeMillis(); stutterWatch.reset() }
                 when (reason) {
                     // A jump nobody asked for, within one item: the file's own timing.
                     Player.DISCONTINUITY_REASON_INTERNAL ->
@@ -1295,6 +1308,9 @@ class PlaybackSession(
             override fun onDroppedVideoFrames(e: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
                 this@PlaybackSession.droppedFrames += droppedFrames
                 log("Dropped $droppedFrames video frames in ${elapsedMs}ms")
+                // Frames dropped while it starts again after a seek or a restart aren't the decoder falling behind.
+                if (System.currentTimeMillis() - seekedAt > SETTLE_AFTER_SEEK_MS) stutterWatch.dropped(droppedFrames)
+                checkStutter()
             }
 
             override fun onAudioSinkError(e: AnalyticsListener.EventTime, audioSinkError: Exception) {
@@ -1631,6 +1647,8 @@ class PlaybackSession(
         startJob?.cancel()
         // Started again by Nitrate (a sound change, a decoder switch): its buffering isn't a stall.
         seekedAt = System.currentTimeMillis()
+        stutterWatch.reset()
+        _stutterOffer.value = null
         startJob = scope.launch {
             before?.invoke()
             start(startMs, forceTranscode, audioIndex, subtitleIndex, useMemory, sourceId, convert)
@@ -2040,6 +2058,38 @@ class PlaybackSession(
         restart(exo.currentPosition, forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
     }
 
+    /**
+     * Offers the stutter fixes once the picture is plainly struggling ([stutterOffer]): once per title,
+     * not over another offer, not in a test play or a group's play (the group's pace is the group's).
+     */
+    private fun checkStutter() {
+        if (stutterOffered || quiet || group != null || localProgress != null || _lowerQualityOffer.value != null) return
+        val fps = videoFormat?.frameRate?.takeIf { it > 0 } ?: _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate
+        if (!stutterWatch.struggling(fps)) return
+        stutterOffered = true
+        val p = _plan.value ?: return
+        val codec = p.source.streams.firstOrNull { it.kind == StreamKind.VIDEO }?.codec
+        val way = pictureWay()
+        scope.launch {
+            val current = runCatching { settings.current() }.getOrNull() ?: return@launch
+            val offer = dev.nitrate.core.playback.StutterOffer.of(way, codec, current, capabilities().nitrateDecodes) ?: return@launch
+            log("Stuttering: ${stutterWatch.dropped} frames dropped in ${stutterWatch.playedMs / 1000} s of steady play (${way ?: "?"}); offering to convert")
+            _stutterOffer.value = offer
+            // Not answered in a while: put aside.
+            delay(OFFER_SHOWN_MS)
+            if (_stutterOffer.value === offer) _stutterOffer.value = null
+        }
+    }
+
+    /** One of [stutterOffer]'s fixes, chosen: applied from here (a lasting one saved for this device). */
+    fun takeStutterFix(fix: dev.nitrate.core.playback.PlaybackFix) {
+        _stutterOffer.value = null
+        applyFix(fix)
+    }
+
+    /** The stutter offer put aside: not offered again for this title. */
+    fun dismissStutter() { _stutterOffer.value = null }
+
     /** "Lower the quality" put aside: offered again if it keeps buffering. */
     fun dismissLowerQuality() {
         _lowerQualityOffer.value = null
@@ -2051,6 +2101,9 @@ class PlaybackSession(
         closePlay()
         videoFormat = null
         droppedFrames = 0
+        stutterWatch.reset()
+        stutterOffered = false
+        _stutterOffer.value = null
         toneMappedHere = null
         syncWatch.reset(System.currentTimeMillis())
         _syncWarning.value = null
@@ -2827,6 +2880,9 @@ class PlaybackSession(
 
         /** How long "Lower the quality" stays offered without an answer. */
         const val OFFER_SHOWN_MS = 30_000L
+
+        /** After a seek or a restart: frames dropped and time played while it settles don't count toward a stutter. */
+        const val SETTLE_AFTER_SEEK_MS = 3_000L
 
         /** A file whose peaks reach this is worth a speed test when the link's own speed can't be read. */
         const val MEASURE_FROM_BPS = 60_000_000L

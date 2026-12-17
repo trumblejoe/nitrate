@@ -76,7 +76,18 @@ fun FrameRateMatcher(session: PlaybackSession, match: FrameRateMatch?, hold: dev
         if (target == null) {
             val judder = DisplayModes.cadence(rate, current.refreshRate) == DisplayModes.Cadence.JUDDER
             session.note(if (!judder) "Refresh rate: already suits the video, no switch" else "Refresh rate: no mode at ${current.width}x${current.height} suits ${hz(rate)} fps, no switch")
-            if (judder) session.tell(context.getString(if (isFireTv()) R.string.frame_rate_matcher_no_mode_fire_tv else R.string.frame_rate_matcher_no_mode, hz(rate), current.width, current.height))
+            // Only the one rate offered: the device's own setting stops any switch, whatever the video; say so plainly.
+            val oneRate = DisplayModes.onlyRate(modes, current)
+            if (judder && oneRate) session.note("Refresh rate: the device offers only ${hz(current.refreshRate)} Hz at ${current.width}x${current.height}")
+            if (judder) session.tell(context.getString(
+                when {
+                    oneRate && isFireTv() -> R.string.frame_rate_matcher_one_rate_fire_tv
+                    oneRate -> R.string.frame_rate_matcher_one_rate
+                    isFireTv() -> R.string.frame_rate_matcher_no_mode_fire_tv
+                    else -> R.string.frame_rate_matcher_no_mode
+                },
+                hz(rate), current.width, current.height, hz(current.refreshRate),
+            ))
             return@switch
         }
         session.note("Refresh rate: asking for ${target.width}x${target.height} @ ${hz(target.refreshRate)} Hz (mode ${target.id})")
