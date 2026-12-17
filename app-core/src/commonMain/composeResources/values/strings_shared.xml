@@ -764,6 +764,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="tvcheck_film_juddered_then">Film motion juddered, measured by your phone in the TV check (%1$s) with Match frame rate %2$s; it is %3$s now</string>
     <string name="tvcheck_film_even_then">Film motion was even, measured by your phone in the TV check (%1$s) with Match frame rate %2$s; it is %3$s now</string>
     <!-- Real plays: troubles and how plays went (core playback/PlayTrouble, PlayQuality) -->
+    <string name="stutter_software">The picture is stuttering: this device decodes %1$s in software and cannot keep up.</string>
+    <string name="stutter_hardware">The picture is stuttering: this device is dropping frames of %1$s.</string>
+    <string name="stutter_always_convert">Always convert %1$s</string>
+    <string name="stutter_always_convert_ten_bit">Always convert 10-bit %1$s</string>
+    <string name="stutter_always_convert_above">Always convert %1$s above %2$dp</string>
+    <string name="stutter_always_nitrate">Always use Nitrate's decoder for %1$s</string>
+    <string name="stutter_saved">Saved for this device. Change it in Picture &amp; Sound → Advanced → Formats.</string>
     <string name="trouble_picture_nitrate">%1$s · Nitrate's decoder</string>
     <string name="trouble_picture_software">%1$s · Android's software decoder</string>
     <string name="trouble_picture_way">Picture · %1$s</string>

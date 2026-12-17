@@ -18,6 +18,13 @@ import dev.nitrate.core.playback.PlaybackTest
 import dev.nitrate.core.playback.SoundOutput
 import dev.nitrate.core.playback.Speakers
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import dev.nitrate.core.playback.SetBySource
 
 /**
  * The checks a device can run, gathered in one place (Settings → Checkup): what each covers, whether
@@ -480,6 +487,55 @@ object SettingsUndo {
     /** Whether opening a check now takes a new snapshot over [old]: none yet, an old sitting, or nothing changed since. */
     fun shouldTake(old: SettingsSnapshot?, current: PlaybackSettings, nowMs: Long): Boolean =
         old == null || nowMs - old.atMs > SITTING_MS || changes(current, old).isEmpty()
+
+    /** Who changes settings on a check's behalf: what Undo puts back. Everything else is the user's own (or a fact noted). */
+    val CHECK_SOURCES = setOf(SetBySource.PLAYBACK_TEST, SetBySource.TV_CHECK, SetBySource.SOUND_SYNC)
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+    /**
+     * [snapshot] with the change from [before] to [after] made in it too: a change the user made
+     * while a sitting's snapshot is kept (in Formats, More, the player's offers), so Undo puts back
+     * only what the checks changed, never the user's own choices. Field by field, and within maps
+     * and sets entry by entry, so a check's change to another entry of the same map stays undone.
+     */
+    fun carry(before: PlaybackSettings, after: PlaybackSettings, snapshot: PlaybackSettings): PlaybackSettings {
+        if (before == after) return snapshot
+        val b = json.encodeToJsonElement(PlaybackSettings.serializer(), before).jsonObject
+        val a = json.encodeToJsonElement(PlaybackSettings.serializer(), after).jsonObject
+        val s = json.encodeToJsonElement(PlaybackSettings.serializer(), snapshot).jsonObject.toMutableMap()
+        for (k in b.keys + a.keys) {
+            val was = b[k]
+            val now = a[k]
+            if (was == now) continue
+            val there = s[k]
+            s[k] = when {
+                (was is JsonObject || now is JsonObject) && (was == null || was is JsonObject) && (now == null || now is JsonObject) && (there == null || there is JsonObject) -> {
+                    val wasMap = (was as? JsonObject).orEmpty()
+                    val nowMap = (now as? JsonObject).orEmpty()
+                    val out = (there as? JsonObject).orEmpty().toMutableMap()
+                    for (e in wasMap.keys + nowMap.keys) {
+                        if (wasMap[e] == nowMap[e]) continue
+                        val v = nowMap[e]
+                        if (v == null) out.remove(e) else out[e] = v
+                    }
+                    JsonObject(out)
+                }
+                (was is JsonArray || now is JsonArray) && (was == null || was is JsonArray) && (now == null || now is JsonArray) && (there == null || there is JsonArray) &&
+                    (was as? JsonArray).orEmpty().all { it is JsonPrimitive } && (now as? JsonArray).orEmpty().all { it is JsonPrimitive } -> {
+                    // A set: what was taken out and put in.
+                    val wasList = (was as? JsonArray).orEmpty()
+                    val nowList = (now as? JsonArray).orEmpty()
+                    val removed = wasList.filter { it !in nowList }
+                    val added = nowList.filter { it !in wasList }
+                    JsonArray((there as? JsonArray).orEmpty().filter { it !in removed } + added.filter { it !in (there as? JsonArray).orEmpty() })
+                }
+                else -> now ?: JsonNull
+            }
+            if (s[k] == JsonNull && now == null) s.remove(k)
+        }
+        return runCatching { json.decodeFromJsonElement(PlaybackSettings.serializer(), JsonObject(s)) }.getOrDefault(snapshot)
+    }
 
     /** The settings from [before], keeping what checks found and noted since (results aren't settings). */
     fun restore(current: PlaybackSettings, before: SettingsSnapshot): PlaybackSettings = before.settings.copy(

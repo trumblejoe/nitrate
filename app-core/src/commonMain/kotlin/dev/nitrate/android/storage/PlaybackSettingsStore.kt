@@ -68,6 +68,13 @@ class PlaybackSettingsStore(private val store: DataStore<Preferences>) : Playbac
             val changed = transform(current)
             // Each format whose choice changed remembers who set it (shown in Formats).
             prefs[key] = json.encodeToString(dev.nitrate.core.playback.FormatChoices.stamp(current, changed, by, dev.nitrate.android.nowMs()))
+            // The user's own change while a sitting of checks can still be undone: made in the snapshot
+            // too, so Checkup's Undo puts back only what the checks changed.
+            if (by !in dev.nitrate.core.setup.SettingsUndo.CHECK_SOURCES && changed != current) {
+                prefs[beforeKey]?.let { runCatching { json.decodeFromString<dev.nitrate.core.setup.SettingsSnapshot>(it) }.getOrNull() }?.let { old ->
+                    prefs[beforeKey] = json.encodeToString(old.copy(settings = dev.nitrate.core.setup.SettingsUndo.carry(current, changed, old.settings)))
+                }
+            }
         }
     }
 }

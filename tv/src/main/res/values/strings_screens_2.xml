@@ -923,7 +923,7 @@
     <string name="playback_settings_refresh_one_film_title">For one film, and checking</string>
     <string name="playback_settings_refresh_one_film_body">More → Settings in the player changes this for what is playing (DEFAULT marks this setting) and says how the current video looks at the TV\'s rate. The player\'s Info shows the TV\'s mode and warns about judder.</string>
     <string name="playback_settings_refresh_fire_tv_title">Fire TV and other boxes</string>
-    <string name="playback_settings_refresh_fire_tv_body">Fire TV has its own Match Original Frame Rate switch (Settings → Display &amp; Sounds → Display). If Always does not change anything, turn that on too. Some other boxes have a similar \"auto frame rate\" setting.</string>
+    <string name="playback_settings_refresh_fire_tv_body">Fire TV has its own Match Original Frame Rate switch (Settings → Display &amp; Sounds → Display), which works only with Video Resolution set to Auto. If Always does not change anything, set both. Some other boxes have a similar \"auto frame rate\" setting.</string>
 
     <!-- Your pages, custom pages and Display settings -->
     <string name="pages_on">On</string>

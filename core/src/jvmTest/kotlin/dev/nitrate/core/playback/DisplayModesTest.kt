@@ -3,6 +3,8 @@ package dev.nitrate.core.playback
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 class DisplayModesTest {
     private val m60 = DisplayMode(1, 3840, 2160, 60f)
@@ -43,5 +45,11 @@ class DisplayModesTest {
         assertEquals(DisplayModes.Cadence.EXACT, DisplayModes.cadence(23.976f, 23.976f))
         assertEquals(DisplayModes.Cadence.NEAR, DisplayModes.cadence(23.976f, 24f))
         assertEquals(DisplayModes.Cadence.EXACT, DisplayModes.cadence(29.97f, 59.94f))
+    }
+
+    @Test fun `a device offering one rate at the size it's at has nothing to switch to`() {
+        assertTrue(DisplayModes.onlyRate(listOf(m5994), m5994))
+        assertTrue(DisplayModes.onlyRate(emptyList(), m5994))
+        assertFalse(DisplayModes.onlyRate(listOf(m5994, m24), m5994))
     }
 }

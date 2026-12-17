@@ -55,6 +55,9 @@ fun FrameRateMatcher(session: PlaybackSession, match: FrameRateMatch?, hold: dev
     var switching by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val currentMatch by androidx.compose.runtime.rememberUpdatedState(match)
     var handled by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    // Only one rate offered (Fire OS 8 with Match Original Frame Rate): the rate the system was left
+    // to switch for, through the video's frame rate on its surface (PlaybackSession's hint); checked once it plays.
+    var leftToSystem by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
     LaunchedEffect(match) { match?.let(session::setFrameRateMatch) }
     /**
      * Switches the TV for [rate] if a better mode exists. [pause]: playback is under way (the file's own
@@ -76,7 +79,24 @@ fun FrameRateMatcher(session: PlaybackSession, match: FrameRateMatch?, hold: dev
         if (target == null) {
             val judder = DisplayModes.cadence(rate, current.refreshRate) == DisplayModes.Cadence.JUDDER
             session.note(if (!judder) "Refresh rate: already suits the video, no switch" else "Refresh rate: no mode at ${current.width}x${current.height} suits ${hz(rate)} fps, no switch")
-            if (judder) session.tell(context.getString(if (isFireTv()) R.string.frame_rate_matcher_no_mode_fire_tv else R.string.frame_rate_matcher_no_mode, hz(rate), current.width, current.height))
+            // Only the one rate offered: the device's own setting stops any switch, whatever the video; say so plainly.
+            val oneRate = DisplayModes.onlyRate(modes, current)
+            if (judder && oneRate) session.note("Refresh rate: the device offers only ${hz(current.refreshRate)} Hz at ${current.width}x${current.height}")
+            // The system may still switch by itself from the video's frame rate: say anything only if it doesn't.
+            if (judder && oneRate && dev.nitrate.android.playback.FrameRateHint.available) {
+                session.note("Refresh rate: left to the system, from the video's frame rate")
+                leftToSystem = rate
+                return@switch
+            }
+            if (judder) session.tell(context.getString(
+                when {
+                    oneRate && isFireTv() -> R.string.frame_rate_matcher_one_rate_fire_tv
+                    oneRate -> R.string.frame_rate_matcher_one_rate
+                    isFireTv() -> R.string.frame_rate_matcher_no_mode_fire_tv
+                    else -> R.string.frame_rate_matcher_no_mode
+                },
+                hz(rate), current.width, current.height, hz(current.refreshRate),
+            ))
             return@switch
         }
         session.note("Refresh rate: asking for ${target.width}x${target.height} @ ${hz(target.refreshRate)} Hz (mode ${target.id})")
@@ -154,11 +174,30 @@ fun FrameRateMatcher(session: PlaybackSession, match: FrameRateMatch?, hold: dev
         // Usually already done before playing; this catches the file's own rate and a change mid-film.
         rate?.let { switch(it, pause = true) }
     }
+    // Left to the system: a few seconds into playing, whether it switched; told only if it didn't.
+    val hasPicture by session.firstFrameShown.collectAsState()
+    LaunchedEffect(leftToSystem, hasPicture) {
+        val asked = leftToSystem ?: return@LaunchedEffect
+        if (!hasPicture) return@LaunchedEffect
+        kotlinx.coroutines.delay(SYSTEM_SWITCH_WAIT_MS)
+        val now = activity.windowManager.defaultDisplay?.mode ?: return@LaunchedEffect
+        fun hz(v: Float) = "%.3f".format(v).trimEnd('0').trimEnd('.')
+        if (DisplayModes.cadence(asked, now.refreshRate) != DisplayModes.Cadence.JUDDER) {
+            session.note("Refresh rate: the system switched to ${hz(now.refreshRate)} Hz")
+        } else {
+            session.note("Refresh rate: the system stayed at ${hz(now.refreshRate)} Hz")
+            session.tell(context.getString(if (isFireTv()) R.string.frame_rate_matcher_one_rate_fire_tv else R.string.frame_rate_matcher_one_rate, hz(asked), now.physicalWidth, now.physicalHeight, hz(now.refreshRate)))
+        }
+        leftToSystem = null
+    }
     // Leaving the player: the TV keeps the rate as long as the user chose (in case another video follows).
     val keep by androidx.compose.runtime.rememberUpdatedState(hold.keepMs)
     DisposableEffect(activity) { onDispose { ModeHold.release(activity, keep) } }
     return switching
 }
+
+/** After the first picture, how long the system gets to switch by itself before the player says it didn't. */
+private const val SYSTEM_SWITCH_WAIT_MS = 6_000L
 
 /** How long, after the picture, to wait for the receiver's surround abilities to come back. */
 private const val PASSTHROUGH_WAIT_MS = 4_000L
