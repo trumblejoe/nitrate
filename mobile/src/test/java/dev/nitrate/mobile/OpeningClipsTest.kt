@@ -66,6 +66,35 @@ class OpeningClipsTest {
     }
 
     @Test
+    fun aMomentMadeAfterItsPageWasOpenedShows() = runBlocking {
+        val folder = File(temp.root.absolutePath + "/moments")
+        var clock = 1_000_000L
+        val server = Server(OpeningClipAnswer(OpeningStatus.WAITING))
+        val moments = OpeningClips(server, folder, now = { clock }, kind = ClipKind.MOMENT)
+        // The page opened before the moment was made: nothing yet.
+        assertNull(moments.get("film-1"))
+        assertEquals(1, server.momentsAsked)
+        // Made since (Make now): within the minute, the answer kept...
+        server.answer = ready("mmm")
+        assertNull(moments.get("film-1"))
+        // ...unless Make now forgot it,
+        moments.forget("film-1")
+        assertNotNull(moments.get("film-1"))
+        // and a "not made yet" is asked again after a minute anyway.
+        val later = OpeningClips(server, File(temp.root.absolutePath + "/moments2"), now = { clock }, kind = ClipKind.MOMENT)
+        server.answer = OpeningClipAnswer(OpeningStatus.WAITING)
+        assertNull(later.get("film-1"))
+        server.answer = ready("nnn")
+        clock += OpeningClips.RECHECK_MS + 1
+        assertNotNull(later.get("film-1"))
+        // A ready clip's answer is kept: not asked again.
+        val asked = server.momentsAsked
+        clock += OpeningClips.RECHECK_MS * 10
+        later.get("film-1")
+        assertEquals(asked, server.momentsAsked)
+    }
+
+    @Test
     fun nothingWithoutTheCompanionOrWhenTheShowHasNoOpeningAndAClipThatWontPlayIsRemoved() = runBlocking {
         val folder = File(temp.root.absolutePath + "/openings")
         val server = Server(OpeningClipAnswer(OpeningStatus.OFF))

@@ -222,7 +222,7 @@ fun TitleClipSheet(container: AppContainer, itemId: String, onDismiss: () -> Uni
                     if (d.admin) {
                         item(key = "make") {
                             ListItem(
-                                modifier = Modifier.clickable(enabled = !d.off && !d.making) { act { container.server.makeTitleClipsNow(d.id) } },
+                                modifier = Modifier.clickable(enabled = !d.off && !d.making) { act { container.server.makeTitleClipsNow(d.id); container.themeVideos.forget(d.id) } },
                                 colors = clear,
                                 headlineContent = { Text(stringResource(if (d.making) Res.string.title_clips_making_now else Res.string.title_clips_make_now)) },
                                 supportingContent = { Text(stringResource(Res.string.title_clips_make_now_detail)) },

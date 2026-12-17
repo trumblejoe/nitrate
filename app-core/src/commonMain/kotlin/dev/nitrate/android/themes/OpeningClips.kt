@@ -12,8 +12,9 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Shows' opening clips on this device (core `themes/TitleOpenings`): the Companion makes each overnight
  * (feature `openings`), and a show's is downloaded once, the first time one of its pages opens, then
- * kept in [folder] (`<show id>.<clip id>.mp4`) and played from there. The server is asked about a
- * show once while the app runs (a new clip id replaces the kept one); the download belongs to the
+ * kept in [folder] (`<show id>.<clip id>.mp4`) and played from there. A ready clip's answer is kept
+ * while the app runs (a new clip id replaces the kept one); any other ("not made yet", "none") is asked
+ * again after [RECHECK_MS], so a clip made since (overnight, or by Make now: [forget]) shows; the download belongs to the
  * page that asked, so leaving the page (to play something, say) stops it. Past [maxBytes], the clips
  * played longest ago are removed. Titles' moment clips are kept the same way by an instance of their
  * own ([kind] [ClipKind.MOMENT], its own folder). A child's profile gets only clips the Companion
@@ -30,12 +31,20 @@ class OpeningClips(
         if (kind == ClipKind.OPENING) server.openingClip(id) else server.momentClip(id)
 
     private val lock = Mutex()
-    private val asked = HashMap<String, OpeningClipAnswer>()
+    private val asked = HashMap<String, Pair<OpeningClipAnswer, Long>>()
+
+    /** The answer kept for [key]: a ready clip's for good, any other for [RECHECK_MS]. */
+    private fun answerFor(key: String): OpeningClipAnswer? = asked[key]?.let { (answer, at) ->
+        answer.takeIf { it.status == OpeningStatus.READY || now() - at < RECHECK_MS }
+    }
+
+    /** Forgets what the server said about [showId], so it's asked again (after Make now). */
+    suspend fun forget(showId: String) = lock.withLock { asked.remove(key(showId)); Unit }
     private val broken = HashSet<String>()
 
     /** [showId]'s kept clip, when there is one (no asking); with [calmOnly] (a child's profile), only one known to be calm. */
     fun known(showId: String, calmOnly: Boolean = false): ThemeVideo? {
-        val answer = asked[key(showId)]
+        val answer = asked[key(showId)]?.first
         if (calmOnly && answer?.calm != true) return null
         return kept(showId)?.takeIf { it.name !in broken && answer?.status?.let(::shown) != false }?.let(::video)
     }
@@ -46,7 +55,7 @@ class OpeningClips(
      */
     suspend fun get(showId: String, calmOnly: Boolean = false): ThemeVideo? = lock.withLock {
         val kept = kept(showId)
-        val answer = asked[key(showId)] ?: runCatching { ask(showId) }.getOrNull()?.also { asked[key(showId)] = it }
+        val answer = answerFor(key(showId)) ?: runCatching { ask(showId) }.getOrNull()?.also { asked[key(showId)] = it to now() }
         if (calmOnly && answer?.calm != true) return@withLock null
         val file = when {
             // Couldn't ask: the kept clip, if any.
@@ -72,7 +81,7 @@ class OpeningClips(
         val file = kept(showId) ?: return@withLock false
         if (runCatching { server.refuseClip(kind, showId, idOf(file)) }.isFailure) return@withLock false
         file.delete()
-        asked[key(showId)] = OpeningClipAnswer(OpeningStatus.REFUSED)
+        asked[key(showId)] = OpeningClipAnswer(OpeningStatus.REFUSED) to now()
         true
     }
 
@@ -123,6 +132,9 @@ class OpeningClips(
     companion object {
         /** The most the kept clips take on a device together. */
         const val MAX_BYTES = 300L * 1024 * 1024
+
+        /** How long an answer other than a ready clip is kept before the server is asked again. */
+        const val RECHECK_MS = 60_000L
 
         private val SAFE = Regex("[A-Za-z0-9-]+")
 

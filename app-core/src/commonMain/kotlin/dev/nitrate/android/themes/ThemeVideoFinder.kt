@@ -61,6 +61,16 @@ class ThemeVideoFinder(
         return null
     }
 
+    /**
+     * The server was asked to make [itemId]'s clips now (Make now; a film's or a show's id): what it
+     * said about them before is forgotten, so pages open after it ask again and play the new ones.
+     */
+    suspend fun forget(itemId: String) {
+        openings.forget(itemId)
+        moments?.forget(itemId)
+        changesNow.value++
+    }
+
     /** "Not this clip" for what plays behind [item]: dropped here and on the server. False when there was none, or the server couldn't be told. */
     suspend fun refuse(item: MediaItem): Boolean {
         val (kind, id) = clipOf(item) ?: return false

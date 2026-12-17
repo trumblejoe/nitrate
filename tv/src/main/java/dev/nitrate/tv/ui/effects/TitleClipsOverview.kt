@@ -185,7 +185,7 @@ internal fun TitleClipPanel(container: AppContainer, itemId: String, onDismiss: 
                         item(key = "make") {
                             ListItem(
                                 selected = false, enabled = !d.off && !d.making,
-                                onClick = { act { container.server.makeTitleClipsNow(d.id) } },
+                                onClick = { act { container.server.makeTitleClipsNow(d.id); container.themeVideos.forget(d.id) } },
                                 headlineContent = { Text(stringResource(if (d.making) R.string.title_clips_making_now else R.string.title_clips_make_now)) },
                                 supportingContent = { Text(stringResource(R.string.title_clips_make_now_detail)) },
                                 modifier = Modifier.focusRequester(first),
