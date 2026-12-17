@@ -121,6 +121,8 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ni
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.effects.LocalThemeBehind provides behind) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             if (behind.titles > 0 || !backdrop.followsTitle) dev.nitrate.tv.ui.effects.PageBackground(backdrop, behind.artwork, clean = behind.clean)
+            // The focused title's clip over its picture once focus rests (only where the picture follows the title).
+            if (backdrop.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK) dev.nitrate.tv.ui.effects.FocusClipBehind(behind, prefs)
             // Title theme: the focused title's cutout between the theme's far layer and its middle one
             // (snow falls in front of it); the title theme's own embers give way to a theme or occasion.
             val settled = rememberSettledCutout(behind).takeIf { pageKey != null && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageLooks.ownerOf(pageKey)) }

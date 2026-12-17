@@ -50,6 +50,8 @@ data class DisplayPrefs(
     val themeVideos: Boolean = false,
     /** A show's opening titles playing silently behind its details pages (core `themes/TitleOpenings`). */
     val titleOpenings: Boolean = false,
+    /** The focused title's clip playing silently behind TV Home and library pages (core `themes/FocusClips`). */
+    val focusClips: Boolean = false,
     /** The title's cutout standing beside the player's menus (More, Audio, Subtitles; core `themes/TitleThemes.playerWanted`). */
     val playerCutouts: Boolean = true,
     /**

@@ -2269,6 +2269,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_theme_videos_find">moving backdrop video details pages</string>
     <string name="ssearch_title_openings">Openings behind details pages</string>
     <string name="ssearch_title_openings_find">opening titles intro clip moving backdrop video details pages anime shows</string>
+    <string name="ssearch_focus_clips">Clips behind titles on Home and library pages</string>
+    <string name="ssearch_focus_clips_find">clip moving backdrop video focus home rows library opening animation motion</string>
     <string name="ssearch_player_cutouts">Cutouts beside the player's menus</string>
     <string name="ssearch_player_cutouts_find">cutout character figure player menu more audio subtitles title theme</string>
     <string name="ssearch_title_themes">Title themes</string>

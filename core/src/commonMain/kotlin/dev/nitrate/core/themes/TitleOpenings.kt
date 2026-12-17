@@ -28,6 +28,25 @@ object TitleOpenings {
     fun showOf(item: MediaItem): String? = if (item.kind == ItemKind.SERIES) item.id else item.seriesId
 }
 
+/**
+ * Clips behind the focused title on TV Home and library pages: once focus has rested on a title for
+ * [DWELL_MS], its clip (for now its show's opening, [TitleOpenings]) fades in over its picture,
+ * silently, and stops the moment focus moves; one at a time, downloaded only while focus rests
+ * (app-core `themes/OpeningClips`). Off unless chosen (Settings: "Clips behind titles on Home and
+ * library pages"), never in Easy mode or with Reduce motion.
+ */
+object FocusClips {
+    /** How long focus rests on a title before its clip is looked for. */
+    const val DWELL_MS = 1_500L
+
+    /** Whether [item], focused on a page, plays a clip behind it. */
+    fun wanted(prefs: DisplayPrefs, item: MediaItem): Boolean =
+        prefs.focusClips && !prefs.easyMode && !prefs.effects.reduceMotion && item.kind in TitleOpenings.KINDS && TitleOpenings.showOf(item) != null
+
+    /** What a clip follows: the show (moving between its episodes keeps the same clip playing). */
+    fun keyOf(item: MediaItem): String = TitleOpenings.showOf(item) ?: item.id
+}
+
 /** Where a show's opening clip stands on the Companion (`GET /Nitrate/Openings/{itemId}`). */
 enum class OpeningStatus {
     /** Made: [OpeningClipAnswer.url] is the clip. */

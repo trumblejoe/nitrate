@@ -43,4 +43,15 @@ class TitleOpeningsTest {
         assertEquals("1.0", report.shows[2].megabytes)
         assertEquals("0.0", report.shows[1].megabytes)
     }
+
+    @Test
+    fun focusClipsAreOffUnlessChosenAndFollowTheShow() {
+        assertFalse(FocusClips.wanted(DisplayPrefs(), episode))
+        val chosen = DisplayPrefs(focusClips = true)
+        assertTrue(FocusClips.wanted(chosen, episode))
+        assertFalse(FocusClips.wanted(chosen.copy(easyMode = true), episode))
+        assertFalse(FocusClips.wanted(chosen.copy(effects = EffectsPrefs(reduceMotion = true)), show))
+        assertFalse(FocusClips.wanted(chosen, MediaItem("m1", "Film", ItemKind.MOVIE)))
+        assertEquals(FocusClips.keyOf(show), FocusClips.keyOf(episode))
+    }
 }
