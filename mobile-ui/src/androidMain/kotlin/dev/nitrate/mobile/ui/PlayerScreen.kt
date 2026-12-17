@@ -35,6 +35,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -604,6 +605,10 @@ actual fun PlayerScreen(
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp),
         )
         if (groupChat != null && chatAvailable && !chatOpen) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
+        // The title's cutout beside More, Audio and Subtitles (their dialogs sit in the middle, above this).
+        if (!inPip && (dialog == PlayerDialog.MORE || dialog == PlayerDialog.AUDIO || dialog == PlayerDialog.SUBTITLES)) {
+            PlayerCutout(actions, item, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.7f).fillMaxWidth(0.26f).padding(end = 16.dp))
+        }
         if (!inPip) SessionOverlay(sessionPlayback, actions.container, Modifier.matchParentSize())
     }
     if (withOpen && !easy && withChip != null) {

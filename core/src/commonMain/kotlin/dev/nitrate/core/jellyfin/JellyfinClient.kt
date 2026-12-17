@@ -2249,6 +2249,17 @@ class JellyfinClient(
     override suspend fun serverCreditScenes(itemId: String) = companionApi.creditScenes(itemId)
     override suspend fun serverBars(itemId: String) = companionApi.bars(itemId)
     override suspend fun titleCutouts(ownerId: String) = companionApi.cutouts(ownerId)
+    override suspend fun openingClip(itemId: String) =
+        if (!companionHas("openings")) dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF) else companionApi.opening(itemId)
+    override suspend fun openingClipBytes(url: String) = companionApi.openingBytes(url)
+    override suspend fun titleClips() = if (!companionHas("titleclips")) null else companionApi.titleClips()
+    override suspend fun titleClip(itemId: String) = if (!companionHas("titleclips")) null else companionApi.titleClip(itemId)
+    override suspend fun makeTitleClipsNow(itemId: String) = companionApi.makeTitleClipsNow(itemId)
+    override suspend fun setTitleClipsOff(itemId: String, off: Boolean) = companionApi.setTitleClipsOff(itemId, off)
+    override suspend fun restoreTitleClips(itemId: String) = companionApi.restoreTitleClips(itemId)
+    override suspend fun momentClip(itemId: String) =
+        if (!companionHas("momentclips")) dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF) else companionApi.moment(itemId)
+    override suspend fun refuseClip(kind: dev.nitrate.core.themes.ClipKind, itemId: String, clipId: String) = companionApi.refuse(kind, itemId, clipId)
 
     override suspend fun mixReport(itemId: String): dev.nitrate.core.playback.MixReport? =
         if (!companionHas("mix")) null else companionApi.mix(itemId)

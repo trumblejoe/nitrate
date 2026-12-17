@@ -504,6 +504,29 @@ class FakeServer : MediaServer {
     /** What [recentEpisodes] returns; tests add to it. */
     var recent: List<MediaItem> = emptyList()
     override suspend fun recentEpisodes(limit: Int) = recent
+    // Clips and cutouts' overview: one of each state (an admin sees the actions).
+    override suspend fun titleClips() = dev.nitrate.core.themes.TitleClipsOverview(
+        cutoutsOn = true, openingsOn = true, momentsOn = true, startHour = 2, endHour = 6, admin = true,
+        titles = listOf(
+            dev.nitrate.core.themes.TitleClipLine("m2", "Harbour Lights", film = true, off = false, making = false, opening = null, moment = dev.nitrate.core.themes.OpeningStatus.READY, cutouts = 4),
+            dev.nitrate.core.themes.TitleClipLine("series-2", "Gate Weave", film = false, off = true, making = false, opening = dev.nitrate.core.themes.OpeningStatus.WAITING, moment = dev.nitrate.core.themes.OpeningStatus.WAITING, cutouts = 0),
+            dev.nitrate.core.themes.TitleClipLine("series-1", "The Night Reel", film = false, off = false, making = true, opening = dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, moment = dev.nitrate.core.themes.OpeningStatus.READY, cutouts = 6),
+        ),
+    )
+
+    override suspend fun titleClip(itemId: String) = dev.nitrate.core.themes.TitleClipDetail(
+        id = "series-1", name = "The Night Reel", film = false, off = false, making = false, admin = true,
+        opening = dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, why = "weapon 0.47 at 1:12"),
+        moment = dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.READY, bytes = 3_250_000, calm = true, from = "S1E1", startMs = 402_000, refused = 1),
+        cutouts = dev.nitrate.core.themes.TitleCutoutsPart(backdrops = 2, frames = 4, said = "6 made; too small (3), kept out by the filter: blood"),
+    )
+
+    override suspend fun makeTitleClipsNow(itemId: String) {}
+
+    override suspend fun setTitleClipsOff(itemId: String, off: Boolean) {}
+
+    override suspend fun restoreTitleClips(itemId: String) {}
+
     override suspend fun followedSeries() = setOf("series-1")
     override suspend fun watchedSeries() = setOf("series-1")
     override suspend fun savedAccounts() = listOf(

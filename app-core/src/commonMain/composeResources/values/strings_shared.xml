@@ -2034,6 +2034,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_display_profile">Display profile</string>
     <string name="splace_watching">While watching</string>
     <string name="splace_before_it_plays">While watching › Before it plays</string>
+    <string name="splace_clips">While watching › Clips and cutouts</string>
     <string name="splace_notifications">Notifications</string>
     <string name="splace_profiles">Account › Switch user</string>
     <string name="splace_family">Account › Family</string>
@@ -2274,13 +2275,20 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_theme_music_find">theme songs details pages</string>
     <string name="ssearch_theme_videos">Theme videos</string>
     <string name="ssearch_theme_videos_find">moving backdrop video details pages</string>
-    <string name="ssearch_title_openings">Openings behind details pages</string>
-    <string name="ssearch_title_openings_find">opening titles intro clip moving backdrop video details pages anime shows</string>
+    <string name="ssearch_clips_and_cutouts">Clips and cutouts</string>
+    <string name="ssearch_clips_and_cutouts_find">clips cutouts moments openings make now server overnight filter not this clip restore turn off title</string>
+    <string name="ssearch_title_openings">Background clips on details pages</string>
+    <string name="ssearch_title_openings_find">opening titles intro clip moment moving backdrop video details pages anime shows films</string>
+    <string name="ssearch_focus_clips">Background clips on Home and library pages</string>
+    <string name="ssearch_focus_clips_find">clip moving backdrop video focus home rows library opening animation motion</string>
+    <string name="ssearch_player_cutouts">Cutouts beside the player's menus</string>
+    <string name="ssearch_player_cutouts_find">cutout character figure player menu more audio subtitles title theme</string>
     <string name="ssearch_title_themes">Title themes</string>
     <string name="ssearch_title_themes_find">clearart cutout artwork character details pages home playlists collections duotone halftone</string>
     <!-- Title themes (core themes/TitleTreatment): how a title's cutout is drawn -->
     <string name="ttheme_each_visit">Changes each visit</string>
     <string name="ttheme_in_use">In use</string>
+    <string name="ttheme_scene">In the scene</string>
     <string name="ttheme_duotone">Duotone</string>
     <string name="ttheme_halftone">Halftone</string>
     <string name="ttheme_rim_light">Rim light</string>

@@ -83,6 +83,15 @@ import dev.nitrate.core.model.formatOneDecimal
 import dev.nitrate.core.model.formatRuntime
 import dev.nitrate.mobile.platform.rememberArtworkColor
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.details_screen_not_this_clip
+import dev.nitrate.mobile.ui.res.details_screen_not_this_clip_note
+import dev.nitrate.mobile.ui.res.not_this_clip_title
+import dev.nitrate.mobile.ui.res.not_this_clip_opening
+import dev.nitrate.mobile.ui.res.not_this_clip_moment
+import dev.nitrate.mobile.ui.res.not_this_clip_remove
+import dev.nitrate.mobile.ui.res.not_this_clip_keep
+import dev.nitrate.mobile.ui.res.not_this_clip_failed
+import dev.nitrate.mobile.ui.res.details_screen_title_clips
 import dev.nitrate.mobile.ui.res.make_tracks_entry_season
 import dev.nitrate.mobile.ui.res.make_tracks_entry_show
 import dev.nitrate.mobile.ui.res.details_screen_add_to_list
@@ -942,6 +951,8 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
     val themeChoiceLabel = themeChoice.label.text()
     val inUse = dev.nitrate.core.words.words("ttheme_in_use").text()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // The clip playing behind this title (an opening or a moment), for "Not this clip".
+    val clip = remember(item.id) { container.themeVideos.takeIf { prefs.titleOpenings }?.clipOf(item) }
     // A choice opening a dialog replaces the sheet with it; one going elsewhere closes it.
     if (open == null) ChoiceSheet(item.displayTitle, onDismiss, onChoose = {}) { entry ->
         // Where it belongs: "Go to show", "Go to season".
@@ -952,10 +963,15 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         if (together) entry(stringResource(Res.string.details_screen_watch_group), null) { open = "together" }
         if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) entry(stringResource(Res.string.details_screen_add_to_list), null) { open = "add" }
         if (themeOn) entry(stringResource(Res.string.details_screen_title_theme), themeChoiceLabel) { open = "ttheme" }
+        if (clip != null) entry(stringResource(Res.string.details_screen_not_this_clip), stringResource(Res.string.details_screen_not_this_clip_note)) { open = "notclip" }
         studio?.let { entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) } }
         year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) } }
         if (canManage) entry(stringResource(Res.string.details_screen_manage), null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
         // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
+        // Admins: what the server made for this title (clips and cutouts), with Make now, the title's switch and Restore.
+        if (container.account.value?.isAdmin == true && container.companionOffers("titleclips") && !LocalDisplayPrefs.current.easyMode && item.kind in dev.nitrate.core.themes.TitleOpenings.KINDS) {
+            entry(stringResource(Res.string.details_screen_title_clips), null) { open = "titleclips" }
+        }
         if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode) {
             entry(org.jetbrains.compose.resources.stringResource(dev.nitrate.mobile.ui.res.Res.string.make_track_entry), null) { open = "maketrack" }
         }
@@ -972,12 +988,33 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)
         "maketracks" -> MakeTracksDialog(actions, item, onDismiss)
+        "titleclips" -> TitleClipSheet(container, item.id, onDismiss)
+        "notclip" -> if (clip != null) NotThisClipDialog(clip.first, { container.themeVideos.refuse(item) }, onDismiss)
         "ttheme" -> ChoiceSheet(stringResource(Res.string.details_screen_title_theme), onDismiss) { entry ->
             dev.nitrate.core.themes.TitleThemeChoice.offered.forEach { choice ->
                 entry(choice.label.text(), inUse.takeIf { choice == themeChoice }) { scope.launch { container.titleThemes.save(themeOwner, choice) } }
             }
         }
     }
+}
+
+/** "Not this clip": asks first (the clip goes from every device), then tells the Companion. */
+@Composable
+private fun NotThisClipDialog(kind: dev.nitrate.core.themes.ClipKind, refuse: suspend () -> Boolean, onDismiss: () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var failed by remember { mutableStateOf(false) }
+    NitrateDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { scope.launch { if (refuse()) onDismiss() else failed = true } }) { Text(stringResource(Res.string.not_this_clip_remove)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(Res.string.not_this_clip_keep)) } },
+        title = { Text(stringResource(Res.string.not_this_clip_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(if (kind == dev.nitrate.core.themes.ClipKind.OPENING) Res.string.not_this_clip_opening else Res.string.not_this_clip_moment))
+                if (failed) Text(stringResource(Res.string.not_this_clip_failed), color = MaterialTheme.colorScheme.error)
+            }
+        },
+    )
 }
 
 /** Width from which a details page sits in two columns (tablets, wide windows). */

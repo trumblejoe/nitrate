@@ -11,6 +11,12 @@ import kotlin.random.Random
  */
 @Serializable
 enum class TitleTreatment(val label: Words) {
+    /**
+     * Standing in the scene rather than on it: the cutout's own soft edges, graded toward the
+     * title's colour, light from behind wrapping its edges, and its lower part fading into the page
+     * (no outline). The default for every title.
+     */
+    SCENE(words("ttheme_scene")),
     /** Two colours from the title's art, dark to light. */
     DUOTONE(words("ttheme_duotone")),
     /** Printed dots with an ink outline. */
@@ -25,22 +31,25 @@ enum class TitleTreatment(val label: Words) {
 
 /**
  * A show's (or film's) own title-theme choices, kept in its `ttheme:<id>` display-settings entry,
- * apart from the per-page switch. [treatment] null: a different one each visit.
+ * apart from the per-page switch. [treatment] null: a different one each visit; the default, standing
+ * in the scene, removes the entry.
  */
 @Serializable
-data class TitleThemeChoice(val treatment: TitleTreatment? = null) {
+data class TitleThemeChoice(val treatment: TitleTreatment? = TitleTreatment.SCENE) {
     /** What it's called on screen: the treatment, or "Changes each visit". */
     val label: Words get() = treatment?.label ?: words("ttheme_each_visit")
 
     companion object {
-        /** Every choice, as offered: changing each visit first, then each treatment. */
-        val offered: List<TitleThemeChoice> = listOf(TitleThemeChoice()) + TitleTreatment.entries.map { TitleThemeChoice(it) }
+        /** Every choice, as offered: the default (in the scene) first, then changing each visit, then the other treatments. */
+        val offered: List<TitleThemeChoice> = listOf(TitleThemeChoice(), TitleThemeChoice(null)) +
+            TitleTreatment.entries.filter { it != TitleTreatment.SCENE }.map { TitleThemeChoice(it) }
     }
 }
 
 /**
- * Which treatment each visit to a title's page gets: the show's own choice when it has one, else a
- * different one from last time (remembered while the app runs, per show).
+ * Which treatment each visit to a title's page gets: the show's own choice (in the scene unless one
+ * was made), or with "Changes each visit" a different one from last time (remembered while the app
+ * runs, per show).
  */
 class TitleThemeVisits(private val random: Random = Random.Default) {
     private val last = HashMap<String, TitleTreatment>()
@@ -57,8 +66,8 @@ class TitleThemeVisits(private val random: Random = Random.Default) {
         return pool[index]
     }
 
-    fun next(showId: String, choice: TitleThemeChoice? = null): TitleTreatment {
-        choice?.treatment?.let { return it }
+    fun next(showId: String, choice: TitleThemeChoice = TitleThemeChoice(null)): TitleTreatment {
+        choice.treatment?.let { return it }
         val previous = last[showId]
         val picked = TitleTreatment.entries.filter { it != previous }.random(random)
         last[showId] = picked

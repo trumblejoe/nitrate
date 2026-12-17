@@ -198,7 +198,7 @@ fun FullArtPage(
         // The picture (or the page's chosen background) and the theme over it, drawn by the menu; with a
         // title theme on, the title's cutout on the side the caption leaves free.
         dev.nitrate.tv.ui.effects.PageBackdropSlot(repository.backdropUrl(item), clean = true,
-            cutout = repository.clearArtUrl(item), cutoutOwner = item.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) }, cutoutAtStart = capEnd)
+            cutout = repository.clearArtUrl(item), cutoutOwner = item.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) }, cutoutAtStart = capEnd, focused = item)
         // From below (or above) and from the caption's own side, so light pictures keep it readable.
         dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (corner.centred) null else capEnd)
         AnimatedContent(item, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "details", contentKey = { it.id },

@@ -1183,9 +1183,18 @@ class AppContainer(
     /** Each show's own title-theme choices (`ttheme:<id>`). */
     val titleThemes by lazy { dev.nitrate.android.themes.TitleThemeChoices(displaySettings) { server.userId } }
 
+    /** Theme videos and opening clips behind details pages (asked only while they're on; clips kept in `openings/`). */
+    val themeVideos by lazy {
+        dev.nitrate.android.themes.ThemeVideoFinder(
+            server,
+            dev.nitrate.android.themes.OpeningClips(server, dev.nitrate.android.files.File("${platform.filesDir}/openings")),
+            dev.nitrate.android.themes.OpeningClips(server, dev.nitrate.android.files.File("${platform.filesDir}/moments"), kind = dev.nitrate.core.themes.ClipKind.MOMENT),
+            // A child's profile plays only clips the Companion marked calm.
+            calmOnly = { childTime.childActive() },
+        )
+    }
+
     /** Title themes' cutouts made by the Companion (feature `cutouts`), kept per account while the app runs. */
-    /** Theme videos behind details pages (asked only while they're on). */
-    val themeVideos by lazy { dev.nitrate.android.themes.ThemeVideoFinder(server) { capabilities } }
     val titleCutouts by lazy { dev.nitrate.android.themes.TitleCutouts(server, { companionOffers("cutouts") }) }
 
     /** Theme music behind details pages (each app's details screens ask for it; players stop it). */

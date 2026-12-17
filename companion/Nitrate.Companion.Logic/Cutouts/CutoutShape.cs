@@ -139,9 +139,9 @@ public static class CutoutShape
     /// The cutout: <paramref name="rgb"/> (<paramref name="width"/> by <paramref name="height"/>, 8-bit
     /// RGB) inside <paramref name="box"/> (in the mask's <paramref name="maskSize"/> square, which was
     /// read from the same picture stretched to a square), with a margin, as RGBA whose transparency
-    /// follows the mask; and its size.
+    /// follows the mask; its size, and where it was cut from in the picture.
     /// </summary>
-    public static (byte[] Rgba, int Width, int Height) Cut(byte[] rgb, int width, int height, byte[] mask, int maskSize, MaskBox box, double margin = 0.02)
+    public static (byte[] Rgba, int Width, int Height, int Left, int Top) Cut(byte[] rgb, int width, int height, byte[] mask, int maskSize, MaskBox box, double margin = 0.02)
     {
         var sx = width / (double)maskSize;
         var sy = height / (double)maskSize;
@@ -178,7 +178,7 @@ public static class CutoutShape
             }
         }
 
-        return (rgba, w, h);
+        return (rgba, w, h, left, top);
     }
 
     /// <summary>The mask between its pixels (bilinear), at mask coordinates <paramref name="x"/>, <paramref name="y"/>.</summary>

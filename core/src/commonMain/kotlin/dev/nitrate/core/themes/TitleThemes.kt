@@ -43,11 +43,34 @@ object TitleThemes {
     /** Whether a title theme holds still (embers where they are): Easy mode, or Reduce motion. */
     fun still(prefs: DisplayPrefs): Boolean = prefs.easyMode || prefs.effects.reduceMotion
 
+    /**
+     * Whether the player's menus (More, Audio, Subtitles) show [item]'s cutout beside them: on unless
+     * turned off ("Cutouts beside the player's menus"), never in Easy mode. Always still; asked of the
+     * Companion once per title, and made by its overnight work, so nothing is read while playing.
+     */
+    fun playerWanted(prefs: DisplayPrefs, item: MediaItem?): Boolean =
+        prefs.playerCutouts && !prefs.easyMode && item != null && item.kind in WITH_ART
+
     /** The kinds of title that have cutouts: films, shows and episodes (by their show). */
     val WITH_ART = setOf(
         dev.nitrate.core.model.ItemKind.MOVIE, dev.nitrate.core.model.ItemKind.SERIES, dev.nitrate.core.model.ItemKind.EPISODE,
     )
 }
 
-/** The Companion's cutouts of a title ([MediaServer.titleCutouts]): picture addresses, best first, and whether more are being made. */
-data class TitleCutoutsAnswer(val pictures: List<String> = emptyList(), val making: Boolean = false)
+/**
+ * The Companion's cutouts of a title ([MediaServer.titleCutouts]): picture addresses, best first,
+ * whether more are being made, and for those cut from a frame, the frame they stand in ([scenes], by
+ * picture address).
+ */
+data class TitleCutoutsAnswer(
+    val pictures: List<String> = emptyList(),
+    val making: Boolean = false,
+    val scenes: Map<String, CutoutScene> = emptyMap(),
+)
+
+/**
+ * The frame a cutout was cut from, blurred and darkened by the Companion ([url]), and where the
+ * cutout stands in it, as fractions of its width and height: drawn behind the sharp figure in the
+ * players (a depth still).
+ */
+data class CutoutScene(val url: String, val left: Float, val top: Float, val width: Float, val height: Float)

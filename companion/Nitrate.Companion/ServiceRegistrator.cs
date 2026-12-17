@@ -43,6 +43,10 @@ public class ServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ICutting>(sp => new Cutting(
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "models"),
             sp.GetRequiredService<ILoggerFactory>().CreateLogger("Nitrate.Companion.Cutting")));
+        // Seeing (the clip pipeline's picture reading, CLIP): the same ONNX Runtime, borrowed by the logic likewise.
+        serviceCollection.AddSingleton<ISeeing>(sp => new Seeing(
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "models"),
+            sp.GetRequiredService<ILoggerFactory>().CreateLogger("Nitrate.Companion.Clips")));
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Updates.SelfUpdater>());
     }
 }

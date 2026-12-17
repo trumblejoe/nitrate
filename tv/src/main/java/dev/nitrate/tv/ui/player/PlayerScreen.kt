@@ -1071,6 +1071,16 @@ fun PlayerScreen(
             ) }
         }
 
+        // The title's cutout standing on More's tab row at the right, or
+        // beside the Audio and Subtitles panels (their window is above this, at the right).
+        if ((panel == Panel.MORE || panel == Panel.AUDIO || panel == Panel.SUBTITLES) && p != null) Apart {
+            PlayerCutout(
+                item, item?.let(repository::clearArtUrl), visit = item?.id ?: "",
+                modifier = if (panel == Panel.MORE) Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 300.dp).height(220.dp).fillMaxWidth(0.3f)
+                else Modifier.align(Alignment.BottomEnd).padding(end = 544.dp, bottom = 24.dp).fillMaxHeight(0.7f).fillMaxWidth(0.3f),
+            )
+        }
+
         // In a scope of its own: its Settings tab follows the speed, sound mode and delays, and a change
         // to one rebuilds only More, not the player.
         if (panel == Panel.MORE && p != null) Apart {

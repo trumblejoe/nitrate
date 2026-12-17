@@ -356,7 +356,7 @@ fun RowsPage(
         dev.nitrate.tv.ui.effects.PageBackdropSlot(artKey?.let(artFor) ?: focused?.let(repository::backdropUrl), clean = true,
             cutout = focused?.let(repository::clearArtUrl),
             cutoutOwner = focused?.takeIf { artKey == null && it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
-            cutoutBottom = if (oneAtATime) 1f else RowsCutoutBottom)
+            cutoutBottom = if (oneAtATime) 1f else RowsCutoutBottom, focused = focused?.takeIf { artKey == null })
         if (!oneAtATime && activeShowcase == null) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
         androidx.compose.animation.AnimatedVisibility(
             visible = styleNote != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(),

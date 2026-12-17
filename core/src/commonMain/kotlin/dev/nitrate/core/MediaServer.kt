@@ -1125,6 +1125,46 @@ interface MediaServer {
     suspend fun titleCutouts(ownerId: String): dev.nitrate.core.themes.TitleCutoutsAnswer = dev.nitrate.core.themes.TitleCutoutsAnswer()
 
     /**
+     * The opening clip of the show [itemId] belongs to (a show, season or episode), made by the
+     * Companion overnight (feature `openings`); asking only moves a show without one up the server's
+     * list. [dev.nitrate.core.themes.OpeningStatus.OFF] without the plugin.
+     */
+    suspend fun openingClip(itemId: String): dev.nitrate.core.themes.OpeningClipAnswer =
+        dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF)
+
+    /** An opening clip's file ([dev.nitrate.core.themes.OpeningClipAnswer.url]), whole: a few megabytes. */
+    suspend fun openingClipBytes(url: String): ByteArray = unsupported()
+
+    /** Clips and cutouts' overview: every show and film this account can see, with its opening, moment and cutouts; null without the plugin (feature `titleclips`). */
+    suspend fun titleClips(): dev.nitrate.core.themes.TitleClipsOverview? = null
+
+    /** Everything made for [itemId]'s show or film; null without the plugin. */
+    suspend fun titleClip(itemId: String): dev.nitrate.core.themes.TitleClipDetail? = null
+
+    /** Make now (admins): [itemId]'s cutouts, opening and moment made again as soon as nothing plays, whatever the server's hours. */
+    suspend fun makeTitleClipsNow(itemId: String): Unit = unsupported()
+
+    /** The per-title switch (admins): [off] removes what was made for [itemId] and makes nothing more for it. */
+    suspend fun setTitleClipsOff(itemId: String, off: Boolean): Unit = unsupported()
+
+    /** Restore (admins): what "Not this clip" took from [itemId] is made again. */
+    suspend fun restoreTitleClips(itemId: String): Unit = unsupported()
+
+    /**
+     * The moment clip of the film, or the show, [itemId] belongs to: a short clip from early in it,
+     * made by the Companion overnight and checked for violence and nudity (feature `momentclips`).
+     * [dev.nitrate.core.themes.OpeningStatus.OFF] without the plugin.
+     */
+    suspend fun momentClip(itemId: String): dev.nitrate.core.themes.OpeningClipAnswer =
+        dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF)
+
+    /**
+     * "Not this clip": the Companion drops [clipId], [itemId]'s clip of [kind], for everyone (an
+     * opening isn't made again from the same episode; a moment is made from another part).
+     */
+    suspend fun refuseClip(kind: dev.nitrate.core.themes.ClipKind, itemId: String, clipId: String): Unit = unsupported()
+
+    /**
      * How [itemId]'s dialogue sits in its mix, as the Companion measured it overnight (feature `mix`,
      * "Measure the dialogue mix"): null when not measured yet, or no plugin.
      */

@@ -73,6 +73,8 @@ import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import org.junit.Rule
 import org.junit.Test
 import dev.nitrate.core.pages.applyEverywhere
@@ -3171,6 +3173,52 @@ class TvScreenshotTest {
         }
     }
 
+    /** The title's cutout stands on More's tab row at the right; still, no motion. */
+    @Test fun moreWithCutout() = moreCutout("tv-more-cutout", scene = false)
+
+    /** A frame's cutout stands in its own frame, blurred behind it: a depth still. */
+    @Test fun moreWithCutoutInItsScene() = moreCutout("tv-more-cutout-scene", scene = true)
+
+    /** A page's cutout in the default look: in the scene (no outline, graded toward the title's colour, light wrapping its edges, its feet fading). */
+    @Test fun titleCutoutInTheScene() = shoot("tv-title-cutout-scene") { c ->
+        val figure = javaClass.getResource("/art/cutout-1.png")?.let { java.io.File(it.toURI()).path }
+        Box(Modifier.fillMaxSize()) {
+            coil3.compose.AsyncImage(javaClass.getResource("/art/series-1-backdrop.jpg")?.let { java.io.File(it.toURI()).path }, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)))
+            if (figure != null) dev.nitrate.showviews.look.TitleCutout(
+                figure, androidx.compose.ui.graphics.Color(0xFFE0703A),
+                Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 64.dp).fillMaxSize(0.8f), still = true,
+            )
+        }
+    }
+
+    private fun moreCutout(name: String, scene: Boolean) = shoot(name) { c ->
+        val item by androidx.compose.runtime.produceState<dev.nitrate.core.model.MediaItem?>(null) { value = c.server.getItem("s1e2") }
+        item?.let { current ->
+            val playing = current.copy(kind = dev.nitrate.core.model.ItemKind.EPISODE, chapters = sampleChapters, people = sampleCast)
+            val figure = javaClass.getResource("/art/cutout-1.png")?.let { java.io.File(it.toURI()).path }
+            Box(Modifier.fillMaxSize()) {
+                coil3.compose.AsyncImage(c.server.imageUrl(current, dev.nitrate.core.model.ImageKind.BACKDROP, 1920), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                val place = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 48.dp, bottom = 300.dp).height(220.dp).fillMaxWidth(0.3f)
+                val frame = javaClass.getResource("/art/cutout-1-scene.jpg")?.let { java.io.File(it.toURI()).path }
+                if (scene && figure != null && frame != null) {
+                    dev.nitrate.showviews.look.TitleCutout(figure, null, place, still = true, scene = dev.nitrate.core.themes.CutoutScene(frame, 0.55f, 0.0815f, 0.301f, 0.9185f))
+                } else {
+                    dev.nitrate.tv.ui.player.PlayerCutout(playing, figure, "visit", place)
+                }
+                dev.nitrate.tv.ui.player.MoreSheet(
+                    dev.nitrate.tv.ui.player.moreTabs(
+                        current = playing, titleStrips = sampleStrips(c, current), cast = sampleCast,
+                        chapterImage = { null }, personImage = { null }, position = { 1_260_000L },
+                        onChapter = {}, onPerson = {}, choices = sampleChoices(),
+                    ),
+                    initial = "settings", onTab = {},
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart),
+                )
+            }
+        }
+    }
+
     /** Settings → More → a page: focus goes into the page, and Back (one press) returns to its chip. */
     @Test fun moreSettingsPageFocus() = moreSheet("tv-more-settings-page", "settings", "down") {
         // ▼ lands on whichever More chip sits under the focused one (it moves with the theme's type), then ◀ along the row.
@@ -3733,6 +3781,20 @@ class TvScreenshotTest {
 
     @Test fun whileWatchingSettings() = shoot("tv-while-watching-settings", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { c ->
         DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.WATCHING)
+    }
+
+    @Test fun clipsAndCutoutsSettings() = shoot("tv-clips-settings", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(titleOpenings = true, focusClips = true)) }) { c ->
+        DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.CLIPS)
+    }
+
+    @Test fun titleClipsList() = shoot("tv-title-clips-list", act = {
+        repeat(30) { if (!focusedHasText("Titles on the server")) press("down") }
+        check(focusedHasText("Titles on the server")) { "the overview is on the page" }
+        press("ok")
+    }) { c -> DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.CLIPS) }
+
+    @Test fun titleClipPanel() = shoot("tv-title-clip-panel") { c ->
+        dev.nitrate.tv.ui.effects.TitleClipPanel(c, "series-1", onDismiss = {})
     }
 
     @Test fun pictureAndSound() = shoot("tv-picture-and-sound") { c ->

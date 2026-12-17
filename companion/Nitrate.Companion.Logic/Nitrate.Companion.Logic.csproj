@@ -28,4 +28,9 @@
     <ProjectReference Include="../Nitrate.Companion/Nitrate.Companion.csproj" Private="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The clip pipeline's descriptions as CLIP vectors (tools/clip-prompts.py). -->
+    <EmbeddedResource Include="Clips/prompts.json" LogicalName="Nitrate.Companion.Clips.prompts.json" />
+  </ItemGroup>
+
 </Project>

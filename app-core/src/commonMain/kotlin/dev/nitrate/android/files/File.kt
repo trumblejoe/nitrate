@@ -35,6 +35,12 @@ class File(val path: Path) {
         fs.write(path) { writeUtf8(text) }
     }
 
+    fun writeBytes(bytes: ByteArray) {
+        fs.write(path) { write(bytes) }
+    }
+
+    fun length(): Long = runCatching { fs.metadata(path).size }.getOrNull() ?: 0L
+
     fun appendText(text: String) {
         fs.appendingSink(path).buffer().use { it.writeUtf8(text) }
     }

@@ -57,14 +57,43 @@ public class SettingsController : ControllerBase
     /// <summary>"Metadata editors" (users who may edit titles; ticked here: every library).</summary>
     public const string MetadataEditors = "Metadata.Editors";
 
+    /// <summary>"Make cutouts".</summary>
+    public const string CutoutsOn = "Cutouts.On";
+
+    /// <summary>"Make opening clips".</summary>
+    public const string OpeningsOn = "Openings.On";
+
+    /// <summary>"Start at (hour)" for all overnight work.</summary>
+    public const string OvernightStart = "Overnight.StartHour";
+
+    /// <summary>"Stop by (hour)" for all overnight work.</summary>
+    public const string OvernightEnd = "Overnight.EndHour";
+
+    /// <summary>"Space for clips (MB)".</summary>
+    public const string OpeningsSpace = "Openings.MaxMegabytes";
+
+    /// <summary>"Make moments".</summary>
+    public const string MomentsOn = "Moments.On";
+
+    /// <summary>"Space for moments (MB)".</summary>
+    public const string MomentsSpace = "Moments.MaxMegabytes";
+
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly IUserManager _users;
+    private readonly Nitrate.Companion.Openings.OpeningStore _moments;
+    private readonly Nitrate.Companion.Openings.OpeningStore _openings;
+    private readonly Nitrate.Companion.Overnight.OvernightWork _overnight;
+    private readonly Nitrate.Companion.Cutouts.CutoutStore? _cutouts;
     private readonly ChatKeeping _chats;
     private readonly Nitrate.Companion.Metadata.MetadataEditorStore _editors;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsController"/> class.</summary>
-    public SettingsController(IUserManager users, ChatKeeping chats, Nitrate.Companion.Metadata.MetadataEditorStore editors)
+    public SettingsController(IUserManager users, ChatKeeping chats, Nitrate.Companion.Metadata.MetadataEditorStore editors, Nitrate.Companion.Openings.OpeningStore openings, Nitrate.Companion.Overnight.OvernightWork overnight, Nitrate.Companion.Moments.MomentStore moments, Nitrate.Companion.Cutouts.CutoutStore? cutouts = null)
     {
+        _cutouts = cutouts;
+        _openings = openings;
+        _moments = moments.Clips;
+        _overnight = overnight;
         _editors = editors;
         _users = users;
         _chats = chats;
@@ -74,7 +103,7 @@ public class SettingsController : ControllerBase
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed);
+    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed, _openings.Settings, _overnight.Settings, _moments.Settings, CutoutsAreOn);
 
     /// <summary>Saves changed settings (unknown keys are ignored); answers with them as saved.</summary>
     [HttpPost]
@@ -89,6 +118,10 @@ public class SettingsController : ControllerBase
         }
 
         var settings = _chats.Settings;
+        var openings = _openings.Settings;
+        var moments = _moments.Settings;
+        var hours = _overnight.Settings;
+        bool? cutoutsOn = null;
         List<Guid>? editors = null;
         bool? chatOn = null, names = null;
         try
@@ -113,6 +146,41 @@ public class SettingsController : ControllerBase
                 names = listed.GetBoolean();
             }
 
+            if (post.Values.TryGetValue(CutoutsOn, out var cutting))
+            {
+                cutoutsOn = cutting.GetBoolean();
+            }
+
+            if (post.Values.TryGetValue(OpeningsOn, out var making))
+            {
+                openings = openings with { On = making.GetBoolean() };
+            }
+
+            if (post.Values.TryGetValue(OvernightStart, out var start))
+            {
+                hours = hours with { StartHour = Number(start) };
+            }
+
+            if (post.Values.TryGetValue(OvernightEnd, out var end))
+            {
+                hours = hours with { EndHour = Number(end) };
+            }
+
+            if (post.Values.TryGetValue(OpeningsSpace, out var space))
+            {
+                openings = openings with { MaxMegabytes = Number(space) };
+            }
+
+            if (post.Values.TryGetValue(MomentsOn, out var momentsOn))
+            {
+                moments = moments with { On = momentsOn.GetBoolean() };
+            }
+
+            if (post.Values.TryGetValue(MomentsSpace, out var momentsSpace))
+            {
+                moments = moments with { MaxMegabytes = Number(momentsSpace) };
+            }
+
             if (post.Values.TryGetValue(MetadataEditors, out var chosen))
             {
                 editors = chosen.ValueKind == JsonValueKind.Array ? chosen.EnumerateArray().Select(p => Guid.Parse(p.GetString() ?? string.Empty)).ToList() : new List<Guid>();
@@ -124,14 +192,28 @@ public class SettingsController : ControllerBase
         }
 
         _chats.Save(settings);
+        _openings.Save(openings);
+        _moments.Save(moments);
+        _overnight.Save(hours);
+        if (cutoutsOn is { } c && _cutouts != null)
+        {
+            _cutouts.On = c;
+        }
+
         if (editors is not null)
         {
             SaveEditors(editors);
         }
 
         SavePlugin(chatOn, names);
-        return Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed);
+        return Page(_chats.Settings, _editors.Editors(), ChatIsOn, NamesListed, _openings.Settings, _overnight.Settings, _moments.Settings, CutoutsAreOn);
     }
+
+    // A whole number sent as a number or as text (the page's number boxes); anything else is 0.
+    private static int Number(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String ? (int.TryParse(value.GetString(), out var n) ? n : 0) : value.ValueKind == JsonValueKind.Number ? value.GetInt32() : 0;
+
+    private bool CutoutsAreOn => _cutouts?.On ?? true;
 
     private static bool ChatIsOn => Plugin.Instance?.Configuration.EnableChat ?? true;
 
@@ -150,8 +232,8 @@ public class SettingsController : ControllerBase
         plugin.SaveConfiguration();
     }
 
-    /// <summary>The settings page: chat, writing and metadata editors.</summary>
-    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors, bool chatOn = true, bool namesListed = true) => new(new[]
+    /// <summary>The settings page: chat, writing, opening clips and metadata editors.</summary>
+    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors, bool chatOn = true, bool namesListed = true, Nitrate.Companion.Openings.OpeningSettings? openings = null, Nitrate.Companion.Overnight.OvernightSettings? hours = null, Nitrate.Companion.Openings.OpeningSettings? moments = null, bool cutoutsOn = true) => new(new[]
     {
         new LogicSettingsSection(
             "Chat",
@@ -169,6 +251,7 @@ public class SettingsController : ControllerBase
             {
                 new LogicSetting(ScriptNames, "Show everyone's names when sharing a script", "When this is off, people invite others by typing their exact user name.", "check", JsonSerializer.SerializeToElement(namesListed)),
             }),
+        OvernightSection(openings ?? new Nitrate.Companion.Openings.OpeningSettings(), hours ?? new Nitrate.Companion.Overnight.OvernightSettings(), moments ?? new Nitrate.Companion.Openings.OpeningSettings(MaxMegabytes: Nitrate.Companion.Moments.MomentStore.DefaultMegabytes), cutoutsOn),
         new LogicSettingsSection(
             "Metadata editors",
             "People ticked here can edit titles' details, matches and images, and refresh them in Nitrate's apps, as an administrator can (but never files or paths). Every change is logged, and an administrator can undo detail changes from the log.",
@@ -178,6 +261,24 @@ public class SettingsController : ControllerBase
             },
             "people"),
     });
+
+    /// <summary>
+    /// Clips and cutouts, one section (<see cref="Nitrate.Companion.Overnight.OvernightWork"/>): the hours, then
+    /// each kind the overnight work makes, which the apps show together (Settings, Clips and cutouts).
+    /// </summary>
+    private static LogicSettingsSection OvernightSection(Nitrate.Companion.Openings.OpeningSettings openings, Nitrate.Companion.Overnight.OvernightSettings hours, Nitrate.Companion.Openings.OpeningSettings moments, bool cutoutsOn) => new LogicSettingsSection(
+        "Clips and cutouts",
+        "What the Companion makes from the library's own files for the Nitrate apps: title cutouts (characters cut out of backdrops and frames), opening clips (each show's opening titles) and moments (a short clip from early in each film or show). Never a trailer. Work happens only during the hours below, one piece at a time at the lowest priority, and stops whenever anyone plays anything. Every clip and cutout is checked first, frame by frame and by its subtitles' sound cues, and anything showing violence or nudity is left out; the check is strict, so a tense but harmless scene is sometimes left out too. In the Nitrate apps, an administrator can look at each title, make its clips and cutouts again now, turn them off for one title, and bring back clips someone removed (Settings, While watching, Clips and cutouts).",
+        new[]
+        {
+            new LogicSetting(OvernightStart, "Start at (hour, 0 to 23)", "Server time. The default is 2.", "number", JsonSerializer.SerializeToElement(hours.StartHour)),
+            new LogicSetting(OvernightEnd, "Stop by (hour, 0 to 23)", "Server time; a piece being made is finished. The default is 6. The same hour as the start allows any time.", "number", JsonSerializer.SerializeToElement(hours.EndHour)),
+            new LogicSetting(CutoutsOn, "Make cutouts", "For Nitrate's title themes and the player's menus: a title's characters cut out of its own backdrops and frames, for titles someone has opened. They take at most 250 MB together. When this is off, the apps show no cutouts; those made so far are kept.", "check", JsonSerializer.SerializeToElement(cutoutsOn)),
+            new LogicSetting(OpeningsOn, "Make opening clips", "Each show's opening titles, from its first season, as a short, silent 720p clip. A show needs its opening marked for Skip Intro (Nitrate's \"Find intros\" task, or another intro plugin). When this is off, the apps show no openings; clips made so far are kept.", "check", JsonSerializer.SerializeToElement(openings.On)),
+            new LogicSetting(OpeningsSpace, "Space for opening clips (MB)", "A clip takes up to about 11 MB. Past this, the shows asked for longest ago give up their clips. The default is 2048.", "number", JsonSerializer.SerializeToElement(openings.MaxMegabytes)),
+            new LogicSetting(MomentsOn, "Make moments", "A 20-second moment from early in each film, or in a show's first episode (so nothing is spoiled), chosen by what its frames show; it plays where a show has no opening clip, and for every film. When this is off, the apps show no moments; those made so far are kept.", "check", JsonSerializer.SerializeToElement(moments.On)),
+            new LogicSetting(MomentsSpace, "Space for moments (MB)", "A moment takes about 2 to 4 MB. Past this, the titles asked for longest ago give up their moments. The default is 1024.", "number", JsonSerializer.SerializeToElement(moments.MaxMegabytes)),
+        });
 
     // Ticked: an editor (a new one edits every library; one already an editor keeps their libraries). Unticked: not an editor.
     private void SaveEditors(IReadOnlyCollection<Guid> chosen)

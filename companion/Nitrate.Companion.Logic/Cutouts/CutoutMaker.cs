@@ -21,7 +21,12 @@ namespace Nitrate.Companion.Cutouts;
 /// <param name="Height">Pixels down.</param>
 /// <param name="File">Its file name (the id and the format: .webp, or .png where the server's ffmpeg has no WebP).</param>
 /// <param name="Score">How good a cutout it made (<see cref="MaskReading.Score"/>).</param>
-public sealed record Cutout(string Id, string Kind, Guid From, int Width, int Height, string File, double Score);
+/// <param name="Scene">A frame's own picture behind it, blurred and darkened (JPEG file name), for the players' depth still; null for a backdrop.</param>
+/// <param name="Place">Where the cutout stands in <paramref name="Scene"/>.</param>
+public sealed record Cutout(string Id, string Kind, Guid From, int Width, int Height, string File, double Score, string? Scene = null, ScenePlace? Place = null);
+
+/// <summary>Where a cutout stands in its scene, as fractions of the scene's width and height.</summary>
+public sealed record ScenePlace(double Left, double Top, double Width, double Height);
 
 /// <summary>A show's or film's cutouts, and which version of its pictures they were made from.</summary>
 /// <param name="Version">Its backdrops and the episodes read (made again when they change).</param>
@@ -29,16 +34,19 @@ public sealed record Cutout(string Id, string Kind, Guid From, int Width, int He
 /// <param name="Made">When.</param>
 /// <param name="Problem">Why none could be made (the engine or model missing), tried again a day later; null when made.</param>
 /// <param name="Asked">When someone last asked for them (to the hour, <see cref="CutoutStore.AskedEvery"/>): past the store's cap, those asked for longest ago go first.</param>
-public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, DateTimeOffset Made, string? Problem = null, DateTimeOffset? Asked = null);
+/// <param name="Said">What the last making said (how many were made and why pictures were left out), for the admin's overview.</param>
+public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, DateTimeOffset Made, string? Problem = null, DateTimeOffset? Asked = null, string? Said = null);
 
 /// <summary>
 /// Makes title themes' cutouts (feature <c>cutouts</c>): a show's or film's characters cut out of its
 /// own backdrops and of frames of its episodes (or the film), by the shell's segmentation model
-/// (<see cref="ICutting"/>). Made on demand, the first time an app asks for a title, one title at a
-/// time in the background, its frames read under the file-reading gate; kept until its pictures
-/// change. Frames are listed only to people who have watched what they came from (spoilers).
+/// (<see cref="ICutting"/>). An app asking for a title puts it on the list for the overnight work
+/// (<see cref="Overnight.OvernightWork"/>, which decides when work runs): the titles asked for most
+/// recently go first, one at a time, its frames read under the file-reading gate, stopping between
+/// pictures when anyone plays (the title goes back on the list). Kept until its pictures change.
+/// Frames are listed only to people who have watched what they came from (spoilers).
 /// </summary>
-public sealed partial class CutoutMaker
+public sealed class CutoutMaker : Overnight.IOvernightJob
 {
     /// <summary>Backdrops read at most.</summary>
     public const int Backdrops = 4;
@@ -61,8 +69,8 @@ public sealed partial class CutoutMaker
     /// <summary>A title whose cutouts couldn't be made is tried again after this long.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromDays(1);
 
-    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> Queued = new();
+    // Titles asked for that need making, with when they were asked (made most recent first).
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, DateTimeOffset> _wanted = new();
 
     private readonly CutoutStore _store;
     private readonly ILibraryManager _library;
@@ -70,10 +78,14 @@ public sealed partial class CutoutMaker
     private readonly IMediaEncoder _encoder;
     private readonly ILogger<CutoutMaker> _log;
     private readonly ICutting? _cutting;
+    private readonly Nitrate.Companion.Clips.FrameLooker? _looker;
+    private readonly Nitrate.Companion.Clips.TitleSwitches? _switches;
 
     /// <summary>Initializes a new instance of the <see cref="CutoutMaker"/> class.</summary>
-    public CutoutMaker(CutoutStore store, ILibraryManager library, IUserDataManager userData, IMediaEncoder encoder, ILogger<CutoutMaker> log, ICutting? cutting = null)
+    public CutoutMaker(CutoutStore store, ILibraryManager library, IUserDataManager userData, IMediaEncoder encoder, ILogger<CutoutMaker> log, ICutting? cutting = null, Nitrate.Companion.Clips.FrameLooker? looker = null, Nitrate.Companion.Clips.TitleSwitches? switches = null)
     {
+        _switches = switches;
+        _looker = looker;
         _store = store;
         _library = library;
         _userData = userData;
@@ -93,16 +105,21 @@ public sealed partial class CutoutMaker
 
     /// <summary>
     /// <paramref name="owner"/>'s cutouts <paramref name="user"/> may see (frames only from what they've
-    /// watched), and whether they're being made now; queues making them when they're missing or out of date.
+    /// watched), and whether they're on the list for the overnight work (missing or out of date).
     /// </summary>
     public (IReadOnlyList<Cutout> Cutouts, bool Making) For(BaseItem owner, User user)
     {
+        if (!_store.On || _switches?.IsOff(owner.Id) == true)
+        {
+            return (Array.Empty<Cutout>(), false);
+        }
+
         _store.Asked(owner.Id);
         var set = _store.Get(owner.Id);
-        var making = Queued.ContainsKey(owner.Id);
-        if (!making && _cutting != null && Needs(owner, set))
+        var making = _cutting != null && Needs(owner, set);
+        if (making)
         {
-            making = MakeSoon(owner);
+            _wanted[owner.Id] = DateTimeOffset.UtcNow;
         }
 
         var shown = (set?.Cutouts ?? Array.Empty<Cutout>())
@@ -114,38 +131,64 @@ public sealed partial class CutoutMaker
     /// <summary>The file of cutout <paramref name="id"/>, if it's still kept.</summary>
     public string? FileOf(string id) => _store.FileOf(id);
 
+    /// <summary>The path of cutout [id]'s scene, if it has one.</summary>
+    public string? SceneOf(string id) => _store.SceneOf(id);
+
     /// <summary>Whether <paramref name="owner"/>'s cutouts need making: never made, made from other pictures, or failed a day ago.</summary>
     public bool Needs(BaseItem owner, CutoutSet? set) =>
         set == null
         || (set.Problem != null && DateTimeOffset.UtcNow - set.Made >= RetryAfter)
         || (set.Problem == null && set.Version != VersionOf(owner));
 
-    /// <summary>Makes <paramref name="owner"/>'s cutouts in the background; false when already queued.</summary>
-    public bool MakeSoon(BaseItem owner)
+    /// <inheritdoc />
+    public async Task<bool> StepAsync(Overnight.OvernightNight night, CancellationToken cancellationToken)
     {
-        if (!Queued.TryAdd(owner.Id, true))
+        if (_cutting == null || _wanted.IsEmpty || !_store.On)
         {
             return false;
         }
 
-        _ = Task.Run(async () =>
+        var (id, asked) = _wanted.OrderByDescending(w => w.Value).First();
+        _wanted.TryRemove(id, out _);
+        if (_library.GetItemById(id) is not { } owner || !Needs(owner, _store.Get(id)) || _switches?.IsOff(id) == true)
         {
-            await OneAtATime.WaitAsync().ConfigureAwait(false);
-            try
+            return true;
+        }
+
+        try
+        {
+            if (!await MakeAsync(owner, night, cancellationToken).ConfigureAwait(false))
             {
-                await MakeAsync(owner, CancellationToken.None).ConfigureAwait(false);
+                // Someone started playing: back on the list for later tonight.
+                _wanted.TryAdd(id, asked);
             }
-            catch (Exception e)
-            {
-                _log.LogWarning("Cutouts: couldn't make {Name}'s: {Message}", owner.Name, e.Message);
-            }
-            finally
-            {
-                OneAtATime.Release();
-                Queued.TryRemove(owner.Id, out _);
-            }
-        });
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log.LogWarning("Cutouts: couldn't make {Name}'s: {Message}", owner.Name, e.Message);
+        }
+
         return true;
+    }
+
+    /// <summary>Makes [title]'s cutouts again now, whatever they were (the admin's Make now); false when stopped because someone played.</summary>
+    public async Task<bool> MakeNowAsync(Guid title, Overnight.OvernightNight night, CancellationToken cancellationToken)
+    {
+        if (_cutting == null || !_store.On || _switches?.IsOff(title) == true || _library.GetItemById(title) is not { } item || OwnerOf(item) is not { } owner)
+        {
+            return true;
+        }
+
+        _wanted.TryRemove(owner.Id, out _);
+        try
+        {
+            return await MakeAsync(owner, night, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log.LogWarning("Cutouts: couldn't make {Name}'s: {Message}", owner.Name, e.Message);
+            return true;
+        }
     }
 
     /// <summary>What <paramref name="owner"/>'s cutouts are made from: its backdrops (and their dates) and the episodes read.</summary>
@@ -153,19 +196,25 @@ public sealed partial class CutoutMaker
     {
         var backdrops = BackdropsOf(owner).Select(b => b.Path + "@" + b.DateModified.Ticks);
         var frames = FrameSources(owner).Select(f => f.Id.ToString("N") + "@" + f.DateModified.Ticks);
-        return string.Join("|", backdrops.Concat(frames));
+        return Way + string.Join("|", backdrops.Concat(frames));
     }
 
-    private async Task MakeAsync(BaseItem owner, CancellationToken cancellationToken)
+    /// <summary>How cutouts are made: raised when that changes, so every title's are made again (2: frames keep their scene, and every picture passes the filter).</summary>
+    public const string Way = "2:";
+
+    // False when stopped because someone started playing (nothing kept).
+    private async Task<bool> MakeAsync(BaseItem owner, Overnight.OvernightNight night, CancellationToken cancellationToken)
     {
         var cutting = _cutting!;
         var version = VersionOf(owner);
         var problem = await cutting.PrepareAsync(cancellationToken).ConfigureAwait(false);
+        // Every picture is looked at first (violence, nudity): without the engine, nothing is cut.
+        problem ??= _looker == null ? "the picture-reading engine isn't in this version of the plugin" : await _looker.PrepareAsync(cancellationToken).ConfigureAwait(false); // English on purpose: the server's log and the admin's task log only
         if (problem != null)
         {
             _log.LogWarning("Cutouts: {Problem}", problem);
             _store.Put(owner.Id, new CutoutSet(version, _store.Get(owner.Id)?.Cutouts ?? Array.Empty<Cutout>(), DateTimeOffset.UtcNow, problem));
-            return;
+            return true;
         }
 
         var clock = Stopwatch.StartNew();
@@ -174,6 +223,12 @@ public sealed partial class CutoutMaker
         foreach (var backdrop in BackdropsOf(owner))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (night.Playing())
+            {
+                made.ForEach(_store.DeleteFiles);
+                return false;
+            }
+
             if (await CutAsync(cutting, new[] { "-i", backdrop.Path }, "backdrop", owner.Id, notes, cancellationToken).ConfigureAwait(false) is { } c)
             {
                 made.Add(c);
@@ -187,6 +242,12 @@ public sealed partial class CutoutMaker
             foreach (var at in FrameAt)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (night.Playing())
+                {
+                    made.Concat(best is null ? [] : new[] { best }).ToList().ForEach(_store.DeleteFiles);
+                    return false;
+                }
+
                 var seconds = (runtimeMs * at / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
                 using (await Nitrate.Companion.Scanning.FileReading.Gate.EnterAsync(cancellationToken).ConfigureAwait(false))
                 {
@@ -195,14 +256,14 @@ public sealed partial class CutoutMaker
                     {
                         if (best != null)
                         {
-                            _store.DeleteFile(best.File);
+                            _store.DeleteFiles(best);
                         }
 
                         best = c;
                     }
                     else if (c != null)
                     {
-                        _store.DeleteFile(c.File);
+                        _store.DeleteFiles(c);
                     }
                 }
             }
@@ -216,10 +277,10 @@ public sealed partial class CutoutMaker
         var kept = made.OrderByDescending(c => c.Score).Take(Kept).ToList();
         foreach (var dropped in made.Except(kept))
         {
-            _store.DeleteFile(dropped.File);
+            _store.DeleteFiles(dropped);
         }
 
-        var forgotten = _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow));
+        var forgotten = _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow, Said: SaidOf(kept.Count, notes)));
         if (forgotten > 0)
         {
             notes.Add(forgotten + " title" + (forgotten == 1 ? string.Empty : "s") + " not asked for lately removed to stay under " + (CutoutStore.MaxBytes / (1024 * 1024)) + " MB");
@@ -228,11 +289,25 @@ public sealed partial class CutoutMaker
         var said = owner.Name + ": " + kept.Count + " cutout" + (kept.Count == 1 ? string.Empty : "s") + " in " + Math.Round(clock.Elapsed.TotalSeconds) + " s" + (notes.Count > 0 ? " (" + string.Join(", ", notes.Distinct()) + ")" : string.Empty);
         _log.LogInformation("Cutouts: {Said}", said);
         Nitrate.Companion.Scanning.TaskLog.Write("Title cutouts", said);
+        return true;
+    }
+
+    /// <summary>What a making said, for the admin's overview: how many were made and why pictures were left out ("3 made; kept out by the filter: blood 0.52").</summary>
+    public static string SaidOf(int made, IEnumerable<string> notes)
+    {
+        var why = notes.GroupBy(n => n).Select(g => g.Count() == 1 ? g.Key : g.Key + " (" + g.Count() + ")").ToList();
+        return made + " made" + (why.Count > 0 ? "; " + string.Join(", ", why) : string.Empty); // English on purpose: the overnight work's own words for the admin, like the task log
     }
 
     /// <summary>One picture (ffmpeg's input arguments) cut out, written and described; null when it makes no cutout.</summary>
     private async Task<Cutout?> CutAsync(ICutting cutting, string[] input, string kind, Guid from, List<string> notes, CancellationToken cancellationToken)
     {
+        if (_looker != null && await _looker.LookAsync(input, false, cancellationToken).ConfigureAwait(false) is { KeptOut: true } verdict)
+        {
+            notes.Add("kept out by the filter: " + Nitrate.Companion.Clips.FrameLooker.WhyOf(verdict, 0).Split(" at ")[0]);
+            return null;
+        }
+
         var size = cutting.Size;
         // Square pixels first (a DVD's frames), then the model's square, and the picture to cut from.
         const string Square = "scale=trunc(iw*sar/2)*2:ih,setsar=1";
@@ -258,7 +333,7 @@ public sealed partial class CutoutMaker
             return null;
         }
 
-        var (rgba, w, h) = CutoutShape.Cut(picture.Data, picture.Width, picture.Height, mask, size, reading.Box);
+        var (rgba, w, h, left, top) = CutoutShape.Cut(picture.Data, picture.Width, picture.Height, mask, size, reading.Box);
         var outW = w;
         var outH = h;
         if (h > MaxHeight)
@@ -269,67 +344,28 @@ public sealed partial class CutoutMaker
 
         var id = Guid.NewGuid().ToString("N");
         var file = await _store.WriteAsync(id, rgba, w, h, outW, outH, _encoder.EncoderPath, cancellationToken).ConfigureAwait(false);
-        return file == null ? null : new Cutout(id, kind, from, outW, outH, file, reading.Score);
+        if (file == null)
+        {
+            return null;
+        }
+
+        if (kind != "frame")
+        {
+            return new Cutout(id, kind, from, outW, outH, file, reading.Score);
+        }
+
+        // A frame keeps its scene too, blurred and darkened here once, so the players draw no blur of their own.
+        var scene = await _store.WriteSceneAsync(id, picture.Data, picture.Width, picture.Height, _encoder.EncoderPath, cancellationToken).ConfigureAwait(false);
+        var place = new ScenePlace(left / (double)picture.Width, top / (double)picture.Height, w / (double)picture.Width, h / (double)picture.Height);
+        return new Cutout(id, kind, from, outW, outH, file, reading.Score, scene, scene == null ? null : place);
     }
 
     /// <summary>Decodes the first frame of <paramref name="input"/> through <paramref name="filter"/>; its pixels and size.</summary>
-    private async Task<(byte[] Data, int Width, int Height)?> DecodeAsync(string[] input, string filter, string pixels, CancellationToken cancellationToken)
-    {
-        var info = new ProcessStartInfo(_encoder.EncoderPath)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var arg in new[] { "-hide_banner", "-nostdin" }.Concat(input).Concat(new[] { "-frames:v", "1", "-an", "-sn", "-vf", filter, "-pix_fmt", pixels, "-f", "rawvideo", "-" }))
-        {
-            info.ArgumentList.Add(arg);
-        }
-
-        using var process = Process.Start(info);
-        if (process == null)
-        {
-            return null;
-        }
-
-        await using var registration = cancellationToken.Register(() =>
-        {
-            try
-            {
-                process.Kill(true);
-            }
-            catch (InvalidOperationException)
-            {
-            }
-        });
-        var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
-        using var data = new MemoryStream();
-        await process.StandardOutput.BaseStream.CopyToAsync(data, cancellationToken).ConfigureAwait(false);
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        var log = await errors.ConfigureAwait(false);
-        if (process.ExitCode != 0 || OutputSize(log) is not { } size)
-        {
-            return null;
-        }
-
-        var bytes = data.ToArray();
-        var channels = pixels == "rgb24" ? 3 : 4;
-        return bytes.Length == size.Width * size.Height * channels ? (bytes, size.Width, size.Height) : null;
-    }
+    private Task<(byte[] Data, int Width, int Height)?> DecodeAsync(string[] input, string filter, string pixels, CancellationToken cancellationToken) =>
+        Nitrate.Companion.Clips.FrameReader.DecodeAsync(_encoder.EncoderPath, input, filter, pixels, cancellationToken);
 
     /// <summary>The size of the picture ffmpeg wrote, from its log's output stream ("Video: rawvideo …, 1600x900").</summary>
-    public static (int Width, int Height)? OutputSize(string log)
-    {
-        var output = log.LastIndexOf("Output #0", StringComparison.Ordinal);
-        if (output < 0)
-        {
-            return null;
-        }
-
-        var match = SizePattern().Match(log, output);
-        return match.Success ? (int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), int.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)) : null;
-    }
+    public static (int Width, int Height)? OutputSize(string log) => Nitrate.Companion.Clips.FrameReader.OutputSize(log);
 
     private static IEnumerable<ItemImageInfo> BackdropsOf(BaseItem owner) => owner.ImageInfos
         .Where(i => i.Type == ImageType.Backdrop && i.IsLocalFile && !string.IsNullOrEmpty(i.Path) && File.Exists(i.Path))
@@ -356,6 +392,4 @@ public sealed partial class CutoutMaker
         return CutoutShape.Spread(episodes.Count, Episodes).Select(i => (BaseItem)episodes[i]).ToList();
     }
 
-    [GeneratedRegex(@"Video: [^\n]*?, (\d{2,5})x(\d{2,5})")]
-    private static partial Regex SizePattern();
 }

@@ -2,86 +2,160 @@ package dev.nitrate.core.themes
 
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
-import dev.nitrate.core.model.MediaSegment
-import dev.nitrate.core.model.MediaSource
-import dev.nitrate.core.model.StreamKind
-import dev.nitrate.core.model.SegmentKind
 import dev.nitrate.core.pages.DisplayPrefs
-import dev.nitrate.core.playback.DeviceCapabilities
-import dev.nitrate.core.playback.PlayerEngine
 
 /**
  * Openings behind details pages: a show's opening titles (the intro its first season's episodes mark
  * for Skip Intro) played silently and looping behind the show's, its seasons' and its episodes'
- * details pages, from the episode's own file, nothing made or kept on the server. Always the first
- * season's, so nothing later in the show is given away. A theme video, when on and the title has one,
- * comes first. Off unless chosen (Settings: "Openings behind details pages"), never in Easy mode or
- * with Reduce motion, and only on the server's own network (a 4K file isn't streamed over the
- * internet for a backdrop); nothing is asked of the server while it's off.
+ * details pages. The Companion makes each show's into a short, silent 720p H.264 clip overnight
+ * (feature `openings`, in the hours its admin sets, stopping whenever anyone plays); each device
+ * downloads a show's clip once, the first time one of its pages opens, and keeps it (app-core
+ * `themes/OpeningClips`), so nothing is read from the episode's file while anyone watches, and every
+ * device plays the clip in hardware. Always the first season's, so nothing later in the show is given
+ * away. A theme video, when on and the title has one, comes first. Off unless chosen (Settings:
+ * "Background clips: On details pages"), never in Easy mode or with Reduce motion; nothing is asked of the
+ * server while it's off, and without the Companion there are none.
  */
 object TitleOpenings {
-    /** The pages that play one: a show's, and its seasons' and episodes' (the show's opening). */
-    val KINDS = setOf(ItemKind.SERIES, ItemKind.SEASON, ItemKind.EPISODE)
+    /** The pages that play one: a show's, and its seasons' and episodes' (the show's opening, else its moment), and a film's (its moment). */
+    val KINDS = setOf(ItemKind.SERIES, ItemKind.SEASON, ItemKind.EPISODE, ItemKind.MOVIE)
 
-    /** Episodes of the first season looked at for a marked opening, in order. */
-    const val EPISODES_TRIED = 3
-
-    /** The shortest stretch taken as an opening (shorter marks are a cold open's title card or a mistake). */
-    const val SHORTEST_MS = 20_000L
-
-    /** The longest (longer marks take in the episode's first scene too). */
-    const val LONGEST_MS = 240_000L
-
-    /** Whether [item]'s details page plays its show's opening behind it. */
+    /** Whether [item]'s details page plays a clip behind it. */
     fun wanted(prefs: DisplayPrefs, item: MediaItem): Boolean =
-        prefs.titleOpenings && !prefs.easyMode && !prefs.effects.reduceMotion && item.kind in KINDS && showOf(item) != null
+        prefs.titleOpenings && !prefs.easyMode && !prefs.effects.reduceMotion && item.kind in KINDS && ownerOf(item) != null
 
-    /** The show [item] belongs to (itself, for a show). */
-    fun showOf(item: MediaItem): String? = if (item.kind == ItemKind.SERIES) item.id else item.seriesId
-
-    /** The show's first season: the lowest numbered one that's there, specials (season 0) last. */
-    fun firstSeason(seasons: List<MediaItem>): MediaItem? =
-        seasons.filter { !it.isMissing }.minByOrNull { s -> s.indexNumber?.takeIf { it > 0 } ?: Int.MAX_VALUE }
-
-    /** The episodes of the first season to look at, in order, those not on the server left out. */
-    fun episodesToTry(episodes: List<MediaItem>): List<MediaItem> =
-        episodes.filter { !it.isMissing }.sortedBy { it.indexNumber ?: Int.MAX_VALUE }.take(EPISODES_TRIED)
-
-    /** An episode's opening among its [segments]: its intro, when it's an opening's length. */
-    fun opening(segments: List<MediaSegment>): MediaSegment? =
-        segments.firstOrNull { it.kind == SegmentKind.INTRO && it.endMs - it.startMs in SHORTEST_MS..LONGEST_MS }
-
-    /** The containers Apple's player reads (an MKV episode can't play behind the iPhone's page). */
-    private val APPLE_CONTAINERS = setOf("mp4", "m4v", "mov")
-
-    /**
-     * Whether this device plays [source]'s picture behind a page without strain. A backdrop never
-     * goes to a software decoder or the server: on Android (Media3) the device's own hardware decoder
-     * must take the codec, the size, 10-bit and the profile, Dolby Vision profile 5 only where it's
-     * listed (decoded as plain HEVC it comes out green and purple), and 4K only where the decoder says
-     * it keeps up at 4K; Apple's player only MP4 and MOV; mpv (Windows, the iPhone's mpv) everything.
-     * Unknown streams count against it.
-     */
-    fun playsHere(source: MediaSource, caps: DeviceCapabilities): Boolean {
-        val video = source.streams.firstOrNull { it.kind == StreamKind.VIDEO } ?: return false
-        val codec = video.codec?.lowercase() ?: return false
-        return when (caps.engine) {
-            PlayerEngine.MPV -> true
-            PlayerEngine.APPLE -> source.container?.lowercase()?.split(",")?.any { it.trim() in APPLE_CONTAINERS } == true && codec in setOf("h264", "hevc")
-            PlayerEngine.MEDIA3 -> {
-                val decoder = caps.video[codec]?.takeIf { it.hardware } ?: return false
-                val width = video.width ?: return false
-                val height = video.height ?: return false
-                val fits = (width <= decoder.maxWidth && height <= decoder.maxHeight) || (height <= decoder.maxWidth && width <= decoder.maxHeight)
-                val tenBit = (video.bitDepth ?: 8) <= 8 || decoder.tenBit
-                val profile = video.profile?.lowercase()?.let { it !in decoder.missingProfiles } ?: true
-                val dolbyVision = video.dvProfile != 5 || 5 in caps.dolbyVisionProfiles
-                val pace = height <= UHD_FROM || (decoder.fps4k ?: 0f) >= (video.frameRate ?: 30f)
-                fits && tenBit && profile && dolbyVision && pace
-            }
-        }
+    /** The show [item] belongs to (itself, for a show); null for a film. */
+    fun showOf(item: MediaItem): String? = when (item.kind) {
+        ItemKind.SERIES -> item.id
+        ItemKind.MOVIE -> null
+        else -> item.seriesId
     }
 
-    /** Pictures taller than this are 4K for [playsHere]'s pace check. */
-    private const val UHD_FROM = 1088
+    /**
+     * Whose moment clip plays behind [item] (feature `momentclips`): a film's own, else its show's. A
+     * moment is a short clip from early in the film, or in the show's first episode, chosen by the
+     * Companion overnight and checked for violence and nudity; never a trailer.
+     */
+    fun ownerOf(item: MediaItem): String? = if (item.kind == ItemKind.MOVIE) item.id else showOf(item)
+}
+
+/**
+ * Background clips behind the focused title on TV Home and library pages: once focus has rested on a title for
+ * [DWELL_MS], its clip (its show's opening, else its moment; a film's moment: [TitleOpenings]) fades in over its picture,
+ * silently, and stops the moment focus moves; one at a time, downloaded only while focus rests
+ * (app-core `themes/OpeningClips`). Off unless chosen (Settings: Background clips, "On Home and
+ * library pages"), never in Easy mode or with Reduce motion.
+ */
+object FocusClips {
+    /** How long focus rests on a title before its clip is looked for. */
+    const val DWELL_MS = 1_500L
+
+    /** Whether [item], focused on a page, plays a clip behind it. */
+    fun wanted(prefs: DisplayPrefs, item: MediaItem): Boolean =
+        prefs.focusClips && !prefs.easyMode && !prefs.effects.reduceMotion && item.kind in TitleOpenings.KINDS && TitleOpenings.ownerOf(item) != null
+
+    /** What a clip follows: the show (moving between its episodes keeps the same clip playing), or the film. */
+    fun keyOf(item: MediaItem): String = TitleOpenings.ownerOf(item) ?: item.id
+}
+
+/** Where a show's opening clip stands on the Companion (`GET /Nitrate/Openings/{itemId}`). */
+enum class OpeningStatus {
+    /** Made: [OpeningClipAnswer.url] is the clip. */
+    READY,
+
+    /** Not made yet: the server makes it in its next working hours. */
+    WAITING,
+
+    /** None of its first season's first episodes has an opening marked for Skip Intro. */
+    NONE,
+
+    /** Its files couldn't be made into a clip; the server tries again a week later. */
+    FAILED,
+
+    /** What it would be cut from shows violence or nudity (the Companion's filter): none is made from it. */
+    KEPT_OUT,
+
+    /** Someone chose "Not this clip": an opening isn't made again from the same episode; a moment is made from another part. */
+    REFUSED,
+
+    /** No clips here: the admin turned them off, or there's no Companion. */
+    OFF,
+}
+
+/**
+ * A show's opening clip, or a title's moment: where it stands and, when made, its id (a new id is a
+ * new clip), address and size, and whether it's calm enough for a child's profile ([calm]).
+ */
+data class OpeningClipAnswer(val status: OpeningStatus, val id: String? = null, val url: String? = null, val bytes: Long = 0, val calm: Boolean = false)
+
+/** The two kinds of clip the Companion makes: a show's opening, a title's moment. */
+enum class ClipKind { OPENING, MOMENT }
+
+/** A size in megabytes, to one decimal place ("7.4"). */
+fun megabytesOf(bytes: Long): String = ((bytes * 10 + 524_288) / 1_048_576).let { "${it / 10}.${it % 10}" }
+
+/**
+ * One title's line in Clips and cutouts' overview (`GET /Nitrate/TitleClips`): where its opening
+ * (a show's only; null for a film), moment and cutouts stand, whether an admin turned them off for
+ * it, and whether Make now is on it.
+ */
+data class TitleClipLine(
+    val id: String,
+    val name: String,
+    val film: Boolean,
+    val off: Boolean,
+    val making: Boolean,
+    val opening: OpeningStatus?,
+    val moment: OpeningStatus,
+    val cutouts: Int,
+)
+
+/** Everything the Companion makes overnight for the titles this account can see, how it's set, and whether this account may act on a title. */
+data class TitleClipsOverview(
+    val cutoutsOn: Boolean,
+    val openingsOn: Boolean,
+    val momentsOn: Boolean,
+    val startHour: Int,
+    val endHour: Int,
+    val admin: Boolean,
+    val titles: List<TitleClipLine>,
+) {
+    /** How many titles have a clip (an opening or a moment) ready. */
+    val withClips: Int get() = titles.count { it.opening == OpeningStatus.READY || it.moment == OpeningStatus.READY }
+}
+
+/**
+ * One clip of a title as the overview shows it: [from] the episode it came from ("S1E2"), [why] the
+ * filter's or ffmpeg's own words for why it was left out or couldn't be made (English, technical:
+ * "blood 0.62 at 12:04", "[GUNSHOTS]"), and how often someone chose "Not this clip" ([refused]).
+ */
+data class TitleClipPart(
+    val status: OpeningStatus,
+    val bytes: Long = 0,
+    val calm: Boolean = false,
+    val from: String? = null,
+    val startMs: Long = 0,
+    val why: String? = null,
+    val refused: Int = 0,
+) {
+    val megabytes: String get() = megabytesOf(bytes)
+}
+
+/** A title's cutouts as the overview shows them; [said] and [problem] are the server's own words (English). */
+data class TitleCutoutsPart(val backdrops: Int = 0, val frames: Int = 0, val said: String? = null, val problem: String? = null)
+
+/** Everything made for one title (`GET /Nitrate/TitleClips/{itemId}`). */
+data class TitleClipDetail(
+    val id: String,
+    val name: String,
+    val film: Boolean,
+    val off: Boolean,
+    val making: Boolean,
+    val admin: Boolean,
+    val opening: TitleClipPart?,
+    val moment: TitleClipPart,
+    val cutouts: TitleCutoutsPart,
+) {
+    /** Whether anything was taken by "Not this clip" (an admin can bring it back). */
+    val anyRefused: Boolean get() = (opening?.refused ?: 0) > 0 || moment.refused > 0 || opening?.status == OpeningStatus.REFUSED || moment.status == OpeningStatus.REFUSED
 }
