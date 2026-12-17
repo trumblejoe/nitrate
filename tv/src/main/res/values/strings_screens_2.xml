@@ -967,6 +967,8 @@
     <string name="openings_status_waiting">Waiting for the server\'s next working hours</string>
     <string name="openings_status_none">No opening marked for Skip Intro</string>
     <string name="openings_status_failed">Could not be made; the server tries again in a week</string>
+    <string name="openings_status_kept_out">Left out by the filter (violence or nudity)</string>
+    <string name="openings_status_refused">Not this clip: removed</string>
     <string name="pages_backdrop_test">Try a moving background</string>
     <string name="pages_backdrop_test_detail">Plays a short clip built into the app behind a stand-in page, to show whether this TV draws moving backgrounds smoothly. Nothing is read from the server.</string>
     <string name="backdrop_test_title">Moving background test</string>
@@ -985,6 +987,14 @@
     <string name="pages_title_themes">Title themes on details pages</string>
     <string name="pages_title_themes_detail">The title\'s own cutout artwork (ClearArt) stands beside its name, drawn a different way each visit.</string>
     <string name="details_more_title_theme">Title theme</string>
+    <string name="details_more_not_this_clip">Not this clip</string>
+    <string name="details_more_not_this_clip_note">Removes the clip that plays behind this title</string>
+    <string name="not_this_clip_title">Remove this clip?</string>
+    <string name="not_this_clip_opening">The opening clip is removed from every device and isn\'t made again.</string>
+    <string name="not_this_clip_moment">The moment is removed from every device, and another is made overnight from a different part of the title.</string>
+    <string name="not_this_clip_remove">Remove this clip</string>
+    <string name="not_this_clip_keep">Keep it</string>
+    <string name="not_this_clip_failed">The server could not be reached, so the clip was kept.</string>
     <string name="pages_title_themes_playlists">Title themes on playlists</string>
     <string name="pages_title_themes_playlists_detail">The cutout artwork of the entry in focus, or of the one marked NEXT, stands beside the playlist\'s name.</string>
     <string name="pages_title_themes_collections">Title themes on collections</string>

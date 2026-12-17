@@ -45,7 +45,7 @@ public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, Da
 /// pictures when anyone plays (the title goes back on the list). Kept until its pictures change.
 /// Frames are listed only to people who have watched what they came from (spoilers).
 /// </summary>
-public sealed partial class CutoutMaker : Overnight.IOvernightJob
+public sealed class CutoutMaker : Overnight.IOvernightJob
 {
     /// <summary>Backdrops read at most.</summary>
     public const int Backdrops = 4;
@@ -77,10 +77,12 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
     private readonly IMediaEncoder _encoder;
     private readonly ILogger<CutoutMaker> _log;
     private readonly ICutting? _cutting;
+    private readonly Nitrate.Companion.Clips.FrameLooker? _looker;
 
     /// <summary>Initializes a new instance of the <see cref="CutoutMaker"/> class.</summary>
-    public CutoutMaker(CutoutStore store, ILibraryManager library, IUserDataManager userData, IMediaEncoder encoder, ILogger<CutoutMaker> log, ICutting? cutting = null)
+    public CutoutMaker(CutoutStore store, ILibraryManager library, IUserDataManager userData, IMediaEncoder encoder, ILogger<CutoutMaker> log, ICutting? cutting = null, Nitrate.Companion.Clips.FrameLooker? looker = null)
     {
+        _looker = looker;
         _store = store;
         _library = library;
         _userData = userData;
@@ -169,7 +171,7 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
         return Way + string.Join("|", backdrops.Concat(frames));
     }
 
-    /// <summary>How cutouts are made: raised when that changes, so every title's are made again (2: frames keep their scene).</summary>
+    /// <summary>How cutouts are made: raised when that changes, so every title's are made again (2: frames keep their scene, and every picture passes the filter).</summary>
     public const string Way = "2:";
 
     // False when stopped because someone started playing (nothing kept).
@@ -178,6 +180,8 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
         var cutting = _cutting!;
         var version = VersionOf(owner);
         var problem = await cutting.PrepareAsync(cancellationToken).ConfigureAwait(false);
+        // Every picture is looked at first (violence, nudity): without the engine, nothing is cut.
+        problem ??= _looker == null ? "the picture-reading engine isn't in this version of the plugin" : await _looker.PrepareAsync(cancellationToken).ConfigureAwait(false); // English on purpose: the server's log and the admin's task log only
         if (problem != null)
         {
             _log.LogWarning("Cutouts: {Problem}", problem);
@@ -263,6 +267,12 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
     /// <summary>One picture (ffmpeg's input arguments) cut out, written and described; null when it makes no cutout.</summary>
     private async Task<Cutout?> CutAsync(ICutting cutting, string[] input, string kind, Guid from, List<string> notes, CancellationToken cancellationToken)
     {
+        if (_looker != null && await _looker.LookAsync(input, false, cancellationToken).ConfigureAwait(false) is { KeptOut: true })
+        {
+            notes.Add("kept out by the filter");
+            return null;
+        }
+
         var size = cutting.Size;
         // Square pixels first (a DVD's frames), then the model's square, and the picture to cut from.
         const string Square = "scale=trunc(iw*sar/2)*2:ih,setsar=1";
@@ -316,63 +326,11 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
     }
 
     /// <summary>Decodes the first frame of <paramref name="input"/> through <paramref name="filter"/>; its pixels and size.</summary>
-    private async Task<(byte[] Data, int Width, int Height)?> DecodeAsync(string[] input, string filter, string pixels, CancellationToken cancellationToken)
-    {
-        var info = new ProcessStartInfo(_encoder.EncoderPath)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var arg in new[] { "-hide_banner", "-nostdin" }.Concat(input).Concat(new[] { "-frames:v", "1", "-an", "-sn", "-vf", filter, "-pix_fmt", pixels, "-f", "rawvideo", "-" }))
-        {
-            info.ArgumentList.Add(arg);
-        }
-
-        using var process = Process.Start(info);
-        if (process == null)
-        {
-            return null;
-        }
-
-        await using var registration = cancellationToken.Register(() =>
-        {
-            try
-            {
-                process.Kill(true);
-            }
-            catch (InvalidOperationException)
-            {
-            }
-        });
-        var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
-        using var data = new MemoryStream();
-        await process.StandardOutput.BaseStream.CopyToAsync(data, cancellationToken).ConfigureAwait(false);
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        var log = await errors.ConfigureAwait(false);
-        if (process.ExitCode != 0 || OutputSize(log) is not { } size)
-        {
-            return null;
-        }
-
-        var bytes = data.ToArray();
-        var channels = pixels == "rgb24" ? 3 : 4;
-        return bytes.Length == size.Width * size.Height * channels ? (bytes, size.Width, size.Height) : null;
-    }
+    private Task<(byte[] Data, int Width, int Height)?> DecodeAsync(string[] input, string filter, string pixels, CancellationToken cancellationToken) =>
+        Nitrate.Companion.Clips.FrameReader.DecodeAsync(_encoder.EncoderPath, input, filter, pixels, cancellationToken);
 
     /// <summary>The size of the picture ffmpeg wrote, from its log's output stream ("Video: rawvideo …, 1600x900").</summary>
-    public static (int Width, int Height)? OutputSize(string log)
-    {
-        var output = log.LastIndexOf("Output #0", StringComparison.Ordinal);
-        if (output < 0)
-        {
-            return null;
-        }
-
-        var match = SizePattern().Match(log, output);
-        return match.Success ? (int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), int.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)) : null;
-    }
+    public static (int Width, int Height)? OutputSize(string log) => Nitrate.Companion.Clips.FrameReader.OutputSize(log);
 
     private static IEnumerable<ItemImageInfo> BackdropsOf(BaseItem owner) => owner.ImageInfos
         .Where(i => i.Type == ImageType.Backdrop && i.IsLocalFile && !string.IsNullOrEmpty(i.Path) && File.Exists(i.Path))
@@ -399,6 +357,4 @@ public sealed partial class CutoutMaker : Overnight.IOvernightJob
         return CutoutShape.Spread(episodes.Count, Episodes).Select(i => (BaseItem)episodes[i]).ToList();
     }
 
-    [GeneratedRegex(@"Video: [^\n]*?, (\d{2,5})x(\d{2,5})")]
-    private static partial Regex SizePattern();
 }

@@ -3,6 +3,7 @@ package dev.nitrate.mobile
 import dev.nitrate.android.files.File
 import dev.nitrate.android.themes.OpeningClips
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.themes.ClipKind
 import dev.nitrate.core.themes.OpeningClipAnswer
 import dev.nitrate.core.themes.OpeningStatus
 import dev.nitrate.testing.FakeServer
@@ -23,7 +24,11 @@ class OpeningClipsTest {
     private class Server(var answer: OpeningClipAnswer, val inner: MediaServer = FakeServer()) : MediaServer by inner {
         var asked = 0
         var downloads = 0
+        var momentsAsked = 0
+        val refused = mutableListOf<String>()
         override suspend fun openingClip(itemId: String): OpeningClipAnswer { asked++; return answer }
+        override suspend fun momentClip(itemId: String): OpeningClipAnswer { momentsAsked++; return answer }
+        override suspend fun refuseClip(kind: ClipKind, itemId: String, clipId: String) { refused += "$kind/$itemId/$clipId" }
         override suspend fun openingClipBytes(url: String): ByteArray { downloads++; return ByteArray(100) { 1 } }
     }
 
@@ -93,6 +98,48 @@ class OpeningClipsTest {
         assertFalse(File(folder, "show-1.aaa.mp4").exists())
         assertTrue(File(folder, "show-2.aaa.mp4").exists())
         assertTrue(File(folder, "show-3.aaa.mp4").exists())
+    }
+
+    @Test
+    fun momentsAskForMomentsAndAChildGetsOnlyCalmClips() = runBlocking {
+        val folder = File(temp.root.absolutePath + "/moments")
+        val server = Server(ready("aaa"))
+        val moments = OpeningClips(server, folder, kind = ClipKind.MOMENT)
+        assertNull(moments.get("film-1", calmOnly = true))
+        assertEquals(0, server.asked)
+        assertEquals(1, server.momentsAsked)
+        assertNotNull(moments.get("film-1"))
+        assertNull(moments.known("film-1", calmOnly = true))
+
+        server.answer = ready("bbb").copy(calm = true)
+        val calm = OpeningClips(server, folder, kind = ClipKind.MOMENT)
+        assertTrue(calm.get("film-1", calmOnly = true)!!.url.endsWith("film-1.bbb.mp4"))
+        assertNotNull(calm.known("film-1", calmOnly = true))
+    }
+
+    @Test
+    fun notThisClipRemovesItHereAndTellsTheServer() = runBlocking {
+        val folder = File(temp.root.absolutePath + "/openings")
+        val server = Server(ready("aaa"))
+        val clips = OpeningClips(server, folder)
+        assertFalse(clips.refuse("show-1"))
+        clips.get("show-1")
+        assertEquals("aaa", clips.keptId("show-1"))
+        assertTrue(clips.refuse("show-1"))
+        assertEquals(listOf("OPENING/show-1/aaa"), server.refused)
+        assertFalse(File(folder, "show-1.aaa.mp4").exists())
+        assertNull(clips.get("show-1"))
+        assertEquals(1, server.downloads)
+    }
+
+    @Test
+    fun aClipTheFilterKeptOutIsRemovedHere() = runBlocking {
+        val folder = File(temp.root.absolutePath + "/openings")
+        val server = Server(ready("aaa"))
+        OpeningClips(server, folder).get("show-1")
+        server.answer = OpeningClipAnswer(OpeningStatus.KEPT_OUT)
+        assertNull(OpeningClips(server, folder).get("show-1"))
+        assertFalse(File(folder, "show-1.aaa.mp4").exists())
     }
 
     @Test

@@ -21,7 +21,7 @@ the plugin is two assemblies:
 
 ## The contract (`Nitrate.Companion.Hosting`, in the shell)
 
-- `ShellContract.Version` (now 2: the shell's `IListening`, which the logic borrows from the server's container like a Jellyfin service) and `Oldest`: the contract numbers this shell accepts. A logic
+- `ShellContract.Version` (now 4: the shell's `IListening` (2), `ICutting` (3) and `ISeeing` (4, CLIP's picture half for the clip filter), which the logic borrows from the server's container like Jellyfin services) and `Oldest`: the contract numbers this shell accepts. A logic
   package says which it was built for (`logic.json` `contract`, and `[assembly: CompanionLogic(typeof(Factory), contract)]`).
   Bump `Version` whenever anything the logic uses from the shell changes (the interfaces below, the
   configuration class, `Plugin`), and raise `Oldest` when an old logic would break on the new shell.

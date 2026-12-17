@@ -19,6 +19,8 @@ import dev.nitrate.core.themes.OpeningShow
 import dev.nitrate.core.themes.OpeningStatus
 import dev.nitrate.core.themes.OpeningsReport
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.openings_status_kept_out
+import dev.nitrate.mobile.ui.res.openings_status_refused
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.openings_status_asking
 import dev.nitrate.mobile.ui.res.openings_status_failed
@@ -77,5 +79,7 @@ private fun statusLine(show: OpeningShow): String = when (show.status) {
     OpeningStatus.WAITING -> stringResource(Res.string.openings_status_waiting)
     OpeningStatus.NONE -> stringResource(Res.string.openings_status_none)
     OpeningStatus.FAILED -> stringResource(Res.string.openings_status_failed)
+    OpeningStatus.KEPT_OUT -> stringResource(Res.string.openings_status_kept_out)
+    OpeningStatus.REFUSED -> stringResource(Res.string.openings_status_refused)
     OpeningStatus.OFF -> stringResource(Res.string.openings_status_off)
 }

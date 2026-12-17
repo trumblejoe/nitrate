@@ -27,7 +27,10 @@ class TitleOpeningsTest {
         assertTrue(TitleOpenings.wanted(on, episode))
         assertEquals("s1", TitleOpenings.showOf(episode))
         assertEquals("s1", TitleOpenings.showOf(show))
-        assertFalse(TitleOpenings.wanted(on, MediaItem("m1", "Film", ItemKind.MOVIE)))
+        // A film plays its moment.
+        assertTrue(TitleOpenings.wanted(on, MediaItem("m1", "Film", ItemKind.MOVIE)))
+        assertEquals("m1", TitleOpenings.ownerOf(MediaItem("m1", "Film", ItemKind.MOVIE)))
+        assertEquals(null, TitleOpenings.showOf(MediaItem("m1", "Film", ItemKind.MOVIE)))
         assertFalse(TitleOpenings.wanted(on, MediaItem("e2", "Episode without its show", ItemKind.EPISODE)))
     }
 
@@ -51,7 +54,9 @@ class TitleOpeningsTest {
         assertTrue(FocusClips.wanted(chosen, episode))
         assertFalse(FocusClips.wanted(chosen.copy(easyMode = true), episode))
         assertFalse(FocusClips.wanted(chosen.copy(effects = EffectsPrefs(reduceMotion = true)), show))
-        assertFalse(FocusClips.wanted(chosen, MediaItem("m1", "Film", ItemKind.MOVIE)))
+        assertTrue(FocusClips.wanted(chosen, MediaItem("m1", "Film", ItemKind.MOVIE)))
+        assertEquals("m1", FocusClips.keyOf(MediaItem("m1", "Film", ItemKind.MOVIE)))
+        assertFalse(FocusClips.wanted(chosen, MediaItem("a1", "Album", ItemKind.MUSIC_ALBUM)))
         assertEquals(FocusClips.keyOf(show), FocusClips.keyOf(episode))
     }
 }

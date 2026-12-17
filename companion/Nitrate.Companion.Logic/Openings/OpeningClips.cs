@@ -29,6 +29,12 @@ public static class OpeningStatus
 
     /// <summary>Its files couldn't be made into a clip (<see cref="OpeningClip.Problem"/>); tried again a week later.</summary>
     public const string Failed = "failed";
+
+    /// <summary>What it would be cut from shows violence or nudity (the clip pipeline's filter): none is made from it.</summary>
+    public const string KeptOut = "keptout";
+
+    /// <summary>Someone chose "Not this clip": an opening isn't made again from the same episode; a moment is made from another part.</summary>
+    public const string Refused = "refused";
 }
 
 /// <summary>A show's opening clip, or why it has none.</summary>
@@ -40,7 +46,10 @@ public static class OpeningStatus
 /// <param name="At">When it was made or last looked at.</param>
 /// <param name="Problem">Why it couldn't be made (for the log and the dashboard), when it failed.</param>
 /// <param name="Asked">When an app last asked for it (to the hour): asked shows are made first, and kept first past the cap.</param>
-public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Asked = null);
+/// <param name="Calm">Every frame is calm enough for a child's profile (<see cref="Clips.FrameVerdict.Calm"/>).</param>
+/// <param name="StartMs">Where in <paramref name="Episode"/> it starts.</param>
+/// <param name="Refused">A moment's starts someone chose "Not this clip" for (no moment is made near them again).</param>
+public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Asked = null, bool Calm = false, long StartMs = 0, IReadOnlyList<long>? Refused = null);
 
 /// <summary>An episode's opening that a clip may be cut from.</summary>
 /// <param name="Episode">The episode.</param>
@@ -156,24 +165,30 @@ public static class OpeningRules
 /// <summary>
 /// Opening clips: one <see cref="OpeningClip"/> per show in the Companion's database (kind
 /// <c>openings</c>), the clips in a folder of the server's data (<c>openings/</c>) named by their id.
+/// Moments are kept the same way, by a store of their own (kind <c>moments</c>, folder <c>moments/</c>).
 /// </summary>
 public class OpeningStore
 {
-    private const string Kind = "openings";
     private const string SettingsKind = "settings";
-    private const string SettingsKey = "openings";
+
+    private readonly string _kind;
+    private readonly string _settingsKey;
 
     private readonly CompanionDb? _db;
     private readonly string _folder;
     private readonly object _lock = new();
     private readonly Dictionary<Guid, OpeningClip> _clips;
 
-    /// <summary>Initializes a new instance of the <see cref="OpeningStore"/> class ([db] null: in memory only).</summary>
-    public OpeningStore(CompanionDb? db, string folder)
+    /// <summary>Initializes a new instance of the <see cref="OpeningStore"/> class ([db] null: in memory only; [kind]: "openings" or "moments", its records' and settings' name).</summary>
+    public OpeningStore(CompanionDb? db, string folder, string kind = "openings", OpeningSettings? defaults = null)
     {
+        _defaults = defaults ?? new OpeningSettings();
+        _memory = _defaults;
+        _kind = kind;
+        _settingsKey = kind;
         _db = db;
         _folder = folder;
-        _clips = db?.Results<OpeningClip>(Kind) ?? new();
+        _clips = db?.Results<OpeningClip>(_kind) ?? new();
         RemoveStrays();
     }
 
@@ -182,16 +197,17 @@ public class OpeningStore
 
     /// <summary>Gets the admin's settings.</summary>
     public OpeningSettings Settings =>
-        _db?.Pair(SettingsKind, SettingsKey) is { } json ? JsonSerializer.Deserialize<OpeningSettings>(json) ?? new OpeningSettings() : _memory;
+        _db?.Pair(SettingsKind, _settingsKey) is { } json ? JsonSerializer.Deserialize<OpeningSettings>(json) ?? _defaults : _memory;
 
-    private OpeningSettings _memory = new();
+    private readonly OpeningSettings _defaults;
+    private OpeningSettings _memory;
 
     /// <summary>Keeps the admin's settings (the cap at least 0).</summary>
     public void Save(OpeningSettings settings)
     {
         settings = settings with { MaxMegabytes = Math.Max(0, settings.MaxMegabytes) };
         _memory = settings;
-        _db?.PutPair(SettingsKind, SettingsKey, JsonSerializer.Serialize(settings));
+        _db?.PutPair(SettingsKind, _settingsKey, JsonSerializer.Serialize(settings));
     }
 
     /// <summary>What the kept clips take on disk together.</summary>
@@ -257,6 +273,27 @@ public class OpeningStore
         }
     }
 
+    /// <summary>
+    /// Someone chose "Not this clip" for clip [id] of [show]: its file goes, and the record says so
+    /// (an opening keeps its version, so it isn't made again from the same episode; a moment keeps
+    /// where it started, so the next one comes from elsewhere). False when [id] isn't [show]'s clip.
+    /// </summary>
+    public bool Refuse(Guid show, string id, DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            if (_clips.GetValueOrDefault(show) is not { Id: { } held } old || held != id)
+            {
+                return false;
+            }
+
+            DeleteFile(id);
+            var refused = (old.Refused ?? Array.Empty<long>()).Append(old.StartMs).Distinct().ToList();
+            Keep(show, old with { Status = OpeningStatus.Refused, Id = null, Bytes = 0, At = now, Refused = refused });
+            return true;
+        }
+    }
+
     /// <summary>Forgets [show]'s clip (its file too), keeping when it was asked for: it's made again when there's room.</summary>
     public void Drop(Guid show)
     {
@@ -272,7 +309,7 @@ public class OpeningStore
                 DeleteFile(id);
             }
 
-            Keep(show, new OpeningClip(OpeningStatus.Waiting, null, 0, null, string.Empty, DateTimeOffset.UtcNow, Asked: old.Asked));
+            Keep(show, new OpeningClip(OpeningStatus.Waiting, null, 0, null, string.Empty, DateTimeOffset.UtcNow, Asked: old.Asked, Refused: old.Refused));
         }
     }
 
@@ -292,8 +329,33 @@ public class OpeningStore
                 _clips.Remove(show);
             }
 
-            _db?.DeleteResults(Kind, gone);
+            _db?.DeleteResults(_kind, gone);
         }
+    }
+
+    /// <summary>
+    /// Whether there's room under [maxBytes] for [show]'s clip, giving it the room of titles asked for
+    /// longer ago (or never) when it was asked for since; past the cap with nothing to give, false.
+    /// </summary>
+    public bool MakeRoom(Guid show, long maxBytes)
+    {
+        while (Bytes >= maxBytes)
+        {
+            var mine = Get(show)?.Asked ?? DateTimeOffset.MinValue;
+            var giving = All
+                .Where(c => c.Key != show && c.Value.Status == OpeningStatus.Ready && (c.Value.Asked ?? DateTimeOffset.MinValue) < mine)
+                .OrderBy(c => c.Value.Asked ?? DateTimeOffset.MinValue)
+                .Select(c => (Guid?)c.Key)
+                .FirstOrDefault();
+            if (giving is not { } g)
+            {
+                return false;
+            }
+
+            Drop(g);
+        }
+
+        return true;
     }
 
     /// <summary>The path of clip [id], when a show still holds it and it's on disk.</summary>
@@ -317,7 +379,7 @@ public class OpeningStore
     private void Keep(Guid show, OpeningClip clip)
     {
         _clips[show] = clip;
-        _db?.PutResult(Kind, show, clip);
+        _db?.PutResult(_kind, show, clip);
     }
 
     private void DeleteFile(string id)

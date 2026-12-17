@@ -2253,6 +2253,9 @@ class JellyfinClient(
         if (!companionHas("openings")) dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF) else companionApi.opening(itemId)
     override suspend fun openingClipBytes(url: String) = companionApi.openingBytes(url)
     override suspend fun openingClips() = if (!companionHas("openings")) null else companionApi.openings()
+    override suspend fun momentClip(itemId: String) =
+        if (!companionHas("momentclips")) dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF) else companionApi.moment(itemId)
+    override suspend fun refuseClip(kind: dev.nitrate.core.themes.ClipKind, itemId: String, clipId: String) = companionApi.refuse(kind, itemId, clipId)
 
     override suspend fun mixReport(itemId: String): dev.nitrate.core.playback.MixReport? =
         if (!companionHas("mix")) null else companionApi.mix(itemId)

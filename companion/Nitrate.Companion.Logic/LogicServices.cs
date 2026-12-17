@@ -196,6 +196,13 @@ public static class LogicServices
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "openings")));
         serviceCollection.AddSingleton<Nitrate.Companion.Openings.OpeningMaker>();
+        // The clip pipeline's eyes (the shell's ISeeing, borrowed like cutting): every clip and cutout is looked at.
+        serviceCollection.AddSingleton<Nitrate.Companion.Clips.FrameLooker>();
+        // Moments: a good moment from early in each film or show, made overnight like openings.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Moments.MomentStore(
+            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "moments")));
+        serviceCollection.AddSingleton<Nitrate.Companion.Moments.MomentMaker>();
         // Overnight work: one runner, in the admin's hours, for every kind made from the library's files (its jobs in order).
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Overnight.OvernightWork(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
@@ -206,6 +213,7 @@ public static class LogicServices
                 // Cutouts first: few, quick, and only for titles someone asked for.
                 sp.GetRequiredService<Nitrate.Companion.Cutouts.CutoutMaker>(),
                 sp.GetRequiredService<Nitrate.Companion.Openings.OpeningMaker>(),
+                sp.GetRequiredService<Nitrate.Companion.Moments.MomentMaker>(),
             },
             sp.GetRequiredService<ILogger<Nitrate.Companion.Overnight.OvernightWork>>()));
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Overnight.OvernightWork>());

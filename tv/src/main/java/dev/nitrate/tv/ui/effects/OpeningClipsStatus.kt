@@ -69,5 +69,7 @@ private fun statusLine(show: OpeningShow): String = when (show.status) {
     OpeningStatus.WAITING -> stringResource(R.string.openings_status_waiting)
     OpeningStatus.NONE -> stringResource(R.string.openings_status_none)
     OpeningStatus.FAILED -> stringResource(R.string.openings_status_failed)
+    OpeningStatus.KEPT_OUT -> stringResource(R.string.openings_status_kept_out)
+    OpeningStatus.REFUSED -> stringResource(R.string.openings_status_refused)
     OpeningStatus.OFF -> stringResource(R.string.openings_status_off)
 }

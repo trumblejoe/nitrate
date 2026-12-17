@@ -104,8 +104,10 @@ public class CompanionController : ControllerBase
         features.Add("bars");
         // Title themes' cutouts, made on the server from a title's own backdrops and frames: GET /Nitrate/Cutouts/{itemId}.
         features.Add("cutouts");
-        // Opening clips made overnight, downloaded once by the apps: GET /Nitrate/Openings(/{itemId}(/{clipId})).
+        // Opening clips made overnight, downloaded once by the apps: GET /Nitrate/Openings(/{itemId}(/{clipId})); "Not this clip": POST …/{clipId}/Not.
         features.Add("openings");
+        // Moment clips made overnight (a good moment early in each film or show, checked like every clip): GET /Nitrate/MomentClips(/{itemId}(/{clipId})).
+        features.Add("momentclips");
         // How a title's dialogue sits in its mix (the nightly "Find scenes in the credits"): GET /Nitrate/Mix/{itemId}.
         features.Add("mix");
         features.Add("timing");

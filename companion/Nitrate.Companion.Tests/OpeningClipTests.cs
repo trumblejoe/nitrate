@@ -146,9 +146,67 @@ public class OpeningClipTests
         var page = Nitrate.Companion.Api.SettingsController.Page(new Nitrate.Companion.Insights.ChatKeepingSettings(), [], openings: store.Settings, hours: new OvernightSettings(1, 5));
         var section = page.Sections.Single(s => s.Title == "Overnight work");
         Assert.Equal(
-            new[] { "Overnight.StartHour", "Overnight.EndHour", "Openings.On", "Openings.MaxMegabytes" },
+            new[] { "Overnight.StartHour", "Overnight.EndHour", "Openings.On", "Openings.MaxMegabytes", "Moments.On", "Moments.MaxMegabytes" },
             section.Fields.Select(f => f.Key));
         Assert.Equal(1, section.Fields[0].Value.GetInt32());
         Assert.False(section.Fields[2].Value.GetBoolean());
+        Assert.Equal(1024, section.Fields[5].Value.GetInt32());
+    }
+
+    [Fact]
+    public void MomentsKeepTheirOwnRecordsAndSettings()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "nitrate-moments-" + Guid.NewGuid().ToString("N"));
+        var moments = new Nitrate.Companion.Moments.MomentStore(null, folder).Clips;
+        Assert.Equal(new OpeningSettings(true, 1024), moments.Settings);
+        Assert.Equal(Path.GetFullPath(folder), Path.GetFullPath(moments.Folder));
+    }
+
+    [Fact]
+    public void NotThisClipRemovesItAndRemembersWhereItWas()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "nitrate-moments-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var store = new OpeningStore(null, folder, "moments");
+            var title = Guid.NewGuid();
+            var id = new string('a', 32);
+            File.WriteAllBytes(store.PathOf(id), new byte[10]);
+            store.Put(title, new OpeningClip(OpeningStatus.Ready, id, 10, Guid.NewGuid(), "v", DateTimeOffset.UtcNow, StartMs: 600_000));
+            Assert.False(store.Refuse(title, new string('b', 32), DateTimeOffset.UtcNow));
+            Assert.True(store.Refuse(title, id, DateTimeOffset.UtcNow));
+            Assert.False(File.Exists(store.PathOf(id)));
+            var after = store.Get(title)!;
+            Assert.Equal(OpeningStatus.Refused, after.Status);
+            Assert.Null(after.Id);
+            Assert.Equal(new long[] { 600_000 }, after.Refused);
+            // Room being made keeps what was refused.
+            store.Drop(title);
+            Assert.Equal(new long[] { 600_000 }, store.Get(title)!.Refused);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void AMomentComesFromEarlyOnAndAwayFromRefusedOnes()
+    {
+        const long Hour = 3_600_000;
+        Assert.Equal((288_000L, 1_260_000L), Nitrate.Companion.Moments.MomentRules.Window(Hour, film: true));
+        Assert.Equal((360_000L, 1_440_000L), Nitrate.Companion.Moments.MomentRules.Window(Hour, film: false));
+        var times = Nitrate.Companion.Moments.MomentRules.Times(Hour, true, null);
+        Assert.Equal(Nitrate.Companion.Moments.MomentRules.Candidates, times.Count);
+        Assert.All(times, t => Assert.InRange(t, 288_000L, 1_260_000L));
+        // A refused moment keeps the frames near it out.
+        var near = Nitrate.Companion.Moments.MomentRules.ClipAround(times[3]).StartMs;
+        Assert.DoesNotContain(times[3], Nitrate.Companion.Moments.MomentRules.Times(Hour, true, new[] { near }));
+        Assert.Equal((96_000L, 116_000L), Nitrate.Companion.Moments.MomentRules.ClipAround(100_000));
+        // Too short for a moment.
+        Assert.Empty(Nitrate.Companion.Moments.MomentRules.Times(60_000, true, null));
+        // A film is its own source; a show's are its first season's first episodes.
+        Assert.Equal(new[] { "film" }, Nitrate.Companion.Moments.MomentRules.SourcesOf(true, "film", Array.Empty<string>(), _ => null, _ => null));
     }
 }

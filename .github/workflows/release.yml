@@ -352,6 +352,13 @@ jobs:
             echo "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333  models/birefnet-lite.onnx" | sha256sum -c -
             gh release upload "$models_tag" models/birefnet-lite.onnx
           fi
+          # CLIP's image model (OpenAI, MIT; Xenova's ONNX export, 8-bit), for the clip pipeline's picture reading (Hosting/Seeing.cs pins its SHA-256).
+          if ! gh release view "$models_tag" --json assets --jq '.assets[].name' | grep -qx clip-vit-b32-vision-q8.onnx; then
+            mkdir -p models
+            curl -sSfLo models/clip-vit-b32-vision-q8.onnx https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_quantized.onnx
+            echo "583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299  models/clip-vit-b32-vision-q8.onnx" | sha256sum -c -
+            gh release upload "$models_tag" models/clip-vit-b32-vision-q8.onnx
+          fi
 
           # The plugin repositories Jellyfin reads (Dashboard -> Plugins -> Repositories), kept on the
           # fixed "companion-repo" release, each listing every changed plugin build: manifest.json

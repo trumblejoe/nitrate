@@ -11,10 +11,11 @@ using Nitrate.Companion.Openings;
 namespace Nitrate.Companion.Api;
 
 /// <summary>A show's opening clip as the apps see it.</summary>
-/// <param name="Status">An <see cref="OpeningStatus"/> ("ready", "waiting", "none", "failed"), or "off" when the admin turned clips off.</param>
+/// <param name="Status">An <see cref="OpeningStatus"/> ("ready", "waiting", "none", "failed", "keptout", "refused"), or "off" when the admin turned clips off.</param>
 /// <param name="Id">The clip's id when ready (its file: GET /Nitrate/Openings/{itemId}/{id}; a new id is a new clip).</param>
 /// <param name="Bytes">Its size.</param>
-public record OpeningOut(string Status, string? Id, long Bytes);
+/// <param name="Calm">Calm enough for a child's profile (every frame well clear of the filter's limits).</param>
+public record OpeningOut(string Status, string? Id, long Bytes, bool Calm = false);
 
 /// <summary>One show's line in the list of opening clips.</summary>
 /// <param name="SeriesId">The show.</param>
@@ -116,7 +117,7 @@ public class OpeningsController : ControllerBase
         _store.Asked(show.Id, DateTimeOffset.UtcNow);
         var clip = _store.Get(show.Id);
         return clip is { Status: OpeningStatus.Ready, Id: { } id } && _store.FileOf(id) != null
-            ? Ok(new OpeningOut(OpeningStatus.Ready, id, clip.Bytes))
+            ? Ok(new OpeningOut(OpeningStatus.Ready, id, clip.Bytes, clip.Calm))
             : Ok(new OpeningOut(clip?.Status == OpeningStatus.Ready ? OpeningStatus.Waiting : clip?.Status ?? OpeningStatus.Waiting, null, 0));
     }
 
@@ -134,6 +135,36 @@ public class OpeningsController : ControllerBase
 
         Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return PhysicalFile(path, "video/mp4", enableRangeProcessing: true);
+    }
+
+    /// <summary>
+    /// "Not this clip": the show's clip goes (for everyone, on every device as it next asks) and
+    /// isn't made again from the same episode. 404 when [clipId] isn't the show's clip any more.
+    /// </summary>
+    [HttpPost("{itemId}/{clipId}/Not")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult Refuse([FromRoute] Guid itemId, [FromRoute] string clipId)
+    {
+        if (Caller() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        var item = _library.GetItemById(itemId);
+        var show = item switch
+        {
+            Series s => s,
+            Season s => s.Series,
+            Episode e => e.Series,
+            _ => null,
+        };
+        if (item == null || show == null || !item.IsVisibleStandalone(user) || !_store.Refuse(show.Id, clipId, DateTimeOffset.UtcNow))
+        {
+            return NotFound();
+        }
+
+        return NoContent();
     }
 
     private Jellyfin.Database.Implementations.Entities.User? Caller() =>

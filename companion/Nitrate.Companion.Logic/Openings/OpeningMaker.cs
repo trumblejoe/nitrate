@@ -26,12 +26,14 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
     private readonly ILibraryManager _library;
     private readonly IMediaSegmentManager _segments;
     private readonly ILogger<OpeningMaker> _log;
+    private readonly Nitrate.Companion.Clips.FrameLooker _looker;
     private DateOnly? _lookedOn;
     private Queue<Guid> _work = new();
 
     /// <summary>Initializes a new instance of the <see cref="OpeningMaker"/> class.</summary>
-    public OpeningMaker(OpeningStore store, ILibraryManager library, IMediaSegmentManager segments, ILogger<OpeningMaker> log)
+    public OpeningMaker(OpeningStore store, ILibraryManager library, IMediaSegmentManager segments, ILogger<OpeningMaker> log, Nitrate.Companion.Clips.FrameLooker? looker = null)
     {
+        _looker = looker ?? new Nitrate.Companion.Clips.FrameLooker(null);
         _store = store;
         _library = library;
         _segments = segments;
@@ -110,37 +112,18 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
             return;
         }
 
-        if (!MakeRoom(series.Id, settings))
+        // Kept out by the filter, or someone chose "Not this clip": not made again from the same episode.
+        if (old?.Status is OpeningStatus.KeptOut or OpeningStatus.Refused && old.Version == version)
+        {
+            return;
+        }
+
+        if (!_store.MakeRoom(series.Id, settings.MaxBytes))
         {
             return;
         }
 
         await MakeAsync(series, sources, night, token).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Whether there's room under the cap for [show]'s clip, giving it the room of shows asked for
-    /// longer ago (or never) when it was asked for since; past the cap with nothing to give, false.
-    /// </summary>
-    private bool MakeRoom(Guid show, OpeningSettings settings)
-    {
-        while (_store.Bytes >= settings.MaxBytes)
-        {
-            var mine = _store.Get(show)?.Asked ?? DateTimeOffset.MinValue;
-            var giving = _store.All
-                .Where(c => c.Key != show && c.Value.Status == OpeningStatus.Ready && (c.Value.Asked ?? DateTimeOffset.MinValue) < mine)
-                .OrderBy(c => c.Value.Asked ?? DateTimeOffset.MinValue)
-                .Select(c => (Guid?)c.Key)
-                .FirstOrDefault();
-            if (giving is not { } g)
-            {
-                return false;
-            }
-
-            _store.Drop(g);
-        }
-
-        return true;
     }
 
     /// <summary>The openings [series]'s clip may be cut from, in order: its first season's first episodes' marked intros.</summary>
@@ -171,6 +154,7 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
     private async Task MakeAsync(Series series, List<OpeningSource> sources, Overnight.OvernightNight night, CancellationToken token)
     {
         string? problem = null;
+        var keptOut = false;
         foreach (var source in sources)
         {
             var picture = PictureOf(source.Episode);
@@ -183,6 +167,25 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
             if (!File.Exists(source.Path))
             {
                 problem = "the file isn't on disk"; // English on purpose: shown on the admin's dashboard and in the log
+                continue;
+            }
+
+            // Every clip's frames and cues are checked first (violence, nudity): one kept out isn't made.
+            var episode = _library.GetItemById(source.Episode);
+            var length = Math.Min(source.EndMs - source.StartMs, (long)OpeningRules.ClipLength.TotalMilliseconds);
+            var look = episode is null
+                ? new Nitrate.Companion.Clips.ClipLook(false, false, false, 0, "the episode is gone") // English on purpose: shown on the admin's dashboard and in the log
+                : await Nitrate.Companion.Clips.ClipCheck.CheckAsync(_looker, episode, source.Path, source.StartMs, source.StartMs + length, OpeningRules.IsHdr(picture), night.Playing, token).ConfigureAwait(false);
+            if (look.Paused)
+            {
+                _work = new Queue<Guid>(new[] { series.Id }.Concat(_work));
+                return;
+            }
+
+            if (look.Problem != null || look.KeptOut)
+            {
+                problem = look.Problem ?? problem;
+                keptOut |= look.KeptOut;
                 continue;
             }
 
@@ -199,12 +202,19 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
             if (outcome.Bytes > 0)
             {
                 File.Move(part, _store.PathOf(id), true);
-                _store.Put(series.Id, new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Episode, OpeningRules.VersionOf(source), DateTimeOffset.UtcNow));
+                _store.Put(series.Id, new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Episode, OpeningRules.VersionOf(source), DateTimeOffset.UtcNow, Calm: look.Calm, StartMs: source.StartMs));
                 TaskLog.Write(LogName, $"{series.Name}: made ({outcome.Bytes / 1024} KB)");
                 return;
             }
 
             problem = outcome.Problem;
+        }
+
+        if (keptOut && problem == null)
+        {
+            _store.Put(series.Id, new OpeningClip(OpeningStatus.KeptOut, null, 0, null, OpeningRules.VersionOf(sources[0]), DateTimeOffset.UtcNow));
+            TaskLog.Write(LogName, $"{series.Name}: left out by the filter (violence or nudity)");
+            return;
         }
 
         _store.Put(series.Id, new OpeningClip(OpeningStatus.Failed, null, 0, null, OpeningRules.VersionOf(sources[0]), DateTimeOffset.UtcNow, problem));

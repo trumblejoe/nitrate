@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +42,8 @@ internal fun FocusClipLayer(item: MediaItem?, prefs: DisplayPrefs) {
     val wanted = item?.takeIf { FocusClips.wanted(prefs, it) }
     val key = wanted?.let(FocusClips::keyOf)
     val finder = container.themeVideos
-    val video by produceState<ThemeVideo?>(null, key) {
+    val changes by finder.changes.collectAsState()
+    val video by produceState<ThemeVideo?>(null, key, changes) {
         value = null
         if (wanted == null) return@produceState
         delay(FocusClips.DWELL_MS)

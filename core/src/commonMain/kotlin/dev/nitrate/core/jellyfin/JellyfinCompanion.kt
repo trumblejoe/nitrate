@@ -161,7 +161,7 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
 @kotlinx.serialization.Serializable internal data class CutoutsDto(val cutouts: List<CutoutDto> = emptyList(), val making: Boolean = false)
 @kotlinx.serialization.Serializable internal data class CutoutDto(val id: String, val place: ScenePlaceDto? = null)
 @kotlinx.serialization.Serializable internal data class ScenePlaceDto(val left: Double, val top: Double, val width: Double, val height: Double)
-@kotlinx.serialization.Serializable internal data class OpeningDto(val status: String = "off", val id: String? = null, val bytes: Long = 0)
+@kotlinx.serialization.Serializable internal data class OpeningDto(val status: String = "off", val id: String? = null, val bytes: Long = 0, val calm: Boolean = false)
 @kotlinx.serialization.Serializable internal data class OpeningShowDto(val seriesId: String, val name: String = "", val status: String = "waiting", val bytes: Long = 0)
 @kotlinx.serialization.Serializable internal data class OpeningsDto(val on: Boolean = false, val startHour: Int = 2, val endHour: Int = 6, val shows: List<OpeningShowDto> = emptyList())
 
@@ -171,6 +171,8 @@ internal fun openingStatus(name: String): dev.nitrate.core.themes.OpeningStatus 
     "waiting" -> dev.nitrate.core.themes.OpeningStatus.WAITING
     "none" -> dev.nitrate.core.themes.OpeningStatus.NONE
     "failed" -> dev.nitrate.core.themes.OpeningStatus.FAILED
+    "keptout" -> dev.nitrate.core.themes.OpeningStatus.KEPT_OUT
+    "refused" -> dev.nitrate.core.themes.OpeningStatus.REFUSED
     else -> dev.nitrate.core.themes.OpeningStatus.OFF
 }
 
@@ -482,11 +484,27 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     }
 
     /** The opening clip of [itemId]'s show (feature `openings`); off when the item isn't a show's. */
-    suspend fun opening(itemId: String): dev.nitrate.core.themes.OpeningClipAnswer = try {
-        val dto = JellyfinJson.decodeFromString<OpeningDto>(client.get("Nitrate", "Openings", itemId).bodyAsText())
+    suspend fun opening(itemId: String): dev.nitrate.core.themes.OpeningClipAnswer = clip("Openings", itemId)
+
+    /** The moment clip of [itemId]'s film or show (feature `momentclips`). */
+    suspend fun moment(itemId: String): dev.nitrate.core.themes.OpeningClipAnswer = clip("MomentClips", itemId)
+
+    /** "Not this clip" for [itemId]'s clip [clipId] of [kind]. */
+    suspend fun refuse(kind: dev.nitrate.core.themes.ClipKind, itemId: String, clipId: String) {
+        val area = if (kind == dev.nitrate.core.themes.ClipKind.OPENING) "Openings" else "MomentClips"
+        try {
+            client.http.post(client.url("Nitrate", area, itemId, clipId, "Not")) { with(client) { auth() } }
+        } catch (e: ClientRequestException) {
+            // Already gone (made again, or refused on another device): nothing left to refuse.
+            if (e.response.status != HttpStatusCode.NotFound) throw e
+        }
+    }
+
+    private suspend fun clip(area: String, itemId: String): dev.nitrate.core.themes.OpeningClipAnswer = try {
+        val dto = JellyfinJson.decodeFromString<OpeningDto>(client.get("Nitrate", area, itemId).bodyAsText())
         val status = openingStatus(dto.status)
         val id = dto.id?.takeIf { status == dev.nitrate.core.themes.OpeningStatus.READY }
-        dev.nitrate.core.themes.OpeningClipAnswer(status, id, id?.let { client.url("Nitrate", "Openings", itemId, it) }, dto.bytes)
+        dev.nitrate.core.themes.OpeningClipAnswer(status, id, id?.let { client.url("Nitrate", area, itemId, it) }, dto.bytes, dto.calm)
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF) else throw e
     }

@@ -162,7 +162,7 @@ public sealed class Cutting : ICutting, IDisposable
     /// ONNX Runtime's native library sits beside the plugin in runtimes/&lt;platform&gt;/native/; the
     /// server's own lookup doesn't search there for a plugin, so it's pointed at the file.
     /// </summary>
-    private static void FindNativeLibrary()
+    internal static void FindNativeLibrary()
     {
         if (Interlocked.Exchange(ref _resolverSet, 1) == 1)
         {

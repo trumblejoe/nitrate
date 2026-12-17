@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +37,9 @@ internal fun ThemeVideoLayer(actions: AppActions, item: MediaItem, ground: Color
     val openings = dev.nitrate.core.themes.TitleOpenings.wanted(prefs, item)
     if (!videos && !openings) return
     val finder = actions.container.themeVideos
-    val video by produceState(finder.known(item, videos, openings), item.id, videos, openings) { value = finder.find(item, videos, openings) }
+    // Looked for again after "Not this clip".
+    val changes by finder.changes.collectAsState()
+    val video by produceState(finder.known(item, videos, openings), item.id, videos, openings, changes) { value = finder.find(item, videos, openings) }
     val v = video ?: return
     var shown by remember(v.url) { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
