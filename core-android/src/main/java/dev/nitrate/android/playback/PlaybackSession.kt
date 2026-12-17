@@ -248,6 +248,34 @@ class PlaybackSession(
         applyFrameRateHint()
     }
 
+    @Volatile private var systemSwitchHold = false
+
+    /**
+     * The system is left to change the TV's rate from the video's frame rate (the device shows apps
+     * no mode to ask for): the picture plays on behind the "Matching the TV" screen, so the system
+     * sees a surface showing frames, with the sound off, so nothing is heard twice and the sound is
+     * set up afresh once the receiver is back. False when not held (a group's play keeps its pace).
+     */
+    fun holdForSystemSwitch(): Boolean {
+        if (inGroup || systemSwitchHold) return false
+        systemSwitchHold = true
+        log("Refresh rate: playing behind the matching screen, sound off, while the system switches")
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+        return true
+    }
+
+    /** The hold over: the sound back on, and back to [from] (where the first picture was) so nothing was missed. */
+    fun endSystemSwitchHold(from: Long?) {
+        if (!systemSwitchHold) return
+        systemSwitchHold = false
+        // The rebuffer this causes is Nitrate's own, not the network's: no stall.
+        seekedAt = System.currentTimeMillis()
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false).build()
+        if (from != null && exo.isCurrentMediaItemSeekable) exo.seekTo(from)
+        stutterWatch.reset()
+        log("Refresh rate: playing from ${from ?: exo.currentPosition} ms with sound")
+    }
+
     /** The surface the picture is drawn on (PlayerView's), for [applyFrameRateHint]. */
     @Volatile private var videoHolder: android.view.SurfaceHolder? = null
 

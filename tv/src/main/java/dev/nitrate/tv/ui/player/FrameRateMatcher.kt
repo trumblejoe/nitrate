@@ -174,21 +174,41 @@ fun FrameRateMatcher(session: PlaybackSession, match: FrameRateMatch?, hold: dev
         // Usually already done before playing; this catches the file's own rate and a change mid-film.
         rate?.let { switch(it, pause = true) }
     }
-    // Left to the system: a few seconds into playing, whether it switched; told only if it didn't.
-    val hasPicture by session.firstFrameShown.collectAsState()
-    LaunchedEffect(leftToSystem, hasPicture) {
+    // Left to the system: the picture plays behind the matching screen with the sound off until the
+    // TV has changed and settled (or a few seconds pass), then from where it started, with sound;
+    // the player says it couldn't switch only if the TV is still at a judder rate.
+    LaunchedEffect(leftToSystem) {
         val asked = leftToSystem ?: return@LaunchedEffect
-        if (!hasPicture) return@LaunchedEffect
-        kotlinx.coroutines.delay(SYSTEM_SWITCH_WAIT_MS)
-        val now = activity.windowManager.defaultDisplay?.mode ?: return@LaunchedEffect
+        val held = session.holdForSystemSwitch()
+        switching = true
+        val surroundBefore = passthroughEncodings(activity)
+        var from: Long? = null
         fun hz(v: Float) = "%.3f".format(v).trimEnd('0').trimEnd('.')
-        if (DisplayModes.cadence(asked, now.refreshRate) != DisplayModes.Cadence.JUDDER) {
-            session.note("Refresh rate: the system switched to ${hz(now.refreshRate)} Hz")
-        } else {
-            session.note("Refresh rate: the system stayed at ${hz(now.refreshRate)} Hz")
-            session.tell(context.getString(if (isFireTv()) R.string.frame_rate_matcher_one_rate_fire_tv else R.string.frame_rate_matcher_one_rate, hz(asked), now.physicalWidth, now.physicalHeight, hz(now.refreshRate)))
+        fun juddering() = activity.windowManager.defaultDisplay?.mode?.let { DisplayModes.cadence(asked, it.refreshRate) == DisplayModes.Cadence.JUDDER } ?: false
+        try {
+            // The system goes by a surface showing frames: from the first picture.
+            withTimeoutOrNull(FIRST_PICTURE_WAIT_MS) { session.firstFrameShown.first { it } }
+            if (held) from = session.player.currentPosition
+            val switched = withTimeoutOrNull(SYSTEM_SWITCH_WAIT_MS) {
+                while (juddering()) kotlinx.coroutines.delay(100)
+                true
+            } != null
+            val now = activity.windowManager.defaultDisplay?.mode
+            if (switched) {
+                session.note("Refresh rate: the system switched to ${now?.let { hz(it.refreshRate) } ?: "?"} Hz")
+                // Android reports the change before the TV shows a picture again, and the receiver's abilities come back after it.
+                kotlinx.coroutines.delay(SETTLE_MS)
+                val waited = awaitPassthrough(activity, surroundBefore)
+                if (surroundBefore.isNotEmpty()) session.note(if (waited != null) "Refresh rate: surround passthrough back after ${waited + SETTLE_MS} ms" else "Refresh rate: surround passthrough not back after ${PASSTHROUGH_WAIT_MS + SETTLE_MS} ms")
+            } else if (now != null) {
+                session.note("Refresh rate: the system stayed at ${hz(now.refreshRate)} Hz")
+                session.tell(context.getString(if (isFireTv()) R.string.frame_rate_matcher_one_rate_fire_tv else R.string.frame_rate_matcher_one_rate, hz(asked), now.physicalWidth, now.physicalHeight, hz(now.refreshRate)))
+            }
+        } finally {
+            session.endSystemSwitchHold(from)
+            switching = false
+            leftToSystem = null
         }
-        leftToSystem = null
     }
     // Leaving the player: the TV keeps the rate as long as the user chose (in case another video follows).
     val keep by androidx.compose.runtime.rememberUpdatedState(hold.keepMs)
@@ -197,7 +217,10 @@ fun FrameRateMatcher(session: PlaybackSession, match: FrameRateMatch?, hold: dev
 }
 
 /** After the first picture, how long the system gets to switch by itself before the player says it didn't. */
-private const val SYSTEM_SWITCH_WAIT_MS = 6_000L
+private const val SYSTEM_SWITCH_WAIT_MS = 5_000L
+
+/** How long the matching screen waits for the first picture before giving the system its time anyway. */
+private const val FIRST_PICTURE_WAIT_MS = 15_000L
 
 /** How long, after the picture, to wait for the receiver's surround abilities to come back. */
 private const val PASSTHROUGH_WAIT_MS = 4_000L
