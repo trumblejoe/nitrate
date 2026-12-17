@@ -27,9 +27,9 @@ public static class ClipCheck
                 text = await SdhCues.ReadAsync(ffmpeg, SdhCues.Arguments(track.Path ?? path, track.IsExternal ? 0 : track.Index, track.IsExternal, startMs, endMs), token).ConfigureAwait(false);
             }
 
-            if (text != null && SdhCues.KeepsOut(text))
+            if (text != null && SdhCues.FirstCue(text) is { } cue)
             {
-                return look with { KeptOut = true, Calm = false };
+                return look with { KeptOut = true, Calm = false, Why = cue };
             }
         }
 

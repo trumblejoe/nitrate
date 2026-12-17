@@ -36,6 +36,12 @@ public interface IOvernightJob
 {
     /// <summary>Does one piece of work (one show's clip, one title's cutouts); false when there's nothing to do tonight.</summary>
     Task<bool> StepAsync(OvernightNight night, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Makes [title]'s piece again now, whatever it was (the admin's Make now, outside the hours);
+    /// false when stopped because someone started playing (tried again once nothing plays).
+    /// </summary>
+    Task<bool> MakeNowAsync(Guid title, OvernightNight night, CancellationToken cancellationToken) => Task.FromResult(true);
 }
 
 /// <summary>How one ffmpeg run ended.</summary>
@@ -96,6 +102,9 @@ public sealed class OvernightWork : BackgroundService
     private readonly ILogger<OvernightWork>? _log;
     private DateTimeOffset _lastPlaying = DateTimeOffset.MinValue;
     private OvernightSettings _memory = new();
+    private readonly List<Guid> _now = new();
+    private readonly Dictionary<Guid, int> _nowDone = new();
+    private readonly SemaphoreSlim _wake = new(0);
 
     /// <summary>Initializes a new instance of the <see cref="OvernightWork"/> class ([jobs] in the order they go).</summary>
     public OvernightWork(CompanionDb? db, ISessionManager? sessions, IMediaEncoder? encoder, IEnumerable<IOvernightJob> jobs, ILogger<OvernightWork>? log)
@@ -117,6 +126,32 @@ public sealed class OvernightWork : BackgroundService
         settings = new OvernightSettings(((settings.StartHour % 24) + 24) % 24, ((settings.EndHour % 24) + 24) % 24);
         _memory = settings;
         _db?.PutPair(SettingsKind, SettingsKey, JsonSerializer.Serialize(settings));
+    }
+
+    /// <summary>
+    /// The admin's Make now for [title] (a show or film): its cutouts, opening and moment are made again
+    /// as soon as nothing is playing, whatever the hours, ahead of the night's list.
+    /// </summary>
+    public void MakeNow(Guid title)
+    {
+        lock (_now)
+        {
+            if (!_now.Contains(title))
+            {
+                _now.Add(title);
+            }
+        }
+
+        _wake.Release();
+    }
+
+    /// <summary>Whether [title] is waiting for Make now, or being made now.</summary>
+    public bool MakingNow(Guid title)
+    {
+        lock (_now)
+        {
+            return _now.Contains(title);
+        }
     }
 
     /// <summary>Whether anyone is playing anything now.</summary>
@@ -151,7 +186,8 @@ public sealed class OvernightWork : BackgroundService
 
                 if (!worked)
                 {
-                    await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken).ConfigureAwait(false);
+                    // A minute, or less when an admin asks for Make now.
+                    await _wake.WaitAsync(TimeSpan.FromMinutes(1), stoppingToken).ConfigureAwait(false);
                 }
             }
         }
@@ -165,6 +201,11 @@ public sealed class OvernightWork : BackgroundService
     public async Task<bool> StepAsync(DateTime now, CancellationToken token)
     {
         var settings = Settings;
+        if (await MakeNowStepAsync(now, settings, token).ConfigureAwait(false) is { } done)
+        {
+            return done;
+        }
+
         if (!settings.Allows(now.Hour) || Playing() || DateTimeOffset.UtcNow - _lastPlaying < QuietFor)
         {
             return false;
@@ -180,6 +221,53 @@ public sealed class OvernightWork : BackgroundService
         }
 
         return false;
+    }
+
+    /// <summary>The first title waiting for Make now, every job in turn; null when none waits.</summary>
+    private async Task<bool?> MakeNowStepAsync(DateTime now, OvernightSettings settings, CancellationToken token)
+    {
+        Guid title;
+        lock (_now)
+        {
+            if (_now.Count == 0)
+            {
+                return null;
+            }
+
+            title = _now[0];
+        }
+
+        if (Playing())
+        {
+            return false;
+        }
+
+        // Stopped by a play, it carries on from the job it was at.
+        var night = new OvernightNight(this, DateOnly.FromDateTime(now.AddHours(-settings.StartHour)));
+        var from = _nowDone.GetValueOrDefault(title);
+        try
+        {
+            for (var i = from; i < _jobs.Count; i++)
+            {
+                if (!await _jobs[i].MakeNowAsync(title, night, token).ConfigureAwait(false))
+                {
+                    _nowDone[title] = i;
+                    return false;
+                }
+            }
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log?.LogWarning(e, "Overnight work: Make now stopped by a fault");
+        }
+
+        lock (_now)
+        {
+            _now.Remove(title);
+            _nowDone.Remove(title);
+        }
+
+        return true;
     }
 
     /// <summary>Runs ffmpeg once (see <see cref="OvernightNight.FfmpegAsync"/>).</summary>

@@ -91,6 +91,7 @@ import dev.nitrate.mobile.ui.res.not_this_clip_moment
 import dev.nitrate.mobile.ui.res.not_this_clip_remove
 import dev.nitrate.mobile.ui.res.not_this_clip_keep
 import dev.nitrate.mobile.ui.res.not_this_clip_failed
+import dev.nitrate.mobile.ui.res.details_screen_title_clips
 import dev.nitrate.mobile.ui.res.make_tracks_entry_season
 import dev.nitrate.mobile.ui.res.make_tracks_entry_show
 import dev.nitrate.mobile.ui.res.details_screen_add_to_list
@@ -967,6 +968,10 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) } }
         if (canManage) entry(stringResource(Res.string.details_screen_manage), null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
         // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
+        // Admins: what the server made for this title (clips and cutouts), with Make now, the title's switch and Restore.
+        if (container.account.value?.isAdmin == true && container.companionOffers("titleclips") && !LocalDisplayPrefs.current.easyMode && item.kind in dev.nitrate.core.themes.TitleOpenings.KINDS) {
+            entry(stringResource(Res.string.details_screen_title_clips), null) { open = "titleclips" }
+        }
         if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode) {
             entry(org.jetbrains.compose.resources.stringResource(dev.nitrate.mobile.ui.res.Res.string.make_track_entry), null) { open = "maketrack" }
         }
@@ -983,6 +988,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)
         "maketracks" -> MakeTracksDialog(actions, item, onDismiss)
+        "titleclips" -> TitleClipSheet(container, item.id, onDismiss)
         "notclip" -> if (clip != null) NotThisClipDialog(clip.first, { container.themeVideos.refuse(item) }, onDismiss)
         "ttheme" -> ChoiceSheet(stringResource(Res.string.details_screen_title_theme), onDismiss) { entry ->
             dev.nitrate.core.themes.TitleThemeChoice.offered.forEach { choice ->

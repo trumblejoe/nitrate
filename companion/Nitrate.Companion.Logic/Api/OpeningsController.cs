@@ -17,20 +17,6 @@ namespace Nitrate.Companion.Api;
 /// <param name="Calm">Calm enough for a child's profile (every frame well clear of the filter's limits).</param>
 public record OpeningOut(string Status, string? Id, long Bytes, bool Calm = false);
 
-/// <summary>One show's line in the list of opening clips.</summary>
-/// <param name="SeriesId">The show.</param>
-/// <param name="Name">Its name.</param>
-/// <param name="Status">An <see cref="OpeningStatus"/>.</param>
-/// <param name="Bytes">Its clip's size, when ready.</param>
-public record OpeningShowOut(Guid SeriesId, string Name, string Status, long Bytes);
-
-/// <summary>The opening clips of the shows the caller can see, and when the server makes them.</summary>
-/// <param name="On">Whether the admin has clips made.</param>
-/// <param name="StartHour">The hour work starts from (server time).</param>
-/// <param name="EndHour">The hour it stops by.</param>
-/// <param name="Shows">Each show, by name.</param>
-public record OpeningsOut(bool On, int StartHour, int EndHour, IReadOnlyList<OpeningShowOut> Shows);
-
 /// <summary>
 /// Opening clips (feature <c>openings</c>): each show's first-season opening as a short, silent 720p
 /// clip the server makes overnight (<see cref="OpeningMaker"/>, <see cref="Nitrate.Companion.Overnight.OvernightWork"/>), for the apps to download once and
@@ -48,38 +34,15 @@ public class OpeningsController : ControllerBase
     private readonly OpeningStore _store;
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
-    private readonly Nitrate.Companion.Overnight.OvernightWork _overnight;
+    private readonly Nitrate.Companion.Clips.TitleSwitches _switches;
 
     /// <summary>Initializes a new instance of the <see cref="OpeningsController"/> class.</summary>
-    public OpeningsController(OpeningStore store, ILibraryManager library, IUserManager users, Nitrate.Companion.Overnight.OvernightWork overnight)
+    public OpeningsController(OpeningStore store, ILibraryManager library, IUserManager users, Nitrate.Companion.Clips.TitleSwitches switches)
     {
-        _overnight = overnight;
+        _switches = switches;
         _store = store;
         _library = library;
         _users = users;
-    }
-
-    /// <summary>Every show the caller can see, with where its clip stands.</summary>
-    [HttpGet]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public ActionResult<OpeningsOut> List()
-    {
-        if (Caller() is not { } user)
-        {
-            return Unauthorized();
-        }
-
-        var all = _store.All;
-        var settings = _store.Settings;
-        var hours = _overnight.Settings;
-        var shows = _library.GetItemList(new InternalItemsQuery(user) { IncludeItemTypes = new[] { BaseItemKind.Series }, Recursive = true })
-            .OfType<Series>()
-            .OrderBy(s => s.SortName ?? s.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(s => all.GetValueOrDefault(s.Id) is { } c
-                ? new OpeningShowOut(s.Id, s.Name, c.Status, c.Status == OpeningStatus.Ready ? c.Bytes : 0)
-                : new OpeningShowOut(s.Id, s.Name, OpeningStatus.Waiting, 0))
-            .ToList();
-        return Ok(new OpeningsOut(settings.On, hours.StartHour, hours.EndHour, shows));
     }
 
     /// <summary>
@@ -109,7 +72,7 @@ public class OpeningsController : ControllerBase
             return NotFound();
         }
 
-        if (!_store.Settings.On)
+        if (!_store.Settings.On || _switches.IsOff(show.Id))
         {
             return Ok(new OpeningOut("off", null, 0));
         }

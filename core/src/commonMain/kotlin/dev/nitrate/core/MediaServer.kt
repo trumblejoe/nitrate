@@ -1135,8 +1135,20 @@ interface MediaServer {
     /** An opening clip's file ([dev.nitrate.core.themes.OpeningClipAnswer.url]), whole: a few megabytes. */
     suspend fun openingClipBytes(url: String): ByteArray = unsupported()
 
-    /** Every show this account can see with where its opening clip stands; null without the plugin. */
-    suspend fun openingClips(): dev.nitrate.core.themes.OpeningsReport? = null
+    /** Clips and cutouts' overview: every show and film this account can see, with its opening, moment and cutouts; null without the plugin (feature `titleclips`). */
+    suspend fun titleClips(): dev.nitrate.core.themes.TitleClipsOverview? = null
+
+    /** Everything made for [itemId]'s show or film; null without the plugin. */
+    suspend fun titleClip(itemId: String): dev.nitrate.core.themes.TitleClipDetail? = null
+
+    /** Make now (admins): [itemId]'s cutouts, opening and moment made again as soon as nothing plays, whatever the server's hours. */
+    suspend fun makeTitleClipsNow(itemId: String): Unit = unsupported()
+
+    /** The per-title switch (admins): [off] removes what was made for [itemId] and makes nothing more for it. */
+    suspend fun setTitleClipsOff(itemId: String, off: Boolean): Unit = unsupported()
+
+    /** Restore (admins): what "Not this clip" took from [itemId] is made again. */
+    suspend fun restoreTitleClips(itemId: String): Unit = unsupported()
 
     /**
      * The moment clip of the film, or the show, [itemId] belongs to: a short clip from early in it,

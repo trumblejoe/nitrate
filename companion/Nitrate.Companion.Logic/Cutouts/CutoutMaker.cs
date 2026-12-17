@@ -34,7 +34,8 @@ public sealed record ScenePlace(double Left, double Top, double Width, double He
 /// <param name="Made">When.</param>
 /// <param name="Problem">Why none could be made (the engine or model missing), tried again a day later; null when made.</param>
 /// <param name="Asked">When someone last asked for them (to the hour, <see cref="CutoutStore.AskedEvery"/>): past the store's cap, those asked for longest ago go first.</param>
-public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, DateTimeOffset Made, string? Problem = null, DateTimeOffset? Asked = null);
+/// <param name="Said">What the last making said (how many were made and why pictures were left out), for the admin's overview.</param>
+public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, DateTimeOffset Made, string? Problem = null, DateTimeOffset? Asked = null, string? Said = null);
 
 /// <summary>
 /// Makes title themes' cutouts (feature <c>cutouts</c>): a show's or film's characters cut out of its
@@ -78,10 +79,12 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
     private readonly ILogger<CutoutMaker> _log;
     private readonly ICutting? _cutting;
     private readonly Nitrate.Companion.Clips.FrameLooker? _looker;
+    private readonly Nitrate.Companion.Clips.TitleSwitches? _switches;
 
     /// <summary>Initializes a new instance of the <see cref="CutoutMaker"/> class.</summary>
-    public CutoutMaker(CutoutStore store, ILibraryManager library, IUserDataManager userData, IMediaEncoder encoder, ILogger<CutoutMaker> log, ICutting? cutting = null, Nitrate.Companion.Clips.FrameLooker? looker = null)
+    public CutoutMaker(CutoutStore store, ILibraryManager library, IUserDataManager userData, IMediaEncoder encoder, ILogger<CutoutMaker> log, ICutting? cutting = null, Nitrate.Companion.Clips.FrameLooker? looker = null, Nitrate.Companion.Clips.TitleSwitches? switches = null)
     {
+        _switches = switches;
         _looker = looker;
         _store = store;
         _library = library;
@@ -106,6 +109,11 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
     /// </summary>
     public (IReadOnlyList<Cutout> Cutouts, bool Making) For(BaseItem owner, User user)
     {
+        if (!_store.On || _switches?.IsOff(owner.Id) == true)
+        {
+            return (Array.Empty<Cutout>(), false);
+        }
+
         _store.Asked(owner.Id);
         var set = _store.Get(owner.Id);
         var making = _cutting != null && Needs(owner, set);
@@ -135,14 +143,14 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
     /// <inheritdoc />
     public async Task<bool> StepAsync(Overnight.OvernightNight night, CancellationToken cancellationToken)
     {
-        if (_cutting == null || _wanted.IsEmpty)
+        if (_cutting == null || _wanted.IsEmpty || !_store.On)
         {
             return false;
         }
 
         var (id, asked) = _wanted.OrderByDescending(w => w.Value).First();
         _wanted.TryRemove(id, out _);
-        if (_library.GetItemById(id) is not { } owner || !Needs(owner, _store.Get(id)))
+        if (_library.GetItemById(id) is not { } owner || !Needs(owner, _store.Get(id)) || _switches?.IsOff(id) == true)
         {
             return true;
         }
@@ -161,6 +169,26 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
         }
 
         return true;
+    }
+
+    /// <summary>Makes [title]'s cutouts again now, whatever they were (the admin's Make now); false when stopped because someone played.</summary>
+    public async Task<bool> MakeNowAsync(Guid title, Overnight.OvernightNight night, CancellationToken cancellationToken)
+    {
+        if (_cutting == null || !_store.On || _switches?.IsOff(title) == true || _library.GetItemById(title) is not { } item || OwnerOf(item) is not { } owner)
+        {
+            return true;
+        }
+
+        _wanted.TryRemove(owner.Id, out _);
+        try
+        {
+            return await MakeAsync(owner, night, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log.LogWarning("Cutouts: couldn't make {Name}'s: {Message}", owner.Name, e.Message);
+            return true;
+        }
     }
 
     /// <summary>What <paramref name="owner"/>'s cutouts are made from: its backdrops (and their dates) and the episodes read.</summary>
@@ -252,7 +280,7 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
             _store.DeleteFiles(dropped);
         }
 
-        var forgotten = _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow));
+        var forgotten = _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow, Said: SaidOf(kept.Count, notes)));
         if (forgotten > 0)
         {
             notes.Add(forgotten + " title" + (forgotten == 1 ? string.Empty : "s") + " not asked for lately removed to stay under " + (CutoutStore.MaxBytes / (1024 * 1024)) + " MB");
@@ -264,12 +292,19 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
         return true;
     }
 
+    /// <summary>What a making said, for the admin's overview: how many were made and why pictures were left out ("3 made; kept out by the filter: blood 0.52").</summary>
+    public static string SaidOf(int made, IEnumerable<string> notes)
+    {
+        var why = notes.GroupBy(n => n).Select(g => g.Count() == 1 ? g.Key : g.Key + " (" + g.Count() + ")").ToList();
+        return made + " made" + (why.Count > 0 ? "; " + string.Join(", ", why) : string.Empty); // English on purpose: the overnight work's own words for the admin, like the task log
+    }
+
     /// <summary>One picture (ffmpeg's input arguments) cut out, written and described; null when it makes no cutout.</summary>
     private async Task<Cutout?> CutAsync(ICutting cutting, string[] input, string kind, Guid from, List<string> notes, CancellationToken cancellationToken)
     {
-        if (_looker != null && await _looker.LookAsync(input, false, cancellationToken).ConfigureAwait(false) is { KeptOut: true })
+        if (_looker != null && await _looker.LookAsync(input, false, cancellationToken).ConfigureAwait(false) is { KeptOut: true } verdict)
         {
-            notes.Add("kept out by the filter");
+            notes.Add("kept out by the filter: " + Nitrate.Companion.Clips.FrameLooker.WhyOf(verdict, 0).Split(" at ")[0]);
             return null;
         }
 

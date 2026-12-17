@@ -3783,6 +3783,20 @@ class TvScreenshotTest {
         DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.WATCHING)
     }
 
+    @Test fun clipsAndCutoutsSettings() = shoot("tv-clips-settings", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(titleOpenings = true, focusClips = true)) }) { c ->
+        DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.CLIPS)
+    }
+
+    @Test fun titleClipsList() = shoot("tv-title-clips-list", act = {
+        repeat(30) { if (!focusedHasText("Titles on the server")) press("down") }
+        check(focusedHasText("Titles on the server")) { "the overview is on the page" }
+        press("ok")
+    }) { c -> DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.CLIPS) }
+
+    @Test fun titleClipPanel() = shoot("tv-title-clip-panel") { c ->
+        dev.nitrate.tv.ui.effects.TitleClipPanel(c, "series-1", onDismiss = {})
+    }
+
     @Test fun pictureAndSound() = shoot("tv-picture-and-sound") { c ->
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities)
     }

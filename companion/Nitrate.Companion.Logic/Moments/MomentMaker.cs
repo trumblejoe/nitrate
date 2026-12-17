@@ -88,12 +88,14 @@ public sealed class MomentMaker : Overnight.IOvernightJob
     private readonly ILibraryManager _library;
     private readonly ILogger<MomentMaker> _log;
     private readonly FrameLooker _looker;
+    private readonly TitleSwitches? _switches;
     private DateOnly? _lookedOn;
     private Queue<Guid> _work = new();
 
     /// <summary>Initializes a new instance of the <see cref="MomentMaker"/> class.</summary>
-    public MomentMaker(MomentStore store, ILibraryManager library, ILogger<MomentMaker> log, FrameLooker? looker = null)
+    public MomentMaker(MomentStore store, ILibraryManager library, ILogger<MomentMaker> log, FrameLooker? looker = null, TitleSwitches? switches = null)
     {
+        _switches = switches;
         _store = store.Clips;
         _library = library;
         _log = log;
@@ -124,12 +126,26 @@ public sealed class MomentMaker : Overnight.IOvernightJob
             return false;
         }
 
-        if (_library.GetItemById(id) is { } title and (Movie or Series))
+        if (_library.GetItemById(id) is { } title and (Movie or Series) && _switches?.IsOff(title.Id) != true
+            && !await LookAtAsync(title, settings, night, false, token).ConfigureAwait(false))
         {
-            await LookAtAsync(title, settings, night, token).ConfigureAwait(false);
+            Requeue(title.Id);
         }
 
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> MakeNowAsync(Guid title, Overnight.OvernightNight night, CancellationToken token)
+    {
+        var settings = _store.Settings;
+        if (!settings.On || _switches?.IsOff(title) == true || _library.GetItemById(title) is not { } item || item is not (Movie or Series))
+        {
+            return true;
+        }
+
+        TaskLog.Write(LogName, $"{item.Name}: made now, as asked");
+        return await LookAtAsync(item, settings, night, true, token).ConfigureAwait(false);
     }
 
     /// <summary>Films and shows, those asked for most recently first, then the rest newest added first; the library's gone ones forgotten.</summary>
@@ -145,7 +161,8 @@ public sealed class MomentMaker : Overnight.IOvernightJob
             .ToList();
     }
 
-    private async Task LookAtAsync(BaseItem title, OpeningSettings settings, Overnight.OvernightNight night, CancellationToken token)
+    // False when stopped because someone played; [force]: made again whatever it was.
+    private async Task<bool> LookAtAsync(BaseItem title, OpeningSettings settings, Overnight.OvernightNight night, bool force, CancellationToken token)
     {
         var old = _store.Get(title.Id);
         var sources = Sources(title);
@@ -156,26 +173,26 @@ public sealed class MomentMaker : Overnight.IOvernightJob
                 _store.Put(title.Id, new OpeningClip(OpeningStatus.None, null, 0, null, string.Empty, DateTimeOffset.UtcNow, Refused: old?.Refused));
             }
 
-            return;
+            return true;
         }
 
         var version = Intros.IntroScanJob.VersionOf(sources[0]);
-        if (old?.Status == OpeningStatus.Ready && old.Version == version && old.Id is { } id && File.Exists(_store.PathOf(id)))
+        if (!force && old?.Status == OpeningStatus.Ready && old.Version == version && old.Id is { } id && File.Exists(_store.PathOf(id)))
         {
-            return;
+            return true;
         }
 
-        if (old?.Status is OpeningStatus.Failed or OpeningStatus.KeptOut && old.Version == version && DateTimeOffset.UtcNow - old.At < MomentRules.RetryAfter)
+        if (!force && old?.Status is OpeningStatus.Failed or OpeningStatus.KeptOut && old.Version == version && DateTimeOffset.UtcNow - old.At < MomentRules.RetryAfter)
         {
-            return;
+            return true;
         }
 
         if (!_store.MakeRoom(title.Id, settings.MaxBytes))
         {
-            return;
+            return true;
         }
 
-        await MakeAsync(title, sources, old?.Refused, night, token).ConfigureAwait(false);
+        return await MakeAsync(title, sources, old?.Refused, night, token).ConfigureAwait(false);
     }
 
     private List<BaseItem> Sources(BaseItem title)
@@ -193,9 +210,10 @@ public sealed class MomentMaker : Overnight.IOvernightJob
             .ToList();
     }
 
-    private async Task MakeAsync(BaseItem title, List<BaseItem> sources, IReadOnlyList<long>? refused, Overnight.OvernightNight night, CancellationToken token)
+    private async Task<bool> MakeAsync(BaseItem title, List<BaseItem> sources, IReadOnlyList<long>? refused, Overnight.OvernightNight night, CancellationToken token)
     {
         string? problem = null;
+        string? keptWhy = null;
         var version = Intros.IntroScanJob.VersionOf(sources[0]);
         foreach (var source in sources)
         {
@@ -221,8 +239,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
             {
                 if (night.Playing())
                 {
-                    Requeue(title.Id);
-                    return;
+                    return false;
                 }
 
                 FrameVerdict? verdict;
@@ -235,6 +252,10 @@ public sealed class MomentMaker : Overnight.IOvernightJob
                 {
                     looked.Add((at, verdict.Good));
                 }
+                else if (verdict != null)
+                {
+                    keptWhy ??= FrameLooker.WhyOf(verdict, at);
+                }
             }
 
             foreach (var (at, _) in looked.OrderByDescending(l => l.Good).Take(MomentRules.Tried))
@@ -243,13 +264,13 @@ public sealed class MomentMaker : Overnight.IOvernightJob
                 var look = await ClipCheck.CheckAsync(_looker, source, source.Path, start, end, hdr, night.Playing, token).ConfigureAwait(false);
                 if (look.Paused)
                 {
-                    Requeue(title.Id);
-                    return;
+                    return false;
                 }
 
                 if (look.KeptOut || look.Problem != null)
                 {
                     problem = look.Problem ?? problem;
+                    keptWhy ??= look.Why;
                     continue;
                 }
 
@@ -259,8 +280,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
                 var outcome = await night.FfmpegAsync(OpeningRules.Arguments(clip, picture, part), part, "a moment", token).ConfigureAwait(false);
                 if (outcome.Paused)
                 {
-                    Requeue(title.Id);
-                    return;
+                    return false;
                 }
 
                 if (outcome.Bytes > 0)
@@ -268,7 +288,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
                     File.Move(part, _store.PathOf(id), true);
                     _store.Put(title.Id, new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Id, version, DateTimeOffset.UtcNow, Calm: look.Calm, StartMs: start, Refused: refused));
                     TaskLog.Write(LogName, $"{title.Name}: made ({outcome.Bytes / 1024} KB)");
-                    return;
+                    return true;
                 }
 
                 problem = outcome.Problem;
@@ -276,12 +296,14 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         }
 
         var status = problem == null ? OpeningStatus.KeptOut : OpeningStatus.Failed;
-        _store.Put(title.Id, new OpeningClip(status, null, 0, null, version, DateTimeOffset.UtcNow, problem, Refused: refused));
-        TaskLog.Write(LogName, problem == null ? $"{title.Name}: no moment passed the filter" : $"{title.Name}: couldn't be made ({problem})", warning: problem != null);
+        _store.Put(title.Id, new OpeningClip(status, null, 0, null, version, DateTimeOffset.UtcNow, problem ?? keptWhy, Refused: refused));
+        TaskLog.Write(LogName, problem == null ? $"{title.Name}: no moment passed the filter ({keptWhy ?? "violence or nudity"})" : $"{title.Name}: couldn't be made ({problem})", warning: problem != null);
         if (problem != null)
         {
             _log.LogWarning("{Task}: {Title} couldn't be made: {Problem}", LogName, title.Name, problem);
         }
+
+        return true;
     }
 
     private void Requeue(Guid title) => _work = new Queue<Guid>(new[] { title }.Concat(_work));

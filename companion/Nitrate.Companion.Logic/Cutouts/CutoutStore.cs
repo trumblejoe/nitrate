@@ -25,6 +25,7 @@ public class CutoutStore
     private readonly Dictionary<string, string> _scenes = new();
     private readonly Dictionary<string, long> _sizes = new();
     private readonly long _maxBytes;
+    private bool _onMemory = true;
 
     /// <summary>Initializes a new instance of the <see cref="CutoutStore"/> class ([db] null: in memory only; [maxBytes]: the cap, smaller in tests).</summary>
     public CutoutStore(Nitrate.Companion.Storage.CompanionDb? db, string folder, long maxBytes = MaxBytes)
@@ -41,6 +42,17 @@ public class CutoutStore
         lock (_lock)
         {
             Trim(null);
+        }
+    }
+
+    /// <summary>Whether the admin has cutouts made ("Make cutouts", on unless turned off); off, the apps get none and nothing is made, the pictures kept.</summary>
+    public bool On
+    {
+        get => _db?.Pair("settings", "cutouts") is { } v ? v != "off" : _onMemory;
+        set
+        {
+            _onMemory = value;
+            _db?.PutPair("settings", "cutouts", value ? "on" : "off");
         }
     }
 
@@ -230,12 +242,17 @@ public class CutoutStore
         }
     }
 
+    /// <summary>Forgets [owner]'s cutouts and their pictures (clips turned off for the title); made again when asked for after they're back on.</summary>
+    public void Drop(Guid owner) => KeepOnly(new HashSet<Guid>(), owner);
+
     /// <summary>Forgets titles no longer in the library, and their pictures.</summary>
-    public void KeepOnly(ISet<Guid> present)
+    public void KeepOnly(ISet<Guid> present) => KeepOnly(present, null);
+
+    private void KeepOnly(ISet<Guid> present, Guid? only)
     {
         lock (_lock)
         {
-            var gone = _sets.Keys.Where(k => !present.Contains(k)).ToList();
+            var gone = _sets.Keys.Where(k => only is { } o ? k == o : !present.Contains(k)).ToList();
             foreach (var owner in gone)
             {
                 foreach (var c in _sets[owner].Cutouts)

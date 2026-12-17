@@ -214,14 +214,14 @@ fun CustomPageScreen(
 }
 
 /** Settings pages over the display profile: Display (how things look), While watching, What's shown. */
-enum class DisplayPage { LOOK, WATCHING, SHOWN, DETAILS }
+enum class DisplayPage { LOOK, WATCHING, SHOWN, DETAILS, CLIPS }
 
 private typealias PrefToggle = Triple<String, (DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>
 
 /** Display settings, in this TV's display profile and synced for the user; [page] picks which. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPage.LOOK, onMenuStops: () -> Unit = {}, onShown: () -> Unit = {}, onDetails: () -> Unit = {}, onPages: () -> Unit = {}, onEffects: () -> Unit = {}, onPrerolls: () -> Unit = {}) {
+fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPage.LOOK, onMenuStops: () -> Unit = {}, onShown: () -> Unit = {}, onDetails: () -> Unit = {}, onPages: () -> Unit = {}, onEffects: () -> Unit = {}, onPrerolls: () -> Unit = {}, onClips: () -> Unit = {}) {
     val prefs = LocalDisplayPrefs.current
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
@@ -629,6 +629,55 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     }
                 }
             }
+            DisplayPage.CLIPS -> {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.pages_clips), style = MaterialTheme.typography.displaySmall)
+                        Text(stringResource(R.string.pages_clips_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                item { Heading(stringResource(R.string.pages_clips_heading_clips), dev.nitrate.core.settings.SettingScope.PROFILE) }
+                item { Toggle(stringResource(R.string.pages_title_openings), stringResource(R.string.pages_title_openings_detail), prefs.titleOpenings, Modifier.focusRequester(first)) { update { it.copy(titleOpenings = !it.titleOpenings) } } }
+                item(key = "focus-clips") { Toggle(stringResource(R.string.pages_focus_clips), stringResource(R.string.pages_focus_clips_detail), prefs.focusClips) { update { it.copy(focusClips = !it.focusClips) } } }
+                item { Heading(stringResource(R.string.pages_clips_heading_cutouts)) }
+                item(key = "player-cutouts") { Toggle(stringResource(R.string.pages_player_cutouts), stringResource(R.string.pages_player_cutouts_detail), prefs.playerCutouts) { update { it.copy(playerCutouts = !it.playerCutouts) } } }
+                item {
+                    val details = dev.nitrate.core.pages.PageKeys.DETAILS
+                    Toggle(stringResource(R.string.pages_title_themes), stringResource(R.string.pages_title_themes_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, details)) {
+                        update { dev.nitrate.core.themes.TitleThemes.set(it, details, !dev.nitrate.core.themes.TitleThemes.on(it, details)) }
+                    }
+                }
+                item {
+                    val playlists = dev.nitrate.core.pages.PageKeys.PLAYLISTS
+                    Toggle(stringResource(R.string.pages_title_themes_playlists), stringResource(R.string.pages_title_themes_playlists_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, playlists)) {
+                        update { dev.nitrate.core.themes.TitleThemes.set(it, playlists, !dev.nitrate.core.themes.TitleThemes.on(it, playlists)) }
+                    }
+                }
+                item {
+                    val collections = dev.nitrate.core.pages.PageKeys.COLLECTIONS
+                    Toggle(stringResource(R.string.pages_title_themes_collections), stringResource(R.string.pages_title_themes_collections_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, collections)) {
+                        update { dev.nitrate.core.themes.TitleThemes.set(it, collections, !dev.nitrate.core.themes.TitleThemes.on(it, collections)) }
+                    }
+                }
+                item {
+                    val home = dev.nitrate.core.pages.PageKeys.HOME
+                    Toggle(stringResource(R.string.pages_title_themes_home), stringResource(R.string.pages_title_themes_home_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, home)) {
+                        update { dev.nitrate.core.themes.TitleThemes.set(it, home, !dev.nitrate.core.themes.TitleThemes.on(it, home)) }
+                    }
+                }
+                item { Heading(stringResource(R.string.pages_clips_heading_server)) }
+                item(key = "title-clips") { dev.nitrate.tv.ui.effects.TitleClipsOverview(container) }
+                item(key = "backdrop-test") {
+                    var testing by remember { mutableStateOf(false) }
+                    ListItem(
+                        selected = false, onClick = { testing = true },
+                        headlineContent = { Text(stringResource(R.string.pages_backdrop_test)) },
+                        supportingContent = { Text(stringResource(R.string.pages_backdrop_test_detail)) },
+                        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    )
+                    if (testing) dev.nitrate.tv.ui.effects.BackdropTest(onDismiss = { testing = false })
+                }
+            }
             DisplayPage.WATCHING -> {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -669,43 +718,13 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 item { Toggle(stringResource(R.string.pages_audio_description), null, prefs.describedAudio) { update { it.copy(describedAudio = !it.describedAudio) } } }
                 item { Toggle(stringResource(R.string.pages_theme_music), null, prefs.themeMusic ?: true) { update { it.copy(themeMusic = !(it.themeMusic ?: true)) } } }
                 item { Toggle(stringResource(R.string.pages_theme_videos), stringResource(R.string.pages_theme_videos_detail), prefs.themeVideos) { update { it.copy(themeVideos = !it.themeVideos) } } }
-                item { Toggle(stringResource(R.string.pages_title_openings), stringResource(R.string.pages_title_openings_detail), prefs.titleOpenings) { update { it.copy(titleOpenings = !it.titleOpenings) } } }
-                if (prefs.titleOpenings) item(key = "opening-clips") { dev.nitrate.tv.ui.effects.OpeningClipsStatus(container) }
-                item(key = "focus-clips") { Toggle(stringResource(R.string.pages_focus_clips), stringResource(R.string.pages_focus_clips_detail), prefs.focusClips) { update { it.copy(focusClips = !it.focusClips) } } }
-                item(key = "player-cutouts") { Toggle(stringResource(R.string.pages_player_cutouts), stringResource(R.string.pages_player_cutouts_detail), prefs.playerCutouts) { update { it.copy(playerCutouts = !it.playerCutouts) } } }
-                item(key = "backdrop-test") {
-                    var testing by remember { mutableStateOf(false) }
+                item(key = "clips") {
                     ListItem(
-                        selected = false, onClick = { testing = true },
-                        headlineContent = { Text(stringResource(R.string.pages_backdrop_test)) },
-                        supportingContent = { Text(stringResource(R.string.pages_backdrop_test_detail)) },
+                        selected = false, onClick = onClips,
+                        headlineContent = { Text(stringResource(R.string.pages_clips)) },
+                        supportingContent = { Text(stringResource(R.string.pages_clips_detail)) },
                         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
-                    if (testing) dev.nitrate.tv.ui.effects.BackdropTest(onDismiss = { testing = false })
-                }
-                item {
-                    val details = dev.nitrate.core.pages.PageKeys.DETAILS
-                    Toggle(stringResource(R.string.pages_title_themes), stringResource(R.string.pages_title_themes_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, details)) {
-                        update { dev.nitrate.core.themes.TitleThemes.set(it, details, !dev.nitrate.core.themes.TitleThemes.on(it, details)) }
-                    }
-                }
-                item {
-                    val playlists = dev.nitrate.core.pages.PageKeys.PLAYLISTS
-                    Toggle(stringResource(R.string.pages_title_themes_playlists), stringResource(R.string.pages_title_themes_playlists_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, playlists)) {
-                        update { dev.nitrate.core.themes.TitleThemes.set(it, playlists, !dev.nitrate.core.themes.TitleThemes.on(it, playlists)) }
-                    }
-                }
-                item {
-                    val collections = dev.nitrate.core.pages.PageKeys.COLLECTIONS
-                    Toggle(stringResource(R.string.pages_title_themes_collections), stringResource(R.string.pages_title_themes_collections_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, collections)) {
-                        update { dev.nitrate.core.themes.TitleThemes.set(it, collections, !dev.nitrate.core.themes.TitleThemes.on(it, collections)) }
-                    }
-                }
-                item {
-                    val home = dev.nitrate.core.pages.PageKeys.HOME
-                    Toggle(stringResource(R.string.pages_title_themes_home), stringResource(R.string.pages_title_themes_home_detail), dev.nitrate.core.themes.TitleThemes.on(prefs, home)) {
-                        update { dev.nitrate.core.themes.TitleThemes.set(it, home, !dev.nitrate.core.themes.TitleThemes.on(it, home)) }
-                    }
                 }
                 // The group's conversation in the player (it was in What's shown).
                 item { Toggle(stringResource(R.string.pages_group_chat), stringResource(R.string.pages_group_chat_detail), prefs.chatOn) { update { it.copy(chatOn = !it.chatOn) } } }

@@ -12,20 +12,6 @@ using Nitrate.Companion.Openings;
 
 namespace Nitrate.Companion.Api;
 
-/// <summary>One title's line in the list of moments.</summary>
-/// <param name="ItemId">The film or show.</param>
-/// <param name="Name">Its name.</param>
-/// <param name="Status">An <see cref="OpeningStatus"/>.</param>
-/// <param name="Bytes">Its moment's size, when ready.</param>
-public record MomentTitleOut(Guid ItemId, string Name, string Status, long Bytes);
-
-/// <summary>The moments of the films and shows the caller can see, and when the server makes them.</summary>
-/// <param name="On">Whether the admin has moments made.</param>
-/// <param name="StartHour">The hour work starts from (server time).</param>
-/// <param name="EndHour">The hour it stops by.</param>
-/// <param name="Titles">Each title, by name.</param>
-public record MomentsOut(bool On, int StartHour, int EndHour, IReadOnlyList<MomentTitleOut> Titles);
-
 /// <summary>
 /// Moment clips (feature <c>momentclips</c>): for each film and show, a short, silent 720p clip of a good
 /// moment from early in the film or its first episode, made overnight (<see cref="MomentMaker"/>) and
@@ -43,36 +29,15 @@ public class MomentsController : ControllerBase
     private readonly OpeningStore _store;
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
-    private readonly Nitrate.Companion.Overnight.OvernightWork _overnight;
+    private readonly Nitrate.Companion.Clips.TitleSwitches _switches;
 
     /// <summary>Initializes a new instance of the <see cref="MomentsController"/> class.</summary>
-    public MomentsController(MomentStore store, ILibraryManager library, IUserManager users, Nitrate.Companion.Overnight.OvernightWork overnight)
+    public MomentsController(MomentStore store, ILibraryManager library, IUserManager users, Nitrate.Companion.Clips.TitleSwitches switches)
     {
         _store = store.Clips;
         _library = library;
         _users = users;
-        _overnight = overnight;
-    }
-
-    /// <summary>Every film and show the caller can see, with where its moment stands.</summary>
-    [HttpGet]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public ActionResult<MomentsOut> List()
-    {
-        if (Caller() is not { } user)
-        {
-            return Unauthorized();
-        }
-
-        var all = _store.All;
-        var hours = _overnight.Settings;
-        var titles = _library.GetItemList(new InternalItemsQuery(user) { IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series }, Recursive = true, IsVirtualItem = false })
-            .OrderBy(t => t.SortName ?? t.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(t => all.GetValueOrDefault(t.Id) is { } c
-                ? new MomentTitleOut(t.Id, t.Name, c.Status, c.Status == OpeningStatus.Ready ? c.Bytes : 0)
-                : new MomentTitleOut(t.Id, t.Name, OpeningStatus.Waiting, 0))
-            .ToList();
-        return Ok(new MomentsOut(_store.Settings.On, hours.StartHour, hours.EndHour, titles));
+        _switches = switches;
     }
 
     /// <summary>The moment of the film, or of the show [itemId] belongs to; asking moves a title without one up tonight's list.</summary>
@@ -92,7 +57,7 @@ public class MomentsController : ControllerBase
             return NotFound();
         }
 
-        if (!_store.Settings.On)
+        if (!_store.Settings.On || _switches.IsOff(title.Id))
         {
             return Ok(new OpeningOut("off", null, 0));
         }

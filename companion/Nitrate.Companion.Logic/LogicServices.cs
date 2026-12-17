@@ -190,6 +190,8 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Cutouts.CutoutStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "cutouts")));
+        // The admin's per-title switch for cutouts, openings and moments alike.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Clips.TitleSwitches(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton<Nitrate.Companion.Cutouts.CutoutMaker>();
         // Opening clips: made overnight, downloaded once by each app.
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Openings.OpeningStore(

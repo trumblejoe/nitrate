@@ -35,16 +35,20 @@ class TitleOpeningsTest {
     }
 
     @Test
-    fun theListCountsEachStatusAndSizesClipsInMegabytes() {
-        val report = OpeningsReport(true, 2, 6, listOf(
-            OpeningShow("a", "A", OpeningStatus.READY, 7_759_462),
-            OpeningShow("b", "B", OpeningStatus.WAITING, 0),
-            OpeningShow("c", "C", OpeningStatus.READY, 1_048_576),
+    fun theOverviewCountsTitlesWithClipsAndSizesClipsInMegabytes() {
+        val overview = TitleClipsOverview(true, true, true, 2, 6, false, listOf(
+            TitleClipLine("a", "A", false, false, false, OpeningStatus.READY, OpeningStatus.WAITING, 0),
+            TitleClipLine("b", "B", true, false, false, null, OpeningStatus.READY, 3),
+            TitleClipLine("c", "C", false, true, false, OpeningStatus.KEPT_OUT, OpeningStatus.NONE, 0),
         ))
-        assertEquals(2, report.count(OpeningStatus.READY))
-        assertEquals("7.4", report.shows[0].megabytes)
-        assertEquals("1.0", report.shows[2].megabytes)
-        assertEquals("0.0", report.shows[1].megabytes)
+        assertEquals(2, overview.withClips)
+        assertEquals("7.4", megabytesOf(7_759_462))
+        assertEquals("1.0", TitleClipPart(OpeningStatus.READY, 1_048_576).megabytes)
+        assertEquals("0.0", megabytesOf(0))
+        val detail = TitleClipDetail("a", "A", false, false, false, true, TitleClipPart(OpeningStatus.READY), TitleClipPart(OpeningStatus.WAITING), TitleCutoutsPart())
+        assertFalse(detail.anyRefused)
+        assertTrue(detail.copy(moment = TitleClipPart(OpeningStatus.READY, refused = 1)).anyRefused)
+        assertTrue(detail.copy(opening = TitleClipPart(OpeningStatus.REFUSED)).anyRefused)
     }
 
     @Test

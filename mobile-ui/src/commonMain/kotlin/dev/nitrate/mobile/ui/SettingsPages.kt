@@ -282,6 +282,11 @@ import dev.nitrate.mobile.ui.res.settings_pages_title_openings
 import dev.nitrate.mobile.ui.res.settings_pages_player_cutouts
 import dev.nitrate.mobile.ui.res.settings_pages_player_cutouts_detail
 import dev.nitrate.mobile.ui.res.settings_pages_title_openings_detail
+import dev.nitrate.mobile.ui.res.settings_pages_clips
+import dev.nitrate.mobile.ui.res.settings_pages_clips_detail
+import dev.nitrate.mobile.ui.res.settings_pages_clips_intro
+import dev.nitrate.mobile.ui.res.settings_pages_clips_heading_clips
+import dev.nitrate.mobile.ui.res.settings_pages_clips_heading_server
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_detail
 import dev.nitrate.mobile.ui.res.settings_pages_title_themes_home
@@ -334,6 +339,8 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
     val headingBurnIn = stringResource(Res.string.settings_pages_heading_burn_in)
     val headingServerAccount = stringResource(Res.string.settings_pages_heading_server_account)
     val headingProfile = dev.nitrate.core.settings.SettingScope.PROFILE.label(tv = false, profile).text()
+    val headingClips = stringResource(Res.string.settings_pages_clips_heading_clips)
+    val headingServer = stringResource(Res.string.settings_pages_clips_heading_server)
     val headingAllDevices = stringResource(Res.string.settings_pages_heading_all_devices)
     val headingThisDevice = stringResource(Res.string.settings_pages_heading_this_device)
     // Formats: every format, or only those changed from Automatic.
@@ -585,11 +592,18 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
             SettingsPage.WATCHING -> {
                 // Each heading names where its settings apply, so no tag repeating it underneath.
                 heading(headingProfile)
-                watchingSettings(prefs, updatePrefs)
+                watchingSettings(prefs, updatePrefs) { pane?.invoke(SettingsPage.CLIPS) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.CLIPS.name)) }
                 heading(headingAllDevices)
                 item { Toggle(stringResource(Res.string.settings_pages_hide_spoilers), null, prefs.hideSpoilers) { v -> updatePrefs { it.copy(hideSpoilers = v) } } }
                 heading(headingThisDevice)
                 item { Toggle(stringResource(Res.string.settings_pages_still_watching), stringResource(Res.string.settings_pages_still_watching_detail), playback.askStillWatching) { v -> updatePlayback { it.copy(askStillWatching = v) } } }
+            }
+            SettingsPage.CLIPS -> {
+                item { Text(stringResource(Res.string.settings_pages_clips_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                heading(headingClips, dev.nitrate.core.settings.SettingScope.PROFILE, profile)
+                clipsSettings(prefs, updatePrefs)
+                heading(headingServer)
+                item(key = "title-clips") { TitleClipsOverview() }
             }
             SettingsPage.NOTIFICATIONS -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
@@ -755,7 +769,7 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
 }
 
 /** What Nitrate does around what you play (display profile settings). */
-internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
+internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit, onClips: () -> Unit) {
     // The group's conversation in the player (it was in What's shown).
     item(key = "group_chat") { Toggle(stringResource(Res.string.settings_pages_group_chat), stringResource(Res.string.settings_pages_group_chat_detail), prefs.chatOn) { v -> update { it.copy(chatOn = v) } } }
     item(key = "credit_scenes") {
@@ -785,10 +799,14 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
     if (dev.nitrate.mobile.platform.playsThemeVideos) item(key = "theme-videos") {
         Toggle(stringResource(Res.string.settings_pages_theme_videos), stringResource(Res.string.settings_pages_theme_videos_detail), prefs.themeVideos) { v -> update { it.copy(themeVideos = v) } }
     }
+    item(key = "clips") { Link(stringResource(Res.string.settings_pages_clips), stringResource(Res.string.settings_pages_clips_detail), onClips) }
+}
+
+/** Clips and cutouts (display profile settings): clips behind titles, cutouts in the player and title themes; the overview of what the server made comes after. */
+internal fun LazyListScope.clipsSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
     if (dev.nitrate.mobile.platform.playsThemeVideos) item(key = "title-openings") {
         Toggle(stringResource(Res.string.settings_pages_title_openings), stringResource(Res.string.settings_pages_title_openings_detail), prefs.titleOpenings) { v -> update { it.copy(titleOpenings = v) } }
     }
-    if (dev.nitrate.mobile.platform.playsThemeVideos && prefs.titleOpenings) item(key = "opening-clips") { OpeningClipsStatus() }
     item(key = "player-cutouts") {
         Toggle(stringResource(Res.string.settings_pages_player_cutouts), stringResource(Res.string.settings_pages_player_cutouts_detail), prefs.playerCutouts) { v -> update { it.copy(playerCutouts = v) } }
     }

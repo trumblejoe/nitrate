@@ -144,13 +144,14 @@ public class OpeningClipTests
         Assert.Equal(new OpeningSettings(false, 0), store.Settings);
 
         var page = Nitrate.Companion.Api.SettingsController.Page(new Nitrate.Companion.Insights.ChatKeepingSettings(), [], openings: store.Settings, hours: new OvernightSettings(1, 5));
-        var section = page.Sections.Single(s => s.Title == "Overnight work");
+        var section = page.Sections.Single(s => s.Title == "Clips and cutouts");
         Assert.Equal(
-            new[] { "Overnight.StartHour", "Overnight.EndHour", "Openings.On", "Openings.MaxMegabytes", "Moments.On", "Moments.MaxMegabytes" },
+            new[] { "Overnight.StartHour", "Overnight.EndHour", "Cutouts.On", "Openings.On", "Openings.MaxMegabytes", "Moments.On", "Moments.MaxMegabytes" },
             section.Fields.Select(f => f.Key));
         Assert.Equal(1, section.Fields[0].Value.GetInt32());
-        Assert.False(section.Fields[2].Value.GetBoolean());
-        Assert.Equal(1024, section.Fields[5].Value.GetInt32());
+        Assert.False(section.Fields[3].Value.GetBoolean());
+        Assert.Equal(1024, section.Fields[6].Value.GetInt32());
+        Assert.True(section.Fields[2].Value.GetBoolean());
     }
 
     [Fact]
@@ -208,5 +209,159 @@ public class OpeningClipTests
         Assert.Empty(Nitrate.Companion.Moments.MomentRules.Times(60_000, true, null));
         // A film is its own source; a show's are its first season's first episodes.
         Assert.Equal(new[] { "film" }, Nitrate.Companion.Moments.MomentRules.SourcesOf(true, "film", Array.Empty<string>(), _ => null, _ => null));
+    }
+
+    private sealed class NowJob(params bool[] answers) : IOvernightJob
+    {
+        private int _asked;
+
+        public List<Guid> Made { get; } = new();
+
+        public Task<bool> StepAsync(OvernightNight night, CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public Task<bool> MakeNowAsync(Guid title, OvernightNight night, CancellationToken cancellationToken)
+        {
+            var done = _asked < answers.Length ? answers[_asked] : true;
+            _asked++;
+            if (done)
+            {
+                Made.Add(title);
+            }
+
+            return Task.FromResult(done);
+        }
+    }
+
+    [Fact]
+    public void MakeNowRunsEveryJobOutsideTheHoursAndCarriesOnWhereAPlayStoppedIt()
+    {
+        var cutouts = new NowJob();
+        var openings = new NowJob(false, true);
+        var moments = new NowJob();
+        var work = new OvernightWork(null, null, null, new IOvernightJob[] { cutouts, openings, moments }, null);
+        var title = Guid.NewGuid();
+        var afternoon = new DateTime(2026, 12, 17, 14, 0, 0);
+        Assert.False(work.StepAsync(afternoon, CancellationToken.None).Result);
+
+        work.MakeNow(title);
+        work.MakeNow(title);
+        Assert.True(work.MakingNow(title));
+        // Stopped at the openings by a play: still waiting, the cutouts not made twice.
+        Assert.False(work.StepAsync(afternoon, CancellationToken.None).Result);
+        Assert.True(work.MakingNow(title));
+        Assert.True(work.StepAsync(afternoon, CancellationToken.None).Result);
+        Assert.Equal(new[] { title }, cutouts.Made);
+        Assert.Equal(new[] { title }, openings.Made);
+        Assert.Equal(new[] { title }, moments.Made);
+        Assert.False(work.MakingNow(title));
+        Assert.False(work.StepAsync(afternoon, CancellationToken.None).Result);
+    }
+
+    [Fact]
+    public void ATitleTurnedOffStaysOffAcrossARestart()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "nitrate-switches-" + Guid.NewGuid().ToString("N") + ".db");
+        try
+        {
+            var title = Guid.NewGuid();
+            using (var db = new Nitrate.Companion.Storage.CompanionDb(path))
+            {
+                var switches = new Nitrate.Companion.Clips.TitleSwitches(db);
+                Assert.False(switches.IsOff(title));
+                switches.Set(title, true);
+                Assert.True(switches.IsOff(title));
+            }
+
+            using (var db = new Nitrate.Companion.Storage.CompanionDb(path))
+            {
+                var switches = new Nitrate.Companion.Clips.TitleSwitches(db);
+                Assert.True(switches.IsOff(title));
+                Assert.Contains(title, switches.Off);
+                switches.Set(title, false);
+                Assert.False(new Nitrate.Companion.Clips.TitleSwitches(db).IsOff(title));
+            }
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void RestoreBringsBackWhatNotThisClipTook()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "nitrate-openings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var store = new OpeningStore(null, folder);
+            var show = Guid.NewGuid();
+            Assert.False(store.Restore(show));
+            var id = new string('a', 32);
+            File.WriteAllBytes(store.PathOf(id), new byte[10]);
+            store.Put(show, new OpeningClip(OpeningStatus.Ready, id, 10, Guid.NewGuid(), "v", DateTimeOffset.UtcNow, StartMs: 30_000));
+            store.Refuse(show, id, DateTimeOffset.UtcNow);
+            Assert.True(store.Restore(show));
+            var after = store.Get(show)!;
+            // Made again overnight: waiting, its version forgotten, nothing refused.
+            Assert.Equal(OpeningStatus.Waiting, after.Status);
+            Assert.Equal(string.Empty, after.Version);
+            Assert.Null(after.Refused);
+            Assert.False(store.Restore(show));
+
+            // A moment made again elsewhere keeps its clip; only the refusals go.
+            var moment = Guid.NewGuid();
+            store.Put(moment, new OpeningClip(OpeningStatus.Ready, null, 0, null, "v", DateTimeOffset.UtcNow, Refused: new long[] { 5 }));
+            Assert.True(store.Restore(moment));
+            Assert.Equal(OpeningStatus.Ready, store.Get(moment)!.Status);
+            Assert.Null(store.Get(moment)!.Refused);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void TheOverviewSaysWhyTheFilterLeftSomethingOut()
+    {
+        var verdict = new Nitrate.Companion.Clips.FrameVerdict(true, 0.9, new Dictionary<string, double> { ["blood"] = 0.62, ["weapon"] = 0.2 }, 0);
+        Assert.Equal("blood 0.62 at 12:04", Nitrate.Companion.Clips.FrameLooker.WhyOf(verdict, 724_000));
+        Assert.Equal("blood 0.62 at 1:00:05", Nitrate.Companion.Clips.FrameLooker.WhyOf(verdict, 3_605_000));
+        var together = new Nitrate.Companion.Clips.FrameVerdict(true, 0.7, new Dictionary<string, double> { ["blood"] = 0.3, ["fight"] = 0.3 }, 0);
+        Assert.Equal("all together 0.70 at 0:02", Nitrate.Companion.Clips.FrameLooker.WhyOf(together, 2_000));
+        Assert.Equal("[GUNSHOTS]", Nitrate.Companion.Clips.SdhCues.FirstCue("1\n00:00:01,000 --> 00:00:02,000\n[GUNSHOTS]\n"));
+        Assert.Null(Nitrate.Companion.Clips.SdhCues.FirstCue("[birds singing]"));
+        Assert.Equal("3 made; too small (2), kept out by the filter: blood", Nitrate.Companion.Cutouts.CutoutMaker.SaidOf(3, new[] { "too small", "kept out by the filter: blood", "too small" }));
+        Assert.Equal("0 made", Nitrate.Companion.Cutouts.CutoutMaker.SaidOf(0, Array.Empty<string>()));
+    }
+
+    [Fact]
+    public void CutoutsCanBeTurnedOffAndATitlesDroppedAlone()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "nitrate-cutouts-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var store = new Nitrate.Companion.Cutouts.CutoutStore(null, folder);
+            Assert.True(store.On);
+            store.On = false;
+            Assert.False(store.On);
+            var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
+            File.WriteAllBytes(Path.Combine(folder, "a.webp"), new byte[4]);
+            File.WriteAllBytes(Path.Combine(folder, "b.webp"), new byte[4]);
+            store.Replace(a, new Nitrate.Companion.Cutouts.CutoutSet("v", new[] { new Nitrate.Companion.Cutouts.Cutout("a", "backdrop", a, 1, 1, "a.webp", 1) }, DateTimeOffset.UtcNow));
+            store.Replace(b, new Nitrate.Companion.Cutouts.CutoutSet("v", new[] { new Nitrate.Companion.Cutouts.Cutout("b", "backdrop", b, 1, 1, "b.webp", 1) }, DateTimeOffset.UtcNow));
+            store.Drop(a);
+            Assert.Null(store.Get(a));
+            Assert.False(File.Exists(Path.Combine(folder, "a.webp")));
+            Assert.NotNull(store.Get(b));
+            Assert.True(File.Exists(Path.Combine(folder, "b.webp")));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 }

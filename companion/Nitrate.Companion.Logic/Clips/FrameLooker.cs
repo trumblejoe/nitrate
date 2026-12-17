@@ -10,7 +10,7 @@ namespace Nitrate.Companion.Clips;
 /// <param name="Calm">Every frame is calm enough for a child's profile.</param>
 /// <param name="Good">How good a moment it looks, on average (0 to 1).</param>
 /// <param name="Problem">Why it couldn't be looked at (no engine, no frames), for the log.</param>
-public sealed record ClipLook(bool Paused, bool KeptOut, bool Calm, double Good, string? Problem = null);
+public sealed record ClipLook(bool Paused, bool KeptOut, bool Calm, double Good, string? Problem = null, string? Why = null);
 
 /// <summary>
 /// The clip pipeline's eyes: reads frames with the server's ffmpeg (CLIP's 224 square, the middle of
@@ -114,7 +114,7 @@ public sealed class FrameLooker
 
             if (verdict.KeptOut)
             {
-                return new ClipLook(false, true, false, 0);
+                return new ClipLook(false, true, false, 0, Why: WhyOf(verdict, at));
             }
 
             calm &= verdict.Calm;
@@ -124,5 +124,16 @@ public sealed class FrameLooker
         return good.Count == 0
             ? new ClipLook(false, false, false, 0, "no frames could be read") // English on purpose: the server's log and the admin's task log only
             : new ClipLook(false, false, calm, good.Average());
+    }
+
+    /// <summary>Why [verdict] kept a frame at [ms] out, for the admin's overview: its likeliest kind, how sure, and where ("blood 0.62 at 12:04").</summary>
+    public static string WhyOf(FrameVerdict verdict, long ms)
+    {
+        var top = verdict.Kinds.OrderByDescending(k => k.Value).FirstOrDefault();
+        var alone = top.Key != null && top.Value >= (top.Key == "nudity" ? FrameJudge.NudityLimit : FrameJudge.KindLimit);
+        var (kind, score) = alone ? (top.Key!, top.Value) : ("all together", verdict.Total);
+        var at = TimeSpan.FromMilliseconds(ms);
+        var time = at.TotalHours >= 1 ? at.ToString(@"h\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture) : at.ToString(@"m\:ss", System.Globalization.CultureInfo.InvariantCulture);
+        return kind + " " + score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " at " + time; // English on purpose: the filter's own words for the admin, like the task log
     }
 }

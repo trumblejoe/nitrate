@@ -142,6 +142,10 @@ internal fun MorePanel(
                 if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.FEATURE in features && !easyMode) {
                     add(Triple(makeTrackLabel, null, { open = "maketrack" }))
                 }
+                // Admins: what the server made for this title (clips and cutouts), with Make now, the title's switch and Restore.
+                if (container?.account?.value?.isAdmin == true && "titleclips" in features && !easyMode && item.kind in dev.nitrate.core.themes.TitleOpenings.KINDS) {
+                    add(Triple(stringResource(R.string.details_more_title_clips), null, { open = "titleclips" }))
+                }
                 // The same for every episode of a show or season, made on the server.
                 if (makesTracksFor(item) && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.BATCH_FEATURE in features && !easyMode) {
                     add(Triple(makeTracksLabel, null, { open = "maketracks" }))
@@ -167,6 +171,7 @@ internal fun MorePanel(
         "add" -> dev.nitrate.tv.ui.lists.AddToListDialog(repository, item, canCollect, onDismiss)
         "ttheme" -> if (themeChoices != null && themeChoice != null) TitleThemeDialog(themeChoice, { themeChoices.save(themeOwner, it) }, onDismiss)
         "comic" -> dev.nitrate.tv.ui.comics.ComicInfoDialog(repository, item, onDismiss)
+        "titleclips" -> if (container != null) dev.nitrate.tv.ui.effects.TitleClipPanel(container, item.id, onDismiss)
         "notclip" -> if (container != null && clip != null) NotThisClipDialog(clip.first, { container.themeVideos.refuse(item) }, onDismiss)
         "together" -> if (container != null) {
             val info by container.partners.collectAsState()

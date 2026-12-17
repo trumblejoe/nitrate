@@ -14,6 +14,9 @@ public static partial class SdhCues
     /// <summary>Whether a subtitle text has a bracketed cue of violence or sex.</summary>
     public static bool KeepsOut(string subtitles) => Cue().IsMatch(subtitles);
 
+    /// <summary>The first cue that keeps a clip out ("[gunshots]"), for the admin's overview; null when none does.</summary>
+    public static string? FirstCue(string subtitles) => Cue().Match(subtitles) is { Success: true } m ? m.Value : null;
+
     /// <summary>ffmpeg's arguments for a text subtitle stream's cues between two times, written as SRT.</summary>
     /// <param name="path">The file holding it: the video (an embedded stream) or the subtitle file (external).</param>
     /// <param name="stream">Its index in <paramref name="path"/> (0 for an external file).</param>

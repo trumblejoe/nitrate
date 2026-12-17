@@ -2807,6 +2807,10 @@ class ScreenshotTest {
         })
     }
 
+    @Test fun clipsAndCutouts() = shoot("phone-clips-settings", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(titleOpenings = true)) }) { SettingsPageScreen(it, SettingsPage.CLIPS) }
+
+    @Test fun titleClipSheet() = shoot("phone-title-clip-sheet", wholeScreen = true) { dev.nitrate.mobile.ui.TitleClipSheet(it.container, "series-1", onDismiss = {}) }
+
     @Test fun whileWatching() = shoot("phone-while-watching", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { SettingsPageScreen(it, SettingsPage.WATCHING) }
 
     @Test fun spoilerFree() = shoot("phone-series-spoilers", setup = { c ->

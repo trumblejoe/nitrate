@@ -91,14 +91,71 @@ data class OpeningClipAnswer(val status: OpeningStatus, val id: String? = null, 
 /** The two kinds of clip the Companion makes: a show's opening, a title's moment. */
 enum class ClipKind { OPENING, MOMENT }
 
-/** One show's line in the list of opening clips. */
-data class OpeningShow(val showId: String, val name: String, val status: OpeningStatus, val bytes: Long) {
-    /** Its clip's size in megabytes, to one decimal place ("7.4"). */
-    val megabytes: String get() = ((bytes * 10 + 524_288) / 1_048_576).let { "${it / 10}.${it % 10}" }
+/** A size in megabytes, to one decimal place ("7.4"). */
+fun megabytesOf(bytes: Long): String = ((bytes * 10 + 524_288) / 1_048_576).let { "${it / 10}.${it % 10}" }
+
+/**
+ * One title's line in Clips and cutouts' overview (`GET /Nitrate/TitleClips`): where its opening
+ * (a show's only; null for a film), moment and cutouts stand, whether an admin turned them off for
+ * it, and whether Make now is on it.
+ */
+data class TitleClipLine(
+    val id: String,
+    val name: String,
+    val film: Boolean,
+    val off: Boolean,
+    val making: Boolean,
+    val opening: OpeningStatus?,
+    val moment: OpeningStatus,
+    val cutouts: Int,
+)
+
+/** Everything the Companion makes overnight for the titles this account can see, how it's set, and whether this account may act on a title. */
+data class TitleClipsOverview(
+    val cutoutsOn: Boolean,
+    val openingsOn: Boolean,
+    val momentsOn: Boolean,
+    val startHour: Int,
+    val endHour: Int,
+    val admin: Boolean,
+    val titles: List<TitleClipLine>,
+) {
+    /** How many titles have a clip (an opening or a moment) ready. */
+    val withClips: Int get() = titles.count { it.opening == OpeningStatus.READY || it.moment == OpeningStatus.READY }
 }
 
-/** The opening clips of the shows this account can see, and the server's hours for making them. */
-data class OpeningsReport(val on: Boolean, val startHour: Int, val endHour: Int, val shows: List<OpeningShow>) {
-    /** How many shows stand at [status]. */
-    fun count(status: OpeningStatus) = shows.count { it.status == status }
+/**
+ * One clip of a title as the overview shows it: [from] the episode it came from ("S1E2"), [why] the
+ * filter's or ffmpeg's own words for why it was left out or couldn't be made (English, technical:
+ * "blood 0.62 at 12:04", "[GUNSHOTS]"), and how often someone chose "Not this clip" ([refused]).
+ */
+data class TitleClipPart(
+    val status: OpeningStatus,
+    val bytes: Long = 0,
+    val calm: Boolean = false,
+    val from: String? = null,
+    val startMs: Long = 0,
+    val why: String? = null,
+    val refused: Int = 0,
+) {
+    val megabytes: String get() = megabytesOf(bytes)
+}
+
+/** A title's cutouts as the overview shows them; [said] and [problem] are the server's own words (English). */
+data class TitleCutoutsPart(val backdrops: Int = 0, val frames: Int = 0, val said: String? = null, val problem: String? = null)
+
+/** Everything made for one title (`GET /Nitrate/TitleClips/{itemId}`). */
+data class TitleClipDetail(
+    val id: String,
+    val name: String,
+    val film: Boolean,
+    val off: Boolean,
+    val making: Boolean,
+    val admin: Boolean,
+    val opening: TitleClipPart?,
+    val moment: TitleClipPart,
+    val cutouts: TitleCutoutsPart,
+) {
+    /** Whether anything was taken by "Not this clip" (an admin can bring it back). */
+    val anyRefused: Boolean get() = (opening?.refused ?: 0) > 0 || moment.refused > 0 || opening?.status == OpeningStatus.REFUSED || moment.status == OpeningStatus.REFUSED
 }

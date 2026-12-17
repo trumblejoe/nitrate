@@ -27,12 +27,14 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
     private readonly IMediaSegmentManager _segments;
     private readonly ILogger<OpeningMaker> _log;
     private readonly Nitrate.Companion.Clips.FrameLooker _looker;
+    private readonly Nitrate.Companion.Clips.TitleSwitches? _switches;
     private DateOnly? _lookedOn;
     private Queue<Guid> _work = new();
 
     /// <summary>Initializes a new instance of the <see cref="OpeningMaker"/> class.</summary>
-    public OpeningMaker(OpeningStore store, ILibraryManager library, IMediaSegmentManager segments, ILogger<OpeningMaker> log, Nitrate.Companion.Clips.FrameLooker? looker = null)
+    public OpeningMaker(OpeningStore store, ILibraryManager library, IMediaSegmentManager segments, ILogger<OpeningMaker> log, Nitrate.Companion.Clips.FrameLooker? looker = null, Nitrate.Companion.Clips.TitleSwitches? switches = null)
     {
+        _switches = switches;
         _looker = looker ?? new Nitrate.Companion.Clips.FrameLooker(null);
         _store = store;
         _library = library;
@@ -65,12 +67,27 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
             return false;
         }
 
-        if (_library.GetItemById(show) is Series series)
+        if (_library.GetItemById(show) is Series series && _switches?.IsOff(series.Id) != true
+            && !await LookAtAsync(series, settings, night, false, token).ConfigureAwait(false))
         {
-            await LookAtAsync(series, settings, night, token).ConfigureAwait(false);
+            // Someone started playing: this show goes back to the front for later tonight.
+            _work = new Queue<Guid>(new[] { series.Id }.Concat(_work));
         }
 
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> MakeNowAsync(Guid title, Overnight.OvernightNight night, CancellationToken token)
+    {
+        var settings = _store.Settings;
+        if (!settings.On || _switches?.IsOff(title) == true || _library.GetItemById(title) is not Series series)
+        {
+            return true;
+        }
+
+        TaskLog.Write(LogName, $"{series.Name}: made now, as asked");
+        return await LookAtAsync(series, settings, night, true, token).ConfigureAwait(false);
     }
 
     /// <summary>The shows, those asked for most recently first, then the rest newest added first; the library's gone ones forgotten.</summary>
@@ -86,8 +103,8 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
             .ToList();
     }
 
-    /// <summary>Looks at [series]: its clip made, made again, or left as it is.</summary>
-    private async Task LookAtAsync(Series series, OpeningSettings settings, Overnight.OvernightNight night, CancellationToken token)
+    /// <summary>Looks at [series]: its clip made, made again ([force]: whatever it was), or left as it is; false when stopped because someone played.</summary>
+    private async Task<bool> LookAtAsync(Series series, OpeningSettings settings, Overnight.OvernightNight night, bool force, CancellationToken token)
     {
         var old = _store.Get(series.Id);
         var sources = await SourcesAsync(series, token).ConfigureAwait(false);
@@ -98,32 +115,32 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
                 _store.Put(series.Id, new OpeningClip(OpeningStatus.None, null, 0, null, string.Empty, DateTimeOffset.UtcNow));
             }
 
-            return;
+            return true;
         }
 
         var version = OpeningRules.VersionOf(sources[0]);
-        if (old?.Status == OpeningStatus.Ready && old.Version == version && old.Id is { } id && File.Exists(_store.PathOf(id)))
+        if (!force && old?.Status == OpeningStatus.Ready && old.Version == version && old.Id is { } id && File.Exists(_store.PathOf(id)))
         {
-            return;
+            return true;
         }
 
-        if (old?.Status == OpeningStatus.Failed && old.Version == version && DateTimeOffset.UtcNow - old.At < OpeningRules.RetryAfter)
+        if (!force && old?.Status == OpeningStatus.Failed && old.Version == version && DateTimeOffset.UtcNow - old.At < OpeningRules.RetryAfter)
         {
-            return;
+            return true;
         }
 
-        // Kept out by the filter, or someone chose "Not this clip": not made again from the same episode.
-        if (old?.Status is OpeningStatus.KeptOut or OpeningStatus.Refused && old.Version == version)
+        // Someone chose "Not this clip" (until an admin restores it), or kept out by the filter (until made again on purpose): not made again from the same episode.
+        if ((old?.Status == OpeningStatus.Refused || (!force && old?.Status == OpeningStatus.KeptOut)) && old.Version == version)
         {
-            return;
+            return true;
         }
 
         if (!_store.MakeRoom(series.Id, settings.MaxBytes))
         {
-            return;
+            return true;
         }
 
-        await MakeAsync(series, sources, night, token).ConfigureAwait(false);
+        return await MakeAsync(series, sources, night, token).ConfigureAwait(false);
     }
 
     /// <summary>The openings [series]'s clip may be cut from, in order: its first season's first episodes' marked intros.</summary>
@@ -150,11 +167,12 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
         return sources;
     }
 
-    /// <summary>Makes [series]'s clip from the first of [sources] that makes one.</summary>
-    private async Task MakeAsync(Series series, List<OpeningSource> sources, Overnight.OvernightNight night, CancellationToken token)
+    /// <summary>Makes [series]'s clip from the first of [sources] that makes one; false when stopped because someone played.</summary>
+    private async Task<bool> MakeAsync(Series series, List<OpeningSource> sources, Overnight.OvernightNight night, CancellationToken token)
     {
         string? problem = null;
         var keptOut = false;
+        string? keptWhy = null;
         foreach (var source in sources)
         {
             var picture = PictureOf(source.Episode);
@@ -178,14 +196,14 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
                 : await Nitrate.Companion.Clips.ClipCheck.CheckAsync(_looker, episode, source.Path, source.StartMs, source.StartMs + length, OpeningRules.IsHdr(picture), night.Playing, token).ConfigureAwait(false);
             if (look.Paused)
             {
-                _work = new Queue<Guid>(new[] { series.Id }.Concat(_work));
-                return;
+                return false;
             }
 
             if (look.Problem != null || look.KeptOut)
             {
                 problem = look.Problem ?? problem;
                 keptOut |= look.KeptOut;
+                keptWhy ??= look.Why;
                 continue;
             }
 
@@ -194,9 +212,7 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
             var outcome = await night.FfmpegAsync(OpeningRules.Arguments(source, picture, part), part, "the opening", token).ConfigureAwait(false);
             if (outcome.Paused)
             {
-                // Someone started playing: this show goes back to the front for later tonight.
-                _work = new Queue<Guid>(new[] { series.Id }.Concat(_work));
-                return;
+                return false;
             }
 
             if (outcome.Bytes > 0)
@@ -204,7 +220,7 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
                 File.Move(part, _store.PathOf(id), true);
                 _store.Put(series.Id, new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Episode, OpeningRules.VersionOf(source), DateTimeOffset.UtcNow, Calm: look.Calm, StartMs: source.StartMs));
                 TaskLog.Write(LogName, $"{series.Name}: made ({outcome.Bytes / 1024} KB)");
-                return;
+                return true;
             }
 
             problem = outcome.Problem;
@@ -212,14 +228,15 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
 
         if (keptOut && problem == null)
         {
-            _store.Put(series.Id, new OpeningClip(OpeningStatus.KeptOut, null, 0, null, OpeningRules.VersionOf(sources[0]), DateTimeOffset.UtcNow));
-            TaskLog.Write(LogName, $"{series.Name}: left out by the filter (violence or nudity)");
-            return;
+            _store.Put(series.Id, new OpeningClip(OpeningStatus.KeptOut, null, 0, null, OpeningRules.VersionOf(sources[0]), DateTimeOffset.UtcNow, keptWhy));
+            TaskLog.Write(LogName, $"{series.Name}: left out by the filter ({keptWhy ?? "violence or nudity"})");
+            return true;
         }
 
         _store.Put(series.Id, new OpeningClip(OpeningStatus.Failed, null, 0, null, OpeningRules.VersionOf(sources[0]), DateTimeOffset.UtcNow, problem));
         TaskLog.Write(LogName, $"{series.Name}: couldn't be made ({problem})", warning: true);
         _log.LogWarning("{Task}: {Series} couldn't be made: {Problem}", LogName, series.Name, problem);
+        return true;
     }
 
     private SourcePicture? PictureOf(Guid episode)

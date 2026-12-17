@@ -145,6 +145,7 @@ import dev.nitrate.mobile.ui.res.settings_page_title_display
 import dev.nitrate.mobile.ui.res.settings_page_title_shown
 import dev.nitrate.mobile.ui.res.settings_page_title_details
 import dev.nitrate.mobile.ui.res.settings_page_title_watching
+import dev.nitrate.mobile.ui.res.settings_pages_clips
 import dev.nitrate.mobile.ui.res.settings_page_title_notifications
 import dev.nitrate.mobile.ui.res.settings_page_title_backup
 import dev.nitrate.mobile.ui.res.settings_page_title_family
@@ -161,6 +162,7 @@ enum class SettingsPage(val title: org.jetbrains.compose.resources.StringResourc
     SHOWN(Res.string.settings_page_title_shown),
     DETAILS(Res.string.settings_page_title_details),
     WATCHING(Res.string.settings_page_title_watching),
+    CLIPS(Res.string.settings_pages_clips),
     NOTIFICATIONS(Res.string.settings_page_title_notifications),
     BACKUP(Res.string.settings_page_title_backup),
     FAMILY(Res.string.settings_page_title_family),
@@ -329,6 +331,7 @@ internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.Set
         dev.nitrate.core.settings.SettingsPlace.DISPLAY_SHOWN -> page(SettingsPage.SHOWN)
         dev.nitrate.core.settings.SettingsPlace.DISPLAY_DETAILS -> page(SettingsPage.DETAILS)
         dev.nitrate.core.settings.SettingsPlace.WATCHING, dev.nitrate.core.settings.SettingsPlace.BEFORE_IT_PLAYS -> page(SettingsPage.WATCHING)
+        dev.nitrate.core.settings.SettingsPlace.CLIPS -> page(SettingsPage.CLIPS)
         dev.nitrate.core.settings.SettingsPlace.NOTIFICATIONS -> page(SettingsPage.NOTIFICATIONS)
         dev.nitrate.core.settings.SettingsPlace.BACKUP -> page(SettingsPage.BACKUP)
         dev.nitrate.core.settings.SettingsPlace.SETUP -> actions.container.setup.rerun()

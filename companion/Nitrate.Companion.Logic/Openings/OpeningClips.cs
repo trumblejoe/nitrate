@@ -294,6 +294,26 @@ public class OpeningStore
         }
     }
 
+    /// <summary>
+    /// Brings back what "Not this clip" took (the admin's Restore): the refusals are forgotten, and a
+    /// refused clip is made again overnight. False when nothing was refused.
+    /// </summary>
+    public bool Restore(Guid show)
+    {
+        lock (_lock)
+        {
+            if (_clips.GetValueOrDefault(show) is not { } old || (old.Status != OpeningStatus.Refused && (old.Refused?.Count ?? 0) == 0))
+            {
+                return false;
+            }
+
+            Keep(show, old.Status == OpeningStatus.Refused
+                ? old with { Status = OpeningStatus.Waiting, Version = string.Empty, Refused = null, At = DateTimeOffset.UtcNow }
+                : old with { Refused = null });
+            return true;
+        }
+    }
+
     /// <summary>Forgets [show]'s clip (its file too), keeping when it was asked for: it's made again when there's room.</summary>
     public void Drop(Guid show)
     {
