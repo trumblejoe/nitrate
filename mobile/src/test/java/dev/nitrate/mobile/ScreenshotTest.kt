@@ -2831,7 +2831,7 @@ class ScreenshotTest {
     @Test fun spoilerOverviewShow() {
         shoot("phone-spoiler-overview-show", setup = spoilerOverviews) { DetailsScreen(it, "series-1", null) }
         compose.onAllNodesWithText("Three seasons inside", substring = true).assertCountEquals(0)
-        compose.onAllNodesWithText("Plot hidden · Show").onFirst().assertExists()
+        compose.onAllNodesWithText("Description hidden").onFirst().assertExists()
     }
     @Test fun spoilerOverviewSeason() {
         shoot("phone-spoiler-overview-season", setup = spoilerOverviews) { DetailsScreen(it, "series-1", "season-2") }

@@ -800,7 +800,7 @@
     <!-- Details page header -->
     <string name="details_header_season_number">Season %1$s</string>
     <string name="details_header_by_artist">by %1$s</string>
-    <string name="details_header_plot_hidden">Plot hidden · Show</string>
+    <string name="details_header_plot_hidden">Description hidden</string>
     <string name="details_header_play">Play</string>
     <string name="details_header_shuffle">Shuffle</string>
     <string name="details_header_instant_mix">Instant mix</string>
@@ -981,5 +981,6 @@
     <string name="details_look_critics_spoken">Critic rating %1$s percent</string>
     <string name="details_look_written_by">Written by %1$s</string>
     <string name="details_look_directed_by">Directed by %1$s</string>
+    <string name="details_look_idle_hint">Press any button for details</string>
     <string name="details_look_percent">%1$s%%</string>
 </resources>

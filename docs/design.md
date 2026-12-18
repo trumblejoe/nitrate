@@ -1,0 +1,80 @@
+# Design: how Nitrate looks
+
+One set of rules for every app (TV, phone and tablet, iPhone and iPad, Windows), so a page drawn on one
+looks like the same page on the others. Feature docs say how each screen is built; this page says how it
+should look and why. A new screen, or a screen being reworked, follows it; where an existing screen
+doesn't yet, it moves over as it's touched (`docs/backlog.md`).
+
+The details looks (`docs/features/browsing.md` "Details looks") are where these rules started and are the
+reference for them; the design canvas the owner chose from showed the three ideas below as "C".
+
+## 1. The artwork comes first
+
+The title's artwork is the page. Words and controls sit along one edge of it, on a shade that is dark only
+where they are; the rest of the picture stays clear.
+
+- Shade the artwork where the words sit (the bottom, and a little more on the side the title is on), never
+  as a flat veil over the whole picture.
+- No frame or poster is needed when the artwork fills the screen (Full screen); a poster is one look among
+  others, not the default way to show a title.
+- Never blur a picture when a safe one exists. An unwatched episode shows its show's artwork, which gives
+  nothing away, rather than its own still blurred (`safeArtUrl`). Blur is the last resort, for a picture
+  that has no safe alternative (a card's own still, a chapter frame).
+- When a page is left alone, let the artwork have the screen (Artwork alone when idle, `IdleFade`): the
+  words and buttons fade, the title stays small in a corner with how to bring them back, and the first press
+  only brings them back. Never while a screen reader is on, and only on pages whose artwork fills the screen.
+
+## 2. Read above, act below
+
+A page has one order, top to bottom, and the same order on every app:
+
+1. **What it is:** the title (its look's type), and for an episode the show above it.
+2. **The facts, on one line:** year, rating, length, genres, the ratings (unless the look draws rings), and
+   when it ends.
+3. **The description:** two lines at most; OK (or a tap) opens the rest. Held back as a spoiler, it reads
+   "Description hidden" with the crossed-out eye, and the same press shows it (`HiddenDescription`).
+4. **Credits:** one quiet line ("Directed by …").
+5. **Everything to do, in one bar** under the words (`ButtonBar`): never buttons scattered between the
+   paragraphs.
+
+Inside the bar, always in this order: Resume or Play, From start, Trailer, Watched (or the group's mark),
+Favourite, More; then, after a divider, what Play starts with (Audio, Subtitles, Version, Chat) and a
+show's finish time. Where the bar is too narrow, what Play starts with takes a second line inside it.
+
+Text uses one colour in three strengths (the words, the facts, the quiet lines), not a new grey per line,
+and never link colours for plain facts. Spacing groups things: a small gap within a group, a large one
+between groups, never the same gap everywhere.
+
+## 3. One button style
+
+- Every button in a row is the same height, with its icon and its name inside it. Names never hang under a
+  button, and a button never hides its name until focused.
+- One bright button per page: the main action (Resume or Play). Everything else is dark glass
+  (`ButtonGlass`), never see-through, so it reads over any artwork.
+- Round, icon-only buttons only for what everyone knows by its mark: More. Its name is still spoken.
+- A choice (Audio, Subtitles, Version, Chat) is a button showing what it is over what's chosen, and opens
+  its choices beside itself (`AnchoredPanel`), not in a dialog in the middle of the screen. Inside the bar
+  these sit flat on its glass.
+- Bars and panels are drawn, not clipped, so a focused button can grow past their edge.
+
+## Glass, colour and motion
+
+- Panels, sheets, dialogs and bars are dark glass (core `look/DarkGlass`), tinted with the title's colour
+  where there is one (`LocalDialogTint`, TV's `LocalTint`).
+- The title's colour can drench the page (Colour from the artwork); it tints, it never replaces the
+  artwork.
+- Motion is slow and optional: drifting artwork, fades. Nothing moves when effects are off or reduced
+  motion is on (`TitleThemes.still`), and nothing that only moves carries information.
+- Glows and soft edges are radial fades, not blurs (older TVs draw `Modifier.blur` as a hard box).
+
+## Words
+
+The words rules in `CLAUDE.md` (Conventions) apply everywhere: professional, complete English from the
+strings files, Jellyfin's own terms, no emoji. On a page, say things with headings, marks and short labels
+("Description hidden"), not explanations.
+
+## Across the apps
+
+The same page has the same parts in the same order on every app; only the input differs (D-pad focus on
+TV, touch on the phone, pointer on Windows). TV is where a design is built first; the other apps follow
+(`docs/backlog.md` lists what hasn't moved over yet).

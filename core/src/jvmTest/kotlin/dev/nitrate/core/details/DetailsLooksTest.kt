@@ -81,4 +81,13 @@ class DetailsLooksTest {
         assertEquals("AM", DetailsLookFacts.initials("Ada Moreno"))
         assertEquals("JT", DetailsLookFacts.initials("J. R. R. Tolkien"))
     }
+
+    @Test
+    fun fadesOnlyWhereTheArtworkFillsTheScreen() {
+        assertTrue(DetailsLook.FULL_FRAME.style.fades)
+        assertTrue(DetailsLook.MOMENTS.style.toggled(DetailsTouch.IDLE_FADE).fades)
+        assertFalse(DetailsLook.POSTER.style.toggled(DetailsTouch.IDLE_FADE).fades)
+        assertFalse(DetailsLook.FULL_FRAME.style.toggled(DetailsTouch.IDLE_FADE).fades)
+        assertFalse(DetailsLook.FULL_FRAME.style.copy(top = DetailsTop.CLASSIC).fades)
+    }
 }

@@ -276,7 +276,7 @@
     <string name="settings_pages_receiver_model_none">None</string>
 
     <!-- Details page (DetailsScreen.kt) -->
-    <string name="details_screen_plot_hidden">Plot hidden · Show</string>
+    <string name="details_screen_plot_hidden">Description hidden</string>
     <string name="details_screen_by_artist">by %1$s</string>
     <string name="details_screen_watching_with">Watching with %1$s</string>
     <string name="details_screen_not_started">not started</string>

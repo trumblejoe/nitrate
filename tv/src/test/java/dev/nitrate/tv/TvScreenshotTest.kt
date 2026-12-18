@@ -2458,6 +2458,45 @@ class TvScreenshotTest {
     @Test fun detailsLookMomentsNotStarted() = lookShot("tv-details-look-moments-new", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "m2")
     @Test fun detailsLookCreditsNotStarted() = lookShot("tv-details-look-credits-new", dev.nitrate.core.details.DetailsLook.CREDITS.style, id = "m2")
 
+    /** Full frame: the artwork across the screen, the words and the button bar along its bottom. */
+    @Test fun detailsLookFullFrame() {
+        lookShot("tv-details-look-full-frame", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style)
+        // The ratings stay in the facts line; every button is in the one bar, its name inside it.
+        compose.onAllNodesWithText("Critics").assertCountEquals(0)
+        compose.onAllNodesWithText("From start").onFirst().assertExists()
+        compose.onAllNodesWithText("Audio").onFirst().assertExists()
+    }
+    @Test fun detailsLookFullFrameShow() = lookShot("tv-details-look-full-frame-show", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, id = "series-1")
+
+    /** An unwatched episode with Hide spoilers on: its show's artwork, "Episode 4", and the description held back until asked for. */
+    @Test fun detailsLookFullFrameSpoilerEpisode() {
+        shoot("tv-details-look-full-frame-spoiler", setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, hideSpoilers = true, overview = true))
+        }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s2e4", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) }) }
+        compose.onAllNodesWithText("Episode title 4", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Something flickers", substring = true).assertCountEquals(0)
+        chooseExact("Description hidden")
+        compose.onAllNodesWithText("Something flickers", substring = true).onFirst().assertExists()
+    }
+
+    /** Left alone, Full frame fades to its artwork; the first press only brings everything back. */
+    @Test fun detailsLookFullFrameIdle() {
+        var played = 0
+        shoot(
+            "tv-details-look-full-frame-idle",
+            setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.FULL_FRAME.style)) },
+            act = { settle(dev.nitrate.tv.ui.details.IdleFadeMs + 2_000) },
+        ) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> played++ }, onOpen = {}, trackSetup = { c.trackSetup(it) }) }
+        compose.onAllNodesWithText("Press any button for details").onFirst().assertExists()
+        press("ok")
+        settle(600)
+        check(played == 0) { "the press that woke the page also played" }
+        compose.onAllNodesWithText("Press any button for details").assertCountEquals(0)
+        press("ok")
+        settle(400)
+        check(played == 1) { "Resume didn't play once the page was back" }
+    }
+
     /** A show's page and an episode's in a look. */
     @Test fun detailsLookShow() = lookShot("tv-details-look-show", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "series-1")
     @Test fun detailsLookEpisode() = lookShot("tv-details-look-episode", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "s1e2")
@@ -4744,7 +4783,7 @@ class TvScreenshotTest {
     @Test fun spoilerOverviewShow() {
         shoot("tv-spoiler-overview-show", setup = spoilerOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
         compose.onAllNodesWithText("Three seasons inside", substring = true).assertCountEquals(0)
-        compose.onAllNodesWithText("Plot hidden · Show").onFirst().assertExists()
+        compose.onAllNodesWithText("Description hidden").onFirst().assertExists()
     }
     @Test fun spoilerOverviewSeason() {
         shoot("tv-spoiler-overview-season", setup = spoilerOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
@@ -5239,8 +5278,8 @@ class TvScreenshotTest {
         server.partnerInfo = server.partnerInfo.copy(groups = server.partnerInfo.groups.map { if (it.id == "g1") it.copy(ownRecord = setOf("s1e1")) else it })
         c.refreshCompanionForTests()
     }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Not watched · Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "Group: the people mark" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Mark watched")).fetchSemanticsNodes().isEmpty()) { "and not the check" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Not watched · Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "Group: the people mark" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Mark watched")).fetchSemanticsNodes().isEmpty()) { "and not the check" }
         check(shows("Will")) { "the pill says the page is the group's" }
         compose.onNode(androidx.compose.ui.test.hasText("Group page") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         check(opened.lastOrNull() == ("g1" to "series-1")) { "the group page opens on the show: $opened" }

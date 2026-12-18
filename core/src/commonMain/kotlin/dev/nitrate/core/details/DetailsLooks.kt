@@ -22,6 +22,8 @@ enum class DetailsTop(val label: Words, val detail: Words) {
     ARTWORK(words("dlook_top_artwork"), words("dlook_top_artwork_detail")),
     POSTER(words("dlook_top_poster"), words("dlook_top_poster_detail")),
     LETTERBOX(words("dlook_top_letterbox"), words("dlook_top_letterbox_detail")),
+    /** The artwork across the whole screen, the words and the button bar along the bottom (an unseen episode shows its show's artwork, never a blur). */
+    FULL_FRAME(words("dlook_top_full_frame"), words("dlook_top_full_frame_detail")),
 }
 
 /** How the title is set (a logo, where the title has one, is used by none of these: each sets the name in its own type). */
@@ -49,6 +51,8 @@ enum class DetailsTouch(val label: Words, val detail: Words) {
     FACES(words("dlook_touch_faces"), words("dlook_touch_faces_detail")),
     FILMSTRIP(words("dlook_touch_filmstrip"), words("dlook_touch_filmstrip_detail")),
     BILLING_BLOCK(words("dlook_touch_billing"), words("dlook_touch_billing_detail")),
+    /** After a while with nothing pressed the words and buttons fade, leaving the artwork (tops that fill the screen with it: [DetailsStyle.fades]). */
+    IDLE_FADE(words("dlook_touch_idle_fade"), words("dlook_touch_idle_fade_detail")),
 }
 
 /** A details page's look, part by part. */
@@ -63,6 +67,9 @@ data class DetailsStyle(
     val classic: Boolean get() = top == DetailsTop.CLASSIC
 
     fun has(touch: DetailsTouch): Boolean = !classic && touch in touches
+
+    /** Whether the page fades to its artwork when left alone: only where the artwork fills the screen. */
+    val fades: Boolean get() = has(DetailsTouch.IDLE_FADE) && (top == DetailsTop.FULL_FRAME || top == DetailsTop.ARTWORK)
 
     fun toggled(touch: DetailsTouch): DetailsStyle = copy(touches = if (touch in touches) touches - touch else touches + touch)
 
@@ -89,6 +96,10 @@ enum class DetailsLook(val label: Words, val detail: Words, val style: DetailsSt
     CREDITS(
         words("dlook_credits"), words("dlook_credits_detail"),
         DetailsStyle(DetailsTop.LETTERBOX, DetailsTitleStyle.BILLING, ResumeStyle.BUTTON, setOf(DetailsTouch.BILLING_BLOCK)),
+    ),
+    FULL_FRAME(
+        words("dlook_full_frame"), words("dlook_full_frame_detail"),
+        DetailsStyle(DetailsTop.FULL_FRAME, DetailsTitleStyle.SERIF, ResumeStyle.BUTTON, setOf(DetailsTouch.DRENCH, DetailsTouch.IDLE_FADE)),
     );
 
     companion object {

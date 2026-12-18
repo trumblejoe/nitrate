@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -123,7 +124,7 @@ private fun moving(style: DetailsStyle): Boolean =
 
 /** Behind a page in a look: the artwork across the screen, the poster's colour, or dark for the letterbox. */
 @Composable
-internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: MediaServer, tint: Color?) {
+internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: MediaServer, tint: Color?, faded: () -> Float = { 0f }) {
     val ground = lookGround(style, tint)
     val drench = style.has(DetailsTouch.DRENCH) && tint != null
     Box(Modifier.fillMaxSize().background(if (style.top == DetailsTop.LETTERBOX && !drench) Color.Black else ground)) {
@@ -132,8 +133,8 @@ internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: Medi
                 Brush.radialGradient(listOf(lerp(ground, tint!!, 0.55f), ground), center = androidx.compose.ui.geometry.Offset(320f, 520f), radius = 1500f),
             ),
         )
-        if (style.top == DetailsTop.ARTWORK) {
-            val url = repository.backdropUrl(item)
+        if (style.top == DetailsTop.ARTWORK || style.top == DetailsTop.FULL_FRAME) {
+            val url = safeArtUrl(item, repository)
             val scale = if (moving(style)) {
                 val drift = rememberInfiniteTransition(label = "drift")
                 drift.animateFloat(1f, 1.08f, infiniteRepeatable(tween(30_000, easing = LinearEasing), RepeatMode.Reverse), label = "drift").value
@@ -143,9 +144,17 @@ internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: Medi
                 modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.7f, 0.4f) },
             )
             dev.nitrate.tv.ui.effects.ThemeVideoLayer(item, strength = 0.7f, centred = false)
-            // Lighter than Classic's shade: the picture is the point, the words keep a dark side.
-            Box(
-                Modifier.fillMaxSize().drawBehind {
+            // Lighter than Classic's shade: the picture is the point, the words keep a dark side. Left
+            // alone (Artwork alone when idle), the shade lifts with the words.
+            if (style.top == DetailsTop.FULL_FRAME) Box(
+                Modifier.fillMaxSize().graphicsLayer { alpha = 1f - 0.8f * faded() }.drawBehind {
+                    // Full screen: dark along the bottom, where the words and the button bar sit, a little
+                    // darker on the left under the title; the top of the picture clear.
+                    drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.34f to Color.Transparent, 0.56f to ground.copy(alpha = 0.6f), 0.74f to ground.copy(alpha = 0.88f), 1f to ground.copy(alpha = 0.96f)))
+                    drawRect(Brush.horizontalGradient(0f to ground.copy(alpha = 0.5f), 0.5f to Color.Transparent))
+                },
+            ) else Box(
+                Modifier.fillMaxSize().graphicsLayer { alpha = 1f - 0.8f * faded() }.drawBehind {
                     // Dark under the whole text column (to about 55% across), so the words read over any artwork; the picture clear beyond.
                     drawRect(Brush.horizontalGradient(0f to ground.copy(alpha = 0.95f), 0.4f to ground.copy(alpha = 0.86f), 0.56f to ground.copy(alpha = 0.55f), 0.78f to Color.Transparent))
                     drawRect(Brush.verticalGradient(0.42f to Color.Transparent, 1f to ground))
@@ -158,6 +167,18 @@ internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: Medi
         }
     }
 }
+
+/**
+ * The artwork behind a page in a look: the title's own, except that an episode still a spoiler shows its
+ * show's (a sharp picture that gives nothing away, rather than a blur).
+ */
+internal fun safeArtUrl(item: MediaItem, repository: MediaServer, hidden: Boolean): String? =
+    if (item.kind == ItemKind.EPISODE && hidden) repository.backdropUrl(item.copy(images = item.images.copy(backdrops = emptyList())))
+    else repository.backdropUrl(item)
+
+@Composable
+private fun safeArtUrl(item: MediaItem, repository: MediaServer): String? =
+    safeArtUrl(item, repository, item.kind == ItemKind.EPISODE && dev.nitrate.tv.ui.partners.spoilerStill(item))
 
 /**
  * The header of a page in a look: films, episodes and shows ([DetailsStyle.appliesTo]). [onFocused] says
@@ -195,37 +216,51 @@ internal fun LookHeader(
         style, item, target, repository, state, vm, playFocus, onPlay, onOpen, people,
         openMore = { moreOpen = true }, moreAt = moreAt, trackSetup = trackSetup, pickTrack = pickTrack, chat = chat, removeMadeTrack = removeMadeTrack,
     )
+    // Every look reads the same way: the words above, everything to do in one glass bar under them
+    // (docs/design.md).
     when (style.top) {
-        DetailsTop.POSTER -> Row(Modifier.fillMaxWidth().padding(start = PagePadding + 12.dp, end = PagePadding, top = 64.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-            PosterCard(item, repository, LocalTint.current)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) { parts.Words(); parts.Actions(); parts.Below(facesHere = facesBesidePoster(style, item)) }
+        DetailsTop.POSTER -> Column(Modifier.fillMaxWidth().padding(start = PagePadding + 12.dp, end = PagePadding, top = 44.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                PosterCard(item, repository, LocalTint.current)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { parts.Words() }
+            }
+            parts.Actions()
+            parts.Below()
         }
         DetailsTop.LETTERBOX -> CompositionLocalCentred {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Letterbox(item, repository) { parts.Title() }
-                parts.Actions()
+                Box(Modifier.padding(horizontal = PagePadding)) { parts.Actions() }
                 Column(Modifier.padding(horizontal = PagePadding + 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (style.has(DetailsTouch.BILLING_BLOCK)) BillingBlock(item, centred = true)
                     parts.Facts()
                     parts.Overview()
-                    parts.Below(facesHere = false)
+                    parts.Below()
                 }
             }
         }
-        else -> Column(Modifier.padding(start = PagePadding, end = PagePadding, top = 56.dp).fillMaxWidth(0.62f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            parts.Words(); parts.Actions(); parts.Below(facesHere = false)
+        // Full screen: the picture has the screen; the words and the bar sit along its bottom, and what's
+        // under them (the file's details, partners) waits below the first screen.
+        DetailsTop.FULL_FRAME -> Column(Modifier.fillMaxWidth().padding(horizontal = PagePadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = screen - 28.dp).padding(top = 48.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
+            ) {
+                Column(Modifier.fillMaxWidth(0.68f), verticalArrangement = Arrangement.spacedBy(8.dp)) { parts.Words() }
+                parts.Actions()
+            }
+            parts.Below()
+        }
+        else -> Column(Modifier.padding(start = PagePadding, end = PagePadding, top = 56.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.fillMaxWidth(0.62f), verticalArrangement = Arrangement.spacedBy(14.dp)) { parts.Words() }
+            parts.Actions()
+            Column(Modifier.fillMaxWidth(0.62f), verticalArrangement = Arrangement.spacedBy(14.dp)) { parts.Below() }
         }
     }
     if (moreOpen) MorePanel(item, repository, target, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) },
         onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }, places = placesOf(item, null, state, onOpen), anchor = moreAt.value) { moreOpen = false }
 }
-
-/**
- * A film's faces sit beside its poster; a show's and an episode's stay in the page's own row, under their
- * heading ("Cast so far", "In this episode"), so the seasons and episodes still start near the top.
- */
-internal fun facesBesidePoster(style: DetailsStyle, item: MediaItem): Boolean =
-    style.top == DetailsTop.POSTER && item.kind == ItemKind.MOVIE
 
 /** The title's colour, for the poster's glow (set by the page). */
 internal val LocalTint = androidx.compose.runtime.compositionLocalOf<Color?> { null }
@@ -267,10 +302,13 @@ private class LookParts(
             EpisodeNeighbours(item, state, onOpen)
         }
         Facts()
-        if (style.has(DetailsTouch.RINGS)) RatingRings(item)
+        if (rings) RatingRings(item)
         if (style.has(DetailsTouch.BILLING_BLOCK)) BillingBlock(item, centred = false)
         Overview()
     }
+
+    /** Rings, except on Full screen, where the ratings stay in the facts line and the picture keeps the room. */
+    val rings: Boolean get() = style.has(DetailsTouch.RINGS) && style.top != DetailsTop.FULL_FRAME
 
     @Composable
     fun Title() {
@@ -282,7 +320,7 @@ private class LookParts(
     @Composable
     fun Facts() {
         // Rings stand in for the ratings in words.
-        ItemMetaLine(item, showRatings = !style.has(DetailsTouch.RINGS))
+        ItemMetaLine(item, showRatings = !rings)
         GenreLine(item)
         // A show's airing, network and how far through it; a film's or episode's credits (unless the
         // billing block names them) and history.
@@ -299,11 +337,15 @@ private class LookParts(
         item.overview?.takeIf { prefs.overview && it.isNotBlank() }?.let { overview ->
             var revealed by remember(item.id) { mutableStateOf(false) }
             if (!dev.nitrate.tv.ui.partners.descriptionHidden(item) || revealed) Box(Modifier.widthIn(max = 640.dp)) { Description(overview, item.name) }
-            else dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { revealed = true }) { Text(stringResource(R.string.details_header_plot_hidden)) }
+            else HiddenDescription { revealed = true }
         }
     }
 
-    /** Resume (or Play) and the labelled buttons beside it, then what Play starts with. */
+    /**
+     * Everything to do, in one glass bar: Resume (or Play) and the buttons beside it, each with its name
+     * inside it, then (after a divider) what Play starts with. Where the bar is too narrow for both, what
+     * Play starts with takes a second line inside it.
+     */
     @Composable
     fun Actions() {
         val centred = LocalCentred.current
@@ -314,51 +356,51 @@ private class LookParts(
         val frame = style.resume == ResumeStyle.FRAME && target != null
         // Group or Individual, for a title in one of the user's groups.
         dev.nitrate.tv.ui.partners.ViewingPill(item)
-        Row(
-            Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true).padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            // Beside the Play pill the buttons share its top line; beside the taller frame they sit at its middle.
-            verticalAlignment = if (frame) Alignment.CenterVertically else Alignment.Top,
+        ButtonBar(
+            centred,
+            choices = {
+                // What Play starts with, flat on the bar's glass; a show's finish time last.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StartsWithLine(item, target, trackSetup, pickTrack, chat, removeMadeTrack, asButtons = true, inBar = true)
+                    if (item.kind == ItemKind.SERIES) Box(Modifier.padding(horizontal = 8.dp)) { FinishTime(target) }
+                }
+            },
         ) {
-            val play = { target?.let { onPlay(it, false) }; Unit }
-            if (frame) ResumeFrame(target, item, resumeMs, repository, playFocus, play)
-            else ResumeButton(item, target, resumeMs, playFocus, play)
-            if (resumeMs > 0 && target != null) LabelledAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start)) { onPlay(target, true) }
-            if (trailer != null || item.remoteTrailers.isNotEmpty()) LabelledAction(TrailerIcon, stringResource(R.string.details_header_trailer)) {
-                if (trailer != null) onPlay(trailer, true)
-                else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
-            }
-            // Individual: the check; Group: the people mark (never both).
-            if (marks == null) LabelledAction(
-                Icons.Filled.Check,
-                if (item.user.played) stringResource(R.string.details_header_watched) else stringResource(R.string.details_header_mark_watched),
-                active = item.user.played, onClick = vm::togglePlayed,
-            )
-            dev.nitrate.tv.ui.partners.groupMarkFor(item)?.let { g ->
-                LabelledAction(
-                    dev.nitrate.tv.ui.partners.GroupIcon, dev.nitrate.core.partners.GroupMarks.label(g, item).text(),
-                    active = dev.nitrate.core.partners.GroupMarks.watched(g, item), onClick = { marks?.toggle(g, item) },
+            Wrapping(gap = 6.dp) {
+                val play = { target?.let { onPlay(it, false) }; Unit }
+                if (frame) ResumeFrame(target, item, resumeMs, repository, playFocus, play)
+                else ResumeButton(item, target, resumeMs, playFocus, play)
+                if (resumeMs > 0 && target != null) PillAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start)) { onPlay(target, true) }
+                if (trailer != null || item.remoteTrailers.isNotEmpty()) PillAction(TrailerIcon, stringResource(R.string.details_header_trailer)) {
+                    if (trailer != null) onPlay(trailer, true)
+                    else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
+                }
+                // Individual: the check; Group: the people mark (never both).
+                if (marks == null) PillAction(
+                    Icons.Filled.Check,
+                    if (item.user.played) stringResource(R.string.details_header_watched) else stringResource(R.string.details_header_mark_watched),
+                    active = item.user.played, onClick = vm::togglePlayed,
                 )
+                dev.nitrate.tv.ui.partners.groupMarkFor(item)?.let { g ->
+                    PillAction(
+                        dev.nitrate.tv.ui.partners.GroupIcon, dev.nitrate.core.partners.GroupMarks.label(g, item).text(),
+                        active = dev.nitrate.core.partners.GroupMarks.watched(g, item), onClick = { marks?.toggle(g, item) },
+                    )
+                }
+                PillAction(
+                    if (item.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    stringResource(R.string.details_header_favourite), active = item.user.isFavorite, onClick = vm::toggleFavorite,
+                )
+                RoundAction(Icons.Filled.MoreVert, stringResource(R.string.details_header_more), at = { moreAt.value = it }, onClick = openMore)
             }
-            LabelledAction(
-                if (item.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                stringResource(R.string.details_header_favourite), active = item.user.isFavorite, onClick = vm::toggleFavorite,
-            )
-            LabelledAction(Icons.Filled.MoreVert, stringResource(R.string.details_header_more), onClick = openMore,
-                at = { moreAt.value = it })
         }
-        // A show: when what Play starts would end, under the row so it never pushes More off the screen
-        // (a film's or episode's is in its meta line).
-        if (item.kind == ItemKind.SERIES) FinishTime(target)
         val actionError = vm.state.collectAsState().value.actionError
         actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        // What Play starts with: a quieter row of its own under the actions, one button for each choice.
-        Box(Modifier.padding(top = 2.dp)) { StartsWithLine(item, target, trackSetup, pickTrack, chat, removeMadeTrack, asButtons = true) }
     }
 
-    /** Under the buttons: the file's details, partners' progress and (beside the poster) the faces. */
+    /** Under the buttons: the file's details and partners' progress (the faces are the page's own row, under the bar). */
     @Composable
-    fun Below(facesHere: Boolean) {
+    fun Below() {
         if (item.isPlayable) TechnicalLines(item)
         val partners = dev.nitrate.tv.ui.partners.LocalPartnerProgress.current
         val notStarted = stringResource(R.string.details_header_not_started)
@@ -368,7 +410,6 @@ private class LookParts(
                 style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
             )
         }
-        if (facesHere && style.has(DetailsTouch.FACES) && people.isNotEmpty()) Faces(people, repository, padded = false)
     }
 }
 
@@ -422,12 +463,20 @@ private fun ResumeButton(item: MediaItem, target: MediaItem?, resumeMs: Long, fo
     val left = target?.takeIf { resumeMs > 0 }?.runtimeMs?.let { dev.nitrate.core.details.DetailsFacts.leftLine(it - resumeMs) }?.text()
     Button(
         onClick = onClick, enabled = target != null && (item.kind == ItemKind.SERIES || item.isPlayable),
-        modifier = Modifier.focusRequester(focus).height(56.dp),
-        contentPadding = PaddingValues(start = 20.dp, end = 26.dp),
+        modifier = Modifier.focusRequester(focus).height(48.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 20.dp),
+        // The page's one bright button, light whether or not it has focus (focus grows it and rings it).
+        colors = androidx.tv.material3.ButtonDefaults.colors(
+            containerColor = BrightFace.copy(alpha = 0.9f), contentColor = BrightInk,
+            focusedContainerColor = BrightFace, focusedContentColor = BrightInk,
+        ),
+        border = androidx.tv.material3.ButtonDefaults.border(
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, BrightFace.copy(alpha = 0.45f)), inset = (-5).dp),
+        ),
     ) {
         // Centred in the pill whether or not the time left takes a second line.
-        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp).align(Alignment.CenterVertically))
-        Spacer(Modifier.width(10.dp))
+        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp).align(Alignment.CenterVertically))
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
             Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
             left?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f)) }
@@ -477,22 +526,110 @@ private fun ResumeFrame(target: MediaItem, item: MediaItem, resumeMs: Long, repo
     }
 }
 
-/** A round button with its name always under it (the looks never hide what a button is). */
+/**
+ * The looks' glass bar: everything to do on the page in one place, the buttons on its left and what Play
+ * starts with on its right (on a second line inside it where there isn't room). Drawn, not clipped, so a
+ * focused button can grow past its edge. Laid out directly (no subcomposition), so Play is there to take
+ * focus as the page opens.
+ */
 @Composable
-private fun LabelledAction(icon: ImageVector, label: String, active: Boolean = false, at: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, onClick: () -> Unit) {
-    Column(Modifier.width(68.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // As tall as the Play pill beside it, so the two line up.
-        OutlinedIconButton(
-            onClick = onClick,
-            modifier = Modifier.size(56.dp).then(if (at != null) Modifier.onGloballyPositioned { at(it.boundsInWindow()) } else Modifier),
-            // Filled with dark glass, never see-through: the icon stays clear over busy, bright artwork.
-            colors = androidx.tv.material3.OutlinedIconButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
-            shape = dev.nitrate.tv.ui.theme.themedIconShape(),
-            border = dev.nitrate.tv.ui.theme.themedIconOutline(),
-        ) { Icon(icon, contentDescription = label, modifier = Modifier.size(26.dp), tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
-        // A soft shadow under the name keeps it readable where the artwork behind is bright.
-        Text(label, style = MaterialTheme.typography.labelSmall.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 6f)), color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+private fun ButtonBar(centred: Boolean, choices: @Composable () -> Unit, buttons: @Composable () -> Unit) {
+    val tint = LocalTint.current
+    val shape = RoundedCornerShape(24.dp)
+    val glass = (tint?.let { lerp(BarGlass, it, 0.14f) } ?: BarGlass).copy(alpha = 0.72f)
+    androidx.compose.ui.layout.Layout(
+        { buttons(); Box(Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.16f))); choices() },
+        Modifier.then(if (centred) Modifier.wrapContentWidth() else Modifier.fillMaxWidth())
+            .background(glass, shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) { measurables, constraints ->
+        // Beside the buttons, after the divider, at the bar's right end; else on a line of their own under
+        // them, without the divider (nothing to divide).
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val (b, d, c) = measurables.map { it.measure(loose) }
+        val gap = 10.dp.roundToPx(); val lineGap = 6.dp.roundToPx()
+        val max = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val any = c.width > 0
+        val beside = any && b.width + gap + d.width + gap + c.width <= max
+        val natural = when { !any -> b.width; beside -> b.width + gap + d.width + gap + c.width; else -> maxOf(b.width, c.width) }
+        val width = if (centred || !constraints.hasBoundedWidth) natural.coerceIn(constraints.minWidth, max) else max
+        val height = if (beside || !any) maxOf(b.height, c.height) else b.height + lineGap + c.height
+        layout(width, height) {
+            val bx = if (centred && !beside) (width - b.width) / 2 else 0
+            if (beside || !any) {
+                b.placeRelative(bx, (height - b.height) / 2)
+                if (any) {
+                    c.placeRelative(width - c.width, (height - c.height) / 2)
+                    d.placeRelative(width - c.width - gap - d.width, (height - d.height) / 2)
+                }
+            } else {
+                b.placeRelative(bx, 0)
+                c.placeRelative(if (centred) (width - c.width) / 2 else 0, b.height + lineGap)
+            }
+        }
     }
+}
+
+/** Its children left to right, wrapping to a new line where the next doesn't fit, each line's children sharing its middle. */
+@Composable
+private fun Wrapping(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 8.dp, lineGap: androidx.compose.ui.unit.Dp = 6.dp, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }.filter { it.width > 0 }
+        val gapPx = gap.roundToPx(); val lineGapPx = lineGap.roundToPx()
+        val max = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val lines = mutableListOf<MutableList<androidx.compose.ui.layout.Placeable>>()
+        var x = 0
+        placeables.forEach { p ->
+            if (lines.isEmpty() || x + gapPx + p.width > max) { lines += mutableListOf(p); x = p.width }
+            else { lines.last() += p; x += gapPx + p.width }
+        }
+        val widths = lines.map { l -> l.sumOf { it.width } + gapPx * (l.size - 1) }
+        val heights = lines.map { l -> l.maxOf { it.height } }
+        val width = (widths.maxOrNull() ?: 0).coerceIn(constraints.minWidth, max)
+        val height = (heights.sum() + lineGapPx * (lines.size - 1).coerceAtLeast(0)).coerceAtLeast(constraints.minHeight)
+        layout(width, height) {
+            var y = 0
+            lines.forEachIndexed { i, l ->
+                var px = 0
+                l.forEach { p -> p.placeRelative(px, y + (heights[i] - p.height) / 2); px += p.width + gapPx }
+                y += heights[i] + lineGapPx
+            }
+        }
+    }
+}
+
+private val BarGlass = Color(0xFF0B0F14)
+
+/** The bright button's face and the ink on it. */
+private val BrightFace = Color(0xFFFFF6EA)
+private val BrightInk = Color(0xFF14100C)
+
+/** A button with its icon and name inside it, the same height as every other in the bar. */
+@Composable
+private fun PillAction(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+    dev.nitrate.tv.ui.theme.OutlinedButton(
+        onClick = onClick, modifier = Modifier.height(44.dp),
+        contentPadding = PaddingValues(start = 11.dp, end = 14.dp),
+        // Filled with dark glass, never see-through: the name stays clear over busy, bright artwork.
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp).align(Alignment.CenterVertically),
+            tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current)
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
+    }
+}
+
+/** A round button for the one action everyone knows by its mark (More); its name is spoken. */
+@Composable
+private fun RoundAction(icon: ImageVector, label: String, at: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, onClick: () -> Unit) {
+    OutlinedIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp).then(if (at != null) Modifier.onGloballyPositioned { at(it.boundsInWindow()) } else Modifier),
+        colors = androidx.tv.material3.OutlinedIconButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
+        shape = dev.nitrate.tv.ui.theme.themedIconShape(),
+        border = dev.nitrate.tv.ui.theme.themedIconOutline(),
+    ) { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp)) }
 }
 
 /**

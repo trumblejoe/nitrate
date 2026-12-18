@@ -173,7 +173,7 @@ internal fun Header(
         (season?.overview?.takeIf { it.isNotBlank() } ?: item.overview)?.takeIf { prefs.overview }?.let { overview ->
             var revealed by remember(item.id, season?.id) { mutableStateOf(false) }
             if (!dev.nitrate.tv.ui.partners.descriptionHidden(season ?: item) || revealed) Description(overview, title = (season ?: item).name)
-            else OutlinedButton(onClick = { revealed = true }) { Text(stringResource(R.string.details_header_plot_hidden)) }
+            else HiddenDescription { revealed = true }
         }
         Spacer(Modifier.height(4.dp))
         if (music) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -317,13 +317,43 @@ internal fun WhereItBelongs(item: MediaItem, state: DetailsState, onOpen: (Media
     }
 }
 
+/**
+ * A description held back as a spoiler: one quiet button saying so ("Description hidden", with the
+ * crossed-out eye); OK shows it on this page, as Play shows the rest.
+ */
+@Composable
+internal fun HiddenDescription(onReveal: () -> Unit) {
+    OutlinedButton(
+        onClick = onReveal, contentPadding = PaddingValues(start = 14.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f)),
+    ) {
+        androidx.tv.material3.Icon(HiddenIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.details_header_plot_hidden), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** The crossed-out eye of something hidden (Material's "visibility off"; the core icon set has none). */
+internal val HiddenIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("Hidden", 24.dp, 24.dp, 24f, 24f).addPath(
+        androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+            "M12,7c2.76,0 5,2.24 5,5 0,0.65 -0.13,1.26 -0.36,1.83l2.92,2.92c1.51,-1.26 2.7,-2.89 3.43,-4.75 -1.73,-4.39 -6,-7.5 -11,-7.5 -1.4,0 -2.74,0.25 -3.98,0.7l2.16,2.16C10.74,7.13 11.35,7 12,7zM2,4.27l2.28,2.28 0.46,0.46C3.08,8.3 1.78,10.02 1,12c1.73,4.39 6,7.5 11,7.5 1.55,0 3.03,-0.3 4.38,-0.84l0.42,0.42L19.73,22 21,20.73 3.27,3 2,4.27zM7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2zM11.84,9.02l3.15,3.15 0.02,-0.16c0,-1.66 -1.34,-3 -3,-3l-0.17,0.01z",
+        ).toNodes(),
+        fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.White),
+    ).build()
+}
+
 /** One of what Play starts with as a small button: what it is above what's chosen. */
 @Composable
-private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, flat: Boolean = false, onClick: () -> Unit) {
     OutlinedButton(
-        onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-        // Dark glass, never see-through, like the looks' round buttons beside it.
-        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White),
+        onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = if (flat) 12.dp else 18.dp, vertical = 6.dp),
+        // Dark glass, never see-through, like the looks' round buttons beside it; in the button bar
+        // (glass already) only the words, until focused.
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(
+            containerColor = if (flat) androidx.compose.ui.graphics.Color.Transparent else ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White,
+        ),
+        border = if (flat) androidx.tv.material3.OutlinedButtonDefaults.border(border = androidx.tv.material3.Border.None) else androidx.tv.material3.OutlinedButtonDefaults.border(),
     ) {
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1)
@@ -348,6 +378,8 @@ internal fun StartsWithLine(
     removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
     /** The details looks: one small button for each (what it is over what's chosen), each opening its own choices at once. */
     asButtons: Boolean = false,
+    /** In the looks' button bar: the buttons flat on its glass. */
+    inBar: Boolean = false,
 ) {
     var setup by remember(playTarget?.id) { mutableStateOf<dev.nitrate.core.playback.TrackSetup?>(null) }
     val chatFor = playTarget?.takeIf { it.isPlayable && chat?.choosable?.invoke(it) == true }
@@ -384,15 +416,15 @@ internal fun StartsWithLine(
     fun at(key: String) = Modifier.onGloballyPositioned { anchors[key] = it.boundsInWindow() }
     val anchorFor = { key: String -> if (asButtons) anchors[key] else null }
     if (asButtons) androidx.compose.foundation.layout.Row(
-        Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        if (inBar) Modifier else Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
+        horizontalArrangement = Arrangement.spacedBy(if (inBar) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (s != null && tracksShown) {
-            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text(), at("audio")) { picking = "audio" }
-            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text(), at("subtitles")) { picking = "subtitles" }
+            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text(), at("audio"), inBar) { picking = "audio" }
+            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text(), at("subtitles"), inBar) { picking = "subtitles" }
         }
-        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName, at("version")) { picking = "version" }
-        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName, at("chat")) { picking = "chat" }
+        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName, at("version"), inBar) { picking = "version" }
+        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName, at("chat"), inBar) { picking = "chat" }
     } else Crumb(
         parts.joinToString("   ·   "),
         Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true)

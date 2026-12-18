@@ -84,6 +84,9 @@ import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.Person
 import dev.nitrate.core.model.ImageKind
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.graphicsLayer
 import dev.nitrate.tv.R
 
 internal val PagePadding = 58.dp
@@ -159,7 +162,14 @@ fun DetailsScreen(
 
     var focusedEpisode by remember { mutableStateOf<MediaItem?>(null) }
     val playFocus = remember { FocusRequester() }
-    LaunchedEffect(item.id, state.tracks.isEmpty()) { runCatching { playFocus.requestFocus() } }
+    // Play takes focus as the page opens: the header is laid out a frame or two after this runs (it's the
+    // list's first row), so ask again each frame until it's there.
+    LaunchedEffect(item.id, state.tracks.isEmpty()) {
+        repeat(30) {
+            if (runCatching { playFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            androidx.compose.runtime.withFrameNanos { }
+        }
+    }
     // A collection has a page of its own, shaped like a playlist's.
     if (item.kind == ItemKind.BOX_SET) {
         CollectionPage(item, state.contents, repository, vm, playFocus, onPlay, onOpen, onPlayQueue, onManage, canCollect)
@@ -187,8 +197,10 @@ fun DetailsScreen(
     val showLayout = if (showPage && look == null) prefs.showLayout else dev.nitrate.core.pages.ShowLayout.CLASSIC
     val seasonLayout = if (seasonPage) prefs.seasonLayout else dev.nitrate.core.pages.SeasonLayout.CLASSIC
     val tabbed = showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC || showLayout == dev.nitrate.core.pages.ShowLayout.POSTER
-    Box(Modifier.fillMaxSize()) {
-        if (look != null) LookBackdrop(look, item, repository, tint) else {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val idle = rememberIdleFade(look?.fades == true, list)
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent(idle::key)) {
+        if (look != null) LookBackdrop(look, item, repository, tint, faded = { idle.amount.value }) else {
         // Cinematic lets the artwork show more; Magazine frames it beside the title, so behind the page
         // it's only a faint wash; Poster and tabs quietens it so the poster stands out.
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), strength = if (showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC) 0.8f else 1f, centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
@@ -206,7 +218,6 @@ fun DetailsScreen(
         val wash = when (showLayout) { dev.nitrate.core.pages.ShowLayout.MAGAZINE -> 0.86f; dev.nitrate.core.pages.ShowLayout.POSTER -> 0.5f; else -> 0f }
         if (wash > 0f) { val ground = MaterialTheme.colorScheme.background; Box(Modifier.fillMaxSize().drawBehind { drawRect(ground.copy(alpha = wash)) }) }
         }
-        val list = androidx.compose.foundation.lazy.rememberLazyListState()
         // Below the header the page is rows and lines of words (seasons, episodes, cast): the artwork
         // dims as the header scrolls away, so they never sit on a bright picture. Read only in drawing,
         // so scrolling redraws the shade without rebuilding the page.
@@ -217,6 +228,8 @@ fun DetailsScreen(
         }
         val ground = if (look != null) lookGround(look, tint) else MaterialTheme.colorScheme.background
         Box(Modifier.fillMaxSize().drawBehind { drawRect(ground.copy(alpha = ScrollDimAlpha * dim.value)) })
+        // Left alone (Artwork alone when idle): only the artwork, the title small in its corner.
+        if (idle.faded) IdleTitle(item, Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = idle.amount.value })
 
         // An episode's people are its credits (none while it's a spoiler); a show's, with spoilers
         // hidden, only those met so far ("Cast so far").
@@ -250,6 +263,7 @@ fun DetailsScreen(
         val holdStill = remember(pageScroll) { HoldInSight(pageScroll) }
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides holdStill) {
         LazyColumn(
+            modifier = Modifier.graphicsLayer { alpha = 1f - idle.amount.value },
             state = list,
             contentPadding = PaddingValues(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(32.dp),
@@ -438,10 +452,9 @@ fun DetailsScreen(
                 }
             }
             if (people.isNotEmpty() && !tabbed) {
-                // Cast as faces: a film's beside its poster (shown there), else a row of faces in the cast's place.
-                if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) {
-                    if (!facesBesidePoster(look, item)) item(key = "cast") { Faces(people, repository, padded = true, title = peopleTitle) }
-                } else item(key = "cast") { CastRow(people, repository, peopleTitle) }
+                // Cast as faces: a row of faces in the cast's place, under the bar (docs/design.md: read above, act below).
+                if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) item(key = "cast") { Faces(people, repository, padded = true, title = peopleTitle) }
+                else item(key = "cast") { CastRow(people, repository, peopleTitle) }
             }
 
             if (state.tracks.isNotEmpty()) {
@@ -547,4 +560,65 @@ private class HoldInSight(private val usual: androidx.compose.foundation.gesture
     var holding = false
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
         if (holding) 0f else usual.calculateScrollDistance(offset, size, containerSize)
+}
+
+/** How long a page in a look that fades (Artwork alone when idle) waits with nothing pressed. */
+internal const val IdleFadeMs = 12_000L
+
+/**
+ * Artwork alone when idle: after [IdleFadeMs] with nothing pressed, while the page is at its top and has the
+ * screen (no list or dialog open over it), the words and buttons fade and only the artwork stays. The first
+ * press after brings them back and does nothing else (its release is swallowed too). Never while a screen
+ * reader is on: what it reads must stay.
+ */
+internal class IdleFade(val on: Boolean) {
+    var faded by mutableStateOf(false)
+    var nudges by androidx.compose.runtime.mutableIntStateOf(0)
+    /** 0 (all shown) to 1 (the artwork alone), read only where drawn so fading never rebuilds the page. */
+    lateinit var amount: androidx.compose.runtime.State<Float>
+    private var swallowUp = false
+
+    fun key(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (!on) return false
+        val down = event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown
+        return when {
+            faded && down -> { faded = false; swallowUp = true; nudges++; true }
+            swallowUp && !down -> { swallowUp = false; true }
+            else -> { if (down) nudges++; false }
+        }
+    }
+}
+
+@Composable
+private fun rememberIdleFade(wanted: Boolean, list: androidx.compose.foundation.lazy.LazyListState): IdleFade {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reader = remember { (context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true }
+    val idle = remember(wanted, reader) { IdleFade(wanted && !reader) }
+    idle.amount = androidx.compose.animation.core.animateFloatAsState(
+        if (idle.faded) 1f else 0f, androidx.compose.animation.core.tween(if (idle.faded) 1400 else 220), label = "idle",
+    )
+    val atTop by remember(list) { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 48 } }
+    val shown = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(idle, idle.nudges, atTop, shown) {
+        idle.faded = false
+        if (idle.on && atTop && shown) { kotlinx.coroutines.delay(IdleFadeMs); idle.faded = true }
+    }
+    return idle
+}
+
+/** The title small over the artwork while the page is faded, and how to bring the rest back. */
+@Composable
+private fun IdleTitle(item: MediaItem, modifier: Modifier) {
+    Row(modifier.padding(start = PagePadding, bottom = 36.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            item.displayTitle,
+            style = MaterialTheme.typography.headlineLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), blurRadius = 16f)),
+            maxLines = 1,
+        )
+        Text(
+            stringResource(R.string.details_look_idle_hint),
+            style = MaterialTheme.typography.bodyMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), blurRadius = 10f)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp),
+        )
+    }
 }
