@@ -305,14 +305,17 @@ private class LookParts(
         val resumeMs = target?.user?.positionMs ?: 0L
         val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
         val context = androidx.compose.ui.platform.LocalContext.current
+        val frame = style.resume == ResumeStyle.FRAME && target != null
         // Group or Individual, for a title in one of the user's groups.
         dev.nitrate.tv.ui.partners.ViewingPill(item)
         Row(
             Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true).padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            // Beside the Play pill the buttons share its top line; beside the taller frame they sit at its middle.
+            verticalAlignment = if (frame) Alignment.CenterVertically else Alignment.Top,
         ) {
             val play = { target?.let { onPlay(it, false) }; Unit }
-            if (style.resume == ResumeStyle.FRAME && target != null) ResumeFrame(target, item, resumeMs, repository, playFocus, play)
+            if (frame) ResumeFrame(target, item, resumeMs, repository, playFocus, play)
             else ResumeButton(item, target, resumeMs, playFocus, play)
             if (resumeMs > 0 && target != null) LabelledAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start)) { onPlay(target, true) }
             if (trailer != null || item.remoteTrailers.isNotEmpty()) LabelledAction(TrailerIcon, stringResource(R.string.details_header_trailer)) {
@@ -414,9 +417,10 @@ private fun ResumeButton(item: MediaItem, target: MediaItem?, resumeMs: Long, fo
         modifier = Modifier.focusRequester(focus).height(56.dp),
         contentPadding = PaddingValues(start = 20.dp, end = 26.dp),
     ) {
-        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
+        // Centred in the pill whether or not the time left takes a second line.
+        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp).align(Alignment.CenterVertically))
         Spacer(Modifier.width(10.dp))
-        Column {
+        Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
             Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
             left?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f)) }
         }
@@ -469,12 +473,14 @@ private fun ResumeFrame(target: MediaItem, item: MediaItem, resumeMs: Long, repo
 @Composable
 private fun LabelledAction(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
     Column(Modifier.width(68.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // As tall as the Play pill beside it, so the two line up.
         OutlinedIconButton(
             onClick = onClick,
+            modifier = Modifier.size(56.dp),
             shape = dev.nitrate.tv.ui.theme.themedIconShape(),
             border = dev.nitrate.tv.ui.theme.themedIconOutline(),
-        ) { Icon(icon, contentDescription = label, tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+        ) { Icon(icon, contentDescription = label, modifier = Modifier.size(26.dp), tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
     }
 }
 

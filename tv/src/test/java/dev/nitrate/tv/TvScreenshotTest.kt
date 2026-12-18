@@ -2408,6 +2408,11 @@ class TvScreenshotTest {
     /** Moments, down in its filmstrip: the chapter Resume starts in marked, those before it dimmed. */
     @Test fun detailsLookFilmstrip() = lookShot("tv-details-look-filmstrip", dev.nitrate.core.details.DetailsLook.MOMENTS.style, act = { press("down", "down", "down") })
 
+    /** A film not started: Play alone (no time left, no progress), in each look. */
+    @Test fun detailsLookPosterNotStarted() = lookShot("tv-details-look-poster-new", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "m2")
+    @Test fun detailsLookMomentsNotStarted() = lookShot("tv-details-look-moments-new", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "m2")
+    @Test fun detailsLookCreditsNotStarted() = lookShot("tv-details-look-credits-new", dev.nitrate.core.details.DetailsLook.CREDITS.style, id = "m2")
+
     /** A show's page and an episode's in a look. */
     @Test fun detailsLookShow() = lookShot("tv-details-look-show", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "series-1")
     @Test fun detailsLookEpisode() = lookShot("tv-details-look-episode", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "s1e2")
