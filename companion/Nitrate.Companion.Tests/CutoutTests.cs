@@ -196,15 +196,28 @@ public class CutoutTests
                 new Cutout(b, "backdrop", owner, 10, 10, b + ".webp", 0.5),
             }, DateTimeOffset.UtcNow));
 
-            Assert.False(store.Remove(Guid.NewGuid(), a));
-            Assert.False(store.Remove(owner, new string('c', 32)));
-            Assert.True(store.Remove(owner, a));
+            Assert.False(store.Remove(Guid.NewGuid(), a, CutoutMaker.SourceOf));
+            Assert.False(store.Remove(owner, new string('c', 32), CutoutMaker.SourceOf));
+            Assert.True(store.Remove(owner, a, CutoutMaker.SourceOf));
             Assert.Equal(new[] { b }, store.Get(owner)!.Cutouts.Select(c => c.Id));
             Assert.Null(store.FileOf(a));
             Assert.False(File.Exists(Path.Combine(folder, a + ".webp")));
             Assert.False(File.Exists(Path.Combine(folder, a + ".scene.jpg")));
             Assert.Equal(30, store.Bytes);
             Assert.Equal("v", store.Get(owner)!.Version);
+            // The frame's episode isn't cut from again until Restore, which has the title made again.
+            Assert.Equal(new[] { "frame:" + Guid.Empty.ToString("N") }, store.Get(owner)!.Removed);
+            Assert.Equal(1, store.RemovedCount(owner));
+            Assert.True(store.Restore(owner));
+            Assert.Equal(0, store.RemovedCount(owner));
+            Assert.Equal(string.Empty, store.Get(owner)!.Version);
+            Assert.False(store.Restore(owner));
+
+            // Turned off for the title: its cutouts go, but what was removed is remembered.
+            store.Remove(owner, b, CutoutMaker.SourceOf);
+            store.Drop(owner);
+            Assert.Empty(store.Get(owner)!.Cutouts);
+            Assert.Equal(1, store.RemovedCount(owner));
         }
         finally
         {

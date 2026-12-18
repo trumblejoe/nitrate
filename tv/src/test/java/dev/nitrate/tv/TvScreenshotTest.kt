@@ -3798,6 +3798,20 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.effects.TitleClipPanel(c, "series-1", onDismiss = {})
     }
 
+    // Someone other than an administrator: only what they've reached, Hide for me and Show my hidden clips.
+    @Test fun titleClipPanelForAnyone() = shoot("tv-title-clip-panel-anyone", { c -> (c.server as dev.nitrate.testing.FakeServer).titleClipAdmin = false }) { c ->
+        dev.nitrate.tv.ui.effects.TitleClipPanel(c, "series-1", onDismiss = {})
+    }
+
+    // Choosing a moment: its preview, with Hide for me and Remove.
+    @Test fun titleClipPreview() = shoot("tv-title-clip-preview", act = {
+        repeat(12) { if (!focusedHasText("First moment")) press("down") }
+        check(focusedHasText("First moment")) { "the first moment is listed" }
+        press("ok")
+    }) { c ->
+        dev.nitrate.tv.ui.effects.TitleClipPanel(c, "series-1", onDismiss = {})
+    }
+
     @Test fun pictureAndSound() = shoot("tv-picture-and-sound") { c ->
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities)
     }

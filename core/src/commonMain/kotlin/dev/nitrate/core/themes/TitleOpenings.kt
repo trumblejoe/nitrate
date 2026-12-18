@@ -58,15 +58,15 @@ object FocusClips {
     fun keyOf(item: MediaItem): String = TitleOpenings.ownerOf(item) ?: item.id
 }
 
-/** Where a show's opening clip stands on the Companion (`GET /Nitrate/Openings/{itemId}`). */
+/** Where a clip (an opening or a moment) stands on the Companion (feature `titleclips`). */
 enum class OpeningStatus {
-    /** Made: [OpeningClipAnswer.url] is the clip. */
+    /** Made, and ready to play. */
     READY,
 
     /** Not made yet: the server makes it in its next working hours. */
     WAITING,
 
-    /** None of its first season's first episodes has an opening marked for Skip Intro. */
+    /** Nothing to make it from (an opening: none of its first season's first episodes has one marked for Skip Intro). */
     NONE,
 
     /** Its files couldn't be made into a clip; the server tries again a week later. */
@@ -75,29 +75,39 @@ enum class OpeningStatus {
     /** What it would be cut from shows violence or nudity (the Companion's filter): none is made from it. */
     KEPT_OUT,
 
-    /** Someone chose "Not this clip": an opening isn't made again from the same episode; a moment is made from another part. */
-    REFUSED,
+    /** An administrator removed it: nothing is made in its place until Restore. */
+    REMOVED,
 
     /** No clips here: the admin turned them off, or there's no Companion. */
     OFF,
 }
 
-/**
- * A show's opening clip, or a title's moment: where it stands and, when made, its id (a new id is a
- * new clip), address and size, and whether it's calm enough for a child's profile ([calm]).
- */
-data class OpeningClipAnswer(val status: OpeningStatus, val id: String? = null, val url: String? = null, val bytes: Long = 0, val calm: Boolean = false)
-
 /** The two kinds of clip the Companion makes: a show's opening, a title's moment. */
 enum class ClipKind { OPENING, MOMENT }
+
+/**
+ * What plays behind a title for this user (`GET /Nitrate/TitleClips/{itemId}/Playing`): a show's latest
+ * later moment they've reached, else its opening, else its first moment; a film's moment. Where it
+ * stands and, when ready, its [kind], id (a new id is a new clip), address and size, and whether it's
+ * calm enough for a child's profile ([calm]).
+ */
+data class PlayingClip(
+    val status: OpeningStatus,
+    val kind: ClipKind? = null,
+    val id: String? = null,
+    val url: String? = null,
+    val bytes: Long = 0,
+    val calm: Boolean = false,
+)
 
 /** A size in megabytes, to one decimal place ("7.4"). */
 fun megabytesOf(bytes: Long): String = ((bytes * 10 + 524_288) / 1_048_576).let { "${it / 10}.${it % 10}" }
 
 /**
  * One title's line in Clips and cutouts' overview (`GET /Nitrate/TitleClips`): where its opening
- * (a show's only; null for a film), moment and cutouts stand, whether an admin turned them off for
- * it, and whether Make now is on it.
+ * (a show's only; null for a film) and first moment stand, how many moments are ready ([moments]:
+ * its first and a show's later ones) and how many cutouts it has, whether an admin turned them off
+ * for it, and whether Make now is on it.
  */
 data class TitleClipLine(
     val id: String,
@@ -108,6 +118,7 @@ data class TitleClipLine(
     val opening: OpeningStatus?,
     val moment: OpeningStatus,
     val cutouts: Int,
+    val moments: Int = if (moment == OpeningStatus.READY) 1 else 0,
 )
 
 /** Everything the Companion makes overnight for the titles this account can see, how it's set, and whether this account may act on a title. */
@@ -121,44 +132,51 @@ data class TitleClipsOverview(
     val titles: List<TitleClipLine>,
 ) {
     /** How many titles have a clip (an opening or a moment) ready. */
-    val withClips: Int get() = titles.count { it.opening == OpeningStatus.READY || it.moment == OpeningStatus.READY }
+    val withClips: Int get() = titles.count { it.opening == OpeningStatus.READY || it.moments > 0 }
 }
 
+/** The kinds of thing the Companion makes for a title. */
+enum class TitleClipItemKind { OPENING, MOMENT, CUTOUT }
+
 /**
- * One clip of a title as the overview shows it: [id] when ready (for an administrator's Remove),
- * [from] the episode it came from ("S1E2"), [why] the filter's or ffmpeg's own words for why it was
- * left out or couldn't be made (English, technical: "blood 0.62 at 12:04", "[GUNSHOTS]"), and how
- * often someone chose "Not this clip" ([refused]).
+ * One thing made for a title, every kind alike (`GET /Nitrate/TitleClips/{itemId}`): an opening, a
+ * moment or a cutout, where it stands, and [url] to look at it when there's something to see (a
+ * ready clip, which needs the account's sign-in; a cutout's picture). [from] the episode it's from
+ * ("S1E2"); [first] the title's first moment; [backdrop] a cutout from a backdrop rather than a
+ * frame; [reached] whether this user has watched that far (what they haven't is listed only to
+ * administrators); [hidden] whether they chose Hide for me; [why] the filter's or ffmpeg's own words
+ * for why it was left out or couldn't be made (English, technical: "blood 0.62 at 12:04").
  */
-data class TitleClipPart(
+data class TitleClipItem(
+    val kind: TitleClipItemKind,
     val status: OpeningStatus,
-    val bytes: Long = 0,
-    val calm: Boolean = false,
+    val id: String? = null,
+    val url: String? = null,
     val from: String? = null,
     val startMs: Long = 0,
+    val bytes: Long = 0,
+    val calm: Boolean = false,
+    val first: Boolean = false,
+    val backdrop: Boolean = false,
+    val reached: Boolean = true,
+    val hidden: Boolean = false,
     val why: String? = null,
-    val refused: Int = 0,
-    val id: String? = null,
 ) {
     val megabytes: String get() = megabytesOf(bytes)
+
+    /** A clip (an opening or a moment) rather than a cutout. */
+    val clip: Boolean get() = kind != TitleClipItemKind.CUTOUT
+
+    /** Whether there's something to look at, and so to remove or hide. */
+    val ready: Boolean get() = status == OpeningStatus.READY && id != null
 }
 
-/** One cutout, as an administrator's overview lists it: its picture's address, and the episode a frame came from ("S1E2"). */
-data class TitleCutoutItem(val id: String, val url: String, val backdrop: Boolean, val from: String? = null)
-
 /**
- * A title's cutouts as the overview shows them; [said] and [problem] are the server's own words
- * (English); [items] each cutout, for an administrator only (frames could spoil).
+ * Everything made for one title (`GET /Nitrate/TitleClips/{itemId}`): its opening, moments and
+ * cutouts as one list ([items]), which clip plays behind it for this user ([playing]), how many
+ * things an administrator removed ([removed], for Restore) and how many clips this user hid ([hidden],
+ * for Show hidden clips); [cutoutsSaid] and [cutoutsProblem] are the server's own words (English).
  */
-data class TitleCutoutsPart(
-    val backdrops: Int = 0,
-    val frames: Int = 0,
-    val said: String? = null,
-    val problem: String? = null,
-    val items: List<TitleCutoutItem> = emptyList(),
-)
-
-/** Everything made for one title (`GET /Nitrate/TitleClips/{itemId}`). */
 data class TitleClipDetail(
     val id: String,
     val name: String,
@@ -166,12 +184,17 @@ data class TitleClipDetail(
     val off: Boolean,
     val making: Boolean,
     val admin: Boolean,
-    val opening: TitleClipPart?,
-    val moment: TitleClipPart,
-    val cutouts: TitleCutoutsPart,
-    /** A show's later moments, in airing order (for an administrator only: they could spoil); each is shown to a person once they've watched that far. */
-    val later: List<TitleClipPart> = emptyList(),
+    val items: List<TitleClipItem> = emptyList(),
+    val playing: String? = null,
+    val removed: Int = 0,
+    val hidden: Int = 0,
+    val openingsOn: Boolean = true,
+    val momentsOn: Boolean = true,
+    val cutoutsOn: Boolean = true,
+    val cutoutsSaid: String? = null,
+    val cutoutsProblem: String? = null,
 ) {
-    /** Whether anything was taken by "Not this clip" (an admin can bring it back). */
-    val anyRefused: Boolean get() = listOfNotNull(opening, moment).plus(later).any { it.refused > 0 || it.status == OpeningStatus.REFUSED }
+    val opening: TitleClipItem? get() = items.firstOrNull { it.kind == TitleClipItemKind.OPENING }
+    val moments: List<TitleClipItem> get() = items.filter { it.kind == TitleClipItemKind.MOMENT }
+    val cutouts: List<TitleClipItem> get() = items.filter { it.kind == TitleClipItemKind.CUTOUT }
 }

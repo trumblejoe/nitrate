@@ -1125,15 +1125,17 @@ interface MediaServer {
     suspend fun titleCutouts(ownerId: String): dev.nitrate.core.themes.TitleCutoutsAnswer = dev.nitrate.core.themes.TitleCutoutsAnswer()
 
     /**
-     * The opening clip of the show [itemId] belongs to (a show, season or episode), made by the
-     * Companion overnight (feature `openings`); asking only moves a show without one up the server's
-     * list. [dev.nitrate.core.themes.OpeningStatus.OFF] without the plugin.
+     * What plays behind [itemId]'s page (a film, or any part of a show) for this user, made by the
+     * Companion overnight and checked for violence and nudity (feature `titleclips`): a show's latest
+     * later moment they've watched far enough to reach, else its opening, else its first moment; a
+     * film's moment; with [calmOnly] (a child's profile), only one calm enough. Asking only moves a
+     * title up the server's list. [dev.nitrate.core.themes.OpeningStatus.OFF] without the plugin.
      */
-    suspend fun openingClip(itemId: String): dev.nitrate.core.themes.OpeningClipAnswer =
-        dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF)
+    suspend fun playingClip(itemId: String, calmOnly: Boolean = false): dev.nitrate.core.themes.PlayingClip =
+        dev.nitrate.core.themes.PlayingClip(dev.nitrate.core.themes.OpeningStatus.OFF)
 
-    /** An opening clip's file ([dev.nitrate.core.themes.OpeningClipAnswer.url]), whole: a few megabytes. */
-    suspend fun openingClipBytes(url: String): ByteArray = unsupported()
+    /** A clip's file ([dev.nitrate.core.themes.PlayingClip.url]), whole: a few megabytes. */
+    suspend fun titleClipBytes(url: String): ByteArray = unsupported()
 
     /** Clips and cutouts' overview: every show and film this account can see, with its opening, moment and cutouts; null without the plugin (feature `titleclips`). */
     suspend fun titleClips(): dev.nitrate.core.themes.TitleClipsOverview? = null
@@ -1147,30 +1149,21 @@ interface MediaServer {
     /** The per-title switch (admins): [off] removes what was made for [itemId] and makes nothing more for it. */
     suspend fun setTitleClipsOff(itemId: String, off: Boolean): Unit = unsupported()
 
-    /** Restore (admins): what "Not this clip" took from [itemId] is made again. */
+    /** Restore (admins): everything removed from [itemId]'s title, clips and cutouts, is made again. */
     suspend fun restoreTitleClips(itemId: String): Unit = unsupported()
 
-    /** Removes one clip of [itemId]'s title (admins), as "Not this clip" does: another is made from elsewhere, and Restore brings it back. */
+    /** Remove (admins): one clip of [itemId]'s title goes for everyone, and nothing is made in its place until Restore. */
     suspend fun removeTitleClip(itemId: String, clipId: String): Unit = unsupported()
 
-    /** Removes one cutout of [itemId]'s title (admins); it stays out until the title's pictures change or Make now. */
+    /** Remove (admins): one cutout of [itemId]'s title goes for everyone, and none is cut from that picture again until Restore. */
     suspend fun removeTitleCutout(itemId: String, cutoutId: String): Unit = unsupported()
 
-    /**
-     * The moment clip of the film, or the show, [itemId] belongs to: a short clip from early in it, or
-     * for a show the latest of its later moments this user has watched far enough to reach, made by
-     * the Companion overnight and checked for violence and nudity (feature `momentclips`); with
-     * [calmOnly] (a child's profile), only one calm enough. [dev.nitrate.core.themes.OpeningStatus.OFF]
-     * without the plugin.
-     */
-    suspend fun momentClip(itemId: String, calmOnly: Boolean = false): dev.nitrate.core.themes.OpeningClipAnswer =
-        dev.nitrate.core.themes.OpeningClipAnswer(dev.nitrate.core.themes.OpeningStatus.OFF)
+    /** Hide for me: one clip of [itemId]'s title never plays for this user; everyone else still has it. */
+    suspend fun hideTitleClip(itemId: String, clipId: String): Unit = unsupported()
 
-    /**
-     * "Not this clip": the Companion drops [clipId], [itemId]'s clip of [kind], for everyone (an
-     * opening isn't made again from the same episode; a moment is made from another part).
-     */
-    suspend fun refuseClip(kind: dev.nitrate.core.themes.ClipKind, itemId: String, clipId: String): Unit = unsupported()
+    /** Show hidden clips: the clips of [itemId]'s title this user hid play for them again. */
+    suspend fun unhideTitleClips(itemId: String): Unit = unsupported()
+
 
     /**
      * How [itemId]'s dialogue sits in its mix, as the Companion measured it overnight (feature `mix`,

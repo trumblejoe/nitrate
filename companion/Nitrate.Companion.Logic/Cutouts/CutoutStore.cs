@@ -182,13 +182,8 @@ public class CutoutStore
                 Forget(c);
             }
 
-            _sets.Remove(owner);
             gone.Add(owner);
-        }
-
-        if (gone.Count > 0)
-        {
-            _db?.DeleteResults("cutouts", gone);
+            Let(owner, set);
         }
 
         return gone.Count;
@@ -242,8 +237,11 @@ public class CutoutStore
         }
     }
 
-    /// <summary>Removes [owner]'s cutout [id] and its pictures (an administrator's choice); false when the set doesn't hold it.</summary>
-    public bool Remove(Guid owner, string id)
+    /// <summary>
+    /// Removes [owner]'s cutout [id] and its pictures (an administrator's choice); the picture it was
+    /// cut from ([source]) isn't cut again until Restore. False when the set doesn't hold it.
+    /// </summary>
+    public bool Remove(Guid owner, string id, Func<Cutout, string> source)
     {
         lock (_lock)
         {
@@ -253,7 +251,33 @@ public class CutoutStore
             }
 
             Forget(gone);
-            _sets[owner] = set with { Cutouts = set.Cutouts.Where(c => c.Id != id).ToList() };
+            var removed = (set.Removed ?? Array.Empty<string>()).Append(source(gone)).Distinct().ToList();
+            _sets[owner] = set with { Cutouts = set.Cutouts.Where(c => c.Id != id).ToList(), Removed = removed };
+            _db?.PutResult("cutouts", owner, _sets[owner]);
+            return true;
+        }
+    }
+
+    /// <summary>How many of [owner]'s pictures an administrator removed a cutout of.</summary>
+    public int RemovedCount(Guid owner)
+    {
+        lock (_lock)
+        {
+            return _sets.TryGetValue(owner, out var set) ? set.Removed?.Count ?? 0 : 0;
+        }
+    }
+
+    /// <summary>Restore: [owner]'s removed cutouts are cut again, with the rest, when next made (asked for, or Make now). False when none was removed.</summary>
+    public bool Restore(Guid owner)
+    {
+        lock (_lock)
+        {
+            if (!_sets.TryGetValue(owner, out var set) || (set.Removed?.Count ?? 0) == 0)
+            {
+                return false;
+            }
+
+            _sets[owner] = set with { Removed = null, Version = string.Empty };
             _db?.PutResult("cutouts", owner, _sets[owner]);
             return true;
         }
@@ -272,19 +296,41 @@ public class CutoutStore
             var gone = _sets.Keys.Where(k => only is { } o ? k == o : !present.Contains(k)).ToList();
             foreach (var owner in gone)
             {
-                foreach (var c in _sets[owner].Cutouts)
+                var set = _sets[owner];
+                foreach (var c in set.Cutouts)
                 {
                     Forget(c);
                 }
 
-                _sets.Remove(owner);
-            }
-
-            if (gone.Count > 0)
-            {
-                _db?.DeleteResults("cutouts", gone);
+                // A title gone from the library is forgotten whole; one turned off keeps what was removed.
+                if (only is null)
+                {
+                    _sets.Remove(owner);
+                    _db?.DeleteResults("cutouts", new[] { owner });
+                }
+                else
+                {
+                    Let(owner, set);
+                }
             }
         }
+    }
+
+    /// <summary>
+    /// Lets [owner]'s cutouts go (their pictures already forgotten): the set is forgotten, but what an
+    /// administrator removed is kept, so it isn't cut again when the title's made again. Under the lock.
+    /// </summary>
+    private void Let(Guid owner, CutoutSet set)
+    {
+        if ((set.Removed?.Count ?? 0) == 0)
+        {
+            _sets.Remove(owner);
+            _db?.DeleteResults("cutouts", new[] { owner });
+            return;
+        }
+
+        _sets[owner] = set with { Cutouts = Array.Empty<Cutout>(), Version = string.Empty };
+        _db?.PutResult("cutouts", owner, _sets[owner]);
     }
 
     /// <summary>Removes a picture file (one never kept, or no longer).</summary>

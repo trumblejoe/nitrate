@@ -119,7 +119,8 @@ internal fun MorePanel(
     val themeChoices = container?.titleThemes?.takeIf { !easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && item.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && (repository.clearArtUrl(item) != null || container?.companionOffers("cutouts") == true) }
     val themeChoice = themeChoices?.let { remember(it, themeOwner) { it.choice(themeOwner) }.collectAsState(dev.nitrate.core.themes.TitleThemeChoice()).value }
     val themeChoiceLabel = themeChoice?.label?.text()
-    // The clip playing behind this title (an opening or a moment), for "Not this clip".
+    // The clip playing behind this title (an opening or a moment), for Remove (admins) and Hide for me.
+    val isAdmin = container?.account?.value?.isAdmin == true
     val clip = remember(item.id) { container?.takeIf { prefs.titleOpenings || prefs.focusClips }?.themeVideos?.clipOf(item) }
     if (open == null) {
         val first = remember { FocusRequester() }
@@ -132,7 +133,8 @@ internal fun MorePanel(
                 if (together) add(Triple(stringResource(R.string.details_more_watch_group), null, { open = "together" }))
                 if (item.isPlayable || item.kind == ItemKind.SERIES) add(Triple(stringResource(R.string.details_more_add_to_list), null, { open = "add" }))
                 if (themeChoiceLabel != null) add(Triple(stringResource(R.string.details_more_title_theme), themeChoiceLabel, { open = "ttheme" }))
-                if (clip != null) add(Triple(stringResource(R.string.details_more_not_this_clip), stringResource(R.string.details_more_not_this_clip_note), { open = "notclip" }))
+                if (clip != null && isAdmin) add(Triple(stringResource(R.string.details_more_remove_clip), stringResource(R.string.details_more_remove_clip_note), { open = "removeclip" }))
+                if (clip != null) add(Triple(stringResource(R.string.details_more_hide_clip), stringResource(R.string.details_more_hide_clip_note), { open = "hideclip" }))
                 studio?.let { add(Triple(stringResource(R.string.details_more_more_from, it), null, { onDismiss(); onBrowse(it, it, null) })) }
                 year?.let { add(Triple(stringResource(R.string.details_more_more_from, it.toString()), null, { onDismiss(); onBrowse(fromYear.orEmpty(), null, it) })) }
                 if (onManage != null) add(Triple(stringResource(R.string.details_more_manage), null, { onDismiss(); onManage(item.id) }))
@@ -142,8 +144,8 @@ internal fun MorePanel(
                 if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.FEATURE in features && !easyMode) {
                     add(Triple(makeTrackLabel, null, { open = "maketrack" }))
                 }
-                // Admins: what the server made for this title (clips and cutouts), with Make now, the title's switch and Restore.
-                if (container?.account?.value?.isAdmin == true && "titleclips" in features && !easyMode && item.kind in dev.nitrate.core.themes.TitleOpenings.KINDS) {
+                // What the server made for this title (clips and cutouts) to preview; admins also Remove, Make now, the title's switch and Restore.
+                if ("titleclips" in features && !easyMode && item.kind in dev.nitrate.core.themes.TitleOpenings.KINDS) {
                     add(Triple(stringResource(R.string.details_more_title_clips), null, { open = "titleclips" }))
                 }
                 // The same for every episode of a show or season, made on the server.
@@ -172,7 +174,8 @@ internal fun MorePanel(
         "ttheme" -> if (themeChoices != null && themeChoice != null) TitleThemeDialog(themeChoice, { themeChoices.save(themeOwner, it) }, onDismiss)
         "comic" -> dev.nitrate.tv.ui.comics.ComicInfoDialog(repository, item, onDismiss)
         "titleclips" -> if (container != null) dev.nitrate.tv.ui.effects.TitleClipPanel(container, item.id, onDismiss)
-        "notclip" -> if (container != null && clip != null) NotThisClipDialog(clip.first, { container.themeVideos.refuse(item) }, onDismiss)
+        "removeclip" -> if (container != null && clip != null) ClipActionDialog(remove = true, { container.themeVideos.remove(clip) }, onDismiss)
+        "hideclip" -> if (container != null && clip != null) ClipActionDialog(remove = false, { container.themeVideos.hide(clip) }, onDismiss)
         "together" -> if (container != null) {
             val info by container.partners.collectAsState()
             dev.nitrate.tv.ui.partners.TogetherChoicesDialog(container, item, info, onPlay = onPlay, onOpenShow = { id, _ -> onOpenShow(id) }, onStart = {}, onCustomize = null, onDismiss = onDismiss)
@@ -223,20 +226,20 @@ internal fun CheckPlaybackDialog(
 
 /** "Not this clip": asks first (the clip goes from every device), then tells the Companion. */
 @Composable
-private fun NotThisClipDialog(kind: dev.nitrate.core.themes.ClipKind, refuse: suspend () -> Boolean, onDismiss: () -> Unit) {
+private fun ClipActionDialog(remove: Boolean, act: suspend () -> Boolean, onDismiss: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val first = remember { FocusRequester() }
     var failed by remember { mutableStateOf(false) }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss) {
-        Text(stringResource(R.string.not_this_clip_title), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(if (kind == dev.nitrate.core.themes.ClipKind.OPENING) R.string.not_this_clip_opening else R.string.not_this_clip_moment))
-        if (failed) Text(stringResource(R.string.not_this_clip_failed), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(if (remove) R.string.details_more_remove_clip else R.string.details_more_hide_clip), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(if (remove) R.string.title_clips_remove_clip_detail else R.string.title_clips_hide_detail))
+        if (failed) Text(stringResource(R.string.title_clips_failed), color = MaterialTheme.colorScheme.error)
         ListItem(
             selected = false,
-            onClick = { scope.launch { if (refuse()) onDismiss() else failed = true } },
-            headlineContent = { Text(stringResource(R.string.not_this_clip_remove)) },
+            onClick = { scope.launch { if (act()) onDismiss() else failed = true } },
+            headlineContent = { Text(stringResource(if (remove) R.string.title_clips_remove else R.string.title_clips_hide)) },
         )
-        ListItem(selected = false, onClick = onDismiss, headlineContent = { Text(stringResource(R.string.not_this_clip_keep)) }, modifier = Modifier.focusRequester(first))
+        ListItem(selected = false, onClick = onDismiss, headlineContent = { Text(stringResource(R.string.cancel)) }, modifier = Modifier.focusRequester(first))
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 }

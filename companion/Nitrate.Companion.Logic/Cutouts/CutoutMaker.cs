@@ -23,7 +23,9 @@ namespace Nitrate.Companion.Cutouts;
 /// <param name="Score">How good a cutout it made (<see cref="MaskReading.Score"/>).</param>
 /// <param name="Scene">A frame's own picture behind it, blurred and darkened (JPEG file name), for the players' depth still; null for a backdrop.</param>
 /// <param name="Place">Where the cutout stands in <paramref name="Scene"/>.</param>
-public sealed record Cutout(string Id, string Kind, Guid From, int Width, int Height, string File, double Score, string? Scene = null, ScenePlace? Place = null);
+/// <param name="AtMs">For a frame: where in its episode (or the film) it was taken; 0 when not known.</param>
+/// <param name="Source">The picture it was cut from (<see cref="CutoutMaker.SourceOf"/>): a removed cutout's isn't cut again.</param>
+public sealed record Cutout(string Id, string Kind, Guid From, int Width, int Height, string File, double Score, string? Scene = null, ScenePlace? Place = null, long AtMs = 0, string? Source = null);
 
 /// <summary>Where a cutout stands in its scene, as fractions of the scene's width and height.</summary>
 public sealed record ScenePlace(double Left, double Top, double Width, double Height);
@@ -35,7 +37,8 @@ public sealed record ScenePlace(double Left, double Top, double Width, double He
 /// <param name="Problem">Why none could be made (the engine or model missing), tried again a day later; null when made.</param>
 /// <param name="Asked">When someone last asked for them (to the hour, <see cref="CutoutStore.AskedEvery"/>): past the store's cap, those asked for longest ago go first.</param>
 /// <param name="Said">What the last making said (how many were made and why pictures were left out), for the admin's overview.</param>
-public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, DateTimeOffset Made, string? Problem = null, DateTimeOffset? Asked = null, string? Said = null);
+/// <param name="Removed">The pictures an administrator removed a cutout of (<see cref="CutoutMaker.SourceOf"/>): none is cut from them until Restore.</param>
+public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, DateTimeOffset Made, string? Problem = null, DateTimeOffset? Asked = null, string? Said = null, IReadOnlyList<string>? Removed = null);
 
 /// <summary>
 /// Makes title themes' cutouts (feature <c>cutouts</c>): a show's or film's characters cut out of its
@@ -44,7 +47,9 @@ public sealed record CutoutSet(string Version, IReadOnlyList<Cutout> Cutouts, Da
 /// (<see cref="Overnight.OvernightWork"/>, which decides when work runs): the titles asked for most
 /// recently go first, one at a time, its frames read under the file-reading gate, stopping between
 /// pictures when anyone plays (the title goes back on the list). Kept until its pictures change.
-/// Frames are listed only to people who have watched what they came from (spoilers).
+/// Frames are listed only to people who have reached them (<see cref="Clips.TitleClipRules.Reached"/>,
+/// the same rule as later moments), and a picture an administrator removed a cutout of isn't cut
+/// again until Restore.
 /// </summary>
 public sealed class CutoutMaker : Overnight.IOvernightJob
 {
@@ -122,11 +127,33 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
             _wanted[owner.Id] = DateTimeOffset.UtcNow;
         }
 
-        var shown = (set?.Cutouts ?? Array.Empty<Cutout>())
-            .Where(c => c.Kind != "frame" || (_library.GetItemById(c.From) is { } from && _userData.GetUserData(user, from)?.Played == true))
-            .ToList();
+        var shown = (set?.Cutouts ?? Array.Empty<Cutout>()).Where(c => Reached(user, c)).ToList();
         return (shown, making);
     }
+
+    /// <summary>Whether [user] may see cutout [c]: a backdrop always, a frame once they've reached it in its episode (or the film).</summary>
+    public bool Reached(User user, Cutout c)
+    {
+        if (c.Kind != "frame")
+        {
+            return true;
+        }
+
+        if (_library.GetItemById(c.From) is not { } from)
+        {
+            return false;
+        }
+
+        var data = _userData.GetUserData(user, from);
+        return Nitrate.Companion.Clips.TitleClipRules.Reached(data?.Played == true, (data?.PlaybackPositionTicks ?? 0) / TimeSpan.TicksPerMillisecond, c.AtMs);
+    }
+
+    /// <summary>The picture a cutout was cut from: "backdrop:" and the backdrop's file, or "frame:" and the episode's (or film's) id; older cutouts by what they hold.</summary>
+    public static string SourceOf(Cutout c) => c.Source ?? (c.Kind == "frame" ? FrameSource(c.From) : "cutout:" + c.Id);
+
+    private static string BackdropSource(string path) => "backdrop:" + path;
+
+    private static string FrameSource(Guid from) => "frame:" + from.ToString("N");
 
     /// <summary>The file of cutout <paramref name="id"/>, if it's still kept.</summary>
     public string? FileOf(string id) => _store.FileOf(id);
@@ -220,7 +247,8 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
         var clock = Stopwatch.StartNew();
         var made = new List<Cutout>();
         var notes = new List<string>();
-        foreach (var backdrop in BackdropsOf(owner))
+        var removed = (_store.Get(owner.Id)?.Removed ?? Array.Empty<string>()).ToHashSet();
+        foreach (var backdrop in BackdropsOf(owner).Where(b => !removed.Contains(BackdropSource(b.Path))))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (night.Playing())
@@ -231,11 +259,11 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
 
             if (await CutAsync(cutting, new[] { "-i", backdrop.Path }, "backdrop", owner.Id, notes, cancellationToken).ConfigureAwait(false) is { } c)
             {
-                made.Add(c);
+                made.Add(c with { Source = BackdropSource(backdrop.Path) });
             }
         }
 
-        foreach (var source in FrameSources(owner))
+        foreach (var source in FrameSources(owner).Where(f => !removed.Contains(FrameSource(f.Id))))
         {
             var runtimeMs = (source.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
             Cutout? best = null;
@@ -251,7 +279,8 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
                 var seconds = (runtimeMs * at / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
                 using (await Nitrate.Companion.Scanning.FileReading.Gate.EnterAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    var c = await CutAsync(cutting, new[] { "-ss", seconds, "-i", source.Path }, "frame", source.Id, notes, cancellationToken).ConfigureAwait(false);
+                    var c = (await CutAsync(cutting, new[] { "-ss", seconds, "-i", source.Path }, "frame", source.Id, notes, cancellationToken).ConfigureAwait(false))
+                        is { } cut ? cut with { AtMs = (long)(runtimeMs * at), Source = FrameSource(source.Id) } : null;
                     if (c != null && (best == null || c.Score > best.Score))
                     {
                         if (best != null)
@@ -280,7 +309,7 @@ public sealed class CutoutMaker : Overnight.IOvernightJob
             _store.DeleteFiles(dropped);
         }
 
-        var forgotten = _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow, Said: SaidOf(kept.Count, notes)));
+        var forgotten = _store.Replace(owner.Id, new CutoutSet(version, kept, DateTimeOffset.UtcNow, Said: SaidOf(kept.Count, notes), Removed: removed.Count > 0 ? removed.ToList() : null));
         if (forgotten > 0)
         {
             notes.Add(forgotten + " title" + (forgotten == 1 ? string.Empty : "s") + " not asked for lately removed to stay under " + (CutoutStore.MaxBytes / (1024 * 1024)) + " MB");
