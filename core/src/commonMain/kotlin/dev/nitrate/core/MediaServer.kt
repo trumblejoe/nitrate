@@ -1117,55 +1117,6 @@ interface MediaServer {
     suspend fun serverBars(itemId: String): dev.nitrate.core.playback.Letterbox? = null
 
     /**
-     * Title themes' cutouts of the show or film [ownerId] (core `themes/themeOwnerId`), made by the
-     * Companion from its backdrops and frames (feature `cutouts`): picture addresses, best first,
-     * frames only from what the user has watched. Asking queues making them, so the first answer is
-     * often empty ([TitleCutoutsAnswer.making]); empty without the plugin.
-     */
-    suspend fun titleCutouts(ownerId: String): dev.nitrate.core.themes.TitleCutoutsAnswer = dev.nitrate.core.themes.TitleCutoutsAnswer()
-
-    /**
-     * What plays behind [itemId]'s page (a film, or any part of a show) for this user, made by the
-     * Companion overnight and checked for violence and nudity (feature `titleclips`): a show's latest
-     * later moment they've watched far enough to reach, else its opening, else its first moment; a
-     * film's moment; with [calmOnly] (a child's profile), only one calm enough. Asking only moves a
-     * title up the server's list. [dev.nitrate.core.themes.OpeningStatus.OFF] without the plugin.
-     */
-    suspend fun playingClip(itemId: String, calmOnly: Boolean = false): dev.nitrate.core.themes.PlayingClip =
-        dev.nitrate.core.themes.PlayingClip(dev.nitrate.core.themes.OpeningStatus.OFF)
-
-    /** A clip's file ([dev.nitrate.core.themes.PlayingClip.url]), whole: a few megabytes. */
-    suspend fun titleClipBytes(url: String): ByteArray = unsupported()
-
-    /** Clips and cutouts' overview: every show and film this account can see, with its opening, moment and cutouts; null without the plugin (feature `titleclips`). */
-    suspend fun titleClips(): dev.nitrate.core.themes.TitleClipsOverview? = null
-
-    /** Everything made for [itemId]'s show or film; null without the plugin. */
-    suspend fun titleClip(itemId: String): dev.nitrate.core.themes.TitleClipDetail? = null
-
-    /** Make now (admins): [itemId]'s cutouts, opening and moment made again as soon as nothing plays, whatever the server's hours. */
-    suspend fun makeTitleClipsNow(itemId: String): Unit = unsupported()
-
-    /** The per-title switch (admins): [off] removes what was made for [itemId] and makes nothing more for it. */
-    suspend fun setTitleClipsOff(itemId: String, off: Boolean): Unit = unsupported()
-
-    /** Restore (admins): everything removed from [itemId]'s title, clips and cutouts, is made again. */
-    suspend fun restoreTitleClips(itemId: String): Unit = unsupported()
-
-    /** Remove (admins): one clip of [itemId]'s title goes for everyone, and nothing is made in its place until Restore. */
-    suspend fun removeTitleClip(itemId: String, clipId: String): Unit = unsupported()
-
-    /** Remove (admins): one cutout of [itemId]'s title goes for everyone, and none is cut from that picture again until Restore. */
-    suspend fun removeTitleCutout(itemId: String, cutoutId: String): Unit = unsupported()
-
-    /** Hide for me: one clip of [itemId]'s title never plays for this user; everyone else still has it. */
-    suspend fun hideTitleClip(itemId: String, clipId: String): Unit = unsupported()
-
-    /** Show hidden clips: the clips of [itemId]'s title this user hid play for them again. */
-    suspend fun unhideTitleClips(itemId: String): Unit = unsupported()
-
-
-    /**
      * How [itemId]'s dialogue sits in its mix, as the Companion measured it overnight (feature `mix`,
      * "Measure the dialogue mix"): null when not measured yet, or no plugin.
      */
@@ -1361,6 +1312,15 @@ interface MediaServer {
      * cinema-mode plugin's trailers and pre-rolls). Empty when the server has none.
      */
     suspend fun intros(itemId: String): List<MediaItem> = emptyList()
+
+    /**
+     * Films and shows the server knows a trailer for (a file beside the title or a web link), for
+     * Previews (core `previews/Previews`): at most [limit], in any order. Asked only while Previews is open.
+     */
+    suspend fun titlesWithTrailers(limit: Int = 60): List<MediaItem> = emptyList()
+
+    /** [itemId]'s trailer files on the server (no other extras), played as they are with [themeVideoUrl]. */
+    suspend fun localTrailers(itemId: String): List<MediaItem> = emptyList()
 
     /** Trailers (files on the server) then extras: behind the scenes, deleted scenes, featurettes... */
     suspend fun extras(itemId: String): List<MediaItem> = emptyList()

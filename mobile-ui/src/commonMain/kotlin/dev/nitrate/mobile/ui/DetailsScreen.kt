@@ -4,15 +4,6 @@ import dev.nitrate.android.words.text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toArgb
 import dev.nitrate.mobile.ui.res.cancel
-import dev.nitrate.mobile.ui.res.details_screen_remove_clip
-import dev.nitrate.mobile.ui.res.details_screen_remove_clip_note
-import dev.nitrate.mobile.ui.res.details_screen_hide_clip
-import dev.nitrate.mobile.ui.res.details_screen_hide_clip_note
-import dev.nitrate.mobile.ui.res.title_clips_remove
-import dev.nitrate.mobile.ui.res.title_clips_hide
-import dev.nitrate.mobile.ui.res.title_clips_remove_clip_detail
-import dev.nitrate.mobile.ui.res.title_clips_hide_detail
-import dev.nitrate.mobile.ui.res.title_clips_failed
 import dev.nitrate.mobile.ui.res.make_track_entry
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
@@ -94,7 +85,6 @@ import dev.nitrate.core.model.formatRuntime
 import dev.nitrate.mobile.platform.rememberArtworkColor
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.android.viewmodel.DetailsState
-import dev.nitrate.mobile.ui.res.details_screen_title_clips
 import dev.nitrate.mobile.ui.res.make_tracks_entry_season
 import dev.nitrate.mobile.ui.res.make_tracks_entry_show
 import dev.nitrate.mobile.ui.res.details_screen_add_to_list
@@ -306,10 +296,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         ThemeVideoLayer(actions, item, MaterialTheme.colorScheme.background, Modifier.fillMaxSize())
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.53f), 0.25f to Color.Transparent, 1f to Color.Transparent)))
                         if (cinematic) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to scrim(0.8f))))
-                        // Title theme: the title's own cutout (its ClearArt, or one the Companion made) standing beside the title, lit in its colour.
-                        if (dev.nitrate.core.themes.TitleThemes.detailsWanted(prefs, showLayout, item)) dev.nitrate.showviews.look.rememberTitleCutout(
-                            actions.container.titleCutouts, dev.nitrate.core.themes.themeOwnerId(item), server.clearArtUrl(item), item.id,
-                        )?.let { cutout ->
+                        // Title theme: the title's own ClearArt standing beside the title, lit in its colour.
+                        if (dev.nitrate.core.themes.TitleThemes.detailsWanted(prefs, showLayout, item)) server.clearArtUrl(item)?.let { cutout ->
                             // A different treatment each visit (kept while the page is in the back stack, so coming back from the player is the same visit).
                             val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(actions.container.titleThemes, dev.nitrate.core.themes.themeOwnerId(item), item.id)
                             dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.82f).fillMaxWidth(0.62f).padding(end = 8.dp, bottom = 8.dp), rim = 4.dp,
@@ -936,7 +924,7 @@ internal fun QuietLink(text: String, icon: androidx.compose.ui.graphics.vector.I
  * leads with its number, and the genres sit after the year, rating and length (docs/design.md).
  */
 @Composable
-private fun FactsLine(item: MediaItem, align: androidx.compose.ui.text.style.TextAlign?) {
+internal fun FactsLine(item: MediaItem, align: androidx.compose.ui.text.style.TextAlign?) {
     val prefs = LocalDisplayPrefs.current
     val safe = if (item.kind == ItemKind.EPISODE) spoilerSafe(item) else null
     val lead = safe?.takeIf { !it.spoiler }?.indexNumber?.let { stringResource(Res.string.details_screen_episode_number, it) }
@@ -975,14 +963,11 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
     // The show's own title theme (its ClearArt drawn one way, or a different way each visit), where the page has one.
     val prefs = LocalDisplayPrefs.current
     val themeOwner = dev.nitrate.core.themes.themeOwnerId(item)
-    val themeOn = !prefs.easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && item.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && (actions.server.clearArtUrl(item) != null || container.companionOffers("cutouts"))
+    val themeOn = !prefs.easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && item.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && actions.server.clearArtUrl(item) != null
     val themeChoice by remember(themeOwner) { container.titleThemes.choice(themeOwner) }.collectAsState(dev.nitrate.core.themes.TitleThemeChoice())
     val themeChoiceLabel = themeChoice.label.text()
     val inUse = dev.nitrate.core.words.words("ttheme_in_use").text()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    // The clip playing behind this title (an opening or a moment), for Remove (admins) and Hide for me.
-    val isAdmin = container.account.value?.isAdmin == true
-    val clip = remember(item.id) { container.themeVideos.takeIf { prefs.titleOpenings }?.clipOf(item) }
     // A choice opening a dialog replaces the sheet with it; one going elsewhere closes it.
     if (open == null) ChoiceSheet(item.displayTitle, onDismiss, onChoose = {}) { entry ->
         // Where it belongs: "Go to show", "Go to season".
@@ -993,16 +978,10 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         if (together) entry(stringResource(Res.string.details_screen_watch_group), null) { open = "together" }
         if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) entry(stringResource(Res.string.details_screen_add_to_list), null) { open = "add" }
         if (themeOn) entry(stringResource(Res.string.details_screen_title_theme), themeChoiceLabel) { open = "ttheme" }
-        if (clip != null && isAdmin) entry(stringResource(Res.string.details_screen_remove_clip), stringResource(Res.string.details_screen_remove_clip_note)) { open = "removeclip" }
-        if (clip != null) entry(stringResource(Res.string.details_screen_hide_clip), stringResource(Res.string.details_screen_hide_clip_note)) { open = "hideclip" }
         studio?.let { entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) } }
         year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) } }
         if (canManage) entry(stringResource(Res.string.details_screen_manage), null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
         // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
-        // What the server made for this title (clips and cutouts) to preview; admins also Remove, Make now, the title's switch and Restore.
-        if (container.companionOffers("titleclips") && !LocalDisplayPrefs.current.easyMode && item.kind in dev.nitrate.core.themes.TitleOpenings.KINDS) {
-            entry(stringResource(Res.string.details_screen_title_clips), null) { open = "titleclips" }
-        }
         if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode) {
             entry(org.jetbrains.compose.resources.stringResource(dev.nitrate.mobile.ui.res.Res.string.make_track_entry), null) { open = "maketrack" }
         }
@@ -1019,38 +998,12 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)
         "maketracks" -> MakeTracksDialog(actions, item, onDismiss)
-        "titleclips" -> TitleClipSheet(container, item.id, onDismiss)
-        "removeclip" -> if (clip != null) ClipActionDialog(remove = true, { container.themeVideos.remove(clip) }, onDismiss)
-        "hideclip" -> if (clip != null) ClipActionDialog(remove = false, { container.themeVideos.hide(clip) }, onDismiss)
         "ttheme" -> ChoiceSheet(stringResource(Res.string.details_screen_title_theme), onDismiss) { entry ->
             dev.nitrate.core.themes.TitleThemeChoice.offered.forEach { choice ->
                 entry(choice.label.text(), inUse.takeIf { choice == themeChoice }) { scope.launch { container.titleThemes.save(themeOwner, choice) } }
             }
         }
     }
-}
-
-/** Remove this clip (for everyone) or Hide this clip for me: asks first, then tells the Companion. */
-@Composable
-private fun ClipActionDialog(remove: Boolean, act: suspend () -> Boolean, onDismiss: () -> Unit) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var failed by remember { mutableStateOf(false) }
-    NitrateDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = { scope.launch { if (act()) onDismiss() else failed = true } }) {
-                Text(stringResource(if (remove) Res.string.title_clips_remove else Res.string.title_clips_hide))
-            }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-        title = { Text(stringResource(if (remove) Res.string.details_screen_remove_clip else Res.string.details_screen_hide_clip)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(if (remove) Res.string.title_clips_remove_clip_detail else Res.string.title_clips_hide_detail))
-                if (failed) Text(stringResource(Res.string.title_clips_failed), color = MaterialTheme.colorScheme.error)
-            }
-        },
-    )
 }
 
 /** Width from which a details page sits in two columns (tablets, wide windows). */

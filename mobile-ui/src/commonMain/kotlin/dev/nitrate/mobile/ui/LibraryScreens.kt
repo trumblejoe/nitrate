@@ -448,7 +448,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     val themed = videoNext?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && dev.nitrate.core.themes.TitleThemes.on(themePrefs, dev.nitrate.core.pages.PageKeys.PLAYLISTS) }
                     if (themed != null) androidx.compose.runtime.key(dev.nitrate.core.themes.themeOwnerId(themed)) {
                         val owner = dev.nitrate.core.themes.themeOwnerId(themed)
-                        dev.nitrate.showviews.look.rememberTitleCutout(actions.container.titleCutouts, owner, server.clearArtUrl(themed), owner)?.let { cutout ->
+                        server.clearArtUrl(themed)?.let { cutout ->
                             val tint by dev.nitrate.mobile.platform.rememberArtworkColor(server.backdropUrl(themed, 320))
                             val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(actions.container.titleThemes, owner, owner)
                             dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.fillMaxWidth().height(220.dp), treatment = treatment,

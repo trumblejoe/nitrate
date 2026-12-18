@@ -161,10 +161,7 @@ only this folder; the Nitrate apps talk to it over HTTP.
 
 It ships, or downloads once on first use, these others' works, all under the MIT licence:
 Whisper.net and whisper.cpp's tiny model (OpenAI Whisper) and the Silero speech detector, to
-listen when making subtitle tracks; ONNX Runtime and BiRefNet lite (Peng Zheng et al.), to cut a
-title's characters out of its own pictures for title themes; CLIP ViT-B/32's image model (OpenAI;
-Xenova's ONNX export), to keep violence and nudity out of the clips and cutouts it makes and to pick
-moments; SharpCompress, to read comics.
+listen when making subtitle tracks; SharpCompress, to read comics.
 
 ## Smart collections
 

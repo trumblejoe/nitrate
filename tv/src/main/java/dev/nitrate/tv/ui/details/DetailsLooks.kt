@@ -649,14 +649,14 @@ private fun PosterCard(item: MediaItem, repository: MediaServer, tint: Color?) {
 
 private fun Modifier.fillMaxSize(): Modifier = this.fillMaxSize()
 
-/** The theme video or opening playing silently in a widescreen frame (the artwork where there's none), the title low on it. */
+/** The theme video playing silently in a widescreen frame (the artwork where there's none), the title low on it. */
 @Composable
 private fun Letterbox(item: MediaItem, repository: MediaServer, title: @Composable () -> Unit) {
     val prefs = LocalDisplayPrefs.current
     Box(Modifier.fillMaxWidth().padding(top = 28.dp).height(320.dp).background(Color.Black)) {
         repository.backdropUrl(item)?.let { AsyncImage(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         // The letterbox is where a title's own video plays: wanted here whatever Theme videos says elsewhere.
-        androidx.compose.runtime.CompositionLocalProvider(LocalDisplayPrefs provides prefs.copy(themeVideos = true, titleOpenings = true)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalDisplayPrefs provides prefs.copy(themeVideos = true)) {
             dev.nitrate.tv.ui.effects.ThemeVideoLayer(item, strength = 0.3f, centred = true)
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.92f))))

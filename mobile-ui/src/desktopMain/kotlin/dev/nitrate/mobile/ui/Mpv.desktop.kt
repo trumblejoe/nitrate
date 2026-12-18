@@ -24,8 +24,6 @@ data class MpvMedia(
     val fontsDir: String? = null,
     /** A theme video behind a page: no audio track, looping, cropped to fill (mpv's panscan) rather than letterboxed. */
     val backdrop: Boolean = false,
-    /** For a backdrop cut from a longer file (a show's opening in an episode): where its loop ends; it starts at [startSeconds]. */
-    val loopEndSeconds: Double? = null,
 )
 
 /** Where mpv is, as it last said (observed properties and events). Times are seconds. */

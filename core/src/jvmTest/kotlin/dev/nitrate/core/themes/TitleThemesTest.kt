@@ -9,12 +9,10 @@ import dev.nitrate.core.pages.ShowLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TitleThemesTest {
     private val film = MediaItem("f", "Film", ItemKind.MOVIE)
-    private val art = "https://server/Items/f/Images/Art"
 
     private val detailsOn = TitleThemes.set(DisplayPrefs(), PageKeys.DETAILS, true)
 
@@ -36,7 +34,7 @@ class TitleThemesTest {
         assertTrue(TitleThemes.on(back, PageKeys.library("films")))
     }
 
-    @Test fun aCutoutNeedsRoomAndTheSwitch() {
+    @Test fun theClearArtNeedsRoomAndTheSwitch() {
         assertTrue(TitleThemes.detailsWanted(detailsOn, ShowLayout.CLASSIC, film))
         assertTrue(TitleThemes.detailsWanted(detailsOn, ShowLayout.CINEMATIC, film))
         assertFalse(TitleThemes.detailsWanted(detailsOn, ShowLayout.MAGAZINE, film))
@@ -44,12 +42,6 @@ class TitleThemesTest {
         assertFalse(TitleThemes.detailsWanted(detailsOn.copy(detailsLayout = DetailsLayout.CENTRED), ShowLayout.CLASSIC, film))
         assertFalse(TitleThemes.detailsWanted(DisplayPrefs(), ShowLayout.CLASSIC, film))
         assertFalse(TitleThemes.detailsWanted(detailsOn, ShowLayout.CLASSIC, MediaItem("a", "Album", ItemKind.MUSIC_ALBUM)))
-    }
-
-    @Test fun theClearArtComesFirstThenTheServersCutouts() {
-        assertEquals(listOf(art, "c1", "c2"), TitleThemes.pool(art, listOf("c1", "c2")))
-        assertEquals(listOf("c1"), TitleThemes.pool(null, listOf("c1")))
-        assertEquals(emptyList<String>(), TitleThemes.pool(null, emptyList()))
     }
 }
 
@@ -82,14 +74,6 @@ class TitleThemeVisitsTest {
         assertEquals(TitleTreatment.RIM_LIGHT, TitleTreatment.PARTICLES.besidePageTheme(true))
         assertEquals(TitleTreatment.PARTICLES, TitleTreatment.PARTICLES.besidePageTheme(false))
         assertEquals(TitleTreatment.DUOTONE, TitleTreatment.DUOTONE.besidePageTheme(true))
-    }
-
-    @Test fun everyPoseComesRoundBeforeAnyRepeats() {
-        val visits = TitleThemeVisits(kotlin.random.Random(1))
-        val pool = listOf("a", "b", "c")
-        assertEquals(listOf("a", "b", "c", "a"), List(4) { visits.pose("show", pool) })
-        assertEquals("a", visits.pose("other", pool))
-        assertNull(visits.pose("none", emptyList()))
     }
 
     @Test fun episodesGoByTheirShow() {

@@ -182,7 +182,7 @@ fun PlaylistScreen(
         val themed = (focused ?: next)?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && dev.nitrate.core.themes.TitleThemes.on(prefsNow, dev.nitrate.core.pages.PageKeys.PLAYLISTS) }
         if (themed != null) androidx.compose.runtime.key(dev.nitrate.core.themes.themeOwnerId(themed)) {
             val owner = dev.nitrate.core.themes.themeOwnerId(themed)
-            dev.nitrate.showviews.look.rememberTitleCutout(dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleCutouts, owner, repository.clearArtUrl(themed), owner)?.let { cutout ->
+            repository.clearArtUrl(themed)?.let { cutout ->
                 val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleThemes, owner, owner)
                 dev.nitrate.showviews.look.TitleCutout(
                     cutout, dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(shown)),

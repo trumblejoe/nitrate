@@ -144,7 +144,7 @@ internal fun TitleGrid(
     Box(Modifier.fillMaxSize()) {
         dev.nitrate.tv.ui.effects.PageBackdropSlot(backdropUrl, clean = true,
             cutout = shown?.let(repository::clearArtUrl), cutoutOwner = shown?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
-            cutoutBottom = dev.nitrate.tv.ui.effects.GridCutoutBottom, focused = shown)
+            cutoutBottom = dev.nitrate.tv.ui.effects.GridCutoutBottom)
         val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
         if (backdropChoice.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)
         Column(Modifier.fillMaxSize().onPreviewKeyEvent { e ->

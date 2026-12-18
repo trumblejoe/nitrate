@@ -2248,19 +2248,6 @@ class JellyfinClient(
     override suspend fun checkClips() = companionApi.checkClips()
     override suspend fun serverCreditScenes(itemId: String) = companionApi.creditScenes(itemId)
     override suspend fun serverBars(itemId: String) = companionApi.bars(itemId)
-    override suspend fun titleCutouts(ownerId: String) = companionApi.cutouts(ownerId)
-    override suspend fun playingClip(itemId: String, calmOnly: Boolean) =
-        if (!companionHas("titleclips")) dev.nitrate.core.themes.PlayingClip(dev.nitrate.core.themes.OpeningStatus.OFF) else companionApi.playingClip(itemId, calmOnly)
-    override suspend fun titleClipBytes(url: String) = companionApi.clipBytes(url)
-    override suspend fun titleClips() = if (!companionHas("titleclips")) null else companionApi.titleClips()
-    override suspend fun titleClip(itemId: String) = if (!companionHas("titleclips")) null else companionApi.titleClip(itemId)
-    override suspend fun makeTitleClipsNow(itemId: String) = companionApi.makeTitleClipsNow(itemId)
-    override suspend fun setTitleClipsOff(itemId: String, off: Boolean) = companionApi.setTitleClipsOff(itemId, off)
-    override suspend fun restoreTitleClips(itemId: String) = companionApi.restoreTitleClips(itemId)
-    override suspend fun removeTitleClip(itemId: String, clipId: String) = companionApi.removeTitleClip(itemId, clipId)
-    override suspend fun removeTitleCutout(itemId: String, cutoutId: String) = companionApi.removeTitleCutout(itemId, cutoutId)
-    override suspend fun hideTitleClip(itemId: String, clipId: String) = companionApi.hideTitleClip(itemId, clipId)
-    override suspend fun unhideTitleClips(itemId: String) = companionApi.unhideTitleClips(itemId)
 
     override suspend fun mixReport(itemId: String): dev.nitrate.core.playback.MixReport? =
         if (!companionHas("mix")) null else companionApi.mix(itemId)
@@ -2624,8 +2611,23 @@ class JellyfinClient(
     override suspend fun additionalParts(itemId: String): List<MediaItem> =
         items("Videos", itemId, "AdditionalParts", query = mapOf("userId" to userId))
 
+    override suspend fun titlesWithTrailers(limit: Int): List<MediaItem> = items(
+        "Items",
+        query = mapOf(
+            "recursive" to true,
+            "includeItemTypes" to "Movie,Series",
+            "hasTrailer" to true,
+            "sortBy" to "Random",
+            "fields" to "$ROW_FIELDS,RemoteTrailers",
+            "limit" to limit,
+        ),
+    )
+
+    override suspend fun localTrailers(itemId: String): List<MediaItem> =
+        get("Items", itemId, "LocalTrailers", query = mapOf("userId" to userId)).decode<List<ItemDto>>().map { it.toMediaItem().copy(extraType = it.extraType?.let(::extraLabel) ?: "Trailer") }
+
     override suspend fun extras(itemId: String): List<MediaItem> = coroutineScope {
-        val trailers = async { runCatching { get("Items", itemId, "LocalTrailers", query = mapOf("userId" to userId)).decode<List<ItemDto>>().map { it.toMediaItem().copy(extraType = it.extraType?.let(::extraLabel) ?: "Trailer") } }.getOrDefault(emptyList()) }
+        val trailers = async { runCatching { localTrailers(itemId) }.getOrDefault(emptyList()) }
         val features = async { runCatching { get("Items", itemId, "SpecialFeatures", query = mapOf("userId" to userId)).decode<List<ItemDto>>().map { it.toMediaItem() } }.getOrDefault(emptyList()) }
         (trailers.await() + features.await()).distinctBy { it.id }
     }

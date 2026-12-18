@@ -207,6 +207,14 @@
     <string name="menu_stop_search">Search</string>
     <string name="menu_stop_home">Home</string>
     <string name="menu_stop_tonight">What should we watch?</string>
+    <string name="menu_stop_previews">Previews</string>
+    <string name="previews_finding">Finding trailers…</string>
+    <string name="previews_none">No trailers found</string>
+    <string name="previews_none_detail">Jellyfin lists a film\'s or show\'s trailer once its metadata or a trailer file beside it provides one.</string>
+    <string name="previews_play">Play</string>
+    <string name="previews_details">Details</string>
+    <string name="previews_web_trailer">Watch the trailer online</string>
+    <string name="previews_next">Next</string>
     <string name="menu_stop_channels">Channels</string>
     <string name="menu_stop_watch_groups">Watch groups</string>
     <string name="menu_stop_pages">Your pages</string>

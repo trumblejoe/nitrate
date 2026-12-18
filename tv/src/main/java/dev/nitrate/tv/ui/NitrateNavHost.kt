@@ -208,6 +208,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onPages = { nav.navigate(PagesRoute, fromHome) },
                 onChannels = if (channelsOn) ({ nav.navigate(ChannelsRoute, fromHome) }) else null,
                 onTonight = { nav.navigate(MovieNightRoute, fromHome) },
+                onPreviews = { nav.navigate(PreviewsRoute, fromHome) },
                 // One group: straight to its page; more: the list of them.
                 onWatchGroups = if (watchGroupsOn) ({
                     val groups = container.partners.value?.groups.orEmpty()
@@ -486,8 +487,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<LibraryTabsRoute> { entry -> dev.nitrate.tv.ui.pages.LibraryTabsScreen(container, entry.toRoute<LibraryTabsRoute>().libraryId) }
         composable<ShownSettingsRoute> { DisplaySettingsScreen(container, dev.nitrate.tv.ui.pages.DisplayPage.SHOWN) }
         composable<DetailsSettingsRoute> { DisplaySettingsScreen(container, dev.nitrate.tv.ui.pages.DisplayPage.DETAILS) }
-        composable<WhileWatchingRoute> { DisplaySettingsScreen(container, dev.nitrate.tv.ui.pages.DisplayPage.WATCHING, onPrerolls = { nav.navigate(PrerollSettingsRoute) }, onClips = { nav.navigate(ClipsSettingsRoute) }) }
-        composable<ClipsSettingsRoute> { DisplaySettingsScreen(container, dev.nitrate.tv.ui.pages.DisplayPage.CLIPS) }
+        composable<WhileWatchingRoute> { DisplaySettingsScreen(container, dev.nitrate.tv.ui.pages.DisplayPage.WATCHING, onPrerolls = { nav.navigate(PrerollSettingsRoute) }) }
         composable<LicensesRoute> { dev.nitrate.tv.ui.settings.LicensesScreen() }
         composable<SpeedCheckRoute> { dev.nitrate.tv.ui.settings.SpeedCheckScreen(container) }
         composable<QueryAnalyzerRoute> { dev.nitrate.tv.ui.settings.QueryAnalyzerScreen(container) }
@@ -639,6 +639,11 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<MovieNightRoute> {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.TONIGHT, overlay = false) {
                 dev.nitrate.tv.ui.nights.MovieNightScreen(container, displayPrefs.easyMode, onPlay = { item -> gate.play(item) })
+            }
+        }
+        composable<PreviewsRoute> {
+            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.PREVIEWS, overlay = true) {
+                dev.nitrate.tv.ui.previews.PreviewsScreen(container, onPlay = { item -> gate.play(item) }, onDetails = { item -> nav.openItem(item) })
             }
         }
         composable<ChannelEditorRoute> { entry ->

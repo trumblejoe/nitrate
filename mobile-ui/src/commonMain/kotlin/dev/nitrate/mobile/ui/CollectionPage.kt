@@ -114,7 +114,7 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
                     // Title theme: the cutout of what's NEXT standing in the collection's artwork.
                     if (themed != null) key(themeOwnerId(themed)) {
                         val owner = themeOwnerId(themed)
-                        dev.nitrate.showviews.look.rememberTitleCutout(actions.container.titleCutouts, owner, server.clearArtUrl(themed), owner)?.let { cutout ->
+                        server.clearArtUrl(themed)?.let { cutout ->
                             val tint by rememberArtworkColor(server.backdropUrl(themed, 320))
                             val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(actions.container.titleThemes, owner, owner)
                             dev.nitrate.showviews.look.TitleCutout(cutout, tint, Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.95f).fillMaxWidth(0.55f).padding(end = 8.dp),

@@ -3293,12 +3293,6 @@ class TvScreenshotTest {
         }
     }
 
-    /** The title's cutout stands on More's tab row at the right; still, no motion. */
-    @Test fun moreWithCutout() = moreCutout("tv-more-cutout", scene = false)
-
-    /** A frame's cutout stands in its own frame, blurred behind it: a depth still. */
-    @Test fun moreWithCutoutInItsScene() = moreCutout("tv-more-cutout-scene", scene = true)
-
     /** A page's cutout in the default look: in the scene (no outline, graded toward the title's colour, light wrapping its edges, its feet fading). */
     @Test fun titleCutoutInTheScene() = shoot("tv-title-cutout-scene") { c ->
         val figure = javaClass.getResource("/art/cutout-1.png")?.let { java.io.File(it.toURI()).path }
@@ -3309,33 +3303,6 @@ class TvScreenshotTest {
                 figure, androidx.compose.ui.graphics.Color(0xFFE0703A),
                 Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 64.dp).fillMaxSize(0.8f), still = true,
             )
-        }
-    }
-
-    private fun moreCutout(name: String, scene: Boolean) = shoot(name) { c ->
-        val item by androidx.compose.runtime.produceState<dev.nitrate.core.model.MediaItem?>(null) { value = c.server.getItem("s1e2") }
-        item?.let { current ->
-            val playing = current.copy(kind = dev.nitrate.core.model.ItemKind.EPISODE, chapters = sampleChapters, people = sampleCast)
-            val figure = javaClass.getResource("/art/cutout-1.png")?.let { java.io.File(it.toURI()).path }
-            Box(Modifier.fillMaxSize()) {
-                coil3.compose.AsyncImage(c.server.imageUrl(current, dev.nitrate.core.model.ImageKind.BACKDROP, 1920), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                val place = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 48.dp, bottom = 300.dp).height(220.dp).fillMaxWidth(0.3f)
-                val frame = javaClass.getResource("/art/cutout-1-scene.jpg")?.let { java.io.File(it.toURI()).path }
-                if (scene && figure != null && frame != null) {
-                    dev.nitrate.showviews.look.TitleCutout(figure, null, place, still = true, scene = dev.nitrate.core.themes.CutoutScene(frame, 0.55f, 0.0815f, 0.301f, 0.9185f))
-                } else {
-                    dev.nitrate.tv.ui.player.PlayerCutout(playing, figure, "visit", place)
-                }
-                dev.nitrate.tv.ui.player.MoreSheet(
-                    dev.nitrate.tv.ui.player.moreTabs(
-                        current = playing, titleStrips = sampleStrips(c, current), cast = sampleCast,
-                        chapterImage = { null }, personImage = { null }, position = { 1_260_000L },
-                        onChapter = {}, onPerson = {}, choices = sampleChoices(),
-                    ),
-                    initial = "settings", onTab = {},
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart),
-                )
-            }
         }
     }
 
@@ -3901,41 +3868,6 @@ class TvScreenshotTest {
 
     @Test fun whileWatchingSettings() = shoot("tv-while-watching-settings", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { c ->
         DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.WATCHING)
-    }
-
-    @Test fun clipsAndCutoutsSettings() = shoot("tv-clips-settings", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(titleOpenings = true, focusClips = true)) }) { c ->
-        DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.CLIPS)
-    }
-
-    @Test fun titleClipsList() = shoot("tv-title-clips-list", act = {
-        repeat(30) { if (!focusedHasText("Titles on the server")) press("down") }
-        check(focusedHasText("Titles on the server")) { "the overview is on the page" }
-        press("ok")
-    }) { c -> DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.CLIPS) }
-
-    @Test fun titleClipPanel() = shoot("tv-title-clip-panel") { c ->
-        dev.nitrate.tv.ui.effects.TitleClipPanel(c, "series-1", onDismiss = {})
-    }
-
-    // Someone other than an administrator: only what they've reached, Hide for me and Show my hidden clips.
-    @Test fun titleClipPanelForAnyone() = shoot("tv-title-clip-panel-anyone", { c -> (c.server as dev.nitrate.testing.FakeServer).titleClipAdmin = false }) { c ->
-        dev.nitrate.tv.ui.effects.TitleClipPanel(c, "series-1", onDismiss = {})
-    }
-
-    // A film: its moments take turns, one each visit.
-    @Test fun titleClipPanelFilm() = shoot("tv-title-clip-panel-film", act = {
-        repeat(8) { if (!focusedHasText("Starting at 18:50")) press("down") }
-    }) { c ->
-        dev.nitrate.tv.ui.effects.TitleClipPanel(c, "m2", onDismiss = {})
-    }
-
-    // Choosing a moment: its preview, with Hide for me and Remove.
-    @Test fun titleClipPreview() = shoot("tv-title-clip-preview", act = {
-        repeat(12) { if (!focusedHasText("First moment")) press("down") }
-        check(focusedHasText("First moment")) { "the first moment is listed" }
-        press("ok")
-    }) { c ->
-        dev.nitrate.tv.ui.effects.TitleClipPanel(c, "series-1", onDismiss = {})
     }
 
     @Test fun pictureAndSound() = shoot("tv-picture-and-sound") { c ->
@@ -4933,6 +4865,28 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Deal three picks")).fetchSemanticsNodes().isNotEmpty()) { "Deal" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("13+")).fetchSemanticsNodes().isNotEmpty()) { "the age limit, guests or not" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+
+    /**
+     * Previews on a title with only a web trailer: its artwork, the facts line and two lines of its
+     * description, Play focused, then Details, Watch the trailer online and Next.
+     */
+    @Test fun previews() = shoot("tv-previews", setup = { c ->
+        val film = c.server.getItem("m1").copy(localTrailerCount = 0, remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer")))
+        c.previews.showForTests(dev.nitrate.android.previews.PreviewsModel.State(titles = listOf(film), loading = false, still = true))
+    }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Play") } }
+        check(focusedHasText("Play")) { "Play is focused; focused: ${focusedNodes()}" }
+        listOf("Details", "Watch the trailer online", "Next").forEach { words ->
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText(words)).fetchSemanticsNodes().isNotEmpty()) { words }
+        }
+    }) { c -> dev.nitrate.tv.ui.previews.PreviewsScreen(c, onPlay = {}, onDetails = {}) }
+
+    /** Previews on a server with no trailers: says so. */
+    @Test fun previewsNone() = shoot("tv-previews-none", setup = { c ->
+        c.previews.showForTests(dev.nitrate.android.previews.PreviewsModel.State(loading = false))
+    }, act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("No trailers found")).fetchSemanticsNodes().isNotEmpty()) { "the empty page" }
+    }) { c -> dev.nitrate.tv.ui.previews.PreviewsScreen(c, onPlay = {}, onDetails = {}) }
 
     /** Easy mode: no mood step. */
     @Test fun movieNightEasy() = shoot("tv-movie-night-easy", setup = { c -> c.movieNights.showForTests(nightState()) }, act = {

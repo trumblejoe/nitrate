@@ -45,8 +45,6 @@ class ThemeBehind {
     /** Where the page leaves room for it: the start side (the caption is at the end), and how far down its feet stand (a share of the page's height). */
     var cutoutAtStart by mutableStateOf(false)
     var cutoutBottom by mutableStateOf(1f)
-    /** The focused title, for its clip behind the page (core `themes/FocusClips`); null: none. */
-    var focused by mutableStateOf<dev.nitrate.core.model.MediaItem?>(null)
 }
 
 val LocalThemeBehind = staticCompositionLocalOf<ThemeBehind?> { null }
@@ -66,23 +64,19 @@ fun PageBackdropSlot(
     cutoutOwner: String? = null,
     cutoutAtStart: Boolean = false,
     cutoutBottom: Float = 1f,
-    /** The focused title itself, whose clip may play over its picture (core `themes/FocusClips`). */
-    focused: dev.nitrate.core.model.MediaItem? = null,
 ) {
     val behind = LocalThemeBehind.current
     if (behind == null) {
         if (clean) dev.nitrate.tv.ui.components.CleanBackdrop(url, modifier.fillMaxSize()) else Backdrop(url, modifier.fillMaxSize())
-        FocusClipLayer(focused, dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)
         return
     }
     DisposableEffect(behind) {
         behind.titles++
-        onDispose { behind.titles--; if (behind.titles == 0) { behind.artwork = null; behind.cutout = null; behind.cutoutOwner = null; behind.focused = null } }
+        onDispose { behind.titles--; if (behind.titles == 0) { behind.artwork = null; behind.cutout = null; behind.cutoutOwner = null } }
     }
     SideEffect {
         behind.artwork = url; behind.clean = clean
         behind.cutout = cutout; behind.cutoutOwner = cutoutOwner; behind.cutoutAtStart = cutoutAtStart; behind.cutoutBottom = cutoutBottom
-        behind.focused = focused
     }
 }
 

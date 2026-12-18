@@ -405,6 +405,9 @@ class AppContainer(
     val groupAsks by lazy { dev.nitrate.android.partners.GroupAsks(server, networkScope) }
 
     /** This device's movie night ("What should we watch?"): who's here, time and mood, three picks and the votes. */
+    /** Previews: the library's trailers, one after another (asked only while the page is open). */
+    val previews by lazy { dev.nitrate.android.previews.PreviewsModel({ server }, { family.shown(it) }, networkScope) }
+
     val movieNights by lazy {
         dev.nitrate.android.nights.MovieNights(
             server, networkScope,
@@ -1183,20 +1186,12 @@ class AppContainer(
     /** Each show's own title-theme choices (`ttheme:<id>`). */
     val titleThemes by lazy { dev.nitrate.android.themes.TitleThemeChoices(displaySettings) { server.userId } }
 
-    /** Theme videos and titles' clips behind details pages (asked only while they're on; clips kept in `clips/`). */
+    /** Theme videos behind details pages (asked only while they're on). */
     val themeVideos by lazy {
-        // Where earlier builds kept openings and moments apart.
-        for (old in listOf("openings", "moments")) dev.nitrate.android.files.File("${platform.filesDir}/$old").let { dir -> dir.listFiles()?.forEach { it.delete() }; dir.delete() }
-        dev.nitrate.android.themes.ThemeVideoFinder(
-            server,
-            dev.nitrate.android.themes.TitleClipFiles(server, dev.nitrate.android.files.File("${platform.filesDir}/clips")),
-            // A child's profile plays only clips the Companion marked calm.
-            calmOnly = { childTime.childActive() },
-        )
+        // Where earlier builds kept the title clips the Companion made (retired): their space comes back.
+        for (old in listOf("clips", "openings", "moments")) dev.nitrate.android.files.File("${platform.filesDir}/$old").let { dir -> dir.listFiles()?.forEach { it.delete() }; dir.delete() }
+        dev.nitrate.android.themes.ThemeVideoFinder(server)
     }
-
-    /** Title themes' cutouts made by the Companion (feature `cutouts`), kept per account while the app runs. */
-    val titleCutouts by lazy { dev.nitrate.android.themes.TitleCutouts(server, { companionOffers("cutouts") }) }
 
     /** Theme music behind details pages (each app's details screens ask for it; players stop it). */
     val themeMusic: dev.nitrate.android.playback.ThemeMusic by lazy { platform.themeMusic(server) }

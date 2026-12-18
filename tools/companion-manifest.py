@@ -41,12 +41,11 @@ CATEGORY = "General"
 # The shell: the only assembly Jellyfin loads. Jellyfin's own packages are provided by the server
 # and never shipped.
 # Loaded by Jellyfin in this order: the speech engine's libraries (Whisper.net, MIT, and the
-# Microsoft.Extensions.AI abstractions it builds on) and the segmentation engine's (ONNX Runtime,
-# MIT, and System.Numerics.Tensors) before the shell that uses them.
-ASSEMBLIES = ["Microsoft.Extensions.AI.Abstractions.dll", "Whisper.net.dll", "System.Numerics.Tensors.dll", "Microsoft.ML.OnnxRuntime.dll", "Nitrate.Companion.dll"]
+# Microsoft.Extensions.AI abstractions it builds on) before the shell that uses them.
+ASSEMBLIES = ["Microsoft.Extensions.AI.Abstractions.dll", "Whisper.net.dll", "Nitrate.Companion.dll"]
 
 # Shipped beside them: the speech engine's native libraries per platform, found by Whisper.net next
-# to its own DLL (Hosting/Listening.cs), and ONNX Runtime's in runtimes/<rid>/native/ (Hosting/Cutting.cs).
+# to its own DLL (Hosting/Listening.cs).
 NATIVE = ["runtimes", "ggml-metal.metal"]
 
 # The logic and the libraries it ships (SharpCompress, MIT: CBR/CB7/CBT comics), loaded by the shell.

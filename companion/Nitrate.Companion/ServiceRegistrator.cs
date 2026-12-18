@@ -38,15 +38,6 @@ public class ServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<IListening>(sp => new Listening(
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "models"),
             sp.GetRequiredService<ILoggerFactory>().CreateLogger("Nitrate.Companion.Listening")));
-        // Cutting (title themes' cutouts): ONNX Runtime's native library loads once and stays, so it
-        // lives here too and the logic borrows it (Cutouts). The model is downloaded on first use.
-        serviceCollection.AddSingleton<ICutting>(sp => new Cutting(
-            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "models"),
-            sp.GetRequiredService<ILoggerFactory>().CreateLogger("Nitrate.Companion.Cutting")));
-        // Seeing (the clip pipeline's picture reading, CLIP): the same ONNX Runtime, borrowed by the logic likewise.
-        serviceCollection.AddSingleton<ISeeing>(sp => new Seeing(
-            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "models"),
-            sp.GetRequiredService<ILoggerFactory>().CreateLogger("Nitrate.Companion.Clips")));
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Updates.SelfUpdater>());
     }
 }

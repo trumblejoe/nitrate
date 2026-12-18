@@ -6,13 +6,13 @@ import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
 /**
- * How a title theme's cutout is drawn. Each is generic: it works on any title's picture, coloured
+ * How a title theme's ClearArt is drawn. Each is generic: it works on any title's picture, coloured
  * from that title's own art. Saved by name in each show's choice: never rename one.
  */
 @Serializable
 enum class TitleTreatment(val label: Words) {
     /**
-     * Standing in the scene rather than on it: the cutout's own soft edges, graded toward the
+     * Standing in the scene rather than on it: the picture's own soft edges, graded toward the
      * title's colour, light from behind wrapping its edges, and its lower part fading into the page
      * (no outline). The default for every title.
      */
@@ -21,9 +21,9 @@ enum class TitleTreatment(val label: Words) {
     DUOTONE(words("ttheme_duotone")),
     /** Printed dots with an ink outline. */
     HALFTONE(words("ttheme_halftone")),
-    /** A glow along the cutout's edge. */
+    /** A glow along the picture's edge. */
     RIM_LIGHT(words("ttheme_rim_light")),
-    /** Lines drawn behind, out from the cutout. */
+    /** Lines drawn behind, out from the picture. */
     SPEED_LINES(words("ttheme_speed_lines")),
     /** Embers rising round it (still in Easy mode). */
     PARTICLES(words("ttheme_particles")),
@@ -53,18 +53,6 @@ data class TitleThemeChoice(val treatment: TitleTreatment? = TitleTreatment.SCEN
  */
 class TitleThemeVisits(private val random: Random = Random.Default) {
     private val last = HashMap<String, TitleTreatment>()
-    private val lastPose = HashMap<String, Int>()
-
-    /**
-     * Which of [pool] (a title's cutouts, `TitleThemes.pool`) this visit shows: the next one after
-     * last time's, so every pose comes round before any repeats; null with none.
-     */
-    fun pose(showId: String, pool: List<String>): String? {
-        if (pool.isEmpty()) return null
-        val index = lastPose[showId]?.let { (it + 1) % pool.size } ?: 0
-        lastPose[showId] = index
-        return pool[index]
-    }
 
     fun next(showId: String, choice: TitleThemeChoice = TitleThemeChoice(null)): TitleTreatment {
         choice.treatment?.let { return it }

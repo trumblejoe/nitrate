@@ -144,9 +144,6 @@ class LibMpvPlayer(
         // A theme video behind a page: round and round, filling its place.
         api.setProperty("loop-file", if (media.backdrop) "inf" else "no")
         api.setProperty("panscan", if (media.backdrop) "1.0" else "0.0")
-        // A stretch of a longer file (an opening inside an episode): mpv's A-B loop goes round it alone.
-        api.setProperty("ab-loop-a", media.loopEndSeconds?.let { formatSeconds(media.startSeconds) } ?: "no")
-        api.setProperty("ab-loop-b", media.loopEndSeconds?.let(::formatSeconds) ?: "no")
         // Subtitle files are added once the file is open; until then, the file's own or none.
         api.setProperty("sid", if (media.subtitleUrls.isEmpty()) sid(media.subtitleId) else "no")
         media.fontsDir?.let { api.setProperty("sub-fonts-dir", it) }

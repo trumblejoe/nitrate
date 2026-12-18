@@ -186,46 +186,11 @@ public static class LogicServices
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "timing.json")));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Bars.BarStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
-        // Title themes' cutouts (made with the shell's ICutting, borrowed like the speech engine).
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Cutouts.CutoutStore(
+        // What the retired title clips (openings, moments, cutouts) left on the server, cleared at start.
+        serviceCollection.AddHostedService(sp => new Nitrate.Companion.Storage.RetiredClipsCleaner(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
-            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "cutouts")));
-        // The admin's per-title switch for cutouts, openings and moments alike.
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Clips.TitleSwitches(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
-        serviceCollection.AddSingleton<Nitrate.Companion.Cutouts.CutoutMaker>();
-        // Opening clips: made overnight, downloaded once by each app.
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Openings.OpeningStore(
-            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
-            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "openings")));
-        // Which films and shows get their clips first (watched and acclaimed), worked out once a night.
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Clips.TitleRanking(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>()));
-        // Where the people are in each clip (the cutout model over a few of its frames), for the apps' framing and drift.
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Clips.ClipFraming(sp.GetService<MediaBrowser.Controller.MediaEncoding.IMediaEncoder>(), sp.GetService<Nitrate.Companion.Hosting.ICutting>()));
-        serviceCollection.AddSingleton<Nitrate.Companion.Openings.OpeningMaker>();
-        // The clip pipeline's eyes (the shell's ISeeing, borrowed like cutting): every clip and cutout is looked at.
-        serviceCollection.AddSingleton<Nitrate.Companion.Clips.FrameLooker>();
-        // Moments: a good moment from early in each film or show (and later ones from a show's episodes), made overnight like openings.
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Moments.MomentStore(
-            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
-            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "moments")));
-        serviceCollection.AddSingleton<Nitrate.Companion.Moments.MomentMaker>();
-        // Clips each person hid for themselves, and which of a title's clips plays for whom (one rule for every kind).
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Clips.HiddenClips(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
-        serviceCollection.AddSingleton<Nitrate.Companion.Clips.TitleClipChoice>();
-        // Overnight work: one runner, in the admin's hours, for every kind made from the library's files (its jobs in order).
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Overnight.OvernightWork(
-            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
-            sp.GetService<ISessionManager>(),
-            sp.GetService<MediaBrowser.Controller.MediaEncoding.IMediaEncoder>(),
-            new Nitrate.Companion.Overnight.IOvernightJob[]
-            {
-                // Cutouts first: few, quick, and only for titles someone asked for.
-                sp.GetRequiredService<Nitrate.Companion.Cutouts.CutoutMaker>(),
-                sp.GetRequiredService<Nitrate.Companion.Openings.OpeningMaker>(),
-                sp.GetRequiredService<Nitrate.Companion.Moments.MomentMaker>(),
-            },
-            sp.GetRequiredService<ILogger<Nitrate.Companion.Overnight.OvernightWork>>()));
-        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Overnight.OvernightWork>());
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion"),
+            sp.GetRequiredService<ILogger<Nitrate.Companion.Storage.RetiredClipsCleaner>>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Mix.MixStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Credits.CreditStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),

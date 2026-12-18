@@ -17,7 +17,6 @@ import kotlinx.serialization.Serializable
 @Serializable object AdvancedPlaybackRoute
 @Serializable object SubtitleSettingsRoute
 @Serializable object WhileWatchingRoute
-@Serializable object ClipsSettingsRoute
 @Serializable object PrerollSettingsRoute
 @Serializable object ShownSettingsRoute
 @Serializable object DetailsSettingsRoute
@@ -90,6 +89,7 @@ import kotlinx.serialization.Serializable
 /** Settings → Tools → Household devices (admins). */
 @Serializable object HouseholdDevicesRoute
 @Serializable object ChannelsRoute
+@Serializable object PreviewsRoute
 
 /** "What should we watch?": a movie night. */
 @Serializable object MovieNightRoute

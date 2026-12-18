@@ -158,27 +158,6 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
  */
 @kotlinx.serialization.Serializable internal data class CreditSkipDto(val creditsStartMs: Long, val sceneStartMs: Long, val afterCredits: Boolean, val spoken: Boolean = false)
 @kotlinx.serialization.Serializable internal data class BarsDto(val top: Double, val bottom: Double)
-@kotlinx.serialization.Serializable internal data class CutoutsDto(val cutouts: List<CutoutDto> = emptyList(), val making: Boolean = false)
-@kotlinx.serialization.Serializable internal data class CutoutDto(val id: String, val place: ScenePlaceDto? = null)
-@kotlinx.serialization.Serializable internal data class ScenePlaceDto(val left: Double, val top: Double, val width: Double, val height: Double)
-@kotlinx.serialization.Serializable internal data class PlayingClipDto(val status: String = "off", val kind: String? = null, val id: String? = null, val bytes: Long = 0, val calm: Boolean = false, val turns: List<PlayingTurnDto>? = null, val focusX: Double? = null, val focusY: Double? = null)
-@kotlinx.serialization.Serializable internal data class PlayingTurnDto(val id: String, val bytes: Long = 0, val calm: Boolean = false, val focusX: Double? = null, val focusY: Double? = null)
-@kotlinx.serialization.Serializable internal data class TitleClipLineDto(val itemId: String, val name: String = "", val kind: String = "series", val off: Boolean = false, val making: Boolean = false, val opening: String? = null, val moment: String = "waiting", val moments: Int = 0, val cutouts: Int = 0, val tier: String? = null)
-@kotlinx.serialization.Serializable internal data class TitleClipsDto(val cutouts: Boolean = false, val openings: Boolean = false, val moments: Boolean = false, val startHour: Int = 2, val endHour: Int = 6, val admin: Boolean = false, val titles: List<TitleClipLineDto> = emptyList())
-@kotlinx.serialization.Serializable internal data class TitleClipItemDto(val kind: String = "moment", val id: String? = null, val status: String = "waiting", val from: String? = null, val startMs: Long = 0, val bytes: Long = 0, val calm: Boolean = false, val first: Boolean = false, val backdrop: Boolean = false, val reached: Boolean = true, val hidden: Boolean = false, val why: String? = null, val forRoom: Boolean = false)
-@kotlinx.serialization.Serializable internal data class TitleClipDto(val itemId: String, val name: String = "", val kind: String = "series", val off: Boolean = false, val making: Boolean = false, val admin: Boolean = false, val openingsOn: Boolean = true, val momentsOn: Boolean = true, val cutoutsOn: Boolean = true, val items: List<TitleClipItemDto> = emptyList(), val playing: String? = null, val removed: Int = 0, val hidden: Int = 0, val cutoutsSaid: String? = null, val cutoutsProblem: String? = null, val turns: List<String>? = null, val tier: String? = null)
-@kotlinx.serialization.Serializable internal data class TitleClipSwitchDto(val off: Boolean)
-
-/** An opening clip's status as the Companion names it ([dev.nitrate.core.themes.OpeningStatus]); one it doesn't know reads as off. */
-internal fun openingStatus(name: String): dev.nitrate.core.themes.OpeningStatus = when (name) {
-    "ready" -> dev.nitrate.core.themes.OpeningStatus.READY
-    "waiting" -> dev.nitrate.core.themes.OpeningStatus.WAITING
-    "none" -> dev.nitrate.core.themes.OpeningStatus.NONE
-    "failed" -> dev.nitrate.core.themes.OpeningStatus.FAILED
-    "keptout" -> dev.nitrate.core.themes.OpeningStatus.KEPT_OUT
-    "removed" -> dev.nitrate.core.themes.OpeningStatus.REMOVED
-    else -> dev.nitrate.core.themes.OpeningStatus.OFF
-}
 
 /** A title's mix (`GET /Nitrate/Mix/{itemId}`); each point is [atMs, dialogue LUFS, others LUFS, body dB], null where too little was spoken. */
 @kotlinx.serialization.Serializable internal data class MixDto(
@@ -223,9 +202,6 @@ internal const val MAKE_TRACK_WAIT_MS = 20 * 60_000L
 
 /** How long the skip marks reports may take on a large library (the Companion counts every episode as it's asked). */
 internal const val REPORT_WAIT_MS = 2 * 60_000L
-
-/** How long an opening clip's download may take (a few megabytes over a slow connection). */
-internal const val CLIP_WAIT_MS = 5 * 60_000L
 
 internal class JellyfinCompanion(private val client: JellyfinClient) {
 
@@ -472,124 +448,6 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             .let { dev.nitrate.core.playback.Letterbox(it.top.toFloat(), it.bottom.toFloat()) }
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
-    }
-
-    /** Title themes' cutouts of [ownerId] (feature `cutouts`); the pictures are served without sign-in, as Jellyfin's images are. */
-    suspend fun cutouts(ownerId: String): dev.nitrate.core.themes.TitleCutoutsAnswer = try {
-        val dto = JellyfinJson.decodeFromString<CutoutsDto>(client.get("Nitrate", "Cutouts", ownerId).bodyAsText())
-        val url = { id: String -> client.url("Nitrate", "Cutouts", ownerId, id) }
-        val scenes = dto.cutouts.mapNotNull { c ->
-            val p = c.place?.takeIf { it.width > 0 && it.height > 0 } ?: return@mapNotNull null
-            url(c.id) to dev.nitrate.core.themes.CutoutScene(client.url("Nitrate", "Cutouts", ownerId, c.id, "scene"), p.left.toFloat(), p.top.toFloat(), p.width.toFloat(), p.height.toFloat())
-        }.toMap()
-        dev.nitrate.core.themes.TitleCutoutsAnswer(dto.cutouts.map { url(it.id) }, dto.making, scenes)
-    } catch (e: ClientRequestException) {
-        if (e.response.status == HttpStatusCode.NotFound) dev.nitrate.core.themes.TitleCutoutsAnswer() else throw e
-    }
-
-    /** What plays behind [itemId]'s page for this user (feature `titleclips`). */
-    suspend fun playingClip(itemId: String, calmOnly: Boolean = false): dev.nitrate.core.themes.PlayingClip = try {
-        val asked = if (calmOnly) client.get("Nitrate", "TitleClips", itemId, "Playing", query = mapOf("calm" to "true")) else client.get("Nitrate", "TitleClips", itemId, "Playing")
-        val dto = JellyfinJson.decodeFromString<PlayingClipDto>(asked.bodyAsText())
-        val status = openingStatus(dto.status)
-        val id = dto.id?.takeIf { status == dev.nitrate.core.themes.OpeningStatus.READY }
-        val kind = if (dto.kind == "opening") dev.nitrate.core.themes.ClipKind.OPENING else dev.nitrate.core.themes.ClipKind.MOMENT
-        val turns = if (id == null) emptyList() else dto.turns.orEmpty().map { dev.nitrate.core.themes.ClipTurn(it.id, clipUrl(itemId, it.id), it.bytes, it.calm, focusOf(it.focusX, it.focusY)) }
-        dev.nitrate.core.themes.PlayingClip(status, kind.takeIf { id != null }, id, id?.let { clipUrl(itemId, it) }, dto.bytes, dto.calm, turns, focusOf(dto.focusX, dto.focusY))
-    } catch (e: ClientRequestException) {
-        if (e.response.status == HttpStatusCode.NotFound) dev.nitrate.core.themes.PlayingClip(dev.nitrate.core.themes.OpeningStatus.OFF) else throw e
-    }
-
-    /** Where a clip's people are, when the Companion found them (both within the picture). */
-    private fun focusOf(x: Double?, y: Double?) =
-        if (x != null && y != null && x in 0.0..1.0 && y in 0.0..1.0) dev.nitrate.core.themes.ClipFocus(x.toFloat(), y.toFloat()) else null
-
-    private fun clipUrl(itemId: String, clipId: String) = client.url("Nitrate", "TitleClips", itemId, "Clip", clipId)
-
-    /** A clip's file, whole (a few megabytes; up to [CLIP_WAIT_MS] on a slow connection). */
-    suspend fun clipBytes(url: String): ByteArray =
-        client.http.get(url) {
-            with(client) { auth() }
-            timeout {
-                requestTimeoutMillis = CLIP_WAIT_MS
-                socketTimeoutMillis = CLIP_WAIT_MS
-            }
-        }.readRawBytes()
-
-    /** Clips and cutouts' overview (feature `titleclips`). */
-    suspend fun titleClips(): dev.nitrate.core.themes.TitleClipsOverview {
-        val dto = JellyfinJson.decodeFromString<TitleClipsDto>(client.get("Nitrate", "TitleClips").bodyAsText())
-        return dev.nitrate.core.themes.TitleClipsOverview(
-            dto.cutouts, dto.openings, dto.moments, dto.startHour, dto.endHour, dto.admin,
-            dto.titles.map {
-                dev.nitrate.core.themes.TitleClipLine(
-                    it.itemId, it.name, it.kind == "movie", it.off, it.making,
-                    it.opening?.let(::openingStatus), openingStatus(it.moment), it.cutouts, it.moments,
-                    dev.nitrate.core.themes.TitleClipTier.of(it.tier),
-                )
-            },
-        )
-    }
-
-    /** Everything made for [itemId]'s title (feature `titleclips`). */
-    suspend fun titleClip(itemId: String): dev.nitrate.core.themes.TitleClipDetail {
-        val dto = JellyfinJson.decodeFromString<TitleClipDto>(client.get("Nitrate", "TitleClips", itemId).bodyAsText())
-        val items = dto.items.map {
-            val kind = when (it.kind) {
-                "opening" -> dev.nitrate.core.themes.TitleClipItemKind.OPENING
-                "cutout" -> dev.nitrate.core.themes.TitleClipItemKind.CUTOUT
-                else -> dev.nitrate.core.themes.TitleClipItemKind.MOMENT
-            }
-            val url = it.id?.let { id ->
-                if (kind == dev.nitrate.core.themes.TitleClipItemKind.CUTOUT) client.url("Nitrate", "Cutouts", dto.itemId, id) else clipUrl(dto.itemId, id)
-            }
-            dev.nitrate.core.themes.TitleClipItem(
-                kind, openingStatus(it.status), it.id, url, it.from, it.startMs, it.bytes, it.calm,
-                it.first, it.backdrop, it.reached, it.hidden, it.why, it.forRoom,
-            )
-        }
-        return dev.nitrate.core.themes.TitleClipDetail(
-            dto.itemId, dto.name, dto.kind == "movie", dto.off, dto.making, dto.admin, items, dto.playing,
-            dto.removed, dto.hidden, dto.openingsOn, dto.momentsOn, dto.cutoutsOn, dto.cutoutsSaid, dto.cutoutsProblem,
-            dto.turns.orEmpty(), dev.nitrate.core.themes.TitleClipTier.of(dto.tier),
-        )
-    }
-
-    /** Make now for [itemId] (admins). */
-    suspend fun makeTitleClipsNow(itemId: String) {
-        client.http.post(client.url("Nitrate", "TitleClips", itemId, "Make")) { with(client) { auth() } }
-    }
-
-    /** The per-title switch for [itemId] (admins). */
-    suspend fun setTitleClipsOff(itemId: String, off: Boolean) {
-        client.http.put(client.url("Nitrate", "TitleClips", itemId, "Off")) { json(TitleClipSwitchDto(off)) }
-    }
-
-    /** Restore for [itemId] (admins). */
-    suspend fun restoreTitleClips(itemId: String) {
-        client.http.post(client.url("Nitrate", "TitleClips", itemId, "Restore")) { with(client) { auth() } }
-    }
-
-    /** Removes clip [clipId] of [itemId]'s title (admins); one already gone is nothing to remove. */
-    suspend fun removeTitleClip(itemId: String, clipId: String) = removing("Clips", itemId, clipId)
-
-    /** Removes cutout [cutoutId] of [itemId]'s title (admins); one already gone is nothing to remove. */
-    suspend fun removeTitleCutout(itemId: String, cutoutId: String) = removing("Cutouts", itemId, cutoutId)
-
-    /** Hide for me: clip [clipId] of [itemId]'s title never plays for this user. */
-    suspend fun hideTitleClip(itemId: String, clipId: String) = removing("Clips", itemId, clipId, "Hide")
-
-    /** Show hidden clips for [itemId]'s title, for this user. */
-    suspend fun unhideTitleClips(itemId: String) {
-        client.http.post(client.url("Nitrate", "TitleClips", itemId, "Unhide")) { with(client) { auth() } }
-    }
-
-    private suspend fun removing(area: String, itemId: String, id: String, what: String = "Remove") {
-        try {
-            client.http.post(client.url("Nitrate", "TitleClips", itemId, area, id, what)) { with(client) { auth() } }
-        } catch (e: ClientRequestException) {
-            if (e.response.status != HttpStatusCode.NotFound) throw e
-        }
     }
 
     /** How [itemId]'s dialogue sits in its mix (feature `mix`); null when not measured yet. */

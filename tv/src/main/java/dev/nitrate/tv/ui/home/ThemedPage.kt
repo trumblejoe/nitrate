@@ -121,16 +121,11 @@ fun ThemedPage(pageKey: String?, insets: MenuInsets = MenuInsets(), host: dev.ni
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.effects.LocalThemeBehind provides behind) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             if (behind.titles > 0 || !backdrop.followsTitle) dev.nitrate.tv.ui.effects.PageBackground(backdrop, behind.artwork, clean = behind.clean)
-            // The focused title's clip over its picture once focus rests (only where the picture follows the title).
-            if (backdrop.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK) dev.nitrate.tv.ui.effects.FocusClipBehind(behind, prefs)
-            // Title theme: the focused title's cutout between the theme's far layer and its middle one
+            // Title theme: the focused title's ClearArt between the theme's far layer and its middle one
             // (snow falls in front of it); the title theme's own embers give way to a theme or occasion.
             val settled = rememberSettledCutout(behind).takeIf { pageKey != null && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageLooks.ownerOf(pageKey)) }
-            // Its ClearArt or one of the Companion's cutouts, a different one each time the title comes round.
-            val cutoutsSource = dev.nitrate.tv.ui.pages.LocalTvContainer.current?.titleCutouts
-            val cutout = settled?.let { (art, owner) ->
-                androidx.compose.runtime.key(owner) { dev.nitrate.showviews.look.rememberTitleCutout(cutoutsSource, owner, art, owner) }?.let { it to owner }
-            }
+            // Its ClearArt; nothing for a title without one.
+            val cutout = settled?.let { (art, owner) -> art?.let { it to owner } }
             if (themed) dev.nitrate.tv.ui.effects.EffectsLayer(theme, occasion, prefs.effects, clear, depths = if (cutout != null) setOf(dev.nitrate.tv.ui.effects.Depth.BACK) else dev.nitrate.tv.ui.effects.BEHIND)
             if (cutout != null) {
                 val pageThemeShowing = themed && prefs.effects.on && (theme != null && theme != dev.nitrate.core.effects.PageTheme.NONE || occasion != null)

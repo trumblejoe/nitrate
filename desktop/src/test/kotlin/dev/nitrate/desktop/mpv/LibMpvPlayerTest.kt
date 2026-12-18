@@ -79,21 +79,6 @@ class LibMpvPlayerTest {
     }
 
     @Test
-    fun `an opening inside an episode loops alone, and a whole file clears the loop`() {
-        val api = FakeMpvApi()
-        val player = LibMpvPlayer(api, config(), windowId = { 0 })
-        player.load(MpvMedia("http://server/Videos/e1/stream?static=true", emptyMap(), 95.0, audioId = null, subtitleId = 0, backdrop = true, loopEndSeconds = 185.5))
-        assertEquals("95.000", api.property("start"))
-        assertEquals("95.000", api.property("ab-loop-a"))
-        assertEquals("185.500", api.property("ab-loop-b"))
-        assertEquals("no", api.property("aid"))
-        player.load(MpvMedia("http://server/Videos/t1/stream?static=true", emptyMap(), 0.0, audioId = null, subtitleId = 0, backdrop = true))
-        assertEquals("no", api.property("ab-loop-a"))
-        assertEquals("no", api.property("ab-loop-b"))
-        player.release()
-    }
-
-    @Test
     fun `positions, pauses, the end and errors come back as state`() {
         val api = FakeMpvApi()
         val player = LibMpvPlayer(api, config(), windowId = { 0 })

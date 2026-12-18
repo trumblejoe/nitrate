@@ -106,7 +106,7 @@ internal fun CollectionPage(
         if (themed != null) key(themeOwnerId(themed)) {
             val owner = themeOwnerId(themed)
             val container = dev.nitrate.tv.ui.pages.LocalTvContainer.current
-            dev.nitrate.showviews.look.rememberTitleCutout(container?.titleCutouts, owner, repository.clearArtUrl(themed), owner)?.let { cutout ->
+            repository.clearArtUrl(themed)?.let { cutout ->
                 val treatment = dev.nitrate.showviews.look.rememberTitleTreatment(container?.titleThemes, owner, owner)
                 dev.nitrate.showviews.look.TitleCutout(
                     cutout, dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(themed)),

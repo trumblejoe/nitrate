@@ -164,6 +164,7 @@ object NavIcons {
     val profile = Icons.Filled.AccountCircle
     val channels by lazy { drawn("LiveTv", LIVE_TV) }
     val tonight = Icons.Filled.ThumbUp
+    val previews = Icons.Filled.PlayArrow
     val comics = Icons.Filled.Star
     val music by lazy { drawn("MusicNote", MUSIC_NOTE) }
     val more = Icons.Filled.MoreVert

@@ -343,21 +343,7 @@ jobs:
             printf '%s\n' "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21  models/ggml-tiny.bin" \
               "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf  models/ggml-silero-v5.1.2.bin" | sha256sum -c -
             gh release create "$models_tag" models/ggml-tiny.bin models/ggml-silero-v5.1.2.bin --title "Nitrate Companion speech models" --latest=false \
-              --notes "Models the Nitrate Companion downloads once, on first use (checked against their SHA-256): whisper.cpp's multilingual tiny model (OpenAI Whisper, MIT licence) and the Silero speech detector (MIT licence), to listen to a title's audio when making subtitle tracks; BiRefNet lite (MIT licence), to cut a title's characters out of its own pictures for title themes."
-          fi
-          # Models added since the release was made, each uploaded once (Hosting/Cutting.cs pins its SHA-256).
-          if ! gh release view "$models_tag" --json assets --jq '.assets[].name' | grep -qx birefnet-lite.onnx; then
-            mkdir -p models
-            curl -sSfLo models/birefnet-lite.onnx https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/main/onnx/model.onnx
-            echo "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333  models/birefnet-lite.onnx" | sha256sum -c -
-            gh release upload "$models_tag" models/birefnet-lite.onnx
-          fi
-          # CLIP's image model (OpenAI, MIT; Xenova's ONNX export, 8-bit), for the clip pipeline's picture reading (Hosting/Seeing.cs pins its SHA-256).
-          if ! gh release view "$models_tag" --json assets --jq '.assets[].name' | grep -qx clip-vit-b32-vision-q8.onnx; then
-            mkdir -p models
-            curl -sSfLo models/clip-vit-b32-vision-q8.onnx https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_quantized.onnx
-            echo "583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299  models/clip-vit-b32-vision-q8.onnx" | sha256sum -c -
-            gh release upload "$models_tag" models/clip-vit-b32-vision-q8.onnx
+              --notes "Models the Nitrate Companion downloads once, on first use (checked against their SHA-256): whisper.cpp's multilingual tiny model (OpenAI Whisper, MIT licence) and the Silero speech detector (MIT licence), to listen to a title's audio when making subtitle tracks."
           fi
 
           # The plugin repositories Jellyfin reads (Dashboard -> Plugins -> Repositories), kept on the

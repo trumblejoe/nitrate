@@ -1426,6 +1426,12 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.MovieNightScreen(actions)
     }
 
+    /** Previews on a title with only a web trailer: its artwork, facts and description, then Play, Details, Watch the trailer online and Next. */
+    @Test fun previews() = shoot("phone-previews", setup = { c ->
+        val film = c.server.getItem("m1").copy(localTrailerCount = 0, remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer")))
+        c.previews.showForTests(dev.nitrate.android.previews.PreviewsModel.State(titles = listOf(film), loading = false, still = true))
+    }) { actions -> dev.nitrate.mobile.ui.PreviewsScreen(actions) }
+
     /** Tonight's three: a film, a group's next part (Group · Will, never its unwatched name), a film from the queue. */
     @Test fun movieNightPicks() = shoot("phone-movie-night-picks", setup = { c ->
         c.refreshCompanionForTests()
@@ -2806,18 +2812,6 @@ class ScreenshotTest {
                 dev.nitrate.core.playback.ModelBrand("Sony", listOf("STR-DH590")),
             )
         })
-    }
-
-    @Test fun clipsAndCutouts() = shoot("phone-clips-settings", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(titleOpenings = true)) }) { SettingsPageScreen(it, SettingsPage.CLIPS) }
-
-    @Test fun titleClipSheet() = shoot("phone-title-clip-sheet", wholeScreen = true) { dev.nitrate.mobile.ui.TitleClipSheet(it.container, "series-1", onDismiss = {}) }
-
-    // A film: its moments take turns, one each visit.
-    @Test fun titleClipSheetFilm() = shoot("phone-title-clip-sheet-film", wholeScreen = true) { dev.nitrate.mobile.ui.TitleClipSheet(it.container, "m2", onDismiss = {}) }
-
-    // Someone other than an administrator: only what they've reached, Hide for me and Show my hidden clips.
-    @Test fun titleClipSheetForAnyone() = shoot("phone-title-clip-sheet-anyone", setup = { c -> (c.server as dev.nitrate.testing.FakeServer).titleClipAdmin = false }, wholeScreen = true) {
-        dev.nitrate.mobile.ui.TitleClipSheet(it.container, "series-1", onDismiss = {})
     }
 
     @Test fun whileWatching() = shoot("phone-while-watching", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { SettingsPageScreen(it, SettingsPage.WATCHING) }

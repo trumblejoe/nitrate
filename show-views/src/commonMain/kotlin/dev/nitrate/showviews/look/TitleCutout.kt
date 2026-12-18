@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
-import dev.nitrate.core.themes.CutoutScene
 import dev.nitrate.core.themes.TitleTreatment
 import kotlin.math.PI
 import kotlin.math.cos
@@ -61,8 +60,6 @@ import kotlin.math.sin
  * blur (which older Android TVs don't have); only the embers move, in their own layer, and [still]
  * (Easy mode, Reduce motion) holds them where they are. Nothing shows until the picture has loaded,
  * then it fades in; a picture that fails to load shows nothing. Decoration only: screen readers skip it.
- * With a [scene] (the frame a cutout was cut from, blurred by the Companion; in the players) the
- * figure stands sharp in front of its own frame, which fades out round it: a depth still.
  */
 @Composable
 fun TitleCutout(
@@ -73,15 +70,10 @@ fun TitleCutout(
     alignment: Alignment = Alignment.BottomEnd,
     rim: Dp = 6.dp,
     still: Boolean = false,
-    scene: CutoutScene? = null,
 ) {
     val painter = rememberAsyncImagePainter(url)
     val state by painter.state.collectAsState()
-    val behind = scene?.let { rememberAsyncImagePainter(it.url) }
-    val behindState = behind?.let { it.state.collectAsState().value }
-    // With a scene, wait for it too (a scene that fails to load is left out).
-    val sceneReady = behindState == null || behindState is AsyncImagePainter.State.Success || behindState is AsyncImagePainter.State.Error
-    val loaded = state is AsyncImagePainter.State.Success && sceneReady
+    val loaded = state is AsyncImagePainter.State.Success
     val shown by animateFloatAsState(if (loaded) 1f else 0f, tween(FadeMs), label = "cutout")
     if (state is AsyncImagePainter.State.Error) return
     val colour = glow ?: Color.White
@@ -89,10 +81,7 @@ fun TitleCutout(
     if (treatment == TitleTreatment.SCENE) {
         Box(
             modifier.graphicsLayer { alpha = shown; compositingStrategy = CompositingStrategy.Offscreen }
-                .drawBehind {
-                    val depth = if (behindState is AsyncImagePainter.State.Success && scene != null) behind to scene else null
-                    inTheScene(painter, alignment, glow, rim.toPx(), depth)
-                },
+                .drawBehind { inTheScene(painter, alignment, glow, rim.toPx()) },
         )
         return
     }
@@ -138,7 +127,7 @@ private fun androidx.compose.foundation.layout.BoxScope.rimOf(painter: Painter, 
  * outward each way), and its lowest part fading out so it rises from the page rather than standing
  * on a cut line. Drawn inside an offscreen layer, so it's worked out once.
  */
-private fun DrawScope.inTheScene(painter: Painter, alignment: Alignment, scene: Color?, wrap: Float, depth: Pair<Painter, CutoutScene>? = null) {
+private fun DrawScope.inTheScene(painter: Painter, alignment: Alignment, scene: Color?, wrap: Float) {
     val intrinsic = painter.intrinsicSize
     if (intrinsic.isUnspecified || intrinsic.width <= 0f || intrinsic.height <= 0f) return
     val scale = ContentScale.Fit.computeScaleFactor(intrinsic, size)
@@ -149,7 +138,6 @@ private fun DrawScope.inTheScene(painter: Painter, alignment: Alignment, scene: 
     fun cutout(dx: Float = 0f, dy: Float = 0f, filter: ColorFilter? = null) = translate(left + dx, top + dy) { with(painter) { draw(fitted, colorFilter = filter) } }
 
     val bounds = Rect(Offset.Zero, size)
-    if (depth != null) depthBehind(depth.first, depth.second, Rect(Offset(left, top), fitted), bounds)
     cutout(filter = graded(scene))
     // Light wrap: the cutout in the scene's light, less copies of itself moved outward, leaves a band just inside the edge.
     val light = lerp(scene ?: Color.White, Color.White, 0.45f)
@@ -170,26 +158,6 @@ private fun DrawScope.inTheScene(painter: Painter, alignment: Alignment, scene: 
         Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = fadeTop, endY = top + fitted.height),
         topLeft = Offset(0f, fadeTop), size = Size(size.width, size.height - fadeTop), blendMode = BlendMode.DstIn,
     )
-}
-
-/**
- * The cutout's own frame ([place] says where the cutout stood in it) drawn so the figure lands on its
- * blurred self at [figure], fading out from round the figure and toward the layer's edges.
- */
-private fun DrawScope.depthBehind(frame: Painter, place: CutoutScene, figure: Rect, bounds: Rect) {
-    val w = figure.width / place.width
-    val h = figure.height / place.height
-    val origin = Offset(figure.left - place.left * w, figure.top - place.top * h)
-    drawIntoCanvas { canvas ->
-        canvas.saveLayer(bounds, Paint())
-        translate(origin.x, origin.y) { with(frame) { draw(Size(w, h)) } }
-        val reach = maxOf(figure.width, figure.height) * 0.62f
-        drawRect(Brush.radialGradient(0.45f to Color.Black, 1f to Color.Transparent, center = figure.center, radius = reach), blendMode = BlendMode.DstIn)
-        val edge = size.minDimension * 0.12f
-        drawRect(Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - edge, endX = size.width), blendMode = BlendMode.DstIn)
-        drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = edge), blendMode = BlendMode.DstIn)
-        canvas.restore()
-    }
 }
 
 /** The picture drawn a quarter of the way toward [scene] by brightness, and a touch deeper, so it sits in the page's light; transparency kept. */
@@ -291,23 +259,4 @@ fun rememberTitleTreatment(choices: dev.nitrate.android.themes.TitleThemeChoices
     val choice by flow.collectAsState(dev.nitrate.core.themes.TitleThemeChoice())
     val name = androidx.compose.runtime.saveable.rememberSaveable(visit, choice.treatment) { dev.nitrate.core.themes.TitleThemeVisits.shared.next(ownerId, choice).name }
     return TitleTreatment.valueOf(name)
-}
-
-/**
- * The cutout this visit to [ownerId]'s title shows (core `themes/TitleThemeVisits.pose`): from its
- * ClearArt ([clearArt]) and the Companion's cutouts ([cutouts]), the next one after last time's.
- * Chosen once per [visit] (saved with the page); null with none, or while the Companion is asked
- * for the first time (up to three seconds).
- */
-@Composable
-fun rememberTitleCutout(cutouts: dev.nitrate.android.themes.TitleCutouts?, ownerId: String, clearArt: String?, visit: Any = ownerId): String? {
-    var chosen by androidx.compose.runtime.saveable.rememberSaveable(visit) {
-        androidx.compose.runtime.mutableStateOf((if (cutouts == null) emptyList() else cutouts.known(ownerId))?.let { dev.nitrate.core.themes.TitleThemeVisits.shared.pose(ownerId, dev.nitrate.core.themes.TitleThemes.pool(clearArt, it)) })
-    }
-    androidx.compose.runtime.LaunchedEffect(visit, cutouts) {
-        if (chosen != null) return@LaunchedEffect
-        val got = cutouts?.let { kotlinx.coroutines.withTimeoutOrNull(3_000) { it.get(ownerId) } }.orEmpty()
-        chosen = dev.nitrate.core.themes.TitleThemeVisits.shared.pose(ownerId, dev.nitrate.core.themes.TitleThemes.pool(clearArt, got))
-    }
-    return chosen
 }

@@ -192,8 +192,8 @@ expect val playsThemeVideos: Boolean
 
 /**
  * A theme video playing silently on a loop, cropped to fill [modifier]; [onShown] at its first frame,
- * [onFailed] when it can't play. A title's clip is framed on its people and, with [drift], drifts
- * slowly (core `themes/ClipDrift`; Android and Windows: Apple's player view can't be moved yet).
+ * [onFailed] when it can't play. A [dev.nitrate.android.themes.ThemeVideo.trailer] (Previews) plays
+ * once with its sound, shown whole, and [onEnded] at its end.
  */
 @androidx.compose.runtime.Composable
-expect fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit, drift: Boolean = false)
+expect fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit, onEnded: () -> Unit = {})

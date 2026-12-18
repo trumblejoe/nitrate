@@ -39,9 +39,6 @@
          libraries in runtimes/<platform>/ beside the plugin; shipped (tools/companion-manifest.py). -->
     <PackageReference Include="Whisper.net" Version="1.9.1" />
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
-    <!-- Cutting (Hosting/Cutting.cs): ONNX Runtime (MIT) runs the segmentation model that cuts a
-         title's characters out of its backdrops and frames; native libraries in runtimes/<rid>/native/. -->
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
   </ItemGroup>
 
   <!-- Only the platforms Jellyfin servers run on (64-bit Linux, Windows and macOS): the package
@@ -50,19 +47,6 @@
     <ItemGroup>
       <_WhisperOtherPlatform Include="@(None)" Condition="$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/linux-x64/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/linux-arm64/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/win-x64/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/macos-x64/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/macos-arm64/'))" />
       <None Remove="@(_WhisperOtherPlatform)" />
-    </ItemGroup>
-  </Target>
-
-  <!-- ONNX Runtime: only its CPU library for the platforms Jellyfin servers run on (64-bit Linux,
-       Windows on x64, macOS on Apple silicon); the package also carries Android, iOS, Windows on Arm,
-       import libraries and GPU helpers. -->
-  <Target Name="KeepServerOnnxRuntimes" AfterTargets="ComputeResolvedFilesToPublishList">
-    <PropertyGroup>
-      <_OnnxKept>;runtimes/linux-x64/native/libonnxruntime.so;runtimes/linux-arm64/native/libonnxruntime.so;runtimes/osx-arm64/native/libonnxruntime.dylib;runtimes/win-x64/native/onnxruntime.dll;</_OnnxKept>
-    </PropertyGroup>
-    <ItemGroup>
-      <_OnnxOther Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('%5C','/').StartsWith('runtimes/')) and $([System.String]::Copy('%(ResolvedFileToPublish.Filename)').Contains('onnxruntime')) and !$(_OnnxKept.Contains(';$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('%5C','/'));'))" />
-      <ResolvedFileToPublish Remove="@(_OnnxOther)" />
     </ItemGroup>
   </Target>
 

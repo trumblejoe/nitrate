@@ -167,7 +167,7 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
     Text(state.options.gridLayout.phoneDetail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** This page's title theme: the cutout of the title shown full screen standing in its picture (core `themes/TitleThemes`), on or off. */
+/** This page's title theme: the ClearArt of the title shown full screen standing in its picture (core `themes/TitleThemes`), on or off. */
 @Composable
 private fun TitleThemeSwitch(pageKey: String, actions: AppActions) {
     val owner = dev.nitrate.core.pages.PageLooks.ownerOf(pageKey)

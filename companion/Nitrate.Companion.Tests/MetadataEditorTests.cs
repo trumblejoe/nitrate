@@ -435,7 +435,7 @@ public sealed class MetadataEditorTests : IDisposable
     {
         var book = new TimelineNoteBook(_db, _time);
         var keeping = new ChatKeeping(_db, book, new ThreadBook(_db, book, _time));
-        var settings = new SettingsController(Users(), keeping, _store, new Nitrate.Companion.Openings.OpeningStore(null, Path.Combine(Path.GetTempPath(), "nitrate-openings-" + Guid.NewGuid().ToString("N"))), new Nitrate.Companion.Overnight.OvernightWork(null, null, null, [], null), new Nitrate.Companion.Moments.MomentStore(null, Path.Combine(Path.GetTempPath(), "nitrate-moments-" + Guid.NewGuid().ToString("N")))) { ControllerContext = Context(_admin) };
+        var settings = new SettingsController(Users(), keeping, _store) { ControllerContext = Context(_admin) };
         var section = settings.Get().Value!.Sections.Single(s => s.Title == "Metadata editors");
         var field = Assert.Single(section.Fields);
         Assert.Equal("users", field.Type);

@@ -102,11 +102,6 @@ public class CompanionController : ControllerBase
         features.Add("creditsreport");
         // The black bars inside a title's video: GET /Nitrate/Credits/{itemId}/Bars.
         features.Add("bars");
-        // Title themes' cutouts, made on the server from a title's own backdrops and frames: GET /Nitrate/Cutouts/{itemId}.
-        features.Add("cutouts");
-        // Clips and cutouts made overnight, as one: what plays behind a title for each person (its opening or a moment they've
-        // reached), each clip's file, everything made for a title with Hide for me, and an admin's Make now, switch, Remove and Restore: /Nitrate/TitleClips.
-        features.Add("titleclips");
         // How a title's dialogue sits in its mix (the nightly "Find scenes in the credits"): GET /Nitrate/Mix/{itemId}.
         features.Add("mix");
         features.Add("timing");
