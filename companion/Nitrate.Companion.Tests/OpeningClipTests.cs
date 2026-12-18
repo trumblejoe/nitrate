@@ -432,7 +432,7 @@ public class OpeningClipTests
         Assert.Equal("blood 0.62 at 1:00:05", Nitrate.Companion.Clips.FrameLooker.WhyOf(verdict, 3_605_000));
         var together = new Nitrate.Companion.Clips.FrameVerdict(true, 0.7, new Dictionary<string, double> { ["blood"] = 0.3, ["fight"] = 0.3 }, 0);
         Assert.Equal("all together 0.70 at 0:02", Nitrate.Companion.Clips.FrameLooker.WhyOf(together, 2_000));
-        Assert.Equal("[GUNSHOTS]", Nitrate.Companion.Clips.SdhCues.FirstCue("1\n00:00:01,000 --> 00:00:02,000\n[GUNSHOTS]\n"));
+        Assert.Equal("[MAN IS SHOT]", Nitrate.Companion.Clips.SdhCues.FirstCue("1\n00:00:01,000 --> 00:00:02,000\n[GUNSHOTS]\n[MAN IS SHOT]\n"));
         Assert.Null(Nitrate.Companion.Clips.SdhCues.FirstCue("[birds singing]"));
         Assert.Equal("3 made; too small (2), kept out by the filter: blood", Nitrate.Companion.Cutouts.CutoutMaker.SaidOf(3, new[] { "too small", "kept out by the filter: blood", "too small" }));
         Assert.Equal("0 made", Nitrate.Companion.Cutouts.CutoutMaker.SaidOf(0, Array.Empty<string>()));

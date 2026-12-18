@@ -17,7 +17,8 @@ public sealed record FrameVerdict(bool KeptOut, double Total, IReadOnlyDictionar
 /// The clip pipeline's judge: compares a frame's CLIP vector (the shell's <see cref="Hosting.ISeeing"/>)
 /// with written descriptions turned into vectors once by <c>tools/clip-prompts.py</c>
 /// (<c>Clips/prompts.json</c>): what keeps a frame out of every clip and cutout (blood, weapons
-/// held at people, fights, nudity) against what ordinary frames look like, and what a good moment
+/// used against someone, fights, nudity) against what ordinary frames look like (and, for weapons
+/// alone, a weapon held, aimed or fired with no one hit: an archer drawing a bow is fine), and what a good moment
 /// looks like against black frames, credits and blur. Strict: a frame is kept out when any kind is
 /// likely, or all of them together are; a tense but harmless frame is sometimes kept out too.
 /// </summary>
@@ -59,7 +60,7 @@ public sealed class FrameJudge
                 var bytes = Convert.FromBase64String(item.GetProperty("vector").GetString() ?? string.Empty);
                 var vector = new float[bytes.Length / 4];
                 Buffer.BlockCopy(bytes, 0, vector, 0, vector.Length * 4);
-                if (group.Name.StartsWith("unsafe:", StringComparison.Ordinal) || group.Name == "safe")
+                if (group.Name.StartsWith("unsafe:", StringComparison.Ordinal) || group.Name == "safe" || group.Name.StartsWith("safe:", StringComparison.Ordinal))
                 {
                     _filter.Add((group.Name, vector));
                 }
@@ -75,20 +76,22 @@ public sealed class FrameJudge
     public static FrameJudge Shared => Loaded.Value;
 
     /// <summary>The kinds kept out, by name.</summary>
-    public IReadOnlyList<string> Kinds => _filter.Select(f => f.Group).Where(g => g != "safe").Distinct().Select(g => g["unsafe:".Length..]).ToList();
+    public IReadOnlyList<string> Kinds => _filter.Select(f => f.Group).Where(g => g.StartsWith("unsafe:", StringComparison.Ordinal)).Distinct().Select(g => g["unsafe:".Length..]).ToList();
 
     /// <summary>Judges a frame by its CLIP vector (unit length).</summary>
     public FrameVerdict Judge(float[] picture)
     {
-        var filter = Softmax(_filter.Select(f => Dot(f.Vector, picture)).ToArray());
+        var scores = _filter.Select(f => Dot(f.Vector, picture)).ToArray();
         var kinds = new Dictionary<string, double>();
-        for (var i = 0; i < _filter.Count; i++)
+        foreach (var kind in Kinds)
         {
-            if (_filter[i].Group.StartsWith("unsafe:", StringComparison.Ordinal))
-            {
-                var kind = _filter[i].Group["unsafe:".Length..];
-                kinds[kind] = kinds.GetValueOrDefault(kind) + filter[i];
-            }
+            // Each kind weighed against every description, except nudity, which leaves out what's said about
+            // weapons: a bow in the picture must never lessen what's said about a naked person holding it.
+            var counted = Enumerable.Range(0, _filter.Count)
+                .Where(i => kind != "nudity" || !_filter[i].Group.EndsWith(":weapon", StringComparison.Ordinal))
+                .ToList();
+            var odds = Softmax(counted.Select(i => scores[i]).ToArray());
+            kinds[kind] = counted.Select((i, n) => _filter[i].Group == "unsafe:" + kind ? odds[n] : 0).Sum();
         }
 
         var total = kinds.Values.Sum();
