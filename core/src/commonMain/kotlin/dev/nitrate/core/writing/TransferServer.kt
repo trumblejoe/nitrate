@@ -300,7 +300,7 @@ class TransferServer(private val docs: TransferDocs, private val say: suspend (W
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
-    private var scope: CoroutineScope? = null
+    @Volatile private var scope: CoroutineScope? = null
     private var selector: SelectorManager? = null
     private var socket: ServerSocket? = null
     @Volatile private var lastRequest = TimeSource.Monotonic.markNow()
@@ -363,12 +363,14 @@ class TransferServer(private val docs: TransferDocs, private val say: suspend (W
     }
 
     fun stop(note: Words? = null) {
+        // Turned off before the socket closes, so the listening loop waking from it doesn't say "stopped" over [note].
+        val s = scope
+        scope = null
         runCatching { socket?.close() }
         socket = null
         runCatching { selector?.close() }
         selector = null
-        scope?.cancel()
-        scope = null
+        s?.cancel()
         _state.value = State(note = note)
     }
 
