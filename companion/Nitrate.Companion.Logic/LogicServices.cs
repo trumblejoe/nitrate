@@ -197,6 +197,8 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Openings.OpeningStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "openings")));
+        // Which films and shows get their clips first (watched and acclaimed), worked out once a night.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Clips.TitleRanking(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>()));
         serviceCollection.AddSingleton<Nitrate.Companion.Openings.OpeningMaker>();
         // The clip pipeline's eyes (the shell's ISeeing, borrowed like cutting): every clip and cutout is looked at.
         serviceCollection.AddSingleton<Nitrate.Companion.Clips.FrameLooker>();

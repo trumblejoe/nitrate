@@ -520,9 +520,9 @@ class FakeServer : MediaServer {
     override suspend fun titleClips() = dev.nitrate.core.themes.TitleClipsOverview(
         cutoutsOn = true, openingsOn = true, momentsOn = true, startHour = 2, endHour = 6, admin = true,
         titles = listOf(
-            dev.nitrate.core.themes.TitleClipLine("m2", "Harbour Lights", film = true, off = false, making = false, opening = null, moment = dev.nitrate.core.themes.OpeningStatus.READY, cutouts = 4),
-            dev.nitrate.core.themes.TitleClipLine("series-2", "Gate Weave", film = false, off = true, making = false, opening = dev.nitrate.core.themes.OpeningStatus.WAITING, moment = dev.nitrate.core.themes.OpeningStatus.WAITING, cutouts = 0),
-            dev.nitrate.core.themes.TitleClipLine("series-1", "The Night Reel", film = false, off = false, making = true, opening = dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, moment = dev.nitrate.core.themes.OpeningStatus.READY, cutouts = 6),
+            dev.nitrate.core.themes.TitleClipLine("m2", "Harbour Lights", film = true, off = false, making = false, opening = null, moment = dev.nitrate.core.themes.OpeningStatus.READY, cutouts = 4, moments = 3, tier = dev.nitrate.core.themes.TitleClipTier.ACCLAIMED),
+            dev.nitrate.core.themes.TitleClipLine("series-2", "Gate Weave", film = false, off = true, making = false, opening = dev.nitrate.core.themes.OpeningStatus.WAITING, moment = dev.nitrate.core.themes.OpeningStatus.WAITING, cutouts = 0, tier = dev.nitrate.core.themes.TitleClipTier.FINISHED),
+            dev.nitrate.core.themes.TitleClipLine("series-1", "The Night Reel", film = false, off = false, making = true, opening = dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, moment = dev.nitrate.core.themes.OpeningStatus.READY, cutouts = 6, tier = dev.nitrate.core.themes.TitleClipTier.RECENT),
         ),
     )
 
@@ -537,11 +537,13 @@ class FakeServer : MediaServer {
             dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "l3", "https://example.invalid/l3", from = "S1E3", startMs = 512_000, bytes = 2_900_000, hidden = true),
             dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "l5", "https://example.invalid/l5", from = "S1E5", startMs = 300_000, bytes = 2_700_000, reached = false),
             dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, from = "S1E7", why = "blood 0.62 at 12:04", reached = false),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.WAITING, from = "S1E9", reached = false, forRoom = true),
             dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.CUTOUT, dev.nitrate.core.themes.OpeningStatus.READY, "c1", "https://example.invalid/c1", backdrop = true),
             dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.CUTOUT, dev.nitrate.core.themes.OpeningStatus.READY, "c2", "https://example.invalid/c2", from = "S1E4"),
         ).filter { titleClipAdmin || it.reached },
         playing = "m1", removed = 2, hidden = 1,
         cutoutsSaid = "6 made; too small (3), kept out by the filter: blood",
+        tier = if (titleClipAdmin) dev.nitrate.core.themes.TitleClipTier.RECENT else null,
     )
 
     // A film: its moments take turns, one each visit.
@@ -554,6 +556,7 @@ class FakeServer : MediaServer {
             dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "f4", "https://example.invalid/f4", startMs = 1_130_000, bytes = 3_300_000, calm = true),
         ),
         playing = "f1", turns = listOf("f1", "f2", "f4"),
+        tier = if (titleClipAdmin) dev.nitrate.core.themes.TitleClipTier.ACCLAIMED else null,
     )
 
     override suspend fun makeTitleClipsNow(itemId: String) {}

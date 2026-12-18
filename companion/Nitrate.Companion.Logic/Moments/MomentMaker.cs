@@ -129,9 +129,11 @@ public static class MomentRules
 /// spread through it (<see cref="MomentRules.LaterSources{T}"/>), one at a time; a person is shown
 /// only the latest one they've reached. The apps download a moment once and loop it behind the
 /// title. A film gets <see cref="MomentRules.FilmExtras"/> more, each from its own part of the early
-/// window and kept apart from the others, and the apps show a different one each visit. Those asked
-/// for first; past the storage cap, later moments give way to first ones, and a
-/// title asked for longer ago gives up its moment for one asked for since.
+/// window and kept apart from the others, and the apps show a different one each visit. Titles are
+/// made in rank order (<see cref="TitleRankRules"/>: watched and acclaimed first), and only the
+/// first two tiers get later moments (a film's extra ones); past the storage cap, later moments of
+/// the lowest-ranked titles give way to first ones, and a title gives up its moment only to one
+/// ranked clearly above it.
 /// </summary>
 public sealed class MomentMaker : Overnight.IOvernightJob
 {
@@ -144,14 +146,16 @@ public sealed class MomentMaker : Overnight.IOvernightJob
     private readonly ILogger<MomentMaker> _log;
     private readonly FrameLooker _looker;
     private readonly TitleSwitches? _switches;
+    private readonly TitleRanking _ranking;
     private readonly Dictionary<Guid, DateTimeOffset> _makingNow = new();
     private DateOnly? _lookedOn;
     private Queue<Guid> _work = new();
 
     /// <summary>Initializes a new instance of the <see cref="MomentMaker"/> class.</summary>
-    public MomentMaker(MomentStore store, ILibraryManager library, ILogger<MomentMaker> log, FrameLooker? looker = null, TitleSwitches? switches = null)
+    public MomentMaker(MomentStore store, ILibraryManager library, ILogger<MomentMaker> log, FrameLooker? looker = null, TitleSwitches? switches = null, TitleRanking? ranking = null)
     {
         _switches = switches;
+        _ranking = ranking ?? new TitleRanking(new Dictionary<Guid, TitleRank>());
         _moments = store;
         _store = store.Clips;
         _later = store.Later;
@@ -184,6 +188,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         if (_lookedOn != night.Date)
         {
             _lookedOn = night.Date;
+            _ranking.Refresh(night.Date);
             _work = new Queue<Guid>(Order());
             if (_work.Count > 0)
             {
@@ -272,7 +277,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         return true;
     }
 
-    /// <summary>Films and shows, those asked for most recently first, then the rest newest added first; the library's gone ones forgotten.</summary>
+    /// <summary>Films and shows in rank order; the library's gone ones forgotten.</summary>
     private List<Guid> Order()
     {
         var titles = _library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series }, Recursive = true, IsVirtualItem = false }).ToList();
@@ -283,10 +288,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
                 && (_library.GetItemById(e.Key) is Episode || (_library.GetItemById(owner) is Movie && Enumerable.Range(0, MomentRules.FilmExtras).Any(p => MomentRules.ExtraKey(owner, p) == e.Key))))
             .Select(e => e.Key)
             .ToHashSet());
-        var all = _store.All;
-        return titles
-            .OrderByDescending(t => all.GetValueOrDefault(t.Id)?.Asked ?? DateTimeOffset.MinValue)
-            .ThenByDescending(t => t.DateCreated)
+        return TitleRankRules.InOrder(titles, t => _ranking.Of(t.Id))
             .Select(t => t.Id)
             .ToList();
     }
@@ -302,6 +304,12 @@ public sealed class MomentMaker : Overnight.IOvernightJob
     private async Task<Outcome> LaterAsync(BaseItem title, OpeningSettings settings, Overnight.OvernightNight night, CancellationToken token, DateTimeOffset? since = null)
     {
         if (_store.Get(title.Id)?.Status is null or OpeningStatus.Waiting)
+        {
+            return Outcome.Nothing;
+        }
+
+        // Only the first two tiers get later moments (a Make now, whatever its tier); those already made are kept until their room is wanted.
+        if (since is null && !TitleRankRules.Full(_ranking.Of(title.Id).Tier))
         {
             return Outcome.Nothing;
         }
@@ -334,7 +342,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         {
             var old = _later.Get(key);
             var force = since is { } s && (old == null || old.At < s);
-            var outcome = await LookAtAsync(_later, key, title.Id, title, title is Movie, new List<BaseItem> { source }, force, () => old?.Status == OpeningStatus.Ready || _moments.Bytes < settings.MaxBytes, night, token, part).ConfigureAwait(false);
+            var outcome = await LookAtAsync(_later, key, title.Id, title, title is Movie, new List<BaseItem> { source }, force, () => old?.Status == OpeningStatus.Ready || RoomForLater(title.Id, settings.MaxBytes), night, token, part).ConfigureAwait(false);
             if (outcome != Outcome.Nothing)
             {
                 return outcome;
@@ -344,27 +352,45 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         return Outcome.Nothing;
     }
 
-    // A first moment comes before any show's later ones: those of the shows asked for longest ago give way, then other titles' first moments as before.
+    // A first moment comes before the later ones of every title not ranked clearly above it (the lowest-ranked give way first), then other titles' first moments ranked clearly below it.
     private bool RoomForFirst(Guid title, long maxBytes)
     {
-        while (_moments.Bytes >= maxBytes)
+        var mine = _ranking.Of(title);
+        while (_moments.Bytes >= maxBytes && LowestLater(r => !TitleRankRules.ClearlyAbove(r, mine)) is { } g)
         {
-            var asked = _store.All;
-            var giving = _later.All
-                .Where(e => e.Value.Status == OpeningStatus.Ready)
-                .OrderBy(e => e.Value.Owner is { } o ? asked.GetValueOrDefault(o)?.Asked ?? DateTimeOffset.MinValue : DateTimeOffset.MinValue)
-                .Select(e => (Guid?)e.Key)
-                .FirstOrDefault();
-            if (giving is not { } g)
-            {
-                break;
-            }
-
-            _later.Forget(g);
+            _later.Drop(g.Key, g.Tier);
         }
 
-        return _store.MakeRoom(title, maxBytes - _later.Bytes);
+        return _store.MakeRoom(title, maxBytes - _later.Bytes, mine, (k, _) => _ranking.Of(k));
     }
+
+    // A later moment takes only the room of later moments of titles ranked clearly below its own.
+    private bool RoomForLater(Guid owner, long maxBytes)
+    {
+        var mine = _ranking.Of(owner);
+        while (_moments.Bytes >= maxBytes)
+        {
+            if (LowestLater(r => TitleRankRules.ClearlyAbove(mine, r)) is not { } g)
+            {
+                return false;
+            }
+
+            _later.Drop(g.Key, g.Tier);
+        }
+
+        return true;
+    }
+
+    // The ready later moment of the lowest-ranked title that [may] give way, and that title's tier.
+    private (Guid Key, int Tier)? LowestLater(Func<TitleRank, bool> may) => _later.All
+        .Where(e => e.Value.Status == OpeningStatus.Ready)
+        .Select(e => (e.Key, Rank: e.Value.Owner is { } o ? _ranking.Of(o) : TitleRankRules.Unknown))
+        .Where(e => may(e.Rank))
+        .OrderByDescending(e => e.Rank.Tier)
+        .ThenBy(e => e.Rank.Score)
+        .ThenBy(e => e.Rank.Added)
+        .Select(e => ((Guid, int)?)(e.Key, e.Rank.Tier))
+        .FirstOrDefault();
 
     // [store]'s clip for [key] from [sources] (tried in order): Nothing when an administrator removed it, it's up to date, failed or was kept out within the week, or there's no room.
     private async Task<Outcome> LookAtAsync(OpeningStore store, Guid key, Guid? owner, BaseItem title, bool film, List<BaseItem> sources, bool force, Func<bool> room, Overnight.OvernightNight night, CancellationToken token, int? part = null)
@@ -392,6 +418,12 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         }
 
         if (!force && old?.Status is OpeningStatus.Failed or OpeningStatus.KeptOut && old.Version == version && DateTimeOffset.UtcNow - old.At < MomentRules.RetryAfter)
+        {
+            return Outcome.Nothing;
+        }
+
+        // Given up for room lately: not made again until its turn comes back (or its title moves up).
+        if (!force && TitleRankRules.StillDropped(old?.Dropped, old?.DroppedTier, _ranking.Of(owner ?? key).Tier, DateTimeOffset.UtcNow))
         {
             return Outcome.Nothing;
         }

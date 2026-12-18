@@ -27,7 +27,8 @@ namespace Nitrate.Companion.Api;
 /// <param name="Moment">Its first moment's status.</param>
 /// <param name="Moments">How many of its moments are ready (its first and a show's later ones).</param>
 /// <param name="Cutouts">How many cutouts it has.</param>
-public record TitleClipLineOut(Guid ItemId, string Name, string Kind, bool Off, bool Making, string? Opening, string Moment, int Moments, int Cutouts);
+/// <param name="Tier">Its place in the order clips are made in (<see cref="TitleTiers.CodeOf"/>: "watching", "acclaimed", "recent", "rest", "finished"), for administrators only (it tells of others' watching).</param>
+public record TitleClipLineOut(Guid ItemId, string Name, string Kind, bool Off, bool Making, string? Opening, string Moment, int Moments, int Cutouts, string? Tier = null);
 
 /// <summary>Everything made overnight for the titles the caller can see, and how the server makes it.</summary>
 /// <param name="Cutouts">Whether the admin has cutouts made.</param>
@@ -68,7 +69,8 @@ public record PlayingTurnOut(string Id, long Bytes, bool Calm);
 /// <param name="Hidden">The caller chose "Hide for me" for it.</param>
 /// <param name="Why">Why it was left out or couldn't be made (the filter's and ffmpeg's own words, in English).</param>
 /// <param name="At">When it was last made or looked at.</param>
-public record TitleClipItemOut(string Kind, string? Id, string Status, string? From, long StartMs, long Bytes, bool Calm, bool First, bool Backdrop, bool Reached, bool Hidden, string? Why, DateTimeOffset? At);
+/// <param name="ForRoom">Waiting because it gave up its room to a title ranked clearly higher (made again when there's room and its wait is over).</param>
+public record TitleClipItemOut(string Kind, string? Id, string Status, string? From, long StartMs, long Bytes, bool Calm, bool First, bool Backdrop, bool Reached, bool Hidden, string? Why, DateTimeOffset? At, bool ForRoom = false);
 
 /// <summary>Everything made overnight for one title.</summary>
 /// <param name="ItemId">The show or film.</param>
@@ -87,7 +89,8 @@ public record TitleClipItemOut(string Kind, string? Id, string Status, string? F
 /// <param name="Hidden">How many of its clips the caller hid ("Show hidden clips" brings them back for them).</param>
 /// <param name="CutoutsSaid">What the cutouts' last making said, in English.</param>
 /// <param name="CutoutsProblem">Why no cutouts could be made, in English.</param>
-public record TitleClipOut(Guid ItemId, string Name, string Kind, bool Off, bool Making, bool Admin, bool OpeningsOn, bool MomentsOn, bool CutoutsOn, IReadOnlyList<TitleClipItemOut> Items, string? Playing, int Removed, int Hidden, string? CutoutsSaid, string? CutoutsProblem, IReadOnlyList<string>? Turns = null);
+/// <param name="Tier">Its place in the order clips are made in, for administrators only (as <see cref="TitleClipLineOut.Tier"/>).</param>
+public record TitleClipOut(Guid ItemId, string Name, string Kind, bool Off, bool Making, bool Admin, bool OpeningsOn, bool MomentsOn, bool CutoutsOn, IReadOnlyList<TitleClipItemOut> Items, string? Playing, int Removed, int Hidden, string? CutoutsSaid, string? CutoutsProblem, IReadOnlyList<string>? Turns = null, string? Tier = null);
 
 /// <summary>The per-title switch.</summary>
 /// <param name="Off">True to turn the title's clips and cutouts off.</param>
@@ -120,10 +123,12 @@ public class TitleClipsController : ControllerBase
     private readonly OvernightWork _overnight;
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
+    private readonly TitleRanking _ranking;
 
     /// <summary>Initializes a new instance of the <see cref="TitleClipsController"/> class.</summary>
-    public TitleClipsController(OpeningStore openings, MomentStore moments, CutoutStore cutouts, CutoutMaker cutoutMaker, TitleClipChoice choice, HiddenClips hidden, TitleSwitches switches, OvernightWork overnight, ILibraryManager library, IUserManager users)
+    public TitleClipsController(OpeningStore openings, MomentStore moments, CutoutStore cutouts, CutoutMaker cutoutMaker, TitleClipChoice choice, HiddenClips hidden, TitleSwitches switches, OvernightWork overnight, ILibraryManager library, IUserManager users, TitleRanking ranking)
     {
+        _ranking = ranking;
         _openings = openings;
         _moments = moments;
         _cutouts = cutouts;
@@ -154,6 +159,7 @@ public class TitleClipsController : ControllerBase
             .ToDictionary(g => g.Key, g => g.Count());
         var off = _switches.Off;
         var hours = _overnight.Settings;
+        var admin = IsAdmin(user);
         var titles = _library.GetItemList(new InternalItemsQuery(user) { IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series }, Recursive = true, IsVirtualItem = false })
             .OrderBy(t => t.SortName ?? t.Name, StringComparer.OrdinalIgnoreCase)
             .Select(t =>
@@ -168,10 +174,11 @@ public class TitleClipsController : ControllerBase
                     t is Series ? StatusOf(_openings, openings.GetValueOrDefault(t.Id)) : null,
                     first,
                     (first == OpeningStatus.Ready ? 1 : 0) + later.GetValueOrDefault(t.Id),
-                    _cutouts.Get(t.Id)?.Cutouts.Count ?? 0);
+                    _cutouts.Get(t.Id)?.Cutouts.Count ?? 0,
+                    admin ? TitleTiers.CodeOf(_ranking.Of(t.Id).Tier) : null);
             })
             .ToList();
-        return Ok(new TitleClipsOut(_cutouts.On, _openings.Settings.On, _moments.Clips.Settings.On, hours.StartHour, hours.EndHour, IsAdmin(user), titles));
+        return Ok(new TitleClipsOut(_cutouts.On, _openings.Settings.On, _moments.Clips.Settings.On, hours.StartHour, hours.EndHour, admin, titles));
     }
 
     /// <summary>
@@ -251,7 +258,8 @@ public class TitleClipsController : ControllerBase
             hidden,
             cutoutSet?.Said,
             cutoutSet?.Problem,
-            turns.Select(t => t.Clip.Id!).ToList()));
+            turns.Select(t => t.Clip.Id!).ToList(),
+            admin ? TitleTiers.CodeOf(_ranking.Of(title.Id).Tier) : null));
     }
 
     /// <summary>
@@ -427,7 +435,8 @@ public class TitleClipsController : ControllerBase
             reached,
             c.Id is { } id && _hidden.IsHidden(user, id),
             c.Status is OpeningStatus.KeptOut or OpeningStatus.Failed ? c.Problem : null,
-            c.At);
+            c.At,
+            status == OpeningStatus.Waiting && c.Dropped != null);
     }
 
     /// <summary>The show or film [itemId] stands for, when the caller can see it.</summary>

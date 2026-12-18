@@ -46,6 +46,7 @@ import dev.nitrate.core.themes.OpeningStatus
 import dev.nitrate.core.themes.TitleClipDetail
 import dev.nitrate.core.themes.TitleClipLine
 import dev.nitrate.core.themes.TitleClipsOverview
+import dev.nitrate.core.themes.TitleClipTier
 import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 
@@ -143,6 +144,7 @@ private fun TitleClipLineText(line: TitleClipLine, overview: TitleClipsOverview)
                 if (line.moments > 0) Text(stringResource(R.string.title_clips_moments_ready, line.moments))
                 else Text(stringResource(R.string.title_clips_moment, statusWords(line.moment, opening = false, megabytes = null)))
                 if (overview.cutoutsOn) Text(stringResource(R.string.title_clips_cutouts, line.cutouts))
+                line.tier?.let { Text(stringResource(R.string.title_clips_tier, tierWords(it))) }
             }
         }
     }
@@ -229,6 +231,14 @@ internal fun TitleClipPanel(container: AppContainer, itemId: String, onDismiss: 
                             )
                         }
                     }
+                    d.tier?.takeIf { !d.off }?.let { tier ->
+                        item(key = "tier") {
+                            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(stringResource(R.string.title_clips_tier, tierWords(tier)))
+                                if (!tier.full) Text(stringResource(R.string.title_clips_tier_partial), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     if (d.hidden > 0) item(key = "unhide") {
                         ListItem(
                             selected = false,
@@ -312,6 +322,18 @@ internal fun TitleClipPanel(container: AppContainer, itemId: String, onDismiss: 
     }
 }
 
+/** A title's priority, in words. */
+@Composable
+private fun tierWords(tier: TitleClipTier): String = stringResource(
+    when (tier) {
+        TitleClipTier.WATCHING -> R.string.title_clips_tier_watching
+        TitleClipTier.ACCLAIMED -> R.string.title_clips_tier_acclaimed
+        TitleClipTier.RECENT -> R.string.title_clips_tier_recent
+        TitleClipTier.REST -> R.string.title_clips_tier_rest
+        TitleClipTier.FINISHED -> R.string.title_clips_tier_finished
+    },
+)
+
 @Composable
 private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
 
@@ -342,6 +364,7 @@ private fun itemLines(i: TitleClipItem, d: TitleClipDetail): List<String> = buil
         if (i.calm) add(stringResource(R.string.title_clips_calm))
     }
     i.why?.let { add(stringResource(R.string.title_clips_why, it)) }
+    if (i.forRoom) add(stringResource(R.string.title_clips_for_room))
     if (i.clip && i.id != null) {
         // A film's moments take turns, one each visit; anything else plays alone.
         if (d.turns.size > 1 && i.id in d.turns) add(stringResource(R.string.title_clips_mark_turns))

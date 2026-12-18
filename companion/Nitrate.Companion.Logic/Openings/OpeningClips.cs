@@ -45,11 +45,12 @@ public static class OpeningStatus
 /// <param name="Version">That episode's file and opening when made (<see cref="OpeningRules.VersionOf"/>): made again when they change.</param>
 /// <param name="At">When it was made or last looked at.</param>
 /// <param name="Problem">Why it couldn't be made (for the log and the dashboard), when it failed.</param>
-/// <param name="Asked">When an app last asked for it (to the hour): asked shows are made first, and kept first past the cap.</param>
+/// <param name="Dropped">When it was given up for a title ranked clearly higher (<see cref="Clips.TitleRankRules"/>): not made again for a while unless its title moves up.</param>
 /// <param name="Calm">Every frame is calm enough for a child's profile (<see cref="Clips.FrameVerdict.Calm"/>).</param>
 /// <param name="StartMs">Where in <paramref name="Episode"/> it starts.</param>
 /// <param name="Owner">For a show's later moment (kept by its episode): the show.</param>
-public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Asked = null, bool Calm = false, long StartMs = 0, Guid? Owner = null);
+/// <param name="DroppedTier">Its title's tier when it was given up (<see cref="Clips.TitleTiers"/>).</param>
+public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Dropped = null, bool Calm = false, long StartMs = 0, Guid? Owner = null, int? DroppedTier = null);
 
 /// <summary>An episode's opening that a clip may be cut from.</summary>
 /// <param name="Episode">The episode.</param>
@@ -243,22 +244,7 @@ public class OpeningStore
         }
     }
 
-    /// <summary>Notes that an app asked for [show]'s clip (written at most hourly); a show not looked at yet is waiting.</summary>
-    public void Asked(Guid show, DateTimeOffset now)
-    {
-        lock (_lock)
-        {
-            var clip = _clips.GetValueOrDefault(show);
-            if (clip?.Asked is { } at && now - at < TimeSpan.FromHours(1))
-            {
-                return;
-            }
-
-            Keep(show, (clip ?? new OpeningClip(OpeningStatus.Waiting, null, 0, null, string.Empty, now)) with { Asked = now });
-        }
-    }
-
-    /// <summary>Keeps [clip] for [show] (keeping when it was asked for), removing the file of the clip it replaces.</summary>
+    /// <summary>Keeps [clip] for [show], removing the file of the clip it replaces.</summary>
     public void Put(Guid show, OpeningClip clip)
     {
         lock (_lock)
@@ -269,7 +255,7 @@ public class OpeningStore
                 DeleteFile(oldId);
             }
 
-            Keep(show, clip with { Asked = clip.Asked ?? old?.Asked });
+            Keep(show, clip);
         }
     }
 
@@ -307,8 +293,11 @@ public class OpeningStore
         }
     }
 
-    /// <summary>Forgets [show]'s clip (its file too), keeping when it was asked for: it's made again when there's room.</summary>
-    public void Drop(Guid show)
+    /// <summary>
+    /// Forgets [show]'s clip (its file too): it's made again when there's room. Given up for room
+    /// ([forRoomTier]: its title's tier then), it's marked so, and waits (<see cref="Clips.TitleRankRules.StillDropped"/>).
+    /// </summary>
+    public void Drop(Guid show, int? forRoomTier = null)
     {
         lock (_lock)
         {
@@ -322,7 +311,8 @@ public class OpeningStore
                 DeleteFile(id);
             }
 
-            Keep(show, new OpeningClip(OpeningStatus.Waiting, null, 0, null, string.Empty, DateTimeOffset.UtcNow, Asked: old.Asked, Owner: old.Owner));
+            var now = DateTimeOffset.UtcNow;
+            Keep(show, new OpeningClip(OpeningStatus.Waiting, null, 0, null, string.Empty, now, Owner: old.Owner, Dropped: forRoomTier is null ? null : now, DroppedTier: forRoomTier));
         }
     }
 
@@ -383,25 +373,29 @@ public class OpeningStore
     }
 
     /// <summary>
-    /// Whether there's room under [maxBytes] for [show]'s clip, giving it the room of titles asked for
-    /// longer ago (or never) when it was asked for since; past the cap with nothing to give, false.
+    /// Whether there's room under [maxBytes] for [key]'s clip (its title ranked [mine]), giving it the
+    /// room of the lowest-ranked ready clips whose titles it ranks clearly above ([rankOf]: a record's
+    /// title's rank); past the cap with nothing to give, false.
     /// </summary>
-    public bool MakeRoom(Guid show, long maxBytes)
+    public bool MakeRoom(Guid key, long maxBytes, Clips.TitleRank mine, Func<Guid, OpeningClip, Clips.TitleRank> rankOf)
     {
         while (Bytes >= maxBytes)
         {
-            var mine = Get(show)?.Asked ?? DateTimeOffset.MinValue;
             var giving = All
-                .Where(c => c.Key != show && c.Value.Status == OpeningStatus.Ready && (c.Value.Asked ?? DateTimeOffset.MinValue) < mine)
-                .OrderBy(c => c.Value.Asked ?? DateTimeOffset.MinValue)
-                .Select(c => (Guid?)c.Key)
+                .Where(c => c.Key != key && c.Value.Status == OpeningStatus.Ready)
+                .Select(c => (c.Key, Rank: rankOf(c.Key, c.Value)))
+                .Where(c => Clips.TitleRankRules.ClearlyAbove(mine, c.Rank))
+                .OrderByDescending(c => c.Rank.Tier)
+                .ThenBy(c => c.Rank.Score)
+                .ThenBy(c => c.Rank.Added)
+                .Select(c => ((Guid Key, int Tier)?)(c.Key, c.Rank.Tier))
                 .FirstOrDefault();
             if (giving is not { } g)
             {
                 return false;
             }
 
-            Drop(g);
+            Drop(g.Key, g.Tier);
         }
 
         return true;

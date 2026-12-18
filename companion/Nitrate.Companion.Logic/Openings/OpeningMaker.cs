@@ -15,8 +15,8 @@ namespace Nitrate.Companion.Openings;
 /// (<see cref="Overnight.OvernightWork"/>, which decides when work runs): for each show, a short,
 /// silent 720p H.264 clip of its first season's opening (the intro marked for Skip Intro in one of
 /// its first episodes), which the apps download once and loop behind the show's pages. Every show is
-/// looked at once a night, those apps asked for first; past the storage cap, a show asked for longer
-/// ago gives up its clip for one asked for since, and no more are made.
+/// looked at once a night, in rank order (<see cref="Clips.TitleRankRules"/>: watched and acclaimed
+/// first); past the storage cap, a show gives up its clip only to one ranked clearly above it.
 /// </summary>
 public sealed class OpeningMaker : Overnight.IOvernightJob
 {
@@ -28,13 +28,15 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
     private readonly ILogger<OpeningMaker> _log;
     private readonly Nitrate.Companion.Clips.FrameLooker _looker;
     private readonly Nitrate.Companion.Clips.TitleSwitches? _switches;
+    private readonly Nitrate.Companion.Clips.TitleRanking _ranking;
     private DateOnly? _lookedOn;
     private Queue<Guid> _work = new();
 
     /// <summary>Initializes a new instance of the <see cref="OpeningMaker"/> class.</summary>
-    public OpeningMaker(OpeningStore store, ILibraryManager library, IMediaSegmentManager segments, ILogger<OpeningMaker> log, Nitrate.Companion.Clips.FrameLooker? looker = null, Nitrate.Companion.Clips.TitleSwitches? switches = null)
+    public OpeningMaker(OpeningStore store, ILibraryManager library, IMediaSegmentManager segments, ILogger<OpeningMaker> log, Nitrate.Companion.Clips.FrameLooker? looker = null, Nitrate.Companion.Clips.TitleSwitches? switches = null, Nitrate.Companion.Clips.TitleRanking? ranking = null)
     {
         _switches = switches;
+        _ranking = ranking ?? new Nitrate.Companion.Clips.TitleRanking(new Dictionary<Guid, Nitrate.Companion.Clips.TitleRank>());
         _looker = looker ?? new Nitrate.Companion.Clips.FrameLooker(null);
         _store = store;
         _library = library;
@@ -55,6 +57,7 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
         if (_lookedOn != night.Date)
         {
             _lookedOn = night.Date;
+            _ranking.Refresh(night.Date);
             _work = new Queue<Guid>(Order());
             if (_work.Count > 0)
             {
@@ -90,15 +93,12 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
         return await LookAtAsync(series, settings, night, true, token).ConfigureAwait(false);
     }
 
-    /// <summary>The shows, those asked for most recently first, then the rest newest added first; the library's gone ones forgotten.</summary>
+    /// <summary>The shows in rank order; the library's gone ones forgotten.</summary>
     private List<Guid> Order()
     {
         var shows = _library.GetItemList(new InternalItemsQuery { IncludeItemTypes = new[] { BaseItemKind.Series }, Recursive = true }).OfType<Series>().ToList();
         _store.KeepOnly(shows.Select(s => s.Id).ToHashSet());
-        var all = _store.All;
-        return shows
-            .OrderByDescending(s => all.GetValueOrDefault(s.Id)?.Asked ?? DateTimeOffset.MinValue)
-            .ThenByDescending(s => s.DateCreated)
+        return Nitrate.Companion.Clips.TitleRankRules.InOrder(shows, s => _ranking.Of(s.Id))
             .Select(s => s.Id)
             .ToList();
     }
@@ -142,7 +142,14 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
             return true;
         }
 
-        if (!_store.MakeRoom(series.Id, settings.MaxBytes))
+        // Given up for room lately: not made again until its turn comes back (or it moves up).
+        var rank = _ranking.Of(series.Id);
+        if (!force && Nitrate.Companion.Clips.TitleRankRules.StillDropped(old?.Dropped, old?.DroppedTier, rank.Tier, DateTimeOffset.UtcNow))
+        {
+            return true;
+        }
+
+        if (!_store.MakeRoom(series.Id, settings.MaxBytes, rank, (k, _) => _ranking.Of(k)))
         {
             return true;
         }
