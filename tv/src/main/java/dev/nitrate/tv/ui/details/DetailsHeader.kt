@@ -315,6 +315,17 @@ internal fun WhereItBelongs(item: MediaItem, state: DetailsState, onOpen: (Media
     }
 }
 
+/** One of what Play starts with as a small button: what it is above what's chosen. */
+@Composable
+private fun ChoiceButton(label: String, value: String, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
+        Column {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1)
+            Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
+        }
+    }
+}
+
 /**
  * "Audio: English · 5.1  ·  Subtitles: Off  ·  Version: 4K  ·  Chat: Off": what Play starts with, as
  * one quiet line. OK opens the choices; a track picked is remembered for the show (or title), as in
@@ -329,6 +340,8 @@ internal fun StartsWithLine(
     pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup,
     chat: dev.nitrate.android.playback.DetailsChat? = null,
     removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
+    /** The details looks: one small button for each (what it is over what's chosen), each opening its own choices at once. */
+    asButtons: Boolean = false,
 ) {
     var setup by remember(playTarget?.id) { mutableStateOf<dev.nitrate.core.playback.TrackSetup?>(null) }
     val chatFor = playTarget?.takeIf { it.isPlayable && chat?.choosable?.invoke(it) == true }
@@ -360,7 +373,17 @@ internal fun StartsWithLine(
     val scope = rememberCoroutineScope()
     // Free to run a little past the column (whose width the paragraphs keep), so a long line isn't cut short.
     val centred = dev.nitrate.tv.ui.components.LocalCentred.current
-    Crumb(
+    if (asButtons) androidx.compose.foundation.layout.Row(
+        Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (s != null && tracksShown) {
+            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text()) { picking = "audio" }
+            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text()) { picking = "subtitles" }
+        }
+        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName) { picking = "version" }
+        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName) { picking = "chat" }
+    } else Crumb(
         parts.joinToString("   ·   "),
         Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true)
             .widthIn(max = 880.dp).offset(x = if (centred) 0.dp else (-10).dp),

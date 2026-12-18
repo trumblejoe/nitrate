@@ -345,7 +345,8 @@ private class LookParts(
         if (item.kind == ItemKind.SERIES) FinishTime(target)
         val actionError = vm.state.collectAsState().value.actionError
         actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        StartsWithLine(item, target, trackSetup, pickTrack, chat, removeMadeTrack)
+        // What Play starts with: a quieter row of its own under the actions, one button for each choice.
+        Box(Modifier.padding(top = 2.dp)) { StartsWithLine(item, target, trackSetup, pickTrack, chat, removeMadeTrack, asButtons = true) }
     }
 
     /** Under the buttons: the file's details, partners' progress and (beside the poster) the faces. */

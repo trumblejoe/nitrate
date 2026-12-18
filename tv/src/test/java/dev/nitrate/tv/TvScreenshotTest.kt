@@ -5476,7 +5476,7 @@ class TvScreenshotTest {
     }
 
     /**
-     * A part watched in a watch group (the page's pill on Group): "What it starts with" says Chat: On
+     * A part watched in a watch group (the page's pill on Group): "What it starts with" has a Chat button reading On
      * (the user's setting); its Chat choice lists Off, On and that group's older thread to replay
      * (with its heart) and New thread, open to anyone in the group; picking a replay shows on the
      * line, and Play hands it to that playback only.
@@ -5487,7 +5487,8 @@ class TvScreenshotTest {
             c.refreshCompanionForTests()
         }, act = {
             settle(600)
-            choose("Chat: On")
+            // The details look's Chat button (Chat over On) opens its choices at once.
+            check(compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Chat") and androidx.compose.ui.test.hasText("On")).fetchSemanticsNodes().isNotEmpty()) { "Chat starts On (the user's setting)" }
             chooseExact("Chat")
             settle(600)
             check(textMatches(Regex("\\d{4}/\\d{2}/\\d{2}"))) { "the older thread to replay, by its day" }
@@ -5495,7 +5496,7 @@ class TvScreenshotTest {
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("New thread")).fetchSemanticsNodes().isNotEmpty()) { "anyone in the group can start a new one" }
             compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-details-chat-choice.png")
             choose("/")
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat: Replay", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the line says what replays" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Chat") and androidx.compose.ui.test.hasText("Replay", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the Chat button says what replays" }
         }) { c ->
             dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, chat = c.detailsChat("g1"))
         }
@@ -5518,7 +5519,8 @@ class TvScreenshotTest {
             c.refreshCompanionForTests()
         }, act = {
             settle(600)
-            choose("Chat: On")
+            // The details look's Chat button (Chat over On) opens its choices at once.
+            check(compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Chat") and androidx.compose.ui.test.hasText("On")).fetchSemanticsNodes().isNotEmpty()) { "Chat starts On (the user's setting)" }
             chooseExact("Chat")
             settle(600)
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Individual")).fetchSemanticsNodes().isNotEmpty()) { "the user's own, under the check" }
