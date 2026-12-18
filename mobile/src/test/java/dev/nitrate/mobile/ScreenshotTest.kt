@@ -1007,7 +1007,7 @@ class ScreenshotTest {
     /** The server refuses Watched: the page says why, and the tick stays as the server has it (never a mark that didn't happen). */
     @Test fun watchedRefusedSaysWhy() {
         shoot("phone-watched-refused", setup = { c -> (c.server as dev.nitrate.testing.FakeServer).setPlayedRefusal = "the server said 403 Forbidden" }) { DetailsScreen(it, "m2", null) }
-        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Watched")).onFirst().performClick()
+        compose.onAllNodesWithText("Watched").onFirst().performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText("Could not mark it as watched: the server said 403 Forbidden").onFirst().assertExists()
     }
