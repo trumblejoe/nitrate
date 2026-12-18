@@ -233,8 +233,9 @@ internal fun LookHeader(
                 Box(Modifier.padding(horizontal = PagePadding)) { parts.Actions() }
                 Column(Modifier.padding(horizontal = PagePadding + 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (style.has(DetailsTouch.BILLING_BLOCK)) BillingBlock(item, centred = true)
-                    parts.Facts()
+                    parts.FactsLine()
                     parts.Overview()
+                    parts.MoreFacts()
                     parts.Below()
                 }
             }
@@ -247,7 +248,7 @@ internal fun LookHeader(
                 Modifier.fillMaxWidth().heightIn(min = screen - 28.dp).padding(top = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
             ) {
-                Column(Modifier.fillMaxWidth(0.68f), verticalArrangement = Arrangement.spacedBy(8.dp)) { parts.Words() }
+                Column(Modifier.fillMaxWidth(0.8f), verticalArrangement = Arrangement.spacedBy(8.dp)) { parts.Words() }
                 parts.Actions()
             }
             parts.Below()
@@ -301,10 +302,12 @@ private class LookParts(
             )
             EpisodeNeighbours(item, state, onOpen)
         }
-        Facts()
+        // What it is, the facts on one line, the story, then who made it (docs/design.md).
+        FactsLine()
         if (rings) RatingRings(item)
         if (style.has(DetailsTouch.BILLING_BLOCK)) BillingBlock(item, centred = false)
         Overview()
+        MoreFacts()
     }
 
     /** Rings, except on Full screen, where the ratings stay in the facts line and the picture keeps the room. */
@@ -317,11 +320,12 @@ private class LookParts(
         LookTitle(item, style.title, repository.logoUrl(item), studio, item.tagline?.takeIf { prefs.tagline && item.kind != ItemKind.EPISODE })
     }
 
+    /** The facts on one line, the genres in it (rings stand in for the ratings in words). */
     @Composable
-    fun Facts() {
-        // Rings stand in for the ratings in words.
-        ItemMetaLine(item, showRatings = !rings)
-        GenreLine(item)
+    fun FactsLine() = ItemMetaLine(item, showRatings = !rings, withGenres = true)
+
+    @Composable
+    fun MoreFacts() {
         // A show's airing, network and how far through it; a film's or episode's credits (unless the
         // billing block names them) and history.
         if (item.kind == ItemKind.SERIES) ShowFacts(item, state)
@@ -342,9 +346,8 @@ private class LookParts(
     }
 
     /**
-     * Everything to do, in one glass bar: Resume (or Play) and the buttons beside it, each with its name
-     * inside it, then (after a divider) what Play starts with. Where the bar is too narrow for both, what
-     * Play starts with takes a second line inside it.
+     * Everything to do, together under the words: Resume (or Play) and the buttons beside it, each with its
+     * name inside it, then what Play starts with (on a line of its own where there isn't room).
      */
     @Composable
     fun Actions() {
@@ -359,9 +362,9 @@ private class LookParts(
         ButtonBar(
             centred,
             choices = {
-                // What Play starts with, flat on the bar's glass; a show's finish time last.
+                // What Play starts with, in the same glass as the buttons; a show's finish time last.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StartsWithLine(item, target, trackSetup, pickTrack, chat, removeMadeTrack, asButtons = true, inBar = true)
+                    StartsWithLine(item, target, trackSetup, pickTrack, chat, removeMadeTrack, asButtons = true)
                     if (item.kind == ItemKind.SERIES) Box(Modifier.padding(horizontal = 8.dp)) { FinishTime(target) }
                 }
             },
@@ -527,43 +530,33 @@ private fun ResumeFrame(target: MediaItem, item: MediaItem, resumeMs: Long, repo
 }
 
 /**
- * The looks' glass bar: everything to do on the page in one place, the buttons on its left and what Play
- * starts with on its right (on a second line inside it where there isn't room). Drawn, not clipped, so a
- * focused button can grow past its edge. Laid out directly (no subcomposition), so Play is there to take
- * focus as the page opens.
+ * The looks' buttons, standing on their own over the page (no slab behind them): Resume and the buttons
+ * beside it, then what Play starts with a little apart, on the same line where there's room, else on a line
+ * of their own under them. Laid out directly (no subcomposition), so Play is there to take focus as the page
+ * opens.
  */
 @Composable
 private fun ButtonBar(centred: Boolean, choices: @Composable () -> Unit, buttons: @Composable () -> Unit) {
-    val tint = LocalTint.current
-    val shape = RoundedCornerShape(24.dp)
-    val glass = (tint?.let { lerp(BarGlass, it, 0.14f) } ?: BarGlass).copy(alpha = 0.72f)
     androidx.compose.ui.layout.Layout(
-        { buttons(); Box(Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.16f))); choices() },
-        Modifier.then(if (centred) Modifier.wrapContentWidth() else Modifier.fillMaxWidth())
-            .background(glass, shape).border(1.dp, Color.White.copy(alpha = 0.12f), shape)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        { buttons(); choices() },
+        if (centred) Modifier.wrapContentWidth() else Modifier.fillMaxWidth(),
     ) { measurables, constraints ->
-        // Beside the buttons, after the divider, at the bar's right end; else on a line of their own under
-        // them, without the divider (nothing to divide).
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val (b, d, c) = measurables.map { it.measure(loose) }
-        val gap = 10.dp.roundToPx(); val lineGap = 6.dp.roundToPx()
+        val (b, c) = measurables.map { it.measure(loose) }
+        val gap = 24.dp.roundToPx(); val lineGap = 10.dp.roundToPx()
         val max = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
         val any = c.width > 0
-        val beside = any && b.width + gap + d.width + gap + c.width <= max
-        val natural = when { !any -> b.width; beside -> b.width + gap + d.width + gap + c.width; else -> maxOf(b.width, c.width) }
+        val beside = any && b.width + gap + c.width <= max
+        val natural = when { !any -> b.width; beside -> b.width + gap + c.width; else -> maxOf(b.width, c.width) }
         val width = if (centred || !constraints.hasBoundedWidth) natural.coerceIn(constraints.minWidth, max) else max
         val height = if (beside || !any) maxOf(b.height, c.height) else b.height + lineGap + c.height
         layout(width, height) {
-            val bx = if (centred && !beside) (width - b.width) / 2 else 0
+            val start = if (centred) (width - natural) / 2 else 0
             if (beside || !any) {
-                b.placeRelative(bx, (height - b.height) / 2)
-                if (any) {
-                    c.placeRelative(width - c.width, (height - c.height) / 2)
-                    d.placeRelative(width - c.width - gap - d.width, (height - d.height) / 2)
-                }
+                b.placeRelative(start, (height - b.height) / 2)
+                if (any) c.placeRelative(start + b.width + gap, (height - c.height) / 2)
             } else {
-                b.placeRelative(bx, 0)
+                b.placeRelative(if (centred) (width - b.width) / 2 else 0, 0)
                 c.placeRelative(if (centred) (width - c.width) / 2 else 0, b.height + lineGap)
             }
         }
@@ -597,8 +590,6 @@ private fun Wrapping(modifier: Modifier = Modifier, gap: androidx.compose.ui.uni
         }
     }
 }
-
-private val BarGlass = Color(0xFF0B0F14)
 
 /** The bright button's face and the ink on it. */
 private val BrightFace = Color(0xFFFFF6EA)

@@ -20,26 +20,26 @@ where they are; the rest of the picture stays clear.
 - Never blur a picture when a safe one exists. An unwatched episode shows its show's artwork, which gives
   nothing away, rather than its own still blurred (`safeArtUrl`). Blur is the last resort, for a picture
   that has no safe alternative (a card's own still, a chapter frame).
-- When a page is left alone, let the artwork have the screen (Artwork alone when idle, `IdleFade`): the
-  words and buttons fade, the title stays small in a corner with how to bring them back, and the first press
-  only brings them back. Never while a screen reader is on, and only on pages whose artwork fills the screen.
+- A page whose artwork fills the screen can open on the artwork alone (Artwork first, `IdleFade`): the title
+  small in a corner with how to bring the rest in; the first press only fades the words and buttons in, and
+  after a while with nothing pressed they fade out again. Never while a screen reader is on.
 
 ## 2. Read above, act below
 
 A page has one order, top to bottom, and the same order on every app:
 
 1. **What it is:** the title (its look's type), and for an episode the show above it.
-2. **The facts, on one line:** year, rating, length, genres, the ratings (unless the look draws rings), and
-   when it ends.
+2. **The facts, on one line:** year, rating, length, genres, when it ends, and the ratings (unless the look
+   draws rings). Genres are facts, in the facts' colour, not links.
 3. **The description:** two lines at most; OK (or a tap) opens the rest. Held back as a spoiler, it reads
    "Description hidden" with the crossed-out eye, and the same press shows it (`HiddenDescription`).
 4. **Credits:** one quiet line ("Directed by …").
-5. **Everything to do, in one bar** under the words (`ButtonBar`): never buttons scattered between the
-   paragraphs.
+5. **Everything to do, together** under the words (`ButtonBar`): never buttons scattered between the
+   paragraphs, and no slab or panel behind them: the buttons stand on their own.
 
-Inside the bar, always in this order: Resume or Play, From start, Trailer, Watched (or the group's mark),
-Favourite, More; then, after a divider, what Play starts with (Audio, Subtitles, Version, Chat) and a
-show's finish time. Where the bar is too narrow, what Play starts with takes a second line inside it.
+Always in this order: Resume or Play, From start, Trailer, Watched (or the group's mark), Favourite, More;
+then, a little apart, what Play starts with (Audio, Subtitles, Version, Chat) and a show's finish time.
+Where there isn't room beside the buttons, these take a line of their own under them.
 
 Text uses one colour in three strengths (the words, the facts, the quiet lines), not a new grey per line,
 and never link colours for plain facts. Spacing groups things: a small gap within a group, a large one
@@ -53,13 +53,12 @@ between groups, never the same gap everywhere.
   (`ButtonGlass`), never see-through, so it reads over any artwork.
 - Round, icon-only buttons only for what everyone knows by its mark: More. Its name is still spoken.
 - A choice (Audio, Subtitles, Version, Chat) is a button showing what it is over what's chosen, and opens
-  its choices beside itself (`AnchoredPanel`), not in a dialog in the middle of the screen. Inside the bar
-  these sit flat on its glass.
-- Bars and panels are drawn, not clipped, so a focused button can grow past their edge.
+  its choices beside itself (`AnchoredPanel`), not in a dialog in the middle of the screen.
+- Panels are drawn, not clipped, so a focused button can grow past their edge.
 
 ## Glass, colour and motion
 
-- Panels, sheets, dialogs and bars are dark glass (core `look/DarkGlass`), tinted with the title's colour
+- Panels, sheets and dialogs are dark glass (core `look/DarkGlass`), tinted with the title's colour
   where there is one (`LocalDialogTint`, TV's `LocalTint`).
 - The title's colour can drench the page (Colour from the artwork); it tints, it never replaces the
   artwork.

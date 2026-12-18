@@ -4774,11 +4774,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dlook_credits">Opening credits</string>
     <string name="dlook_credits_detail">The trailer or theme video playing silently in a letterbox, with a billing block underneath.</string>
     <string name="dlook_full_frame">Full frame</string>
-    <string name="dlook_full_frame_detail">The artwork fills the screen, with the words and buttons along the bottom; left alone, only the artwork stays.</string>
+    <string name="dlook_full_frame_detail">The page opens on the artwork alone; press any button and the words and buttons fade in along the bottom.</string>
     <string name="dlook_top_full_frame">Full screen</string>
     <string name="dlook_top_full_frame_detail">The artwork fills the screen, with the words and buttons along the bottom. An unwatched episode shows its show's artwork.</string>
-    <string name="dlook_touch_idle_fade">Artwork alone when idle</string>
-    <string name="dlook_touch_idle_fade_detail">After a while with nothing pressed, the words and buttons fade so only the artwork stays. Any button brings them back. Full screen and Artwork only.</string>
+    <string name="dlook_touch_idle_fade">Artwork first</string>
+    <string name="dlook_touch_idle_fade_detail">The page opens on its artwork alone. Press any button and the words and buttons fade in; after a while with nothing pressed, they fade out again. Full screen and Artwork only.</string>
     <string name="dlook_top_classic">Classic</string>
     <string name="dlook_top_classic_detail">The page as it has always been.</string>
     <string name="dlook_top_artwork">Artwork</string>

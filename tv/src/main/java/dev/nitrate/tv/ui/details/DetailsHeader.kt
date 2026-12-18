@@ -345,15 +345,11 @@ internal val HiddenIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy
 
 /** One of what Play starts with as a small button: what it is above what's chosen. */
 @Composable
-private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, flat: Boolean = false, onClick: () -> Unit) {
+private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(
-        onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = if (flat) 12.dp else 18.dp, vertical = 6.dp),
-        // Dark glass, never see-through, like the looks' round buttons beside it; in the button bar
-        // (glass already) only the words, until focused.
-        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(
-            containerColor = if (flat) androidx.compose.ui.graphics.Color.Transparent else ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White,
-        ),
-        border = if (flat) androidx.tv.material3.OutlinedButtonDefaults.border(border = androidx.tv.material3.Border.None) else androidx.tv.material3.OutlinedButtonDefaults.border(),
+        onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        // Dark glass, never see-through, like the buttons beside it.
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White),
     ) {
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1)
@@ -378,8 +374,6 @@ internal fun StartsWithLine(
     removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
     /** The details looks: one small button for each (what it is over what's chosen), each opening its own choices at once. */
     asButtons: Boolean = false,
-    /** In the looks' button bar: the buttons flat on its glass. */
-    inBar: Boolean = false,
 ) {
     var setup by remember(playTarget?.id) { mutableStateOf<dev.nitrate.core.playback.TrackSetup?>(null) }
     val chatFor = playTarget?.takeIf { it.isPlayable && chat?.choosable?.invoke(it) == true }
@@ -416,15 +410,15 @@ internal fun StartsWithLine(
     fun at(key: String) = Modifier.onGloballyPositioned { anchors[key] = it.boundsInWindow() }
     val anchorFor = { key: String -> if (asButtons) anchors[key] else null }
     if (asButtons) androidx.compose.foundation.layout.Row(
-        if (inBar) Modifier else Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
-        horizontalArrangement = Arrangement.spacedBy(if (inBar) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically,
+        Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (s != null && tracksShown) {
-            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text(), at("audio"), inBar) { picking = "audio" }
-            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text(), at("subtitles"), inBar) { picking = "subtitles" }
+            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text(), at("audio")) { picking = "audio" }
+            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text(), at("subtitles")) { picking = "subtitles" }
         }
-        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName, at("version"), inBar) { picking = "version" }
-        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName, at("chat"), inBar) { picking = "chat" }
+        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName, at("version")) { picking = "version" }
+        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName, at("chat")) { picking = "chat" }
     } else Crumb(
         parts.joinToString("   ·   "),
         Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true)

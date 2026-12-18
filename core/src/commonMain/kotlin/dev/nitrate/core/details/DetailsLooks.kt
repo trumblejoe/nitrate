@@ -51,7 +51,7 @@ enum class DetailsTouch(val label: Words, val detail: Words) {
     FACES(words("dlook_touch_faces"), words("dlook_touch_faces_detail")),
     FILMSTRIP(words("dlook_touch_filmstrip"), words("dlook_touch_filmstrip_detail")),
     BILLING_BLOCK(words("dlook_touch_billing"), words("dlook_touch_billing_detail")),
-    /** After a while with nothing pressed the words and buttons fade, leaving the artwork (tops that fill the screen with it: [DetailsStyle.fades]). */
+    /** Artwork first: the page opens on its artwork alone, the words and buttons fading in at a press and out again when left alone (tops that fill the screen with it: [DetailsStyle.fades]). */
     IDLE_FADE(words("dlook_touch_idle_fade"), words("dlook_touch_idle_fade_detail")),
 }
 
@@ -68,7 +68,7 @@ data class DetailsStyle(
 
     fun has(touch: DetailsTouch): Boolean = !classic && touch in touches
 
-    /** Whether the page fades to its artwork when left alone: only where the artwork fills the screen. */
+    /** Whether the page rests on its artwork (Artwork first): only where the artwork fills the screen. */
     val fades: Boolean get() = has(DetailsTouch.IDLE_FADE) && (top == DetailsTop.FULL_FRAME || top == DetailsTop.ARTWORK)
 
     fun toggled(touch: DetailsTouch): DetailsStyle = copy(touches = if (touch in touches) touches - touch else touches + touch)

@@ -562,17 +562,17 @@ private class HoldInSight(private val usual: androidx.compose.foundation.gesture
         if (holding) 0f else usual.calculateScrollDistance(offset, size, containerSize)
 }
 
-/** How long a page in a look that fades (Artwork alone when idle) waits with nothing pressed. */
-internal const val IdleFadeMs = 12_000L
+/** How long the words and buttons of a page that rests on its artwork (Artwork first) stay with nothing pressed. */
+internal const val IdleFadeMs = 10_000L
 
 /**
- * Artwork alone when idle: after [IdleFadeMs] with nothing pressed, while the page is at its top and has the
- * screen (no list or dialog open over it), the words and buttons fade and only the artwork stays. The first
- * press after brings them back and does nothing else (its release is swallowed too). Never while a screen
- * reader is on: what it reads must stay.
+ * Artwork first: the page opens on its artwork alone, the title small in its corner. Any press fades the words
+ * and buttons in and does nothing else (its release is swallowed too); after [IdleFadeMs] with nothing pressed,
+ * while the page is at its top and has the screen (no list or dialog open over it), they fade out again.
+ * Never while a screen reader is on: what it reads must stay.
  */
 internal class IdleFade(val on: Boolean) {
-    var faded by mutableStateOf(false)
+    var faded by mutableStateOf(on)
     var nudges by androidx.compose.runtime.mutableIntStateOf(0)
     /** 0 (all shown) to 1 (the artwork alone), read only where drawn so fading never rebuilds the page. */
     lateinit var amount: androidx.compose.runtime.State<Float>
@@ -595,18 +595,20 @@ private fun rememberIdleFade(wanted: Boolean, list: androidx.compose.foundation.
     val reader = remember { (context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true }
     val idle = remember(wanted, reader) { IdleFade(wanted && !reader) }
     idle.amount = androidx.compose.animation.core.animateFloatAsState(
-        if (idle.faded) 1f else 0f, androidx.compose.animation.core.tween(if (idle.faded) 1400 else 220), label = "idle",
+        if (idle.faded) 1f else 0f, androidx.compose.animation.core.tween(if (idle.faded) 1200 else 320), label = "idle",
     )
     val atTop by remember(list) { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 48 } }
     val shown = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(idle, idle.nudges, atTop, shown) {
-        idle.faded = false
-        if (idle.on && atTop && shown) { kotlinx.coroutines.delay(IdleFadeMs); idle.faded = true }
+        // Scrolled down, or something open over the page: everything shows. Otherwise, once shown, it rests
+        // again after a while with nothing pressed (and as the page opens it's already resting).
+        if (!idle.on || !atTop || !shown) { idle.faded = false; return@LaunchedEffect }
+        if (!idle.faded) { kotlinx.coroutines.delay(IdleFadeMs); idle.faded = true }
     }
     return idle
 }
 
-/** The title small over the artwork while the page is faded, and how to bring the rest back. */
+/** The title small over the artwork while the page rests, and how to bring the rest in. */
 @Composable
 private fun IdleTitle(item: MediaItem, modifier: Modifier) {
     Row(modifier.padding(start = PagePadding, bottom = 36.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -2458,43 +2458,48 @@ class TvScreenshotTest {
     @Test fun detailsLookMomentsNotStarted() = lookShot("tv-details-look-moments-new", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "m2")
     @Test fun detailsLookCreditsNotStarted() = lookShot("tv-details-look-credits-new", dev.nitrate.core.details.DetailsLook.CREDITS.style, id = "m2")
 
-    /** Full frame: the artwork across the screen, the words and the button bar along its bottom. */
+    /** Full frame, once a button is pressed: the artwork across the screen, the words and buttons along its bottom. */
     @Test fun detailsLookFullFrame() {
-        lookShot("tv-details-look-full-frame", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style)
-        // The ratings stay in the facts line; every button is in the one bar, its name inside it.
+        lookShot("tv-details-look-full-frame", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, act = { press("up") })
+        // The ratings and genres in the facts line; every button with its name inside it.
         compose.onAllNodesWithText("Critics").assertCountEquals(0)
+        compose.onAllNodesWithText("Drama, Mystery", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("From start").onFirst().assertExists()
         compose.onAllNodesWithText("Audio").onFirst().assertExists()
+        compose.onAllNodesWithText("Press any button for details").assertCountEquals(0)
     }
-    @Test fun detailsLookFullFrameShow() = lookShot("tv-details-look-full-frame-show", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, id = "series-1")
+    @Test fun detailsLookFullFrameShow() = lookShot("tv-details-look-full-frame-show", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, id = "series-1", act = { press("up") })
 
     /** An unwatched episode with Hide spoilers on: its show's artwork, "Episode 4", and the description held back until asked for. */
     @Test fun detailsLookFullFrameSpoilerEpisode() {
         shoot("tv-details-look-full-frame-spoiler", setup = { c ->
             c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, hideSpoilers = true, overview = true))
-        }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s2e4", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) }) }
+        }, act = { press("up") }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s2e4", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) }) }
         compose.onAllNodesWithText("Episode title 4", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("Something flickers", substring = true).assertCountEquals(0)
         chooseExact("Description hidden")
         compose.onAllNodesWithText("Something flickers", substring = true).onFirst().assertExists()
     }
 
-    /** Left alone, Full frame fades to its artwork; the first press only brings everything back. */
-    @Test fun detailsLookFullFrameIdle() {
+    /** Artwork first: the page opens on its artwork alone; a press only fades the rest in, and left alone it rests again. */
+    @Test fun detailsLookFullFrameResting() {
         var played = 0
         shoot(
-            "tv-details-look-full-frame-idle",
+            "tv-details-look-full-frame-resting",
             setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.FULL_FRAME.style)) },
-            act = { settle(dev.nitrate.tv.ui.details.IdleFadeMs + 2_000) },
         ) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> played++ }, onOpen = {}, trackSetup = { c.trackSetup(it) }) }
         compose.onAllNodesWithText("Press any button for details").onFirst().assertExists()
         press("ok")
         settle(600)
-        check(played == 0) { "the press that woke the page also played" }
+        check(played == 0) { "the press that brought the page in also played" }
         compose.onAllNodesWithText("Press any button for details").assertCountEquals(0)
+        settle(dev.nitrate.tv.ui.details.IdleFadeMs + 2_000)
+        compose.onAllNodesWithText("Press any button for details").onFirst().assertExists()
+        press("ok")
+        settle(600)
         press("ok")
         settle(400)
-        check(played == 1) { "Resume didn't play once the page was back" }
+        check(played == 1) { "Resume didn't play once the page was in" }
     }
 
     /** A show's page and an episode's in a look. */
