@@ -1085,8 +1085,8 @@ class ScreenshotTest {
     /** An episode's page: previous and next, credits, the file, chapters and who's in it. */
     @Test fun episodeParts() {
         shoot("phone-episode-parts") { DetailsScreen(it, "s1e2", null) }
-        compose.onAllNodesWithText("◀  S1:E1").onFirst().assertExists()
-        compose.onAllNodesWithText("S1:E3  ▶").onFirst().assertExists()
+        compose.onAllNodesWithText("‹  S1:E1").onFirst().assertExists()
+        compose.onAllNodesWithText("S1:E3  ›").onFirst().assertExists()
         compose.onAllNodesWithText("Directed by Ana Bell · Written by Lena Frame").onFirst().assertExists()
         compose.onAllNodesWithText("4K · HDR10 · HEVC 10-bit · 23.976 fps").onFirst().assertExists()
         scrollTo("chapters")
@@ -1108,7 +1108,7 @@ class ScreenshotTest {
     /** An episode's More: Go to show and Go to season. */
     @Test fun episodeMore() {
         shoot("phone-episode-actions") { DetailsScreen(it, "s1e2", null) }
-        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithContentDescription("More").performClick()
         compose.waitForIdle()
         settle(1_000)
         compose.onAllNodesWithText("Go to show").onFirst().assertExists()
@@ -1118,7 +1118,7 @@ class ScreenshotTest {
     /** The details page's More: everything the action row leaves out. */
     @Test fun detailsMore() {
         shoot("phone-movie-actions") { DetailsScreen(it, "m1", null) }
-        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithContentDescription("More").performClick()
         compose.waitForIdle()
         settle(1_000)
         compose.onAllNodesWithText("How it plays").onFirst().assertExists()
@@ -2913,7 +2913,7 @@ class ScreenshotTest {
     @Test fun editorDetailsMore() {
         var canManageEpisode = true
         shoot("phone-editor-details", setup = { c -> asEditor(c); canManageEpisode = c.canManageMetadata("s1e2") }, act = {
-            compose.onNodeWithText("More").performClick()
+            compose.onNodeWithContentDescription("More").performClick()
             compose.waitForIdle()
             settle(1_000)
         }, wholeScreen = true) { DetailsScreen(it, "m1", null) }

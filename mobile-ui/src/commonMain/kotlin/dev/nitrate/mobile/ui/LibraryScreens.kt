@@ -486,11 +486,11 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                         })
                         list.isNotEmpty() -> PillButton(if (video) stringResource(Res.string.library_screens_play_from_start) else stringResource(Res.string.library_screens_play_all), Icons.Default.PlayArrow, primary = true, onClick = ::fromStart, modifier = Modifier.fillMaxWidth())
                     }
-                    if (!editing) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!editing) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (canContinue) RoundAction(Icons.Default.Refresh, stringResource(Res.string.library_screens_from_start), onClick = ::fromStart)
                         if (list.isNotEmpty()) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), onClick = { actions.playItems(list, shuffle = true) })
                         var more by remember { mutableStateOf(false) }
-                        RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), onClick = { more = true })
+                        RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), iconOnly = true, onClick = { more = true })
                         if (more) PlaylistMoreSheet(
                             storyOrder = inOrder,
                             onStoryOrder = { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },

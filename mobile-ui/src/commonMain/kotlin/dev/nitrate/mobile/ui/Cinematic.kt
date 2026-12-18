@@ -308,19 +308,31 @@ fun GlassChip(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A round translucent action button with a caption, e.g. Watched or Download on a hero. */
+/**
+ * A page's action as a pill with its icon and name inside it, the same height as Play's companions
+ * (docs/design.md: one button style; names never hang under a button). [iconOnly] is for what everyone
+ * knows by its mark (More): round, its name still spoken.
+ */
 @Composable
-fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, active: Boolean = false, content: (@Composable () -> Unit)? = null) {
+fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, active: Boolean = false, iconOnly: Boolean = false, content: (@Composable () -> Unit)? = null) {
     val accent = accentColor()
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp).pressable(onClick)) {
-        Box(
-            Modifier.size(48.dp).clip(CircleShape).background(if (active) accent.copy(alpha = 0.28f) else pageWash(0.10f))
-                .border(1.dp, if (active) accent.copy(alpha = 0.6f) else pageWash(0.12f), CircleShape),
-            Alignment.Center,
-        ) {
-            if (content != null) content() else Icon(icon, label, tint = if (active) accentTextColor() else onPage())
-        }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+    val fill = if (active) accent.copy(alpha = 0.28f) else pageWash(0.14f)
+    val edge = if (active) accent.copy(alpha = 0.6f) else pageWash(0.12f)
+    val tint = if (active) accentTextColor() else onPage()
+    val mark: @Composable () -> Unit = { if (content != null) content() else Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp)) }
+    if (iconOnly) Box(
+        Modifier.size(44.dp).clip(CircleShape).background(fill).border(1.dp, edge, CircleShape).pressable(onClick)
+            .semantics { contentDescription = label },
+        Alignment.Center,
+    ) { mark() }
+    else Row(
+        Modifier.height(44.dp).clip(pillShape()).background(fill).border(1.dp, edge, pillShape()).pressable(onClick)
+            .padding(start = 14.dp, end = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(20.dp), Alignment.Center) { mark() }
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
     }
 }
 

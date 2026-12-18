@@ -93,6 +93,7 @@ import dev.nitrate.core.model.formatOneDecimal
 import dev.nitrate.core.model.formatRuntime
 import dev.nitrate.mobile.platform.rememberArtworkColor
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.android.viewmodel.DetailsState
 import dev.nitrate.mobile.ui.res.details_screen_title_clips
 import dev.nitrate.mobile.ui.res.make_tracks_entry_season
 import dev.nitrate.mobile.ui.res.make_tracks_entry_show
@@ -130,10 +131,11 @@ import dev.nitrate.mobile.ui.res.details_screen_not_watched_in_group
 import dev.nitrate.mobile.ui.res.details_screen_play
 import dev.nitrate.mobile.ui.res.details_screen_play_on
 import dev.nitrate.mobile.ui.res.details_screen_plot_hidden
+import dev.nitrate.mobile.ui.res.details_screen_episode_number
 import dev.nitrate.mobile.ui.res.details_screen_read
 import dev.nitrate.mobile.ui.res.details_screen_reading
 import dev.nitrate.mobile.ui.res.details_screen_remove
-import dev.nitrate.mobile.ui.res.details_screen_restart
+import dev.nitrate.mobile.ui.res.details_screen_from_start
 import dev.nitrate.mobile.ui.res.details_screen_resume_from
 import dev.nitrate.mobile.ui.res.details_screen_season_number
 import dev.nitrate.mobile.ui.res.details_screen_seasons
@@ -248,12 +250,12 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 ShowCrumb(actions, item)
                                 Text(season.name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
                             } else if (item.kind == ItemKind.EPISODE) {
-                                WhereItBelongs(actions, item, state.seasons.firstOrNull { it.id == item.seasonId }?.name)
-                                // An episode not seen yet goes by "Episode 5" here too.
-                                val safe = spoilerSafe(item)
+                                // Its place in one quiet line above, its own name as the title ("Episode 5" while
+                                // it's a spoiler), never a second heading (docs/design.md).
+                                EpisodePlace(actions, item, state.seasons.firstOrNull { it.id == item.seasonId }?.name, state)
                                 Text(
-                                    if (safe.spoiler) safe.name else listOfNotNull(item.indexNumber?.let { "$it." }, item.name).joinToString(" "),
-                                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                    spoilerSafe(item).name,
+                                    style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis,
                                     textAlign = align,
                                 )
                             } else if (logo != null) {
@@ -264,6 +266,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 Text(item.displayTitle, style = if (cinematic) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = align)
                             }
                             if (item.kind != ItemKind.EPISODE) item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White) }
+                            // A film's or show's tagline, quietly under its title.
+                            if (season == null && item.kind != ItemKind.EPISODE) item.tagline?.takeIf { prefs.tagline }?.let {
+                                Text(it, style = MaterialTheme.typography.titleMedium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = Color.White.copy(alpha = 0.85f), textAlign = align)
+                            }
                         }
         }
         val hero: @Composable (wide: Boolean) -> Unit = { wide ->
@@ -321,11 +327,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             (season?.overview?.takeIf { it.isNotBlank() } ?: item.overview)?.takeIf { prefs.overview }?.let { overview ->
                 var revealed by remember(item.id, season?.id) { mutableStateOf(false) }
                 if (!descriptionHidden(season ?: item) || revealed) ExpandableText(overview, align)
-                else Text(
-                    stringResource(Res.string.details_screen_plot_hidden),
-                    style = MaterialTheme.typography.bodyMedium, color = accentTextColor(),
-                    modifier = Modifier.pressable({ revealed = true }).padding(vertical = 6.dp),
-                )
+                else QuietLink(stringResource(Res.string.details_screen_plot_hidden), NitrateIcons.Hidden) { revealed = true }
             }
         }
         val facts: @Composable () -> Unit = {
@@ -333,16 +335,18 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
+                    // What it is, the facts on one line, the story, then who made it (docs/design.md).
+                    val ownHeader = showLayout == dev.nitrate.core.pages.ShowLayout.POSTER || showLayout == dev.nitrate.core.pages.ShowLayout.MAGAZINE
                     // A season: its own facts line in place of the show's facts.
                     if (season != null) SeasonFactsLine(seasonEpisodes)
                     // Poster and tabs and Magazine give the show's year, rating and numbers in their own headers.
-                    else if (showLayout != dev.nitrate.core.pages.ShowLayout.POSTER && showLayout != dev.nitrate.core.pages.ShowLayout.MAGAZINE)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(6.dp)) { factsOf(item).forEach { GlassChip(it) } }
-                    if (item.genres.isNotEmpty() && prefs.genres && season == null) Text(item.genres.take(4).joinToString("  •  "), color = accentTextColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, textAlign = align)
-                    // The parts each user can turn off: a show's airing, network and progress; an episode's
-                    // neighbours; a film's or episode's credits and history.
+                    else if (!ownHeader) FactsLine(item, align)
+                    else if (item.genres.isNotEmpty() && prefs.genres) Text(item.genres.take(4).joinToString(", "), color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.titleSmall, textAlign = align)
+                    // Narrow, the description follows the facts; wide, it heads the column beside them.
+                    if (!wide) about()
+                    // The parts each user can turn off: a show's airing, network and progress; a film's or
+                    // episode's credits and history.
                     if (item.kind == ItemKind.SERIES && season == null) ShowFacts(item, state, centred)
-                    if (item.kind == ItemKind.EPISODE) EpisodeNeighbours(actions, item, state)
                     if (item.isPlayable) { CreditsLine(item); HistoryLine(item) }
                     val music = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
                     if (item.kind == ItemKind.MUSIC_ALBUM) item.albumArtist?.let { artist ->
@@ -367,23 +371,17 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     if (!music) PlaySection(actions, item, playTarget)
                     // A show: when what Play starts would end (a film's or episode's end time is in its facts line).
                     if (!music && item.kind == ItemKind.SERIES) FinishTime(playTarget)
-                    if (item.versions.size > 1) VersionChooser(item)
-                    // The tracks Play starts with, and a way to change them (a show's page: its next episode).
-                    if (!music) (if (item.isPlayable) item else playTarget)?.let { TrackLine(actions, it, chat = actions.container.detailsChat(LocalViewing.current?.groupId)) }
-                    if (item.isPlayable && !music) { if (factsPanel) TechnicalPanel(item) else TechnicalLines(item) }
-                    // How the dialogue sits in the mix, once the Companion has measured it.
-                    if (item.isPlayable && !music) MixPanel(server, item)
-                    // One short row: watched, favourite, the trailer, downloading, playing elsewhere; the rest under More.
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
-                        if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, stringResource(Res.string.details_screen_watched), onClick = vm::togglePlayed, active = item.user.played)
-                        if (!music) GroupMarkAction(actions, item, marker)
-                        RoundAction(if (item.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.details_screen_favourite), onClick = vm::toggleFavorite, active = item.user.isFavorite)
+                    // Everything else to do, in the fixed order, names inside the buttons; the rest under More.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
                         val uri = androidx.compose.ui.platform.LocalUriHandler.current
                         if (trailer != null || item.remoteTrailers.isNotEmpty()) RoundAction(Icons.Default.PlayArrow, stringResource(Res.string.details_screen_trailer), onClick = {
                             if (trailer != null) actions.play(trailer, true) else runCatching { uri.openUri(item.remoteTrailers.first().url) }
                         })
+                        // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
+                        if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, stringResource(Res.string.details_screen_watched), onClick = vm::togglePlayed, active = item.user.played)
+                        if (!music) GroupMarkAction(actions, item, marker)
+                        RoundAction(if (item.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.details_screen_favourite), onClick = vm::toggleFavorite, active = item.user.isFavorite)
                         if (item.isPlayable) DownloadAction(actions, item)
                         // Send it to the TV (or another of your devices) and control it from here.
                         var playingOn by remember { mutableStateOf(false) }
@@ -391,16 +389,19 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         if (sendable != null) RoundAction(NitrateIcons.Tv, stringResource(Res.string.details_screen_play_on), onClick = { playingOn = true })
                         if (playingOn && sendable != null) PlayOnDialog(actions, sendable, sendable.user.positionMs, onDismiss = { playingOn = false })
                         var more by remember { mutableStateOf(false) }
-                        RoundAction(Icons.Default.MoreVert, stringResource(Res.string.details_screen_more), onClick = { more = true })
+                        RoundAction(Icons.Default.MoreVert, stringResource(Res.string.details_screen_more), iconOnly = true, onClick = { more = true })
                         // Manage: admins, and metadata editors for titles in their libraries (the Companion says).
                         val canManage by produceState(account?.isAdmin == true, item.id, account) { value = actions.container.canManageMetadata(item.id) }
                         if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons)) { more = false }
                     }
+                    if (item.versions.size > 1) VersionChooser(item)
+                    // The tracks Play starts with, and a way to change them (a show's page: its next episode).
+                    if (!music) (if (item.isPlayable) item else playTarget)?.let { TrackLine(actions, it, chat = actions.container.detailsChat(LocalViewing.current?.groupId)) }
+                    if (item.isPlayable && !music) { if (factsPanel) TechnicalPanel(item) else TechnicalLines(item) }
+                    // How the dialogue sits in the mix, once the Companion has measured it.
+                    if (item.isPlayable && !music) MixPanel(server, item)
                     // A change the server refused, and why (the marks stay as the server has them).
                     state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                    item.tagline?.takeIf { prefs.tagline }?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = align) }
-                    // Narrow, the description follows the actions; wide, it heads the column beside them.
-                    if (!wide) about()
                 }
             }
         // An episode's people are its credits (none while it's a spoiler); a show's, with spoilers
@@ -760,7 +761,7 @@ private fun PlaySection(actions: AppActions, item: MediaItem, seriesTarget: Medi
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PillButton(label, Icons.Default.PlayArrow, primary = true, onClick = { target?.let { actions.playFromDetails(it, false) } }, modifier = Modifier.weight(1f))
-            if (resumeMs > 0 && target != null) PillButton(stringResource(Res.string.details_screen_restart), Icons.Default.Refresh, primary = false, onClick = { actions.playFromDetails(target, true) })
+            if (resumeMs > 0 && target != null) PillButton(stringResource(Res.string.details_screen_from_start), Icons.Default.Refresh, primary = false, onClick = { actions.playFromDetails(target, true) })
         }
         val pct = target?.user?.playedPercentage?.toFloat()?.div(100f)
         if (pct != null && pct > 0f && !target.user.played) {
@@ -897,28 +898,54 @@ private fun VersionChooser(item: MediaItem) {
 }
 
 /** "The Night Reel  ›  Season 1": an episode's show and season, each a button opening its page. */
+/**
+ * An episode's place, one quiet line above its title: its show and season (each opening its page), then
+ * the episodes either side, all plain words that open what they name (`QuietLink`).
+ */
 @Composable
-private fun WhereItBelongs(actions: AppActions, item: MediaItem, seasonName: String?) {
-    val seriesId = item.seriesId ?: return
+private fun EpisodePlace(actions: AppActions, item: MediaItem, seasonName: String?, state: DetailsState) {
+    val seriesId = item.seriesId
     val season = seasonName ?: item.seasonNumber?.let { stringResource(Res.string.details_screen_season_number, it) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PlaceButton(item.seriesName ?: stringResource(Res.string.details_screen_the_show), Modifier.weight(1f, fill = false)) { actions.nav.navigate(DetailsRoute(seriesId, group = actions.groupOf(item))) }
-        if (season != null) {
-            Text("›", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
-            PlaceButton(season) { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = actions.groupOf(item))) }
+    val (before, after) = if (LocalDisplayPrefs.current.shows(dev.nitrate.core.details.DetailsPart.NEIGHBOURS)) dev.nitrate.core.details.DetailsFacts.neighbours(item, state.allEpisodes) else null to null
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        if (seriesId != null) QuietLink(item.seriesName ?: stringResource(Res.string.details_screen_the_show)) { actions.nav.navigate(DetailsRoute(seriesId, group = actions.groupOf(item))) }
+        if (seriesId != null && season != null) {
+            Text("·", style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.5f))
+            QuietLink(season) { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = actions.groupOf(item))) }
         }
+        if (before != null || after != null) Spacer(Modifier.width(8.dp))
+        before?.let { b -> QuietLink("‹  " + dev.nitrate.core.details.DetailsFacts.label(b).text()) { actions.open(b) } }
+        after?.let { a -> QuietLink(dev.nitrate.core.details.DetailsFacts.label(a).text() + "  ›") { actions.open(a) } }
     }
 }
 
-/** Where a page belongs (its show, its season): an outlined button over the picture, opening that page. */
+/**
+ * A quiet link: words (with an icon where one helps) that open what they name, for places and for
+ * revealing what's held back, never for the page's actions (docs/design.md).
+ */
 @Composable
-private fun PlaceButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun QuietLink(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+    Row(Modifier.pressable(onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        icon?.let { Icon(it, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(20.dp).padding(end = 0.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * The facts on one line (wrapping only between facts on a narrow screen): an episode named in its title
+ * leads with its number, and the genres sit after the year, rating and length (docs/design.md).
+ */
+@Composable
+private fun FactsLine(item: MediaItem, align: androidx.compose.ui.text.style.TextAlign?) {
+    val prefs = LocalDisplayPrefs.current
+    val safe = if (item.kind == ItemKind.EPISODE) spoilerSafe(item) else null
+    val lead = safe?.takeIf { !it.spoiler }?.indexNumber?.let { stringResource(Res.string.details_screen_episode_number, it) }
+    val genres = item.genres.take(3).takeIf { prefs.genres && it.isNotEmpty() }?.joinToString(", ")
+    val parts = listOfNotNull(lead) + factsOf(item).let { f -> if (genres != null) f.take(3) + genres + f.drop(3) else f }
+    if (parts.isEmpty()) return
     Text(
-        text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = Color.White,
-        maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.clip(pillShape()).background(scrim(0.33f))
-            .border(1.dp, Color.White.copy(alpha = 0.7f), pillShape())
-            .pressable(onClick).padding(horizontal = 14.dp, vertical = 7.dp),
+        parts.joinToString("  ·  ") { it.replace(' ', '\u00A0') },
+        style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.72f), textAlign = align,
     )
 }
 
@@ -1033,13 +1060,10 @@ val WIDE_DETAILS = 840.dp
 @Composable
 fun wideDetails(): Boolean = dev.nitrate.mobile.platform.windowSizeDp().width >= WIDE_DETAILS
 
-/** "The Night Reel  ›": a season page's show, a button opening the show's own page. */
+/** "The Night Reel": a season page's show, a quiet link above the season's name opening the show's own page. */
 @Composable
 private fun ShowCrumb(actions: AppActions, show: MediaItem) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PlaceButton(show.displayTitle, Modifier.weight(1f, fill = false)) { actions.nav.navigate(DetailsRoute(show.id, group = actions.groupOf(show))) }
-        Text("›", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
-    }
+    QuietLink(show.displayTitle) { actions.nav.navigate(DetailsRoute(show.id, group = actions.groupOf(show))) }
 }
 
 /** Play from a details page: the page's chat pick (Off unless chosen) goes to that one playback. */

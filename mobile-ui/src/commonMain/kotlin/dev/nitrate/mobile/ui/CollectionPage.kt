@@ -146,13 +146,13 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
                     } else if (first != null) {
                         PillButton(stringResource(Res.string.collection_page_play_in_order), Icons.Default.PlayArrow, primary = true, onClick = { actions.play(first, true) }, modifier = Modifier.fillMaxWidth())
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (canContinue && first != null) RoundAction(Icons.Default.Refresh, stringResource(Res.string.collection_page_from_start), onClick = { actions.play(first, true) })
                         val shuffle = CollectionPages.shuffleable(ordered)
                         if (shuffle.size > 1) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.collection_page_shuffle), onClick = { actions.playItems(shuffle, shuffle = true) })
                         RoundAction(if (collection.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.collection_page_favourite), onClick = vm::toggleFavorite, active = collection.user.isFavorite)
                         var more by remember { mutableStateOf(false) }
-                        RoundAction(Icons.Default.MoreVert, stringResource(Res.string.collection_page_more), onClick = { more = true })
+                        RoundAction(Icons.Default.MoreVert, stringResource(Res.string.collection_page_more), iconOnly = true, onClick = { more = true })
                         val canManage by produceState(account?.isAdmin == true, collection.id, account) { value = actions.container.canManageMetadata(collection.id) }
                         if (more) DetailsMoreSheet(actions, collection, canManage = canManage, music = false) { more = false }
                     }

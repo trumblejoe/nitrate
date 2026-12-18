@@ -230,27 +230,6 @@ private fun MixTimes(report: dev.nitrate.core.playback.MixReport) {
     }
 }
 
-/** "◀ S2:E3" and "S2:E5 ▶": the episodes either side in viewing order, by number only. */
-@Composable
-internal fun EpisodeNeighbours(actions: AppActions, item: MediaItem, state: DetailsState) {
-    if (!LocalDisplayPrefs.current.shows(DetailsPart.NEIGHBOURS)) return
-    val (before, after) = DetailsFacts.neighbours(item, state.allEpisodes)
-    if (before == null && after == null) return
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        before?.let { b -> NeighbourButton("◀  " + DetailsFacts.label(b).text()) { actions.open(b) } }
-        after?.let { a -> NeighbourButton(DetailsFacts.label(a).text() + "  ▶") { actions.open(a) } }
-    }
-}
-
-@Composable
-private fun NeighbourButton(text: String, onClick: () -> Unit) {
-    Text(
-        text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(pillShape()).border(1.dp, Color.White.copy(alpha = 0.5f), pillShape())
-            .pressable(onClick).padding(horizontal = 14.dp, vertical = 7.dp),
-    )
-}
-
 /** A film's or episode's chapters: tap plays from one. An episode still a spoiler shows them blurred and numbered only. */
 @Composable
 internal fun ChaptersRow(actions: AppActions, item: MediaItem) {
