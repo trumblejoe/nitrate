@@ -164,7 +164,7 @@ public class OpeningClipTests
     }
 
     [Fact]
-    public void NotThisClipRemovesItAndRemembersWhereItWas()
+    public void RemoveTakesTheClipAndNothingIsMadeInItsPlace()
     {
         var folder = Path.Combine(Path.GetTempPath(), "nitrate-moments-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -175,16 +175,13 @@ public class OpeningClipTests
             var id = new string('a', 32);
             File.WriteAllBytes(store.PathOf(id), new byte[10]);
             store.Put(title, new OpeningClip(OpeningStatus.Ready, id, 10, Guid.NewGuid(), "v", DateTimeOffset.UtcNow, StartMs: 600_000));
-            Assert.False(store.Refuse(title, new string('b', 32), DateTimeOffset.UtcNow));
-            Assert.True(store.Refuse(title, id, DateTimeOffset.UtcNow));
+            Assert.False(store.RemoveClip(title, new string('b', 32), DateTimeOffset.UtcNow));
+            Assert.True(store.RemoveClip(title, id, DateTimeOffset.UtcNow));
             Assert.False(File.Exists(store.PathOf(id)));
             var after = store.Get(title)!;
-            Assert.Equal(OpeningStatus.Refused, after.Status);
+            Assert.Equal(OpeningStatus.Removed, after.Status);
             Assert.Null(after.Id);
-            Assert.Equal(new long[] { 600_000 }, after.Refused);
-            // Room being made keeps what was refused.
-            store.Drop(title);
-            Assert.Equal(new long[] { 600_000 }, store.Get(title)!.Refused);
+            Assert.Null(store.FileOf(id));
         }
         finally
         {
@@ -193,20 +190,29 @@ public class OpeningClipTests
     }
 
     [Fact]
-    public void AMomentComesFromEarlyOnAndAwayFromRefusedOnes()
+    public void AMomentComesFromEarlyOn()
     {
         const long Hour = 3_600_000;
         Assert.Equal((288_000L, 1_260_000L), Nitrate.Companion.Moments.MomentRules.Window(Hour, film: true));
         Assert.Equal((360_000L, 1_440_000L), Nitrate.Companion.Moments.MomentRules.Window(Hour, film: false));
-        var times = Nitrate.Companion.Moments.MomentRules.Times(Hour, true, null);
+        var times = Nitrate.Companion.Moments.MomentRules.Times(Hour, true);
         Assert.Equal(Nitrate.Companion.Moments.MomentRules.Candidates, times.Count);
         Assert.All(times, t => Assert.InRange(t, 288_000L, 1_260_000L));
-        // A refused moment keeps the frames near it out.
-        var near = Nitrate.Companion.Moments.MomentRules.ClipAround(times[3]).StartMs;
-        Assert.DoesNotContain(times[3], Nitrate.Companion.Moments.MomentRules.Times(Hour, true, new[] { near }));
         Assert.Equal((96_000L, 116_000L), Nitrate.Companion.Moments.MomentRules.ClipAround(100_000));
         // Too short for a moment.
-        Assert.Empty(Nitrate.Companion.Moments.MomentRules.Times(60_000, true, null));
+        Assert.Empty(Nitrate.Companion.Moments.MomentRules.Times(60_000, true));
+        // A film's extra moments: each from its own quarter of the window, none starting within a minute of another, each kept under its own stable key.
+        var parts = Enumerable.Range(0, Nitrate.Companion.Moments.MomentRules.FilmExtras).Select(p => Nitrate.Companion.Moments.MomentRules.Times(Hour, true, p)).ToList();
+        Assert.All(parts, p => Assert.Equal(Nitrate.Companion.Moments.MomentRules.Candidates, p.Count));
+        Assert.All(parts[0], t => Assert.InRange(t, 288_000L, 531_000L));
+        Assert.All(parts[3], t => Assert.InRange(t, 1_017_000L, 1_260_000L));
+        Assert.True(Nitrate.Companion.Moments.MomentRules.TooClose(600_000, new[] { 640_000L }));
+        Assert.False(Nitrate.Companion.Moments.MomentRules.TooClose(600_000, new[] { 700_000L }));
+        var film = Guid.NewGuid();
+        var keys = Enumerable.Range(0, Nitrate.Companion.Moments.MomentRules.FilmExtras).Select(p => Nitrate.Companion.Moments.MomentRules.ExtraKey(film, p)).ToList();
+        Assert.Equal(keys.Count, keys.Distinct().Count());
+        Assert.Equal(keys[2], Nitrate.Companion.Moments.MomentRules.ExtraKey(film, 2));
+        Assert.DoesNotContain(film, keys);
         // A film is its own source; a show's are its first season's first episodes.
         Assert.Equal(new[] { "film" }, Nitrate.Companion.Moments.MomentRules.SourcesOf(true, "film", Array.Empty<string>(), _ => null, _ => null));
     }
@@ -235,26 +241,45 @@ public class OpeningClipTests
     }
 
     [Fact]
-    public void SomeoneIsShownTheLatestMomentTheyHaveReached()
+    public void OneRuleForWhatSomeoneHasReachedAndWhatPlays()
     {
-        const long Start = 600_000;
-        Assert.True(Nitrate.Companion.Moments.MomentRules.Reached(true, 0, Start));
-        Assert.False(Nitrate.Companion.Moments.MomentRules.Reached(false, Start + 5_000, Start));
-        Assert.True(Nitrate.Companion.Moments.MomentRules.Reached(false, Start + 20_000, Start));
-        var shown = Nitrate.Companion.Moments.MomentRules.Shown(new[]
-        {
-            ("S2E5", 2, 5, false),
-            ("S1E1", 1, 1, true),
-            ("S1E13", 1, 13, true),
-            ("S1E7", 1, 7, true),
-        });
-        Assert.Equal("S1E13", shown);
-        Assert.Equal("S1E1", Nitrate.Companion.Moments.MomentRules.Shown(new[] { ("S1E1", 1, 1, true), ("S1E5", 1, 5, false) }));
-        Assert.Null(Nitrate.Companion.Moments.MomentRules.Shown(new[] { ("S1E5", 1, 5, false) }));
+        const long At = 620_000;
+        Assert.True(Nitrate.Companion.Clips.TitleClipRules.Reached(true, 0, At));
+        Assert.False(Nitrate.Companion.Clips.TitleClipRules.Reached(false, At - 1, At));
+        Assert.True(Nitrate.Companion.Clips.TitleClipRules.Reached(false, At, At));
+        // Where it was taken isn't known (an older cutout): only once the episode is watched.
+        Assert.False(Nitrate.Companion.Clips.TitleClipRules.Reached(false, 3_000_000, 0));
+
+        // A show: the latest later moment reached, else the opening, else the first moment.
+        var reached = new[] { ("S1E7", 1, 7), ("S1E13", 1, 13), ("S1E5", 1, 5) };
+        Assert.Equal("S1E13", Nitrate.Companion.Clips.TitleClipRules.Pick("opening", "first", reached));
+        Assert.Equal("opening", Nitrate.Companion.Clips.TitleClipRules.Pick("opening", "first", Array.Empty<(string, int, int)>()));
+        Assert.Equal("first", Nitrate.Companion.Clips.TitleClipRules.Pick(null, "first", Array.Empty<(string, int, int)>()));
+        // A film: its moment.
+        Assert.Equal("first", Nitrate.Companion.Clips.TitleClipRules.Pick<string>(null, "first", Array.Empty<(string, int, int)>()));
+        Assert.Null(Nitrate.Companion.Clips.TitleClipRules.Pick<string>(null, null, Array.Empty<(string, int, int)>()));
     }
 
     [Fact]
-    public void LaterMomentsAreKeptApartAndRefusedOrRemovedByTheirShow()
+    public void HiddenClipsAreEachPersonsOwn()
+    {
+        var hidden = new Nitrate.Companion.Clips.HiddenClips(null);
+        var me = Guid.NewGuid();
+        var you = Guid.NewGuid();
+        hidden.Hide(me, "a", _ => true);
+        hidden.Hide(me, "b", _ => true);
+        Assert.True(hidden.IsHidden(me, "a"));
+        Assert.False(hidden.IsHidden(you, "a"));
+        // Ones that no longer exist are forgotten as others are hidden.
+        hidden.Hide(me, "c", id => id != "a");
+        Assert.False(hidden.IsHidden(me, "a"));
+        Assert.Equal(1, hidden.Unhide(me, new[] { "b", "x" }));
+        Assert.False(hidden.IsHidden(me, "b"));
+        Assert.True(hidden.IsHidden(me, "c"));
+    }
+
+    [Fact]
+    public void LaterMomentsAreKeptApartAndRemovedByTheirShow()
     {
         var folder = Path.Combine(Path.GetTempPath(), "nitrate-moments-" + Guid.NewGuid().ToString("N"));
         try
@@ -273,11 +298,11 @@ public class OpeningClipTests
             Assert.Equal(episode, Assert.Single(moments.LaterOf(show)).Key);
             Assert.Empty(moments.LaterOf(other));
 
-            // Only its own show can refuse it.
-            Assert.False(moments.Refuse(other, id, DateTimeOffset.UtcNow));
-            Assert.True(moments.Refuse(show, id, DateTimeOffset.UtcNow));
+            // Only its own show can remove it.
+            Assert.False(moments.RemoveClip(other, id, DateTimeOffset.UtcNow));
+            Assert.True(moments.RemoveClip(show, id, DateTimeOffset.UtcNow));
             Assert.Null(moments.FileOf(id));
-            Assert.Equal(OpeningStatus.Refused, moments.Later.Get(episode)!.Status);
+            Assert.Equal(OpeningStatus.Removed, moments.Later.Get(episode)!.Status);
             Assert.Equal(show, moments.Later.Get(episode)!.Owner);
 
             moments.Restore(show);
@@ -373,7 +398,7 @@ public class OpeningClipTests
     }
 
     [Fact]
-    public void RestoreBringsBackWhatNotThisClipTook()
+    public void RestoreBringsBackWhatWasRemoved()
     {
         var folder = Path.Combine(Path.GetTempPath(), "nitrate-openings-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -385,21 +410,13 @@ public class OpeningClipTests
             var id = new string('a', 32);
             File.WriteAllBytes(store.PathOf(id), new byte[10]);
             store.Put(show, new OpeningClip(OpeningStatus.Ready, id, 10, Guid.NewGuid(), "v", DateTimeOffset.UtcNow, StartMs: 30_000));
-            store.Refuse(show, id, DateTimeOffset.UtcNow);
+            store.RemoveClip(show, id, DateTimeOffset.UtcNow);
             Assert.True(store.Restore(show));
             var after = store.Get(show)!;
-            // Made again overnight: waiting, its version forgotten, nothing refused.
+            // Made again overnight: waiting, its version forgotten.
             Assert.Equal(OpeningStatus.Waiting, after.Status);
             Assert.Equal(string.Empty, after.Version);
-            Assert.Null(after.Refused);
             Assert.False(store.Restore(show));
-
-            // A moment made again elsewhere keeps its clip; only the refusals go.
-            var moment = Guid.NewGuid();
-            store.Put(moment, new OpeningClip(OpeningStatus.Ready, null, 0, null, "v", DateTimeOffset.UtcNow, Refused: new long[] { 5 }));
-            Assert.True(store.Restore(moment));
-            Assert.Equal(OpeningStatus.Ready, store.Get(moment)!.Status);
-            Assert.Null(store.Get(moment)!.Refused);
         }
         finally
         {
@@ -415,7 +432,7 @@ public class OpeningClipTests
         Assert.Equal("blood 0.62 at 1:00:05", Nitrate.Companion.Clips.FrameLooker.WhyOf(verdict, 3_605_000));
         var together = new Nitrate.Companion.Clips.FrameVerdict(true, 0.7, new Dictionary<string, double> { ["blood"] = 0.3, ["fight"] = 0.3 }, 0);
         Assert.Equal("all together 0.70 at 0:02", Nitrate.Companion.Clips.FrameLooker.WhyOf(together, 2_000));
-        Assert.Equal("[GUNSHOTS]", Nitrate.Companion.Clips.SdhCues.FirstCue("1\n00:00:01,000 --> 00:00:02,000\n[GUNSHOTS]\n"));
+        Assert.Equal("[MAN IS SHOT]", Nitrate.Companion.Clips.SdhCues.FirstCue("1\n00:00:01,000 --> 00:00:02,000\n[GUNSHOTS]\n[MAN IS SHOT]\n"));
         Assert.Null(Nitrate.Companion.Clips.SdhCues.FirstCue("[birds singing]"));
         Assert.Equal("3 made; too small (2), kept out by the filter: blood", Nitrate.Companion.Cutouts.CutoutMaker.SaidOf(3, new[] { "too small", "kept out by the filter: blood", "too small" }));
         Assert.Equal("0 made", Nitrate.Companion.Cutouts.CutoutMaker.SaidOf(0, Array.Empty<string>()));

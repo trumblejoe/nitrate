@@ -2812,6 +2812,14 @@ class ScreenshotTest {
 
     @Test fun titleClipSheet() = shoot("phone-title-clip-sheet", wholeScreen = true) { dev.nitrate.mobile.ui.TitleClipSheet(it.container, "series-1", onDismiss = {}) }
 
+    // A film: its moments take turns, one each visit.
+    @Test fun titleClipSheetFilm() = shoot("phone-title-clip-sheet-film", wholeScreen = true) { dev.nitrate.mobile.ui.TitleClipSheet(it.container, "m2", onDismiss = {}) }
+
+    // Someone other than an administrator: only what they've reached, Hide for me and Show my hidden clips.
+    @Test fun titleClipSheetForAnyone() = shoot("phone-title-clip-sheet-anyone", setup = { c -> (c.server as dev.nitrate.testing.FakeServer).titleClipAdmin = false }, wholeScreen = true) {
+        dev.nitrate.mobile.ui.TitleClipSheet(it.container, "series-1", onDismiss = {})
+    }
+
     @Test fun whileWatching() = shoot("phone-while-watching", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { SettingsPageScreen(it, SettingsPage.WATCHING) }
 
     @Test fun spoilerFree() = shoot("phone-series-spoilers", setup = { c ->

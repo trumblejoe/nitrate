@@ -1183,12 +1183,13 @@ class AppContainer(
     /** Each show's own title-theme choices (`ttheme:<id>`). */
     val titleThemes by lazy { dev.nitrate.android.themes.TitleThemeChoices(displaySettings) { server.userId } }
 
-    /** Theme videos and opening clips behind details pages (asked only while they're on; clips kept in `openings/`). */
+    /** Theme videos and titles' clips behind details pages (asked only while they're on; clips kept in `clips/`). */
     val themeVideos by lazy {
+        // Where earlier builds kept openings and moments apart.
+        for (old in listOf("openings", "moments")) dev.nitrate.android.files.File("${platform.filesDir}/$old").let { dir -> dir.listFiles()?.forEach { it.delete() }; dir.delete() }
         dev.nitrate.android.themes.ThemeVideoFinder(
             server,
-            dev.nitrate.android.themes.OpeningClips(server, dev.nitrate.android.files.File("${platform.filesDir}/openings")),
-            dev.nitrate.android.themes.OpeningClips(server, dev.nitrate.android.files.File("${platform.filesDir}/moments"), kind = dev.nitrate.core.themes.ClipKind.MOMENT),
+            dev.nitrate.android.themes.TitleClipFiles(server, dev.nitrate.android.files.File("${platform.filesDir}/clips")),
             // A child's profile plays only clips the Companion marked calm.
             calmOnly = { childTime.childActive() },
         )

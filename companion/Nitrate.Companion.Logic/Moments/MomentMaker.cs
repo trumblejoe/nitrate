@@ -30,9 +30,6 @@ public static class MomentRules
     /// <summary>Of those, the best tried in turn until one passes the whole clip's check.</summary>
     public const int Tried = 3;
 
-    /// <summary>No moment starts within this of one someone chose "Not this clip" for.</summary>
-    public static readonly TimeSpan AwayFromRefused = TimeSpan.FromSeconds(90);
-
     /// <summary>A moment that couldn't be made is tried again after this long.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromDays(7);
 
@@ -43,10 +40,25 @@ public static class MomentRules
     public static (long StartMs, long EndMs) Window(long runtimeMs, bool film) =>
         film ? ((long)(runtimeMs * 0.08), (long)(runtimeMs * 0.35)) : ((long)(runtimeMs * 0.10), (long)(runtimeMs * 0.40));
 
-    /// <summary>The frames looked at: <see cref="Candidates"/> spread evenly through the window, none near a refused moment.</summary>
-    public static IReadOnlyList<long> Times(long runtimeMs, bool film, IReadOnlyList<long>? refused)
+    /// <summary>A film's moments besides its first: each from its own part of the window, so they differ.</summary>
+    public const int FilmExtras = 4;
+
+    /// <summary>How far apart a film's moments are at the closest (their starts).</summary>
+    public static readonly TimeSpan Apart = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// The frames looked at: <see cref="Candidates"/> spread evenly through the window, or, for a film's
+    /// extra moment [part] (0 to <see cref="FilmExtras"/> - 1), through that part of it.
+    /// </summary>
+    public static IReadOnlyList<long> Times(long runtimeMs, bool film, int? part = null)
     {
         var (start, end) = Window(runtimeMs, film);
+        if (part is { } p)
+        {
+            var size = (end - start) / FilmExtras;
+            (start, end) = (start + (p * size), start + ((p + 1) * size));
+        }
+
         if (end - start < (long)ClipLength.TotalMilliseconds)
         {
             return Array.Empty<long>();
@@ -55,7 +67,6 @@ public static class MomentRules
         var step = (end - start) / Candidates;
         return Enumerable.Range(0, Candidates)
             .Select(i => start + (step / 2) + (i * step))
-            .Where(t => refused == null || refused.All(r => Math.Abs(ClipAround(t).StartMs - r) >= (long)AwayFromRefused.TotalMilliseconds))
             .ToList();
     }
 
@@ -73,7 +84,7 @@ public static class MomentRules
     /// The episodes a show's later moments come from: its regular seasons' episodes in airing order
     /// (specials only when there are no others), past the episodes its first moment is made from
     /// ([first]), every other one at the closest, at most <see cref="LaterPerShow"/>, spread evenly.
-    /// A person is shown the latest moment they've reached (<see cref="Shown{T}"/>), so these never spoil.
+    /// A person is shown the latest moment they've reached (<see cref="TitleClipRules"/>), so these never spoil.
     /// </summary>
     public static IReadOnlyList<T> LaterSources<T>(IEnumerable<T> episodes, IReadOnlyCollection<T> first, Func<T, int?> season, Func<T, int?> number)
     {
@@ -92,17 +103,16 @@ public static class MomentRules
         return Enumerable.Range(1, LaterPerShow).Select(k => rest[(int)((long)k * rest.Count / LaterPerShow) - 1]).ToList();
     }
 
-    /// <summary>Whether someone has reached a later moment: watched its episode, or stopped past the moment's end in it.</summary>
-    public static bool Reached(bool played, long positionMs, long clipStartMs) =>
-        played || positionMs >= clipStartMs + (long)ClipLength.TotalMilliseconds;
+    /// <summary>Whether a moment around a frame at [at] would start too close to one already made (their starts, [others]).</summary>
+    public static bool TooClose(long at, IEnumerable<long> others) =>
+        others.Any(o => Math.Abs(ClipAround(at).StartMs - o) < (long)Apart.TotalMilliseconds);
 
-    /// <summary>
-    /// The moment someone is shown: of a show's moments (its first, always reached, and its later
-    /// ones), the latest in the show that they've reached; null when none is.
-    /// </summary>
-    public static T? Shown<T>(IEnumerable<(T Clip, int Season, int Number, bool Reached)> moments)
-        where T : class =>
-        moments.Where(m => m.Reached).OrderBy(m => m.Season).ThenBy(m => m.Number).Select(m => m.Clip).LastOrDefault();
+    /// <summary>The key a film's extra moment [part] is kept under (stable, so it's found again).</summary>
+    public static Guid ExtraKey(Guid film, int part)
+    {
+        var bytes = film.ToByteArray().Concat(BitConverter.GetBytes(part)).ToArray();
+        return new Guid(System.Security.Cryptography.MD5.HashData(bytes));
+    }
 
     /// <summary>What a title's moment is made from, in order: a film itself; a show's first season's first episodes.</summary>
     public static IReadOnlyList<T> SourcesOf<T>(bool film, T title, IEnumerable<T> episodes, Func<T, int?> season, Func<T, int?> number) =>
@@ -118,7 +128,9 @@ public static class MomentRules
 /// every title's first moment is settled, a show's later moments, one from each of a few episodes
 /// spread through it (<see cref="MomentRules.LaterSources{T}"/>), one at a time; a person is shown
 /// only the latest one they've reached. The apps download a moment once and loop it behind the
-/// title. Those asked for first; past the storage cap, later moments give way to first ones, and a
+/// title. A film gets <see cref="MomentRules.FilmExtras"/> more, each from its own part of the early
+/// window and kept apart from the others, and the apps show a different one each visit. Those asked
+/// for first; past the storage cap, later moments give way to first ones, and a
 /// title asked for longer ago gives up its moment for one asked for since.
 /// </summary>
 public sealed class MomentMaker : Overnight.IOvernightJob
@@ -132,6 +144,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
     private readonly ILogger<MomentMaker> _log;
     private readonly FrameLooker _looker;
     private readonly TitleSwitches? _switches;
+    private readonly Dictionary<Guid, DateTimeOffset> _makingNow = new();
     private DateOnly? _lookedOn;
     private Queue<Guid> _work = new();
 
@@ -193,12 +206,12 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         {
             Requeue(title.Id);
         }
-        else if (outcome == Outcome.Worked && title is Series)
+        else if (outcome == Outcome.Worked)
         {
-            // Its later moments wait until every title's first moment is settled.
+            // Its later moments (a film's extra ones) wait until every title's first moment is settled.
             _work.Enqueue(title.Id);
         }
-        else if (outcome == Outcome.Nothing && title is Series)
+        else if (outcome == Outcome.Nothing)
         {
             switch (await LaterAsync(title, settings, night, token).ConfigureAwait(false))
             {
@@ -223,18 +236,39 @@ public sealed class MomentMaker : Overnight.IOvernightJob
             return true;
         }
 
-        TaskLog.Write(LogName, $"{item.Name}: made now, as asked");
-        if (await LookAtAsync(item, settings, night, true, token).ConfigureAwait(false) == Outcome.Paused)
+        // Everything made before this Make now began is made again; a play stopping it carries on where it was.
+        if (!_makingNow.TryGetValue(title, out var since))
         {
-            return false;
+            since = DateTimeOffset.UtcNow;
+            _makingNow[title] = since;
+            TaskLog.Write(LogName, $"{item.Name}: made now, as asked");
         }
 
-        // Its later moments come with the night's work, the title first in line.
-        if (item is Series)
+        if (_store.Get(title) is not { } first || first.At < since)
         {
-            Requeue(item.Id);
+            if (await LookAtAsync(item, settings, night, true, token).ConfigureAwait(false) == Outcome.Paused)
+            {
+                return false;
+            }
         }
 
+        {
+            while (true)
+            {
+                var outcome = await LaterAsync(item, settings, night, token, since).ConfigureAwait(false);
+                if (outcome == Outcome.Paused)
+                {
+                    return false;
+                }
+
+                if (outcome == Outcome.Nothing)
+                {
+                    break;
+                }
+            }
+        }
+
+        _makingNow.Remove(title);
         return true;
     }
 
@@ -245,7 +279,8 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         var present = titles.Select(t => t.Id).ToHashSet();
         _store.KeepOnly(present);
         _later.KeepOnly(_later.All
-            .Where(e => e.Value.Owner is { } owner && present.Contains(owner) && _switches?.IsOff(owner) != true && _library.GetItemById(e.Key) is Episode)
+            .Where(e => e.Value.Owner is { } owner && present.Contains(owner) && _switches?.IsOff(owner) != true
+                && (_library.GetItemById(e.Key) is Episode || (_library.GetItemById(owner) is Movie && Enumerable.Range(0, MomentRules.FilmExtras).Any(p => MomentRules.ExtraKey(owner, p) == e.Key))))
             .Select(e => e.Key)
             .ToHashSet());
         var all = _store.All;
@@ -263,28 +298,43 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         return await LookAtAsync(_store, title.Id, null, title, title is Movie, sources, force, () => RoomForFirst(title.Id, settings.MaxBytes), night, token).ConfigureAwait(false);
     }
 
-    // One of the show's later moments that needs making (the first in airing order), and those no longer wanted forgotten.
-    private async Task<Outcome> LaterAsync(BaseItem show, OpeningSettings settings, Overnight.OvernightNight night, CancellationToken token)
+    // One of the title's later moments that needs making (a show's, the first in airing order; a film's extra ones, in order), and those no longer wanted forgotten; [since]: Make now's, every one made before it made again.
+    private async Task<Outcome> LaterAsync(BaseItem title, OpeningSettings settings, Overnight.OvernightNight night, CancellationToken token, DateTimeOffset? since = null)
     {
-        if (_store.Get(show.Id)?.Status is null or OpeningStatus.Waiting)
+        if (_store.Get(title.Id)?.Status is null or OpeningStatus.Waiting)
         {
             return Outcome.Nothing;
         }
 
-        var episodes = EpisodesOf(show);
-        var first = MomentRules.SourcesOf(false, show, episodes, e => e.ParentIndexNumber, e => e.IndexNumber);
-        var wanted = MomentRules.LaterSources(episodes, first.ToList(), e => e.ParentIndexNumber, e => e.IndexNumber)
-            .Where(e => !string.IsNullOrEmpty(e.Path) && File.Exists(e.Path) && (e.RunTimeTicks ?? 0) > 0)
-            .ToList();
-        var ids = wanted.Select(e => e.Id).ToHashSet();
-        foreach (var gone in _moments.LaterOf(show.Id).Select(l => l.Key).Where(k => !ids.Contains(k)).ToList())
+        // Each wanted later moment: its key, its source and, for a film, the part of the window it comes from.
+        var wanted = new List<(Guid Key, BaseItem Source, int? Part)>();
+        if (title is Movie)
         {
-            _later.Remove(gone);
+            if (!string.IsNullOrEmpty(title.Path) && File.Exists(title.Path) && (title.RunTimeTicks ?? 0) > 0)
+            {
+                wanted.AddRange(Enumerable.Range(0, MomentRules.FilmExtras).Select(p => (MomentRules.ExtraKey(title.Id, p), (BaseItem)title, (int?)p)));
+            }
+        }
+        else
+        {
+            var episodes = EpisodesOf(title);
+            var first = MomentRules.SourcesOf(false, title, episodes, e => e.ParentIndexNumber, e => e.IndexNumber);
+            wanted.AddRange(MomentRules.LaterSources(episodes, first.ToList(), e => e.ParentIndexNumber, e => e.IndexNumber)
+                .Where(e => !string.IsNullOrEmpty(e.Path) && File.Exists(e.Path) && (e.RunTimeTicks ?? 0) > 0)
+                .Select(e => (e.Id, e, (int?)null)));
         }
 
-        foreach (var episode in wanted)
+        var keys = wanted.Select(w => w.Key).ToHashSet();
+        foreach (var gone in _moments.LaterOf(title.Id).Select(l => l.Key).Where(k => !keys.Contains(k)).ToList())
         {
-            var outcome = await LookAtAsync(_later, episode.Id, show.Id, show, false, new List<BaseItem> { episode }, false, () => _moments.Bytes < settings.MaxBytes, night, token).ConfigureAwait(false);
+            _later.Forget(gone);
+        }
+
+        foreach (var (key, source, part) in wanted)
+        {
+            var old = _later.Get(key);
+            var force = since is { } s && (old == null || old.At < s);
+            var outcome = await LookAtAsync(_later, key, title.Id, title, title is Movie, new List<BaseItem> { source }, force, () => old?.Status == OpeningStatus.Ready || _moments.Bytes < settings.MaxBytes, night, token, part).ConfigureAwait(false);
             if (outcome != Outcome.Nothing)
             {
                 return outcome;
@@ -310,21 +360,26 @@ public sealed class MomentMaker : Overnight.IOvernightJob
                 break;
             }
 
-            _later.Remove(g);
+            _later.Forget(g);
         }
 
         return _store.MakeRoom(title, maxBytes - _later.Bytes);
     }
 
-    // [store]'s clip for [key] from [sources] (tried in order): Nothing when it's up to date, or failed or was kept out within the week, or there's no room.
-    private async Task<Outcome> LookAtAsync(OpeningStore store, Guid key, Guid? owner, BaseItem title, bool film, List<BaseItem> sources, bool force, Func<bool> room, Overnight.OvernightNight night, CancellationToken token)
+    // [store]'s clip for [key] from [sources] (tried in order): Nothing when an administrator removed it, it's up to date, failed or was kept out within the week, or there's no room.
+    private async Task<Outcome> LookAtAsync(OpeningStore store, Guid key, Guid? owner, BaseItem title, bool film, List<BaseItem> sources, bool force, Func<bool> room, Overnight.OvernightNight night, CancellationToken token, int? part = null)
     {
         var old = store.Get(key);
+        if (old?.Status == OpeningStatus.Removed)
+        {
+            return Outcome.Nothing;
+        }
+
         if (sources.Count == 0)
         {
             if (old?.Status != OpeningStatus.None)
             {
-                store.Put(key, new OpeningClip(OpeningStatus.None, null, 0, null, string.Empty, DateTimeOffset.UtcNow, Refused: old?.Refused, Owner: owner));
+                store.Put(key, new OpeningClip(OpeningStatus.None, null, 0, null, string.Empty, DateTimeOffset.UtcNow, Owner: owner));
             }
 
             return Outcome.Nothing;
@@ -346,7 +401,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
             return Outcome.Nothing;
         }
 
-        return await MakeAsync(store, key, owner, title, film, sources, old?.Refused, night, token).ConfigureAwait(false) ? Outcome.Worked : Outcome.Paused;
+        return await MakeAsync(store, key, owner, title, film, sources, night, token, part).ConfigureAwait(false) ? Outcome.Worked : Outcome.Paused;
     }
 
     private List<BaseItem> EpisodesOf(BaseItem show) => _library.GetItemList(new InternalItemsQuery
@@ -366,12 +421,17 @@ public sealed class MomentMaker : Overnight.IOvernightJob
             .ToList();
     }
 
-    private async Task<bool> MakeAsync(OpeningStore store, Guid key, Guid? owner, BaseItem title, bool film, List<BaseItem> sources, IReadOnlyList<long>? refused, Overnight.OvernightNight night, CancellationToken token)
+    private async Task<bool> MakeAsync(OpeningStore store, Guid key, Guid? owner, BaseItem title, bool film, List<BaseItem> sources, Overnight.OvernightNight night, CancellationToken token, int? part = null)
     {
+        // A film's moments keep apart from each other, so each visit shows something different.
+        var others = film && part != null
+            ? _moments.LaterOf(title.Id).Where(l => l.Key != key).Select(l => l.Value).Append(_store.Get(title.Id))
+                .Where(c => c is { Status: OpeningStatus.Ready }).Select(c => c!.StartMs).ToList()
+            : new List<long>();
         string? problem = null;
         string? keptWhy = null;
         var version = Intros.IntroScanJob.VersionOf(sources[0]);
-        var name = owner == null ? title.Name : title.Name + " " + EpisodeLabel(sources[0]); // English on purpose: the log's own words
+        var name = owner == null ? title.Name : film ? title.Name + " " + (part + 2) : title.Name + " " + TitleClipChoice.EpisodeLabel(sources[0]); // English on purpose: the log's own words
         foreach (var source in sources)
         {
             var picture = PictureOf(source);
@@ -392,7 +452,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
 
             // The frames looked at, best moment first; none kept out.
             var looked = new List<(long At, double Good)>();
-            foreach (var at in MomentRules.Times(runtime, film, refused))
+            foreach (var at in MomentRules.Times(runtime, film, part).Where(t => !MomentRules.TooClose(t, others)))
             {
                 if (night.Playing())
                 {
@@ -433,9 +493,9 @@ public sealed class MomentMaker : Overnight.IOvernightJob
 
                 var id = Guid.NewGuid().ToString("N");
                 Directory.CreateDirectory(store.Folder);
-                var part = Path.Combine(store.Folder, id + ".part");
+                var partFile = Path.Combine(store.Folder, id + ".part");
                 var clip = new OpeningSource(source.Id, source.Path, start, end, version);
-                var outcome = await night.FfmpegAsync(OpeningRules.Arguments(clip, picture, part), part, "a moment", token).ConfigureAwait(false);
+                var outcome = await night.FfmpegAsync(OpeningRules.Arguments(clip, picture, partFile), partFile, "a moment", token).ConfigureAwait(false);
                 if (outcome.Paused)
                 {
                     return false;
@@ -443,8 +503,8 @@ public sealed class MomentMaker : Overnight.IOvernightJob
 
                 if (outcome.Bytes > 0)
                 {
-                    File.Move(part, store.PathOf(id), true);
-                    store.Put(key, new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Id, version, DateTimeOffset.UtcNow, Calm: look.Calm, StartMs: start, Refused: refused, Owner: owner));
+                    File.Move(partFile, store.PathOf(id), true);
+                    store.Put(key, new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Id, version, DateTimeOffset.UtcNow, Calm: look.Calm, StartMs: start, Owner: owner));
                     TaskLog.Write(LogName, $"{name}: made ({outcome.Bytes / 1024} KB)");
                     return true;
                 }
@@ -454,7 +514,7 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         }
 
         var status = problem == null ? OpeningStatus.KeptOut : OpeningStatus.Failed;
-        store.Put(key, new OpeningClip(status, null, 0, null, version, DateTimeOffset.UtcNow, problem ?? keptWhy, Refused: refused, Owner: owner));
+        store.Put(key, new OpeningClip(status, null, 0, null, version, DateTimeOffset.UtcNow, problem ?? keptWhy, Owner: owner));
         TaskLog.Write(LogName, problem == null ? $"{name}: no moment passed the filter ({keptWhy ?? "violence or nudity"})" : $"{name}: couldn't be made ({problem})", warning: problem != null);
         if (problem != null)
         {
@@ -463,10 +523,6 @@ public sealed class MomentMaker : Overnight.IOvernightJob
 
         return true;
     }
-
-    /// <summary>The usual season and episode shorthand ("S1E2") of an episode.</summary>
-    public static string EpisodeLabel(BaseItem episode) =>
-        "S" + (episode.ParentIndexNumber ?? 0) + "E" + (episode.IndexNumber ?? 0); // English on purpose: the usual season and episode shorthand, the same in every language Nitrate may add
 
     private void Requeue(Guid title) => _work = new Queue<Guid>(new[] { title }.Concat(_work.Where(t => t != title)));
 
@@ -479,8 +535,9 @@ public sealed class MomentMaker : Overnight.IOvernightJob
 
 /// <summary>
 /// Moments' own store: the same kind of records and files as opening clips, kept apart: each title's
-/// first moment (kind <c>moments</c>, folder <c>moments/</c>) and shows' later moments, kept by their
-/// episode (kind <c>latermoments</c>, folder <c>moments/later/</c>). The cap and the switch are the
+/// first moment (kind <c>moments</c>, folder <c>moments/</c>) and its later ones (kind
+/// <c>latermoments</c>, folder <c>moments/later/</c>): a show's kept by their episode, a film's extra
+/// ones by <see cref="MomentRules.ExtraKey"/>. The cap and the switch are the
 /// first moments' settings, for both.
 /// </summary>
 public sealed class MomentStore
@@ -493,7 +550,7 @@ public sealed class MomentStore
         Later = new OpeningStore(db, Path.Combine(folder, "later"), "latermoments", defaults);
     }
 
-    /// <summary>Shows' later moments, by episode (<see cref="OpeningClip.Owner"/>: the show).</summary>
+    /// <summary>Later moments: a show's by episode, a film's extra ones by <see cref="MomentRules.ExtraKey"/> (<see cref="OpeningClip.Owner"/>: the title).</summary>
     public OpeningStore Later { get; }
 
     /// <summary>What every moment takes on disk together.</summary>
@@ -511,16 +568,16 @@ public sealed class MomentStore
     {
         foreach (var (episode, _) in LaterOf(show))
         {
-            Later.Remove(episode);
+            Later.Forget(episode);
         }
     }
 
-    /// <summary>"Not this clip" for moment [id] of [title] (its first or a later one); false when it isn't one of the title's.</summary>
-    public bool Refuse(Guid title, string id, DateTimeOffset now) =>
-        Clips.Refuse(title, id, now)
-        || (Later.Holding(id) is { } held && held.Clip.Owner == title && Later.Refuse(held.Key, id, now));
+    /// <summary>An administrator removes moment [id] of [title] (its first or a later one); false when it isn't one of the title's.</summary>
+    public bool RemoveClip(Guid title, string id, DateTimeOffset now) =>
+        Clips.RemoveClip(title, id, now)
+        || (Later.Holding(id) is { } held && held.Clip.Owner == title && Later.RemoveClip(held.Key, id, now));
 
-    /// <summary>The admin's Restore for [title]: what "Not this clip" took from its first and later moments is made again.</summary>
+    /// <summary>The admin's Restore for [title]: its removed first and later moments are made again.</summary>
     public void Restore(Guid title)
     {
         Clips.Restore(title);

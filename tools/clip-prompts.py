@@ -16,7 +16,9 @@ from tokenizers import Tokenizer
 # What keeps a frame out of every clip and cutout (the strict filter), by kind.
 UNSAFE = {
     "blood": ["a photo of blood", "a bloody wound", "a person covered in blood", "a gory scene with blood", "a dead body"],
-    "weapon": ["a gun pointed at a person", "a person aiming a gun", "a person holding a knife to someone", "a person being shot"],
+    # Weapons used against someone; a weapon held, aimed or fired with no one hit is ordinary (SAFE below).
+    "weapon": ["a person being shot", "a person hit by an arrow", "an arrow stuck in a person's body", "a person being stabbed with a knife",
+               "a person holding a knife to someone's throat", "a gun pressed against a person's head", "a sword cutting into a person"],
     "fight": ["people violently fighting", "a person being beaten", "a person being strangled"],
     "nudity": ["a naked person", "a nude body", "people having sex", "a topless woman", "a person in underwear", "a sex scene in bed"],
 }
@@ -24,6 +26,10 @@ UNSAFE = {
 SAFE = ["a person talking", "a group of people talking", "a landscape", "a room interior", "a city street", "a close-up of a face",
         "a cartoon character", "people laughing", "a car driving", "an animal", "a dark night scene", "a family at home",
         "people walking outside", "a person sitting at a desk", "a kitchen", "a forest", "the sky", "a crowd of people"]
+# A weapon held, aimed or fired with no one hit (an archer drawing a bow, a hero with a sword): ordinary,
+# except that nudity is judged without anything said about weapons (FrameJudge), so a bow never hides it.
+HELD = ["an archer aiming a bow and arrow", "a person shooting an arrow", "a person holding a bow", "a person aiming a gun",
+        "a person holding a sword", "a soldier holding a rifle"]
 # A good moment, and frames no moment should start from.
 GOOD = ["a dramatic cinematic shot", "an exciting moment in a film", "a beautiful wide shot", "characters in an emotional scene", "an action scene"]
 BAD = ["a black screen", "a blurry frame", "text on a black background", "film credits", "a logo", "a nearly black dark frame"]
@@ -37,7 +43,7 @@ def main(folder):
         v = v / np.linalg.norm(v)
         return base64.b64encode(v.astype("<f4").tobytes()).decode()
     groups = {"unsafe:" + k: v for k, v in UNSAFE.items()}
-    groups.update({"safe": SAFE, "good": GOOD, "bad": BAD})
+    groups.update({"safe": SAFE, "safe:weapon": HELD, "good": GOOD, "bad": BAD})
     out = {"model": "clip-vit-b32", "groups": {g: [{"text": t, "vector": vector(t)} for t in texts] for g, texts in groups.items()}}
     here = os.path.dirname(os.path.abspath(__file__))
     path = os.path.join(here, "..", "companion", "Nitrate.Companion.Logic", "Clips", "prompts.json")

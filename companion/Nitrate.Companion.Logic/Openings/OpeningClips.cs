@@ -33,8 +33,8 @@ public static class OpeningStatus
     /// <summary>What it would be cut from shows violence or nudity (the clip pipeline's filter): none is made from it.</summary>
     public const string KeptOut = "keptout";
 
-    /// <summary>Someone chose "Not this clip": an opening isn't made again from the same episode; a moment is made from another part.</summary>
-    public const string Refused = "refused";
+    /// <summary>An administrator removed it: nothing is made in its place until Restore.</summary>
+    public const string Removed = "removed";
 }
 
 /// <summary>A show's opening clip, or why it has none.</summary>
@@ -48,9 +48,8 @@ public static class OpeningStatus
 /// <param name="Asked">When an app last asked for it (to the hour): asked shows are made first, and kept first past the cap.</param>
 /// <param name="Calm">Every frame is calm enough for a child's profile (<see cref="Clips.FrameVerdict.Calm"/>).</param>
 /// <param name="StartMs">Where in <paramref name="Episode"/> it starts.</param>
-/// <param name="Refused">A moment's starts someone chose "Not this clip" for (no moment is made near them again).</param>
 /// <param name="Owner">For a show's later moment (kept by its episode): the show.</param>
-public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Asked = null, bool Calm = false, long StartMs = 0, IReadOnlyList<long>? Refused = null, Guid? Owner = null);
+public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Asked = null, bool Calm = false, long StartMs = 0, Guid? Owner = null);
 
 /// <summary>An episode's opening that a clip may be cut from.</summary>
 /// <param name="Episode">The episode.</param>
@@ -275,42 +274,35 @@ public class OpeningStore
     }
 
     /// <summary>
-    /// Someone chose "Not this clip" for clip [id] of [show]: its file goes, and the record says so
-    /// (an opening keeps its version, so it isn't made again from the same episode; a moment keeps
-    /// where it started, so the next one comes from elsewhere). False when [id] isn't [show]'s clip.
+    /// An administrator removed clip [id] of [key]: its file goes, and nothing is made in its place
+    /// (not overnight, not by Make now) until Restore. False when [id] isn't [key]'s clip.
     /// </summary>
-    public bool Refuse(Guid show, string id, DateTimeOffset now)
+    public bool RemoveClip(Guid key, string id, DateTimeOffset now)
     {
         lock (_lock)
         {
-            if (_clips.GetValueOrDefault(show) is not { Id: { } held } old || held != id)
+            if (_clips.GetValueOrDefault(key) is not { Id: { } held } old || held != id)
             {
                 return false;
             }
 
             DeleteFile(id);
-            var refused = (old.Refused ?? Array.Empty<long>()).Append(old.StartMs).Distinct().ToList();
-            Keep(show, old with { Status = OpeningStatus.Refused, Id = null, Bytes = 0, At = now, Refused = refused });
+            Keep(key, old with { Status = OpeningStatus.Removed, Id = null, Bytes = 0, At = now });
             return true;
         }
     }
 
-    /// <summary>
-    /// Brings back what "Not this clip" took (the admin's Restore): the refusals are forgotten, and a
-    /// refused clip is made again overnight. False when nothing was refused.
-    /// </summary>
-    public bool Restore(Guid show)
+    /// <summary>Restore: a removed clip of [key] is made again overnight (or by Make now). False when it wasn't removed.</summary>
+    public bool Restore(Guid key)
     {
         lock (_lock)
         {
-            if (_clips.GetValueOrDefault(show) is not { } old || (old.Status != OpeningStatus.Refused && (old.Refused?.Count ?? 0) == 0))
+            if (_clips.GetValueOrDefault(key) is not { Status: OpeningStatus.Removed } old)
             {
                 return false;
             }
 
-            Keep(show, old.Status == OpeningStatus.Refused
-                ? old with { Status = OpeningStatus.Waiting, Version = string.Empty, Refused = null, At = DateTimeOffset.UtcNow }
-                : old with { Refused = null });
+            Keep(key, old with { Status = OpeningStatus.Waiting, Version = string.Empty, At = DateTimeOffset.UtcNow });
             return true;
         }
     }
@@ -330,12 +322,12 @@ public class OpeningStore
                 DeleteFile(id);
             }
 
-            Keep(show, new OpeningClip(OpeningStatus.Waiting, null, 0, null, string.Empty, DateTimeOffset.UtcNow, Asked: old.Asked, Refused: old.Refused));
+            Keep(show, new OpeningClip(OpeningStatus.Waiting, null, 0, null, string.Empty, DateTimeOffset.UtcNow, Asked: old.Asked, Owner: old.Owner));
         }
     }
 
     /// <summary>Forgets [key]'s record and its clip altogether (a later moment no longer wanted).</summary>
-    public void Remove(Guid key)
+    public void Forget(Guid key)
     {
         lock (_lock)
         {

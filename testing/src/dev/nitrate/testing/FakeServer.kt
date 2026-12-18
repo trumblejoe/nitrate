@@ -526,21 +526,34 @@ class FakeServer : MediaServer {
         ),
     )
 
-    override suspend fun titleClip(itemId: String) = dev.nitrate.core.themes.TitleClipDetail(
-        id = "series-1", name = "The Night Reel", film = false, off = false, making = false, admin = true,
-        opening = dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, why = "weapon 0.47 at 1:12"),
-        moment = dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.READY, id = "m1", bytes = 3_250_000, calm = true, from = "S1E1", startMs = 402_000, refused = 1),
-        cutouts = dev.nitrate.core.themes.TitleCutoutsPart(
-            backdrops = 2, frames = 4, said = "6 made; too small (3), kept out by the filter: blood",
-            items = listOf(
-                dev.nitrate.core.themes.TitleCutoutItem("c1", "https://example.invalid/c1", backdrop = true),
-                dev.nitrate.core.themes.TitleCutoutItem("c2", "https://example.invalid/c2", backdrop = false, from = "S1E4"),
-            ),
+    /** Whether [titleClip] answers as an administrator (Remove, Restore, Make now) or as anyone else (Hide for me). */
+    var titleClipAdmin = true
+
+    override suspend fun titleClip(itemId: String) = if (itemId == "m2") filmClips() else dev.nitrate.core.themes.TitleClipDetail(
+        id = "series-1", name = "The Night Reel", film = false, off = false, making = false, admin = titleClipAdmin,
+        items = listOf(
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.OPENING, dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, from = "S1E1", why = "weapon 0.47 at 1:12"),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "m1", "https://example.invalid/m1", from = "S1E1", startMs = 402_000, bytes = 3_250_000, calm = true, first = true),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "l3", "https://example.invalid/l3", from = "S1E3", startMs = 512_000, bytes = 2_900_000, hidden = true),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "l5", "https://example.invalid/l5", from = "S1E5", startMs = 300_000, bytes = 2_700_000, reached = false),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, from = "S1E7", why = "blood 0.62 at 12:04", reached = false),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.CUTOUT, dev.nitrate.core.themes.OpeningStatus.READY, "c1", "https://example.invalid/c1", backdrop = true),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.CUTOUT, dev.nitrate.core.themes.OpeningStatus.READY, "c2", "https://example.invalid/c2", from = "S1E4"),
+        ).filter { titleClipAdmin || it.reached },
+        playing = "m1", removed = 2, hidden = 1,
+        cutoutsSaid = "6 made; too small (3), kept out by the filter: blood",
+    )
+
+    // A film: its moments take turns, one each visit.
+    private fun filmClips() = dev.nitrate.core.themes.TitleClipDetail(
+        id = "m2", name = "Harbour Lights", film = true, off = false, making = false, admin = titleClipAdmin,
+        items = listOf(
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "f1", "https://example.invalid/f1", startMs = 402_000, bytes = 3_100_000, calm = true, first = true),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "f2", "https://example.invalid/f2", startMs = 655_000, bytes = 2_800_000),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, why = "fight 0.51 at 15:40"),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "f4", "https://example.invalid/f4", startMs = 1_130_000, bytes = 3_300_000, calm = true),
         ),
-        later = listOf(
-            dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.READY, id = "l5", bytes = 2_900_000, from = "S1E5", startMs = 512_000),
-            dev.nitrate.core.themes.TitleClipPart(dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, from = "S1E7", why = "blood 0.62 at 12:04"),
-        ),
+        playing = "f1", turns = listOf("f1", "f2", "f4"),
     )
 
     override suspend fun makeTitleClipsNow(itemId: String) {}
@@ -554,6 +567,11 @@ class FakeServer : MediaServer {
 
     val removedCutouts = mutableListOf<String>()
     override suspend fun removeTitleCutout(itemId: String, cutoutId: String) { removedCutouts += cutoutId }
+
+    val hiddenClips = mutableListOf<String>()
+    override suspend fun hideTitleClip(itemId: String, clipId: String) { hiddenClips += clipId }
+
+    override suspend fun unhideTitleClips(itemId: String) { hiddenClips.clear() }
 
     override suspend fun followedSeries() = setOf("series-1")
     override suspend fun watchedSeries() = setOf("series-1")

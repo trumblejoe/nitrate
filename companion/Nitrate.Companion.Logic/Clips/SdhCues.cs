@@ -6,15 +6,16 @@ namespace Nitrate.Companion.Clips;
 
 /// <summary>
 /// The clip pipeline's ears: the cues a subtitle track for the deaf and hard of hearing writes in
-/// brackets ("[gunshot]", "(screaming)", "[moaning]") say what a clip may hold that its frames don't
-/// show. A clip with one of these in its time is left out, whatever its frames look like.
+/// brackets ("[man is shot]", "(screaming)", "[moaning]") say what a clip may hold that its frames don't
+/// show. A clip with one of these in its time is left out, whatever its frames look like. A weapon only
+/// fired ("[gunshots]", "[arrow whooshes]") doesn't keep a clip out; someone hit by it does.
 /// </summary>
 public static partial class SdhCues
 {
     /// <summary>Whether a subtitle text has a bracketed cue of violence or sex.</summary>
     public static bool KeepsOut(string subtitles) => Cue().IsMatch(subtitles);
 
-    /// <summary>The first cue that keeps a clip out ("[gunshots]"), for the admin's overview; null when none does.</summary>
+    /// <summary>The first cue that keeps a clip out ("[man is shot]"), for the admin's overview; null when none does.</summary>
     public static string? FirstCue(string subtitles) => Cue().Match(subtitles) is { Success: true } m ? m.Value : null;
 
     /// <summary>ffmpeg's arguments for a text subtitle stream's cues between two times, written as SRT.</summary>
@@ -67,7 +68,8 @@ public static partial class SdhCues
 
     private static string Seconds(long ms) => (Math.Max(0, ms) / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
 
-    // A cue in brackets or parentheses naming violence or sex.
-    [GeneratedRegex(@"[\[(][^\])\n]*\b(gun ?shots?|gunfire|shoot(s|ing)|stab(s|bing|bed)?|scream(s|ing)?|shriek(s|ing)?|punch(es|ing)?|groan(s|ing) in pain|moan(s|ing)?|pant(s|ing) (heavily|sexually)|sexual|orgasm|blood|gore)\b[^\])\n]*[\])]", RegexOptions.IgnoreCase)]
+    // A cue in brackets or parentheses naming violence against someone, or sex. A weapon only fired
+    // ("[gunshots]", "[arrow whooshes]") is no harm: someone being shot or hit by it is.
+    [GeneratedRegex(@"[\[(][^\])\n]*\b((is|gets|got|been|being) shot|shot (dead|in the)|(arrow|bullet|blade|knife)s? (hits|strikes|pierces|thuds into|sinks into)|stab(s|bing|bed)?|slash(es|ed|ing)|impal(es|ed|ing)|scream(s|ing)?|shriek(s|ing)?|punch(es|ing)?|in pain|moan(s|ing)?|pant(s|ing) (heavily|sexually)|sexual|orgasm|blood|gore)\b[^\])\n]*[\])]", RegexOptions.IgnoreCase)]
     private static partial Regex Cue();
 }

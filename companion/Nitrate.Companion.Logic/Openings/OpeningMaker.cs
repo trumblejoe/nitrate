@@ -107,6 +107,13 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
     private async Task<bool> LookAtAsync(Series series, OpeningSettings settings, Overnight.OvernightNight night, bool force, CancellationToken token)
     {
         var old = _store.Get(series.Id);
+
+        // Removed by an administrator: nothing in its place until Restore, whatever else changes.
+        if (old?.Status == OpeningStatus.Removed)
+        {
+            return true;
+        }
+
         var sources = await SourcesAsync(series, token).ConfigureAwait(false);
         if (sources.Count == 0)
         {
@@ -129,8 +136,8 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
             return true;
         }
 
-        // Someone chose "Not this clip" (until an admin restores it), or kept out by the filter (until made again on purpose): not made again from the same episode.
-        if ((old?.Status == OpeningStatus.Refused || (!force && old?.Status == OpeningStatus.KeptOut)) && old.Version == version)
+        // Kept out by the filter: not made again from the same episode until made again on purpose.
+        if (!force && old?.Status == OpeningStatus.KeptOut && old.Version == version)
         {
             return true;
         }

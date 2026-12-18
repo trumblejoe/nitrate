@@ -16,21 +16,20 @@ data class ThemeVideo(val url: String, val headers: Map<String, String>, val sta
 
 /**
  * What plays behind a title: its theme video (core `themes/ThemeVideos`) when those are on and it has
- * one, else, when clips are on, its show's opening clip ([OpeningClips], core `themes/TitleOpenings`),
- * else its moment clip (a film's own, or its show's: [moments]). Theme videos are asked once per title
- * and kept while the app runs, per account; only ever asked while the switch for them is on. On a
- * child's profile ([calmOnly]) only clips the Companion marked calm play.
+ * one, else, when clips are on, the clip the Companion names for this user ([TitleClipFiles], core
+ * `themes/TitleOpenings`): a film's, or its show's for a show, season or episode. Theme videos are asked
+ * once per title and kept while the app runs, per account; only ever asked while the switch for them is
+ * on. On a child's profile ([calmOnly]) only clips the Companion marked calm play.
  */
 class ThemeVideoFinder(
     private val server: MediaServer,
-    private val openings: OpeningClips,
-    private val moments: OpeningClips? = null,
+    private val clips: TitleClipFiles? = null,
     private val calmOnly: suspend () -> Boolean = { false },
 ) {
     @kotlin.concurrent.Volatile private var calm = false
     private val changesNow = kotlinx.coroutines.flow.MutableStateFlow(0)
 
-    /** Counts clips refused here ("Not this clip"): what plays behind a title is looked for again when it changes. */
+    /** Counts changes made here (Remove, Hide for me, Make now, Restore): what plays behind a title is looked for again when it changes. */
     val changes: kotlinx.coroutines.flow.StateFlow<Int> = changesNow
     private val lock = Mutex()
     private val found = HashMap<String, String?>()
@@ -38,46 +37,35 @@ class ThemeVideoFinder(
     /** What plays behind [item]'s page when already known (no asking); null when nothing does or it isn't known yet. */
     fun known(item: MediaItem, videos: Boolean, openingsOn: Boolean): ThemeVideo? {
         if (videos) found[key(item.id)]?.let { return video(it) }
-        if (openingsOn) {
-            TitleOpenings.showOf(item)?.let { show -> openings.known(show, calm)?.let { return it } }
-            TitleOpenings.ownerOf(item)?.let { owner -> moments?.known(owner, calm)?.let { return it } }
-        }
+        if (openingsOn) TitleOpenings.ownerOf(item)?.let { title -> clips?.known(title, calm)?.let { return it } }
         return null
     }
 
-    /** What plays behind [item]'s page, asked of the server (and an opening clip downloaded) when not known; null when nothing does. */
+    /** What plays behind [item]'s page, asked of the server (and its clip downloaded) when not known; null when nothing does. */
     suspend fun find(item: MediaItem, videos: Boolean, openingsOn: Boolean): ThemeVideo? {
         if (videos) get(item.id)?.let { return it }
         if (!openingsOn) return null
         calm = runCatching { calmOnly() }.getOrDefault(true)
-        TitleOpenings.showOf(item)?.let { show -> openings.get(show, calm)?.let { return it } }
-        return TitleOpenings.ownerOf(item)?.let { owner -> moments?.get(owner, calm) }
+        return TitleOpenings.ownerOf(item)?.let { title -> clips?.get(title, calm) }
     }
 
-    /** Which clip plays behind [item] when one is kept, for "Not this clip": its kind and the title it's [item]'s through. */
-    fun clipOf(item: MediaItem): Pair<dev.nitrate.core.themes.ClipKind, String>? {
-        TitleOpenings.showOf(item)?.let { show -> if (openings.keptId(show) != null) return dev.nitrate.core.themes.ClipKind.OPENING to show }
-        TitleOpenings.ownerOf(item)?.let { owner -> if (moments?.keptId(owner) != null) return dev.nitrate.core.themes.ClipKind.MOMENT to owner }
-        return null
-    }
+    /** The clip playing behind [item]'s page, for Remove and Hide for me; null when none is. */
+    fun clipOf(item: MediaItem): ShownClip? = TitleOpenings.ownerOf(item)?.let { clips?.shownFor(it) }
 
     /**
-     * The server was asked to make [itemId]'s clips now (Make now; a film's or a show's id): what it
-     * said about them before is forgotten, so pages open after it ask again and play the new ones.
+     * Something changed [itemId]'s clips on the server (Make now, Remove, Restore, Show hidden clips;
+     * a film's or a show's id): what it said about them before is forgotten, so pages ask again.
      */
     suspend fun forget(itemId: String) {
-        openings.forget(itemId)
-        moments?.forget(itemId)
+        clips?.forget(itemId)
         changesNow.value++
     }
 
-    /** "Not this clip" for what plays behind [item]: dropped here and on the server. False when there was none, or the server couldn't be told. */
-    suspend fun refuse(item: MediaItem): Boolean {
-        val (kind, id) = clipOf(item) ?: return false
-        val done = if (kind == dev.nitrate.core.themes.ClipKind.OPENING) openings.refuse(id) else moments?.refuse(id) == true
-        if (done) changesNow.value++
-        return done
-    }
+    /** Remove (admins): [clip] goes for everyone. False when the server couldn't be told. */
+    suspend fun remove(clip: ShownClip): Boolean = (clips?.remove(clip) == true).also { if (it) changesNow.value++ }
+
+    /** Hide for me: [clip] never plays for this user again. False when the server couldn't be told. */
+    suspend fun hide(clip: ShownClip): Boolean = (clips?.hide(clip) == true).also { if (it) changesNow.value++ }
 
     /** [itemId]'s theme video (its series' when it has none), asked of the server when not known; null when there is none. */
     suspend fun get(itemId: String): ThemeVideo? = lock.withLock {
@@ -88,14 +76,11 @@ class ThemeVideoFinder(
 
     /**
      * [video] didn't play here (the player failed): a theme video isn't offered again for [item]
-     * while the app runs; an opening clip is removed and downloaded again next time.
+     * while the app runs; a clip is removed and downloaded again next time.
      */
     suspend fun failed(item: MediaItem, video: ThemeVideo) {
         lock.withLock { if (found[key(item.id)]?.let(::video) == video) found[key(item.id)] = null }
-        if (video.headers.isEmpty()) {
-            openings.failed(video)
-            moments?.failed(video)
-        }
+        if (video.headers.isEmpty()) clips?.failed(video)
     }
 
     private fun video(id: String): ThemeVideo? = server.themeVideoUrl(id)?.let { ThemeVideo(it, mapOf("Authorization" to server.authorizationHeader())) }

@@ -15,7 +15,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import coil3.compose.AsyncImage
-import dev.nitrate.core.themes.TitleCutoutItem
+import dev.nitrate.core.themes.TitleClipItem
+import dev.nitrate.core.themes.TitleClipItemKind
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.viewinterop.AndroidView
 import dev.nitrate.tv.ui.theme.Button
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.compose.foundation.lazy.items
@@ -41,7 +45,6 @@ import dev.nitrate.core.companion.Moments
 import dev.nitrate.core.themes.OpeningStatus
 import dev.nitrate.core.themes.TitleClipDetail
 import dev.nitrate.core.themes.TitleClipLine
-import dev.nitrate.core.themes.TitleClipPart
 import dev.nitrate.core.themes.TitleClipsOverview
 import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
@@ -52,7 +55,7 @@ internal enum class TitleClipsShown { ALL, WITH_CLIPS, LEFT_OUT, OFF }
 /** Whether [line] is listed under [shown]. */
 internal fun TitleClipsShown.lists(line: TitleClipLine): Boolean = when (this) {
     TitleClipsShown.ALL -> true
-    TitleClipsShown.WITH_CLIPS -> line.opening == OpeningStatus.READY || line.moment == OpeningStatus.READY
+    TitleClipsShown.WITH_CLIPS -> line.opening == OpeningStatus.READY || line.moments > 0
     TitleClipsShown.LEFT_OUT -> line.opening == OpeningStatus.KEPT_OUT || line.moment == OpeningStatus.KEPT_OUT
     TitleClipsShown.OFF -> line.off
 }
@@ -128,7 +131,7 @@ private fun shownName(s: TitleClipsShown) = when (s) {
     TitleClipsShown.OFF -> R.string.title_clips_shown_off
 }
 
-/** A title's line under its name: turned off, or its opening, moment and cutouts each on a line of their own. */
+/** A title's line under its name: turned off, or its opening, moments and cutouts each on a line of their own. */
 @Composable
 private fun TitleClipLineText(line: TitleClipLine, overview: TitleClipsOverview) {
     Column {
@@ -137,7 +140,8 @@ private fun TitleClipLineText(line: TitleClipLine, overview: TitleClipsOverview)
             else -> {
                 if (line.making) Text(stringResource(R.string.title_clips_making_line), color = dev.nitrate.tv.ui.theme.accentText())
                 line.opening?.let { Text(stringResource(R.string.title_clips_opening, statusWords(it, opening = true, megabytes = null))) }
-                Text(stringResource(R.string.title_clips_moment, statusWords(line.moment, opening = false, megabytes = null)))
+                if (line.moments > 0) Text(stringResource(R.string.title_clips_moments_ready, line.moments))
+                else Text(stringResource(R.string.title_clips_moment, statusWords(line.moment, opening = false, megabytes = null)))
                 if (overview.cutoutsOn) Text(stringResource(R.string.title_clips_cutouts, line.cutouts))
             }
         }
@@ -152,15 +156,18 @@ internal fun statusWords(status: OpeningStatus, opening: Boolean, megabytes: Str
     OpeningStatus.NONE -> if (opening) stringResource(R.string.openings_status_none) else stringResource(R.string.title_clips_moment_none)
     OpeningStatus.FAILED -> stringResource(R.string.openings_status_failed)
     OpeningStatus.KEPT_OUT -> stringResource(R.string.openings_status_kept_out)
-    OpeningStatus.REFUSED -> stringResource(R.string.openings_status_refused)
+    OpeningStatus.REMOVED -> stringResource(R.string.openings_status_removed)
     OpeningStatus.OFF -> stringResource(R.string.title_clips_kind_off)
 }
 
 /**
- * Everything made for one title ([itemId]: a show, film, season or episode): its opening, moment and
- * cutouts, with the filter's reason when one was left out; for an administrator, Make now, the
- * per-title switch, Restore, a show's later moments, each cutout, and removing one clip or one
- * cutout (each asked first). [onChanged] after an action, so a list behind it asks again.
+ * Everything made for one title ([itemId]: a show, film, season or episode), as one list: its opening,
+ * its moments (the first, then a show's later ones) and its cutouts, each with where it stands and
+ * why one was left out. Choosing one previews it (a clip plays, a cutout shows) with what can be done
+ * to it: Remove for administrators (for everyone, until Restore), Hide for me for anyone (a clip, for
+ * them alone). Administrators also have Make now, the title's switch and Restore, and see later
+ * moments nobody has to have reached; anyone else sees only what they've reached, and Show my hidden
+ * clips. [onChanged] after an action, so a list behind it asks again.
  */
 @Composable
 internal fun TitleClipPanel(container: AppContainer, itemId: String, onDismiss: () -> Unit, onChanged: () -> Unit = {}) {
@@ -168,8 +175,7 @@ internal fun TitleClipPanel(container: AppContainer, itemId: String, onDismiss: 
     var asked by remember { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<Result<TitleClipDetail?>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    var removingClip by remember { mutableStateOf<String?>(null) }
-    var removingCutout by remember { mutableStateOf<TitleCutoutItem?>(null) }
+    var looking by remember { mutableStateOf<TitleClipItem?>(null) }
     LaunchedEffect(itemId, asked) { detail = runCatching { container.server.titleClip(itemId) } }
     val first = remember { FocusRequester() }
     fun act(action: suspend () -> Unit) {
@@ -182,11 +188,11 @@ internal fun TitleClipPanel(container: AppContainer, itemId: String, onDismiss: 
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 620) {
         val d = detail?.getOrNull()
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // Without the actions (not an admin, or still asking), the name holds focus, so it's never nowhere.
+            // Until the title is in, the name holds focus, so it's never nowhere.
             item(key = "name") {
                 Text(
                     d?.name ?: stringResource(R.string.title_clips_title), style = MaterialTheme.typography.headlineSmall,
-                    modifier = if (d?.admin == true) Modifier else Modifier.focusRequester(first).focusable(),
+                    modifier = if (d != null) Modifier else Modifier.focusRequester(first).focusable(),
                 )
             }
             when {
@@ -208,57 +214,71 @@ internal fun TitleClipPanel(container: AppContainer, itemId: String, onDismiss: 
                         item(key = "switch") {
                             ListItem(
                                 selected = false,
-                                onClick = { act { container.server.setTitleClipsOff(d.id, !d.off) } },
+                                onClick = { act { container.server.setTitleClipsOff(d.id, !d.off); container.themeVideos.forget(d.id) } },
                                 headlineContent = { Text(stringResource(R.string.title_clips_switch)) },
                                 supportingContent = { Text(stringResource(R.string.title_clips_switch_detail)) },
                                 trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = !d.off, onCheckedChange = null) },
                             )
                         }
-                        if (d.anyRefused) item(key = "restore") {
+                        if (d.removed > 0) item(key = "restore") {
                             ListItem(
                                 selected = false,
-                                onClick = { act { container.server.restoreTitleClips(d.id) } },
+                                onClick = { act { container.server.restoreTitleClips(d.id); container.themeVideos.forget(d.id) } },
                                 headlineContent = { Text(stringResource(R.string.title_clips_restore)) },
-                                supportingContent = { Text(stringResource(R.string.title_clips_restore_detail)) },
+                                supportingContent = { Text(stringResource(R.string.title_clips_restore_detail, d.removed)) },
                             )
                         }
-                    } else {
-                        item { Text(stringResource(R.string.title_clips_admin_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    if (d.hidden > 0) item(key = "unhide") {
+                        ListItem(
+                            selected = false,
+                            onClick = { act { container.server.unhideTitleClips(d.id); container.themeVideos.forget(d.id) } },
+                            headlineContent = { Text(stringResource(R.string.title_clips_unhide)) },
+                            supportingContent = { Text(stringResource(R.string.title_clips_unhide_detail, d.hidden)) },
+                            modifier = if (d.admin) Modifier else Modifier.focusRequester(first),
+                        )
                     }
                     if (d.off) {
                         item { Text(stringResource(R.string.title_clips_off_line), Modifier.padding(top = 12.dp)) }
                     } else {
-                        val remove = { part: TitleClipPart -> part.id?.takeIf { d.admin && part.status == OpeningStatus.READY }?.let { id -> { removingClip = id } } }
-                        d.opening?.let { o -> item(key = "opening") { ClipPart(stringResource(R.string.title_clips_heading_opening), o, opening = true, onRemove = remove(o)) } }
-                        item(key = "moment") { ClipPart(stringResource(R.string.title_clips_heading_moment), d.moment, opening = false, onRemove = remove(d.moment)) }
-                        if (d.admin && !d.film) {
-                            item(key = "later") {
-                                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(stringResource(R.string.title_clips_heading_later), style = MaterialTheme.typography.titleMedium)
-                                    Text(stringResource(R.string.title_clips_later_detail), style = MaterialTheme.typography.bodySmall)
-                                    if (d.later.isEmpty()) Text(stringResource(R.string.title_clips_later_none))
+                        // Without the actions, the first item takes focus.
+                        val firstItem = d.items.firstOrNull().takeIf { !d.admin && d.hidden == 0 }
+                        val itemModifier = { i: TitleClipItem -> if (i === firstItem) Modifier.focusRequester(first) else Modifier }
+                        if (!d.film && d.openingsOn) {
+                            item(key = "h-opening") { Heading(stringResource(R.string.title_clips_heading_opening)) }
+                            val o = d.opening
+                            if (o == null) item(key = "opening-none") { Text(stringResource(R.string.title_clips_none_made)) }
+                            else item(key = "opening") { ClipLine(o, d, onClick = { looking = o }, modifier = itemModifier(o)) }
+                        }
+                        if (d.momentsOn) {
+                            item(key = "h-moments") {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Heading(stringResource(R.string.title_clips_heading_moments))
+                                    if (!d.film) Text(stringResource(R.string.title_clips_moments_detail), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            items(d.later.size, key = { "later-$it" }) { i ->
-                                val part = d.later[i]
-                                ClipPart(part.from.orEmpty(), part, opening = false, onRemove = remove(part), small = true)
+                            if (d.moments.isEmpty()) item(key = "moments-none") { Text(stringResource(R.string.title_clips_none_made)) }
+                            items(d.moments.size, key = { "moment-$it" }) { n ->
+                                val m = d.moments[n]
+                                ClipLine(m, d, onClick = { looking = m }, modifier = itemModifier(m))
                             }
                         }
-                        item(key = "cutouts") {
-                            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(stringResource(R.string.title_clips_heading_cutouts), style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(R.string.title_clips_cutouts_counts, d.cutouts.backdrops, d.cutouts.frames))
-                                d.cutouts.said?.let { Text(stringResource(R.string.title_clips_cutouts_last, it), style = MaterialTheme.typography.bodySmall) }
-                                d.cutouts.problem?.let { Text(stringResource(R.string.title_clips_cutouts_problem, it), style = MaterialTheme.typography.bodySmall) }
-                                if (d.cutouts.items.isNotEmpty()) Text(stringResource(R.string.title_clips_cutouts_choose), style = MaterialTheme.typography.bodySmall)
+                        if (d.cutoutsOn) {
+                            item(key = "h-cutouts") {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Heading(stringResource(R.string.title_clips_heading_cutouts))
+                                    d.cutoutsSaid?.let { Text(stringResource(R.string.title_clips_cutouts_last, it), style = MaterialTheme.typography.bodySmall) }
+                                    d.cutoutsProblem?.let { Text(stringResource(R.string.title_clips_cutouts_problem, it), style = MaterialTheme.typography.bodySmall) }
+                                    if (d.cutouts.isEmpty()) Text(stringResource(R.string.title_clips_none_made))
+                                }
                             }
-                        }
-                        if (d.cutouts.items.isNotEmpty()) item(key = "cutout-pictures") {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp)) {
-                                items(d.cutouts.items, key = { it.id }) { c ->
-                                    val said = cutoutWords(c)
-                                    androidx.tv.material3.Card(onClick = { removingCutout = c }, modifier = Modifier.size(96.dp).semantics { contentDescription = said }) {
-                                        AsyncImage(c.url, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                            if (d.cutouts.isNotEmpty()) item(key = "cutout-pictures") {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp)) {
+                                    items(d.cutouts, key = { it.id ?: "" }) { c ->
+                                        val said = itemTitle(c, d.film)
+                                        androidx.tv.material3.Card(onClick = { looking = c }, modifier = itemModifier(c).size(96.dp).semantics { contentDescription = said }) {
+                                            AsyncImage(c.url, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                                        }
                                     }
                                 }
                             }
@@ -267,67 +287,126 @@ internal fun TitleClipPanel(container: AppContainer, itemId: String, onDismiss: 
                 }
             }
         }
-        // Focus lands on Make now once the title is in; else on the panel's first line.
-        LaunchedEffect(d?.admin) {
+        // Focus lands on the first action or item once the title is in; else on the panel's name.
+        LaunchedEffect(d != null) {
             androidx.compose.runtime.withFrameNanos { }
             runCatching { first.requestFocus() }
         }
     }
-    removingClip?.let { id ->
-        val keep = remember { FocusRequester() }
-        dev.nitrate.tv.ui.lists.TvDialog({ removingClip = null }) {
-            Text(stringResource(R.string.title_clips_remove_clip_title), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.title_clips_remove_clip_detail))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { removingClip = null }, modifier = Modifier.focusRequester(keep)) { Text(stringResource(R.string.cancel)) }
-                Button(onClick = {
-                    removingClip = null
-                    act { container.server.removeTitleClip(itemId, id); container.themeVideos.forget(itemId) }
-                }) { Text(stringResource(R.string.title_clips_remove)) }
-            }
-            LaunchedEffect(Unit) { runCatching { keep.requestFocus() } }
-        }
-    }
-    removingCutout?.let { c ->
-        val keep = remember { FocusRequester() }
-        dev.nitrate.tv.ui.lists.TvDialog({ removingCutout = null }) {
-            Text(stringResource(R.string.title_clips_remove_cutout_title), style = MaterialTheme.typography.headlineSmall)
-            AsyncImage(c.url, cutoutWords(c), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp))
-            Text(stringResource(R.string.title_clips_remove_cutout_detail))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { removingCutout = null }, modifier = Modifier.focusRequester(keep)) { Text(stringResource(R.string.cancel)) }
-                Button(onClick = {
-                    removingCutout = null
-                    act { container.server.removeTitleCutout(itemId, c.id) }
-                }) { Text(stringResource(R.string.title_clips_remove)) }
-            }
-            LaunchedEffect(Unit) { runCatching { keep.requestFocus() } }
-        }
+    looking?.let { i ->
+        val d = detail?.getOrNull() ?: return@let
+        TitleClipPreview(
+            container, i, d, onDismiss = { looking = null },
+            onRemove = {
+                looking = null
+                act {
+                    if (i.clip) container.server.removeTitleClip(d.id, i.id!!) else container.server.removeTitleCutout(d.id, i.id!!)
+                    container.themeVideos.forget(d.id)
+                }
+            },
+            onHide = {
+                looking = null
+                act { container.server.hideTitleClip(d.id, i.id!!); container.themeVideos.forget(d.id) }
+            },
+        )
     }
 }
 
-/** What a cutout's picture is, for those who hear the screen. */
 @Composable
-private fun cutoutWords(c: TitleCutoutItem): String = when {
-    c.backdrop -> stringResource(R.string.title_clips_cutout_backdrop)
-    c.from != null -> stringResource(R.string.title_clips_cutout_frame_from, c.from!!)
-    else -> stringResource(R.string.title_clips_cutout_frame)
+private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+
+/** What one item is called in the list: the opening, the first moment, a moment from an episode, a cutout. */
+@Composable
+internal fun itemTitle(i: TitleClipItem, film: Boolean): String = when (i.kind) {
+    TitleClipItemKind.OPENING -> stringResource(R.string.title_clips_item_opening)
+    TitleClipItemKind.MOMENT -> when {
+        film -> stringResource(R.string.title_clips_item_moment)
+        i.first -> stringResource(R.string.title_clips_item_first_moment)
+        i.from != null -> stringResource(R.string.title_clips_item_moment_from, i.from!!)
+        else -> stringResource(R.string.title_clips_item_moment)
+    }
+    TitleClipItemKind.CUTOUT -> when {
+        i.backdrop -> stringResource(R.string.title_clips_cutout_backdrop)
+        i.from != null -> stringResource(R.string.title_clips_cutout_frame_from, i.from!!)
+        else -> stringResource(R.string.title_clips_cutout_frame)
+    }
+}
+
+/** The lines under an item: where it stands, where it's from, calm, the filter's reason, and its marks (playing for you, taking turns, hidden for you, not reached yet). */
+@Composable
+private fun itemLines(i: TitleClipItem, d: TitleClipDetail): List<String> = buildList {
+    if (i.clip) add(statusWords(i.status, i.kind == TitleClipItemKind.OPENING, i.megabytes.takeIf { i.status == OpeningStatus.READY }))
+    if (i.ready && i.clip) {
+        val at = Moments.clock(i.startMs)
+        add(i.from?.let { stringResource(R.string.title_clips_from, it, at) } ?: stringResource(R.string.title_clips_at, at))
+        if (i.calm) add(stringResource(R.string.title_clips_calm))
+    }
+    i.why?.let { add(stringResource(R.string.title_clips_why, it)) }
+    if (i.clip && i.id != null) {
+        // A film's moments take turns, one each visit; anything else plays alone.
+        if (d.turns.size > 1 && i.id in d.turns) add(stringResource(R.string.title_clips_mark_turns))
+        else if (i.id == d.playing) add(stringResource(R.string.title_clips_mark_playing))
+    }
+    if (i.hidden) add(stringResource(R.string.title_clips_mark_hidden))
+    if (!i.reached) add(stringResource(R.string.title_clips_mark_not_reached))
 }
 
 @Composable
-private fun ClipPart(heading: String, part: TitleClipPart, opening: Boolean, onRemove: (() -> Unit)? = null, small: Boolean = false) {
-    Column(Modifier.padding(top = if (small) 6.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(heading, style = if (small) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
-        Text(statusWords(part.status, opening, part.megabytes.takeIf { part.status == OpeningStatus.READY }))
-        if (part.status == OpeningStatus.READY) {
-            val at = Moments.clock(part.startMs)
-            Text(part.from?.let { stringResource(R.string.title_clips_from, it, at) } ?: stringResource(R.string.title_clips_at, at), style = MaterialTheme.typography.bodySmall)
-            if (part.calm) Text(stringResource(R.string.title_clips_calm), style = MaterialTheme.typography.bodySmall)
+private fun ClipLine(i: TitleClipItem, d: TitleClipDetail, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val lines = itemLines(i, d)
+    ListItem(
+        selected = false, onClick = onClick, modifier = modifier,
+        headlineContent = { Text(itemTitle(i, d.film)) },
+        supportingContent = { Column { lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) } } },
+        trailingContent = if (i.ready) { { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) } } else null,
+    )
+}
+
+/**
+ * One item looked at: a ready clip plays (silently, looping), a cutout shows, with its lines and what
+ * can be done to it, Remove (administrators) and Hide for me (a clip, anyone), each asked first.
+ */
+@Composable
+private fun TitleClipPreview(container: AppContainer, i: TitleClipItem, d: TitleClipDetail, onDismiss: () -> Unit, onRemove: () -> Unit, onHide: () -> Unit) {
+    var asking by remember { mutableStateOf<String?>(null) }
+    val close = remember { FocusRequester() }
+    val lines = itemLines(i, d)
+    dev.nitrate.tv.ui.lists.TvDialog(onDismiss) {
+        Text(itemTitle(i, d.film), style = MaterialTheme.typography.headlineSmall)
+        val url = i.url
+        if (i.ready && url != null) {
+            Box(Modifier.fillMaxWidth().heightIn(max = 260.dp).aspectRatio(16f / 9f)) {
+                if (i.clip) {
+                    val video = remember(url) { dev.nitrate.android.themes.ThemeVideo(url, mapOf("Authorization" to container.server.authorizationHeader())) }
+                    AndroidView(factory = { dev.nitrate.android.themes.ThemeVideoView(it, video, onShown = {}, onFailed = {}) }, modifier = Modifier.fillMaxSize(), onRelease = { it.release() })
+                } else {
+                    AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                }
+            }
         }
-        part.why?.let { Text(stringResource(R.string.title_clips_why, it), style = MaterialTheme.typography.bodySmall) }
-        if (part.refused > 0) Text(stringResource(R.string.title_clips_refused, part.refused), style = MaterialTheme.typography.bodySmall)
-        onRemove?.let {
-            ListItem(selected = false, onClick = it, headlineContent = { Text(stringResource(R.string.title_clips_remove_clip)) })
+        lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        when (asking) {
+            "remove" -> Text(stringResource(if (i.clip) R.string.title_clips_remove_clip_detail else R.string.title_clips_remove_cutout_detail))
+            "hide" -> Text(stringResource(R.string.title_clips_hide_detail))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (asking) {
+                null -> {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.title_clips_close)) }
+                    if (i.clip && i.ready && !i.hidden) OutlinedButton(onClick = { asking = "hide" }) { Text(stringResource(R.string.title_clips_hide)) }
+                    if (d.admin && i.ready) Button(onClick = { asking = "remove" }) { Text(stringResource(R.string.title_clips_remove)) }
+                }
+                else -> {
+                    OutlinedButton(onClick = { asking = null }, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.cancel)) }
+                    Button(onClick = if (asking == "remove") onRemove else onHide) {
+                        Text(stringResource(if (asking == "remove") R.string.title_clips_remove else R.string.title_clips_hide))
+                    }
+                }
+            }
+        }
+        LaunchedEffect(asking) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { close.requestFocus() }
         }
     }
 }

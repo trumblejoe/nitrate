@@ -43,12 +43,21 @@ class TitleOpeningsTest {
         ))
         assertEquals(2, overview.withClips)
         assertEquals("7.4", megabytesOf(7_759_462))
-        assertEquals("1.0", TitleClipPart(OpeningStatus.READY, 1_048_576).megabytes)
+        assertEquals("1.0", TitleClipItem(TitleClipItemKind.MOMENT, OpeningStatus.READY, bytes = 1_048_576).megabytes)
         assertEquals("0.0", megabytesOf(0))
-        val detail = TitleClipDetail("a", "A", false, false, false, true, TitleClipPart(OpeningStatus.READY), TitleClipPart(OpeningStatus.WAITING), TitleCutoutsPart())
-        assertFalse(detail.anyRefused)
-        assertTrue(detail.copy(moment = TitleClipPart(OpeningStatus.READY, refused = 1)).anyRefused)
-        assertTrue(detail.copy(opening = TitleClipPart(OpeningStatus.REFUSED)).anyRefused)
+        // Later moments count as clips too.
+        assertEquals(3, overview.copy(titles = overview.titles + TitleClipLine("d", "D", false, false, false, OpeningStatus.KEPT_OUT, OpeningStatus.REMOVED, 0, moments = 2)).withClips)
+        val detail = TitleClipDetail("a", "A", false, false, false, true, listOf(
+            TitleClipItem(TitleClipItemKind.OPENING, OpeningStatus.READY, id = "o"),
+            TitleClipItem(TitleClipItemKind.MOMENT, OpeningStatus.READY, id = "m", first = true),
+            TitleClipItem(TitleClipItemKind.MOMENT, OpeningStatus.WAITING, from = "S1E5"),
+            TitleClipItem(TitleClipItemKind.CUTOUT, OpeningStatus.READY, id = "c", backdrop = true),
+        ))
+        assertEquals("o", detail.opening?.id)
+        assertEquals(listOf("m", null), detail.moments.map { it.id })
+        assertTrue(detail.cutouts.single().ready)
+        assertFalse(detail.moments[1].ready)
+        assertFalse(detail.cutouts.single().clip)
     }
 
     @Test
