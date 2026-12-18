@@ -83,6 +83,7 @@ import dev.nitrate.android.viewmodel.DetailsViewModel
 import dev.nitrate.android.words.text
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.details.DetailsLookFacts
+import dev.nitrate.core.details.DetailsFacts
 import dev.nitrate.core.details.DetailsPart
 import dev.nitrate.core.details.DetailsStyle
 import dev.nitrate.core.details.DetailsTitleStyle
@@ -245,7 +246,7 @@ internal fun LookHeader(
         DetailsTop.FULL_FRAME -> Column(Modifier.fillMaxWidth().padding(horizontal = PagePadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
             Column(
-                Modifier.fillMaxWidth().heightIn(min = screen - 28.dp).padding(top = 48.dp),
+                Modifier.fillMaxWidth().heightIn(min = screen).padding(top = 48.dp, bottom = 44.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
             ) {
                 Column(Modifier.fillMaxWidth(0.8f), verticalArrangement = Arrangement.spacedBy(8.dp)) { parts.Words() }
@@ -292,16 +293,9 @@ private class LookParts(
     /** The title, facts, rings and description, top to bottom. */
     @Composable
     fun Words() {
-        if (item.kind == ItemKind.EPISODE) WhereItBelongs(item, state, onOpen)
+        // An episode: where it belongs in a quiet line above, its own name as the title (docs/design.md).
+        if (item.kind == ItemKind.EPISODE) EpisodePlace(item, state, onOpen)
         Title()
-        if (item.kind == ItemKind.EPISODE) {
-            val safe = dev.nitrate.tv.ui.partners.spoilerSafe(item)
-            Text(
-                listOfNotNull(item.indexNumber?.let { "$it." }, safe.name).joinToString(" "),
-                style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            EpisodeNeighbours(item, state, onOpen)
-        }
         // What it is, the facts on one line, the story, then who made it (docs/design.md).
         FactsLine()
         if (rings) RatingRings(item)
@@ -317,12 +311,19 @@ private class LookParts(
     fun Title() {
         val prefs = LocalDisplayPrefs.current
         val studio = item.studios.firstOrNull()
-        LookTitle(item, style.title, repository.logoUrl(item), studio, item.tagline?.takeIf { prefs.tagline && item.kind != ItemKind.EPISODE })
+        // An episode's title is its own name (spoiler-safe: "Episode 4" while it's hidden); the show is above.
+        val name = if (item.kind == ItemKind.EPISODE) dev.nitrate.tv.ui.partners.spoilerSafe(item).name else item.displayTitle
+        LookTitle(item, name, style.title, repository.logoUrl(item).takeIf { item.kind != ItemKind.EPISODE }, studio, item.tagline?.takeIf { prefs.tagline && item.kind != ItemKind.EPISODE })
     }
 
     /** The facts on one line, the genres in it (rings stand in for the ratings in words). */
     @Composable
-    fun FactsLine() = ItemMetaLine(item, showRatings = !rings, withGenres = true)
+    fun FactsLine() {
+        // An episode named in its title leads with its number; one still hidden is already "Episode 4".
+        val safe = if (item.kind == ItemKind.EPISODE) dev.nitrate.tv.ui.partners.spoilerSafe(item) else null
+        val lead = safe?.takeIf { !it.spoiler }?.indexNumber?.let { stringResource(R.string.details_look_episode_number, it) }
+        ItemMetaLine(item, showRatings = !rings, withGenres = true, lead = lead)
+    }
 
     @Composable
     fun MoreFacts() {
@@ -341,7 +342,7 @@ private class LookParts(
         item.overview?.takeIf { prefs.overview && it.isNotBlank() }?.let { overview ->
             var revealed by remember(item.id) { mutableStateOf(false) }
             if (!dev.nitrate.tv.ui.partners.descriptionHidden(item) || revealed) Box(Modifier.widthIn(max = 640.dp)) { Description(overview, item.name) }
-            else HiddenDescription { revealed = true }
+            else Box(Modifier.offset(x = (-12).dp)) { QuietLink(stringResource(R.string.details_header_plot_hidden), HiddenIcon) { revealed = true } }
         }
     }
 
@@ -418,12 +419,12 @@ private class LookParts(
 
 /** The title in the look's type: the logo or bold name, a title card, a serif, or marquee capitals. */
 @Composable
-private fun LookTitle(item: MediaItem, style: DetailsTitleStyle, logoUrl: String?, studio: String?, tagline: String?) {
+private fun LookTitle(item: MediaItem, name: String, style: DetailsTitleStyle, logoUrl: String?, studio: String?, tagline: String?) {
     val centred = LocalCentred.current
     val align = if (centred) TextAlign.Center else null
-    val name = item.displayTitle
     when (style) {
-        DetailsTitleStyle.PLAIN -> TitleOrLogo(item, logoUrl)
+        DetailsTitleStyle.PLAIN -> if (logoUrl != null || item.kind != dev.nitrate.core.model.ItemKind.EPISODE) TitleOrLogo(item, logoUrl)
+            else Text(name, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
         DetailsTitleStyle.TITLE_CARD -> Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
             studio?.let {
                 Text(stringResource(if (item.kind == dev.nitrate.core.model.ItemKind.MOVIE) R.string.details_look_a_film else R.string.details_look_a_series, it).uppercase(), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.36.em), color = Color(0xFFD9B48A))
@@ -835,4 +836,27 @@ private val TrailerIcon: ImageVector by lazy {
         ).toNodes(),
         fill = androidx.compose.ui.graphics.SolidColor(Color.White),
     ).build()
+}
+
+/**
+ * An episode's place, one quiet line above its title: the show and season (each opening its page), then the
+ * episodes either side, all words until focused (`QuietLink`).
+ */
+@Composable
+private fun EpisodePlace(item: MediaItem, state: DetailsState, onOpen: (MediaItem) -> Unit) {
+    val seriesId = item.seriesId
+    val season = state.seasons.firstOrNull { it.id == item.seasonId }
+    val seasonName = season?.name ?: item.seasonNumber?.let { stringResource(R.string.details_header_season_number, "$it") }
+    val (before, after) = if (LocalDisplayPrefs.current.shows(DetailsPart.NEIGHBOURS)) DetailsFacts.neighbours(item, state.allEpisodes) else null to null
+    // Drawn 12dp to the left, so the words (not the links' focus glass) line up with the title.
+    Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
+        if (seriesId != null) QuietLink(item.seriesName ?: stringResource(R.string.details_header_the_show)) { onOpen(MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)) }
+        if (seriesId != null && seasonName != null) {
+            Text("·", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.5f))
+            QuietLink(seasonName) { onOpen(MediaItem(item.seasonId ?: seriesId, seasonName, ItemKind.SEASON, seriesId = seriesId)) }
+        }
+        if (before != null || after != null) Spacer(Modifier.width(28.dp))
+        before?.let { b -> QuietLink("‹  " + DetailsFacts.label(b).text()) { onOpen(b) } }
+        after?.let { a -> QuietLink(DetailsFacts.label(a).text() + "  ›") { onOpen(a) } }
+    }
 }

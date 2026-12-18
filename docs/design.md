@@ -28,11 +28,14 @@ where they are; the rest of the picture stays clear.
 
 A page has one order, top to bottom, and the same order on every app:
 
-1. **What it is:** the title (its look's type), and for an episode the show above it.
+1. **What it is:** the title (its look's type). An episode's title is its own name ("Episode 4" while
+   it's a spoiler), with one quiet line above it: the show and season, then the episodes either side
+   ("The Night Reel · Season 2   ‹ S2:E3   S2:E5 ›"), never a second heading or a row of pills.
 2. **The facts, on one line:** year, rating, length, genres, when it ends, and the ratings (unless the look
-   draws rings). Genres are facts, in the facts' colour, not links.
+   draws rings), an episode's number first when its title is its name. Genres are facts, in the facts'
+   colour, not links.
 3. **The description:** two lines at most; OK (or a tap) opens the rest. Held back as a spoiler, it reads
-   "Description hidden" with the crossed-out eye, and the same press shows it (`HiddenDescription`).
+   "Description hidden" with the crossed-out eye, a quiet link, and the same press shows it.
 4. **Credits:** one quiet line ("Directed by …").
 5. **Everything to do, together** under the words (`ButtonBar`): never buttons scattered between the
    paragraphs, and no slab or panel behind them: the buttons stand on their own.
@@ -54,6 +57,9 @@ between groups, never the same gap everywhere.
 - Round, icon-only buttons only for what everyone knows by its mark: More. Its name is still spoken.
 - A choice (Audio, Subtitles, Version, Chat) is a button showing what it is over what's chosen, and opens
   its choices beside itself (`AnchoredPanel`), not in a dialog in the middle of the screen.
+- Places and reveals are quiet links (`QuietLink`), not buttons: plain words, lined up with the text around
+  them, taking the glass and a white edge only when focused (an episode's show, season and neighbours;
+  "Description hidden"). Buttons are only for what the page does.
 - Panels are drawn, not clipped, so a focused button can grow past their edge.
 
 ## Glass, colour and motion

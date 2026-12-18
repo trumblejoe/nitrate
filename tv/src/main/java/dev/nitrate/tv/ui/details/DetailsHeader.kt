@@ -333,6 +333,32 @@ internal fun HiddenDescription(onReveal: () -> Unit) {
     }
 }
 
+/**
+ * A quiet link: words (with an icon where one helps) that take the buttons' dark glass and a white edge only
+ * when focused. For places (an episode's show, season and neighbours) and for revealing what's held back,
+ * never for the page's actions, which are buttons (docs/design.md).
+ */
+@Composable
+internal fun QuietLink(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f),
+            focusedContainerColor = ButtonGlass, focusedContentColor = androidx.compose.ui.graphics.Color.White,
+        ),
+        border = androidx.tv.material3.OutlinedButtonDefaults.border(
+            border = androidx.tv.material3.Border.None,
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, androidx.compose.ui.graphics.Color.White)),
+        ),
+    ) {
+        icon?.let {
+            androidx.tv.material3.Icon(it, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** The crossed-out eye of something hidden (Material's "visibility off"; the core icon set has none). */
 internal val HiddenIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
     androidx.compose.ui.graphics.vector.ImageVector.Builder("Hidden", 24.dp, 24.dp, 24f, 24f).addPath(

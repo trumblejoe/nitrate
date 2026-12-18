@@ -5484,9 +5484,9 @@ class TvScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("cast")
         compose.onAllNodesWithText("In this episode").onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("header")
-        compose.onNode(androidx.compose.ui.test.hasText("S1:E3  ▶") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNode(androidx.compose.ui.test.hasText("S1:E3  ›") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         check(opened.lastOrNull()?.id == "s1e3") { "next opens the next episode" }
-        compose.onAllNodesWithText("◀  S1:E1").onFirst().assertExists()
+        compose.onAllNodesWithText("‹  S1:E1").onFirst().assertExists()
     }
 
     /** Display → Details pages, its Look: the four looks, then each part to mix; mixing reads "Your own" and Classic brings back the layouts. */

@@ -981,6 +981,7 @@
     <string name="details_look_critics_spoken">Critic rating %1$s percent</string>
     <string name="details_look_written_by">Written by %1$s</string>
     <string name="details_look_directed_by">Directed by %1$s</string>
+    <string name="details_look_episode_number">Episode %1$d</string>
     <string name="details_look_idle_hint">Press any button for details</string>
     <string name="details_look_percent">%1$s%%</string>
 </resources>
