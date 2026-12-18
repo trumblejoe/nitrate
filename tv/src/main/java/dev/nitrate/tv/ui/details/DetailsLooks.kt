@@ -1,0 +1,687 @@
+package dev.nitrate.tv.ui.details
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedIconButton
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import dev.nitrate.android.viewmodel.DetailsState
+import dev.nitrate.android.viewmodel.DetailsViewModel
+import dev.nitrate.android.words.text
+import dev.nitrate.core.MediaServer
+import dev.nitrate.core.details.DetailsLookFacts
+import dev.nitrate.core.details.DetailsPart
+import dev.nitrate.core.details.DetailsStyle
+import dev.nitrate.core.details.DetailsTitleStyle
+import dev.nitrate.core.details.DetailsTop
+import dev.nitrate.core.details.DetailsTouch
+import dev.nitrate.core.details.ResumeStyle
+import dev.nitrate.core.model.ImageKind
+import dev.nitrate.core.model.ItemKind
+import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.model.Person
+import dev.nitrate.core.model.formatClock
+import dev.nitrate.tv.R
+import dev.nitrate.tv.ui.components.GenreLine
+import dev.nitrate.tv.ui.components.ItemMetaLine
+import dev.nitrate.tv.ui.components.LocalCentred
+import dev.nitrate.tv.ui.components.LocalDisplayPrefs
+import dev.nitrate.tv.ui.components.TitleOrLogo
+import dev.nitrate.tv.ui.theme.Button
+
+/*
+ * The details-page looks other than Classic (core `details/DetailsLooks`): what's behind the page, the
+ * header in each top's arrangement (artwork, poster, letterbox), the title set in its style, Resume as a
+ * button or a frame, the labelled buttons, and the touches (rings, faces, filmstrip, billing block).
+ * Everything the classic header does still happens here: the guards, the Group or Individual pill and its
+ * marks, what Play starts with, More, spoilers.
+ */
+
+/** The page's ground in a look: the theme's background, or with Colour from the artwork, the title's own colour darkened. */
+@Composable
+internal fun lookGround(style: DetailsStyle, tint: Color?): Color {
+    val bg = MaterialTheme.colorScheme.background
+    return if (style.has(DetailsTouch.DRENCH) && tint != null) lerp(Color.Black, tint, 0.28f) else bg
+}
+
+/** Whether the look moves (Moving artwork, unless Easy mode or reduced motion holds pages still). */
+@Composable
+private fun moving(style: DetailsStyle): Boolean =
+    style.has(DetailsTouch.MOTION) && !dev.nitrate.core.themes.TitleThemes.still(LocalDisplayPrefs.current)
+
+/** Behind a page in a look: the artwork across the screen, the poster's colour, or dark for the letterbox. */
+@Composable
+internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: MediaServer, tint: Color?) {
+    val ground = lookGround(style, tint)
+    val drench = style.has(DetailsTouch.DRENCH) && tint != null
+    Box(Modifier.fillMaxSize().background(if (style.top == DetailsTop.LETTERBOX && !drench) Color.Black else ground)) {
+        if (drench) Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(listOf(lerp(ground, tint!!, 0.55f), ground), center = androidx.compose.ui.geometry.Offset(320f, 520f), radius = 1500f),
+            ),
+        )
+        if (style.top == DetailsTop.ARTWORK) {
+            val url = repository.backdropUrl(item)
+            val scale = if (moving(style)) {
+                val drift = rememberInfiniteTransition(label = "drift")
+                drift.animateFloat(1f, 1.08f, infiniteRepeatable(tween(30_000, easing = LinearEasing), RepeatMode.Reverse), label = "drift").value
+            } else 1f
+            if (url != null) AsyncImage(
+                url, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.7f, 0.4f) },
+            )
+            dev.nitrate.tv.ui.effects.ThemeVideoLayer(item, strength = 0.7f, centred = false)
+            // Lighter than Classic's shade: the picture is the point, the words keep a dark side.
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    drawRect(Brush.horizontalGradient(0f to ground.copy(alpha = 0.94f), 0.36f to ground.copy(alpha = 0.6f), 0.62f to Color.Transparent))
+                    drawRect(Brush.verticalGradient(0.42f to Color.Transparent, 1f to ground))
+                },
+            )
+        } else if (style.top == DetailsTop.POSTER && !drench) {
+            // No colour to take: the artwork, faint, so the page isn't bare.
+            dev.nitrate.tv.ui.components.Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), strength = 1f)
+            Box(Modifier.fillMaxSize().background(ground.copy(alpha = 0.72f)))
+        }
+    }
+}
+
+/**
+ * The header of a page in a look: films, episodes and shows ([DetailsStyle.appliesTo]). [onFocused] says
+ * when focus is in it, so the page sits at its top.
+ */
+@Composable
+internal fun LookHeader(
+    style: DetailsStyle,
+    item: MediaItem,
+    repository: MediaServer,
+    state: DetailsState,
+    vm: DetailsViewModel,
+    playFocus: FocusRequester,
+    onPlay: (MediaItem, Boolean) -> Unit,
+    onManage: ((String) -> Unit)?,
+    canCollect: Boolean,
+    onOpen: (MediaItem) -> Unit,
+    onBrowse: (String, String?, Int?) -> Unit,
+    checkPlayback: (suspend (MediaItem) -> dev.nitrate.core.playback.PlaybackDiagnosis)?,
+    applyPlaybackFix: suspend (MediaItem, dev.nitrate.core.playback.PlaybackFix) -> Unit,
+    trackSetup: (suspend (MediaItem) -> dev.nitrate.core.playback.TrackSetup)?,
+    pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup,
+    onPlayFrom: (MediaItem, Long) -> Unit,
+    chat: dev.nitrate.android.playback.DetailsChat?,
+    removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)?,
+    people: List<Person>,
+) {
+    val prefs = LocalDisplayPrefs.current
+    // What Play starts: the film or episode itself, a show's next episode.
+    val target: MediaItem? = if (item.kind == ItemKind.SERIES) state.nextUp ?: state.episodes.firstOrNull { !it.isMissing } else item
+    var moreOpen by remember { mutableStateOf(false) }
+    val parts = LookParts(
+        style, item, target, repository, state, vm, playFocus, onPlay, onOpen, people,
+        openMore = { moreOpen = true }, trackSetup = trackSetup, pickTrack = pickTrack, chat = chat, removeMadeTrack = removeMadeTrack,
+    )
+    when (style.top) {
+        DetailsTop.POSTER -> Row(Modifier.fillMaxWidth().padding(start = PagePadding + 12.dp, end = PagePadding, top = 64.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+            PosterCard(item, repository, LocalTint.current)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) { parts.Words(); parts.Actions(); parts.Below(facesHere = facesBesidePoster(style, item)) }
+        }
+        DetailsTop.LETTERBOX -> CompositionLocalCentred {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Letterbox(item, repository) { parts.Title() }
+                parts.Actions()
+                Column(Modifier.padding(horizontal = PagePadding + 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (style.has(DetailsTouch.BILLING_BLOCK)) BillingBlock(item, centred = true)
+                    parts.Facts()
+                    parts.Overview()
+                    parts.Below(facesHere = false)
+                }
+            }
+        }
+        else -> Column(Modifier.padding(start = PagePadding, end = PagePadding, top = 56.dp).fillMaxWidth(0.62f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            parts.Words(); parts.Actions(); parts.Below(facesHere = false)
+        }
+    }
+    if (moreOpen) MorePanel(item, repository, target, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) },
+        onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }, places = placesOf(item, null, state, onOpen)) { moreOpen = false }
+}
+
+/**
+ * A film's faces sit beside its poster; a show's and an episode's stay in the page's own row, under their
+ * heading ("Cast so far", "In this episode"), so the seasons and episodes still start near the top.
+ */
+internal fun facesBesidePoster(style: DetailsStyle, item: MediaItem): Boolean =
+    style.top == DetailsTop.POSTER && item.kind == ItemKind.MOVIE
+
+/** The title's colour, for the poster's glow (set by the page). */
+internal val LocalTint = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+
+@Composable
+private fun CompositionLocalCentred(content: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalCentred provides true) { content() }
+
+/** The pieces of a look's header, each placed by the top's arrangement. */
+private class LookParts(
+    val style: DetailsStyle,
+    val item: MediaItem,
+    val target: MediaItem?,
+    val repository: MediaServer,
+    val state: DetailsState,
+    val vm: DetailsViewModel,
+    val playFocus: FocusRequester,
+    val onPlay: (MediaItem, Boolean) -> Unit,
+    val onOpen: (MediaItem) -> Unit,
+    val people: List<Person>,
+    val openMore: () -> Unit,
+    val trackSetup: (suspend (MediaItem) -> dev.nitrate.core.playback.TrackSetup)?,
+    val pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup,
+    val chat: dev.nitrate.android.playback.DetailsChat?,
+    val removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)?,
+) {
+    /** The title, facts, rings and description, top to bottom. */
+    @Composable
+    fun Words() {
+        if (item.kind == ItemKind.EPISODE) WhereItBelongs(item, state, onOpen)
+        Title()
+        if (item.kind == ItemKind.EPISODE) {
+            val safe = dev.nitrate.tv.ui.partners.spoilerSafe(item)
+            Text(
+                listOfNotNull(item.indexNumber?.let { "$it." }, safe.name).joinToString(" "),
+                style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            EpisodeNeighbours(item, state, onOpen)
+        }
+        Facts()
+        if (style.has(DetailsTouch.RINGS)) RatingRings(item)
+        if (style.has(DetailsTouch.BILLING_BLOCK)) BillingBlock(item, centred = false)
+        Overview()
+    }
+
+    @Composable
+    fun Title() {
+        val prefs = LocalDisplayPrefs.current
+        val studio = item.studios.firstOrNull()
+        LookTitle(item, style.title, repository.logoUrl(item), studio, item.tagline?.takeIf { prefs.tagline && item.kind != ItemKind.EPISODE })
+    }
+
+    @Composable
+    fun Facts() {
+        // Rings stand in for the ratings in words.
+        ItemMetaLine(item, showRatings = !style.has(DetailsTouch.RINGS))
+        GenreLine(item)
+        // A show's airing, network and how far through it; a film's or episode's credits (unless the
+        // billing block names them) and history.
+        if (item.kind == ItemKind.SERIES) ShowFacts(item, state)
+        else if (item.isPlayable) {
+            if (!style.has(DetailsTouch.BILLING_BLOCK)) CreditsLine(item)
+            HistoryLine(item)
+        }
+    }
+
+    @Composable
+    fun Overview() {
+        val prefs = LocalDisplayPrefs.current
+        item.overview?.takeIf { prefs.overview && it.isNotBlank() }?.let { overview ->
+            var revealed by remember(item.id) { mutableStateOf(false) }
+            if (!dev.nitrate.tv.ui.partners.descriptionHidden(item) || revealed) Box(Modifier.widthIn(max = 640.dp)) { Description(overview, item.name) }
+            else dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { revealed = true }) { Text(stringResource(R.string.details_header_plot_hidden)) }
+        }
+    }
+
+    /** Resume (or Play) and the labelled buttons beside it, then what Play starts with. */
+    @Composable
+    fun Actions() {
+        val centred = LocalCentred.current
+        val marks = dev.nitrate.tv.ui.partners.LocalGroupMarks.current
+        val resumeMs = target?.user?.positionMs ?: 0L
+        val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        // Group or Individual, for a title in one of the user's groups.
+        dev.nitrate.tv.ui.partners.ViewingPill(item)
+        Row(
+            Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true).padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top,
+        ) {
+            val play = { target?.let { onPlay(it, false) }; Unit }
+            if (style.resume == ResumeStyle.FRAME && target != null) ResumeFrame(target, item, resumeMs, repository, playFocus, play)
+            else ResumeButton(item, target, resumeMs, playFocus, play)
+            if (resumeMs > 0 && target != null) LabelledAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start)) { onPlay(target, true) }
+            if (trailer != null || item.remoteTrailers.isNotEmpty()) LabelledAction(TrailerIcon, stringResource(R.string.details_header_trailer)) {
+                if (trailer != null) onPlay(trailer, true)
+                else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
+            }
+            // Individual: the check; Group: the people mark (never both).
+            if (marks == null) LabelledAction(
+                Icons.Filled.Check,
+                if (item.user.played) stringResource(R.string.details_header_watched) else stringResource(R.string.details_header_mark_watched),
+                active = item.user.played, onClick = vm::togglePlayed,
+            )
+            dev.nitrate.tv.ui.partners.groupMarkFor(item)?.let { g ->
+                LabelledAction(
+                    dev.nitrate.tv.ui.partners.GroupIcon, dev.nitrate.core.partners.GroupMarks.label(g, item).text(),
+                    active = dev.nitrate.core.partners.GroupMarks.watched(g, item), onClick = { marks?.toggle(g, item) },
+                )
+            }
+            LabelledAction(
+                if (item.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                stringResource(R.string.details_header_favourite), active = item.user.isFavorite, onClick = vm::toggleFavorite,
+            )
+            LabelledAction(Icons.Filled.MoreVert, stringResource(R.string.details_header_more), onClick = openMore)
+        }
+        // A show: when what Play starts would end, under the row so it never pushes More off the screen
+        // (a film's or episode's is in its meta line).
+        if (item.kind == ItemKind.SERIES) FinishTime(target)
+        val actionError = vm.state.collectAsState().value.actionError
+        actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        StartsWithLine(item, target, trackSetup, pickTrack, chat, removeMadeTrack)
+    }
+
+    /** Under the buttons: the file's details, partners' progress and (beside the poster) the faces. */
+    @Composable
+    fun Below(facesHere: Boolean) {
+        if (item.isPlayable) TechnicalLines(item)
+        val partners = dev.nitrate.tv.ui.partners.LocalPartnerProgress.current
+        val notStarted = stringResource(R.string.details_header_not_started)
+        partners.groupBy { it.groupId }.values.forEach { group ->
+            Text(
+                stringResource(R.string.details_header_watching_with, group.joinToString(", ") { "${it.userName} (${it.last ?: notStarted})" }),
+                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (facesHere && style.has(DetailsTouch.FACES) && people.isNotEmpty()) Faces(people, repository, padded = false)
+    }
+}
+
+/** The title in the look's type: the logo or bold name, a title card, a serif, or marquee capitals. */
+@Composable
+private fun LookTitle(item: MediaItem, style: DetailsTitleStyle, logoUrl: String?, studio: String?, tagline: String?) {
+    val centred = LocalCentred.current
+    val align = if (centred) TextAlign.Center else null
+    val name = item.displayTitle
+    when (style) {
+        DetailsTitleStyle.PLAIN -> TitleOrLogo(item, logoUrl)
+        DetailsTitleStyle.TITLE_CARD -> Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
+            studio?.let {
+                Text(stringResource(if (item.kind == dev.nitrate.core.model.ItemKind.MOVIE) R.string.details_look_a_film else R.string.details_look_a_series, it).uppercase(), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.36.em), color = Color(0xFFD9B48A))
+                Box(Modifier.padding(top = 10.dp).width(220.dp).height(1.dp).background(Brush.horizontalGradient(listOf(Color(0xFFD9B48A), Color.Transparent))))
+            }
+            Text(
+                name.uppercase(), style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Light, letterSpacing = 0.2.em, fontSize = 56.sp, lineHeight = 60.sp),
+                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align, modifier = Modifier.padding(top = 8.dp),
+            )
+            tagline?.let { Text(it, style = MaterialTheme.typography.titleLarge.copy(fontStyle = FontStyle.Italic, fontWeight = FontWeight.Light), color = Color(0xFFEFE3D2), modifier = Modifier.padding(top = 6.dp)) }
+        }
+        DetailsTitleStyle.SERIF -> Text(
+            name, style = MaterialTheme.typography.displayMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 60.sp, lineHeight = 62.sp, letterSpacing = (-0.01).em),
+            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align,
+        )
+        DetailsTitleStyle.BILLING -> Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
+            studio?.let { Text(stringResource(R.string.details_look_presents, it).uppercase(), style = MaterialTheme.typography.labelLarge.copy(fontFamily = Condensed, letterSpacing = 0.45.em), color = Color(0xFFE8CFAE)) }
+            Text(
+                name.uppercase(), style = MaterialTheme.typography.displayLarge.copy(fontFamily = Condensed, fontWeight = FontWeight.Medium, fontSize = 80.sp, lineHeight = 84.sp, letterSpacing = 0.1.em),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align, color = Color(0xFFFFF7EA),
+            )
+        }
+    }
+}
+
+/** Condensed capitals for marquee titles and billing blocks (the system's own condensed face). */
+private val Condensed: FontFamily by lazy {
+    FontFamily(androidx.compose.ui.text.font.Typeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL)))
+}
+
+/** Play or Resume as the page's one bright button, with the time left under its name. */
+@Composable
+private fun ResumeButton(item: MediaItem, target: MediaItem?, resumeMs: Long, focus: FocusRequester, onClick: () -> Unit) {
+    val label = when {
+        target == null -> stringResource(R.string.details_header_play)
+        item.kind == ItemKind.SERIES -> dev.nitrate.core.details.ShowPages.playLabel(target)
+        resumeMs > 0 -> stringResource(R.string.details_look_resume)
+        else -> stringResource(R.string.details_header_play)
+    }
+    val left = target?.takeIf { resumeMs > 0 }?.runtimeMs?.let { dev.nitrate.core.details.DetailsFacts.leftLine(it - resumeMs) }?.text()
+    Button(
+        onClick = onClick, enabled = target != null && (item.kind == ItemKind.SERIES || item.isPlayable),
+        modifier = Modifier.focusRequester(focus).height(56.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 26.dp),
+    ) {
+        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+            left?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f)) }
+        }
+    }
+}
+
+/** Resume as a picture: the chapter it was left in (else the title's own picture), with where and how far. */
+@Composable
+private fun ResumeFrame(target: MediaItem, item: MediaItem, resumeMs: Long, repository: MediaServer, focus: FocusRequester, onClick: () -> Unit) {
+    val chapter = DetailsLookFacts.chapterAt(target.chapters, resumeMs)
+    val url = chapter?.takeIf { target.chapters[it].imageTag != null }?.let { repository.chapterImageUrl(target, it, 640) }
+        ?: if (target.kind == ItemKind.EPISODE) repository.imageUrl(target, ImageKind.PRIMARY, 360) else repository.backdropUrl(target)
+    val hidden = dev.nitrate.tv.ui.partners.spoilerStill(target)
+    val label = when {
+        item.kind == ItemKind.SERIES -> dev.nitrate.core.details.ShowPages.playLabel(target)
+        resumeMs > 0 -> stringResource(R.string.details_header_resume_from, formatClock(resumeMs))
+        else -> stringResource(R.string.details_header_play)
+    }
+    val where = chapter?.takeIf { resumeMs > 0 && !hidden }?.let { i -> target.chapters[i].name.takeIf { it.isNotBlank() } ?: stringResource(R.string.details_parts_chapter_number, i + 1) }
+    val pct = target.user.playedPercentage?.toFloat()?.div(100f)?.takeIf { resumeMs > 0 }
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.focusRequester(focus).width(240.dp).aspectRatio(16f / 9f).semantics { contentDescription = label },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = RoundedCornerShape(12.dp))),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1A1310), focusedContainerColor = Color(0xFF1A1310)),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            if (url != null) AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().then(if (hidden) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f))))
+            Row(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(30.dp).background(Color.White, CircleShape), Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF0A0D16), modifier = Modifier.size(20.dp))
+                }
+                Column {
+                    Text(label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    where?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+            if (pct != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.25f))) {
+                Box(Modifier.fillMaxWidth(pct.coerceIn(0f, 1f)).height(3.dp).background(Color(0xFFFF9F43)))
+            }
+        }
+    }
+}
+
+/** A round button with its name always under it (the looks never hide what a button is). */
+@Composable
+private fun LabelledAction(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+    Column(Modifier.width(68.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedIconButton(
+            onClick = onClick,
+            shape = dev.nitrate.tv.ui.theme.themedIconShape(),
+            border = dev.nitrate.tv.ui.theme.themedIconOutline(),
+        ) { Icon(icon, contentDescription = label, tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The poster, large, glowing in the title's colour. */
+@Composable
+private fun PosterCard(item: MediaItem, repository: MediaServer, tint: Color?) {
+    Box(Modifier.width(210.dp).aspectRatio(2f / 3f)) {
+        // A radial fade rather than Modifier.blur, which older TVs (before Android 12) draw as a hard box.
+        tint?.let { glow ->
+            Box(Modifier.fillMaxSize().drawBehind {
+                val r = size.maxDimension * 0.85f
+                drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.5f), glow.copy(alpha = 0.18f), Color.Transparent), center = center, radius = r), radius = r, center = center)
+            })
+        }
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(Color(0xFF1A0C07)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))) {
+            repository.imageUrl(item, ImageKind.PRIMARY, 720)?.let { AsyncImage(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        }
+    }
+}
+
+private fun Modifier.fillMaxSize(): Modifier = this.fillMaxSize()
+
+/** The theme video or opening playing silently in a widescreen frame (the artwork where there's none), the title low on it. */
+@Composable
+private fun Letterbox(item: MediaItem, repository: MediaServer, title: @Composable () -> Unit) {
+    val prefs = LocalDisplayPrefs.current
+    Box(Modifier.fillMaxWidth().padding(top = 28.dp).height(320.dp).background(Color.Black)) {
+        repository.backdropUrl(item)?.let { AsyncImage(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        // The letterbox is where a title's own video plays: wanted here whatever Theme videos says elsewhere.
+        androidx.compose.runtime.CompositionLocalProvider(LocalDisplayPrefs provides prefs.copy(themeVideos = true, titleOpenings = true)) {
+            dev.nitrate.tv.ui.effects.ThemeVideoLayer(item, strength = 0.3f, centred = true)
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.92f))))
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp, start = PagePadding, end = PagePadding)) { title() }
+    }
+}
+
+/** The community and critic ratings drawn as rings (each only when shown and known). */
+@Composable
+private fun RatingRings(item: MediaItem) {
+    val prefs = LocalDisplayPrefs.current
+    val community = item.communityRating?.takeIf { prefs.communityRating }
+    val critic = item.criticRating?.takeIf { prefs.criticRating }
+    if (community == null && critic == null) return
+    Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+        community?.let {
+            Ring(it / 10f, dev.nitrate.core.model.formatOneDecimal(it.toDouble()), stringResource(R.string.details_look_community), stringResource(R.string.details_look_community_spoken, dev.nitrate.core.model.formatOneDecimal(it.toDouble())), Color(0xFFFFC061))
+        }
+        critic?.let {
+            Ring(it / 100f, stringResource(R.string.details_look_percent, it.toInt().toString()), stringResource(R.string.details_look_critics), stringResource(R.string.details_look_critics_spoken, it.toInt().toString()), Color(0xFFFF7A59))
+        }
+    }
+}
+
+@Composable
+private fun Ring(share: Float, value: String, name: String, spoken: String, colour: Color) {
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val track = Color.White.copy(alpha = 0.14f)
+        Box(
+            Modifier.size(44.dp).drawBehind {
+                val stroke = Stroke(width = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                val inset = 2.dp.toPx()
+                val box = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
+                val at = androidx.compose.ui.geometry.Offset(inset, inset)
+                drawArc(track, 0f, 360f, false, at, box, style = stroke)
+                drawArc(colour, -90f, 360f * share.coerceIn(0f, 1f), false, at, box, style = stroke)
+            },
+            Alignment.Center,
+        ) { Text(value, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) }
+        Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Cast, writers and director, set like a poster's billing block. */
+@Composable
+private fun BillingBlock(item: MediaItem, centred: Boolean) {
+    // The same rules as the credits line: Credits switched off, or an episode not seen yet, names no one;
+    // with the cast switched off, only the writers and directors.
+    val prefs = LocalDisplayPrefs.current
+    if (!prefs.shows(DetailsPart.CREDITS) || dev.nitrate.tv.ui.partners.spoilerSafe(item).spoiler) return
+    val billing = DetailsLookFacts.billing(item.people).let { if (prefs.cast) it else it.copy(starring = emptyList()) }
+    if (billing.starring.isEmpty() && billing.writers.isEmpty() && billing.directors.isEmpty()) return
+    val align = if (centred) TextAlign.Center else null
+    Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (billing.starring.isNotEmpty()) Text(
+            billing.starring.joinToString("  ·  ").uppercase(), textAlign = align, color = Color(0xFFD9CDBB),
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = Condensed, fontWeight = FontWeight.Light, letterSpacing = 0.22.em),
+        )
+        val crew = listOfNotNull(
+            billing.writers.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.details_look_written_by, it.joinToString(", ")) },
+            billing.directors.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.details_look_directed_by, it.joinToString(", ")) },
+        )
+        if (crew.isNotEmpty()) Text(
+            crew.joinToString("  ·  ").uppercase(), textAlign = align, color = Color(0xFFA89C8C),
+            style = MaterialTheme.typography.labelLarge.copy(fontFamily = Condensed, letterSpacing = 0.18.em),
+        )
+    }
+}
+
+/** The leading cast as faces: their pictures (initials where they have none), name and part. */
+@Composable
+internal fun Faces(people: List<Person>, repository: MediaServer, padded: Boolean, title: String? = null) {
+    val shown = DetailsLookFacts.faces(people)
+    if (shown.isEmpty()) return
+    Column {
+        title?.let { RowTitle(it) }
+        val first = remember { FocusRequester() }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = if (padded) PagePadding else 0.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.focusRestorer(first),
+        ) {
+            itemsIndexed(shown, key = { i, p -> "$i:${p.id}" }) { i, person ->
+                Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Surface(
+                        onClick = {},
+                        modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier).size(64.dp).semantics { contentDescription = person.name },
+                        shape = ClickableSurfaceDefaults.shape(CircleShape),
+                        border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = CircleShape)),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color.White.copy(alpha = 0.1f), focusedContainerColor = Color.White.copy(alpha = 0.1f)),
+                    ) {
+                        val url = person.imageTag?.let { repository.personImageUrl(person) }
+                        if (url != null) AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        else Box(Modifier.fillMaxSize(), Alignment.Center) { Text(DetailsLookFacts.initials(person.name), style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif)) }
+                    }
+                    Text(person.name, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    person.role?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The chapters as a filmstrip: a dark band with sprocket holes, a frame per chapter (OK plays from it),
+ * those already seen dimmed, the one Resume starts in outlined with how far through it is. An episode still
+ * a spoiler shows them blurred and numbered only, as the Chapters row does.
+ */
+@Composable
+internal fun Filmstrip(item: MediaItem, repository: MediaServer, onPlayFrom: (MediaItem, Long) -> Unit) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.CHAPTERS) || item.chapters.size < 2) return
+    val hidden = dev.nitrate.tv.ui.partners.spoilerStill(item) || dev.nitrate.tv.ui.partners.spoilerSafe(item).spoiler || dev.nitrate.tv.ui.partners.descriptionHidden(item)
+    val at = item.user.positionMs
+    val current = DetailsLookFacts.chapterAt(item.chapters, at)?.takeIf { at > 0 }
+    val accent = Color(0xFFFF9F43)
+    Column {
+        RowTitle(stringResource(R.string.details_parts_chapters))
+        Box(Modifier.fillMaxWidth().height(126.dp).background(Color(0xFF050608))) {
+            Sprockets(Modifier.align(Alignment.TopStart).padding(top = 4.dp))
+            Sprockets(Modifier.align(Alignment.BottomStart).padding(bottom = 4.dp))
+            val here = remember { FocusRequester() }
+            LazyRow(
+                state = androidx.compose.foundation.lazy.rememberLazyListState(((current ?: 0) - 1).coerceAtLeast(0)),
+                contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.align(Alignment.Center).focusRestorer(here),
+            ) {
+                itemsIndexed(item.chapters) { i, chapter ->
+                    val name = if (hidden || chapter.name.isBlank()) stringResource(R.string.details_parts_chapter_number, i + 1) else chapter.name
+                    val done = DetailsLookFacts.chapterDone(item.chapters, i, at, item.runtimeMs)
+                    val seen = at > 0 && done >= 1f
+                    Surface(
+                        onClick = { onPlayFrom(item, chapter.startMs) },
+                        modifier = (if (i == (current ?: 0)) Modifier.focusRequester(here) else Modifier).width(150.dp).aspectRatio(16f / 9f).semantics { contentDescription = name },
+                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(4.dp)),
+                        border = ClickableSurfaceDefaults.border(
+                            border = if (i == current) androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, accent), shape = RoundedCornerShape(4.dp)) else androidx.tv.material3.Border.None,
+                            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = RoundedCornerShape(4.dp)),
+                        ),
+                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF1C1612), focusedContainerColor = Color(0xFF1C1612)),
+                    ) {
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (seen) 0.55f else 1f }) {
+                            val url = chapter.imageTag?.let { repository.chapterImageUrl(item, i, 320) }
+                            if (url != null) AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().then(if (hidden) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier))
+                            else Text("${i + 1}", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.align(Alignment.Center))
+                            Row(
+                                Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))).padding(horizontal = 6.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(name, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Text(formatClock(chapter.startMs), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(start = 4.dp))
+                            }
+                            if (at > 0 && done > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(done).height(3.dp).background(accent))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A filmstrip's edge of sprocket holes. */
+@Composable
+private fun Sprockets(modifier: Modifier) {
+    val hole = Color.White.copy(alpha = 0.14f)
+    Box(modifier.fillMaxWidth().height(6.dp).drawBehind {
+        val w = 9.dp.toPx(); var x = 0f
+        while (x < size.width) { drawRoundRect(hole, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(w, size.height), androidx.compose.ui.geometry.CornerRadius(1.5f.dp.toPx())); x += w * 2 }
+    })
+}
+
+/** A strip of film (trailer): the core icon set has none. */
+private val TrailerIcon: ImageVector by lazy {
+    ImageVector.Builder("Trailer", 24.dp, 24.dp, 24f, 24f).addPath(
+        androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+            "M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4C2.9,4 2,4.9 2,6v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4z",
+        ).toNodes(),
+        fill = androidx.compose.ui.graphics.SolidColor(Color.White),
+    ).build()
+}

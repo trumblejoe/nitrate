@@ -1161,6 +1161,10 @@
     <string name="pages_rail_stays">Keep the rail in view</string>
     <string name="pages_rail_stays_detail">A column of icons stays beside the page, marking where you are.</string>
     <string name="pages_details_layout">Layout</string>
+    <string name="pages_look_top">Top of the page</string>
+    <string name="pages_look_title">Title</string>
+    <string name="pages_look_play">Play button</string>
+    <string name="pages_details_shown">What the page shows</string>
     <string name="pages_show_layout">Show pages</string>
     <string name="pages_season_layout">Season pages</string>
     <string name="layouts_episodes">Episodes</string>

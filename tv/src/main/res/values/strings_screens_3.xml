@@ -971,4 +971,15 @@
     <string name="player_screen_keeps_buffering">Playback keeps buffering</string>
     <string name="player_screen_test_play_left">Test play · %1$d s left</string>
     <string name="player_screen_test_play_starting">Test play · starting…</string>
+    <string name="details_look_a_film">A %1$s film</string>
+    <string name="details_look_a_series">A %1$s series</string>
+    <string name="details_look_presents">%1$s presents</string>
+    <string name="details_look_resume">Resume</string>
+    <string name="details_look_community">Community</string>
+    <string name="details_look_community_spoken">Community rating %1$s out of 10</string>
+    <string name="details_look_critics">Critics</string>
+    <string name="details_look_critics_spoken">Critic rating %1$s percent</string>
+    <string name="details_look_written_by">Written by %1$s</string>
+    <string name="details_look_directed_by">Directed by %1$s</string>
+    <string name="details_look_percent">%1$s%%</string>
 </resources>

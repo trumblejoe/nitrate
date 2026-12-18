@@ -668,7 +668,7 @@ private fun IndividualChatChoices(
  * focused, and OK opens the whole of it in a dialog.
  */
 @Composable
-private fun Description(text: String, title: String) {
+internal fun Description(text: String, title: String) {
     var cut by remember(text) { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
     val body: @Composable () -> Unit = {

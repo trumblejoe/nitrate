@@ -182,10 +182,13 @@ fun DetailsScreen(
     // Customize's arrangements for a show's page and a season's page (others keep the classic one).
     val showPage = item.kind == ItemKind.SERIES && seasonId == null
     val seasonPage = item.kind == ItemKind.SERIES && seasonId != null
-    val showLayout = if (showPage) prefs.showLayout else dev.nitrate.core.pages.ShowLayout.CLASSIC
+    // A look other than Classic draws films, episodes and shows its own way (core `details/DetailsLooks`); Classic keeps the layouts.
+    val look = prefs.detailsStyle.takeIf { it.appliesTo(item, seasonPage) }
+    val showLayout = if (showPage && look == null) prefs.showLayout else dev.nitrate.core.pages.ShowLayout.CLASSIC
     val seasonLayout = if (seasonPage) prefs.seasonLayout else dev.nitrate.core.pages.SeasonLayout.CLASSIC
     val tabbed = showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC || showLayout == dev.nitrate.core.pages.ShowLayout.POSTER
     Box(Modifier.fillMaxSize()) {
+        if (look != null) LookBackdrop(look, item, repository, tint) else {
         // Cinematic lets the artwork show more; Magazine frames it beside the title, so behind the page
         // it's only a faint wash; Poster and tabs quietens it so the poster stands out.
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), strength = if (showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC) 0.8f else 1f, centred = prefs.detailsLayout == dev.nitrate.core.pages.DetailsLayout.CENTRED)
@@ -202,6 +205,7 @@ fun DetailsScreen(
         }
         val wash = when (showLayout) { dev.nitrate.core.pages.ShowLayout.MAGAZINE -> 0.86f; dev.nitrate.core.pages.ShowLayout.POSTER -> 0.5f; else -> 0f }
         if (wash > 0f) { val ground = MaterialTheme.colorScheme.background; Box(Modifier.fillMaxSize().drawBehind { drawRect(ground.copy(alpha = wash)) }) }
+        }
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         // Below the header the page is rows and lines of words (seasons, episodes, cast): the artwork
         // dims as the header scrolls away, so they never sit on a bright picture. Read only in drawing,
@@ -211,7 +215,7 @@ fun DetailsScreen(
                 if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / ScrollDimPx).coerceIn(0f, 1f)
             }
         }
-        val ground = MaterialTheme.colorScheme.background
+        val ground = if (look != null) lookGround(look, tint) else MaterialTheme.colorScheme.background
         Box(Modifier.fillMaxSize().drawBehind { drawRect(ground.copy(alpha = ScrollDimAlpha * dim.value)) })
 
         // An episode's people are its credits (none while it's a spoiler); a show's, with spoilers
@@ -256,7 +260,9 @@ fun DetailsScreen(
                         Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat, removeMadeTrack = removeMadeTrack,
                             season = if (seasonPage) state.seasons.getOrNull(state.selectedSeason) else null, fraction = fraction, start = start)
                     }
-                    when (showLayout) {
+                    if (look != null) androidx.compose.runtime.CompositionLocalProvider(LocalTint provides tint) {
+                        LookHeader(look, item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat, removeMadeTrack, people)
+                    } else when (showLayout) {
                         // Cinematic: the artwork has the screen's top to itself; the title sits low on it.
                         dev.nitrate.core.pages.ShowLayout.CINEMATIC -> Column { Spacer(Modifier.height(36.dp)); header(0.55f, PagePadding) }
                         // Poster and tabs: the poster and a few facts beside the title.
@@ -343,7 +349,7 @@ fun DetailsScreen(
             }
             // A film's or episode's chapters (Display → Details pages → Chapters).
             if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.nitrate.core.details.DetailsPart.CHAPTERS)) {
-                item(key = "chapters") { ChaptersRow(item, repository, onPlayFrom) }
+                item(key = "chapters") { if (look?.has(dev.nitrate.core.details.DetailsTouch.FILMSTRIP) == true) Filmstrip(item, repository, onPlayFrom) else ChaptersRow(item, repository, onPlayFrom) }
             }
             // How the dialogue sits in the mix (Display → Details pages → Mix), once the Companion has measured it.
             if (mix != null && prefs.shows(dev.nitrate.core.details.DetailsPart.MIX)) {
@@ -432,7 +438,10 @@ fun DetailsScreen(
                 }
             }
             if (people.isNotEmpty() && !tabbed) {
-                item(key = "cast") { CastRow(people, repository, peopleTitle) }
+                // Cast as faces: a film's beside its poster (shown there), else a row of faces in the cast's place.
+                if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) {
+                    if (!facesBesidePoster(look, item)) item(key = "cast") { Faces(people, repository, padded = true, title = peopleTitle) }
+                } else item(key = "cast") { CastRow(people, repository, peopleTitle) }
             }
 
             if (state.tracks.isNotEmpty()) {

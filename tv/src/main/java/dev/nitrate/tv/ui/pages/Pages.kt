@@ -528,7 +528,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         selected = false,
                         onClick = onDetails,
                         headlineContent = { Text(stringResource(R.string.pages_details_pages)) },
-                        supportingContent = { Text(dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label?.text() ?: stringResource(R.string.pages_your_own)) },
+                        supportingContent = { Text(dev.nitrate.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(R.string.pages_your_own)) },
                         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
@@ -572,21 +572,85 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         dev.nitrate.tv.ui.settings.ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profileName)
                     }
                 }
-                // Three ready-made sets, then each part on its own (spoilers still apply to all of them).
+                // The look of a film's, show's and episode's page: four ready-made looks, then each part to mix
+                // (any part changed reads "Your own"). Classic keeps the layouts below.
+                item(key = "look-heading") { Heading(stringResource(R.string.pages_look)) }
+                item(key = "looks") {
+                    val style = prefs.detailsStyle
+                    val matching = dev.nitrate.core.details.DetailsLook.matching(style)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            dev.nitrate.core.details.DetailsLook.entries.forEachIndexed { i, look ->
+                                FilterChip(
+                                    selected = matching == look,
+                                    onClick = { update { it.copy(detailsStyle = look.style) } },
+                                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                                ) { Text(look.label.text()) }
+                            }
+                        }
+                        Text(
+                            matching?.detail?.text() ?: stringResource(R.string.pages_your_own),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (!prefs.detailsStyle.classic) {
+                    item(key = "look-top") {
+                        val tops = dev.nitrate.core.details.DetailsTop.entries.filter { it != dev.nitrate.core.details.DetailsTop.CLASSIC }
+                        val top = prefs.detailsStyle.top
+                        ListItem(
+                            selected = false,
+                            onClick = { update { it.copy(detailsStyle = it.detailsStyle.copy(top = tops[(tops.indexOf(top) + 1) % tops.size])) } },
+                            headlineContent = { Text(stringResource(R.string.pages_look_top)) },
+                            supportingContent = { Text(top.detail.text()) },
+                            trailingContent = { Text("${top.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                        )
+                    }
+                    item(key = "look-title") {
+                        val titles = dev.nitrate.core.details.DetailsTitleStyle.entries
+                        val title = prefs.detailsStyle.title
+                        ListItem(
+                            selected = false,
+                            onClick = { update { it.copy(detailsStyle = it.detailsStyle.copy(title = titles[(title.ordinal + 1) % titles.size])) } },
+                            headlineContent = { Text(stringResource(R.string.pages_look_title)) },
+                            supportingContent = { Text(title.detail.text()) },
+                            trailingContent = { Text("${title.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                        )
+                    }
+                    item(key = "look-resume") {
+                        val resumes = dev.nitrate.core.details.ResumeStyle.entries
+                        val resume = prefs.detailsStyle.resume
+                        ListItem(
+                            selected = false,
+                            onClick = { update { it.copy(detailsStyle = it.detailsStyle.copy(resume = resumes[(resume.ordinal + 1) % resumes.size])) } },
+                            headlineContent = { Text(stringResource(R.string.pages_look_play)) },
+                            supportingContent = { Text(resume.detail.text()) },
+                            trailingContent = { Text("${resume.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                        )
+                    }
+                    dev.nitrate.core.details.DetailsTouch.entries.forEach { touch ->
+                        item(key = "look-touch-${touch.name}") {
+                            Toggle(touch.label.text(), touch.detail.text(), prefs.detailsStyle.has(touch)) {
+                                update { it.copy(detailsStyle = it.detailsStyle.toggled(touch)) }
+                            }
+                        }
+                    }
+                }
+                // Three ready-made sets of what the page shows, then each part on its own (spoilers still apply to all of them).
+                item(key = "shown-heading") { Heading(stringResource(R.string.pages_details_shown)) }
                 item(key = "presets") {
                     val matching = dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                        dev.nitrate.core.details.DetailsPreset.entries.forEachIndexed { i, preset ->
+                        dev.nitrate.core.details.DetailsPreset.entries.forEach { preset ->
                             FilterChip(
                                 selected = matching == preset,
                                 onClick = { update { it.copy(detailsOff = preset.off) } },
-                                modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                             ) { Text(preset.label.text()) }
                         }
                     }
                 }
-                // The page's layout: standard, centred, or with the file's facts in a panel (any theme).
-                item(key = "layout") {
+                // The classic page's layout: standard, centred, or with the file's facts in a panel (any theme).
+                if (prefs.detailsStyle.classic) item(key = "layout") {
                     val layouts = dev.nitrate.core.pages.DetailsLayout.entries
                     ListItem(
                         selected = false,
@@ -596,8 +660,8 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         trailingContent = { Text("${prefs.detailsLayout.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
-                // How a show's page and a season's page are arranged (any theme).
-                item(key = "show-layout") {
+                // How a classic show's page and any season's page are arranged (any theme).
+                if (prefs.detailsStyle.classic) item(key = "show-layout") {
                     val layouts = dev.nitrate.core.pages.ShowLayout.entries
                     ListItem(
                         selected = false,
