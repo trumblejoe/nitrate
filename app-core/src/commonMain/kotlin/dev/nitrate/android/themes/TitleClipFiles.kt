@@ -4,6 +4,7 @@ import dev.nitrate.android.files.File
 import dev.nitrate.android.nowMs
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.themes.ClipKind
+import dev.nitrate.core.themes.ClipTurn
 import dev.nitrate.core.themes.OpeningStatus
 import dev.nitrate.core.themes.PlayingClip
 import kotlinx.coroutines.sync.Mutex
@@ -21,7 +22,8 @@ data class ShownClip(val titleId: String, val clipId: String, val kind: ClipKind
  * that asked, so leaving the page stops it. Only the clip the server named for this user is ever
  * shown (never a file another profile on this device reached). A ready answer is asked again after
  * [READY_RECHECK_MS] (the user may have reached a later moment since), any other after [RECHECK_MS],
- * and [forget] (after Make now, Remove, Hide or Restore) asks at once. A child's profile gets only
+ * and [forget] (after Make now, Remove, Hide or Restore) asks at once. A film's moments take turns,
+ * a different one each visit ([PlayingClip.turns]). A child's profile gets only
  * clips the Companion marked calm. Past [maxBytes], the clips played longest ago are removed.
  */
 class TitleClipFiles(
@@ -29,11 +31,26 @@ class TitleClipFiles(
     private val folder: File,
     private val maxBytes: Long = MAX_BYTES,
     private val now: () -> Long = ::nowMs,
+    /** Where a film's moments start taking turns while the app runs (a random one, so every run doesn't open on the same). */
+    private val firstTurn: (Int) -> Int = { kotlin.random.Random.nextInt(it) },
 ) {
     private val lock = Mutex()
     private val asked = HashMap<String, Pair<PlayingClip, Long>>()
     private val shown = HashMap<String, ShownClip>()
     private val broken = HashSet<String>()
+
+    /** The next turn for each title (its key): which of its clips that take turns shows on the next visit. */
+    private val turn = HashMap<String, Int>()
+
+    /** The clips that take turns in [answer] (a film's moments), else its one clip; with [calmOnly], calm ones only. */
+    private fun turnsOf(answer: PlayingClip, calmOnly: Boolean): List<ClipTurn> {
+        if (answer.status != OpeningStatus.READY || answer.id == null) return emptyList()
+        val all = answer.turns.ifEmpty { listOfNotNull(answer.url?.let { ClipTurn(answer.id!!, it, answer.bytes, answer.calm) }) }
+        return if (calmOnly) all.filter { it.calm } else all
+    }
+
+    /** The clip whose turn is next behind [titleId] among [turns]. */
+    private fun nextOf(key: String, turns: List<ClipTurn>): Int = (turn.getOrPut(key) { if (turns.size > 1) firstTurn(turns.size) else 0 }) % turns.size
 
     /** The answer kept for [key]: a ready clip's for [READY_RECHECK_MS], any other for [RECHECK_MS]. */
     private fun answerFor(key: String): PlayingClip? = asked[key]?.let { (answer, at) ->
@@ -51,14 +68,19 @@ class TitleClipFiles(
 
     /** [titleId]'s clip when already known (no asking); with [calmOnly] (a child's profile), only one known to be calm. */
     fun known(titleId: String, calmOnly: Boolean = false): ThemeVideo? {
-        val answer = asked[key(titleId, calmOnly)]?.first ?: return null
-        if (calmOnly && !answer.calm) return null
-        return answer.takeIf { it.status == OpeningStatus.READY }?.id?.let { fileOf(titleId, it) }?.takeIf { it.name !in broken }?.let(::video)
+        val key = key(titleId, calmOnly)
+        val answer = asked[key]?.first ?: return null
+        val turns = turnsOf(answer, calmOnly).ifEmpty { return null }
+        // Read only (this is asked while drawing): turns not started yet are started by [get].
+        val next = if (turns.size == 1) 0 else turn[key]?.let { it % turns.size } ?: return null
+        return fileOf(titleId, turns[next].id)?.takeIf { it.name !in broken }?.let(::video)
     }
 
     /**
      * [titleId]'s clip for this user: the kept file, or downloaded now when the server names one not
-     * kept yet; null when there's none. With [calmOnly] (a child's profile), only one marked calm.
+     * kept yet; null when there's none. With [calmOnly] (a child's profile), only one marked calm. A
+     * film's moments take turns: each call (a visit to its page) shows the next one, downloaded the
+     * first time its turn comes.
      */
     suspend fun get(titleId: String, calmOnly: Boolean = false): ThemeVideo? = lock.withLock {
         val key = key(titleId, calmOnly)
@@ -66,13 +88,18 @@ class TitleClipFiles(
             // Couldn't ask: what the server said last.
             ?: asked[key]?.first
             ?: return@withLock null
-        if (calmOnly && !answer.calm) return@withLock null
-        val id = answer.id?.takeIf { answer.status == OpeningStatus.READY } ?: return@withLock null
-        val file = fileOf(titleId, id) ?: answer.url?.let { download(titleId, id, it) }
-        file?.takeIf { it.name !in broken }?.also {
-            it.setLastModified(now())
-            shown[key(titleId, false)] = ShownClip(titleId, id, answer.kind ?: ClipKind.MOMENT)
-        }?.let(::video)
+        val turns = turnsOf(answer, calmOnly).ifEmpty { return@withLock null }
+        val next = nextOf(key, turns)
+        val pick = turns[next]
+        // Its turn: kept, or downloaded now; one that can't be had gives its turn to one that's kept.
+        val chosen = (fileOf(titleId, pick.id) ?: download(titleId, pick.id, pick.url))?.takeIf { it.name !in broken }?.let { pick to it }
+            ?: turns.firstNotNullOfOrNull { t -> fileOf(titleId, t.id)?.takeIf { it.name !in broken }?.let { t to it } }
+            ?: return@withLock null
+        turn[key] = next + 1
+        val (clip, file) = chosen
+        file.setLastModified(now())
+        shown[key(titleId, false)] = ShownClip(titleId, clip.id, answer.kind ?: ClipKind.MOMENT)
+        video(file)
     }
 
     /** The clip shown last behind [titleId], for Remove and Hide for me; null when none was. */

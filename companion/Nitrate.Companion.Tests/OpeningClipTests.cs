@@ -201,6 +201,18 @@ public class OpeningClipTests
         Assert.Equal((96_000L, 116_000L), Nitrate.Companion.Moments.MomentRules.ClipAround(100_000));
         // Too short for a moment.
         Assert.Empty(Nitrate.Companion.Moments.MomentRules.Times(60_000, true));
+        // A film's extra moments: each from its own quarter of the window, none starting within a minute of another, each kept under its own stable key.
+        var parts = Enumerable.Range(0, Nitrate.Companion.Moments.MomentRules.FilmExtras).Select(p => Nitrate.Companion.Moments.MomentRules.Times(Hour, true, p)).ToList();
+        Assert.All(parts, p => Assert.Equal(Nitrate.Companion.Moments.MomentRules.Candidates, p.Count));
+        Assert.All(parts[0], t => Assert.InRange(t, 288_000L, 531_000L));
+        Assert.All(parts[3], t => Assert.InRange(t, 1_017_000L, 1_260_000L));
+        Assert.True(Nitrate.Companion.Moments.MomentRules.TooClose(600_000, new[] { 640_000L }));
+        Assert.False(Nitrate.Companion.Moments.MomentRules.TooClose(600_000, new[] { 700_000L }));
+        var film = Guid.NewGuid();
+        var keys = Enumerable.Range(0, Nitrate.Companion.Moments.MomentRules.FilmExtras).Select(p => Nitrate.Companion.Moments.MomentRules.ExtraKey(film, p)).ToList();
+        Assert.Equal(keys.Count, keys.Distinct().Count());
+        Assert.Equal(keys[2], Nitrate.Companion.Moments.MomentRules.ExtraKey(film, 2));
+        Assert.DoesNotContain(film, keys);
         // A film is its own source; a show's are its first season's first episodes.
         Assert.Equal(new[] { "film" }, Nitrate.Companion.Moments.MomentRules.SourcesOf(true, "film", Array.Empty<string>(), _ => null, _ => null));
     }

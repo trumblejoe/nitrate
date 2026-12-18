@@ -3803,6 +3803,13 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.effects.TitleClipPanel(c, "series-1", onDismiss = {})
     }
 
+    // A film: its moments take turns, one each visit.
+    @Test fun titleClipPanelFilm() = shoot("tv-title-clip-panel-film", act = {
+        repeat(8) { if (!focusedHasText("Starting at 18:50")) press("down") }
+    }) { c ->
+        dev.nitrate.tv.ui.effects.TitleClipPanel(c, "m2", onDismiss = {})
+    }
+
     // Choosing a moment: its preview, with Hide for me and Remove.
     @Test fun titleClipPreview() = shoot("tv-title-clip-preview", act = {
         repeat(12) { if (!focusedHasText("First moment")) press("down") }

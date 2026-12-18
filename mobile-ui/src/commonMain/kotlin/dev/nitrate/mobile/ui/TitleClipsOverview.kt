@@ -319,7 +319,7 @@ internal fun itemTitle(i: TitleClipItem, film: Boolean): String = when (i.kind) 
     }
 }
 
-/** The lines under an item: where it stands, where it's from, calm, the filter's reason, and its marks (playing for you, hidden for you, not reached yet). */
+/** The lines under an item: where it stands, where it's from, calm, the filter's reason, and its marks (playing for you, taking turns, hidden for you, not reached yet). */
 @Composable
 private fun itemLines(i: TitleClipItem, d: TitleClipDetail): List<String> = buildList {
     if (i.clip) add(statusWords(i.status, i.kind == TitleClipItemKind.OPENING, i.megabytes.takeIf { i.status == OpeningStatus.READY }))
@@ -329,7 +329,11 @@ private fun itemLines(i: TitleClipItem, d: TitleClipDetail): List<String> = buil
         if (i.calm) add(stringResource(Res.string.title_clips_calm))
     }
     i.why?.let { add(stringResource(Res.string.title_clips_why, it)) }
-    if (i.clip && i.id != null && i.id == d.playing) add(stringResource(Res.string.title_clips_mark_playing))
+    if (i.clip && i.id != null) {
+        // A film's moments take turns, one each visit; anything else plays alone.
+        if (d.turns.size > 1 && i.id in d.turns) add(stringResource(Res.string.title_clips_mark_turns))
+        else if (i.id == d.playing) add(stringResource(Res.string.title_clips_mark_playing))
+    }
     if (i.hidden) add(stringResource(Res.string.title_clips_mark_hidden))
     if (!i.reached) add(stringResource(Res.string.title_clips_mark_not_reached))
 }

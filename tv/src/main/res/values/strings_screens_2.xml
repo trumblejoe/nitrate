@@ -1015,6 +1015,7 @@
     <string name="title_clips_item_first_moment">First moment</string>
     <string name="title_clips_item_moment_from">Moment from %1$s</string>
     <string name="title_clips_mark_playing">Plays behind this title for you now</string>
+    <string name="title_clips_mark_turns">One of the moments that take turns behind this title for you, a different one each visit</string>
     <string name="title_clips_mark_hidden">Hidden for you</string>
     <string name="title_clips_mark_not_reached">Not reached yet</string>
     <string name="title_clips_unhide">Show my hidden clips</string>

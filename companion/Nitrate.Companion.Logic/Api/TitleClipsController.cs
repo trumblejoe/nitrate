@@ -45,7 +45,14 @@ public record TitleClipsOut(bool Cutouts, bool Openings, bool Moments, int Start
 /// <param name="Id">The clip's id when ready (its file: GET /Nitrate/TitleClips/{itemId}/Clip/{id}; a new id is a new clip).</param>
 /// <param name="Bytes">Its size.</param>
 /// <param name="Calm">Calm enough for a child's profile.</param>
-public record PlayingClipOut(string Status, string? Kind, string? Id, long Bytes, bool Calm);
+/// <param name="Turns">The clips that take turns, one each visit (a film's moments; a show's one clip), the first of them the one above.</param>
+public record PlayingClipOut(string Status, string? Kind, string? Id, long Bytes, bool Calm, IReadOnlyList<PlayingTurnOut>? Turns = null);
+
+/// <summary>One clip that takes its turn behind a title.</summary>
+/// <param name="Id">Its id (its file: GET /Nitrate/TitleClips/{itemId}/Clip/{id}).</param>
+/// <param name="Bytes">Its size.</param>
+/// <param name="Calm">Calm enough for a child's profile.</param>
+public record PlayingTurnOut(string Id, long Bytes, bool Calm);
 
 /// <summary>One thing made for a title: an opening, a moment or a cutout, every kind alike.</summary>
 /// <param name="Kind">"opening", "moment" or "cutout".</param>
@@ -75,11 +82,12 @@ public record TitleClipItemOut(string Kind, string? Id, string Status, string? F
 /// <param name="CutoutsOn">Whether the admin has cutouts made.</param>
 /// <param name="Items">Its opening, moments (the first, then later ones in airing order) and cutouts; for anyone but an administrator, only what they've reached.</param>
 /// <param name="Playing">The id of the clip that plays behind it for the caller.</param>
+/// <param name="Turns">The ids of the clips that take turns behind it for the caller, one each visit (a film's moments).</param>
 /// <param name="Removed">How many things an administrator removed (Restore brings them back).</param>
 /// <param name="Hidden">How many of its clips the caller hid ("Show hidden clips" brings them back for them).</param>
 /// <param name="CutoutsSaid">What the cutouts' last making said, in English.</param>
 /// <param name="CutoutsProblem">Why no cutouts could be made, in English.</param>
-public record TitleClipOut(Guid ItemId, string Name, string Kind, bool Off, bool Making, bool Admin, bool OpeningsOn, bool MomentsOn, bool CutoutsOn, IReadOnlyList<TitleClipItemOut> Items, string? Playing, int Removed, int Hidden, string? CutoutsSaid, string? CutoutsProblem);
+public record TitleClipOut(Guid ItemId, string Name, string Kind, bool Off, bool Making, bool Admin, bool OpeningsOn, bool MomentsOn, bool CutoutsOn, IReadOnlyList<TitleClipItemOut> Items, string? Playing, int Removed, int Hidden, string? CutoutsSaid, string? CutoutsProblem, IReadOnlyList<string>? Turns = null);
 
 /// <summary>The per-title switch.</summary>
 /// <param name="Off">True to turn the title's clips and cutouts off.</param>
@@ -222,7 +230,8 @@ public class TitleClipsController : ControllerBase
             }
         }
 
-        var playing = off ? null : _choice.Playing(title, user, false).Clip?.Clip.Id;
+        var (now, _, turns) = off ? (null, string.Empty, Array.Empty<TitleClipHeld>()) : _choice.Playing(title, user, false);
+        var playing = now?.Clip.Id;
         var removed = clips.Count(h => h.Clip.Status == OpeningStatus.Removed) + _cutouts.RemovedCount(title.Id);
         var hidden = clips.Count(h => h.Clip.Id is { } id && _hidden.IsHidden(user.Id, id));
         var cutoutSet = _cutouts.Get(title.Id);
@@ -241,7 +250,8 @@ public class TitleClipsController : ControllerBase
             admin ? removed : 0,
             hidden,
             cutoutSet?.Said,
-            cutoutSet?.Problem));
+            cutoutSet?.Problem,
+            turns.Select(t => t.Clip.Id!).ToList()));
     }
 
     /// <summary>
@@ -263,9 +273,9 @@ public class TitleClipsController : ControllerBase
             return NotFound();
         }
 
-        var (clip, status) = _choice.Playing(title, user, calm);
+        var (clip, status, turns) = _choice.Playing(title, user, calm);
         return Ok(clip is { Clip: var c }
-            ? new PlayingClipOut(OpeningStatus.Ready, clip.Kind, c.Id, c.Bytes, c.Calm)
+            ? new PlayingClipOut(OpeningStatus.Ready, clip.Kind, c.Id, c.Bytes, c.Calm, turns.Select(t => new PlayingTurnOut(t.Clip.Id!, t.Clip.Bytes, t.Clip.Calm)).ToList())
             : new PlayingClipOut(status, null, null, 0, false));
     }
 

@@ -517,7 +517,7 @@ class FakeServer : MediaServer {
     /** Whether [titleClip] answers as an administrator (Remove, Restore, Make now) or as anyone else (Hide for me). */
     var titleClipAdmin = true
 
-    override suspend fun titleClip(itemId: String) = dev.nitrate.core.themes.TitleClipDetail(
+    override suspend fun titleClip(itemId: String) = if (itemId == "m2") filmClips() else dev.nitrate.core.themes.TitleClipDetail(
         id = "series-1", name = "The Night Reel", film = false, off = false, making = false, admin = titleClipAdmin,
         items = listOf(
             dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.OPENING, dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, from = "S1E1", why = "weapon 0.47 at 1:12"),
@@ -530,6 +530,18 @@ class FakeServer : MediaServer {
         ).filter { titleClipAdmin || it.reached },
         playing = "m1", removed = 2, hidden = 1,
         cutoutsSaid = "6 made; too small (3), kept out by the filter: blood",
+    )
+
+    // A film: its moments take turns, one each visit.
+    private fun filmClips() = dev.nitrate.core.themes.TitleClipDetail(
+        id = "m2", name = "Harbour Lights", film = true, off = false, making = false, admin = titleClipAdmin,
+        items = listOf(
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "f1", "https://example.invalid/f1", startMs = 402_000, bytes = 3_100_000, calm = true, first = true),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "f2", "https://example.invalid/f2", startMs = 655_000, bytes = 2_800_000),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.KEPT_OUT, why = "fight 0.51 at 15:40"),
+            dev.nitrate.core.themes.TitleClipItem(dev.nitrate.core.themes.TitleClipItemKind.MOMENT, dev.nitrate.core.themes.OpeningStatus.READY, "f4", "https://example.invalid/f4", startMs = 1_130_000, bytes = 3_300_000, calm = true),
+        ),
+        playing = "f1", turns = listOf("f1", "f2", "f4"),
     )
 
     override suspend fun makeTitleClipsNow(itemId: String) {}

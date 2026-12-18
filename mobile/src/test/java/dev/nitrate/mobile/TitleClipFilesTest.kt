@@ -179,6 +179,29 @@ class TitleClipFilesTest {
     }
 
     @Test
+    fun aFilmsMomentsTakeTurnsOneEachVisit() = runBlocking {
+        val folder = File(temp.root.absolutePath + "/clips")
+        val turns = listOf("m1", "m2", "m3").map { dev.nitrate.core.themes.ClipTurn(it, "http://server/Nitrate/TitleClips/film-1/Clip/$it", 100, calm = it != "m2") }
+        val server = Server(PlayingClip(OpeningStatus.READY, ClipKind.MOMENT, "m1", turns[0].url, 100, calm = true, turns = turns))
+        val clips = TitleClipFiles(server, folder, firstTurn = { 0 })
+        // Each visit the next one, downloaded the first time its turn comes, then round again.
+        assertTrue(clips.get("film-1")!!.url.endsWith("film-1.m1.mp4"))
+        assertTrue(clips.get("film-1")!!.url.endsWith("film-1.m2.mp4"))
+        assertEquals("m2", clips.shownFor("film-1")?.clipId)
+        // What shows at once on the next visit is the one whose turn it is, once it's kept.
+        assertNull(clips.known("film-1"))
+        assertTrue(clips.get("film-1")!!.url.endsWith("film-1.m3.mp4"))
+        assertTrue(clips.known("film-1")!!.url.endsWith("film-1.m1.mp4"))
+        assertTrue(clips.get("film-1")!!.url.endsWith("film-1.m1.mp4"))
+        assertEquals(3, server.downloads)
+        assertEquals(1, server.asked)
+        // A child's profile: only the calm ones take turns.
+        val calm = TitleClipFiles(server, folder, firstTurn = { 0 })
+        val seen = List(4) { calm.get("film-1", calmOnly = true)!!.url.substringAfterLast('/') }
+        assertEquals(listOf("film-1.m1.mp4", "film-1.m3.mp4", "film-1.m1.mp4", "film-1.m3.mp4"), seen)
+    }
+
+    @Test
     fun windowsPathsMakeFileAddressesToo() {
         assertEquals("file:///C:/Users/Joe/AppData/clips/a.b.mp4", TitleClipFiles.fileUrl("C:\\Users\\Joe\\AppData\\clips\\a.b.mp4"))
         assertEquals("file:///data/user/0/x/files/clips/a%20b.mp4", TitleClipFiles.fileUrl("/data/user/0/x/files/clips/a b.mp4"))

@@ -98,7 +98,12 @@ data class PlayingClip(
     val url: String? = null,
     val bytes: Long = 0,
     val calm: Boolean = false,
+    /** The clips that take turns, one each visit (a film's moments), the first the one above; empty means only that one. */
+    val turns: List<ClipTurn> = emptyList(),
 )
+
+/** One clip taking its turn behind a title: its id, address, size and whether it's calm. */
+data class ClipTurn(val id: String, val url: String, val bytes: Long = 0, val calm: Boolean = false)
 
 /** A size in megabytes, to one decimal place ("7.4"). */
 fun megabytesOf(bytes: Long): String = ((bytes * 10 + 524_288) / 1_048_576).let { "${it / 10}.${it % 10}" }
@@ -193,6 +198,8 @@ data class TitleClipDetail(
     val cutoutsOn: Boolean = true,
     val cutoutsSaid: String? = null,
     val cutoutsProblem: String? = null,
+    /** The clips that take turns behind the title for this user, one each visit (a film's moments). */
+    val turns: List<String> = emptyList(),
 ) {
     val opening: TitleClipItem? get() = items.firstOrNull { it.kind == TitleClipItemKind.OPENING }
     val moments: List<TitleClipItem> get() = items.filter { it.kind == TitleClipItemKind.MOMENT }

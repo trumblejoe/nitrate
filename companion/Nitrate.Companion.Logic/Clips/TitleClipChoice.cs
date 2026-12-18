@@ -163,7 +163,7 @@ public sealed class TitleClipChoice
     public bool Reached(User user, TitleClipHeld clip) =>
         clip.First || clip.Episode is not { } e || Reached(user, e, clip.Clip.StartMs + (long)MomentRules.ClipLength.TotalMilliseconds);
 
-    /// <summary>Every clip record of [title]: its opening (a show's), its first moment and its later moments, in that order (later ones in airing order).</summary>
+    /// <summary>Every clip record of [title]: its opening (a show's), its first moment and its later moments, in that order (a show's later ones in airing order, a film's by where they start).</summary>
     public IReadOnlyList<TitleClipHeld> All(BaseItem title)
     {
         var held = new List<TitleClipHeld>();
@@ -177,7 +177,13 @@ public sealed class TitleClipChoice
             held.Add(new TitleClipHeld("moment", first, _moments.Clips, EpisodeOf(first.Episode), true));
         }
 
-        if (title is Series)
+        if (title is Movie)
+        {
+            held.AddRange(_moments.LaterOf(title.Id)
+                .Select(l => new TitleClipHeld("moment", l.Value, _moments.Later, null, false))
+                .OrderBy(h => h.Clip.StartMs));
+        }
+        else if (title is Series)
         {
             held.AddRange(_moments.LaterOf(title.Id)
                 .Select(l => new TitleClipHeld("moment", l.Value, _moments.Later, EpisodeOf(l.Key), false))
@@ -195,16 +201,17 @@ public sealed class TitleClipChoice
 
     /// <summary>
     /// What plays behind [title] for [user] ([calm]: only calm clips): null with "off" when the admin
-    /// turned everything off for it, or with "waiting" when nothing is ready for them yet. Asking moves
+    /// turned everything off for it, or with "waiting" when nothing is ready for them yet; and the
+    /// clips that take turns (a film's every moment, one each visit; a show's the one chosen). Asking moves
     /// the title up tonight's list.
     /// </summary>
-    public (TitleClipHeld? Clip, string Status) Playing(BaseItem title, User user, bool calm)
+    public (TitleClipHeld? Clip, string Status, IReadOnlyList<TitleClipHeld> Turns) Playing(BaseItem title, User user, bool calm)
     {
         var openingsOn = title is Series && _openings.Settings.On;
         var momentsOn = _moments.Clips.Settings.On;
         if (_switches.IsOff(title.Id) || (!openingsOn && !momentsOn))
         {
-            return (null, "off");
+            return (null, "off", Array.Empty<TitleClipHeld>());
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -226,7 +233,9 @@ public sealed class TitleClipChoice
         var later = usable.Where(h => h.Kind == "moment" && !h.First && Reached(user, h))
             .Select(h => (h, h.Episode!.ParentIndexNumber ?? 0, h.Episode!.IndexNumber ?? 0));
         var chosen = TitleClipRules.Pick(opening, first, later);
-        return (chosen, chosen != null ? OpeningStatus.Ready : OpeningStatus.Waiting);
+        // A film's moments all come from early on: every one takes its turn, one each visit.
+        IReadOnlyList<TitleClipHeld> turns = title is Movie ? usable : chosen is null ? Array.Empty<TitleClipHeld>() : new[] { chosen };
+        return (chosen, chosen != null ? OpeningStatus.Ready : OpeningStatus.Waiting, turns);
     }
 
     /// <summary>The file of clip [id] (an opening or a moment), when it's kept.</summary>
