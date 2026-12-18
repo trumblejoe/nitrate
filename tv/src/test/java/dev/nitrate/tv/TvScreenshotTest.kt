@@ -2408,6 +2408,28 @@ class TvScreenshotTest {
     /** Moments, down in its filmstrip: the chapter Resume starts in marked, those before it dimmed. */
     @Test fun detailsLookFilmstrip() = lookShot("tv-details-look-filmstrip", dev.nitrate.core.details.DetailsLook.MOMENTS.style, act = { press("down", "down", "down") })
 
+    /**
+     * A details look's Audio button: its tracks open beside it (an `AnchoredPanel` under the button, the page
+     * still in view around it), not in the side panel; OK on one picks it and the button says so.
+     */
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    @Test fun detailsLookAudioBesideItsButton() = lookShot("tv-details-look-audio", dev.nitrate.core.details.DetailsLook.POSTER.style, act = {
+        settle(600)
+        chooseExact("Audio")
+        check(compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().isNotEmpty()) { "Audio's tracks open" }
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/tv-details-look-audio-open.png")
+    })
+
+    /** A details look's More: its list opens beside the button, the page in view around it. */
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    @Test fun detailsLookMoreBesideItsButton() = lookShot("tv-details-look-more", dev.nitrate.core.details.DetailsLook.POSTER.style, act = {
+        settle(600)
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasContentDescription("More")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(600)
+        compose.onAllNodesWithText("How it plays").onFirst().assertExists()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/tv-details-look-more-open.png")
+    })
+
     /** A film not started: Play alone (no time left, no progress), in each look. */
     @Test fun detailsLookPosterNotStarted() = lookShot("tv-details-look-poster-new", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "m2")
     @Test fun detailsLookMomentsNotStarted() = lookShot("tv-details-look-moments-new", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "m2")

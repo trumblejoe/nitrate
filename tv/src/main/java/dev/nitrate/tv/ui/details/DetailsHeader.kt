@@ -1,6 +1,8 @@
 package dev.nitrate.tv.ui.details
 
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
@@ -317,8 +319,8 @@ internal fun WhereItBelongs(item: MediaItem, state: DetailsState, onOpen: (Media
 
 /** One of what Play starts with as a small button: what it is above what's chosen. */
 @Composable
-private fun ChoiceButton(label: String, value: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
+private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1)
             Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
@@ -373,16 +375,20 @@ internal fun StartsWithLine(
     val scope = rememberCoroutineScope()
     // Free to run a little past the column (whose width the paragraphs keep), so a long line isn't cut short.
     val centred = dev.nitrate.tv.ui.components.LocalCentred.current
+    // Where each button is, so its choices open beside it.
+    val anchors = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
+    fun at(key: String) = Modifier.onGloballyPositioned { anchors[key] = it.boundsInWindow() }
+    val anchorFor = { key: String -> if (asButtons) anchors[key] else null }
     if (asButtons) androidx.compose.foundation.layout.Row(
         Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (s != null && tracksShown) {
-            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text()) { picking = "audio" }
-            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text()) { picking = "subtitles" }
+            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text(), at("audio")) { picking = "audio" }
+            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text(), at("subtitles")) { picking = "subtitles" }
         }
-        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName) { picking = "version" }
-        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName) { picking = "chat" }
+        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName, at("version")) { picking = "version" }
+        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName, at("chat")) { picking = "chat" }
     } else Crumb(
         parts.joinToString("   ·   "),
         Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true)
@@ -419,6 +425,7 @@ internal fun StartsWithLine(
                     picking = null
                     scope.launch { setup = runCatching { removeMadeTrack(playTarget, s, choice) }.getOrNull() ?: s }
                 }),
+                anchor = anchorFor(picking!!),
             )
         }
         "chat" -> if (chatFor != null && chat != null) {
@@ -431,7 +438,7 @@ internal fun StartsWithLine(
             suspend fun reload() { threads = chat.threads(chatFor) }
             LaunchedEffect(chatFor.id) { if (threads == null) reload() }
             val first = remember { FocusRequester() }
-            dev.nitrate.tv.ui.lists.TvDialog({ picking = null }) {
+            dev.nitrate.tv.ui.lists.ChoicesPanel(anchorFor("chat"), { picking = null }) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.details_header_chat), style = MaterialTheme.typography.headlineSmall)
                 fun pick(p: dev.nitrate.core.companion.ChatPick) { dev.nitrate.android.playback.ChatChoices.choose(chatFor.id, p); picking = null }
                 val off = dev.nitrate.core.companion.ChatPick.Off
@@ -514,7 +521,7 @@ internal fun StartsWithLine(
                         }
                     }
                 }
-            }
+            } }
             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
             asking?.let { g ->
                 dev.nitrate.tv.ui.lists.TvDialog({ asking = null }) {
@@ -545,7 +552,7 @@ internal fun StartsWithLine(
         }
         "version" -> {
             val first = remember { FocusRequester() }
-            dev.nitrate.tv.ui.lists.TvDialog({ picking = null }) {
+            dev.nitrate.tv.ui.lists.ChoicesPanel(anchorFor("version"), { picking = null }) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.details_header_which_version), style = MaterialTheme.typography.headlineSmall)
                 val choices = listOf<Pair<String?, String>>(null to stringResource(R.string.details_header_auto_best)) + item.versions.map { it.id to it.label.text() }
                 choices.forEachIndexed { i, (id, name) ->
@@ -556,7 +563,7 @@ internal fun StartsWithLine(
                         modifier = if (id == version || (i == 0 && version == null)) Modifier.focusRequester(first) else Modifier,
                     )
                 }
-            }
+            } }
             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         }
     }

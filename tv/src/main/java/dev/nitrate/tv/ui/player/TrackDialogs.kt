@@ -36,14 +36,16 @@ fun TrackDialog(
     onDismiss: () -> Unit,
     /** Admins on a details page: removes a track Nitrate made (a second press confirms). */
     onRemove: ((TrackChoice) -> Unit)? = null,
+    /** The button it opened from (its bounds in the window): the list opens beside it, else in the side panel. */
+    anchor: androidx.compose.ui.geometry.Rect? = null,
 ) {
     val focus = remember { FocusRequester() }
     var confirming by remember { mutableStateOf<Int?>(null) }
-    dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 520) {
+    dev.nitrate.tv.ui.lists.ChoicesPanel(anchor, onDismiss, width = 520) {
         Column(Modifier.fillMaxWidth()) {
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
             if (choices.isEmpty()) Text(stringResource(R.string.track_dialogs_no_tracks), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LazyColumn {
+            LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(choices, key = { it.index }) { choice ->
                     val isSelected = choice.index == selected
                     ListItem(

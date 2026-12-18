@@ -66,6 +66,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -186,9 +188,11 @@ internal fun LookHeader(
     // What Play starts: the film or episode itself, a show's next episode.
     val target: MediaItem? = if (item.kind == ItemKind.SERIES) state.nextUp ?: state.episodes.firstOrNull { !it.isMissing } else item
     var moreOpen by remember { mutableStateOf(false) }
+    // Where More is, so its list opens beside it.
+    val moreAt = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val parts = LookParts(
         style, item, target, repository, state, vm, playFocus, onPlay, onOpen, people,
-        openMore = { moreOpen = true }, trackSetup = trackSetup, pickTrack = pickTrack, chat = chat, removeMadeTrack = removeMadeTrack,
+        openMore = { moreOpen = true }, moreAt = moreAt, trackSetup = trackSetup, pickTrack = pickTrack, chat = chat, removeMadeTrack = removeMadeTrack,
     )
     when (style.top) {
         DetailsTop.POSTER -> Row(Modifier.fillMaxWidth().padding(start = PagePadding + 12.dp, end = PagePadding, top = 64.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
@@ -212,7 +216,7 @@ internal fun LookHeader(
         }
     }
     if (moreOpen) MorePanel(item, repository, target, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) },
-        onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }, places = placesOf(item, null, state, onOpen)) { moreOpen = false }
+        onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }, places = placesOf(item, null, state, onOpen), anchor = moreAt.value) { moreOpen = false }
 }
 
 /**
@@ -242,6 +246,7 @@ private class LookParts(
     val onOpen: (MediaItem) -> Unit,
     val people: List<Person>,
     val openMore: () -> Unit,
+    val moreAt: androidx.compose.runtime.MutableState<androidx.compose.ui.geometry.Rect?>,
     val trackSetup: (suspend (MediaItem) -> dev.nitrate.core.playback.TrackSetup)?,
     val pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup,
     val chat: dev.nitrate.android.playback.DetailsChat?,
@@ -338,7 +343,8 @@ private class LookParts(
                 if (item.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 stringResource(R.string.details_header_favourite), active = item.user.isFavorite, onClick = vm::toggleFavorite,
             )
-            LabelledAction(Icons.Filled.MoreVert, stringResource(R.string.details_header_more), onClick = openMore)
+            LabelledAction(Icons.Filled.MoreVert, stringResource(R.string.details_header_more), onClick = openMore,
+                at = { moreAt.value = it })
         }
         // A show: when what Play starts would end, under the row so it never pushes More off the screen
         // (a film's or episode's is in its meta line).
@@ -472,12 +478,12 @@ private fun ResumeFrame(target: MediaItem, item: MediaItem, resumeMs: Long, repo
 
 /** A round button with its name always under it (the looks never hide what a button is). */
 @Composable
-private fun LabelledAction(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+private fun LabelledAction(icon: ImageVector, label: String, active: Boolean = false, at: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, onClick: () -> Unit) {
     Column(Modifier.width(68.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // As tall as the Play pill beside it, so the two line up.
         OutlinedIconButton(
             onClick = onClick,
-            modifier = Modifier.size(56.dp),
+            modifier = Modifier.size(56.dp).then(if (at != null) Modifier.onGloballyPositioned { at(it.boundsInWindow()) } else Modifier),
             shape = dev.nitrate.tv.ui.theme.themedIconShape(),
             border = dev.nitrate.tv.ui.theme.themedIconOutline(),
         ) { Icon(icon, contentDescription = label, modifier = Modifier.size(26.dp), tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
