@@ -161,8 +161,8 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
 @kotlinx.serialization.Serializable internal data class CutoutsDto(val cutouts: List<CutoutDto> = emptyList(), val making: Boolean = false)
 @kotlinx.serialization.Serializable internal data class CutoutDto(val id: String, val place: ScenePlaceDto? = null)
 @kotlinx.serialization.Serializable internal data class ScenePlaceDto(val left: Double, val top: Double, val width: Double, val height: Double)
-@kotlinx.serialization.Serializable internal data class PlayingClipDto(val status: String = "off", val kind: String? = null, val id: String? = null, val bytes: Long = 0, val calm: Boolean = false, val turns: List<PlayingTurnDto>? = null)
-@kotlinx.serialization.Serializable internal data class PlayingTurnDto(val id: String, val bytes: Long = 0, val calm: Boolean = false)
+@kotlinx.serialization.Serializable internal data class PlayingClipDto(val status: String = "off", val kind: String? = null, val id: String? = null, val bytes: Long = 0, val calm: Boolean = false, val turns: List<PlayingTurnDto>? = null, val focusX: Double? = null, val focusY: Double? = null)
+@kotlinx.serialization.Serializable internal data class PlayingTurnDto(val id: String, val bytes: Long = 0, val calm: Boolean = false, val focusX: Double? = null, val focusY: Double? = null)
 @kotlinx.serialization.Serializable internal data class TitleClipLineDto(val itemId: String, val name: String = "", val kind: String = "series", val off: Boolean = false, val making: Boolean = false, val opening: String? = null, val moment: String = "waiting", val moments: Int = 0, val cutouts: Int = 0, val tier: String? = null)
 @kotlinx.serialization.Serializable internal data class TitleClipsDto(val cutouts: Boolean = false, val openings: Boolean = false, val moments: Boolean = false, val startHour: Int = 2, val endHour: Int = 6, val admin: Boolean = false, val titles: List<TitleClipLineDto> = emptyList())
 @kotlinx.serialization.Serializable internal data class TitleClipItemDto(val kind: String = "moment", val id: String? = null, val status: String = "waiting", val from: String? = null, val startMs: Long = 0, val bytes: Long = 0, val calm: Boolean = false, val first: Boolean = false, val backdrop: Boolean = false, val reached: Boolean = true, val hidden: Boolean = false, val why: String? = null, val forRoom: Boolean = false)
@@ -494,11 +494,15 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         val status = openingStatus(dto.status)
         val id = dto.id?.takeIf { status == dev.nitrate.core.themes.OpeningStatus.READY }
         val kind = if (dto.kind == "opening") dev.nitrate.core.themes.ClipKind.OPENING else dev.nitrate.core.themes.ClipKind.MOMENT
-        val turns = if (id == null) emptyList() else dto.turns.orEmpty().map { dev.nitrate.core.themes.ClipTurn(it.id, clipUrl(itemId, it.id), it.bytes, it.calm) }
-        dev.nitrate.core.themes.PlayingClip(status, kind.takeIf { id != null }, id, id?.let { clipUrl(itemId, it) }, dto.bytes, dto.calm, turns)
+        val turns = if (id == null) emptyList() else dto.turns.orEmpty().map { dev.nitrate.core.themes.ClipTurn(it.id, clipUrl(itemId, it.id), it.bytes, it.calm, focusOf(it.focusX, it.focusY)) }
+        dev.nitrate.core.themes.PlayingClip(status, kind.takeIf { id != null }, id, id?.let { clipUrl(itemId, it) }, dto.bytes, dto.calm, turns, focusOf(dto.focusX, dto.focusY))
     } catch (e: ClientRequestException) {
         if (e.response.status == HttpStatusCode.NotFound) dev.nitrate.core.themes.PlayingClip(dev.nitrate.core.themes.OpeningStatus.OFF) else throw e
     }
+
+    /** Where a clip's people are, when the Companion found them (both within the picture). */
+    private fun focusOf(x: Double?, y: Double?) =
+        if (x != null && y != null && x in 0.0..1.0 && y in 0.0..1.0) dev.nitrate.core.themes.ClipFocus(x.toFloat(), y.toFloat()) else null
 
     private fun clipUrl(itemId: String, clipId: String) = client.url("Nitrate", "TitleClips", itemId, "Clip", clipId)
 

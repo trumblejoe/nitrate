@@ -50,7 +50,10 @@ public static class OpeningStatus
 /// <param name="StartMs">Where in <paramref name="Episode"/> it starts.</param>
 /// <param name="Owner">For a show's later moment (kept by its episode): the show.</param>
 /// <param name="DroppedTier">Its title's tier when it was given up (<see cref="Clips.TitleTiers"/>).</param>
-public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Dropped = null, bool Calm = false, long StartMs = 0, Guid? Owner = null, int? DroppedTier = null);
+/// <param name="Framed">Its frames were read for where the people are (<see cref="Clips.ClipFraming"/>), whether or not any were found.</param>
+/// <param name="FocusX">Where the people are across the picture (0 left, 1 right), when found: the apps frame it there and drift towards it.</param>
+/// <param name="FocusY">Where the people are down the picture (0 top, 1 bottom), when found.</param>
+public sealed record OpeningClip(string Status, string? Id, long Bytes, Guid? Episode, string Version, DateTimeOffset At, string? Problem = null, DateTimeOffset? Dropped = null, bool Calm = false, long StartMs = 0, Guid? Owner = null, int? DroppedTier = null, bool Framed = false, double? FocusX = null, double? FocusY = null);
 
 /// <summary>An episode's opening that a clip may be cut from.</summary>
 /// <param name="Episode">The episode.</param>

@@ -202,6 +202,24 @@ class TitleClipFilesTest {
     }
 
     @Test
+    fun eachClipCarriesWhereItsPeopleAreSoItsFramedOnThem() = runBlocking {
+        val folder = File(temp.root.absolutePath + "/framed")
+        val left = dev.nitrate.core.themes.ClipFocus(0.2f, 0.3f)
+        val turns = listOf(
+            dev.nitrate.core.themes.ClipTurn("a", "http://server/Nitrate/TitleClips/film-2/Clip/a", 100, focus = left),
+            dev.nitrate.core.themes.ClipTurn("b", "http://server/Nitrate/TitleClips/film-2/Clip/b", 100),
+        )
+        val server = Server(PlayingClip(OpeningStatus.READY, ClipKind.MOMENT, "a", turns[0].url, 100, turns = turns, focus = left))
+        val clips = TitleClipFiles(server, folder, firstTurn = { 0 })
+        val first = clips.get("film-2")!!
+        assertTrue(first.clip)
+        assertEquals(left, first.focus)
+        // One without a found focus is framed on its middle.
+        assertNull(clips.get("film-2")!!.focus)
+        assertEquals(left, clips.known("film-2")!!.focus)
+    }
+
+    @Test
     fun windowsPathsMakeFileAddressesToo() {
         assertEquals("file:///C:/Users/Joe/AppData/clips/a.b.mp4", TitleClipFiles.fileUrl("C:\\Users\\Joe\\AppData\\clips\\a.b.mp4"))
         assertEquals("file:///data/user/0/x/files/clips/a%20b.mp4", TitleClipFiles.fileUrl("/data/user/0/x/files/clips/a b.mp4"))

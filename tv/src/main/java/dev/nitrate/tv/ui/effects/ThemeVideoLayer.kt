@@ -43,6 +43,7 @@ internal fun ThemeVideoLayer(item: MediaItem, strength: Float, centred: Boolean)
     val changes by finder.changes.collectAsState()
     val video by produceState(finder.known(item, videos, openings), item.id, videos, openings, changes) { value = finder.find(item, videos, openings) }
     val v = video ?: return
+    val drift = dev.nitrate.core.themes.ClipDrift.moves(prefs)
     var shown by remember(v.url) { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(ThemeVideos.FADE_IN_MS), label = "theme video")
@@ -51,7 +52,7 @@ internal fun ThemeVideoLayer(item: MediaItem, strength: Float, centred: Boolean)
         val show = rememberUpdatedState({ shown = true })
         val fail = rememberUpdatedState({ shown = false; scope.launch { finder.failed(item, v) } })
         androidx.compose.runtime.key(v.url) {
-            AndroidView(factory = { ThemeVideoView(it, v, onShown = { show.value() }, onFailed = { fail.value() }) }, modifier = Modifier.fillMaxSize(), onRelease = { it.release() })
+            AndroidView(factory = { ThemeVideoView(it, v, onShown = { show.value() }, onFailed = { fail.value() }, drift = drift) }, modifier = Modifier.fillMaxSize(), onRelease = { it.release() })
         }
         Box(Modifier.fillMaxSize().drawBehind { backdropShade(bg, strength, centred) })
     }

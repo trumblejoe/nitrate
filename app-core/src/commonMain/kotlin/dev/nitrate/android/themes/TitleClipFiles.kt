@@ -45,7 +45,7 @@ class TitleClipFiles(
     /** The clips that take turns in [answer] (a film's moments), else its one clip; with [calmOnly], calm ones only. */
     private fun turnsOf(answer: PlayingClip, calmOnly: Boolean): List<ClipTurn> {
         if (answer.status != OpeningStatus.READY || answer.id == null) return emptyList()
-        val all = answer.turns.ifEmpty { listOfNotNull(answer.url?.let { ClipTurn(answer.id!!, it, answer.bytes, answer.calm) }) }
+        val all = answer.turns.ifEmpty { listOfNotNull(answer.url?.let { ClipTurn(answer.id!!, it, answer.bytes, answer.calm, answer.focus) }) }
         return if (calmOnly) all.filter { it.calm } else all
     }
 
@@ -73,7 +73,7 @@ class TitleClipFiles(
         val turns = turnsOf(answer, calmOnly).ifEmpty { return null }
         // Read only (this is asked while drawing): turns not started yet are started by [get].
         val next = if (turns.size == 1) 0 else turn[key]?.let { it % turns.size } ?: return null
-        return fileOf(titleId, turns[next].id)?.takeIf { it.name !in broken }?.let(::video)
+        return fileOf(titleId, turns[next].id)?.takeIf { it.name !in broken }?.let { video(it, turns[next].focus) }
     }
 
     /**
@@ -99,7 +99,7 @@ class TitleClipFiles(
         val (clip, file) = chosen
         file.setLastModified(now())
         shown[key(titleId, false)] = ShownClip(titleId, clip.id, answer.kind ?: ClipKind.MOMENT)
-        video(file)
+        video(file, clip.focus)
     }
 
     /** The clip shown last behind [titleId], for Remove and Hide for me; null when none was. */
@@ -128,7 +128,7 @@ class TitleClipFiles(
 
     /** [video] wouldn't play: it's removed, and downloaded again the next time the app runs. */
     suspend fun failed(video: ThemeVideo) = lock.withLock {
-        val file = folder.listFiles()?.firstOrNull { video(it) == video } ?: return@withLock
+        val file = folder.listFiles()?.firstOrNull { video(it, null).url == video.url } ?: return@withLock
         broken += file.name
         file.delete()
     }
@@ -162,7 +162,7 @@ class TitleClipFiles(
     private fun fileOf(titleId: String, id: String): File? =
         if (SAFE.matches(titleId) && SAFE.matches(id)) File(folder, "$titleId.$id.mp4").takeIf { it.exists() } else null
 
-    private fun video(file: File) = ThemeVideo(fileUrl(file.absolutePath), emptyMap())
+    private fun video(file: File, focus: dev.nitrate.core.themes.ClipFocus?) = ThemeVideo(fileUrl(file.absolutePath), emptyMap(), clip = true, focus = focus)
 
     private fun key(titleId: String, calmOnly: Boolean) = (server.serverUrl ?: "") + "/" + (server.userId ?: "") + "/" + titleId + if (calmOnly) "/calm" else ""
 

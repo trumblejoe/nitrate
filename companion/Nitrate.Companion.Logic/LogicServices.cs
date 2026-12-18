@@ -199,6 +199,8 @@ public static class LogicServices
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "openings")));
         // Which films and shows get their clips first (watched and acclaimed), worked out once a night.
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Clips.TitleRanking(sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserManager>()));
+        // Where the people are in each clip (the cutout model over a few of its frames), for the apps' framing and drift.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Clips.ClipFraming(sp.GetService<MediaBrowser.Controller.MediaEncoding.IMediaEncoder>(), sp.GetService<Nitrate.Companion.Hosting.ICutting>()));
         serviceCollection.AddSingleton<Nitrate.Companion.Openings.OpeningMaker>();
         // The clip pipeline's eyes (the shell's ISeeing, borrowed like cutting): every clip and cutout is looked at.
         serviceCollection.AddSingleton<Nitrate.Companion.Clips.FrameLooker>();

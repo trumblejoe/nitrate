@@ -100,10 +100,12 @@ data class PlayingClip(
     val calm: Boolean = false,
     /** The clips that take turns, one each visit (a film's moments), the first the one above; empty means only that one. */
     val turns: List<ClipTurn> = emptyList(),
+    /** Where the people are in it, when the Companion found them ([ClipDrift] frames it there). */
+    val focus: ClipFocus? = null,
 )
 
-/** One clip taking its turn behind a title: its id, address, size and whether it's calm. */
-data class ClipTurn(val id: String, val url: String, val bytes: Long = 0, val calm: Boolean = false)
+/** One clip taking its turn behind a title: its id, address, size, whether it's calm and where its people are. */
+data class ClipTurn(val id: String, val url: String, val bytes: Long = 0, val calm: Boolean = false, val focus: ClipFocus? = null)
 
 /** A size in megabytes, to one decimal place ("7.4"). */
 fun megabytesOf(bytes: Long): String = ((bytes * 10 + 524_288) / 1_048_576).let { "${it / 10}.${it % 10}" }

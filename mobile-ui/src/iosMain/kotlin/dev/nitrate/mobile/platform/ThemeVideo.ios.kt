@@ -35,10 +35,11 @@ actual val playsThemeVideos: Boolean = true
 /**
  * The theme video (or a show's opening, looped from [ThemeVideo.startMs] to [ThemeVideo.endMs] of its
  * episode) in Apple's player view with no controls, filling its place (aspect fill), muted and looping; paused while the app is in the background. [onShown] once a frame is ready, [onFailed] when
- * the file can't play.
+ * the file can't play. A clip is neither framed on its people nor drifts here yet ([drift] is
+ * ignored): Apple's player view sits outside Compose's drawing (`docs/backlog.md`).
  */
 @Composable
-actual fun ThemeVideoSurface(video: ThemeVideo, modifier: Modifier, onShown: () -> Unit, onFailed: () -> Unit) {
+actual fun ThemeVideoSurface(video: ThemeVideo, modifier: Modifier, onShown: () -> Unit, onFailed: () -> Unit, drift: Boolean) {
     val show = rememberUpdatedState(onShown)
     val fail = rememberUpdatedState(onFailed)
     val item = remember(video.url) {

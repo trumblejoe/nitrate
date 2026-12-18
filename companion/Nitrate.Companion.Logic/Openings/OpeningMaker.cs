@@ -29,12 +29,14 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
     private readonly Nitrate.Companion.Clips.FrameLooker _looker;
     private readonly Nitrate.Companion.Clips.TitleSwitches? _switches;
     private readonly Nitrate.Companion.Clips.TitleRanking _ranking;
+    private readonly Nitrate.Companion.Clips.ClipFraming _framing;
     private DateOnly? _lookedOn;
     private Queue<Guid> _work = new();
 
     /// <summary>Initializes a new instance of the <see cref="OpeningMaker"/> class.</summary>
-    public OpeningMaker(OpeningStore store, ILibraryManager library, IMediaSegmentManager segments, ILogger<OpeningMaker> log, Nitrate.Companion.Clips.FrameLooker? looker = null, Nitrate.Companion.Clips.TitleSwitches? switches = null, Nitrate.Companion.Clips.TitleRanking? ranking = null)
+    public OpeningMaker(OpeningStore store, ILibraryManager library, IMediaSegmentManager segments, ILogger<OpeningMaker> log, Nitrate.Companion.Clips.FrameLooker? looker = null, Nitrate.Companion.Clips.TitleSwitches? switches = null, Nitrate.Companion.Clips.TitleRanking? ranking = null, Nitrate.Companion.Clips.ClipFraming? framing = null)
     {
+        _framing = framing ?? new Nitrate.Companion.Clips.ClipFraming();
         _switches = switches;
         _ranking = ranking ?? new Nitrate.Companion.Clips.TitleRanking(new Dictionary<Guid, Nitrate.Companion.Clips.TitleRank>());
         _looker = looker ?? new Nitrate.Companion.Clips.FrameLooker(null);
@@ -128,6 +130,8 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
         var version = OpeningRules.VersionOf(sources[0]);
         if (!force && old?.Status == OpeningStatus.Ready && old.Version == version && old.Id is { } id && File.Exists(_store.PathOf(id)))
         {
+            // Made before clips were framed: where its people are is found now.
+            await _framing.FrameKeptAsync(_store, series.Id, token).ConfigureAwait(false);
             return true;
         }
 
@@ -232,7 +236,8 @@ public sealed class OpeningMaker : Overnight.IOvernightJob
             if (outcome.Bytes > 0)
             {
                 File.Move(part, _store.PathOf(id), true);
-                _store.Put(series.Id, new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Episode, OpeningRules.VersionOf(source), DateTimeOffset.UtcNow, Calm: look.Calm, StartMs: source.StartMs));
+                var made = new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Episode, OpeningRules.VersionOf(source), DateTimeOffset.UtcNow, Calm: look.Calm, StartMs: source.StartMs);
+                _store.Put(series.Id, await _framing.FramedAsync(made, _store.PathOf(id), token).ConfigureAwait(false));
                 TaskLog.Write(LogName, $"{series.Name}: made ({outcome.Bytes / 1024} KB)");
                 return true;
             }

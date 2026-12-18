@@ -26,6 +26,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  * shows it with `AndroidView` (and [release] as it goes). [onShown] says when its first frame is drawn
  * and [onFailed] when it can't play (the artwork stays). Pauses while its screen is out of view (the
  * app hidden, another page over it). Never takes audio focus: theme music and anything else play on.
+ * A title's clip ([ThemeVideo.clip]) is framed on its people and, with [drift], drifts slowly (core
+ * `themes/ClipDrift`); a theme video fills from the middle and holds still.
  */
 @OptIn(UnstableApi::class)
 class ThemeVideoView(
@@ -33,7 +35,21 @@ class ThemeVideoView(
     video: ThemeVideo,
     private val onShown: () -> Unit,
     private val onFailed: () -> Unit,
+    drift: Boolean = false,
 ) : TextureView(context), Player.Listener {
+    private val framed = video.clip
+    private val focus = video.focus
+    private val moving = drift && video.clip
+    private val driftStart = android.os.SystemClock.uptimeMillis()
+
+    /** Each frame of the screen while drifting: the picture moved on. */
+    private val tick = object : Runnable {
+        override fun run() {
+            crop()
+            if (isAttachedToWindow) postOnAnimation(this)
+        }
+    }
+
     private val player = ExoPlayer.Builder(context)
         // The server's file over HTTP, or a clip inside the app (asset:///, the moving-background test).
         .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setDefaultRequestProperties(video.headers))))
@@ -98,9 +114,11 @@ class ThemeVideoView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         lifecycle = findViewTreeLifecycleOwner()?.lifecycle?.also { it.addObserver(follow) }
+        if (moving) postOnAnimation(tick)
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(tick)
         lifecycle?.removeObserver(follow)
         lifecycle = null
         super.onDetachedFromWindow()
@@ -136,11 +154,21 @@ class ThemeVideoView(
         crop()
     }
 
-    /** Scales the picture past the view's shorter side so it fills, centred (the texture otherwise stretches). */
+    /**
+     * Scales the picture past the view's shorter side so it fills (the texture otherwise stretches):
+     * a clip framed on its people and drifting ([dev.nitrate.core.themes.ClipDrift]), anything else centred.
+     */
     private fun crop() {
         if (width == 0 || height == 0 || videoRatio == 0f) return
-        val viewRatio = width.toFloat() / height
         val m = Matrix()
+        if (framed) {
+            val p = dev.nitrate.core.themes.ClipDrift.placement(width.toFloat(), height.toFloat(), videoRatio, focus, android.os.SystemClock.uptimeMillis() - driftStart, moving)
+            m.setScale(p.width / width, p.height / height)
+            m.postTranslate(p.left, p.top)
+            setTransform(m)
+            return
+        }
+        val viewRatio = width.toFloat() / height
         if (videoRatio > viewRatio) m.setScale(videoRatio / viewRatio, 1f, width / 2f, height / 2f)
         else m.setScale(1f, viewRatio / videoRatio, width / 2f, height / 2f)
         setTransform(m)

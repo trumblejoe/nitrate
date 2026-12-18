@@ -45,7 +45,7 @@ internal fun ThemeVideoLayer(actions: AppActions, item: MediaItem, ground: Color
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(ThemeVideos.FADE_IN_MS), label = "theme video")
     Box(modifier.graphicsLayer { this.alpha = alpha }) {
-        ThemeVideoSurface(v, Modifier.fillMaxSize(), onShown = { shown = true }, onFailed = { shown = false; scope.launch { finder.failed(item, v) } })
+        ThemeVideoSurface(v, Modifier.fillMaxSize(), onShown = { shown = true }, onFailed = { shown = false; scope.launch { finder.failed(item, v) } }, drift = dev.nitrate.core.themes.ClipDrift.moves(prefs))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to ground)))
     }
 }

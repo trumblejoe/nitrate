@@ -147,13 +147,15 @@ public sealed class MomentMaker : Overnight.IOvernightJob
     private readonly FrameLooker _looker;
     private readonly TitleSwitches? _switches;
     private readonly TitleRanking _ranking;
+    private readonly ClipFraming _framing;
     private readonly Dictionary<Guid, DateTimeOffset> _makingNow = new();
     private DateOnly? _lookedOn;
     private Queue<Guid> _work = new();
 
     /// <summary>Initializes a new instance of the <see cref="MomentMaker"/> class.</summary>
-    public MomentMaker(MomentStore store, ILibraryManager library, ILogger<MomentMaker> log, FrameLooker? looker = null, TitleSwitches? switches = null, TitleRanking? ranking = null)
+    public MomentMaker(MomentStore store, ILibraryManager library, ILogger<MomentMaker> log, FrameLooker? looker = null, TitleSwitches? switches = null, TitleRanking? ranking = null, ClipFraming? framing = null)
     {
+        _framing = framing ?? new ClipFraming();
         _switches = switches;
         _ranking = ranking ?? new TitleRanking(new Dictionary<Guid, TitleRank>());
         _moments = store;
@@ -414,6 +416,8 @@ public sealed class MomentMaker : Overnight.IOvernightJob
         var version = Intros.IntroScanJob.VersionOf(sources[0]);
         if (!force && old?.Status == OpeningStatus.Ready && old.Version == version && old.Id is { } id && File.Exists(store.PathOf(id)))
         {
+            // Made before clips were framed: where its people are is found now.
+            await _framing.FrameKeptAsync(store, key, token).ConfigureAwait(false);
             return Outcome.Nothing;
         }
 
@@ -536,7 +540,8 @@ public sealed class MomentMaker : Overnight.IOvernightJob
                 if (outcome.Bytes > 0)
                 {
                     File.Move(partFile, store.PathOf(id), true);
-                    store.Put(key, new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Id, version, DateTimeOffset.UtcNow, Calm: look.Calm, StartMs: start, Owner: owner));
+                    var made = new OpeningClip(OpeningStatus.Ready, id, outcome.Bytes, source.Id, version, DateTimeOffset.UtcNow, Calm: look.Calm, StartMs: start, Owner: owner);
+                    store.Put(key, await _framing.FramedAsync(made, store.PathOf(id), token).ConfigureAwait(false));
                     TaskLog.Write(LogName, $"{name}: made ({outcome.Bytes / 1024} KB)");
                     return true;
                 }

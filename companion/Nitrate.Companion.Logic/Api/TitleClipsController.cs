@@ -47,13 +47,17 @@ public record TitleClipsOut(bool Cutouts, bool Openings, bool Moments, int Start
 /// <param name="Bytes">Its size.</param>
 /// <param name="Calm">Calm enough for a child's profile.</param>
 /// <param name="Turns">The clips that take turns, one each visit (a film's moments; a show's one clip), the first of them the one above.</param>
-public record PlayingClipOut(string Status, string? Kind, string? Id, long Bytes, bool Calm, IReadOnlyList<PlayingTurnOut>? Turns = null);
+/// <param name="FocusX">Where the people are across its picture (0 left, 1 right), when found: the apps frame it there and drift towards it.</param>
+/// <param name="FocusY">Where the people are down its picture (0 top, 1 bottom), when found.</param>
+public record PlayingClipOut(string Status, string? Kind, string? Id, long Bytes, bool Calm, IReadOnlyList<PlayingTurnOut>? Turns = null, double? FocusX = null, double? FocusY = null);
 
 /// <summary>One clip that takes its turn behind a title.</summary>
 /// <param name="Id">Its id (its file: GET /Nitrate/TitleClips/{itemId}/Clip/{id}).</param>
 /// <param name="Bytes">Its size.</param>
 /// <param name="Calm">Calm enough for a child's profile.</param>
-public record PlayingTurnOut(string Id, long Bytes, bool Calm);
+/// <param name="FocusX">Where the people are across its picture, when found.</param>
+/// <param name="FocusY">Where the people are down its picture, when found.</param>
+public record PlayingTurnOut(string Id, long Bytes, bool Calm, double? FocusX = null, double? FocusY = null);
 
 /// <summary>One thing made for a title: an opening, a moment or a cutout, every kind alike.</summary>
 /// <param name="Kind">"opening", "moment" or "cutout".</param>
@@ -283,7 +287,7 @@ public class TitleClipsController : ControllerBase
 
         var (clip, status, turns) = _choice.Playing(title, user, calm);
         return Ok(clip is { Clip: var c }
-            ? new PlayingClipOut(OpeningStatus.Ready, clip.Kind, c.Id, c.Bytes, c.Calm, turns.Select(t => new PlayingTurnOut(t.Clip.Id!, t.Clip.Bytes, t.Clip.Calm)).ToList())
+            ? new PlayingClipOut(OpeningStatus.Ready, clip.Kind, c.Id, c.Bytes, c.Calm, turns.Select(t => new PlayingTurnOut(t.Clip.Id!, t.Clip.Bytes, t.Clip.Calm, t.Clip.FocusX, t.Clip.FocusY)).ToList(), c.FocusX, c.FocusY)
             : new PlayingClipOut(status, null, null, 0, false));
     }
 

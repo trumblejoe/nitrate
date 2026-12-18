@@ -10,9 +10,18 @@ import kotlinx.coroutines.sync.withLock
 /**
  * A video to play behind a details page: its address and the headers to ask for it with (Jellyfin
  * 12.4 takes no `api_key`; none for a clip kept on the device), and the stretch of it to loop:
- * [startMs] to [endMs] (null: to its end).
+ * [startMs] to [endMs] (null: to its end). A title's clip ([clip]: an opening or a moment) is framed
+ * on its people ([focus], when the Companion found them) and drifts slowly while the page moves (core
+ * `themes/ClipDrift`); a theme video stays as it is.
  */
-data class ThemeVideo(val url: String, val headers: Map<String, String>, val startMs: Long = 0, val endMs: Long? = null)
+data class ThemeVideo(
+    val url: String,
+    val headers: Map<String, String>,
+    val startMs: Long = 0,
+    val endMs: Long? = null,
+    val clip: Boolean = false,
+    val focus: dev.nitrate.core.themes.ClipFocus? = null,
+)
 
 /**
  * What plays behind a title: its theme video (core `themes/ThemeVideos`) when those are on and it has

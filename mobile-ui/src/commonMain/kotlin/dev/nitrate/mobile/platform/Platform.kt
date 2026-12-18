@@ -190,6 +190,10 @@ expect fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplayS
 /** Whether this platform plays theme videos behind details pages (core `themes/ThemeVideos`); where not, the switch isn't offered and nothing is asked. */
 expect val playsThemeVideos: Boolean
 
-/** A theme video playing silently on a loop, cropped to fill [modifier]; [onShown] at its first frame, [onFailed] when it can't play. */
+/**
+ * A theme video playing silently on a loop, cropped to fill [modifier]; [onShown] at its first frame,
+ * [onFailed] when it can't play. A title's clip is framed on its people and, with [drift], drifts
+ * slowly (core `themes/ClipDrift`; Android and Windows: Apple's player view can't be moved yet).
+ */
 @androidx.compose.runtime.Composable
-expect fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit)
+expect fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit, drift: Boolean = false)

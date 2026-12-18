@@ -50,6 +50,7 @@ internal fun FocusClipLayer(item: MediaItem?, prefs: DisplayPrefs) {
         value = finder.find(wanted, videos = false, openingsOn = true)
     }
     val v = video ?: return
+    val drift = dev.nitrate.core.themes.ClipDrift.moves(prefs)
     var shown by remember(v.url) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(ThemeVideos.FADE_IN_MS), label = "focus clip")
@@ -57,7 +58,7 @@ internal fun FocusClipLayer(item: MediaItem?, prefs: DisplayPrefs) {
     val fail = rememberUpdatedState({ shown = false; wanted?.let { scope.launch { finder.failed(it, v) } }; Unit })
     Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }) {
         androidx.compose.runtime.key(v.url) {
-            AndroidView(factory = { ThemeVideoView(it, v, onShown = { show.value() }, onFailed = { fail.value() }) }, modifier = Modifier.fillMaxSize(), onRelease = { it.release() })
+            AndroidView(factory = { ThemeVideoView(it, v, onShown = { show.value() }, onFailed = { fail.value() }, drift = drift) }, modifier = Modifier.fillMaxSize(), onRelease = { it.release() })
         }
     }
 }
