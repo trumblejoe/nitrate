@@ -320,7 +320,11 @@ internal fun WhereItBelongs(item: MediaItem, state: DetailsState, onOpen: (Media
 /** One of what Play starts with as a small button: what it is above what's chosen. */
 @Composable
 private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
+    OutlinedButton(
+        onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+        // Dark glass, never see-through, like the looks' round buttons beside it.
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White),
+    ) {
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1)
             Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))

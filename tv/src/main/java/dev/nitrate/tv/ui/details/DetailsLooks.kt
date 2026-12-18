@@ -146,7 +146,8 @@ internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: Medi
             // Lighter than Classic's shade: the picture is the point, the words keep a dark side.
             Box(
                 Modifier.fillMaxSize().drawBehind {
-                    drawRect(Brush.horizontalGradient(0f to ground.copy(alpha = 0.94f), 0.36f to ground.copy(alpha = 0.6f), 0.62f to Color.Transparent))
+                    // Dark under the whole text column (to about 55% across), so the words read over any artwork; the picture clear beyond.
+                    drawRect(Brush.horizontalGradient(0f to ground.copy(alpha = 0.95f), 0.4f to ground.copy(alpha = 0.86f), 0.56f to ground.copy(alpha = 0.55f), 0.78f to Color.Transparent))
                     drawRect(Brush.verticalGradient(0.42f to Color.Transparent, 1f to ground))
                 },
             )
@@ -484,12 +485,21 @@ private fun LabelledAction(icon: ImageVector, label: String, active: Boolean = f
         OutlinedIconButton(
             onClick = onClick,
             modifier = Modifier.size(56.dp).then(if (at != null) Modifier.onGloballyPositioned { at(it.boundsInWindow()) } else Modifier),
+            // Filled with dark glass, never see-through: the icon stays clear over busy, bright artwork.
+            colors = androidx.tv.material3.OutlinedIconButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
             shape = dev.nitrate.tv.ui.theme.themedIconShape(),
             border = dev.nitrate.tv.ui.theme.themedIconOutline(),
         ) { Icon(icon, contentDescription = label, modifier = Modifier.size(26.dp), tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+        // A soft shadow under the name keeps it readable where the artwork behind is bright.
+        Text(label, style = MaterialTheme.typography.labelSmall.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 6f)), color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/**
+ * The fill of the looks' quieter buttons (the round ones, Audio, Subtitles…) while not focused: dark glass,
+ * so what's on them reads over any artwork behind (focused, they take the theme's own light face).
+ */
+internal val ButtonGlass = Color(0xFF0B0F14).copy(alpha = 0.62f)
 
 /** The poster, large, glowing in the title's colour. */
 @Composable

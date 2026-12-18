@@ -2430,6 +2430,29 @@ class TvScreenshotTest {
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/tv-details-look-more-open.png")
     })
 
+    /**
+     * The worst artwork for the buttons: bright, high-contrast stripes behind Moments (whose buttons sit on the
+     * artwork itself). The round buttons and Audio and Subtitles are filled with dark glass, so they still read.
+     */
+    @Test fun detailsLookOnBusyArt() {
+        val busy = java.io.File.createTempFile("busy-backdrop", ".png").apply { deleteOnExit() }
+        val img = java.awt.image.BufferedImage(1920, 1080, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until 1080) for (x in 0 until 1920) {
+            val stripe = ((x + y) / 40) % 3
+            img.setRGB(x, y, when (stripe) { 0 -> 0xFFFFFF; 1 -> 0xFFD54F; else -> 0x4FC3F7 })
+        }
+        javax.imageio.ImageIO.write(img, "png", busy)
+        shoot("tv-details-look-busy-art", setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.MOMENTS.style)) }) { c ->
+            val server = androidx.compose.runtime.remember {
+                object : dev.nitrate.core.MediaServer by c.server {
+                    override fun backdropUrl(item: MediaItem): String? = busy.path
+                    override fun backdropUrls(item: MediaItem) = listOf(busy.path)
+                }
+            }
+            dev.nitrate.tv.ui.details.DetailsScreen(server, "m2", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
+        }
+    }
+
     /** A film not started: Play alone (no time left, no progress), in each look. */
     @Test fun detailsLookPosterNotStarted() = lookShot("tv-details-look-poster-new", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "m2")
     @Test fun detailsLookMomentsNotStarted() = lookShot("tv-details-look-moments-new", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "m2")
