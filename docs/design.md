@@ -44,6 +44,15 @@ Always in this order: Resume or Play, From start, Trailer, Watched (or the group
 then, a little apart, what Play starts with (Audio, Subtitles, Version, Chat) and a show's finish time.
 Where there isn't room beside the buttons, these take a line of their own under them.
 
+Few layers, one heading. A page has one big heading (the title) and everything else is a step down from
+it: never a second heading under the first (the episode's name is the title, not a line under the show's),
+never a row of pills where a line of words will do. Every line of words, quiet links included, starts on
+the same left edge as the title. Fewer, calmer lines beat more boxes: when a page feels busy, take a layer
+away rather than restyling it.
+
+The first screen holds whole things: what sits along its bottom edge is shown in full or starts below it,
+never cut in half by the edge of the screen.
+
 Text uses one colour in three strengths (the words, the facts, the quiet lines), not a new grey per line,
 and never link colours for plain facts. Spacing groups things: a small gap within a group, a large one
 between groups, never the same gap everywhere.
