@@ -108,11 +108,8 @@ public class OpeningClipTests
             var show = Guid.NewGuid();
             var first = Guid.NewGuid().ToString("N");
             File.WriteAllText(store.PathOf(first), "clip");
-            store.Asked(show, DateTimeOffset.UtcNow);
-            Assert.Equal(OpeningStatus.Waiting, store.Get(show)!.Status);
             store.Put(show, new OpeningClip(OpeningStatus.Ready, first, 4, Guid.NewGuid(), "v1", DateTimeOffset.UtcNow));
             Assert.Equal(store.PathOf(first), store.FileOf(first));
-            Assert.NotNull(store.Get(show)!.Asked);
             Assert.Equal(4, store.Bytes);
 
             var second = Guid.NewGuid().ToString("N");

@@ -202,8 +202,8 @@ public sealed class TitleClipChoice
     /// <summary>
     /// What plays behind [title] for [user] ([calm]: only calm clips): null with "off" when the admin
     /// turned everything off for it, or with "waiting" when nothing is ready for them yet; and the
-    /// clips that take turns (a film's every moment, one each visit; a show's the one chosen). Asking moves
-    /// the title up tonight's list.
+    /// clips that take turns (a film's every moment, one each visit; a show's the one chosen). Asking
+    /// changes nothing about what's made (<see cref="TitleRankRules"/>).
     /// </summary>
     public (TitleClipHeld? Clip, string Status, IReadOnlyList<TitleClipHeld> Turns) Playing(BaseItem title, User user, bool calm)
     {
@@ -212,17 +212,6 @@ public sealed class TitleClipChoice
         if (_switches.IsOff(title.Id) || (!openingsOn && !momentsOn))
         {
             return (null, "off", Array.Empty<TitleClipHeld>());
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        if (openingsOn)
-        {
-            _openings.Asked(title.Id, now);
-        }
-
-        if (momentsOn)
-        {
-            _moments.Clips.Asked(title.Id, now);
         }
 
         var usable = All(title)

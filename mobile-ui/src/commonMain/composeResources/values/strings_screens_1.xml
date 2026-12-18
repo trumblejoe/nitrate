@@ -118,6 +118,14 @@
     <string name="title_clips_moment_none">No video file to make one from</string>
     <string name="title_clips_kind_off">Turned off on the server</string>
     <string name="title_clips_off_line">Clips and cutouts are turned off for this title.</string>
+    <string name="title_clips_tier">Priority: %1$s</string>
+    <string name="title_clips_tier_watching">Being watched or a favourite</string>
+    <string name="title_clips_tier_acclaimed">Acclaimed</string>
+    <string name="title_clips_tier_recent">Recently added</string>
+    <string name="title_clips_tier_rest">Standard</string>
+    <string name="title_clips_tier_finished">Watched by everyone</string>
+    <string name="title_clips_tier_partial">Only titles that are being watched, marked as a favourite or acclaimed get every moment: a film's five and a show's later ones.</string>
+    <string name="title_clips_for_room">Gave up its space to a higher-priority title; it will be made again when there is room.</string>
     <string name="title_clips_making_line">Being made now</string>
     <string name="title_clips_heading_opening">Opening</string>
     <string name="title_clips_heading_cutouts">Cutouts</string>

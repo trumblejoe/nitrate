@@ -124,7 +124,24 @@ data class TitleClipLine(
     val moment: OpeningStatus,
     val cutouts: Int,
     val moments: Int = if (moment == OpeningStatus.READY) 1 else 0,
+    /** Its place in the order clips are made in; administrators only. */
+    val tier: TitleClipTier? = null,
 )
+
+/**
+ * Where a title stands in the order the Companion makes clips in (administrators see it): being
+ * watched or a favourite, acclaimed (or in a collection whose best is), recently added, the rest, and
+ * finished by everyone. [full] tiers get a film's every moment and a show's later ones.
+ */
+enum class TitleClipTier(val code: String) {
+    WATCHING("watching"), ACCLAIMED("acclaimed"), RECENT("recent"), REST("rest"), FINISHED("finished");
+
+    val full: Boolean get() = this == WATCHING || this == ACCLAIMED
+
+    companion object {
+        fun of(code: String?): TitleClipTier? = entries.firstOrNull { it.code == code }
+    }
+}
 
 /** Everything the Companion makes overnight for the titles this account can see, how it's set, and whether this account may act on a title. */
 data class TitleClipsOverview(
@@ -166,6 +183,8 @@ data class TitleClipItem(
     val reached: Boolean = true,
     val hidden: Boolean = false,
     val why: String? = null,
+    /** Waiting because it gave up its room to a title ranked clearly higher. */
+    val forRoom: Boolean = false,
 ) {
     val megabytes: String get() = megabytesOf(bytes)
 
@@ -200,6 +219,8 @@ data class TitleClipDetail(
     val cutoutsProblem: String? = null,
     /** The clips that take turns behind the title for this user, one each visit (a film's moments). */
     val turns: List<String> = emptyList(),
+    /** Its place in the order clips are made in; administrators only. */
+    val tier: TitleClipTier? = null,
 ) {
     val opening: TitleClipItem? get() = items.firstOrNull { it.kind == TitleClipItemKind.OPENING }
     val moments: List<TitleClipItem> get() = items.filter { it.kind == TitleClipItemKind.MOMENT }

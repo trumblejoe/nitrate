@@ -61,6 +61,15 @@ class TitleOpeningsTest {
     }
 
     @Test
+    fun tiersReadTheCompanionsCodesAndTheFirstTwoGetEveryClip() {
+        assertEquals(TitleClipTier.WATCHING, TitleClipTier.of("watching"))
+        assertEquals(TitleClipTier.FINISHED, TitleClipTier.of("finished"))
+        assertEquals(null, TitleClipTier.of(null))
+        assertEquals(null, TitleClipTier.of("someday"))
+        assertEquals(listOf(TitleClipTier.WATCHING, TitleClipTier.ACCLAIMED), TitleClipTier.entries.filter { it.full })
+    }
+
+    @Test
     fun focusClipsAreOffUnlessChosenAndFollowTheShow() {
         assertFalse(FocusClips.wanted(DisplayPrefs(), episode))
         val chosen = DisplayPrefs(focusClips = true)
