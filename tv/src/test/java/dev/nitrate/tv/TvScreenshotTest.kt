@@ -2387,6 +2387,125 @@ class TvScreenshotTest {
         fake.originalLanguages = mapOf("m1" to "ja")
     }
 
+    /** A details page in [style] (core `details/DetailsLooks`), focus on Resume as the page opens. */
+    private fun lookShot(name: String, style: dev.nitrate.core.details.DetailsStyle, id: String = "m1", act: () -> Unit = {}) =
+        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = style)) }, act = act) { c ->
+            dev.nitrate.tv.ui.details.DetailsScreen(c.server, id, null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
+        }
+
+    @Test fun detailsLookPoster() = lookShot("tv-details-look-poster", dev.nitrate.core.details.DetailsLook.POSTER.style)
+    @Test fun detailsLookMoments() = lookShot("tv-details-look-moments", dev.nitrate.core.details.DetailsLook.MOMENTS.style)
+    @Test fun detailsLookCredits() = lookShot("tv-details-look-credits", dev.nitrate.core.details.DetailsLook.CREDITS.style)
+    @Test fun detailsLookClassic() = lookShot("tv-details-look-classic", dev.nitrate.core.details.DetailsLook.CLASSIC.style)
+
+    /** Mixed: the letterbox and billing block with Moments' frame and filmstrip and the poster's rings. */
+    @Test fun detailsLookMixed() = lookShot(
+        "tv-details-look-mixed",
+        dev.nitrate.core.details.DetailsLook.CREDITS.style.copy(resume = dev.nitrate.core.details.ResumeStyle.FRAME)
+            .toggled(dev.nitrate.core.details.DetailsTouch.RINGS).toggled(dev.nitrate.core.details.DetailsTouch.FILMSTRIP),
+    )
+
+    /** Moments, down in its filmstrip: the chapter Resume starts in marked, those before it dimmed. */
+    @Test fun detailsLookFilmstrip() = lookShot("tv-details-look-filmstrip", dev.nitrate.core.details.DetailsLook.MOMENTS.style, act = { press("down", "down", "down") })
+
+    /**
+     * A details look's Audio button: its tracks open beside it (an `AnchoredPanel` under the button, the page
+     * still in view around it), not in the side panel; OK on one picks it and the button says so.
+     */
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    @Test fun detailsLookAudioBesideItsButton() = lookShot("tv-details-look-audio", dev.nitrate.core.details.DetailsLook.POSTER.style, act = {
+        settle(600)
+        chooseExact("Audio")
+        check(compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().isNotEmpty()) { "Audio's tracks open" }
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/tv-details-look-audio-open.png")
+    })
+
+    /** A details look's More: its list opens beside the button, the page in view around it. */
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    @Test fun detailsLookMoreBesideItsButton() = lookShot("tv-details-look-more", dev.nitrate.core.details.DetailsLook.POSTER.style, act = {
+        settle(600)
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasContentDescription("More")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(600)
+        compose.onAllNodesWithText("How it plays").onFirst().assertExists()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/tv-details-look-more-open.png")
+    })
+
+    /**
+     * The worst artwork for the buttons: bright, high-contrast stripes behind Moments (whose buttons sit on the
+     * artwork itself). The round buttons and Audio and Subtitles are filled with dark glass, so they still read.
+     */
+    @Test fun detailsLookOnBusyArt() {
+        val busy = java.io.File.createTempFile("busy-backdrop", ".png").apply { deleteOnExit() }
+        val img = java.awt.image.BufferedImage(1920, 1080, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until 1080) for (x in 0 until 1920) {
+            val stripe = ((x + y) / 40) % 3
+            img.setRGB(x, y, when (stripe) { 0 -> 0xFFFFFF; 1 -> 0xFFD54F; else -> 0x4FC3F7 })
+        }
+        javax.imageio.ImageIO.write(img, "png", busy)
+        shoot("tv-details-look-busy-art", setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.MOMENTS.style)) }) { c ->
+            val server = androidx.compose.runtime.remember {
+                object : dev.nitrate.core.MediaServer by c.server {
+                    override fun backdropUrl(item: MediaItem): String? = busy.path
+                    override fun backdropUrls(item: MediaItem) = listOf(busy.path)
+                }
+            }
+            dev.nitrate.tv.ui.details.DetailsScreen(server, "m2", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
+        }
+    }
+
+    /** A film not started: Play alone (no time left, no progress), in each look. */
+    @Test fun detailsLookPosterNotStarted() = lookShot("tv-details-look-poster-new", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "m2")
+    @Test fun detailsLookMomentsNotStarted() = lookShot("tv-details-look-moments-new", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "m2")
+    @Test fun detailsLookCreditsNotStarted() = lookShot("tv-details-look-credits-new", dev.nitrate.core.details.DetailsLook.CREDITS.style, id = "m2")
+
+    /** Full frame, once a button is pressed: the artwork across the screen, the words and buttons along its bottom. */
+    @Test fun detailsLookFullFrame() {
+        lookShot("tv-details-look-full-frame", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, act = { press("up") })
+        // The ratings and genres in the facts line; every button with its name inside it.
+        compose.onAllNodesWithText("Critics").assertCountEquals(0)
+        compose.onAllNodesWithText("Drama, Mystery", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("From start").onFirst().assertExists()
+        compose.onAllNodesWithText("Audio").onFirst().assertExists()
+        compose.onAllNodesWithText("Press any button for details").assertCountEquals(0)
+    }
+    @Test fun detailsLookFullFrameShow() = lookShot("tv-details-look-full-frame-show", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, id = "series-1", act = { press("up") })
+
+    /** An unwatched episode with Hide spoilers on: its show's artwork, "Episode 4", and the description held back until asked for. */
+    @Test fun detailsLookFullFrameSpoilerEpisode() {
+        shoot("tv-details-look-full-frame-spoiler", setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, hideSpoilers = true, overview = true))
+        }, act = { press("up") }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s2e4", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) }) }
+        compose.onAllNodesWithText("Episode title 4", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Something flickers", substring = true).assertCountEquals(0)
+        chooseExact("Description hidden")
+        compose.onAllNodesWithText("Something flickers", substring = true).onFirst().assertExists()
+    }
+
+    /** Artwork first: the page opens on its artwork alone; a press only fades the rest in, and left alone it rests again. */
+    @Test fun detailsLookFullFrameResting() {
+        var played = 0
+        shoot(
+            "tv-details-look-full-frame-resting",
+            setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.FULL_FRAME.style)) },
+        ) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> played++ }, onOpen = {}, trackSetup = { c.trackSetup(it) }) }
+        compose.onAllNodesWithText("Press any button for details").onFirst().assertExists()
+        press("ok")
+        settle(600)
+        check(played == 0) { "the press that brought the page in also played" }
+        compose.onAllNodesWithText("Press any button for details").assertCountEquals(0)
+        settle(dev.nitrate.tv.ui.details.IdleFadeMs + 2_000)
+        compose.onAllNodesWithText("Press any button for details").onFirst().assertExists()
+        press("ok")
+        settle(600)
+        press("ok")
+        settle(400)
+        check(played == 1) { "Resume didn't play once the page was in" }
+    }
+
+    /** A show's page and an episode's in a look. */
+    @Test fun detailsLookShow() = lookShot("tv-details-look-show", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "series-1")
+    @Test fun detailsLookEpisode() = lookShot("tv-details-look-episode", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "s1e2")
+
     /** A Japanese original's page: the line under the title says the audio and subtitles Play starts with. */
     @Test fun detailsTrackLine() = shoot("tv-details-track-line", setup = { c -> ways(c); c.refreshCompanionForTests() }) { c ->
         dev.nitrate.tv.ui.details.DetailsScreen(
@@ -4690,7 +4809,7 @@ class TvScreenshotTest {
     @Test fun spoilerOverviewShow() {
         shoot("tv-spoiler-overview-show", setup = spoilerOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
         compose.onAllNodesWithText("Three seasons inside", substring = true).assertCountEquals(0)
-        compose.onAllNodesWithText("Plot hidden · Show").onFirst().assertExists()
+        compose.onAllNodesWithText("Description hidden").onFirst().assertExists()
     }
     @Test fun spoilerOverviewSeason() {
         shoot("tv-spoiler-overview-season", setup = spoilerOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
@@ -4739,7 +4858,7 @@ class TvScreenshotTest {
     @Test fun movieCentredVelvet() = layoutMovie("tv-movie-centred", dev.nitrate.core.look.AppTheme.VELVET, dev.nitrate.core.pages.DetailsLayout.CENTRED)
     @Test fun episodeCatalogueArchive() = layoutMovie("tv-episode-catalogue", dev.nitrate.core.look.AppTheme.ARCHIVE, dev.nitrate.core.pages.DetailsLayout.CATALOGUE, "s1e3")
     private fun layoutMovie(name: String, theme: dev.nitrate.core.look.AppTheme, layout: dev.nitrate.core.pages.DetailsLayout, id: String = "m1") = shoot(name, setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme, detailsLayout = layout))
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = theme, detailsLayout = layout, detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style))
     }) { c ->
         dev.nitrate.tv.ui.details.DetailsScreen(
             c.server, id, null, onPlay = { _, _ -> }, onOpen = {},
@@ -5185,8 +5304,8 @@ class TvScreenshotTest {
         server.partnerInfo = server.partnerInfo.copy(groups = server.partnerInfo.groups.map { if (it.id == "g1") it.copy(ownRecord = setOf("s1e1")) else it })
         c.refreshCompanionForTests()
     }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Not watched · Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "Group: the people mark" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Mark watched")).fetchSemanticsNodes().isEmpty()) { "and not the check" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Not watched · Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "Group: the people mark" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Mark watched")).fetchSemanticsNodes().isEmpty()) { "and not the check" }
         check(shows("Will")) { "the pill says the page is the group's" }
         compose.onNode(androidx.compose.ui.test.hasText("Group page") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         check(opened.lastOrNull() == ("g1" to "series-1")) { "the group page opens on the show: $opened" }
@@ -5227,6 +5346,7 @@ class TvScreenshotTest {
         val opened = mutableListOf<MediaItem>()
         shoot("tv-series-details") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = { opened += it }) }
         compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("seasons")
         compose.onAllNodesWithText("Seasons").onFirst().assertExists()
         compose.onAllNodesWithText("3 of 6 watched").onFirst().assertExists()
         compose.onAllNodesWithText("6 episodes").onFirst().assertExists()
@@ -5240,7 +5360,7 @@ class TvScreenshotTest {
      * screen), and coming back up from the seasons puts the page at its top again, the title whole.
      */
     @Test fun showDetailsButtonsAndTop() = shoot("tv-series-details-buttons", act = {
-        fun titleTop() = compose.onAllNodes(androidx.compose.ui.test.hasText("3 of 6 watched", substring = true), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.y
+        fun titleTop() = compose.onAllNodes(androidx.compose.ui.test.hasText("Continuing", substring = true), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.y
         settle(800)
         val top = titleTop()
         repeat(8) { press("right") }
@@ -5285,9 +5405,13 @@ class TvScreenshotTest {
         shoot("tv-series-minimal", setup = { c ->
             c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsOff = dev.nitrate.core.details.DetailsPreset.MINIMAL.off))
         }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
-        listOf("Continuing", "Created by", "watched", "left", "Ends").forEach { gone ->
+        listOf("Continuing", "Created by", "left", "Ends").forEach { gone ->
             check(compose.onAllNodesWithText(gone, substring = true).fetchSemanticsNodes().isEmpty()) { "Minimal still shows \"$gone\"" }
         }
+        // How far through the show ("7 of 19 watched"); the Mark watched button stays.
+        val progress = Regex("""\d+ of \d+ watched""")
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("watched", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+            .none { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }.orEmpty().any { progress.containsMatchIn(it.text) } }) { "Minimal still shows the show's progress" }
     }
 
     @Test fun showDetailsWithoutTimeLeft() {
@@ -5332,7 +5456,7 @@ class TvScreenshotTest {
     @Test fun showPosterTabs() = showLayout("tv-show-poster", dev.nitrate.core.pages.ShowLayout.POSTER) { compose.onAllNodesWithText("Seasons").onFirst().assertExists() }
     @Test fun showMagazine() = showLayout("tv-show-magazine", dev.nitrate.core.pages.ShowLayout.MAGAZINE) { compose.onAllNodesWithText("Episodes").onFirst().assertExists() }
     private fun showLayout(name: String, layout: dev.nitrate.core.pages.ShowLayout, check: () -> Unit) {
-        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(showLayout = layout)) }) { c ->
+        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(showLayout = layout, detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }) { c ->
             dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {})
         }
         check()
@@ -5381,17 +5505,34 @@ class TvScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("cast")
         compose.onAllNodesWithText("In this episode").onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("header")
-        compose.onNode(androidx.compose.ui.test.hasText("S1:E3  ▶") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNode(androidx.compose.ui.test.hasText("S1:E3  ›") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         check(opened.lastOrNull()?.id == "s1e3") { "next opens the next episode" }
-        compose.onAllNodesWithText("◀  S1:E1").onFirst().assertExists()
+        compose.onAllNodesWithText("‹  S1:E1").onFirst().assertExists()
+    }
+
+    /** Display → Details pages, its Look: the four looks, then each part to mix; mixing reads "Your own" and Classic brings back the layouts. */
+    @Test fun detailsLookSettings() {
+        shoot("tv-settings-details-look") { c -> dev.nitrate.tv.ui.pages.DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.DETAILS) }
+        listOf("Classic", "Moments", "Drenched poster", "Opening credits", "Top of the page", "Play button").forEach {
+            compose.onAllNodesWithText(it).onFirst().assertExists()
+        }
+        compose.onAllNodesWithText("Serif", substring = true).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settleUntil("a changed part reads Your own") { compose.onAllNodesWithText("Your own").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Classic").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settleUntil("Classic hides the look's parts") { compose.onAllNodesWithText("Top of the page").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("layout")
+        compose.onAllNodesWithText("Layout").onFirst().assertExists()
     }
 
     /** Display → Details pages: the presets and a switch for each part, grouped by page. */
     @Test fun detailsPagesSettings() {
         shoot("tv-settings-details-pages") { c -> dev.nitrate.tv.ui.pages.DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.DETAILS) }
-        listOf("Minimal", "Standard", "Everything", "Show pages", "Airing").forEach {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("presets")
+        listOf("What the page shows", "Minimal", "Standard", "Everything").forEach {
             compose.onAllNodesWithText(it).onFirst().assertExists()
         }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("part-AIRING")
+        listOf("Show pages", "Airing").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("part-TIME_LEFT")
         compose.onAllNodesWithText("Time left").onFirst().assertExists()
     }
@@ -5445,7 +5586,7 @@ class TvScreenshotTest {
     }
 
     /**
-     * A part watched in a watch group (the page's pill on Group): "What it starts with" says Chat: On
+     * A part watched in a watch group (the page's pill on Group): "What it starts with" has a Chat button reading On
      * (the user's setting); its Chat choice lists Off, On and that group's older thread to replay
      * (with its heart) and New thread, open to anyone in the group; picking a replay shows on the
      * line, and Play hands it to that playback only.
@@ -5456,7 +5597,8 @@ class TvScreenshotTest {
             c.refreshCompanionForTests()
         }, act = {
             settle(600)
-            choose("Chat: On")
+            // The details look's Chat button (Chat over On) opens its choices at once.
+            check(compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Chat") and androidx.compose.ui.test.hasText("On")).fetchSemanticsNodes().isNotEmpty()) { "Chat starts On (the user's setting)" }
             chooseExact("Chat")
             settle(600)
             check(textMatches(Regex("\\d{4}/\\d{2}/\\d{2}"))) { "the older thread to replay, by its day" }
@@ -5464,7 +5606,7 @@ class TvScreenshotTest {
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("New thread")).fetchSemanticsNodes().isNotEmpty()) { "anyone in the group can start a new one" }
             compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-details-chat-choice.png")
             choose("/")
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat: Replay", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the line says what replays" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Chat") and androidx.compose.ui.test.hasText("Replay", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the Chat button says what replays" }
         }) { c ->
             dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, chat = c.detailsChat("g1"))
         }
@@ -5487,7 +5629,8 @@ class TvScreenshotTest {
             c.refreshCompanionForTests()
         }, act = {
             settle(600)
-            choose("Chat: On")
+            // The details look's Chat button (Chat over On) opens its choices at once.
+            check(compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Chat") and androidx.compose.ui.test.hasText("On")).fetchSemanticsNodes().isNotEmpty()) { "Chat starts On (the user's setting)" }
             chooseExact("Chat")
             settle(600)
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Individual")).fetchSemanticsNodes().isNotEmpty()) { "the user's own, under the check" }

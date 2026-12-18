@@ -41,6 +41,18 @@ class FakeServer : MediaServer {
         user = UserState(playedPercentage = pct, positionMs = if (pct != null) 2_100_000 else 0),
     )
 
+    /** The film most pages are tried on: with its cast and crew, studio, both ratings, a tagline and chapters (the details looks draw them). */
+    private val nitrate get() = movie("m1", "Nitrate", 2023, 34.0).copy(
+        criticRating = 92f, tagline = "Some reels were never meant to be screened.", studios = listOf("Lumen Pictures"),
+        people = listOf(
+            Person("a1", "Ada Moreno", "Projectionist", type = "Actor"), Person("a2", "Theo Lark", "Ellis", type = "Actor"),
+            Person("a3", "June Okafor", "The usher", type = "Actor"), Person("a4", "Sam Reyes", "Mr. Hale", type = "Actor"),
+            Person("d2", "Iris Vance", null, type = "Director"), Person("w2", "Paul Brandt", null, type = "Writer"),
+        ),
+        chapters = listOf("Last night" to 0L, "The marquee" to 580_000L, "Reel 7" to 1_275_000L, "The booth" to 2_000_000L, "Projection" to 2_885_000L, "Static" to 3_750_000L, "Audience" to 4_750_000L, "Credits" to 6_240_000L)
+            .mapIndexed { i, (n, at) -> dev.nitrate.core.model.Chapter(at, n, imageTag = "c$i") },
+    )
+
     val series get() = MediaItem(
         "series-1", "The Night Reel", ItemKind.SERIES, productionYear = 2021, endYear = 2024, officialRating = "TV-14",
         communityRating = 8.4f, genres = listOf("Thriller"), overview = if (longOverviews) LONG_SHOW else "Three seasons inside a cinema that never closes.", tags = listOf("haunted", "mystery"),
@@ -69,7 +81,7 @@ class FakeServer : MediaServer {
         MediaItem("season-$it", "Season $it", ItemKind.SEASON, seriesId = series.id, seasonNumber = it, indexNumber = it, childCount = 6,
             overview = if (longOverviews) LONG_SEASON else null, user = UserState(played = left == 0, unplayedCount = left))
     }
-    private val films get() = listOf(movie("m1", "Nitrate", 2023, 34.0), movie("m2", "Silver Screen", 2019), movie("m3", "Gate Weave", 2024), movie("m4", "Persistence", 2020))
+    private val films get() = listOf(nitrate, movie("m2", "Silver Screen", 2019), movie("m3", "Gate Weave", 2024), movie("m4", "Persistence", 2020))
 
     override suspend fun restoreSession() = SessionState.VALID
     override suspend fun checkSession() = SessionState.VALID
@@ -1248,6 +1260,8 @@ class FakeServer : MediaServer {
     override suspend fun itemsWithPerson(personId: String) = films + series
     override fun logoUrl(item: MediaItem): String? = null
     override fun personImageUrl(person: Person): String? = null
+    override fun chapterImageUrl(item: MediaItem, index: Int, maxWidth: Int): String? =
+        item.chapters.getOrNull(index)?.imageTag?.let { art("episode-${index % 6 + 1}") }
     override fun authorizationHeader() = ""
     override suspend fun serverSettings() = dev.nitrate.core.account.ServerSettings(
         listOf(

@@ -1,6 +1,7 @@
 package dev.nitrate.tv.ui.lists
 
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -132,6 +133,94 @@ fun SidePanel(width: Int, content: @Composable () -> Unit) {
             ) { content() }
         }
     }
+}
+
+/**
+ * Choices that open beside the button they belong to, rather than as a panel at the screen's edge: dark
+ * glass like [SidePanel], under [anchor] (the button's bounds in the window, `boundsInWindow`) or over it
+ * when there's more room there, kept on the screen, with a small point aimed at the button. Like the
+ * side panels it holds focus until it closes and Back closes it. The [content] gets a bounded height:
+ * a `LazyColumn` inside takes what's left (`Modifier.weight(1f, fill = false)` in a column).
+ */
+@Composable
+fun AnchoredPanel(anchor: androidx.compose.ui.geometry.Rect, onDismiss: () -> Unit, width: Int = 440, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // The page stays in view around it: the lightest shade, the button it points at still readable.
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+                w.setDimAmount(0.2f)
+                w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+        }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val tokens = dev.nitrate.tv.ui.theme.LocalThemeTokens.current
+        val tint = LocalDialogTint.current ?: dev.nitrate.tv.ui.effects.rememberArtColor(dev.nitrate.tv.ui.effects.LocalThemeBehind.current?.artwork)
+        val base = dev.nitrate.core.look.DarkGlass.plainFor(tokens)
+        val pane = dev.nitrate.core.look.DarkGlass.tinted(tint?.let { dev.nitrate.tv.ui.effects.argbOf(it) }, base).map { androidx.compose.ui.graphics.Color(it) }
+        val solid = androidx.compose.ui.graphics.Color(base[2] or 0xFF000000)
+        val shape = RoundedCornerShape(tokens.cornerLarge.dp)
+        val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val screenW = constraints.maxWidth
+            val screenH = constraints.maxHeight
+            with(density) {
+                val margin = 32.dp.roundToPx()
+                val gap = 14.dp.roundToPx()
+                val point = 9.dp.toPx()
+                val w = width.dp.roundToPx().coerceAtMost(screenW - 2 * margin)
+                val roomBelow = (screenH - anchor.bottom.toInt() - gap - margin).coerceAtLeast(0)
+                val roomAbove = (anchor.top.toInt() - gap - margin).coerceAtLeast(0)
+                val below = roomBelow >= 360.dp.roundToPx() || roomBelow >= roomAbove
+                val maxH = if (below) roomBelow else roomAbove
+                val x = anchor.left.toInt().coerceIn(margin, (screenW - w - margin).coerceAtLeast(margin))
+                // The point's colour: the glass's own at the edge it sits on.
+                val edge = if (below) pane.first() else pane.last()
+                androidx.compose.ui.layout.Layout(
+                    content = {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visibleState = shown,
+                            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) +
+                                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(160), initialScale = 0.96f,
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.1f, if (below) 0f else 1f)),
+                        ) {
+                            androidx.compose.foundation.layout.Box(
+                                Modifier
+                                    // The point at the button, in the glass's colour, drawn just outside the panel's edge.
+                                    .drawBehind {
+                                        val cx = (anchor.center.x - x).coerceIn(point * 2, size.width - point * 2)
+                                        val path = androidx.compose.ui.graphics.Path().apply {
+                                            if (below) { moveTo(cx - point, 1f); lineTo(cx, -point); lineTo(cx + point, 1f) }
+                                            else { moveTo(cx - point, size.height - 1f); lineTo(cx, size.height + point); lineTo(cx + point, size.height - 1f) }
+                                            close()
+                                        }
+                                        drawPath(path, solid)
+                                        drawPath(path, edge)
+                                    }
+                                    .clip(shape)
+                                    .background(solid, shape)
+                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(pane), shape)
+                                    .surfaceEdge(tokens, shape, dev.nitrate.core.look.DarkGlass.EDGE.map { androidx.compose.ui.graphics.Color(it) }, dev.nitrate.showviews.look.OpenSide.START)
+                                    .ignoreHeldSelect()
+                                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                            ) { content() }
+                        }
+                    },
+                ) { measurables, _ ->
+                    val panel = measurables.first().measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, maxHeight = maxH.coerceAtLeast(1)))
+                    layout(screenW, screenH) {
+                        panel.place(x, if (below) anchor.bottom.toInt() + gap else anchor.top.toInt() - gap - panel.height)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Choices beside their button when it's known ([AnchoredPanel]), else in the side panel ([TvPanel]). */
+@Composable
+fun ChoicesPanel(anchor: androidx.compose.ui.geometry.Rect?, onDismiss: () -> Unit, width: Int = 520, content: @Composable () -> Unit) {
+    if (anchor != null) AnchoredPanel(anchor, onDismiss, width.coerceAtMost(480), content) else TvPanel(onDismiss, width, content)
 }
 
 /**

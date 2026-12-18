@@ -126,6 +126,8 @@ data class DisplayPrefs(
     val tvRailStays: Boolean = false,
     /** How a details page's title and facts are laid out (both apps). */
     val detailsLayout: DetailsLayout = DetailsLayout.STANDARD,
+    /** How a details page looks (core `details/DetailsLooks`): a look whole or mixed from its parts; Classic keeps [detailsLayout] and [showLayout] (TV for now). */
+    val detailsStyle: dev.nitrate.core.details.DetailsStyle = dev.nitrate.core.details.DetailsStyle(),
     /** How a show's page is arranged below (and around) its title (TV for now). */
     val showLayout: ShowLayout = ShowLayout.CLASSIC,
     /** How a season's page shows its episodes (TV for now). */

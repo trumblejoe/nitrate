@@ -55,6 +55,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.verticalScroll
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -98,6 +99,8 @@ internal fun MorePanel(
     onOpenShow: (String) -> Unit = {},
     /** Where it belongs ("Go to show", "Go to season": the page's name and how to open it), first in the list. */
     places: List<Triple<String, String, () -> Unit>> = emptyList(),
+    /** The More button it opened from (its bounds in the window): the list opens beside it, else in the side panel. */
+    anchor: androidx.compose.ui.geometry.Rect? = null,
     onDismiss: () -> Unit,
 ) {
     var open by remember { mutableStateOf<String?>(null) }
@@ -124,7 +127,15 @@ internal fun MorePanel(
     val clip = remember(item.id) { container?.takeIf { prefs.titleOpenings || prefs.focusClips }?.themeVideos?.clipOf(item) }
     if (open == null) {
         val first = remember { FocusRequester() }
-        dev.nitrate.tv.ui.lists.TvDialog(onDismiss) {
+        // Beside More when it's known (the details looks), else the side panel. What each entry opens is a
+        // page of its own and stays in the side panel.
+        val panel: @Composable (@Composable () -> Unit) -> Unit = { body ->
+            if (anchor != null) dev.nitrate.tv.ui.lists.AnchoredPanel(anchor, onDismiss, width = 420) {
+                val scroll = androidx.compose.foundation.rememberScrollState()
+                androidx.compose.foundation.layout.Column(Modifier.verticalScroll(scroll), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) { body() }
+            } else dev.nitrate.tv.ui.lists.TvDialog(onDismiss) { body() }
+        }
+        panel {
             Text(if (item.kind == ItemKind.EPISODE) item.name.orEmpty() else item.displayTitle, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val entries = buildList<Triple<String, String?, () -> Unit>> {
                 places.forEach { (label, name, go) -> add(Triple(label, name, { onDismiss(); go() })) }

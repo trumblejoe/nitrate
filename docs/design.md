@@ -1,0 +1,94 @@
+# Design: how Nitrate looks
+
+One set of rules for every app (TV, phone and tablet, iPhone and iPad, Windows), so a page drawn on one
+looks like the same page on the others. Feature docs say how each screen is built; this page says how it
+should look and why. A new screen, or a screen being reworked, follows it; where an existing screen
+doesn't yet, it moves over as it's touched (`docs/backlog.md`).
+
+The details looks (`docs/features/browsing.md` "Details looks") are where these rules started and are the
+reference for them; the design canvas the owner chose from showed the three ideas below as "C".
+
+## 1. The artwork comes first
+
+The title's artwork is the page. Words and controls sit along one edge of it, on a shade that is dark only
+where they are; the rest of the picture stays clear.
+
+- Shade the artwork where the words sit (the bottom, and a little more on the side the title is on), never
+  as a flat veil over the whole picture.
+- No frame or poster is needed when the artwork fills the screen (Full screen); a poster is one look among
+  others, not the default way to show a title.
+- Never blur a picture when a safe one exists. An unwatched episode shows its show's artwork, which gives
+  nothing away, rather than its own still blurred (`safeArtUrl`). Blur is the last resort, for a picture
+  that has no safe alternative (a card's own still, a chapter frame).
+- A page whose artwork fills the screen can open on the artwork alone (Artwork first, `IdleFade`): the title
+  small in a corner with how to bring the rest in; the first press only fades the words and buttons in, and
+  after a while with nothing pressed they fade out again. Never while a screen reader is on.
+
+## 2. Read above, act below
+
+A page has one order, top to bottom, and the same order on every app:
+
+1. **What it is:** the title (its look's type). An episode's title is its own name ("Episode 4" while
+   it's a spoiler), with one quiet line above it: the show and season, then the episodes either side
+   ("The Night Reel · Season 2   ‹ S2:E3   S2:E5 ›"), never a second heading or a row of pills.
+2. **The facts, on one line:** year, rating, length, genres, when it ends, and the ratings (unless the look
+   draws rings), an episode's number first when its title is its name. Genres are facts, in the facts'
+   colour, not links.
+3. **The description:** two lines at most; OK (or a tap) opens the rest. Held back as a spoiler, it reads
+   "Description hidden" with the crossed-out eye, a quiet link, and the same press shows it.
+4. **Credits:** one quiet line ("Directed by …").
+5. **Everything to do, together** under the words (`ButtonBar`): never buttons scattered between the
+   paragraphs, and no slab or panel behind them: the buttons stand on their own.
+
+Always in this order: Resume or Play, From start, Trailer, Watched (or the group's mark), Favourite, More;
+then, a little apart, what Play starts with (Audio, Subtitles, Version, Chat) and a show's finish time.
+Where there isn't room beside the buttons, these take a line of their own under them.
+
+Few layers, one heading. A page has one big heading (the title) and everything else is a step down from
+it: never a second heading under the first (the episode's name is the title, not a line under the show's),
+never a row of pills where a line of words will do. Every line of words, quiet links included, starts on
+the same left edge as the title. Fewer, calmer lines beat more boxes: when a page feels busy, take a layer
+away rather than restyling it.
+
+The first screen holds whole things: what sits along its bottom edge is shown in full or starts below it,
+never cut in half by the edge of the screen.
+
+Text uses one colour in three strengths (the words, the facts, the quiet lines), not a new grey per line,
+and never link colours for plain facts. Spacing groups things: a small gap within a group, a large one
+between groups, never the same gap everywhere.
+
+## 3. One button style
+
+- Every button in a row is the same height, with its icon and its name inside it. Names never hang under a
+  button, and a button never hides its name until focused.
+- One bright button per page: the main action (Resume or Play). Everything else is dark glass
+  (`ButtonGlass`), never see-through, so it reads over any artwork.
+- Round, icon-only buttons only for what everyone knows by its mark: More. Its name is still spoken.
+- A choice (Audio, Subtitles, Version, Chat) is a button showing what it is over what's chosen, and opens
+  its choices beside itself (`AnchoredPanel`), not in a dialog in the middle of the screen.
+- Places and reveals are quiet links (`QuietLink`), not buttons: plain words, lined up with the text around
+  them, taking the glass and a white edge only when focused (an episode's show, season and neighbours;
+  "Description hidden"). Buttons are only for what the page does.
+- Panels are drawn, not clipped, so a focused button can grow past their edge.
+
+## Glass, colour and motion
+
+- Panels, sheets and dialogs are dark glass (core `look/DarkGlass`), tinted with the title's colour
+  where there is one (`LocalDialogTint`, TV's `LocalTint`).
+- The title's colour can drench the page (Colour from the artwork); it tints, it never replaces the
+  artwork.
+- Motion is slow and optional: drifting artwork, fades. Nothing moves when effects are off or reduced
+  motion is on (`TitleThemes.still`), and nothing that only moves carries information.
+- Glows and soft edges are radial fades, not blurs (older TVs draw `Modifier.blur` as a hard box).
+
+## Words
+
+The words rules in `CLAUDE.md` (Conventions) apply everywhere: professional, complete English from the
+strings files, Jellyfin's own terms, no emoji. On a page, say things with headings, marks and short labels
+("Description hidden"), not explanations.
+
+## Across the apps
+
+The same page has the same parts in the same order on every app; only the input differs (D-pad focus on
+TV, touch on the phone, pointer on Windows). TV is where a design is built first; the other apps follow
+(`docs/backlog.md` lists what hasn't moved over yet).

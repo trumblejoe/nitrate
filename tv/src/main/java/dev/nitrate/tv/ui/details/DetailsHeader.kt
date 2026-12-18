@@ -1,6 +1,8 @@
 package dev.nitrate.tv.ui.details
 
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
@@ -171,7 +173,7 @@ internal fun Header(
         (season?.overview?.takeIf { it.isNotBlank() } ?: item.overview)?.takeIf { prefs.overview }?.let { overview ->
             var revealed by remember(item.id, season?.id) { mutableStateOf(false) }
             if (!dev.nitrate.tv.ui.partners.descriptionHidden(season ?: item) || revealed) Description(overview, title = (season ?: item).name)
-            else OutlinedButton(onClick = { revealed = true }) { Text(stringResource(R.string.details_header_plot_hidden)) }
+            else HiddenDescription { revealed = true }
         }
         Spacer(Modifier.height(4.dp))
         if (music) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -316,6 +318,73 @@ internal fun WhereItBelongs(item: MediaItem, state: DetailsState, onOpen: (Media
 }
 
 /**
+ * A description held back as a spoiler: one quiet button saying so ("Description hidden", with the
+ * crossed-out eye); OK shows it on this page, as Play shows the rest.
+ */
+@Composable
+internal fun HiddenDescription(onReveal: () -> Unit) {
+    OutlinedButton(
+        onClick = onReveal, contentPadding = PaddingValues(start = 14.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f)),
+    ) {
+        androidx.tv.material3.Icon(HiddenIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.details_header_plot_hidden), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/**
+ * A quiet link: words (with an icon where one helps) that take the buttons' dark glass and a white edge only
+ * when focused. For places (an episode's show, season and neighbours) and for revealing what's held back,
+ * never for the page's actions, which are buttons (docs/design.md).
+ */
+@Composable
+internal fun QuietLink(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f),
+            focusedContainerColor = ButtonGlass, focusedContentColor = androidx.compose.ui.graphics.Color.White,
+        ),
+        border = androidx.tv.material3.OutlinedButtonDefaults.border(
+            border = androidx.tv.material3.Border.None,
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, androidx.compose.ui.graphics.Color.White)),
+        ),
+    ) {
+        icon?.let {
+            androidx.tv.material3.Icon(it, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The crossed-out eye of something hidden (Material's "visibility off"; the core icon set has none). */
+internal val HiddenIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("Hidden", 24.dp, 24.dp, 24f, 24f).addPath(
+        androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+            "M12,7c2.76,0 5,2.24 5,5 0,0.65 -0.13,1.26 -0.36,1.83l2.92,2.92c1.51,-1.26 2.7,-2.89 3.43,-4.75 -1.73,-4.39 -6,-7.5 -11,-7.5 -1.4,0 -2.74,0.25 -3.98,0.7l2.16,2.16C10.74,7.13 11.35,7 12,7zM2,4.27l2.28,2.28 0.46,0.46C3.08,8.3 1.78,10.02 1,12c1.73,4.39 6,7.5 11,7.5 1.55,0 3.03,-0.3 4.38,-0.84l0.42,0.42L19.73,22 21,20.73 3.27,3 2,4.27zM7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2zM11.84,9.02l3.15,3.15 0.02,-0.16c0,-1.66 -1.34,-3 -3,-3l-0.17,0.01z",
+        ).toNodes(),
+        fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.White),
+    ).build()
+}
+
+/** One of what Play starts with as a small button: what it is above what's chosen. */
+@Composable
+private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        // Dark glass, never see-through, like the buttons beside it.
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White),
+    ) {
+        Column {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1)
+            Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
+        }
+    }
+}
+
+/**
  * "Audio: English · 5.1  ·  Subtitles: Off  ·  Version: 4K  ·  Chat: Off": what Play starts with, as
  * one quiet line. OK opens the choices; a track picked is remembered for the show (or title), as in
  * the player. Chat (a title in one of the user's watch groups): Off, New chat or an earlier chat to
@@ -329,6 +398,8 @@ internal fun StartsWithLine(
     pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup,
     chat: dev.nitrate.android.playback.DetailsChat? = null,
     removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
+    /** The details looks: one small button for each (what it is over what's chosen), each opening its own choices at once. */
+    asButtons: Boolean = false,
 ) {
     var setup by remember(playTarget?.id) { mutableStateOf<dev.nitrate.core.playback.TrackSetup?>(null) }
     val chatFor = playTarget?.takeIf { it.isPlayable && chat?.choosable?.invoke(it) == true }
@@ -360,7 +431,21 @@ internal fun StartsWithLine(
     val scope = rememberCoroutineScope()
     // Free to run a little past the column (whose width the paragraphs keep), so a long line isn't cut short.
     val centred = dev.nitrate.tv.ui.components.LocalCentred.current
-    Crumb(
+    // Where each button is, so its choices open beside it.
+    val anchors = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
+    fun at(key: String) = Modifier.onGloballyPositioned { anchors[key] = it.boundsInWindow() }
+    val anchorFor = { key: String -> if (asButtons) anchors[key] else null }
+    if (asButtons) androidx.compose.foundation.layout.Row(
+        Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (s != null && tracksShown) {
+            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text(), at("audio")) { picking = "audio" }
+            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text(), at("subtitles")) { picking = "subtitles" }
+        }
+        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName, at("version")) { picking = "version" }
+        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName, at("chat")) { picking = "chat" }
+    } else Crumb(
         parts.joinToString("   ·   "),
         Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true)
             .widthIn(max = 880.dp).offset(x = if (centred) 0.dp else (-10).dp),
@@ -396,6 +481,7 @@ internal fun StartsWithLine(
                     picking = null
                     scope.launch { setup = runCatching { removeMadeTrack(playTarget, s, choice) }.getOrNull() ?: s }
                 }),
+                anchor = anchorFor(picking!!),
             )
         }
         "chat" -> if (chatFor != null && chat != null) {
@@ -408,7 +494,7 @@ internal fun StartsWithLine(
             suspend fun reload() { threads = chat.threads(chatFor) }
             LaunchedEffect(chatFor.id) { if (threads == null) reload() }
             val first = remember { FocusRequester() }
-            dev.nitrate.tv.ui.lists.TvDialog({ picking = null }) {
+            dev.nitrate.tv.ui.lists.ChoicesPanel(anchorFor("chat"), { picking = null }) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.details_header_chat), style = MaterialTheme.typography.headlineSmall)
                 fun pick(p: dev.nitrate.core.companion.ChatPick) { dev.nitrate.android.playback.ChatChoices.choose(chatFor.id, p); picking = null }
                 val off = dev.nitrate.core.companion.ChatPick.Off
@@ -491,7 +577,7 @@ internal fun StartsWithLine(
                         }
                     }
                 }
-            }
+            } }
             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
             asking?.let { g ->
                 dev.nitrate.tv.ui.lists.TvDialog({ asking = null }) {
@@ -522,7 +608,7 @@ internal fun StartsWithLine(
         }
         "version" -> {
             val first = remember { FocusRequester() }
-            dev.nitrate.tv.ui.lists.TvDialog({ picking = null }) {
+            dev.nitrate.tv.ui.lists.ChoicesPanel(anchorFor("version"), { picking = null }) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.details_header_which_version), style = MaterialTheme.typography.headlineSmall)
                 val choices = listOf<Pair<String?, String>>(null to stringResource(R.string.details_header_auto_best)) + item.versions.map { it.id to it.label.text() }
                 choices.forEachIndexed { i, (id, name) ->
@@ -533,7 +619,7 @@ internal fun StartsWithLine(
                         modifier = if (id == version || (i == 0 && version == null)) Modifier.focusRequester(first) else Modifier,
                     )
                 }
-            }
+            } }
             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         }
     }
@@ -668,7 +754,7 @@ private fun IndividualChatChoices(
  * focused, and OK opens the whole of it in a dialog.
  */
 @Composable
-private fun Description(text: String, title: String) {
+internal fun Description(text: String, title: String) {
     var cut by remember(text) { mutableStateOf(false) }
     var open by remember { mutableStateOf(false) }
     val body: @Composable () -> Unit = {

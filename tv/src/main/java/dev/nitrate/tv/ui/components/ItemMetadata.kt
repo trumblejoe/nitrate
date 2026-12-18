@@ -40,9 +40,12 @@ fun factsOf(item: MediaItem, ratings: Boolean = true): List<String> {
 
 /** Year, runtime, when it would end, ratings and quality labels, as many whole facts as fit. */
 @Composable
-fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Boolean = true) {
+fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Boolean = true, withGenres: Boolean = false, lead: String? = null) {
     // The user's display choices decide which facts appear (end time included); a row can also turn ratings off.
-    val parts = factsOf(item, ratings = showRatings)
+    // The details looks take the genres into the same line (docs/design.md: the facts on one line).
+    val genres = item.genres.orEmpty().take(3).takeIf { withGenres && LocalDisplayPrefs.current.genres && it.isNotEmpty() }?.joinToString(", ")
+    // The genres after the year, rating and length (before the end time and ratings, which give way first).
+    val parts = listOfNotNull(lead) + factsOf(item, ratings = showRatings).let { f -> if (genres != null) f.take(3) + genres + f.drop(3) else f }
     if (parts.isEmpty()) return
     val style = MaterialTheme.typography.titleSmall
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
