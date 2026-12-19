@@ -5433,7 +5433,7 @@ class TvScreenshotTest {
         shoot("tv-season-look") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
         compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
         compose.onAllNodesWithText("Next up", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("Season 3").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Season 3")).onFirst().assertExists()
     }
 
     /** The look's season page, coming down from Play: through the seasons bar onto the next episode, not episode 1. */

@@ -46,6 +46,12 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
@@ -465,39 +471,52 @@ internal fun SeasonTimeline(
 /** The seasons as one bar, each part as wide as the season is long and filled as far as it's watched. */
 @Composable
 private fun SeasonBar(seasons: List<MediaItem>, selected: Int, onSelect: (Int) -> Unit) {
+    // "Season" and the seasons' numbers, each ringed as far as it's watched (a full ring: seen), the chosen one
+    // filled; Specials are a star. Moving along them changes season.
     val chosen = remember { FocusRequester() }
     var entered by remember { mutableStateOf(false) }
-    val longest = seasons.maxOf { it.childCount ?: 1 }.coerceAtLeast(1)
+    val accent = MaterialTheme.colorScheme.primary
     Row(
-        Modifier.padding(horizontal = PagePadding).fillMaxWidth().focusRestorer(chosen).onFocusChanged { entered = it.hasFocus },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.padding(horizontal = PagePadding).focusRestorer(chosen).onFocusChanged { entered = it.hasFocus },
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(stringResource(R.string.season_bar_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         seasons.forEachIndexed { index, season ->
-            val size = (season.childCount ?: 1).coerceAtLeast(longest / 4).coerceAtLeast(1)
-            val share = ShowPages.watched(season)?.let { (seen, total) -> seen / total.toFloat() } ?: if (season.user.played) 1f else 0f
+            val counts = ShowPages.watched(season)
+            val share = counts?.let { (seen, total) -> seen / total.toFloat() } ?: if (season.user.played) 1f else 0f
             val isChosen = index == selected
+            val name = season.name.ifBlank { stringResource(R.string.details_rows_season_number, season.indexNumber.toString()) }
+            val progress = counts?.let { (seen, total) -> stringResource(R.string.season_bar_watched, seen, total) }
             Surface(
                 onClick = { onSelect(index) },
-                modifier = Modifier.weight(size.toFloat())
+                modifier = Modifier.size(44.dp)
                     .then(if (isChosen) Modifier.focusRequester(chosen) else Modifier)
-                    .onFocusChanged { if (it.isFocused && entered) onSelect(index) },
-                shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
+                    .onFocusChanged { if (it.isFocused && entered) onSelect(index) }
+                    .semantics(mergeDescendants = true) { contentDescription = name; progress?.let { stateDescription = it } },
+                shape = ClickableSurfaceDefaults.shape(CircleShape),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (isChosen) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f) else Color.Transparent,
-                    focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                    containerColor = if (isChosen) Color.White else Color.Transparent,
+                    focusedContainerColor = if (isChosen) Color.White else Color.White.copy(alpha = 0.2f),
+                    contentColor = if (isChosen) Color.Black else Color.White,
+                    focusedContentColor = if (isChosen) Color.Black else Color.White,
                 ),
-                border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface))),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White), inset = (-4).dp)),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
             ) {
-                Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        season.name.ifBlank { stringResource(R.string.details_rows_season_number, season.indexNumber.toString()) },
-                        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = if (isChosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))) {
-                        if (share > 0f) Box(Modifier.fillMaxWidth(share).height(5.dp).background(MaterialTheme.colorScheme.primary))
-                    }
+                Box(
+                    Modifier.fillMaxSize().drawBehind {
+                        val stroke = 3.dp.toPx()
+                        val inset = stroke / 2
+                        val arc = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+                        val at = androidx.compose.ui.geometry.Offset(inset, inset)
+                        if (!isChosen) drawArc(Color.White.copy(alpha = 0.2f), 0f, 360f, false, at, arc, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        if (share > 0f) drawArc(accent, -90f, 360f * share, false, at, arc, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val number = season.indexNumber?.takeIf { it > 0 }
+                    if (number != null) Text(number.toString(), style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    else androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Default.Star, null, modifier = Modifier.size(18.dp))
                 }
             }
         }

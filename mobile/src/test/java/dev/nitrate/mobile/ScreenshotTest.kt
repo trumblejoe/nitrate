@@ -1126,7 +1126,7 @@ class ScreenshotTest {
     /** A season in a look is episodes first: the seasons bar, then the episodes large in a row, the next one larger. */
     @Test fun detailsLookSeasonEpisodes() {
         lookShot("phone-details-look-season-episodes", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "series-1", season = "season-2", act = { scrollTo("seasons") })
-        compose.onAllNodesWithText("Season 3").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Season 3")).onFirst().assertExists()
         scrollTo("episode-strip")
         compose.onAllNodesWithText("Next up", substring = true).onFirst().assertExists()
     }

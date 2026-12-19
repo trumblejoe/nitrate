@@ -211,6 +211,8 @@
     <string name="details_screen_more">More</string>
     <string name="details_screen_seasons">Seasons</string>
     <string name="details_screen_season_number">Season %1$s</string>
+    <string name="season_bar_label">Season</string>
+    <string name="season_bar_watched">%1$d of %2$d watched</string>
     <string name="details_screen_in_this_season">In this season</string>
     <string name="details_screen_episodes">Episodes</string>
     <string name="details_screen_download_season">Download season</string>
