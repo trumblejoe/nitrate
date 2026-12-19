@@ -152,8 +152,8 @@ internal fun LookBackdrop(style: DetailsStyle, art: MediaItem, server: MediaServ
                         },
                 )
             }
-            // Shaded where the words sit.
-            Box(Modifier.fillMaxWidth().height(520.dp).background(Brush.verticalGradient(listOf(ground.copy(alpha = 0.15f), ground.copy(alpha = 0.55f)))))
+            // Shaded where the words sit, fading out with the picture so there's no edge where either ends.
+            Box(Modifier.fillMaxWidth().height(520.dp).background(Brush.verticalGradient(0f to ground.copy(alpha = 0.15f), 0.6f to ground.copy(alpha = 0.45f), 1f to Color.Transparent)))
         }
         content()
     }
