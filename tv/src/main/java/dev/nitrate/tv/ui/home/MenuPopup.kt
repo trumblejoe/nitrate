@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -84,7 +86,8 @@ private val ListWidth = 280.dp
  *
  * On the left, one list: Search and the avatar ([onAvatar]: the account panel with Switch user,
  * Settings, the display profile and Sign out), then the menu's [stops] in the user's order, then
- * More's stops ([more]) under a "More" heading: every line the same size. On the right, the stop in
+ * More as one line like the rest, its stops ([more]) on the right as a group's are: every line the
+ * same size, the page you're on marked by its dot and brighter words (only focus fills a line). On the right, the stop in
  * focus: its picture faded into the card, its name and a readout (known without asking the server),
  * its sections as tiles of one size (a group's members likewise), and a row of a few titles from the
  * section in focus, from what was last loaded. Moving down the list shows each stop's sections.
@@ -115,7 +118,15 @@ internal fun MenuPopup(
     wantPreview: ((String) -> Unit)? = null,
 ) {
     val black = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack
-    val all = stops + more
+    // More is one line like any other, its stops shown on the right as a group's are (a group kept in
+    // More gives its own stops, so every tile there opens a page).
+    val moreLabel = stringResource(R.string.menu_popup_more)
+    val moreEntry = remember(more, moreLabel) {
+        val flat = more.flatMap { if (it.children.isNotEmpty()) it.children else listOf(it) }
+        if (flat.isEmpty()) null
+        else NavEntry(moreLabel, NavIcons.more, selected = flat.any { it.selected }, id = POPUP_MORE, children = flat, onClick = {})
+    }
+    val all = stops + listOfNotNull(moreEntry)
     val current = all.firstOrNull { it.selected }
     // Focus starts on a tile when there's one for where you are: the section showing (a page with
     // sections), or the page's tile among its group's members; else on the current page's line.
@@ -172,7 +183,8 @@ internal fun MenuPopup(
         // Only the dimming fades; the card itself is solid from the first frame, so the page never shows through it.
         Box(Modifier.matchParentSize().graphicsLayer { alpha = appear.value }.background(if (black) Color.Black.copy(alpha = 0.8f) else dev.nitrate.tv.ui.theme.scrim(0.62f)))
         val cardWidth = min(maxWidth - 80.dp, 1040.dp)
-        val cardHeight = maxHeight - 48.dp
+        // Inside the TV's safe area (5 % at each edge), so no TV crops the list's last line.
+        val cardHeight = maxHeight - maxHeight / 10
         val shape = RoundedCornerShape((dev.nitrate.tv.ui.theme.LocalThemeTokens.current.cornerLarge * 7 / 6).dp)
         val cardColour = if (black) Color.Black else androidx.tv.material3.MaterialTheme.colorScheme.background // the theme's ground
         Row(
@@ -216,25 +228,13 @@ internal fun MenuPopup(
                         account.name.ifBlank { stringResource(R.string.menu_popup_account) }, Modifier.weight(1.4f).focusRequester(avatarFocus), spoken = account.spoken, onClick = onAvatar,
                     ) { Avatar(account, 26.dp) }
                 }
-                stops.forEach { entry ->
+                all.forEach { entry ->
                     StopLine(entry, onClick = { choose(entry) }, onLongClick = held(entry),
                         modifier = Modifier.focusRequester(line(entry.id)).then(toPane(entry))
                             .then(if (entry == current && startTile == null) Modifier.focusRequester(menuFocus) else Modifier)
                             .onFocusChanged { if (it.isFocused) { paneId = entry.id; inTiles = false; listUsed = true; tileId = entry.sections.firstOrNull { s -> s.selected }?.id } }
                             // Up from the first line: Search (not whichever of the two pills is nearer).
-                            .then(if (entry == stops.first() && onSearch != null) Modifier.focusProperties { up = searchFocus } else Modifier))
-                }
-                if (more.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.menu_popup_more), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold),
-                        color = Color.White.copy(alpha = 0.55f), modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp),
-                    )
-                    more.forEach { entry ->
-                        StopLine(entry, onClick = { choose(entry) }, onLongClick = held(entry),
-                            modifier = Modifier.focusRequester(line(entry.id)).then(toPane(entry))
-                                .then(if (entry == current && startTile == null) Modifier.focusRequester(menuFocus) else Modifier)
-                                .onFocusChanged { if (it.isFocused) { paneId = entry.id; inTiles = false; listUsed = true; tileId = null } })
-                    }
+                            .then(if (entry == all.first() && onSearch != null) Modifier.focusProperties { up = searchFocus } else Modifier))
                 }
             }
             // ---- The stop in focus ----
@@ -473,29 +473,36 @@ private fun groupTileId(member: NavEntry, section: NavSection?) = if (section ==
 @Composable
 private fun Mono() = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace)
 
-/** One line of the menu: icon and words (never the icon alone), the current page marked; a group says how many it holds. */
+/** More's line in the pop-up (not a stop of its own: it stands for the stops kept in More). */
+private const val POPUP_MORE = "popup:more"
+
+/** One line of the menu: icon and words (never the icon alone), the current page marked by its dot; a group (and More) an arrow. */
 @Composable
 private fun StopLine(entry: NavEntry, onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.secondary
     val hereState = stringResource(R.string.menu_popup_you_are_here)
+    val inside = if (entry.children.isNotEmpty()) stringResource(R.string.menu_popup_inside_count, entry.children.size) else null
+    val state = listOfNotNull(hereState.takeIf { entry.selected }, inside).joinToString(", ").ifEmpty { null }
+    // Only focus fills a line: the page you're on is the dot and brighter words, so one thing looks chosen.
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
         shape = ClickableSurfaceDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (entry.selected) Color.White.copy(alpha = 0.12f) else Color.Transparent,
-            contentColor = Color.White,
+            containerColor = Color.Transparent,
+            contentColor = if (entry.selected) Color.White else Color.White.copy(alpha = 0.78f),
             focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
             focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
-        modifier = modifier.fillMaxWidth().height(RowHeight).semantics { if (entry.selected) stateDescription = hereState },
+        modifier = modifier.fillMaxWidth().height(RowHeight).semantics { if (state != null) stateDescription = state },
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(8.dp).background(if (entry.selected) accent else Color.Transparent, CircleShape))
             StopIcon(entry, Modifier.size(22.dp))
-            Text(entry.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (entry.children.isNotEmpty()) Text("${entry.children.size}  ›", style = MaterialTheme.typography.bodySmall, modifier = Modifier.graphicsLayer { alpha = 0.7f })
+            Text(entry.label, style = MaterialTheme.typography.titleSmall.let { if (entry.selected) it.copy(fontWeight = FontWeight.Bold) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // A group (and More) opens onto its stops: an arrow, its count said rather than shown.
+            if (entry.children.isNotEmpty()) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(22.dp).graphicsLayer { alpha = 0.7f })
         }
     }
 }

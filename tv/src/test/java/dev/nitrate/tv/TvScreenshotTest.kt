@@ -5895,12 +5895,16 @@ class TvScreenshotTest {
     @Test fun overlayMoreSection() = menuHome("tv-overlay-more", rowsHome) {
         press("menu")
         check(focusedHasText("Home"))
-        check(shows("Your pages")) { "More's stops show in the pop-up" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("More")).fetchSemanticsNodes().size == 1) { "one More heading, no More tile" }
-        repeat(12) { if (!(focusedHasText("Your pages") || focusedHasText("Comics"))) press("down") }
-        check(focusedHasText("Your pages") || focusedHasText("Comics")) { "Down the list reaches More's; focused: ${focusedNodes()}" }
+        check(!shows("Your pages")) { "More's stops wait behind More's line" }
+        repeat(12) { if (!focusedHasText("More")) press("down") }
+        check(focusedHasText("More")) { "Down the list reaches More, a line like the rest; focused: ${focusedNodes()}" }
+        check(shows("Your pages")) { "More's stops show on the right" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-overlay-more-line.png")
         repeat(6) { press("down") }
-        check(menuOpen()) { "Down past the bottom goes nowhere" }
+        check(menuOpen() && focusedHasText("More")) { "Down past the bottom goes nowhere" }
+        press("ok")
+        settle(300)
+        check(focusedHasText("Your pages") || focusedHasText("Comics")) { "OK on More goes to its first stop; focused: ${focusedNodes()}" }
     }
 
     /** A page kept in More (Your pages): the pop-up opens on its tile in the More section, marked. */
@@ -5927,7 +5931,7 @@ class TvScreenshotTest {
         press("down", "down")
         check(focusedHasText("Anime")) { "Down twice from Movies reaches the Anime group; focused: ${focusedNodes()}" }
         check(shows("2 inside")) { "the right side shows the group in focus" }
-        check(shows("Collections")) { "Collections (kept in More) shows in the More section" }
+        check(shows("More")) { "Collections is kept in More, its own line at the bottom" }
         press("ok")
         settle(600)
         check(focusedHasText("Movies") && !focusedHasText("Anime")) { "OK on the group goes to its first member: ${focusedNodes()}" }
@@ -5955,9 +5959,9 @@ class TvScreenshotTest {
     @Test fun overlayScrollsManyStops() = shoot("tv-overlay-many", act = {
         press("menu")
         check(focusedHasText("Home")) { "Menu opens the pop-up on Home" }
-        repeat(30) { if (!(focusedHasText("Comics") || focusedHasText("Your pages"))) press("down") }
+        repeat(30) { if (!focusedHasText("More")) press("down") }
         val at = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
-        check(focusedHasText("Comics") || focusedHasText("Your pages")) { "Down reaches the More section at the bottom; focused: ${focusedNodes()}" }
+        check(focusedHasText("More")) { "Down reaches More at the bottom; focused: ${focusedNodes()}" }
         check(at.top >= 0f && at.bottom <= 1080f) { "the focused tile is on screen: $at" }
     }) { c ->
         val many = (1..24).map { library("x$it", "Library $it", dev.nitrate.core.model.CollectionKind.MOVIES) }

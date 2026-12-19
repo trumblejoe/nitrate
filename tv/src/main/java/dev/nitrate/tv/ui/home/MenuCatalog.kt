@@ -181,7 +181,8 @@ class MenuCatalog(
         val group = prefs.tvMenuGroups.firstOrNull { MenuStops.group(it.id) == id } ?: return null
         val members = group.stops.mapNotNull { m -> entries[m]?.let { it.copy(label = MenuGroups.memberLabel(group, it.label)) } }
         if (members.isEmpty()) return null
-        return NavEntry(group.name, members.first().icon, selected = members.any { it.selected }, id = id, children = members, onClick = {})
+        val icon = dev.nitrate.core.pages.LibraryIcons.group(group.name, members.map { it.icon }, NavIcons::of, NavIcons.mixed)
+        return NavEntry(group.name, icon, selected = members.any { it.selected }, id = id, children = members, onClick = {})
     }
 
     /** The menu's stops as the user arranged them (linear, as stop ids), groups standing for their members and More for what's in it. */
