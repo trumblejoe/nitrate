@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -136,10 +138,22 @@ internal fun LookBackdrop(style: DetailsStyle, art: MediaItem, server: MediaServ
                 modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale(); scaleY = scale(); transformOrigin = TransformOrigin(0.6f, 0.4f) },
             )
             Box(Modifier.fillMaxSize().lookShade(listOf(LookPages.Shade.NARROW_BOTTOM to true, LookPages.Shade.NARROW_TOP to true), ground, faded))
-        } else if (style.top == DetailsTop.POSTER && !drench) {
-            // No colour to take: the artwork, faint, so the page isn't bare.
-            server.backdropUrl(art)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.28f }) }
-            Box(Modifier.fillMaxSize().background(ground.copy(alpha = 0.6f)))
+        } else if (style.top == DetailsTop.POSTER) {
+            // The artwork behind the poster, full across the top and melting into the page below it (masked, so
+            // there's no edge where it ends), with the title's colour still showing through when drenched.
+            lookArtUrl(art, server)?.let {
+                AsyncImage(
+                    it, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxWidth().height(520.dp)
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = if (drench) 0.55f else 0.75f }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(Brush.verticalGradient(0f to Color.Black, 0.35f to Color.Black.copy(alpha = 0.7f), 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                        },
+                )
+            }
+            // Shaded where the words sit.
+            Box(Modifier.fillMaxWidth().height(520.dp).background(Brush.verticalGradient(listOf(ground.copy(alpha = 0.15f), ground.copy(alpha = 0.55f)))))
         }
         content()
     }
@@ -199,17 +213,33 @@ internal fun LookFrame(
                 val height = if (wide) (maxWidth * 0.7f).coerceIn(260.dp, 440.dp) else (maxWidth * 1.1f).coerceIn(340.dp, 560.dp)
                 val ground = lookGround(style, LocalLookTint.current)
                 val scale = rememberDrift(moving(style))
-                Box(Modifier.fillMaxWidth().height(height)) {
+                // Masked into the page rather than shaded to a colour, so it melts into whatever is behind
+                // (the title's colour when drenched) with no edge where the picture ends.
+                Box(
+                    Modifier.fillMaxWidth().height(height)
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                        },
+                ) {
                     lookArtUrl(art, server)?.let {
                         AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale(); scaleY = scale(); transformOrigin = TransformOrigin(0.6f, 0.4f) })
                     }
-                    Box(Modifier.fillMaxSize().lookShade(listOf(LookPages.Shade.NARROW_BOTTOM to true, LookPages.Shade.NARROW_TOP to true), ground, faded))
+                    Box(Modifier.fillMaxSize().lookShade(listOf(LookPages.Shade.NARROW_TOP to true), ground, faded))
                 }
             }
-            Column(Modifier.padding(horizontal = ScreenPadding).padding(top = 0.dp).then(shown), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                // The title rises into the artwork's foot.
-                Column(Modifier.graphicsLayer { translationY = -64.dp.toPx() }.padding(bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { words(false) }
-                Column(Modifier.graphicsLayer { translationY = -64.dp.toPx() }, verticalArrangement = Arrangement.spacedBy(12.dp)) { actions() }
+            // The title rises into the artwork's foot, taking no room where it rose from.
+            Column(
+                Modifier.padding(horizontal = ScreenPadding).then(shown).layout { measurable, constraints ->
+                    val placed = measurable.measure(constraints)
+                    val rise = 64.dp.roundToPx()
+                    layout(placed.width, (placed.height - rise).coerceAtLeast(0)) { placed.place(0, -rise) }
+                },
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { words(false) }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { actions() }
             }
         }
     }

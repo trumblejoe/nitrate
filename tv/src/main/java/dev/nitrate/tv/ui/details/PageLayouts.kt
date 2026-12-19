@@ -439,17 +439,21 @@ internal fun SeasonTimeline(
             modifier = Modifier.focusRestorer(here),
         ) {
             items(safe, key = { it.id }) { episode ->
+                // The next one larger; those already watched quieter, until focused.
+                val next = episode.id == upNext?.id
+                val quiet = episode.user.played && episode.id != focusedId
                 MediaCard(
                     item = episode,
                     imageUrl = repository.imageUrl(episode, ImageKind.PRIMARY, 480),
-                    width = 340.dp,
+                    width = if (next) 420.dp else 320.dp,
                     aspectRatio = 16f / 9f,
                     title = episodeTitle(episode),
                     subtitle = episodeSubtitle(episode, upNext = episode.id == upNext?.id),
                     onFocus = { focusedId = episode.id },
                     onClick = { onOpen(episode) },
                     onPlay = { if (episode.isPlayable) onPlay(episode, false) },
-                    modifier = if (safe.isNotEmpty() && episode.id == safe[start].id) Modifier.focusRequester(here) else Modifier,
+                    modifier = (if (safe.isNotEmpty() && episode.id == safe[start].id) Modifier.focusRequester(here) else Modifier)
+                        .graphicsLayer { alpha = if (quiet) 0.6f else 1f },
                 )
             }
         }

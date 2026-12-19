@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.core.details.LookPages
 import dev.nitrate.android.words.text
 import androidx.compose.ui.graphics.toArgb
 import androidx.tv.material3.ListItem
@@ -193,9 +194,10 @@ fun DetailsScreen(
     val showPage = item.kind == ItemKind.SERIES && seasonId == null
     val seasonPage = item.kind == ItemKind.SERIES && seasonId != null
     // A look other than Classic draws films, episodes and shows its own way (core `details/DetailsLooks`); Classic keeps the layouts.
-    val look = prefs.detailsStyle.takeIf { it.appliesTo(item) }
+    // A season's page in a look is its show's artwork, its episodes first (core `LookPages.forSeason`/`seasonLayout`).
+    val look = prefs.detailsStyle.takeIf { it.appliesTo(item) }?.let { if (seasonPage) LookPages.forSeason(it) else it }
     val showLayout = if (showPage && look == null) prefs.showLayout else dev.nitrate.core.pages.ShowLayout.CLASSIC
-    val seasonLayout = if (seasonPage) prefs.seasonLayout else dev.nitrate.core.pages.SeasonLayout.CLASSIC
+    val seasonLayout = if (seasonPage) LookPages.seasonLayout(look, prefs.seasonLayout) else dev.nitrate.core.pages.SeasonLayout.CLASSIC
     val tabbed = showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC || showLayout == dev.nitrate.core.pages.ShowLayout.POSTER
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val idle = rememberIdleFade(look?.fades == true, list)

@@ -27,6 +27,21 @@ object LookPages {
     }
 
     /**
+     * A season's page in [style]: the show's artwork is the page (a poster or a letterbox band would only
+     * repeat the show's), so Poster and Letterbox draw it as Artwork; Full screen keeps the whole screen.
+     */
+    fun forSeason(style: DetailsStyle): DetailsStyle =
+        if (style.top == DetailsTop.POSTER || style.top == DetailsTop.LETTERBOX) style.copy(top = DetailsTop.ARTWORK) else style
+
+    /**
+     * How a season's episodes are laid out: in a look, the season's episodes come first, as large pictures
+     * with the next one marked and the seasons as one bar above them (Timeline), unless Season pages
+     * names another layout; Classic keeps its own.
+     */
+    fun seasonLayout(style: DetailsStyle?, layout: dev.nitrate.core.pages.SeasonLayout): dev.nitrate.core.pages.SeasonLayout =
+        if (style != null && !style.classic && layout == dev.nitrate.core.pages.SeasonLayout.CLASSIC) dev.nitrate.core.pages.SeasonLayout.TIMELINE else layout
+
+    /**
      * What Play starts on [item]'s page: a film or episode itself; a show's next episode (else its first that
      * isn't missing); on a season's page, the season's first unwatched episode (else its first).
      */

@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -74,7 +78,7 @@ import org.jetbrains.compose.resources.stringResource
  * remembered like one made while playing, so Play and the next episode follow it.
  */
 @Composable
-fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifier, chat: dev.nitrate.android.playback.DetailsChat? = null) {
+fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifier, chat: dev.nitrate.android.playback.DetailsChat? = null, quiet: Boolean = false) {
     val scope = rememberCoroutineScope()
     var setup by remember(item.id) { mutableStateOf<TrackSetup?>(null) }
     LaunchedEffect(item.id) { setup = runCatching { actions.container.trackSetup(item) }.getOrNull() }
@@ -93,12 +97,12 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     var picking by remember { mutableStateOf<StreamKind?>(null) }
     var choosingChat by remember { mutableStateOf(false) }
     val easy = LocalDisplayPrefs.current.easyMode
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (quiet) 2.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (quiet) 0.dp else 8.dp)) {
         if (s != null) {
-            TrackPill(stringResource(Res.string.track_line_audio), s.audioName.text()) { picking = StreamKind.AUDIO }
-            TrackPill(stringResource(Res.string.track_line_subtitles), s.subtitleName.text()) { picking = StreamKind.SUBTITLE }
+            TrackPill(stringResource(Res.string.track_line_audio), s.audioName.text(), quiet) { picking = StreamKind.AUDIO }
+            TrackPill(stringResource(Res.string.track_line_subtitles), s.subtitleName.text(), quiet) { picking = StreamKind.SUBTITLE }
         }
-        if (chatFor != null) TrackPill(stringResource(Res.string.track_line_chat), ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt).text()) { choosingChat = true }
+        if (chatFor != null) TrackPill(stringResource(Res.string.track_line_chat), ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt).text(), quiet) { choosingChat = true }
     }
     val canRemove = actions.container.account.collectAsState().value?.isAdmin == true &&
         actions.container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode
@@ -420,7 +424,16 @@ private fun ChatChoice(title: String, detail: String?, selected: Boolean, onClic
 }
 
 @Composable
-fun TrackPill(label: String, value: String, onClick: () -> Unit) {
+fun TrackPill(label: String, value: String, quiet: Boolean = false, onClick: () -> Unit) {
+    // Quiet (a page in a look): one line of words, the name faint, so the buttons above stay the page's actions.
+    if (quiet) return Row(
+        Modifier.clip(RoundedCornerShape(10.dp)).pressable(onClick).padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
+        Spacer(Modifier.width(6.dp))
+        Text(value, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
     Column(
         Modifier.clip(RoundedCornerShape(14.dp)).background(dev.nitrate.showviews.look.LookColours.ButtonGlass).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp),
     ) {

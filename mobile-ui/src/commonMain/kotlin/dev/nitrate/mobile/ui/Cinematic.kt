@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.Icons
@@ -323,7 +324,7 @@ fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, active: B
     val mark: @Composable () -> Unit = { if (content != null) content() else Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp)) }
     if (iconOnly) Box(
         Modifier.size(44.dp).clip(CircleShape).background(fill).border(1.dp, edge, CircleShape).pressable(onClick)
-            .semantics { contentDescription = label },
+            .semantics { contentDescription = label; selected = active },
         Alignment.Center,
     ) { mark() }
     else Row(

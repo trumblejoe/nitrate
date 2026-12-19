@@ -373,14 +373,21 @@ internal val HiddenIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy
 @Composable
 private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(
-        onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-        // Dark glass, never see-through, like the buttons beside it.
-        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White),
+        onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+        // Quiet words in a line ("Audio English · 5.1"), taking the glass and a white edge only when focused:
+        // what Play starts with is a detail, not one more button (docs/design.md).
+        colors = androidx.tv.material3.OutlinedButtonDefaults.colors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
+            focusedContainerColor = ButtonGlass, focusedContentColor = androidx.compose.ui.graphics.Color.White,
+        ),
+        border = androidx.tv.material3.OutlinedButtonDefaults.border(
+            border = androidx.tv.material3.Border.None,
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, androidx.compose.ui.graphics.Color.White)),
+        ),
     ) {
-        Column {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1)
-            Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
-        }
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f), maxLines = 1)
+        Spacer(Modifier.width(8.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
     }
 }
 

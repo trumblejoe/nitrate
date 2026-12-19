@@ -4,6 +4,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 ## To try on real devices
 - Watch groups menu stop: on the Fire Stick, the stop appearing once groups load (and before Settings in a menu arranged earlier), the list of groups with the D-pad; on a phone, the Watching together heading's Group page(s) button.
+- Season and details pages in a look on a Fire TV and a phone: the masked artwork (offscreen layer) costs nothing noticeable while scrolling, the larger next episode in the strip, and whether the round Watched and Favourite read clearly from the sofa.
 - Watch group pages: on the Fire Stick, the conversation panel's message box and the side panel with the D-pad; on a phone, writing a message between episodes and seeing it on the other account's page (not in its playback).
 
 - Check with your phone: thresholds (HDR peak ratio, tone heard, film-motion steps) need real measurements; Android phones at 60 fps answer film motion "Not sure".

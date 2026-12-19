@@ -83,4 +83,15 @@ class LookPagesTest {
         // The art: the next entry with a backdrop, else the first that has one.
         assertEquals("f", LookPages.listArt(list, listOf(still, film), next = still) { it.id == "f" }.id)
     }
+
+    @Test fun aSeasonInALookIsItsShowsArtworkWithItsEpisodesFirst() {
+        assertEquals(DetailsTop.ARTWORK, LookPages.forSeason(DetailsLook.POSTER.style).top)
+        assertEquals(DetailsTop.ARTWORK, LookPages.forSeason(DetailsLook.CREDITS.style).top)
+        assertEquals(DetailsTop.FULL_FRAME, LookPages.forSeason(DetailsLook.FULL_FRAME.style).top)
+        val classic = dev.nitrate.core.pages.SeasonLayout.CLASSIC
+        assertEquals(dev.nitrate.core.pages.SeasonLayout.TIMELINE, LookPages.seasonLayout(DetailsLook.POSTER.style, classic))
+        assertEquals(dev.nitrate.core.pages.SeasonLayout.GRID, LookPages.seasonLayout(DetailsLook.POSTER.style, dev.nitrate.core.pages.SeasonLayout.GRID))
+        assertEquals(classic, LookPages.seasonLayout(null, classic))
+        assertEquals(classic, LookPages.seasonLayout(DetailsLook.CLASSIC.style, classic))
+    }
 }

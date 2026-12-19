@@ -228,7 +228,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
     androidx.compose.runtime.CompositionLocalProvider(LocalPartnerProgress provides partnerProgress, LocalDialogTint provides tint) {
     // Display → Details pages → Look: films, episodes, shows and seasons in a look (core `DetailsLooks`, as on
     // the TV); Classic keeps the layouts below.
-    val look = prefs.detailsStyle.takeIf { it.appliesTo(item) }
+    val look = prefs.detailsStyle.takeIf { it.appliesTo(item) }?.let { if (season != null) dev.nitrate.core.details.LookPages.forSeason(it) else it }
     // Artwork first: the page resting on its artwork until touched (only looks that fill the screen with it).
     val idle = rememberLookIdle(look?.fades == true) { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 48 }
     val page: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
@@ -241,7 +241,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         val align = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null
         // Display → Details pages → Show pages and Season pages: how a show's and a season's pages are arranged.
         val showLayout = if (item.kind == ItemKind.SERIES && season == null) prefs.showLayout else dev.nitrate.core.pages.ShowLayout.CLASSIC
-        val seasonLayout = if (season != null) prefs.seasonLayout else dev.nitrate.core.pages.SeasonLayout.CLASSIC
+        val seasonLayout = if (season != null) dev.nitrate.core.details.LookPages.seasonLayout(look, prefs.seasonLayout) else dev.nitrate.core.pages.SeasonLayout.CLASSIC
         val cinematic = showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC
         // The title: a season's name, an episode's, the show's logo or its name.
         val heroTitle: @Composable () -> Unit = {
@@ -288,7 +288,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         }
         // Everything to do beside Play, in the fixed order (docs/design.md): Trailer, Watched or the group's mark,
         // Favourite, Download, Play on, then More.
-        val otherButtons: @Composable () -> Unit = {
+        val otherButtons: @Composable (quiet: Boolean) -> Unit = { quiet ->
             val music = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
             val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
             val uri = androidx.compose.ui.platform.LocalUriHandler.current
@@ -296,10 +296,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 if (trailer != null) actions.play(trailer, true) else runCatching { uri.openUri(item.remoteTrailers.first().url) }
             })
             // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
-            if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, stringResource(Res.string.details_screen_watched), onClick = vm::togglePlayed, active = item.user.played)
+            if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, stringResource(Res.string.details_screen_watched), onClick = vm::togglePlayed, active = item.user.played, iconOnly = quiet)
             if (!music) GroupMarkAction(actions, item, marker)
-            RoundAction(if (item.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.details_screen_favourite), onClick = vm::toggleFavorite, active = item.user.isFavorite)
-            if (item.isPlayable) DownloadAction(actions, item)
+            RoundAction(if (item.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.details_screen_favourite), onClick = vm::toggleFavorite, active = item.user.isFavorite, iconOnly = quiet)
+            if (item.isPlayable) DownloadAction(actions, item, iconOnly = quiet)
             // Send it to the TV (or another of your devices) and control it from here.
             var playingOn by remember { mutableStateOf(false) }
             val sendable = if (item.kind == ItemKind.SERIES) playTarget else item.takeIf { it.isPlayable }
@@ -355,12 +355,12 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(),
                     ) {
                         if ((target?.user?.positionMs ?: 0L) > 0 && target != null) RoundAction(Icons.Default.Refresh, stringResource(Res.string.details_screen_from_start), onClick = { actions.playFromDetails(target, true) })
-                        otherButtons()
+                        otherButtons(true)
                     }
                     if (item.kind == ItemKind.SERIES) FinishTime(playTarget)
                     if (item.versions.size > 1) VersionChooser(item)
                     // What Play starts with, and a way to change it.
-                    target?.let { TrackLine(actions, it, chat = actions.container.detailsChat(LocalViewing.current?.groupId)) }
+                    target?.let { TrackLine(actions, it, chat = actions.container.detailsChat(LocalViewing.current?.groupId), quiet = true) }
                 },
             )
         }
@@ -460,7 +460,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     if (!music && item.kind == ItemKind.SERIES) FinishTime(playTarget)
                     // Everything else to do, in the fixed order, names inside the buttons; the rest under More.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, if (centred) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        otherButtons()
+                        otherButtons(false)
                     }
                     if (item.versions.size > 1) VersionChooser(item)
                     // The tracks Play starts with, and a way to change them (a show's page: its next episode).

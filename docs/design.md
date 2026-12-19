@@ -63,9 +63,12 @@ between groups, never the same gap everywhere.
   button, and a button never hides its name until focused.
 - One bright button per page: the main action (Resume or Play). Everything else is dark glass
   (`ButtonGlass`), never see-through, so it reads over any artwork.
-- Round, icon-only buttons only for what everyone knows by its mark: More. Its name is still spoken.
-- A choice (Audio, Subtitles, Version, Chat) is a button showing what it is over what's chosen, and opens
-  its choices beside itself (`AnchoredPanel`), not in a dialog in the middle of the screen.
+- Round, icon-only buttons only for what everyone knows by its mark: More, and on pages in a look Watched,
+  Favourite and Download (lit when on). Their names are still spoken, and whether they're on.
+- A choice (Audio, Subtitles, Version, Chat) opens its choices beside itself (`AnchoredPanel`), not in a
+  dialog in the middle of the screen. On a page in a look, what Play starts with is one quiet line under the
+  buttons ("Audio English · 5.1   Subtitles Off": the name faint, the choice plain, glass only when focused),
+  so the buttons stay the page's actions; elsewhere each is a button showing its name over what's chosen.
 - Places and reveals are quiet links (`QuietLink`), not buttons: plain words, lined up with the text around
   them, taking the glass and a white edge only when focused (an episode's show, season and neighbours;
   "Description hidden"). Buttons are only for what the page does.

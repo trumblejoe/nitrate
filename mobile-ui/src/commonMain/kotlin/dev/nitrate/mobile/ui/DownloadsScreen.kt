@@ -621,7 +621,7 @@ private fun ActiveRow(r: DownloadRecord, actions: AppActions, onRemove: () -> Un
  * opens the quality picker, or offers to delete a download.
  */
 @Composable
-fun DownloadAction(actions: AppActions, item: MediaItem) {
+fun DownloadAction(actions: AppActions, item: MediaItem, iconOnly: Boolean = false) {
     val downloads = actions.container.downloads
     val records by downloads.downloads.collectAsState(emptyList())
     val record = records.firstOrNull { it.itemId == item.id }
@@ -645,7 +645,7 @@ fun DownloadAction(actions: AppActions, item: MediaItem) {
             sound -> scope.launch { downloads.enqueue(listOf(item), dev.nitrate.core.downloads.DownloadQuality.ORIGINAL, hevc = false) }
             else -> picking = true
         }
-    }, active = record?.state == DownloadState.COMPLETED) {
+    }, active = record?.state == DownloadState.COMPLETED, iconOnly = iconOnly) {
         when (record?.state) {
             DownloadState.COMPLETED -> Icon(NitrateIcons.DownloadDone, label, tint = accent)
             DownloadState.DOWNLOADING -> {

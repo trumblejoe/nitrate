@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -300,11 +301,15 @@ internal fun EpisodeLine(actions: AppActions, episode: MediaItem, upNext: Boolea
 internal fun EpisodeStrip(actions: AppActions, listed: List<MediaItem>, upNext: MediaItem?, chosen: MediaItem?, onChoose: (MediaItem) -> Unit, tileWidth: Dp) {
     val start = listed.indexOfFirst { it.id == (chosen ?: upNext)?.id }.coerceAtLeast(0)
     val row = rememberLazyListState(start)
-    LazyRow(state = row, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyRow(state = row, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
         itemsIndexed(listed, key = { _, e -> "strip-${e.id}" }) { _, episode ->
             val isChosen = episode.id == chosen?.id
+            val next = episode.id == upNext?.id
+            // The next one larger, the ones already seen dimmed: where the season is at a glance.
             EpisodeTile(
-                actions, episode, upNext = episode.id == upNext?.id, chosen = isChosen, modifier = Modifier.width(tileWidth),
+                actions, episode, upNext = next, chosen = isChosen,
+                modifier = Modifier.width(if (next) tileWidth * 1.25f else tileWidth)
+                    .graphicsLayer { alpha = if (episode.user.played && !isChosen) 0.6f else 1f },
                 onClick = { if (isChosen) actions.open(episode, "ep-${episode.id}") else onChoose(episode) },
             )
         }

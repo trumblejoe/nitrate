@@ -900,7 +900,7 @@ class ScreenshotTest {
 
     /** A season's page: "The Night Reel ›", the season's name, its episode count, Play its next episode. */
     @Test fun season() {
-        shoot("phone-season") { DetailsScreen(it, "series-1", "season-2") }
+        shoot("phone-season", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }) { DetailsScreen(it, "series-1", "season-2") }
         compose.onAllNodesWithText("Season 2").onFirst().assertExists()
         compose.onAllNodesWithText("6 episodes", substring = true).onFirst().assertExists()
         compose.onNode(androidx.compose.ui.test.hasText("The Night Reel") and androidx.compose.ui.test.hasClickAction()).assertExists()
@@ -934,7 +934,7 @@ class ScreenshotTest {
 
     /** Display → Details pages → Season pages: the season's page arranged each way, scrolled to its episodes. */
     private fun seasonLayout(name: String, layout: dev.nitrate.core.pages.SeasonLayout, key: String, tablet: Boolean = false) =
-        shoot((if (tablet) "tablet" else "phone") + "-season-$name", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(seasonLayout = layout)) }, act = { scrollTo(key) }) {
+        shoot((if (tablet) "tablet" else "phone") + "-season-$name", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(seasonLayout = layout, detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }, act = { scrollTo(key) }) {
             DetailsScreen(it, "series-1", "season-2")
         }
 
@@ -1075,7 +1075,7 @@ class ScreenshotTest {
 
     /** A season's page: its facts, the special that aired before it, air dates and ratings. */
     @Test fun seasonParts() {
-        shoot("phone-season-parts") { DetailsScreen(it, "series-1", "season-2") }
+        shoot("phone-season-parts", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }) { DetailsScreen(it, "series-1", "season-2") }
         compose.onAllNodesWithText("2021 · 6 episodes · 4h 30m", substring = true).onFirst().assertExists()
         scrollTo("ep-s0e1")
         compose.onAllNodesWithText("Special · The Lost Reel").onFirst().assertExists()
@@ -1122,6 +1122,13 @@ class ScreenshotTest {
         lookShot("phone-details-look-season", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "series-1", season = "season-2")
         compose.onAllNodesWithText("Season 2").onFirst().assertExists()
         compose.onNode(androidx.compose.ui.test.hasText("The Night Reel") and androidx.compose.ui.test.hasClickAction()).assertExists()
+    }
+    /** A season in a look is episodes first: the seasons bar, then the episodes large in a row, the next one larger. */
+    @Test fun detailsLookSeasonEpisodes() {
+        lookShot("phone-details-look-season-episodes", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "series-1", season = "season-2", act = { scrollTo("seasons") })
+        compose.onAllNodesWithText("Season 3").onFirst().assertExists()
+        scrollTo("episode-strip")
+        compose.onAllNodesWithText("Next up", substring = true).onFirst().assertExists()
     }
     /** The look's touches under the buttons: the cast as faces and the chapters on a strip of film. */
     @Test fun detailsLookTouches() = lookShot(

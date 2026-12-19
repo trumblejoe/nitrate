@@ -5314,7 +5314,8 @@ class TvScreenshotTest {
     /** A season's page: the show as a button, the season, how far through it, Play for that season, then its episodes one under another. */
     @Test fun seasonDetails() {
         val opened = mutableListOf<MediaItem>()
-        shoot("tv-season-details") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = { opened += it }) }
+        // Classic: the season's episodes one under another (a look puts them first as pictures: seasonLook).
+        shoot("tv-season-details", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = { opened += it }) }
         compose.onAllNodesWithText("watched", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
         compose.onAllNodesWithText("1. Episode title 1").onFirst().assertExists()
@@ -5424,7 +5425,21 @@ class TvScreenshotTest {
     }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
 
     /** A season under way: the episode Play starts is marked Next up, and coming down into the list lands on it, never on episode 1. */
-    @Test fun seasonLandsOnNextEpisode() = shoot("tv-season-next-up", act = {
+    /**
+     * A season's page in a look: its show's artwork behind, the seasons as one bar with how far through each,
+     * then its episodes as large pictures, the next one larger and marked, those watched quieter; no chips.
+     */
+    @Test fun seasonLook() {
+        shoot("tv-season-look") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
+        compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
+        compose.onAllNodesWithText("Next up", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Season 3").onFirst().assertExists()
+    }
+
+    /** The look's season page, coming down from Play: through the seasons bar onto the next episode, not episode 1. */
+    @Test fun seasonLookLandsOnNextEpisode() = seasonLayout("tv-season-look-next-up", dev.nitrate.core.pages.SeasonLayout.CLASSIC, look = true)
+
+    @Test fun seasonLandsOnNextEpisode() = shoot("tv-season-next-up", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }, act = {
         repeat(6) {
             if (focusedHasText("Next up")) return@repeat
             check(!focusedHasText("1. Episode title 1")) { "coming down landed on episode 1; focused: ${focusedNodes()}" }
@@ -5448,8 +5463,8 @@ class TvScreenshotTest {
     @Test fun seasonListPreview() = seasonLayout("tv-season-list", dev.nitrate.core.pages.SeasonLayout.LIST)
     @Test fun seasonTimeline() = seasonLayout("tv-season-timeline", dev.nitrate.core.pages.SeasonLayout.TIMELINE)
     @Test fun seasonGrid() = seasonLayout("tv-season-grid", dev.nitrate.core.pages.SeasonLayout.GRID)
-    private fun seasonLayout(name: String, layout: dev.nitrate.core.pages.SeasonLayout) = shoot(name, setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(seasonLayout = layout))
+    private fun seasonLayout(name: String, layout: dev.nitrate.core.pages.SeasonLayout, look: Boolean = false) = shoot(name, setup = { c ->
+        c.displaySettings.savePrefs("user-1", if (look) DisplayPrefs(seasonLayout = layout) else DisplayPrefs(seasonLayout = layout, detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style))
     }, act = {
         fun onFour() = focusedHasText("Episode title 4") || compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes()
             .any { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { null }.orEmpty().any { it.contains("episode 4", ignoreCase = true) || it.contains("Episode title 4") } }
@@ -5459,7 +5474,7 @@ class TvScreenshotTest {
 
     /** A season's page: its facts, the special that aired before it at the top, air dates and ratings on each episode. */
     @Test fun seasonDetailsParts() {
-        shoot("tv-season-parts") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
+        shoot("tv-season-parts", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
         compose.onAllNodesWithText("2021 · 6 episodes · 4h 30m", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("Special · The Lost Reel").onFirst().assertExists()
         compose.onAllNodesWithText("Aired", substring = true).onFirst().assertExists()

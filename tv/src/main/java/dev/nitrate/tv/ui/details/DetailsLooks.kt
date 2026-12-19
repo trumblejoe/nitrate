@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -152,10 +153,23 @@ internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: Medi
             val shade = if (style.top == DetailsTop.FULL_FRAME) listOf(LookPages.Shade.FULL_FRAME_BOTTOM to true, LookPages.Shade.FULL_FRAME_SIDE to false)
                 else listOf(LookPages.Shade.ARTWORK_SIDE to false, LookPages.Shade.ARTWORK_BOTTOM to true)
             Box(Modifier.fillMaxSize().lookShade(shade, ground, faded))
-        } else if (style.top == DetailsTop.POSTER && !drench) {
-            // No colour to take: the artwork, faint, so the page isn't bare.
-            dev.nitrate.tv.ui.components.Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize(), strength = 1f)
-            Box(Modifier.fillMaxSize().background(ground.copy(alpha = 0.72f)))
+        } else if (style.top == DetailsTop.POSTER) {
+            // The artwork itself across the right of the page (never a faint wash over all of it), fading into
+            // the ground under the poster and the words, and at the foot where the rows begin.
+            safeArtUrl(item, repository)?.let { url ->
+                // The picture itself fades out (a mask, not a colour laid over it), so it melts into the
+                // drench or the ground behind with no edge.
+                AsyncImage(
+                    url, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize()
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(Brush.horizontalGradient(0.22f to Color.Transparent, 0.62f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.9f)), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                            drawRect(Brush.verticalGradient(0.35f to Color.Black, 0.92f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                        },
+                )
+            }
         }
     }
 }
@@ -249,7 +263,7 @@ internal fun LookFrame(
     below: @Composable () -> Unit,
 ) {
     when (style.top) {
-        DetailsTop.POSTER -> Column(Modifier.fillMaxWidth().padding(start = PagePadding + 12.dp, end = PagePadding, top = 44.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        DetailsTop.POSTER -> Column(Modifier.fillMaxWidth().padding(start = PagePadding + 12.dp, end = PagePadding, top = 32.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                 PosterCard(poster, repository, LocalTint.current)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { words(false) }
@@ -332,7 +346,7 @@ private class LookParts(
     }
 
     /** Rings, except on Full screen, where the ratings stay in the facts line and the picture keeps the room. */
-    val rings: Boolean get() = LookPages.rings(style)
+    val rings: Boolean get() = LookPages.rings(style) && season == null
 
     @Composable
     fun Title() {
@@ -417,7 +431,8 @@ private class LookParts(
                     else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
                 }
                 // Individual: the check; Group: the people mark (never both).
-                if (marks == null) PillAction(
+                // Watched and Favourite by their marks alone (their names spoken): the page's words come first.
+                if (marks == null) RoundAction(
                     Icons.Filled.Check,
                     if (item.user.played) stringResource(R.string.details_header_watched) else stringResource(R.string.details_header_mark_watched),
                     active = item.user.played, onClick = vm::togglePlayed,
@@ -428,7 +443,7 @@ private class LookParts(
                         active = dev.nitrate.core.partners.GroupMarks.watched(g, item), onClick = { marks?.toggle(g, item) },
                     )
                 }
-                PillAction(
+                RoundAction(
                     if (item.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                     stringResource(R.string.details_header_favourite), active = item.user.isFavorite, onClick = vm::toggleFavorite,
                 )
@@ -593,16 +608,16 @@ internal fun PillAction(icon: ImageVector, label: String, active: Boolean = fals
     }
 }
 
-/** A round button for the one action everyone knows by its mark (More); its name is spoken. */
+/** A round button for what everyone knows by its mark (Watched, Favourite, More); its name is spoken, [active] in the accent. */
 @Composable
-internal fun RoundAction(icon: ImageVector, label: String, at: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, onClick: () -> Unit) {
+internal fun RoundAction(icon: ImageVector, label: String, active: Boolean = false, at: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, onClick: () -> Unit) {
     OutlinedIconButton(
         onClick = onClick,
         modifier = Modifier.size(44.dp).then(if (at != null) Modifier.onGloballyPositioned { at(it.boundsInWindow()) } else Modifier),
         colors = androidx.tv.material3.OutlinedIconButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
         shape = dev.nitrate.tv.ui.theme.themedIconShape(),
         border = dev.nitrate.tv.ui.theme.themedIconOutline(),
-    ) { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp)) }
+    ) { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp), tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
 }
 
 /**
@@ -614,7 +629,7 @@ internal val ButtonGlass = LookColours.ButtonGlass
 /** The poster, large, glowing in the title's colour. */
 @Composable
 internal fun PosterCard(item: MediaItem, repository: MediaServer, tint: Color?) {
-    Box(Modifier.width(210.dp).aspectRatio(2f / 3f)) {
+    Box(Modifier.width(186.dp).aspectRatio(2f / 3f)) {
         // A radial fade rather than Modifier.blur, which older TVs (before Android 12) draw as a hard box.
         Box(Modifier.fillMaxSize().posterGlow(tint))
         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(LookColours.PosterGround).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))) {
