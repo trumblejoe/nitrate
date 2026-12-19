@@ -197,19 +197,13 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
     val say = dev.nitrate.android.words.rememberWritten(dev.nitrate.core.settings.SettingsSearch.allWords)
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) }
-        item { Text(stringResource(Res.string.settings_screen_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+        item { Text(stringResource(Res.string.settings_screen_title), style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         // Any setting by name or the words around it (core SettingsSearch); the groups below while nothing's typed.
         item {
-            androidx.compose.material3.OutlinedTextField(
-                query, { query = it },
-                placeholder = { Text(stringResource(Res.string.settings_screen_search)) },
-                singleLine = true,
-                leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Search, null) },
-                trailingIcon = if (query.isNotEmpty()) ({
-                    androidx.compose.material3.IconButton(onClick = { query = "" }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Close, stringResource(Res.string.settings_screen_clear_search)) }
-                }) else null,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+            val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                SearchField(query, { query = it }, focus, loading = false, onSubmit = {}, placeholder = stringResource(Res.string.settings_screen_search), clearLabel = stringResource(Res.string.settings_screen_clear_search))
+            }
         }
         if (query.isNotBlank()) {
             val found = dev.nitrate.core.settings.SettingsSearch.find(query, tv = false, admin = account?.isAdmin == true, say = say)
@@ -229,12 +223,13 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         group(groupAccount)
         item {
             ListItem(
+                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 headlineContent = { Text(actions.server.serverUrl ?: stringResource(Res.string.settings_screen_not_signed_in)) },
                 supportingContent = { Text(stringResource(Res.string.settings_screen_server)) },
                 trailingContent = {
                     // Easy mode asks first.
                     var asking by remember { mutableStateOf(false) }
-                    OutlinedButton(onClick = { if (easy) asking = true else c.childTime.leave { scope.launch { c.signOut(); onSignedOut() } } }) { Text(stringResource(Res.string.settings_screen_sign_out)) }
+                    PillButton(stringResource(Res.string.settings_screen_sign_out), null, primary = false, onClick = { if (easy) asking = true else c.childTime.leave { scope.launch { c.signOut(); onSignedOut() } } })
                     if (asking) NitrateDialog(
                         onDismissRequest = { asking = false },
                         title = { Text(stringResource(Res.string.settings_screen_sign_out_title)) },

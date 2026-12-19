@@ -74,7 +74,7 @@ fun SpeedCheckRow(actions: AppActions) {
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text(stringResource(Res.string.speed_check_title)) },
         supportingContent = { Text(stringResource(Res.string.speed_check_row_detail)) },
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Chevron() },
     )
     if (open) SpeedCheckDialog(actions) { open = false }
 }
@@ -169,7 +169,7 @@ fun WatchTimingRow(actions: AppActions) {
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text(stringResource(Res.string.speed_check_watched_title)) },
         supportingContent = null,
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Chevron() },
     )
     if (open) WatchTimingDialog(actions) { open = false }
 }

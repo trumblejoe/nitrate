@@ -70,7 +70,7 @@ fun DisplayProfileRow(actions: AppActions) {
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text(stringResource(Res.string.display_profiles_row, name)) },
         supportingContent = if (DisplayProfiles.isBuiltIn(active)) ({ Text(stringResource(Res.string.display_profiles_built_in)) }) else null,
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Chevron() },
     )
     if (open) DisplayProfilesDialog(actions, user, mine, active) { open = false }
 }

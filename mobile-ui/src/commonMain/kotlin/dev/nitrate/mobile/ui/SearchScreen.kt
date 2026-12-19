@@ -145,7 +145,7 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                 Column(Modifier.padding(horizontal = ScreenPadding)) {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     Text(stringResource(Res.string.search_screen_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 12.dp, bottom = 14.dp))
-                    SearchField(query, { query = it }, focus, loading) { scope.launch { history.add(query) } }
+                    SearchField(query, { query = it }, focus, loading, onSubmit = { scope.launch { history.add(query) } })
                 }
             }
             val r = results?.getOrNull()
@@ -226,7 +226,8 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusRequester, loading: Boolean, onSubmit: () -> Unit) {
+/** The search box every search shares (Search, Settings): a rounded field, the accent once something is typed. */
+internal fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusRequester, loading: Boolean, onSubmit: () -> Unit, placeholder: String? = null, clearLabel: String? = null) {
     val accent = accentColor()
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -237,7 +238,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusR
         Icon(Icons.Default.Search, null, tint = if (query.isNotEmpty()) accent else MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text(stringResource(Res.string.search_screen_placeholder), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            if (query.isEmpty()) Text(placeholder ?: stringResource(Res.string.search_screen_placeholder), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             BasicTextField(
                 query,
                 onChange,
@@ -251,7 +252,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusR
         }
         when {
             loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = accent)
-            query.isNotEmpty() -> IconButton(onClick = { onChange("") }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, stringResource(Res.string.search_screen_clear)) }
+            query.isNotEmpty() -> IconButton(onClick = { onChange("") }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, clearLabel ?: stringResource(Res.string.search_screen_clear)) }
         }
     }
 }

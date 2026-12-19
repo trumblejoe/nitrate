@@ -684,7 +684,7 @@ internal fun PluginLink(title: String, detail: String?, onClick: () -> Unit) {
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(title) },
         supportingContent = detail?.let { { Text(it) } },
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Chevron() },
     )
 }
 
@@ -1098,7 +1098,7 @@ internal fun RemoteTargets(actions: AppActions) {
                     modifier = Modifier.clickable { actions.nav.navigate(RemoteRoute(t.id)) },
                     headlineContent = { Text(t.deviceName ?: t.client ?: stringResource(Res.string.settings_pages_remote_device)) },
                     supportingContent = { val playingNow = t.nowPlaying?.let { stringResource(Res.string.settings_pages_remote_playing, it.episodeLabel ?: it.name) }; Text(listOfNotNull(t.userName, playingNow ?: t.client).joinToString(" · ")) },
-                    trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Chevron() },
                 )
             }
         }

@@ -48,7 +48,7 @@ fun ServerSettingsRow(actions: AppActions) {
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text(stringResource(Res.string.server_settings_title)) },
         supportingContent = { Text(stringResource(Res.string.server_settings_row_detail)) },
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Chevron() },
     )
     if (open) ServerSettingsDialog(actions) { open = false }
 }

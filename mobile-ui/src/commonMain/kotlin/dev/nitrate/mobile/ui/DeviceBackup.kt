@@ -261,7 +261,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
                 }
             },
             headlineContent = { Text(stringResource(Res.string.device_backup_restore_from_other)) },
-            trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+            trailingContent = { Chevron() },
         )
         ListItem(
             modifier = Modifier.clickable { scope.launch { pickers.save("nitrate-settings.json", "text/plain", manager.exportFile()) } },

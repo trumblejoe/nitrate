@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
@@ -98,10 +101,19 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
 
 internal fun LazyListScope.group(title: String) {
+    // A quiet heading a step below the page's, as More's groups (docs/design.md): no divider, no link colour.
     item(key = "g-$title") {
-        HorizontalDivider(Modifier.padding(top = 8.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+        Text(
+            title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 28.dp, bottom = 6.dp).semantics { heading() },
+        )
     }
+}
+
+/** A row's quiet chevron: a place to go, not a link in the accent (docs/design.md). */
+@Composable
+internal fun Chevron() {
+    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -110,7 +122,9 @@ internal fun Link(title: String, detail: String?, onClick: () -> Unit) {
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(title) },
         supportingContent = detail?.let { { Text(it) } },
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        // A quiet chevron: a place to go, not a link in the accent.
+        trailingContent = { Chevron() },
+        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 
@@ -154,7 +168,7 @@ internal fun QuickConnectRow(actions: AppActions) {
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text(stringResource(Res.string.settings_rows_sign_in_device)) },
         supportingContent = { Text(stringResource(Res.string.settings_rows_quick_connect)) },
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Chevron() },
     )
     if (open) QuickConnectDialog(actions) { open = false }
 }
@@ -219,7 +233,7 @@ internal fun DeviceReportRow(actions: AppActions) {
         },
         headlineContent = { Text(stringResource(Res.string.settings_rows_send_report_row)) },
         supportingContent = { Text(message ?: stringResource(Res.string.settings_rows_report_where)) },
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Chevron() },
     )
 }
 
@@ -239,7 +253,7 @@ internal fun LastCrashRow(actions: AppActions) {
     ListItem(
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text(stringResource(Res.string.settings_rows_crashed)) },
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Chevron() },
     )
     if (open) NitrateDialog(
         onDismissRequest = { open = false },

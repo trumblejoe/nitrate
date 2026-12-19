@@ -109,7 +109,7 @@ fun CheckupScreen(actions: AppActions) {
                     modifier = Modifier.clickable { actions.nav.navigate(DevicePlaysRoute) },
                     headlineContent = { Text(stringResource(Res.string.checkup_screen_disagree, disagree)) },
                     supportingContent = { Text(stringResource(Res.string.checkup_screen_device_plays)) },
-                    trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Chevron() },
                 )
             }
         }
@@ -130,7 +130,7 @@ fun CheckupScreen(actions: AppActions) {
                     modifier = Modifier.clickable { actions.nav.navigate(PhoneCheckRoute()) },
                     headlineContent = { Text(dev.nitrate.core.setup.PhoneCheck.TITLE.text()) },
                     supportingContent = { Text(stringResource(Res.string.checkup_screen_phone_check_detail)) },
-                    trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Chevron() },
                 )
             }
             item {
@@ -148,7 +148,7 @@ fun CheckupScreen(actions: AppActions) {
                     modifier = Modifier.clickable { c.setup.runOnly(newSteps.toSet()) },
                     headlineContent = { Text(newSteps.map { it.title.text() }.joinToString(" · ")) },
                     supportingContent = { Text(stringResource(Res.string.checkup_screen_only_these)) },
-                    trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Chevron() },
                 )
             }
         }
