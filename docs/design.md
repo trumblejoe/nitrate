@@ -93,4 +93,6 @@ The same page has the same parts in the same order on every app; only the input 
 TV, touch on the phone, pointer on Windows). TV is where a design is built first; the other apps follow
 (`docs/backlog.md` lists what hasn't moved over yet). The phone's details page (shared by the tablet, iPhone,
 iPad and Windows) follows it: the same order, one facts line, quiet links for places, Play bright and
-every other action a pill with its name inside.
+every other action a pill with its name inside; so do its collection, playlist and season pages (the
+details looks), More (grouped under headings), Sort & filter (parts and their choices) and Settings
+(quiet headings and chevrons, dark-glass buttons).
