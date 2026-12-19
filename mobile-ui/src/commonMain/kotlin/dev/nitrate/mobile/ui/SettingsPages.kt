@@ -2,6 +2,12 @@ package dev.nitrate.mobile.ui
 
 import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.settings_pages_details_layout
+import dev.nitrate.mobile.ui.res.settings_pages_look
+import dev.nitrate.mobile.ui.res.settings_pages_details_shown
+import dev.nitrate.mobile.ui.res.settings_pages_look_your_own
+import dev.nitrate.mobile.ui.res.settings_pages_look_top
+import dev.nitrate.mobile.ui.res.settings_pages_look_title
+import dev.nitrate.mobile.ui.res.settings_pages_look_play
 import dev.nitrate.mobile.ui.res.settings_pages_row_titles
 import dev.nitrate.mobile.ui.res.settings_pages_row_titles_detail
 import dev.nitrate.mobile.ui.res.settings_pages_show_layout
@@ -814,15 +820,63 @@ internal fun LazyListScope.titleThemeSettings(prefs: DisplayPrefs, update: ((Dis
 
 /** Display → Details pages: three ready-made sets, then each part on its own, grouped by page. */
 internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
-    // The page's layout: standard, centred, or with the file's facts in a panel (any theme; the TV's too).
-    item(key = "details-layout") {
+    // The look of a film's, show's, season's, collection's and playlist's page: the ready-made looks (the TV's
+    // too), then each part to mix (any part changed reads "Your own"). Classic keeps the layouts below.
+    item(key = "look-heading") {
+        Text(stringResource(Res.string.settings_pages_look), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))
+    }
+    item(key = "looks") {
+        val matching = dev.nitrate.core.details.DetailsLook.matching(prefs.detailsStyle)
+        androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                dev.nitrate.core.details.DetailsLook.entries.forEach { look ->
+                    androidx.compose.material3.FilterChip(
+                        selected = matching == look,
+                        onClick = { update { it.copy(detailsStyle = look.style) } },
+                        label = { Text(look.label.text()) },
+                    )
+                }
+            }
+            Text(matching?.detail?.text() ?: stringResource(Res.string.settings_pages_look_your_own), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (!prefs.detailsStyle.classic) {
+        item(key = "look-top") {
+            val tops = dev.nitrate.core.details.DetailsTop.entries.filter { it != dev.nitrate.core.details.DetailsTop.CLASSIC }
+            val top = prefs.detailsStyle.top
+            Choice(stringResource(Res.string.settings_pages_look_top), top.label.text(), detail = top.detail.text()) {
+                update { it.copy(detailsStyle = it.detailsStyle.copy(top = tops[(tops.indexOf(top) + 1) % tops.size])) }
+            }
+        }
+        item(key = "look-title") {
+            val titles = dev.nitrate.core.details.DetailsTitleStyle.entries
+            val title = prefs.detailsStyle.title
+            Choice(stringResource(Res.string.settings_pages_look_title), title.label.text(), detail = title.detail.text()) {
+                update { it.copy(detailsStyle = it.detailsStyle.copy(title = titles[(title.ordinal + 1) % titles.size])) }
+            }
+        }
+        item(key = "look-resume") {
+            val resumes = dev.nitrate.core.details.ResumeStyle.entries
+            val resume = prefs.detailsStyle.resume
+            Choice(stringResource(Res.string.settings_pages_look_play), resume.label.text(), detail = resume.detail.text()) {
+                update { it.copy(detailsStyle = it.detailsStyle.copy(resume = resumes[(resume.ordinal + 1) % resumes.size])) }
+            }
+        }
+        dev.nitrate.core.details.DetailsTouch.entries.forEach { touch ->
+            item(key = "look-touch-${touch.name}") {
+                Toggle(touch.label.text(), touch.detail.text(), prefs.detailsStyle.has(touch)) { update { it.copy(detailsStyle = it.detailsStyle.toggled(touch)) } }
+            }
+        }
+    }
+    // The classic page's layout: standard, centred, or with the file's facts in a panel (any theme; the TV's too).
+    if (prefs.detailsStyle.classic) item(key = "details-layout") {
         val layouts = dev.nitrate.core.pages.DetailsLayout.entries
         Choice(stringResource(Res.string.settings_pages_details_layout), prefs.detailsLayout.label.text(), detail = prefs.detailsLayout.detail.text()) {
             update { it.copy(detailsLayout = layouts[(it.detailsLayout.ordinal + 1) % layouts.size]) }
         }
     }
-    // How a show's page and a season's page are arranged (the same choices as the TV's).
-    item(key = "show-layout") {
+    // How a classic show's page and any season's page are arranged (the same choices as the TV's).
+    if (prefs.detailsStyle.classic) item(key = "show-layout") {
         val layouts = dev.nitrate.core.pages.ShowLayout.entries
         Choice(stringResource(Res.string.settings_pages_show_layout), prefs.showLayout.label.text(), detail = prefs.showLayout.detail.text()) {
             update { it.copy(showLayout = layouts[(it.showLayout.ordinal + 1) % layouts.size]) }
@@ -833,6 +887,10 @@ internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((Displa
         Choice(stringResource(Res.string.settings_pages_season_layout), prefs.seasonLayout.label.text(), detail = prefs.seasonLayout.detail.text()) {
             update { it.copy(seasonLayout = layouts[(it.seasonLayout.ordinal + 1) % layouts.size]) }
         }
+    }
+    // Three ready-made sets of what the page shows, then each part on its own (spoilers still apply to all of them).
+    item(key = "shown-heading") {
+        Text(stringResource(Res.string.settings_pages_details_shown), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))
     }
     item(key = "details-presets") {
         val matching = dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)

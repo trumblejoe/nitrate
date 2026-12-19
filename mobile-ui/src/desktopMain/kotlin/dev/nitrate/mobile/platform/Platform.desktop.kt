@@ -315,3 +315,7 @@ actual fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplayS
         filmRate = modes.takeIf { it.isNotEmpty() }?.any { it.refreshRate in 23..24 },
     )
 }.getOrNull()
+
+// The JVM has no portable way to ask, so it is taken as on: the desktop's pages never hide their words.
+@Composable
+actual fun rememberScreenReaderOn(): Boolean = true

@@ -93,6 +93,10 @@ expect fun rememberFilePickers(onOpened: (ByteArray) -> Unit, onResult: (String)
 @Composable
 expect fun rememberSoundOutput(): State<SoundOutput?>
 
+/** Whether a screen reader (TalkBack, VoiceOver, Narrator) is on: pages never hide their words from one. */
+@Composable
+expect fun rememberScreenReaderOn(): Boolean
+
 /** A licence's full text, shipped with the app ([name] as in core OpenSource). */
 @Composable
 expect fun rememberLicenceText(name: String): String?

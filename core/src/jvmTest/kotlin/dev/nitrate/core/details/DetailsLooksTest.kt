@@ -31,17 +31,16 @@ class DetailsLooksTest {
         val classic = DetailsLook.MOMENTS.style.copy(top = DetailsTop.CLASSIC)
         assertEquals(DetailsLook.CLASSIC, DetailsLook.matching(classic))
         assertFalse(classic.has(DetailsTouch.FILMSTRIP))
-        assertFalse(classic.appliesTo(MediaItem("m", "Film", ItemKind.MOVIE), seasonPage = false))
+        assertFalse(classic.appliesTo(MediaItem("m", "Film", ItemKind.MOVIE)))
     }
 
     @Test
-    fun drawsFilmsEpisodesAndShowsButNotSeasons() {
+    fun drawsFilmsEpisodesShowsAndSeasonsButNotMusic() {
         val style = DetailsLook.MOMENTS.style
-        assertTrue(style.appliesTo(MediaItem("m", "Film", ItemKind.MOVIE), seasonPage = false))
-        assertTrue(style.appliesTo(MediaItem("e", "Episode", ItemKind.EPISODE), seasonPage = false))
-        assertTrue(style.appliesTo(MediaItem("s", "Show", ItemKind.SERIES), seasonPage = false))
-        assertFalse(style.appliesTo(MediaItem("s", "Show", ItemKind.SERIES), seasonPage = true))
-        assertFalse(style.appliesTo(MediaItem("a", "Album", ItemKind.MUSIC_ALBUM), seasonPage = false))
+        assertTrue(style.appliesTo(MediaItem("m", "Film", ItemKind.MOVIE)))
+        assertTrue(style.appliesTo(MediaItem("e", "Episode", ItemKind.EPISODE)))
+        assertTrue(style.appliesTo(MediaItem("s", "Show", ItemKind.SERIES)))
+        assertFalse(style.appliesTo(MediaItem("a", "Album", ItemKind.MUSIC_ALBUM)))
     }
 
     @Test

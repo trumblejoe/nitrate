@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -421,7 +422,7 @@ private fun ChatChoice(title: String, detail: String?, selected: Boolean, onClic
 @Composable
 fun TrackPill(label: String, value: String, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.10f)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(14.dp)).background(dev.nitrate.showviews.look.LookColours.ButtonGlass).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = accentTextColor())
         Text(value, style = MaterialTheme.typography.bodyMedium, color = Color.White)

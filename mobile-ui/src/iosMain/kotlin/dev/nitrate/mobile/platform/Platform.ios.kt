@@ -351,3 +351,7 @@ object RemoteFollowing {
 actual val hasMobileData: Boolean = true
 
 actual fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplaySeen? = null
+
+// Read as the page opens; VoiceOver is rarely switched while a page is open.
+@Composable
+actual fun rememberScreenReaderOn(): Boolean = remember { platform.UIKit.UIAccessibilityIsVoiceOverRunning() }

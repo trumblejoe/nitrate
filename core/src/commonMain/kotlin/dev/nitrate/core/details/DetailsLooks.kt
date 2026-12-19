@@ -10,9 +10,10 @@ import kotlinx.serialization.Serializable
 
 /*
  * How a details page looks (`DisplayPrefs.detailsStyle`): a look picked whole (Classic, Moments, Drenched poster,
- * Opening credits) or mixed from its parts (the top of the page, the title, Resume and the touches). Classic is
- * the page as it was, with its own layouts (`DetailsLayout`, `ShowLayout`); the others draw films, episodes and
- * shows their own way (`appliesTo`). Every name here is stored: never rename an entry.
+ * Opening credits, Full frame) or mixed from its parts (the top of the page, the title, Resume and the touches).
+ * Classic is the page as it was, with its own layouts (`DetailsLayout`, `ShowLayout`); the others draw films,
+ * episodes, shows, seasons, collections and playlists their own way (`appliesTo`, `LookPages.draws`). Every name
+ * here is stored: never rename an entry.
  */
 
 /** What fills the top of the page. */
@@ -73,9 +74,8 @@ data class DetailsStyle(
 
     fun toggled(touch: DetailsTouch): DetailsStyle = copy(touches = if (touch in touches) touches - touch else touches + touch)
 
-    /** Whether [item]'s page is drawn in this look: films, episodes and shows (a show's own page, not a season's). */
-    fun appliesTo(item: MediaItem, seasonPage: Boolean): Boolean =
-        !classic && !seasonPage && item.kind in KINDS
+    /** Whether [item]'s page is drawn in this look: films, episodes, shows and seasons (collections and playlists too: [LookPages.draws]). */
+    fun appliesTo(item: MediaItem): Boolean = LookPages.draws(this, LookPage.TITLE, item)
 
     companion object {
         val KINDS = setOf(ItemKind.MOVIE, ItemKind.EPISODE, ItemKind.SERIES)

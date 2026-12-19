@@ -5,6 +5,7 @@ import dev.nitrate.tv.ui.partners.spoilerBlur
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -150,12 +151,14 @@ fun PlaylistScreen(
     val target = focusOn?.let { PlaylistPlaces.pageIndexOf(list, all, it) } ?: -1
     val targetFocus = remember { FocusRequester() }
     var placed by remember { mutableStateOf(false) }
+    // In a look, the header is the list's first item: an entry's place is one further on.
+    val lookShift = if (dev.nitrate.core.details.LookPages.draws(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.detailsStyle, dev.nitrate.core.details.LookPage.PLAYLIST)) 1 else 0
     LaunchedEffect(target, entries != null) {
         if (placed) return@LaunchedEffect
         when {
             focusOn == null -> { runCatching { playFocus.requestFocus() }; placed = true }
             target >= 0 -> {
-                listState.scrollToItem(target)
+                listState.scrollToItem(target + lookShift)
                 // Asked over the next frames until the entry is laid out.
                 for (frame in 0 until 10) {
                     androidx.compose.runtime.withFrameNanos { }
@@ -176,7 +179,56 @@ fun PlaylistScreen(
     val inOrder = pl.id in prefsNow.recapPlaylists
 
     val shown = dev.nitrate.tv.ui.partners.spoilerSafe(focused ?: pl)
-    Box(Modifier.fillMaxSize()) {
+    // A look other than Classic draws the page as a title's is drawn (core `LookPages`).
+    val look = prefsNow.detailsStyle.takeIf { dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.PLAYLIST) }
+    if (look != null) {
+        val canContinue = video && next != null && (placeAt != null || next.id != all.firstOrNull()?.id)
+        val storyNext = list.firstOrNull { !it.user.played }
+        val storyContinue = !video && inOrder && storyNext != null && storyNext != list.first() && onContinue != null
+        val shownList = dev.nitrate.tv.ui.partners.spoilerSafe(list).let { safe -> if (video && entries != null) PlaylistPlaces.asListed(safe, all) else safe }
+        val runtime = all.sumOf { it.runtimeMs ?: 0L }
+        PlaylistLook(
+            look, pl, art = dev.nitrate.core.details.LookPages.listArt(pl, list, next) { repository.backdropUrl(it) != null },
+            poster = dev.nitrate.core.details.LookPages.listPoster(pl, list, next),
+            repository = repository, listState = listState, header = header,
+            facts = listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
+            status = status,
+            main = when {
+                canContinue -> stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(next!!).text()) to { onPlayFrom!!(pl, next) }
+                storyContinue -> stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(storyNext!!).text()) to { onContinue!!(pl, storyNext, list.dropWhile { it.id != storyNext.id }) }
+                else -> null
+            },
+            playAll = (if (video) stringResource(R.string.playlist_screen_play_from_start) else stringResource(R.string.playlist_screen_play_all)) to { if (list.isNotEmpty()) { if (video) onPlayFrom!!(pl, list.first()) else onPlayQueue(list) } },
+            onShuffle = { if (list.isNotEmpty()) onPlayQueue(list.shuffled()) },
+            onMore = { more = true },
+            editing = editing, onDoneEditing = { editing = false },
+            playFocus = playFocus,
+        ) {
+            itemsIndexed(shownList, key = { i, it -> it.playlistEntryId ?: "$i-${it.id}" }) { index, item ->
+                val itemVideo = item.mediaKind != MediaKind.AUDIO
+                Box(Modifier.padding(horizontal = PagePadding)) {
+                    PlaylistEntry(
+                        index = index, item = item, isNext = index == nextEntry, repository = repository,
+                        onClick = {
+                            when {
+                                editing -> entryActions = index
+                                video && itemVideo -> onPlayFrom!!(pl, item)
+                                else -> onPlayQueue(list.drop(index))
+                            }
+                        },
+                        onLongClick = {
+                            when {
+                                editing -> entryActions = index
+                                video && itemVideo -> entryMenu = item
+                                else -> onOpen(item)
+                            }
+                        },
+                        modifier = if (index == target) Modifier.focusRequester(targetFocus) else Modifier,
+                    )
+                }
+            }
+        }
+    } else Box(Modifier.fillMaxSize()) {
         Backdrop(repository.backdropUrl(shown) ?: list.firstNotNullOfOrNull(repository::backdropUrl), Modifier.fillMaxSize())
         // Title theme: the cutout of the entry in focus, else of what's NEXT, standing beside the header.
         val themed = (focused ?: next)?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && dev.nitrate.core.themes.TitleThemes.on(prefsNow, dev.nitrate.core.pages.PageKeys.PLAYLISTS) }
@@ -247,35 +299,6 @@ fun PlaylistScreen(
                 if (editing) OutlinedButton(onClick = { editing = false }) { Text(stringResource(R.string.playlist_screen_done_editing)) }
             }
             Box(Modifier.padding(start = PagePadding)) { dev.nitrate.tv.ui.components.ActionHint(hint) }
-            if (more) {
-                val first = remember { FocusRequester() }
-                dev.nitrate.tv.ui.lists.TvDialog({ more = false }) {
-                    Text(pl.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
-                    ListItem(selected = false, onClick = { more = false; editing = !editing }, headlineContent = { Text(if (editing) stringResource(R.string.playlist_screen_done_editing) else stringResource(R.string.playlist_screen_edit)) },
-                        modifier = Modifier.focusRequester(first))
-                    if (onStoryOrder != null) ListItem(
-                        selected = false, onClick = { onStoryOrder(pl.id, !inOrder) },
-                        headlineContent = { Text(stringResource(R.string.playlist_screen_story_order)) },
-                        trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = inOrder, onCheckedChange = null) },
-                    )
-                    pinning?.let { pin ->
-                        ListItem(
-                            selected = false, onClick = { pin.setHome(pl.id, pl.name.orEmpty(), !pin.onHome) },
-                            headlineContent = { Text(if (pin.onHome) stringResource(R.string.playlist_screen_unpin_home) else stringResource(R.string.playlist_screen_pin_home)) },
-                            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.onHome, onCheckedChange = null) },
-                        )
-                        ListItem(
-                            selected = false, onClick = { pin.setMenu(pl.id, pl.name.orEmpty(), !pin.inMenu) },
-                            headlineContent = { Text(if (pin.inMenu) stringResource(R.string.playlist_screen_remove_menu) else stringResource(R.string.playlist_screen_add_menu)) },
-                            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.inMenu, onCheckedChange = null) },
-                        )
-                    }
-                    ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_rename)) })
-                    ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_delete_playlist)) }, supportingContent = { Text(stringResource(R.string.playlist_screen_delete_playlist_detail)) })
-                }
-                LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-            }
-
             // Spoilers by everything the user has seen (their own marks too); then ticked by the playlist's own record.
             val shownList = dev.nitrate.tv.ui.partners.spoilerSafe(list).let { safe -> if (video && entries != null) PlaylistPlaces.asListed(safe, all) else safe }
             LazyColumn(
@@ -312,6 +335,35 @@ fun PlaylistScreen(
                 }
             }
         }
+    }
+
+    if (more) {
+        val first = remember { FocusRequester() }
+        dev.nitrate.tv.ui.lists.TvDialog({ more = false }) {
+            Text(pl.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
+            ListItem(selected = false, onClick = { more = false; editing = !editing }, headlineContent = { Text(if (editing) stringResource(R.string.playlist_screen_done_editing) else stringResource(R.string.playlist_screen_edit)) },
+                modifier = Modifier.focusRequester(first))
+            if (onStoryOrder != null) ListItem(
+                selected = false, onClick = { onStoryOrder(pl.id, !inOrder) },
+                headlineContent = { Text(stringResource(R.string.playlist_screen_story_order)) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = inOrder, onCheckedChange = null) },
+            )
+            pinning?.let { pin ->
+                ListItem(
+                    selected = false, onClick = { pin.setHome(pl.id, pl.name.orEmpty(), !pin.onHome) },
+                    headlineContent = { Text(if (pin.onHome) stringResource(R.string.playlist_screen_unpin_home) else stringResource(R.string.playlist_screen_pin_home)) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.onHome, onCheckedChange = null) },
+                )
+                ListItem(
+                    selected = false, onClick = { pin.setMenu(pl.id, pl.name.orEmpty(), !pin.inMenu) },
+                    headlineContent = { Text(if (pin.inMenu) stringResource(R.string.playlist_screen_remove_menu) else stringResource(R.string.playlist_screen_add_menu)) },
+                    trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.inMenu, onCheckedChange = null) },
+                )
+            }
+            ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_rename)) })
+            ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_delete_playlist)) }, supportingContent = { Text(stringResource(R.string.playlist_screen_delete_playlist_detail)) })
+        }
+        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
 
     fun change(block: suspend () -> Unit) {
@@ -375,7 +427,7 @@ fun PlaylistScreen(
 
 /** How much of the playlist is watched: a slim bar and "12 of 40 watched". */
 @Composable
-private fun WatchedBar(share: Float, line: String) {
+internal fun WatchedBar(share: Float, line: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.width(320.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.22f))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0f, 1f)).background(MaterialTheme.colorScheme.primary))
@@ -459,4 +511,72 @@ private fun PlaylistEntry(
             }
         },
     )
+}
+
+/**
+ * A playlist's page in a look (core `DetailsStyle`): its artwork (else what's next's) behind, the header in the
+ * look's arrangement, type and touches (how many, how long, how far through), everything to do in the bar
+ * under the words ([main], Continue, bright where there is one, else [playAll]; then Play from the start,
+ * Shuffle and More), then its entries ([entries]). The list's first item is the header, so an entry's place
+ * in [listState] is one further on.
+ */
+@Composable
+private fun PlaylistLook(
+    look: dev.nitrate.core.details.DetailsStyle,
+    playlist: MediaItem,
+    art: MediaItem,
+    poster: MediaItem,
+    repository: MediaServer,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    header: (@Composable () -> Unit)?,
+    facts: String,
+    status: dev.nitrate.core.playlists.PlaylistStatus?,
+    main: Pair<String, () -> Unit>?,
+    playAll: Pair<String, () -> Unit>,
+    onShuffle: () -> Unit,
+    onMore: () -> Unit,
+    editing: Boolean,
+    onDoneEditing: () -> Unit,
+    playFocus: FocusRequester,
+    entries: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
+    val tint = dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(art))
+    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.details.LocalTint provides tint, dev.nitrate.tv.ui.lists.LocalDialogTint provides tint) {
+        Box(Modifier.fillMaxSize()) {
+            dev.nitrate.tv.ui.details.LookBackdrop(look, art, repository, tint)
+            LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize()) {
+                item(key = "header") {
+                    Column {
+                        header?.invoke()
+                        dev.nitrate.tv.ui.details.LookFrame(
+                            look, poster = poster, letterbox = art, repository = repository,
+                            title = { dev.nitrate.tv.ui.details.LookTitle(playlist, playlist.name, look.title, null, null, null) },
+                            words = { inBand ->
+                                if (!inBand) dev.nitrate.tv.ui.details.LookTitle(playlist, playlist.name, look.title, null, null, null)
+                                Text(facts, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.78f))
+                                status?.takeIf { it.total > 0 }?.let { WatchedBar(it.share, it.line.text()) }
+                                playlist.overview?.takeIf { it.isNotBlank() }?.let { Box { dev.nitrate.tv.ui.details.Description(it, playlist.name) } }
+                            },
+                            actions = {
+                                // Group or Individual: the playlist's pill (in one of the user's groups).
+                                dev.nitrate.tv.ui.partners.ViewingPill(playlist)
+                                dev.nitrate.showviews.look.LookButtonBar(dev.nitrate.tv.ui.components.LocalCentred.current, choices = {}) {
+                                    dev.nitrate.showviews.look.LookWrapping(gap = 6.dp) {
+                                        if (editing) dev.nitrate.tv.ui.details.BrightButton(stringResource(R.string.playlist_screen_done_editing), null, focus = playFocus, onClick = onDoneEditing)
+                                        else if (main != null) dev.nitrate.tv.ui.details.BrightButton(main.first, null, focus = playFocus, onClick = main.second)
+                                        else dev.nitrate.tv.ui.details.BrightButton(playAll.first, null, focus = playFocus, onClick = playAll.second)
+                                        if (!editing && main != null) dev.nitrate.tv.ui.details.PillAction(androidx.compose.material.icons.Icons.Filled.Refresh, playAll.first, onClick = playAll.second)
+                                        if (!editing) dev.nitrate.tv.ui.details.PillAction(dev.nitrate.tv.ui.components.ShuffleIcon, stringResource(R.string.playlist_screen_shuffle), onClick = onShuffle)
+                                        dev.nitrate.tv.ui.details.RoundAction(androidx.compose.material.icons.Icons.Filled.MoreVert, stringResource(R.string.playlist_screen_more), onClick = onMore)
+                                    }
+                                }
+                            },
+                            below = {},
+                        )
+                    }
+                }
+                entries()
+            }
+        }
+    }
 }

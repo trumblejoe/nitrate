@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,6 +95,11 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
     val canContinue = CollectionPages.canContinue(ordered, status)
     val first = ordered.firstOrNull { !it.isMissing }
     var editing by remember { mutableStateOf(false) }
+    // Display → Details pages → Look: the collection drawn as its titles are (core `LookPages`), Classic as before.
+    prefs.detailsStyle.takeIf { dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.COLLECTION) }?.let { look ->
+        CollectionLook(actions, look, collection, ordered, status, canContinue, editing, { editing = it }, vm)
+        return
+    }
     BackScaffold(
         collection.name,
         onBack = { actions.nav.popBackStack() },
@@ -159,36 +165,133 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
                     collection.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            itemsIndexed(safeList, key = { _, it -> it.id }) { index, item ->
-                val thumb = server.cardImage(item, CardShape.WIDE, 160)
-                ListItem(
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable(enabled = !editing) { actions.open(item, "collection-${collection.id}-${item.id}") },
-                    leadingContent = {
-                        Box(Modifier.height(48.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
-                            if (thumb != null) AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
+            itemsIndexed(safeList, key = { _, it -> it.id }) { _, item -> CollectionEntry(actions, collection, item, editing, canContinue && item.id == next?.id, vm) }
+        }
+    }
+}
+
+/** One of a collection's titles: its picture, name and year, NEXT, Watched, its length and Play (Edit: remove it). */
+@Composable
+private fun CollectionEntry(actions: AppActions, collection: MediaItem, item: MediaItem, editing: Boolean, isNext: Boolean, vm: DetailsViewModel) {
+    val server = actions.server
+    val prefs = LocalDisplayPrefs.current
+        val thumb = server.cardImage(item, CardShape.WIDE, 160)
+        ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clickable(enabled = !editing) { actions.open(item, "collection-${collection.id}-${item.id}") },
+            leadingContent = {
+                Box(Modifier.height(48.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
+                    if (thumb != null) AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
+                }
+            },
+            headlineContent = { Text(item.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            supportingContent = { Text(item.productionYear?.toString().orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            trailingContent = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (editing) {
+                        IconButton(onClick = { vm.removeFromCollection(item) }) { Icon(Icons.Default.Close, stringResource(Res.string.collection_page_remove_title, item.spokenTitle)) }
+                    } else {
+                        if (isNext) Text(
+                            stringResource(Res.string.collection_page_next_badge), style = MaterialTheme.typography.labelSmall, color = Color.Black,
+                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White).padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                        if (item.user.played && prefs.watchedMarks) Icon(Icons.Default.Check, stringResource(Res.string.collection_page_watched), tint = MaterialTheme.colorScheme.primary)
+                        item.runtimeMs?.takeIf { prefs.runtime }?.let { Text(formatRuntime(it).text(), style = MaterialTheme.typography.labelMedium) }
+                        if (item.isPlayable || item.kind == dev.nitrate.core.model.ItemKind.SERIES) IconButton(onClick = { actions.play(item, false) }) {
+                            Icon(Icons.Default.PlayArrow, stringResource(Res.string.collection_page_play_title, item.spokenTitle))
                         }
-                    },
-                    headlineContent = { Text(item.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(item.productionYear?.toString().orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingContent = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (editing) {
-                                IconButton(onClick = { vm.removeFromCollection(item) }) { Icon(Icons.Default.Close, stringResource(Res.string.collection_page_remove_title, item.spokenTitle)) }
-                            } else {
-                                if (canContinue && item.id == next?.id) Text(
-                                    stringResource(Res.string.collection_page_next_badge), style = MaterialTheme.typography.labelSmall, color = Color.Black,
-                                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White).padding(horizontal = 6.dp, vertical = 2.dp),
+                    }
+                }
+            },
+        )
+}
+
+/**
+ * A collection's page in a look: its poster or artwork as the top of the page has it, its name in the look's
+ * type, how many and how long, how far through, its description, then Continue (or Play in order) as the one
+ * bright button with Play from the start, Shuffle, Favourite, Edit and More beside it, then its titles.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CollectionLook(
+    actions: AppActions,
+    look: dev.nitrate.core.details.DetailsStyle,
+    collection: MediaItem,
+    ordered: List<MediaItem>,
+    status: dev.nitrate.core.playlists.PlaylistStatus,
+    canContinue: Boolean,
+    editing: Boolean,
+    onEditing: (Boolean) -> Unit,
+    vm: DetailsViewModel,
+) {
+    val server = actions.server
+    val account by actions.container.account.collectAsState()
+    val next = status.next
+    val present = ordered.filter { !it.isMissing }
+    val first = present.firstOrNull()
+    val art = dev.nitrate.core.details.LookPages.listArt(collection, present, next) { server.backdropUrl(it) != null }
+    val poster = dev.nitrate.core.details.LookPages.listPoster(collection, present, next)
+    val tint by rememberArtworkColor(server.backdropUrl(art))
+    dev.nitrate.showviews.look.DrenchFrom(tint)
+    val letterbox = look.top == dev.nitrate.core.details.DetailsTop.LETTERBOX
+    AlwaysDark {
+        LookTint(tint) {
+            LookBackdrop(look, art, server, tint) {
+                val safeList = spoilerSafe(ordered)
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset(24.dp))) {
+                    item(key = "header") {
+                        val title: @Composable () -> Unit = { LookTitle(collection, collection.name, look.title, server.logoUrl(collection).takeIf { LocalDisplayPrefs.current.logos }, null, null, centred = letterbox) }
+                        LookFrame(
+                            look, poster = poster, art = art, server = server, wide = wideDetails(), title = title,
+                            words = { inBand ->
+                                if (!inBand) title()
+                                val runtime = ordered.sumOf { it.runtimeMs ?: 0L }
+                                Text(
+                                    listOfNotNull(pluralStringResource(Res.plurals.collection_page_titles, ordered.size, ordered.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
+                                    style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.72f),
                                 )
-                                if (item.user.played && prefs.watchedMarks) Icon(Icons.Default.Check, stringResource(Res.string.collection_page_watched), tint = MaterialTheme.colorScheme.primary)
-                                item.runtimeMs?.takeIf { prefs.runtime }?.let { Text(formatRuntime(it).text(), style = MaterialTheme.typography.labelMedium) }
-                                if (item.isPlayable || item.kind == dev.nitrate.core.model.ItemKind.SERIES) IconButton(onClick = { actions.play(item, false) }) {
-                                    Icon(Icons.Default.PlayArrow, stringResource(Res.string.collection_page_play_title, item.spokenTitle))
+                                if (status.total > 0) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))) {
+                                        Box(Modifier.fillMaxWidth(status.share).height(4.dp).background(dev.nitrate.showviews.look.LookColours.Progress))
+                                    }
+                                    Text(status.line.text(), style = MaterialTheme.typography.labelLarge, color = Color.White)
                                 }
-                            }
-                        }
-                    },
-                )
+                                collection.overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 4, overflow = TextOverflow.Ellipsis) }
+                            },
+                            actions = {
+                                // Group or Individual: the collection's pill (in one of the user's groups).
+                                ViewingPill(actions, collection)
+                                if (canContinue && next != null) LookPlayButton(
+                                    stringResource(Res.string.collection_page_continue, dev.nitrate.core.recap.Recaps.label(next).text()),
+                                    dev.nitrate.core.details.LookPages.left(next, next.user.positionMs)?.text(), dev.nitrate.core.details.LookPages.progress(next),
+                                ) { actions.play(next, false) }
+                                else LookPlayButton(stringResource(Res.string.collection_page_play_in_order), null, null, enabled = first != null) { first?.let { actions.play(it, true) } }
+                                FlowRow(
+                                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (letterbox) Alignment.CenterHorizontally else Alignment.Start),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (canContinue && first != null) RoundAction(Icons.Default.Refresh, stringResource(Res.string.collection_page_from_start), onClick = { actions.play(first, true) })
+                                    val shuffle = CollectionPages.shuffleable(ordered)
+                                    if (shuffle.size > 1) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.collection_page_shuffle), onClick = { actions.playItems(shuffle, shuffle = true) })
+                                    RoundAction(if (collection.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.collection_page_favourite), onClick = vm::toggleFavorite, active = collection.user.isFavorite)
+                                    // Edit: remove titles (those who may change collections).
+                                    if (account?.canManageCollections == true) RoundAction(
+                                        if (editing) Icons.Default.Check else Icons.Default.Close,
+                                        if (editing) stringResource(Res.string.collection_page_done) else stringResource(Res.string.collection_page_edit),
+                                        onClick = { onEditing(!editing) }, active = editing,
+                                    )
+                                    var more by remember { mutableStateOf(false) }
+                                    RoundAction(Icons.Default.MoreVert, stringResource(Res.string.collection_page_more), iconOnly = true, onClick = { more = true })
+                                    val canManage by produceState(account?.isAdmin == true, collection.id, account) { value = actions.container.canManageMetadata(collection.id) }
+                                    if (more) DetailsMoreSheet(actions, collection, canManage = canManage, music = false) { more = false }
+                                }
+                            },
+                        )
+                    }
+                    item(key = "gap") { Spacer(Modifier.height(12.dp)) }
+                    itemsIndexed(safeList, key = { _, it -> it.id }) { _, item -> CollectionEntry(actions, collection, item, editing, canContinue && item.id == next?.id, vm) }
+                }
+                LookBack(actions)
             }
         }
     }

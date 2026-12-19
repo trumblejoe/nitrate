@@ -316,9 +316,10 @@ fun GlassChip(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, active: Boolean = false, iconOnly: Boolean = false, content: (@Composable () -> Unit)? = null) {
     val accent = accentColor()
-    val fill = if (active) accent.copy(alpha = 0.28f) else pageWash(0.14f)
-    val edge = if (active) accent.copy(alpha = 0.6f) else pageWash(0.12f)
-    val tint = if (active) accentTextColor() else onPage()
+    // Dark glass, never see-through, so the name reads over any artwork (docs/design.md); lit when on.
+    val fill = if (active) androidx.compose.ui.graphics.lerp(dev.nitrate.showviews.look.LookColours.ButtonGlass, accent, 0.3f) else dev.nitrate.showviews.look.LookColours.ButtonGlass
+    val edge = if (active) accent.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.12f)
+    val tint = if (active) accentTextColor() else Color.White
     val mark: @Composable () -> Unit = { if (content != null) content() else Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp)) }
     if (iconOnly) Box(
         Modifier.size(44.dp).clip(CircleShape).background(fill).border(1.dp, edge, CircleShape).pressable(onClick)

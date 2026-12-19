@@ -844,10 +844,10 @@ class ScreenshotTest {
 
     /** Details layouts from the design boards, any theme: centred (in Velvet) and Catalogue's facts panel (in Archive). */
     @Test fun seriesCentredVelvet() = shoot("phone-series-centred", setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.VELVET, detailsLayout = dev.nitrate.core.pages.DetailsLayout.CENTRED))
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.VELVET, detailsLayout = dev.nitrate.core.pages.DetailsLayout.CENTRED, detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style))
     }) { DetailsScreen(it, "series-1", null) }
     @Test fun episodeCatalogueArchive() = shoot("phone-episode-catalogue", setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.ARCHIVE, detailsLayout = dev.nitrate.core.pages.DetailsLayout.CATALOGUE))
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.ARCHIVE, detailsLayout = dev.nitrate.core.pages.DetailsLayout.CATALOGUE, detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style))
     }) { DetailsScreen(it, "s1e3", null) }
 
     /** Drench: the page and its sheets in the show's own colour. */
@@ -910,7 +910,7 @@ class ScreenshotTest {
 
     /** Display → Details pages → Show pages: the show's page arranged each way. */
     private fun showLayout(name: String, layout: dev.nitrate.core.pages.ShowLayout, act: () -> Unit = {}) =
-        shoot("phone-series-$name", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(showLayout = layout)) }, act = act) { DetailsScreen(it, "series-1", null) }
+        shoot("phone-series-$name", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(showLayout = layout, detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }, act = act) { DetailsScreen(it, "series-1", null) }
 
     @Test fun seriesCinematic() {
         showLayout("cinematic", dev.nitrate.core.pages.ShowLayout.CINEMATIC)
@@ -1095,9 +1095,52 @@ class ScreenshotTest {
         compose.onAllNodesWithText("In this episode").onFirst().assertExists()
     }
 
+    /** A details page in [style] (core `details/DetailsLooks`, the TV's looks at phone sizes). */
+    private fun lookShot(name: String, style: dev.nitrate.core.details.DetailsStyle, id: String = "m1", season: String? = null, act: () -> Unit = {}) =
+        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = style)) }, act = act) { DetailsScreen(it, id, season) }
+
+    /** Drenched poster (the default): the poster glowing over the title's colour, Resume bright across the page with the time left. */
+    @Test fun detailsLookPoster() {
+        lookShot("phone-details-look-poster", dev.nitrate.core.details.DetailsLook.POSTER.style)
+        compose.onAllNodesWithText("Resume").onFirst().assertExists()
+        compose.onAllNodesWithText("left", substring = true).onFirst().assertExists()
+    }
+    @Test fun detailsLookMoments() = lookShot("phone-details-look-moments", dev.nitrate.core.details.DetailsLook.MOMENTS.style)
+    @Test fun detailsLookCredits() = lookShot("phone-details-look-credits", dev.nitrate.core.details.DetailsLook.CREDITS.style)
+    @Test fun detailsLookFullFrame() = lookShot("phone-details-look-full-frame", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style)
+    @Test fun detailsLookNotStarted() = lookShot("phone-details-look-poster-new", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "m2")
+    @Test fun detailsLookShow() {
+        lookShot("phone-details-look-show", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "series-1")
+        compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
+    }
+    @Test fun detailsLookEpisode() {
+        lookShot("phone-details-look-episode", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "s1e2")
+        compose.onNode(androidx.compose.ui.test.hasText("The Night Reel") and androidx.compose.ui.test.hasClickAction()).assertExists()
+    }
+    /** A season's page in the look: the show a link above the season's name, Play its first unwatched. */
+    @Test fun detailsLookSeason() {
+        lookShot("phone-details-look-season", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "series-1", season = "season-2")
+        compose.onAllNodesWithText("Season 2").onFirst().assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("The Night Reel") and androidx.compose.ui.test.hasClickAction()).assertExists()
+    }
+    /** The look's touches under the buttons: the cast as faces and the chapters on a strip of film. */
+    @Test fun detailsLookTouches() = lookShot(
+        "phone-details-look-touches",
+        dev.nitrate.core.details.DetailsLook.MOMENTS.style.copy(touches = setOf(dev.nitrate.core.details.DetailsTouch.FACES, dev.nitrate.core.details.DetailsTouch.FILMSTRIP)),
+        act = { scrollTo("chapters") },
+    )
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun tabletDetailsLook() = lookShot("tablet-details-look-poster", dev.nitrate.core.details.DetailsLook.POSTER.style)
+
+    /** Settings → Display → Details pages: the looks, then each part of the chosen one. */
+    @Test fun detailsLookSettings() {
+        shoot("phone-settings-details-look") { SettingsPageScreen(it, SettingsPage.DETAILS) }
+        listOf("Look", "Drenched poster", "Top of the page", "Play button").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
+    }
+
     /** Settings → Display → Details pages: the presets and a switch for each part. */
     @Test fun detailsPagesSettings() {
-        shoot("phone-settings-details-pages") { SettingsPageScreen(it, SettingsPage.DETAILS) }
+        shoot("phone-settings-details-pages", act = { scrollTo("details-presets") }) { SettingsPageScreen(it, SettingsPage.DETAILS) }
         listOf("Minimal", "Standard", "Everything", "Show pages", "Airing").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
         // Time left off: the switch flips and the preset no longer matches.
         scrollTo("part-TIME_LEFT")

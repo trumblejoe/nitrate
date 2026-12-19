@@ -16,6 +16,10 @@
     <string name="track_fix_tags_title">Fix the tags of %1$s?</string>
     <string name="track_fix_all_title">Fix the tags of every listed file?</string>
     <string name="track_fix_tags_note">The tags are changed inside each MKV file. You can undo this from Changes made to files.</string>
+    <plurals name="library_screens_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <plurals name="track_fix_files">
         <item quantity="one">Fix %1$d file</item>
         <item quantity="other">Fix %1$d files</item>
@@ -220,6 +224,12 @@
     <string name="settings_rows_quick_connect">Quick Connect</string>
     <string name="desktop_player_window_title">Nitrate player</string>
     <string name="settings_pages_details_layout">Layout</string>
+    <string name="settings_pages_look">Look</string>
+    <string name="settings_pages_details_shown">What the page shows</string>
+    <string name="settings_pages_look_your_own">Your own</string>
+    <string name="settings_pages_look_top">Top of the page</string>
+    <string name="settings_pages_look_title">Title</string>
+    <string name="settings_pages_look_play">Play button</string>
     <string name="settings_pages_show_layout">Show pages</string>
     <string name="settings_pages_season_layout">Season pages</string>
     <string name="details_parts_technical">Technical details</string>

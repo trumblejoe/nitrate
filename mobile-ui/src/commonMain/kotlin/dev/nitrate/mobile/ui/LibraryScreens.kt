@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.library_screens_items
+import org.jetbrains.compose.resources.pluralStringResource
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.library_screens_all_watched
 import dev.nitrate.mobile.ui.res.library_screens_back
@@ -399,14 +401,14 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
             refresh++
         }
     }
-    BackScaffold(
-        playlist?.name ?: "",
-        onBack = { actions.nav.popBackStack() },
-    ) { padding ->
+    // Display → Details pages → Look: the playlist drawn as titles are (core `LookPages`), Classic as before.
+    val lookStyle = LocalDisplayPrefs.current.detailsStyle.takeIf { playlist != null && dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.PLAYLIST) }
+    val lookArt = playlist?.let { pl -> dev.nitrate.core.details.LookPages.listArt(pl, items.orEmpty(), null) { server.backdropUrl(it) != null } }
+    PlaylistFrame(actions, lookStyle, lookArt, playlist?.name ?: "") { padding ->
         val list = items
         if (list == null) {
             ListPlaceholder(Modifier.padding(padding))
-            return@BackScaffold
+            return@PlaylistFrame
         }
         // A video playlist plays as itself: from where it was left, carrying on in its order
         // (Up Next, Continue Watching, Home) and resuming rather than starting over.
@@ -440,9 +442,82 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
             // The list's first item is the header, so the entry's own place is one further on.
             if (!placed && target >= 0) { listState.scrollToItem(target); placed = true }
         }
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+
+        // As on a details page: one big button for what you most likely want, round ones for the rest, More for editing.
+        val prefs = LocalDisplayPrefs.current
+        val inOrder = playlist != null && playlist!!.id in prefs.recapPlaylists
+        // A video playlist carries on from where it was left; in story order, from its first unwatched.
+        val next = if (video) videoNext else list.firstOrNull { !it.user.played }
+        val notTheStart = if (video) placeAt != null || next?.id != all.firstOrNull()?.id else next != list.firstOrNull()
+        val canContinue = !editing && playlist != null && next != null && notTheStart && (video || inOrder)
+        fun fromStart() { if (video) playFrom(list.first()) else actions.playItems(list) }
+        fun carryOn(n: MediaItem) {
+            if (video) playFrom(n) else scope.launch {
+                val recap = actions.container.recapBefore(n, playlist)
+                if (recap != null) actions.nav.navigate(RecapRoute)
+                else actions.playQueue(list.dropWhile { it.id != n.id }.map { it.id })
+            }
+        }
+        // From the start, Shuffle, then More (editing, story order, renaming, deleting).
+        val otherButtons: @Composable () -> Unit = {
+            if (canContinue) RoundAction(Icons.Default.Refresh, stringResource(Res.string.library_screens_from_start), onClick = ::fromStart)
+            if (list.isNotEmpty()) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), onClick = { actions.playItems(list, shuffle = true) })
+            var more by remember { mutableStateOf(false) }
+            RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), iconOnly = true, onClick = { more = true })
+            if (more) PlaylistMoreSheet(
+                storyOrder = inOrder,
+                onStoryOrder = { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
+                onEdit = { editing = true },
+                onRename = { renaming = true },
+                onDelete = { deleting = true },
+                onDismiss = { more = false },
+            )
+        }
+        val look = lookStyle
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = bottomInset(24.dp))) {
             item {
-                Column(Modifier.padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val pl = playlist
+                if (look != null && pl != null) {
+                    // A page in a look: the playlist's poster or artwork, its name in the look's type, how much
+                    // is watched, then Continue as the one bright button with the rest beside it.
+                    val letterbox = look.top == dev.nitrate.core.details.DetailsTop.LETTERBOX
+                    val title: @Composable () -> Unit = { LookTitle(pl, pl.name, look.title, null, null, null, centred = letterbox) }
+                    LookFrame(
+                        look, poster = dev.nitrate.core.details.LookPages.listPoster(pl, list, videoNext), art = lookArt ?: pl, server = server, wide = wideDetails(), title = title,
+                        words = { inBand ->
+                            if (!inBand) title()
+                            val runtime = list.sumOf { it.runtimeMs ?: 0L }
+                            Text(
+                                listOfNotNull(pluralStringResource(Res.plurals.library_screens_items, list.size, list.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
+                                style = MaterialTheme.typography.titleSmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
+                            )
+                            status?.takeIf { it.total > 0 }?.let { st ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f))) {
+                                        Box(Modifier.fillMaxWidth(st.share).height(4.dp).background(dev.nitrate.showviews.look.LookColours.Progress))
+                                    }
+                                    Text(st.line.text(), style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White)
+                                }
+                            }
+                            pl.overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), maxLines = 4, overflow = TextOverflow.Ellipsis) }
+                            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        },
+                        actions = {
+                            ViewingPill(actions, pl)
+                            when {
+                                editing -> LookPlayButton(stringResource(Res.string.library_screens_done_editing), null, null) { editing = false }
+                                canContinue -> LookPlayButton(
+                                    stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.Recaps.label(next!!).text()),
+                                    dev.nitrate.core.details.LookPages.left(next, next.user.positionMs)?.text(), dev.nitrate.core.details.LookPages.progress(next),
+                                ) { carryOn(next) }
+                                list.isNotEmpty() -> LookPlayButton(if (video) stringResource(Res.string.library_screens_play_from_start) else stringResource(Res.string.library_screens_play_all), null, null, onClick = ::fromStart)
+                            }
+                            if (!editing) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (letterbox) Alignment.CenterHorizontally else Alignment.Start), verticalArrangement = Arrangement.spacedBy(8.dp)) { otherButtons() }
+                            if (!editing && list.isNotEmpty() && list.all { it.kind == ItemKind.AUDIO }) MusicDownloadButton(actions, list, playlist = true)
+                        },
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                } else Column(Modifier.padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Title theme: the cutout of what's NEXT standing over the playlist's buttons.
                     val themePrefs = LocalDisplayPrefs.current
                     val themed = videoNext?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && dev.nitrate.core.themes.TitleThemes.on(themePrefs, dev.nitrate.core.pages.PageKeys.PLAYLISTS) }
@@ -467,39 +542,12 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                             Text(s.line.text(), style = MaterialTheme.typography.labelLarge)
                         }
                     }
-                    // As on a details page: one big button for what you most likely want, round ones for the rest, More for editing.
-                    val prefs = LocalDisplayPrefs.current
-                    val inOrder = playlist != null && playlist!!.id in prefs.recapPlaylists
-                    // A video playlist carries on from where it was left; in story order, from its first unwatched.
-                    val next = if (video) videoNext else list.firstOrNull { !it.user.played }
-                    val notTheStart = if (video) placeAt != null || next?.id != all.firstOrNull()?.id else next != list.firstOrNull()
-                    val canContinue = !editing && playlist != null && next != null && notTheStart && (video || inOrder)
-                    fun fromStart() { if (video) playFrom(list.first()) else actions.playItems(list) }
                     when {
                         editing -> PillButton(stringResource(Res.string.library_screens_done_editing), Icons.Default.Check, primary = true, onClick = { editing = false }, modifier = Modifier.fillMaxWidth())
-                        canContinue -> PillButton(stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.Recaps.label(next!!).text()), Icons.Default.PlayArrow, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
-                            if (video) playFrom(next) else scope.launch {
-                                val recap = actions.container.recapBefore(next, playlist)
-                                if (recap != null) actions.nav.navigate(RecapRoute)
-                                else actions.playQueue(list.dropWhile { it.id != next.id }.map { it.id })
-                            }
-                        })
+                        canContinue -> PillButton(stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.Recaps.label(next!!).text()), Icons.Default.PlayArrow, primary = true, modifier = Modifier.fillMaxWidth(), onClick = { carryOn(next) })
                         list.isNotEmpty() -> PillButton(if (video) stringResource(Res.string.library_screens_play_from_start) else stringResource(Res.string.library_screens_play_all), Icons.Default.PlayArrow, primary = true, onClick = ::fromStart, modifier = Modifier.fillMaxWidth())
                     }
-                    if (!editing) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (canContinue) RoundAction(Icons.Default.Refresh, stringResource(Res.string.library_screens_from_start), onClick = ::fromStart)
-                        if (list.isNotEmpty()) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), onClick = { actions.playItems(list, shuffle = true) })
-                        var more by remember { mutableStateOf(false) }
-                        RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), iconOnly = true, onClick = { more = true })
-                        if (more) PlaylistMoreSheet(
-                            storyOrder = inOrder,
-                            onStoryOrder = { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
-                            onEdit = { editing = true },
-                            onRename = { renaming = true },
-                            onDelete = { deleting = true },
-                            onDismiss = { more = false },
-                        )
-                    }
+                    if (!editing) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { otherButtons() }
                     if (!editing && list.isNotEmpty() && list.all { it.kind == ItemKind.AUDIO }) MusicDownloadButton(actions, list, playlist = true)
                 }
             }
@@ -508,6 +556,8 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                 val thumb = if (audio) server.imageUrl(item, ImageKind.PRIMARY, 120) else server.cardImage(item, CardShape.WIDE, 160)
                 val entry = item.playlistEntryId
                 ListItem(
+                    // Clear, so the page's ground (a look's colour) shows through.
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     // A tap plays from there; a long press offers the rest (a video playlist's entries).
                     modifier = Modifier.combinedClickable(
                         enabled = !editing,
@@ -594,6 +644,22 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
             },
             dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.cancel)) } },
         )
+    }
+}
+
+/** A playlist's page around its list: in a look, its ground and artwork with Back over it; Classic, the bar with its name. */
+@Composable
+private fun PlaylistFrame(actions: AppActions, look: dev.nitrate.core.details.DetailsStyle?, art: MediaItem?, name: String, content: @Composable (PaddingValues) -> Unit) {
+    if (look == null || art == null) { BackScaffold(name, onBack = { actions.nav.popBackStack() }) { padding -> content(padding) }; return }
+    val tint by dev.nitrate.mobile.platform.rememberArtworkColor(actions.server.backdropUrl(art))
+    dev.nitrate.showviews.look.DrenchFrom(tint)
+    AlwaysDark {
+        LookTint(tint) {
+            LookBackdrop(look, art, actions.server, tint) {
+                content(PaddingValues())
+                LookBack(actions)
+            }
+        }
     }
 }
 

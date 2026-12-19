@@ -250,8 +250,9 @@ fun Wordmark(modifier: Modifier = Modifier) {
 @Composable
 fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val accent = accentColor()
-    val bg = if (primary) accent else pageWash(0.14f)
-    val fg = if (primary) contentOn(accent) else onPage()
+    // The rest in dark glass, never see-through (docs/design.md).
+    val bg = if (primary) accent else dev.nitrate.showviews.look.LookColours.ButtonGlass
+    val fg = if (primary) contentOn(accent) else Color.White
     Row(
         modifier.clip(pillShape()).background(bg).pressable(onClick).padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

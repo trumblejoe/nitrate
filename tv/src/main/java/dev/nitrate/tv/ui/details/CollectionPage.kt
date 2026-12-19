@@ -20,6 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,8 +102,13 @@ internal fun CollectionPage(
     var entryMenu by remember { mutableStateOf<MediaItem?>(null) }
     var removing by remember { mutableStateOf<MediaItem?>(null) }
     val shown = dev.nitrate.tv.ui.partners.spoilerSafe(focused ?: collection)
+    // A look other than Classic draws the page as a title's is drawn (core `LookPages`).
+    val look = prefs.detailsStyle.takeIf { dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.COLLECTION) }
 
-    Box(Modifier.fillMaxSize()) {
+    if (look != null) CollectionLook(
+        look, collection, ordered, status, canContinue, repository, vm, playFocus, onPlay, onOpen, onPlayQueue,
+        onMore = { more = true }, onEntryMenu = { entryMenu = it },
+    ) else Box(Modifier.fillMaxSize()) {
         Backdrop(repository.backdropUrl(shown) ?: repository.backdropUrl(collection) ?: ordered.firstNotNullOfOrNull(repository::backdropUrl), Modifier.fillMaxSize())
         // Title theme: the cutout of the title in focus, else of what's NEXT, standing beside the header.
         val themed = (focused ?: next ?: ordered.firstOrNull())?.takeIf { it.kind in TitleThemes.WITH_ART && TitleThemes.on(prefs, PageKeys.COLLECTIONS) }
@@ -225,7 +234,7 @@ internal fun CollectionPage(
 
 /** How much of the collection is watched: a slim bar and "3 of 8 watched". */
 @Composable
-private fun WatchedBar(share: Float, line: String) {
+internal fun WatchedBar(share: Float, line: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.width(320.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.22f))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0f, 1f)).background(MaterialTheme.colorScheme.primary))
@@ -235,7 +244,7 @@ private fun WatchedBar(share: Float, line: String) {
 }
 
 @Composable
-private fun CollectionEntry(
+internal fun CollectionEntry(
     index: Int,
     item: MediaItem,
     isNext: Boolean,
@@ -275,4 +284,85 @@ private fun CollectionEntry(
             }
         },
     )
+}
+
+/**
+ * A collection's page in a look (core `DetailsStyle`): its artwork (else what's next's) behind, the header in
+ * the look's arrangement, type and touches (how many titles, how long, how many watched, its description),
+ * everything to do in the bar under the words (Continue or Play in order bright, then Play in order, Shuffle,
+ * Favourite and More), then its titles in release order.
+ */
+@Composable
+private fun CollectionLook(
+    look: dev.nitrate.core.details.DetailsStyle,
+    collection: MediaItem,
+    ordered: List<MediaItem>,
+    status: dev.nitrate.core.playlists.PlaylistStatus,
+    canContinue: Boolean,
+    repository: MediaServer,
+    vm: DetailsViewModel,
+    playFocus: FocusRequester,
+    onPlay: (item: MediaItem, fromStart: Boolean) -> Unit,
+    onOpen: (MediaItem) -> Unit,
+    onPlayQueue: (List<MediaItem>) -> Unit,
+    onMore: () -> Unit,
+    onEntryMenu: (MediaItem) -> Unit,
+) {
+    val next = status.next
+    val first = ordered.firstOrNull { !it.isMissing }
+    val art = dev.nitrate.core.details.LookPages.listArt(collection, ordered.filter { !it.isMissing }, next) { repository.backdropUrl(it) != null }
+    val tint = dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(art))
+    androidx.compose.runtime.CompositionLocalProvider(LocalTint provides tint, dev.nitrate.tv.ui.lists.LocalDialogTint provides tint) {
+        Box(Modifier.fillMaxSize()) {
+            LookBackdrop(look, art, repository, tint)
+            val shownList = dev.nitrate.tv.ui.partners.spoilerSafe(ordered)
+            LazyColumn(contentPadding = PaddingValues(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize()) {
+                item(key = "header") {
+                    LookFrame(
+                        look, poster = dev.nitrate.core.details.LookPages.listPoster(collection, ordered.filter { !it.isMissing }, next), letterbox = art, repository = repository,
+                        title = { LookTitle(collection, collection.name, look.title, repository.logoUrl(collection), null, null) },
+                        words = { inBand ->
+                            if (!inBand) LookTitle(collection, collection.name, look.title, repository.logoUrl(collection), null, null)
+                            val runtime = ordered.sumOf { it.runtimeMs ?: 0L }
+                            Text(
+                                listOfNotNull(pluralStringResource(R.plurals.collection_page_titles, ordered.size, ordered.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
+                                style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.78f),
+                            )
+                            if (status.total > 0) WatchedBar(status.share, status.line.text())
+                            collection.overview?.takeIf { it.isNotBlank() && LocalDisplayPrefs.current.overview }?.let { Box(Modifier.widthIn(max = 640.dp)) { Description(it, collection.name) } }
+                        },
+                        actions = {
+                            // Group or Individual: the collection's pill (in one of the user's groups).
+                            dev.nitrate.tv.ui.partners.ViewingPill(collection)
+                            dev.nitrate.showviews.look.LookButtonBar(dev.nitrate.tv.ui.components.LocalCentred.current, choices = {}) {
+                                dev.nitrate.showviews.look.LookWrapping(gap = 6.dp) {
+                                    if (canContinue && next != null) BrightButton(
+                                        stringResource(R.string.collection_page_continue, dev.nitrate.core.recap.Recaps.label(next).text()),
+                                        dev.nitrate.core.details.LookPages.left(next, next.user.positionMs)?.text(), focus = playFocus,
+                                    ) { onPlay(next, false) }
+                                    else BrightButton(stringResource(R.string.collection_page_play_in_order), null, enabled = first != null, focus = playFocus) { first?.let { onPlay(it, true) } }
+                                    if (canContinue && first != null) PillAction(Icons.Filled.Refresh, stringResource(R.string.collection_page_play_in_order)) { onPlay(first, true) }
+                                    val shuffle = CollectionPages.shuffleable(ordered)
+                                    if (shuffle.size > 1) PillAction(dev.nitrate.tv.ui.components.ShuffleIcon, stringResource(R.string.collection_page_shuffle)) { onPlayQueue(shuffle.shuffled()) }
+                                    PillAction(
+                                        if (collection.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                        stringResource(R.string.details_header_favourite), active = collection.user.isFavorite, onClick = vm::toggleFavorite,
+                                    )
+                                    RoundAction(Icons.Filled.MoreVert, stringResource(R.string.collection_page_more), onClick = onMore)
+                                }
+                            }
+                        },
+                        below = {},
+                    )
+                }
+                itemsIndexed(shownList, key = { _, it -> it.id }) { index, item ->
+                    CollectionEntry(
+                        index = index, item = item, isNext = canContinue && item.id == next?.id, repository = repository,
+                        onClick = { onOpen(item) }, onPlay = { onPlay(item, false) }, onLongClick = { onEntryMenu(item) },
+                        modifier = Modifier.padding(horizontal = PagePadding),
+                    )
+                }
+            }
+        }
+    }
 }

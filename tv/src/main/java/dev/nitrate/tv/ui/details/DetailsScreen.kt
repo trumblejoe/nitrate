@@ -193,7 +193,7 @@ fun DetailsScreen(
     val showPage = item.kind == ItemKind.SERIES && seasonId == null
     val seasonPage = item.kind == ItemKind.SERIES && seasonId != null
     // A look other than Classic draws films, episodes and shows its own way (core `details/DetailsLooks`); Classic keeps the layouts.
-    val look = prefs.detailsStyle.takeIf { it.appliesTo(item, seasonPage) }
+    val look = prefs.detailsStyle.takeIf { it.appliesTo(item) }
     val showLayout = if (showPage && look == null) prefs.showLayout else dev.nitrate.core.pages.ShowLayout.CLASSIC
     val seasonLayout = if (seasonPage) prefs.seasonLayout else dev.nitrate.core.pages.SeasonLayout.CLASSIC
     val tabbed = showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC || showLayout == dev.nitrate.core.pages.ShowLayout.POSTER
@@ -273,7 +273,8 @@ fun DetailsScreen(
                             season = if (seasonPage) state.seasons.getOrNull(state.selectedSeason) else null, fraction = fraction, start = start)
                     }
                     if (look != null) androidx.compose.runtime.CompositionLocalProvider(LocalTint provides tint) {
-                        LookHeader(look, item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat, removeMadeTrack, people)
+                        LookHeader(look, item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat, removeMadeTrack, people,
+                            season = if (seasonPage) state.seasons.getOrNull(state.selectedSeason) else null)
                     } else when (showLayout) {
                         // Cinematic: the artwork has the screen's top to itself; the title sits low on it.
                         dev.nitrate.core.pages.ShowLayout.CINEMATIC -> Column { Spacer(Modifier.height(36.dp)); header(0.55f, PagePadding) }
@@ -616,7 +617,7 @@ private fun IdleTitle(item: MediaItem, modifier: Modifier) {
             maxLines = 1,
         )
         Text(
-            stringResource(R.string.details_look_idle_hint),
+            dev.nitrate.core.details.LookWords.idlePress.text(),
             style = MaterialTheme.typography.bodyMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), blurRadius = 10f)),
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp),
         )

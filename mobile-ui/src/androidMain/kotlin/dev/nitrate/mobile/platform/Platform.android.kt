@@ -201,3 +201,16 @@ actual fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modif
         )
     }
 }
+
+@Composable
+actual fun rememberScreenReaderOn(): Boolean {
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager }
+    val on = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(manager.isTouchExplorationEnabled) }
+    androidx.compose.runtime.DisposableEffect(manager) {
+        val listener = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { on.value = it }
+        manager.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
+    }
+    return on.value
+}
