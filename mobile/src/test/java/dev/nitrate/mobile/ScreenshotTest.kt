@@ -1148,6 +1148,16 @@ class ScreenshotTest {
         compose.waitForIdle()
     }
 
+    /** A film's More, grouped under its headings (core `MoreMenu`): the poster and facts at its head, each group on its own panel. */
+    @Test fun detailsMoreGrouped() {
+        shoot("phone-details-more-grouped", wholeScreen = true, act = {
+            compose.onNodeWithContentDescription("More").performClick()
+            compose.waitForIdle()
+            settle(1_000)
+        }) { DetailsScreen(it, "m1", null) }
+        listOf("SAVE AND SHARE", "LOOK AND SOUND", "FIND MORE").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
+    }
+
     /** An episode's More: Go to show and Go to season. */
     @Test fun episodeMore() {
         shoot("phone-episode-actions") { DetailsScreen(it, "s1e2", null) }

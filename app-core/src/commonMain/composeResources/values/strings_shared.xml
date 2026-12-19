@@ -4756,6 +4756,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_details_centred_detail">The title, its facts and its buttons centred on the page.</string>
     <string name="dp_details_catalogue">Catalogue</string>
     <string name="dp_details_catalogue_detail">The file's technical details in a panel beside the title.</string>
+    <string name="more_group_places">Go to</string>
+    <string name="more_group_share">Save and share</string>
+    <string name="more_group_look">Look and sound</string>
+    <string name="more_group_find">Find more</string>
+    <string name="more_group_admin">Admin</string>
     <string name="look_resume">Resume</string>
     <string name="look_play">Play</string>
     <string name="look_resume_from">Resume from %1$s</string>

@@ -1,6 +1,19 @@
 package dev.nitrate.tv.ui.details
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import dev.nitrate.android.words.saidText
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Info
 import dev.nitrate.android.words.text
 import kotlinx.coroutines.launch
 import androidx.tv.material3.ListItem
@@ -134,35 +147,45 @@ internal fun MorePanel(
         }
         panel {
             Text(if (item.kind == ItemKind.EPISODE) item.name.orEmpty() else item.displayTitle, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val entries = buildList<Triple<String, String?, () -> Unit>> {
-                places.forEach { (label, name, go) -> add(Triple(label, name, { onDismiss(); go() })) }
-                if (item.isPlayable) add(Triple(stringResource(R.string.details_more_how_it_plays), null, { open = "plays" }))
-                if (video && ("notes" in features || "moments" in features)) add(Triple(stringResource(R.string.details_more_group_notes), null, { open = "moments" }))
-                if (together) add(Triple(stringResource(R.string.details_more_watch_group), null, { open = "together" }))
-                if (item.isPlayable || item.kind == ItemKind.SERIES) add(Triple(stringResource(R.string.details_more_add_to_list), null, { open = "add" }))
-                if (themeChoiceLabel != null) add(Triple(stringResource(R.string.details_more_title_theme), themeChoiceLabel, { open = "ttheme" }))
-                studio?.let { add(Triple(stringResource(R.string.details_more_more_from, it), null, { onDismiss(); onBrowse(it, it, null) })) }
-                year?.let { add(Triple(stringResource(R.string.details_more_more_from, it.toString()), null, { onDismiss(); onBrowse(fromYear.orEmpty(), null, it) })) }
-                if (onManage != null) add(Triple(stringResource(R.string.details_more_manage), null, { onDismiss(); onManage(item.id) }))
+            val entries = buildList<MoreChoice> {
+                places.forEach { (label, name, go) -> add(MoreChoice(dev.nitrate.core.details.MoreEntry.PLACE, Icons.AutoMirrored.Filled.ArrowForward, label, name, { onDismiss(); go() })) }
+                if (item.isPlayable) add(MoreChoice(dev.nitrate.core.details.MoreEntry.HOW_IT_PLAYS, Icons.Filled.Info, stringResource(R.string.details_more_how_it_plays), null, { open = "plays" }))
+                if (video && ("notes" in features || "moments" in features)) add(MoreChoice(dev.nitrate.core.details.MoreEntry.GROUP_NOTES, Icons.Filled.Create, stringResource(R.string.details_more_group_notes), null, { open = "moments" }))
+                if (together) add(MoreChoice(dev.nitrate.core.details.MoreEntry.WATCH_GROUP, dev.nitrate.tv.ui.partners.GroupIcon, stringResource(R.string.details_more_watch_group), null, { open = "together" }))
+                if (item.isPlayable || item.kind == ItemKind.SERIES) add(MoreChoice(dev.nitrate.core.details.MoreEntry.ADD_TO_LIST, Icons.Filled.Add, stringResource(R.string.details_more_add_to_list), null, { open = "add" }))
+                if (themeChoiceLabel != null) add(MoreChoice(dev.nitrate.core.details.MoreEntry.TITLE_THEME, Icons.Filled.Star, stringResource(R.string.details_more_title_theme), themeChoiceLabel, { open = "ttheme" }))
+                studio?.let { add(MoreChoice(dev.nitrate.core.details.MoreEntry.MORE_FROM_STUDIO, Icons.Filled.Search, stringResource(R.string.details_more_more_from, it), null, { onDismiss(); onBrowse(it, it, null) })) }
+                year?.let { add(MoreChoice(dev.nitrate.core.details.MoreEntry.MORE_FROM_YEAR, Icons.Filled.DateRange, stringResource(R.string.details_more_more_from, it.toString()), null, { onDismiss(); onBrowse(fromYear.orEmpty(), null, it) })) }
+                if (onManage != null) add(MoreChoice(dev.nitrate.core.details.MoreEntry.MANAGE, Icons.Filled.Settings, stringResource(R.string.details_more_manage), null, { onDismiss(); onManage(item.id) }))
                 // Comic details (the Companion's ComicInfo editing) stays with admins; metadata editors get Manage only.
-                if (onManage != null && item.kind == ItemKind.BOOK && container?.account?.value?.isAdmin == true) add(Triple(stringResource(R.string.details_more_comic_details), null, { open = "comic" }))
+                if (onManage != null && item.kind == ItemKind.BOOK && container?.account?.value?.isAdmin == true) add(MoreChoice(dev.nitrate.core.details.MoreEntry.COMIC_DETAILS, Icons.Filled.Edit, stringResource(R.string.details_more_comic_details), null, { open = "comic" }))
                 // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
                 if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.FEATURE in features && !easyMode) {
-                    add(Triple(makeTrackLabel, null, { open = "maketrack" }))
+                    add(MoreChoice(dev.nitrate.core.details.MoreEntry.MAKE_TRACKS, Icons.Filled.Build, makeTrackLabel, null, { open = "maketrack" }))
                 }
                 // The same for every episode of a show or season, made on the server.
                 if (makesTracksFor(item) && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.BATCH_FEATURE in features && !easyMode) {
-                    add(Triple(makeTracksLabel, null, { open = "maketracks" }))
+                    add(MoreChoice(dev.nitrate.core.details.MoreEntry.MAKE_TRACKS, Icons.Filled.Build, makeTracksLabel, null, { open = "maketracks" }))
                 }
             }
-            entries.forEachIndexed { i, (label, note, action) ->
-                ListItem(
-                    selected = false,
-                    onClick = action,
-                    headlineContent = { Text(label) },
-                    supportingContent = note?.let { { Text(it) } },
-                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+            // Under More's headings, in every app's order (core `MoreMenu`).
+            var index = 0
+            dev.nitrate.core.details.MoreMenu.grouped(entries) { it.entry }.forEach { (group, choices) ->
+                Text(
+                    group.label.text().uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp).semantics { heading() },
                 )
+                choices.forEach { choice ->
+                    val i = index++
+                    ListItem(
+                        selected = false,
+                        onClick = choice.onClick,
+                        leadingContent = { androidx.tv.material3.Icon(choice.icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                        headlineContent = { Text(choice.label) },
+                        supportingContent = choice.note?.let { { Text(it) } },
+                        modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                    )
+                }
             }
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -181,6 +204,9 @@ internal fun MorePanel(
         }
     }
 }
+
+/** One of More's choices: the kind it is (for its group), its mark, name and value, and what it does. */
+private class MoreChoice(val entry: dev.nitrate.core.details.MoreEntry, val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val note: String?, val onClick: () -> Unit)
 
 /** What the server would do if this item were played now, and why, without starting playback. */
 @Composable

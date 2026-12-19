@@ -41,6 +41,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
@@ -1059,27 +1067,36 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
     val inUse = dev.nitrate.core.words.words("ttheme_in_use").text()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // A choice opening a dialog replaces the sheet with it; one going elsewhere closes it.
-    if (open == null) ChoiceSheet(item.displayTitle, onDismiss, onChoose = {}) { entry ->
-        // Where it belongs: "Go to show", "Go to season".
-        places.forEach { (label, name, go) -> entry(label, name) { onDismiss(); go() } }
-        if (video) entry(stringResource(Res.string.details_screen_how_it_plays), null) { open = "plays" }
-        if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) entry(stringResource(Res.string.details_screen_group_notes), null) { open = "moments" }
-        // In one of the user's watch groups: the same choices as a long press on its Watching together card.
-        if (together) entry(stringResource(Res.string.details_screen_watch_group), null) { open = "together" }
-        if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) entry(stringResource(Res.string.details_screen_add_to_list), null) { open = "add" }
-        if (themeOn) entry(stringResource(Res.string.details_screen_title_theme), themeChoiceLabel) { open = "ttheme" }
-        studio?.let { entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) } }
-        year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) } }
-        if (canManage) entry(stringResource(Res.string.details_screen_manage), null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
-        // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
-        if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode) {
-            entry(org.jetbrains.compose.resources.stringResource(dev.nitrate.mobile.ui.res.Res.string.make_track_entry), null) { open = "maketrack" }
+    if (open == null) {
+        // Each choice with the kind it is, so they fall under More's headings in every app's order (core `MoreMenu`).
+        val choices = buildList<Pair<dev.nitrate.core.details.MoreEntry, SheetChoice>> {
+            // Where it belongs: "Go to show", "Go to season".
+            places.forEach { (label, name, go) -> add(dev.nitrate.core.details.MoreEntry.PLACE to SheetChoice(Icons.AutoMirrored.Filled.ArrowForward, label, name) { onDismiss(); go() }) }
+            if (video) add(dev.nitrate.core.details.MoreEntry.HOW_IT_PLAYS to SheetChoice(Icons.Default.Info, stringResource(Res.string.details_screen_how_it_plays)) { open = "plays" })
+            if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) add(dev.nitrate.core.details.MoreEntry.GROUP_NOTES to SheetChoice(Icons.Default.Create, stringResource(Res.string.details_screen_group_notes)) { open = "moments" })
+            // In one of the user's watch groups: the same choices as a long press on its Watching together card.
+            if (together) add(dev.nitrate.core.details.MoreEntry.WATCH_GROUP to SheetChoice(NitrateIcons.Group, stringResource(Res.string.details_screen_watch_group)) { open = "together" })
+            if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) add(dev.nitrate.core.details.MoreEntry.ADD_TO_LIST to SheetChoice(Icons.Default.Add, stringResource(Res.string.details_screen_add_to_list)) { open = "add" })
+            if (themeOn) add(dev.nitrate.core.details.MoreEntry.TITLE_THEME to SheetChoice(Icons.Default.Star, stringResource(Res.string.details_screen_title_theme), themeChoiceLabel) { open = "ttheme" })
+            studio?.let { add(dev.nitrate.core.details.MoreEntry.MORE_FROM_STUDIO to SheetChoice(Icons.Default.Search, stringResource(Res.string.details_screen_more_from, it)) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) }) }
+            year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); add(dev.nitrate.core.details.MoreEntry.MORE_FROM_YEAR to SheetChoice(Icons.Default.DateRange, stringResource(Res.string.details_screen_more_from, it)) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) }) }
+            if (canManage) add(dev.nitrate.core.details.MoreEntry.MANAGE to SheetChoice(Icons.Default.Settings, stringResource(Res.string.details_screen_manage)) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) })
+            // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
+            if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !prefs.easyMode) {
+                add(dev.nitrate.core.details.MoreEntry.MAKE_TRACKS to SheetChoice(Icons.Default.Build, stringResource(Res.string.make_track_entry)) { open = "maketrack" })
+            }
+            // The same for every episode of a show or season, made on the server.
+            if ((item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON) && container.account.value?.isAdmin == true &&
+                container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.BATCH_FEATURE) && !prefs.easyMode) {
+                add(dev.nitrate.core.details.MoreEntry.MAKE_TRACKS to SheetChoice(Icons.Default.Build, stringResource(if (item.kind == ItemKind.SEASON) Res.string.make_tracks_entry_season else Res.string.make_tracks_entry_show)) { open = "maketracks" })
+            }
         }
-        // The same for every episode of a show or season, made on the server.
-        if ((item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON) && container.account.value?.isAdmin == true &&
-            container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.BATCH_FEATURE) && !LocalDisplayPrefs.current.easyMode) {
-            entry(org.jetbrains.compose.resources.stringResource(if (item.kind == ItemKind.SEASON) dev.nitrate.mobile.ui.res.Res.string.make_tracks_entry_season else dev.nitrate.mobile.ui.res.Res.string.make_tracks_entry_show), null) { open = "maketracks" }
-        }
+        val groups = dev.nitrate.core.details.MoreMenu.grouped(choices) { it.first }.map { (group, list) -> group.label.text() to list.map { it.second } }
+        GroupedSheet(
+            if (item.kind == ItemKind.EPISODE) spoilerSafe(item).name else item.displayTitle, onDismiss, groups,
+            picture = actions.server.cardImage(item, CardShape.POSTER, 200), facts = factsOf(item).take(3).joinToString("  ·  "),
+            onChoose = {},
+        )
     }
     when (open) {
         "plays" -> CheckPlaybackDialog(actions, item, onDismiss)
