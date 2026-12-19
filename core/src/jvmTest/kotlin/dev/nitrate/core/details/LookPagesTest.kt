@@ -88,6 +88,10 @@ class LookPagesTest {
         assertEquals(DetailsTop.ARTWORK, LookPages.forSeason(DetailsLook.POSTER.style).top)
         assertEquals(DetailsTop.ARTWORK, LookPages.forSeason(DetailsLook.CREDITS.style).top)
         assertEquals(DetailsTop.FULL_FRAME, LookPages.forSeason(DetailsLook.FULL_FRAME.style).top)
+        val episode = dev.nitrate.core.model.MediaItem("e1", "Episode", dev.nitrate.core.model.ItemKind.EPISODE)
+        val film = dev.nitrate.core.model.MediaItem("m1", "Film", dev.nitrate.core.model.ItemKind.MOVIE)
+        assertEquals(DetailsTop.ARTWORK, LookPages.forPage(DetailsLook.POSTER.style, episode, seasonPage = false).top)
+        assertEquals(DetailsTop.POSTER, LookPages.forPage(DetailsLook.POSTER.style, film, seasonPage = false).top)
         val classic = dev.nitrate.core.pages.SeasonLayout.CLASSIC
         assertEquals(dev.nitrate.core.pages.SeasonLayout.TIMELINE, LookPages.seasonLayout(DetailsLook.POSTER.style, classic))
         assertEquals(dev.nitrate.core.pages.SeasonLayout.GRID, LookPages.seasonLayout(DetailsLook.POSTER.style, dev.nitrate.core.pages.SeasonLayout.GRID))

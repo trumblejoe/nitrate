@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 import dev.nitrate.core.playback.audioChoices
@@ -234,7 +235,7 @@ internal fun Header(
                     enabled = playTarget != null && (item.kind == ItemKind.SERIES || item.kind == ItemKind.BOOK || item.isPlayable),
                     modifier = Modifier.focusRequester(playFocus),
                 ) { Text(playLabel) }
-                if (resumeMs > 0 && playTarget != null) OutlinedButton(onClick = { onPlay(playTarget, true) }) { Text(stringResource(R.string.details_header_from_start)) }
+                if (resumeMs > 0 && playTarget != null) RoundAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start), active = false, onHint = { hint = it }, onClick = { onPlay(playTarget, true) })
                 if (trailer != null || item.remoteTrailers.isNotEmpty()) OutlinedButton(onClick = {
                     if (trailer != null) onPlay(trailer, true)
                     else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }

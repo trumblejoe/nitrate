@@ -194,8 +194,9 @@ fun DetailsScreen(
     val showPage = item.kind == ItemKind.SERIES && seasonId == null
     val seasonPage = item.kind == ItemKind.SERIES && seasonId != null
     // A look other than Classic draws films, episodes and shows its own way (core `details/DetailsLooks`); Classic keeps the layouts.
-    // A season's page in a look is its show's artwork, its episodes first (core `LookPages.forSeason`/`seasonLayout`).
-    val look = prefs.detailsStyle.takeIf { it.appliesTo(item) }?.let { if (seasonPage) LookPages.forSeason(it) else it }
+    // A season's page in a look is its show's artwork, its episodes first; an episode's leads with its own still
+    // (core `LookPages.forPage`/`seasonLayout`).
+    val look = prefs.detailsStyle.takeIf { it.appliesTo(item) }?.let { LookPages.forPage(it, item, seasonPage) }
     val showLayout = if (showPage && look == null) prefs.showLayout else dev.nitrate.core.pages.ShowLayout.CLASSIC
     val seasonLayout = if (seasonPage) LookPages.seasonLayout(look, prefs.seasonLayout) else dev.nitrate.core.pages.SeasonLayout.CLASSIC
     val tabbed = showLayout == dev.nitrate.core.pages.ShowLayout.CINEMATIC || showLayout == dev.nitrate.core.pages.ShowLayout.POSTER

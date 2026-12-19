@@ -185,11 +185,17 @@ internal fun HistoryLine(item: MediaItem) {
 /** "Ends 22:42" for what Play starts, from where it was left. */
 @Composable
 internal fun FinishTime(target: MediaItem?) {
+    finishText(target)?.let { Quiet(it) }
+}
+
+/** "Ends 8:32 PM": when what Play starts would end, where End time and the page's own part say so. */
+@Composable
+internal fun finishText(target: MediaItem?): String? {
     // What's shown's End time, and the details page's own part.
     val prefs = LocalDisplayPrefs.current
-    if (!prefs.endTime || !prefs.shows(DetailsPart.FINISH)) return
-    val at = DetailsFacts.endsAtMs(target, System.currentTimeMillis()) ?: return
-    Quiet(stringResource(R.string.details_parts_ends_at, android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(at))))
+    if (!prefs.endTime || !prefs.shows(DetailsPart.FINISH)) return null
+    val at = DetailsFacts.endsAtMs(target, System.currentTimeMillis()) ?: return null
+    return stringResource(R.string.details_parts_ends_at, android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(at)))
 }
 
 /** A film's or episode's chapters: OK plays from one. An episode still a spoiler shows them blurred and numbered only. */

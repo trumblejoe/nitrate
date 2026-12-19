@@ -153,10 +153,10 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
                         PillButton(stringResource(Res.string.collection_page_play_in_order), Icons.Default.PlayArrow, primary = true, onClick = { actions.play(first, true) }, modifier = Modifier.fillMaxWidth())
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (canContinue && first != null) RoundAction(Icons.Default.Refresh, stringResource(Res.string.collection_page_from_start), onClick = { actions.play(first, true) })
+                        if (canContinue && first != null) RoundAction(Icons.Default.Refresh, stringResource(Res.string.collection_page_from_start), iconOnly = true, onClick = { actions.play(first, true) })
                         val shuffle = CollectionPages.shuffleable(ordered)
-                        if (shuffle.size > 1) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.collection_page_shuffle), onClick = { actions.playItems(shuffle, shuffle = true) })
-                        RoundAction(if (collection.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.collection_page_favourite), onClick = vm::toggleFavorite, active = collection.user.isFavorite)
+                        if (shuffle.size > 1) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.collection_page_shuffle), iconOnly = true, onClick = { actions.playItems(shuffle, shuffle = true) })
+                        RoundAction(if (collection.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.collection_page_favourite), iconOnly = true, onClick = vm::toggleFavorite, active = collection.user.isFavorite)
                         var more by remember { mutableStateOf(false) }
                         RoundAction(Icons.Default.MoreVert, stringResource(Res.string.collection_page_more), iconOnly = true, onClick = { more = true })
                         val canManage by produceState(account?.isAdmin == true, collection.id, account) { value = actions.container.canManageMetadata(collection.id) }
@@ -270,10 +270,10 @@ private fun CollectionLook(
                                     Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (letterbox) Alignment.CenterHorizontally else Alignment.Start),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    if (canContinue && first != null) RoundAction(Icons.Default.Refresh, stringResource(Res.string.collection_page_from_start), onClick = { actions.play(first, true) })
+                                    if (canContinue && first != null) RoundAction(Icons.Default.Refresh, stringResource(Res.string.collection_page_from_start), iconOnly = true, onClick = { actions.play(first, true) })
                                     val shuffle = CollectionPages.shuffleable(ordered)
-                                    if (shuffle.size > 1) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.collection_page_shuffle), onClick = { actions.playItems(shuffle, shuffle = true) })
-                                    RoundAction(if (collection.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.collection_page_favourite), onClick = vm::toggleFavorite, active = collection.user.isFavorite)
+                                    if (shuffle.size > 1) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.collection_page_shuffle), iconOnly = true, onClick = { actions.playItems(shuffle, shuffle = true) })
+                                    RoundAction(if (collection.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.collection_page_favourite), iconOnly = true, onClick = vm::toggleFavorite, active = collection.user.isFavorite)
                                     // Edit: remove titles (those who may change collections).
                                     if (account?.canManageCollections == true) RoundAction(
                                         if (editing) Icons.Default.Check else Icons.Default.Close,

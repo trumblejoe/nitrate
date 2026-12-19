@@ -460,8 +460,8 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         }
         // From the start, Shuffle, then More (editing, story order, renaming, deleting).
         val otherButtons: @Composable () -> Unit = {
-            if (canContinue) RoundAction(Icons.Default.Refresh, stringResource(Res.string.library_screens_from_start), onClick = ::fromStart)
-            if (list.isNotEmpty()) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), onClick = { actions.playItems(list, shuffle = true) })
+            if (canContinue) RoundAction(Icons.Default.Refresh, stringResource(Res.string.library_screens_from_start), iconOnly = true, onClick = ::fromStart)
+            if (list.isNotEmpty()) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), iconOnly = true, onClick = { actions.playItems(list, shuffle = true) })
             var more by remember { mutableStateOf(false) }
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), iconOnly = true, onClick = { more = true })
             if (more) PlaylistMoreSheet(

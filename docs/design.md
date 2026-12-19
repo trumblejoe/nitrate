@@ -63,12 +63,17 @@ between groups, never the same gap everywhere.
   button, and a button never hides its name until focused.
 - One bright button per page: the main action (Resume or Play). Everything else is dark glass
   (`ButtonGlass`), never see-through, so it reads over any artwork.
-- Round, icon-only buttons only for what everyone knows by its mark: More, and on pages in a look Watched,
-  Favourite and Download (lit when on). Their names are still spoken, and whether they're on.
+- Round, icon-only buttons only for what everyone knows by its mark: More, Watched, Favourite, Download,
+  From start, Shuffle, Play on (the TV mark) and an episode's previous and next (the arrows either side of its
+  title), on every look, Classic too (lit when on). Their names are still spoken, and whether they're on. Trailer
+  and Play in order keep their names.
+- What the bright button starts says what it needs beside its name: the time left, or for a show when what it
+  starts would end ("Play S2:E4 · Ends 8:32 PM"), never a line of its own under the buttons.
 - A choice (Audio, Subtitles, Version, Chat) opens its choices beside itself (`AnchoredPanel`), not in a
-  dialog in the middle of the screen. On a page in a look, what Play starts with is one quiet line under the
+  dialog in the middle of the screen. On a details page, what Play starts with is one quiet line under the
   buttons ("Audio English · 5.1   Subtitles Off": the name faint, the choice plain, glass only when focused),
-  so the buttons stay the page's actions; elsewhere each is a button showing its name over what's chosen.
+  so the buttons stay the page's actions; elsewhere (downloads, the remote) each is a button showing its name
+  over what's chosen.
 - Places and reveals are quiet links (`QuietLink`), not buttons: plain words, lined up with the text around
   them, taking the glass and a white edge only when focused (an episode's show, season and neighbours;
   "Description hidden"). Buttons are only for what the page does.

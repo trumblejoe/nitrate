@@ -441,6 +441,8 @@ internal fun SeasonTimeline(
             state = rememberLazyListState((start - 1).coerceAtLeast(0)),
             contentPadding = PaddingValues(horizontal = PagePadding),
             horizontalArrangement = Arrangement.spacedBy(22.dp),
+            // Lined up along their feet, so the larger next one rises above the rest rather than hanging below.
+            verticalAlignment = Alignment.Bottom,
             modifier = Modifier.focusRestorer(here),
         ) {
             items(safe, key = { it.id }) { episode ->

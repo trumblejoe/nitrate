@@ -1,6 +1,7 @@
 package dev.nitrate.core.details
 
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.words.words
@@ -30,6 +31,13 @@ object LookPages {
      * A season's page in [style]: the show's artwork is the page (a poster or a letterbox band would only
      * repeat the show's), so Poster and Letterbox draw it as Artwork; Full screen keeps the whole screen.
      */
+    /**
+     * A page's look as drawn for [item]: a season's page ([seasonPage]) and an episode's lead with a wide picture
+     * (the show's artwork, the episode's own still), so a poster or letterbox top becomes Artwork.
+     */
+    fun forPage(style: DetailsStyle, item: MediaItem, seasonPage: Boolean): DetailsStyle =
+        if (seasonPage || item.kind == ItemKind.EPISODE) forSeason(style) else style
+
     fun forSeason(style: DetailsStyle): DetailsStyle =
         if (style.top == DetailsTop.POSTER || style.top == DetailsTop.LETTERBOX) style.copy(top = DetailsTop.ARTWORK) else style
 
@@ -71,12 +79,14 @@ object LookPages {
         page.takeIf(hasBackdrop) ?: next?.takeIf(hasBackdrop) ?: entries.firstOrNull(hasBackdrop) ?: next ?: entries.firstOrNull() ?: page
 
     /**
-     * The picture behind a page in a look: the title's own, except that an episode still a spoiler shows its
-     * show's (a sharp picture that gives nothing away, never a blur: docs/design.md).
+     * The picture behind a page in a look: the title's own (an episode's own still), except that an episode
+     * still a spoiler shows its show's (a sharp picture that gives nothing away, never a blur: docs/design.md).
      */
-    fun safeArtUrl(item: MediaItem, server: MediaServer, hidden: Boolean): String? =
-        if (item.kind == ItemKind.EPISODE && hidden) server.backdropUrl(item.copy(images = item.images.copy(backdrops = emptyList())))
-        else server.backdropUrl(item)
+    fun safeArtUrl(item: MediaItem, server: MediaServer, hidden: Boolean): String? = when {
+        item.kind == ItemKind.EPISODE && hidden -> server.backdropUrl(item.copy(images = item.images.copy(backdrops = emptyList())))
+        item.kind == ItemKind.EPISODE && item.images.primary != null -> server.imageUrl(item, ImageKind.PRIMARY, 1080)
+        else -> server.backdropUrl(item)
+    }
 
     /** How long is left of [target] once it was stopped at [resumeMs] ("1h 21m left"), or null when it hasn't been started. */
     fun left(target: MediaItem?, resumeMs: Long) =

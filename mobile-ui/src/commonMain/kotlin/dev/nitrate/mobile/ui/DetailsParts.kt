@@ -114,11 +114,17 @@ internal fun HistoryLine(item: MediaItem) {
 /** "Ends 22:42" for what Play starts, from where it was left. */
 @Composable
 internal fun FinishTime(target: MediaItem?) {
+    finishText(target)?.let { Quiet(it) }
+}
+
+/** "Ends 8:32 PM": when what Play starts would end, where End time and the page's own part say so. */
+@Composable
+internal fun finishText(target: MediaItem?): String? {
     // What's shown's End time, and the details page's own part.
     val prefs = LocalDisplayPrefs.current
-    if (!prefs.endTime || !prefs.shows(DetailsPart.FINISH)) return
-    val at = DetailsFacts.endsAtMs(target, dev.nitrate.android.nowMs()) ?: return
-    Quiet(stringResource(Res.string.details_parts_ends, dev.nitrate.mobile.platform.formatTime(at)))
+    if (!prefs.endTime || !prefs.shows(DetailsPart.FINISH)) return null
+    val at = DetailsFacts.endsAtMs(target, dev.nitrate.android.nowMs()) ?: return null
+    return stringResource(Res.string.details_parts_ends, dev.nitrate.mobile.platform.formatTime(at))
 }
 
 /** A film's or episode's file in a few quiet lines. */

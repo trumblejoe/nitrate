@@ -345,7 +345,9 @@ internal fun LookPlay(style: DetailsStyle, page: MediaItem, target: MediaItem?, 
         resumeMs > 0 -> LookWords.resume.text()
         else -> LookWords.play.text()
     }
-    LookPlayButton(label, LookPages.left(target, resumeMs)?.text(), LookPages.progress(target), enabled = target != null, onClick = onPlay)
+    // Beside its name: the time left, or for a show when what it starts would end.
+    val beside = LookPages.left(target, resumeMs)?.text() ?: finishText(target).takeIf { page.kind == ItemKind.SERIES }
+    LookPlayButton(label, beside, LookPages.progress(target), enabled = target != null, onClick = onPlay)
 }
 
 /** Resume as a picture across the page: the chapter it was left in (else the title's own picture), with where and how far. */

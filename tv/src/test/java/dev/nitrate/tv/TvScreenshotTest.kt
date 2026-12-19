@@ -2471,7 +2471,7 @@ class TvScreenshotTest {
         // The ratings and genres in the facts line; every button with its name inside it.
         compose.onAllNodesWithText("Critics").assertCountEquals(0)
         compose.onAllNodesWithText("Drama, Mystery", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("From start").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("From start")).onFirst().assertExists()
         compose.onAllNodesWithText("Audio").onFirst().assertExists()
         compose.onAllNodesWithText("Press any button for details").assertCountEquals(0)
     }
@@ -5502,9 +5502,9 @@ class TvScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("cast")
         compose.onAllNodesWithText("In this episode").onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("header")
-        compose.onNode(androidx.compose.ui.test.hasText("S1:E3  ›") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Next episode: S1:E3") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         check(opened.lastOrNull()?.id == "s1e3") { "next opens the next episode" }
-        compose.onAllNodesWithText("‹  S1:E1").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Previous episode: S1:E1")).onFirst().assertExists()
     }
 
     /** Display → Details pages, its Look: the four looks, then each part to mix; mixing reads "Your own" and Classic brings back the layouts. */

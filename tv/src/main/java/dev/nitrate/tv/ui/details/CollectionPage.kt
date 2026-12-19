@@ -341,10 +341,10 @@ private fun CollectionLook(
                                         dev.nitrate.core.details.LookPages.left(next, next.user.positionMs)?.text(), focus = playFocus,
                                     ) { onPlay(next, false) }
                                     else BrightButton(stringResource(R.string.collection_page_play_in_order), null, enabled = first != null, focus = playFocus) { first?.let { onPlay(it, true) } }
-                                    if (canContinue && first != null) PillAction(Icons.Filled.Refresh, stringResource(R.string.collection_page_play_in_order)) { onPlay(first, true) }
+                                    if (canContinue && first != null) RoundAction(Icons.Filled.Refresh, stringResource(R.string.collection_page_play_in_order)) { onPlay(first, true) }
                                     val shuffle = CollectionPages.shuffleable(ordered)
-                                    if (shuffle.size > 1) PillAction(dev.nitrate.tv.ui.components.ShuffleIcon, stringResource(R.string.collection_page_shuffle)) { onPlayQueue(shuffle.shuffled()) }
-                                    PillAction(
+                                    if (shuffle.size > 1) RoundAction(dev.nitrate.tv.ui.components.ShuffleIcon, stringResource(R.string.collection_page_shuffle)) { onPlayQueue(shuffle.shuffled()) }
+                                    RoundAction(
                                         if (collection.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                                         stringResource(R.string.details_header_favourite), active = collection.user.isFavorite, onClick = vm::toggleFavorite,
                                     )

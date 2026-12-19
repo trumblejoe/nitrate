@@ -334,7 +334,7 @@ internal fun EpisodeStrip(actions: AppActions, listed: List<MediaItem>, upNext: 
  * ring: seen), the chosen one filled. Specials are a star.
  */
 @Composable
-internal fun SeasonBar(seasons: List<MediaItem>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun SeasonBar(seasons: List<MediaItem>, selected: Int, onSelect: (Int) -> Unit, after: @Composable () -> Unit = {}) {
     val accent = accentColor()
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = ScreenPadding),
@@ -368,6 +368,9 @@ internal fun SeasonBar(seasons: List<MediaItem>, selected: Int, onSelect: (Int) 
                 else Icon(Icons.Default.Star, null, tint = ink, modifier = Modifier.size(18.dp))
             }
         }
+        // Something for the season itself (Download), after its numbers.
+        Spacer(Modifier.width(4.dp))
+        after()
     }
 }
 

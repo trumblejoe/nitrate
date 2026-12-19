@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
@@ -359,7 +361,14 @@ private class LookParts(
             else -> item.displayTitle
         }
         val own = item.kind != ItemKind.EPISODE && season == null
-        LookTitle(item, name, style.title, repository.logoUrl(item).takeIf { own }, studio, item.tagline?.takeIf { prefs.tagline && own })
+        if (item.kind != ItemKind.EPISODE) { LookTitle(item, name, style.title, repository.logoUrl(item).takeIf { own }, studio, item.tagline?.takeIf { prefs.tagline && own }); return }
+        // An episode: the ones either side beside its name, so moving through a season turns pages.
+        val (before, after) = if (prefs.shows(DetailsPart.NEIGHBOURS)) DetailsFacts.neighbours(item, state.allEpisodes) else null to null
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            before?.let { b -> RoundAction(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.details_looks_previous_episode, DetailsFacts.label(b).text())) { onOpen(b) } }
+            Box(Modifier.weight(1f, fill = false)) { LookTitle(item, name, style.title, null, studio, null) }
+            after?.let { a -> RoundAction(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.details_looks_next_episode, DetailsFacts.label(a).text())) { onOpen(a) } }
+        }
     }
 
     /** The facts on one line, the genres in it (rings stand in for the ratings in words). */
@@ -417,7 +426,6 @@ private class LookParts(
                 // What Play starts with, in the same glass as the buttons; a show's finish time last.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     StartsWithLine(item, target, trackSetup, pickTrack, chat, removeMadeTrack, asButtons = true)
-                    if (item.kind == ItemKind.SERIES) Box(Modifier.padding(horizontal = 8.dp)) { FinishTime(target) }
                 }
             },
         ) {
@@ -425,7 +433,7 @@ private class LookParts(
                 val play = { target?.let { onPlay(it, false) }; Unit }
                 if (frame) ResumeFrame(target, item, resumeMs, repository, playFocus, play)
                 else ResumeButton(item, target, resumeMs, playFocus, play)
-                if (resumeMs > 0 && target != null) PillAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start)) { onPlay(target, true) }
+                if (resumeMs > 0 && target != null) RoundAction(Icons.Filled.Refresh, stringResource(R.string.details_header_from_start)) { onPlay(target, true) }
                 if (trailer != null || item.remoteTrailers.isNotEmpty()) PillAction(TrailerIcon, stringResource(R.string.details_header_trailer)) {
                     if (trailer != null) onPlay(trailer, true)
                     else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
@@ -516,7 +524,8 @@ private fun ResumeButton(item: MediaItem, target: MediaItem?, resumeMs: Long, fo
         resumeMs > 0 -> LookWords.resume.text()
         else -> stringResource(R.string.details_header_play)
     }
-    val left = LookPages.left(target, resumeMs)?.text()
+    // Under its name: the time left, or for a show when what it starts would end.
+    val left = LookPages.left(target, resumeMs)?.text() ?: finishText(target).takeIf { item.kind == ItemKind.SERIES }
     BrightButton(label, left, enabled = target != null && (item.kind == ItemKind.SERIES || item.isPlayable), focus = focus, onClick = onClick)
 }
 
@@ -805,15 +814,14 @@ private val TrailerIcon: ImageVector by lazy {
 }
 
 /**
- * An episode's place, one quiet line above its title: the show and season (each opening its page), then the
- * episodes either side, all words until focused (`QuietLink`).
+ * An episode's place, one quiet line above its title: the show and season (each opening its page), words
+ * until focused (`QuietLink`); the episodes either side sit beside the title.
  */
 @Composable
 private fun EpisodePlace(item: MediaItem, state: DetailsState, onOpen: (MediaItem) -> Unit) {
     val seriesId = item.seriesId
     val season = state.seasons.firstOrNull { it.id == item.seasonId }
     val seasonName = season?.name ?: item.seasonNumber?.let { stringResource(R.string.details_header_season_number, "$it") }
-    val (before, after) = if (LocalDisplayPrefs.current.shows(DetailsPart.NEIGHBOURS)) DetailsFacts.neighbours(item, state.allEpisodes) else null to null
     // Drawn 12dp to the left, so the words (not the links' focus glass) line up with the title.
     Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
         if (seriesId != null) QuietLink(item.seriesName ?: stringResource(R.string.details_header_the_show)) { onOpen(MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)) }
@@ -821,8 +829,5 @@ private fun EpisodePlace(item: MediaItem, state: DetailsState, onOpen: (MediaIte
             Text("·", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.5f))
             QuietLink(seasonName) { onOpen(MediaItem(item.seasonId ?: seriesId, seasonName, ItemKind.SEASON, seriesId = seriesId)) }
         }
-        if (before != null || after != null) Spacer(Modifier.width(28.dp))
-        before?.let { b -> QuietLink("‹  " + DetailsFacts.label(b).text()) { onOpen(b) } }
-        after?.let { a -> QuietLink(DetailsFacts.label(a).text() + "  ›") { onOpen(a) } }
     }
 }

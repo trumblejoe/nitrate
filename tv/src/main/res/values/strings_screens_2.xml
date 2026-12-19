@@ -102,6 +102,8 @@
     <string name="details_rows_season_number">Season %1$s</string>
     <string name="season_bar_label">Season</string>
     <string name="season_bar_watched">%1$d of %2$d watched</string>
+    <string name="details_looks_previous_episode">Previous episode: %1$s</string>
+    <string name="details_looks_next_episode">Next episode: %1$s</string>
     <string name="details_rows_seasons">Seasons</string>
     <string name="details_rows_special">Special</string>
     <string name="details_rows_next_up">Next up</string>

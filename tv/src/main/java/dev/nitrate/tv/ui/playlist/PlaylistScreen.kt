@@ -565,8 +565,8 @@ private fun PlaylistLook(
                                         if (editing) dev.nitrate.tv.ui.details.BrightButton(stringResource(R.string.playlist_screen_done_editing), null, focus = playFocus, onClick = onDoneEditing)
                                         else if (main != null) dev.nitrate.tv.ui.details.BrightButton(main.first, null, focus = playFocus, onClick = main.second)
                                         else dev.nitrate.tv.ui.details.BrightButton(playAll.first, null, focus = playFocus, onClick = playAll.second)
-                                        if (!editing && main != null) dev.nitrate.tv.ui.details.PillAction(androidx.compose.material.icons.Icons.Filled.Refresh, playAll.first, onClick = playAll.second)
-                                        if (!editing) dev.nitrate.tv.ui.details.PillAction(dev.nitrate.tv.ui.components.ShuffleIcon, stringResource(R.string.playlist_screen_shuffle), onClick = onShuffle)
+                                        if (!editing && main != null) dev.nitrate.tv.ui.details.RoundAction(androidx.compose.material.icons.Icons.Filled.Refresh, playAll.first, onClick = playAll.second)
+                                        if (!editing) dev.nitrate.tv.ui.details.RoundAction(dev.nitrate.tv.ui.components.ShuffleIcon, stringResource(R.string.playlist_screen_shuffle), onClick = onShuffle)
                                         dev.nitrate.tv.ui.details.RoundAction(androidx.compose.material.icons.Icons.Filled.MoreVert, stringResource(R.string.playlist_screen_more), onClick = onMore)
                                     }
                                 }
