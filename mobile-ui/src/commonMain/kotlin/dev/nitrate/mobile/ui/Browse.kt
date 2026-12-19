@@ -75,6 +75,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
+import dev.nitrate.mobile.ui.res.browse_all_parts
+import dev.nitrate.mobile.ui.res.browse_any_of
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
@@ -102,55 +110,35 @@ import dev.nitrate.core.pages.WatchFilter
 import dev.nitrate.core.pages.facts
 import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
-import dev.nitrate.mobile.ui.res.browse_age_rating
 import dev.nitrate.mobile.ui.res.browse_all_shown
-import dev.nitrate.mobile.ui.res.browse_any
-import dev.nitrate.mobile.ui.res.browse_audio_codec
-import dev.nitrate.mobile.ui.res.browse_bit_depth
-import dev.nitrate.mobile.ui.res.browse_bit_depth_label
 import dev.nitrate.mobile.ui.res.browse_choose_tags
 import dev.nitrate.mobile.ui.res.browse_clear_filters
 import dev.nitrate.mobile.ui.res.browse_clear_tags
 import dev.nitrate.mobile.ui.res.browse_collage_lines
-import dev.nitrate.mobile.ui.res.browse_decade
-import dev.nitrate.mobile.ui.res.browse_decade_label
 import dev.nitrate.mobile.ui.res.browse_done
-import dev.nitrate.mobile.ui.res.browse_dynamic_range
 import dev.nitrate.mobile.ui.res.browse_edit
-import dev.nitrate.mobile.ui.res.browse_favourites_only
 import dev.nitrate.mobile.ui.res.browse_filters_on
 import dev.nitrate.mobile.ui.res.browse_find_tag
-import dev.nitrate.mobile.ui.res.browse_genres
 import dev.nitrate.mobile.ui.res.browse_load_more_failed
 import dev.nitrate.mobile.ui.res.browse_more_tags
 import dev.nitrate.mobile.ui.res.browse_next
 import dev.nitrate.mobile.ui.res.browse_no_tag_matches
 import dev.nitrate.mobile.ui.res.browse_no_titles
 import dev.nitrate.mobile.ui.res.browse_nothing_matches
-import dev.nitrate.mobile.ui.res.browse_order
-import dev.nitrate.mobile.ui.res.browse_order_a_to_z
-import dev.nitrate.mobile.ui.res.browse_order_highest_first
-import dev.nitrate.mobile.ui.res.browse_order_lowest_first
-import dev.nitrate.mobile.ui.res.browse_order_z_to_a
 import dev.nitrate.mobile.ui.res.browse_pattern_state
 import dev.nitrate.mobile.ui.res.browse_previous
-import dev.nitrate.mobile.ui.res.browse_quality
-import dev.nitrate.mobile.ui.res.browse_rating
 import dev.nitrate.mobile.ui.res.browse_remove_tag
 import dev.nitrate.mobile.ui.res.browse_select_to_edit
 import dev.nitrate.mobile.ui.res.browse_selected
 import dev.nitrate.mobile.ui.res.browse_selected_count
-import dev.nitrate.mobile.ui.res.browse_sort_by
 import dev.nitrate.mobile.ui.res.browse_sort_filter
 import dev.nitrate.mobile.ui.res.browse_tags
 import dev.nitrate.mobile.ui.res.browse_tags_all
-import dev.nitrate.mobile.ui.res.browse_tags_any
 import dev.nitrate.mobile.ui.res.browse_tags_chosen
 import dev.nitrate.mobile.ui.res.browse_tags_matching
 import dev.nitrate.mobile.ui.res.browse_tags_page
 import dev.nitrate.mobile.ui.res.browse_titles_count
 import dev.nitrate.mobile.ui.res.browse_try_again
-import dev.nitrate.mobile.ui.res.browse_video_codec
 import dev.nitrate.mobile.ui.res.browse_view_state
 import dev.nitrate.mobile.ui.res.browse_watched
 import dev.nitrate.mobile.ui.res.cancel
@@ -158,7 +146,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Sorts offered when browsing a library (Random and Last watched suit rows better). */
-private val BROWSE_SORTS = listOf(QuerySort.NAME, QuerySort.DATE_ADDED, QuerySort.RELEASE_DATE, QuerySort.RATING, QuerySort.CRITIC_RATING, QuerySort.RUNTIME, QuerySort.DATE_PLAYED)
 
 /**
  * A library's full list's options and titles: one per library on a screen, shared by the list and
@@ -532,71 +519,99 @@ private fun FilterSheet(
         TagSheet(available.tags, options.tags, tagCounts, onToggle = { t -> onChange { it.toggleTag(t) } }, onClear = { onChange { it.copy(tags = emptyList()) } }, onDismiss = { choosingTags = false })
         return
     }
+    // The parts with what each is set to, and a part's choices: side by side where there's room
+    // (tablets, desktop), else the parts first and a part's choices in their place once tapped.
+    val sections = dev.nitrate.core.pages.FilterPanel.sections(options, genres, available, codecs)
+    val active = dev.nitrate.core.pages.FilterPanel.active(options)
+    val wide = dev.nitrate.mobile.platform.windowSizeDp().width >= 600.dp
+    var open by remember { mutableStateOf<dev.nitrate.core.pages.FilterPart?>(null) }
+    val shown = sections.firstOrNull { it.part == (open ?: if (wide) dev.nitrate.core.pages.FilterPart.SORT else null) }
+    dev.nitrate.mobile.platform.PlatformBackHandler(enabled = !wide && open != null) { open = null }
     NitrateSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fadingScroll().padding(horizontal = ScreenPadding).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(horizontal = ScreenPadding).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.browse_sort_filter), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(Res.string.browse_sort_filter), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
                     if (total >= 0) Text(pluralStringResource(Res.plurals.browse_titles_count, total, total), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (options.filterCount > 0) TextButton(onClick = { onChange { it.clearFilters() } }) { Text(stringResource(Res.string.browse_clear_filters)) }
             }
-            // The sort first: what it's ordered by, and which way round.
-            Group(stringResource(Res.string.browse_sort_by)) {
-                BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }, label = { Text(sort.label.text()) }) }
-            }
-            Group(stringResource(Res.string.browse_order)) {
-                val byName = options.sort == dev.nitrate.core.pages.QuerySort.NAME
-                FilterChip(!options.descending, { onChange { it.copy(descending = false) } }, label = { Text(if (byName) stringResource(Res.string.browse_order_a_to_z) else stringResource(Res.string.browse_order_lowest_first)) })
-                FilterChip(options.descending, { onChange { it.copy(descending = true) } }, label = { Text(if (byName) stringResource(Res.string.browse_order_z_to_a) else stringResource(Res.string.browse_order_highest_first)) })
-            }
-            Group(stringResource(Res.string.browse_watched)) {
-                WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }, label = { Text(w.label.text()) }) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(Res.string.browse_favourites_only), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(options.favoritesOnly, { on -> onChange { it.copy(favoritesOnly = on) } }, Modifier.labelled(stringResource(Res.string.browse_favourites_only)))
-            }
-            Group(stringResource(Res.string.browse_quality)) {
-                ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }, label = { Text(r.label.text()) }) }
-            }
-            Group(stringResource(Res.string.browse_rating)) {
-                ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }, label = { Text(r?.let { "★ ${it.toInt()}+" } ?: stringResource(Res.string.browse_any)) }) }
-            }
-            Group(stringResource(Res.string.browse_decade)) {
-                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }, label = { Text(stringResource(Res.string.browse_any)) })
-                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }, label = { Text(stringResource(Res.string.browse_decade_label, d)) }) }
-            }
-            if (available.officialRatings.isNotEmpty()) Group(stringResource(Res.string.browse_age_rating)) {
-                available.officialRatings.forEach { r -> FilterChip(r in options.officialRatings, { onChange { it.toggleRating(r) } }, label = { Text(r) }) }
-            }
-            if (genres.isNotEmpty()) Group(stringResource(Res.string.browse_genres)) {
-                genres.forEach { g ->
-                    FilterChip(g in options.genres, { onChange { o -> o.copy(genres = if (g in o.genres) o.genres - g else o.genres + g) } }, label = { Text(g) })
+            // The filters that are on, each taken off with a tap.
+            if (active.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                active.forEach { a ->
+                    val words = a.label.text()
+                    FilterChip(true, { onChange(a.remove) }, label = { Text(words) }, trailingIcon = { Icon(Icons.Default.Close, stringResource(Res.string.browse_remove_tag, words), Modifier.size(16.dp)) })
                 }
             }
-            if (codecs) {
-                // Read from each file's streams (shows by their episodes); the first use takes a moment.
-                // Video choices combine per stream: codec, bit depth and range all on the same video.
-                Group(stringResource(Res.string.browse_video_codec)) {
-                    dev.nitrate.core.pages.Codecs.VIDEO.forEach { (id, label) -> FilterChip(id in options.videoCodecs, { onChange { it.toggleVideoCodec(id) } }, label = { Text(label) }) }
-                }
-                Group(stringResource(Res.string.browse_bit_depth)) {
-                    dev.nitrate.core.pages.Codecs.BIT_DEPTHS.forEach { d -> FilterChip(d in options.bitDepths, { onChange { it.toggleBitDepth(d) } }, label = { Text(stringResource(Res.string.browse_bit_depth_label, d)) }) }
-                }
-                Group(stringResource(Res.string.browse_dynamic_range)) {
-                    dev.nitrate.core.pages.Codecs.RANGES.forEach { (id, label) -> FilterChip(id in options.videoRanges, { onChange { it.toggleRange(id) } }, label = { Text(label) }) }
-                }
-                Group(stringResource(Res.string.browse_audio_codec)) {
-                    dev.nitrate.core.pages.Codecs.AUDIO.forEach { (id, label) -> FilterChip(id in options.audioCodecs, { onChange { it.toggleAudioCodec(id) } }, label = { Text(label) }) }
+            val parts: @Composable (Modifier) -> Unit = { m ->
+                Column(m.fadingScroll()) {
+                    sections.forEach { sec -> FilterPartLine(sec, chosen = wide && sec.part == shown?.part, wide = wide) { open = sec.part } }
                 }
             }
-            // Tags can run to hundreds: the chosen ones here, the rest in a sheet of their own.
-            if (available.tags.isNotEmpty()) Group(stringResource(Res.string.browse_tags_any)) {
-                options.tags.forEach { t -> FilterChip(true, { onChange { it.toggleTag(t) } }, label = { Text(t) }, trailingIcon = { Icon(Icons.Default.Close, stringResource(Res.string.browse_remove_tag, t), Modifier.size(16.dp)) }) }
-                androidx.compose.material3.AssistChip(onClick = { choosingTags = true }, label = { Text(if (options.tags.isEmpty()) stringResource(Res.string.browse_choose_tags, available.tags.size) else stringResource(Res.string.browse_more_tags)) })
+            val choices: @Composable (dev.nitrate.core.pages.FilterSection, Modifier) -> Unit = { sec, m ->
+                Column(m.fadingScroll()) {
+                    if (!wide) Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { open = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.browse_all_parts)) }
+                        Text(sec.part.label.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                    } else Text(sec.part.label.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp).semantics { heading() })
+                    if (sec.part.many) Text(stringResource(Res.string.browse_any_of), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
+                    sec.choices.forEach { c ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .selectable(c.chosen, role = if (sec.part.many) Role.Checkbox else Role.RadioButton) { onChange(c.pick) }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            FilterMark(sec.part.many, c.chosen)
+                            Text(c.label.text(), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    // Tags can run to hundreds: the chosen ones here, the rest in a sheet of their own.
+                    if (sec.part == dev.nitrate.core.pages.FilterPart.TAGS) TextButton(onClick = { choosingTags = true }) {
+                        Text(if (options.tags.isEmpty()) stringResource(Res.string.browse_choose_tags, available.tags.size) else stringResource(Res.string.browse_more_tags))
+                    }
+                }
             }
+            val height = Modifier.heightIn(max = (dev.nitrate.mobile.platform.windowSizeDp().height * 0.6f))
+            if (wide) Row(height, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                parts(Modifier.width(260.dp))
+                shown?.let { choices(it, Modifier.weight(1f)) }
+            } else if (shown != null) choices(shown, height) else parts(height)
         }
+    }
+}
+
+/** A part of Sort & filter: its name, what it's set to (in the accent while it narrows the list), and a chevron on a phone. */
+@Composable
+private fun FilterPartLine(section: dev.nitrate.core.pages.FilterSection, chosen: Boolean, wide: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (chosen) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(section.part.label.text(), style = MaterialTheme.typography.bodyLarge)
+            Text(section.value.text(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (section.narrows) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!wide) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A choice's mark: a ring with a dot for one of several, a box with a tick for any of. */
+@Composable
+private fun FilterMark(many: Boolean, chosen: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = if (many) RoundedCornerShape(5.dp) else androidx.compose.foundation.shape.CircleShape
+    Box(
+        Modifier.size(22.dp).clip(shape).background(if (chosen && many) accent else Color.Transparent)
+            .border(2.dp, if (chosen) accent else MaterialTheme.colorScheme.onSurfaceVariant, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (chosen && !many) Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(accent))
+        if (chosen && many) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
     }
 }
 

@@ -394,6 +394,8 @@ fun PlayerScreen(
     val playbackControls = session.controls
     val rootFocus = remember { FocusRequester() }
     val controlFocus = remember { ControlFocus() }
+    // A list opened from its button (the one focused last) opens beside it; from the remote's Captions key, in the side panel.
+    fun besideButton(key: String) = controlFocus.bounds[key]?.takeIf { controlFocus.last == key }
     // The OK or arrow press that brings the controls back only does that (its release is ignored too).
     var swallowRelease by remember { mutableStateOf<Key?>(null) }
     var rootFocused by remember { mutableStateOf(false) }
@@ -1160,10 +1162,10 @@ fun PlayerScreen(
         PersonDialog(repository, who, item, onDismiss = { person = null; touch() })
     }
     if (p != null && panel == Panel.AUDIO) {
-        TrackDialog(stringResource(R.string.player_screen_audio), p.source.audioChoices(session.trackLabels(p)), p.audioIndex, onSelect = { selectTrack(StreamKind.AUDIO, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
+        TrackDialog(stringResource(R.string.player_screen_audio), p.source.audioChoices(session.trackLabels(p)), p.audioIndex, onSelect = { selectTrack(StreamKind.AUDIO, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE }, anchor = besideButton(stringResource(R.string.player_screen_audio)))
     }
     if (p != null && panel == Panel.SUBTITLES) {
-        TrackDialog(stringResource(R.string.player_screen_subtitles), p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, onSelect = { selectTrack(StreamKind.SUBTITLE, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
+        TrackDialog(stringResource(R.string.player_screen_subtitles), p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, onSelect = { selectTrack(StreamKind.SUBTITLE, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE }, anchor = besideButton(stringResource(R.string.player_screen_subtitles)))
     }
 }
 

@@ -143,6 +143,7 @@ data class BrowseOptions(
 
     fun toggleRating(r: String) = copy(officialRatings = if (r in officialRatings) officialRatings - r else officialRatings + r)
     fun toggleTag(t: String) = copy(tags = if (t in tags) tags - t else tags + t)
+    fun toggleGenre(g: String) = copy(genres = if (g in genres) genres - g else genres + g)
 
     /** Default direction when picking a sort. */
     fun withSort(newSort: QuerySort) = copy(sort = newSort, descending = newSort != QuerySort.NAME)

@@ -1957,7 +1957,8 @@ class ScreenshotTest {
 
     /**
      * A library's list bar, as on the TV: Sort & filter (tinted while a filter is on, no count) and
-     * View; Sort & filter opens one sheet with the count and the sort at its top.
+     * View; Sort & filter opens one sheet with the count, the filters that are on as chips, then the
+     * parts with what each is set to; tapping one shows its choices in its place.
      */
     @Test fun librarySortAndFilter() {
         shoot("phone-library-sort-filter", setup = { c ->
@@ -1971,9 +1972,39 @@ class ScreenshotTest {
         compose.onNodeWithText("Sort by").assertExists()
         compose.onNodeWithText("Order").assertExists()
         compose.onNodeWithText("Clear filters").assertExists()
-        // Quality and rating as decades: Any, then highest first.
-        fun x(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.x
-        check(x("4K") < x("HD and up") && x("★ 8+") < x("★ 7+") && x("★ 7+") < x("★ 6+")) { "quality and rating go highest first" }
+        compose.onNodeWithContentDescription("Remove Unwatched").assertExists()
+    }
+
+    /** A part of Sort & filter, tapped on a phone: its choices in the parts' place, Back (the arrow) to the parts again. */
+    @Test fun librarySortAndFilterPart() {
+        shoot("phone-library-sort-filter-part", act = {
+            compose.onNodeWithText("Sort & filter").performClick()
+            compose.waitForIdle(); settle(800)
+            compose.onNodeWithText("Quality").performClick()
+            compose.waitForIdle(); settle(300)
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+        // Quality as decades: Any, then highest first.
+        fun y(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.y
+        check(y("4K") < y("HD and up")) { "quality goes highest first" }
+        compose.onAllNodesWithText("Sort by").assertCountEquals(0)
+        compose.onNodeWithContentDescription("All sort and filter options").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Sort by").assertExists()
+    }
+
+    /** A tablet's Sort & filter: the parts on the left, the chosen part's choices beside them. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun tabletSortAndFilter() {
+        shoot("tablet-library-sort-filter", setup = { c ->
+            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, genres = listOf("Drama")))
+        }, act = {
+            compose.onNodeWithText("Sort & filter").performClick()
+            compose.waitForIdle(); settle(800)
+            compose.onNodeWithText("Watched").performClick()
+            compose.waitForIdle(); settle(300)
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+        compose.onNodeWithText("In progress").assertExists()
+        compose.onNodeWithText("Sort by").assertExists()
     }
 
     /** Sorted by rating: the jump strip's few stops ("9+" to "<5") in bigger type, inside the same slim strip. */

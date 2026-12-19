@@ -45,6 +45,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -73,6 +74,8 @@ internal const val SEEK_FORWARD_MS = 30_000L
 internal class ControlFocus {
     private val requesters = mutableMapOf<String, FocusRequester>()
     var last: String? = null
+    /** Where each button sits in the window, kept out of Compose state so moving buttons rebuild nothing: a list opened from one opens beside it. */
+    val bounds = mutableMapOf<String, androidx.compose.ui.geometry.Rect>()
 
     fun of(key: String): FocusRequester = requesters.getOrPut(key) { FocusRequester() }
 
@@ -319,6 +322,7 @@ internal class PlayerAction(
 
 private fun Modifier.remembered(focus: ControlFocus, key: String) =
     focusRequester(focus.of(key)).onFocusChanged { if (it.isFocused) focus.last = key }
+        .onGloballyPositioned { focus.bounds[key] = it.boundsInWindow() }
 
 private val focusBorder = Border(BorderStroke(3.dp, Color.White.copy(alpha = 0.9f)), inset = (-4).dp)
 

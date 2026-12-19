@@ -4824,4 +4824,31 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dlook_touch_filmstrip_detail">The chapters as a filmstrip along the bottom, marking where you are.</string>
     <string name="dlook_touch_billing">Billing block</string>
     <string name="dlook_touch_billing_detail">The cast, writers and director set in a block, like a film poster.</string>
+    <string name="filter_sort_by">Sort by</string>
+    <string name="filter_order">Order</string>
+    <string name="filter_watched">Watched</string>
+    <string name="filter_favourites">Favourites</string>
+    <string name="filter_quality">Quality</string>
+    <string name="filter_rating">Rating</string>
+    <string name="filter_decade">Decade</string>
+    <string name="filter_age_rating">Age rating</string>
+    <string name="filter_genres">Genres</string>
+    <string name="filter_video_codec">Video codec</string>
+    <string name="filter_bit_depth">Bit depth</string>
+    <string name="filter_dynamic_range">Dynamic range</string>
+    <string name="filter_audio_codec">Audio codec</string>
+    <string name="filter_tags">Tags</string>
+    <string name="filter_a_to_z">A to Z</string>
+    <string name="filter_z_to_a">Z to A</string>
+    <string name="filter_lowest_first">Lowest or oldest first</string>
+    <string name="filter_highest_first">Highest or newest first</string>
+    <string name="filter_everything">Everything</string>
+    <string name="filter_favourites_only">Favourites only</string>
+    <string name="filter_rating_at_least">★ %1$d+</string>
+    <string name="filter_decade_label">%1$ds</string>
+    <string name="filter_bit_depth_label">%1$d-bit</string>
+    <plurals name="filter_chosen">
+        <item quantity="one">%1$d chosen</item>
+        <item quantity="other">%1$d chosen</item>
+    </plurals>
 </resources>

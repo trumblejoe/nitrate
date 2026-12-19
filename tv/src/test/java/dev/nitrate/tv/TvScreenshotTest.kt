@@ -1206,22 +1206,29 @@ class TvScreenshotTest {
     }) { c -> MoviesWithMenu(c) }
 
     /**
-     * Sort & filter: the count and Clear filters at the top beside Done, the sort first, the codecs
-     * just above the tags at the bottom; the chosen tags shown, the rest behind "More tags…".
+     * Sort & filter in two columns: the count and Clear filters at the top beside Done, the filters
+     * that are on as chips under them, the parts on the left (the sort first, the codecs just above
+     * the tags at the bottom), each with what it's set to; the focused part's choices on the right.
      */
     @Test fun libraryFilterPanel() = shoot("tv-library-filter-panel", act = {
         fun top(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().first().boundsInRoot.top
-        // Where a heading sits in the scrolling panel, scrolled out of sight or not (bounds are clipped).
-        fun at(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.y
+        // Where a part sits in the scrolling column, scrolled out of sight or not (bounds are clipped).
+        fun at(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.y
         check(kotlin.math.abs(top("Clear filters") - top("Done")) < 4f) { "Clear filters sits beside Done, at the top" }
         check(shows("780 titles")) { "the count is in the panel" }
         check(focusedHasText("Done")) { "focused: ${focusedNodes()}" }
+        check(shows("Unwatched  ✕") && shows("noir  ✕")) { "the filters that are on, as chips" }
         check(at("Sort by") < at("Watched")) { "the sort comes first" }
-        check(at("Genres (any of)") < at("Video codec") && at("Audio codec") < at("Tags (any of)")) { "the codecs sit just above the tags" }
-        check(shows("noir")) { "the chosen tag shows" }
-        // Quality and rating as decades: Any, then highest first.
-        fun x(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.x
-        check(x("4K") < x("HD and up") && x("★ 8+") < x("★ 7+") && x("★ 7+") < x("★ 6+")) { "quality and rating go highest first" }
+        check(at("Genres") < at("Video codec") && at("Audio codec") < at("Tags")) { "the codecs sit just above the tags" }
+        // Into the parts: the sort's choices on the right, then Watched's as the focus moves down.
+        press("down")
+        check(focusedHasText("Sort by")) { "▼ from Done goes into the parts; focused: ${focusedNodes()}" }
+        check(shows("Date added")) { "Sort by's choices on the right" }
+        press("down", "down")
+        check(focusedHasText("Watched")) { "focused: ${focusedNodes()}" }
+        check(shows("In progress")) { "Watched's choices on the right" }
+        press("right")
+        check(focusedHasText("Unwatched")) { "▶ lands on the chosen choice; focused: ${focusedNodes()}" }
     }) { c ->
         dev.nitrate.tv.ui.library.FilterDialog(
             dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, tags = listOf("noir")),
@@ -2832,6 +2839,27 @@ class TvScreenshotTest {
                 )
             }
         }
+        androidx.compose.runtime.LaunchedEffect(Unit) { focus.playPause() }
+    }
+
+    /** The player's Subtitles, opened from its button: the tracks open above it (an anchored panel), the video still in view, not in the side panel. */
+    @Test fun playerSubtitlesBesideItsButton() = shoot("tv-player-subtitles-beside", act = {
+        press("right", "right", "ok")
+        settle(400)
+        check(shows("English [Forced]")) { "the tracks open" }
+    }) { c ->
+        val focus = androidx.compose.runtime.remember { dev.nitrate.tv.ui.player.ControlFocus() }
+        var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF2A3440))) {
+            Box(Modifier.align(androidx.compose.ui.Alignment.BottomStart)) {
+                dev.nitrate.tv.ui.player.PlayerControls(
+                    null, null, position = { 1_260_000L }, duration = { 2_700_000L }, playing = true, focus = focus,
+                    onPlayPause = {}, onSeek = {},
+                    buttons = listOf("Audio", "Subtitles", "Info", "More").map { l -> dev.nitrate.tv.ui.player.PlayerAction(l) { if (l == "Subtitles") open = true } },
+                )
+            }
+        }
+        if (open) dev.nitrate.tv.ui.player.TrackDialog("Subtitles", markedChoices, 3, onSelect = { open = false }, onDismiss = { open = false }, anchor = focus.bounds["Subtitles"])
         androidx.compose.runtime.LaunchedEffect(Unit) { focus.playPause() }
     }
 

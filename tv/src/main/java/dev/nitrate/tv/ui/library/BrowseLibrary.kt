@@ -52,6 +52,13 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.Check
+import androidx.tv.material3.ListItem
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.border
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.key.type
@@ -92,7 +99,6 @@ import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
-private val BROWSE_SORTS = listOf(QuerySort.NAME, QuerySort.DATE_ADDED, QuerySort.RELEASE_DATE, QuerySort.RATING, QuerySort.CRITIC_RATING, QuerySort.RUNTIME, QuerySort.DATE_PLAYED)
 
 /**
  * A library's full list on TV: sort, filters, grid or list, and an A–Z row to jump through
@@ -914,73 +920,102 @@ internal fun FilterDialog(
         TagPanel(available.tags, options.tags, tagCounts, onToggle = { t -> onChange { it.toggleTag(t) } }, onClear = { onChange { it.copy(tags = emptyList()) } }, onDismiss = { choosingTags = false })
         return
     }
+    // Two columns: the parts on the left, each with what it's set to; the focused part's choices on the right.
+    val sections = dev.nitrate.core.pages.FilterPanel.sections(options, genres, available, codecs)
+    val active = dev.nitrate.core.pages.FilterPanel.active(options)
+    var current by remember { mutableStateOf(dev.nitrate.core.pages.FilterPart.SORT) }
+    val section = sections.firstOrNull { it.part == current } ?: sections.first()
+    val partFocus = remember { mutableMapOf<dev.nitrate.core.pages.FilterPart, FocusRequester>() }
+    fun focusOf(part: dev.nitrate.core.pages.FilterPart) = partFocus.getOrPut(part) { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 860) {
-        Column(
-            // Room inside the scroll for a focused button to grow without being cut.
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // The panel's own controls together at the top: Clear all beside Done.
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // The panel's own controls together at the top: Clear filters beside Done.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.browse_library_sort_filter), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.browse_library_sort_filter), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
                     if (total >= 0) Text(pluralStringResource(R.plurals.browse_library_titles, total, total), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (options.filterCount > 0) OutlinedButton(onClick = { onChange { it.clearFilters() } }) { Text(stringResource(R.string.browse_library_clear_filters)) }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.browse_library_done)) }
+                // ▼ from Done goes into the parts (the chips above them are ▲ from there).
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first).focusProperties { down = focusOf(current) }) { Text(stringResource(R.string.browse_library_done)) }
             }
-            // The sort first: what it's ordered by, and which way round.
-            Group(stringResource(R.string.browse_library_sort_by)) {
-                BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }) { Text(sort.label.text()) } }
-            }
-            Group(stringResource(R.string.browse_library_order)) {
-                FilterChip(!options.descending, { onChange { it.copy(descending = false) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) stringResource(R.string.browse_library_a_to_z) else stringResource(R.string.browse_library_lowest_first)) }
-                FilterChip(options.descending, { onChange { it.copy(descending = true) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) stringResource(R.string.browse_library_z_to_a) else stringResource(R.string.browse_library_highest_first)) }
-            }
-            Group(stringResource(R.string.browse_library_watched)) { WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }) { Text(w.label.text()) } } }
-            Group(stringResource(R.string.browse_library_favourites)) {
-                FilterChip(!options.favoritesOnly, { onChange { it.copy(favoritesOnly = false) } }) { Text(stringResource(R.string.browse_library_everything)) }
-                FilterChip(options.favoritesOnly, { onChange { it.copy(favoritesOnly = true) } }) { Text(stringResource(R.string.browse_library_favourites_only)) }
-            }
-            Group(stringResource(R.string.browse_library_quality)) { ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }) { Text(r.label.text()) } } }
-            Group(stringResource(R.string.browse_library_rating)) {
-                ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }) { Text(r?.let { "★ ${it.toInt()}+" } ?: stringResource(R.string.browse_library_any)) } }
-            }
-            Group(stringResource(R.string.browse_library_decade)) {
-                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }) { Text(stringResource(R.string.browse_library_any)) }
-                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }) { Text(stringResource(R.string.browse_library_decade_label, d)) } }
-            }
-            if (available.officialRatings.isNotEmpty()) Group(stringResource(R.string.browse_library_age_rating)) {
-                available.officialRatings.forEach { r -> FilterChip(r in options.officialRatings, { onChange { it.toggleRating(r) } }) { Text(r) } }
-            }
-            if (genres.isNotEmpty()) Group(stringResource(R.string.browse_library_genres)) {
-                genres.forEach { g -> FilterChip(g in options.genres, { onChange { o -> o.copy(genres = if (g in o.genres) o.genres - g else o.genres + g) } }) { Text(g) } }
-            }
-            if (codecs) {
-                // Read from each file's streams (shows by their episodes); the first use takes a moment.
-                // Video choices combine per stream: codec, bit depth and range all on the same video.
-                Group(stringResource(R.string.browse_library_video_codec)) {
-                    dev.nitrate.core.pages.Codecs.VIDEO.forEach { (id, label) -> FilterChip(id in options.videoCodecs, { onChange { it.toggleVideoCodec(id) } }) { Text(label) } }
-                }
-                Group(stringResource(R.string.browse_library_bit_depth)) {
-                    dev.nitrate.core.pages.Codecs.BIT_DEPTHS.forEach { d -> FilterChip(d in options.bitDepths, { onChange { it.toggleBitDepth(d) } }) { Text(stringResource(R.string.browse_library_bit_depth_label, d)) } }
-                }
-                Group(stringResource(R.string.browse_library_dynamic_range)) {
-                    dev.nitrate.core.pages.Codecs.RANGES.forEach { (id, label) -> FilterChip(id in options.videoRanges, { onChange { it.toggleRange(id) } }) { Text(label) } }
-                }
-                Group(stringResource(R.string.browse_library_audio_codec)) {
-                    dev.nitrate.core.pages.Codecs.AUDIO.forEach { (id, label) -> FilterChip(id in options.audioCodecs, { onChange { it.toggleAudioCodec(id) } }) { Text(label) } }
+            // The filters that are on, each taken off with OK.
+            if (active.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                active.forEach { a ->
+                    val words = a.label.text()
+                    val remove = stringResource(R.string.browse_library_remove_filter, words)
+                    FilterChip(true, { onChange(a.remove) }, modifier = Modifier.semantics { contentDescription = remove }) { Text("$words  ✕") }
                 }
             }
-            // Tags can run to hundreds: the chosen ones here, the rest in a panel of their own.
-            if (available.tags.isNotEmpty()) Group(stringResource(R.string.browse_library_tags_any)) {
-                options.tags.forEach { t -> FilterChip(true, { onChange { it.toggleTag(t) } }) { Text("$t  ✕") } }
-                OutlinedButton(onClick = { choosingTags = true }) { Text(if (options.tags.isEmpty()) stringResource(R.string.browse_library_choose_tags, available.tags.size) else stringResource(R.string.browse_library_more_tags)) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                // At most fourteen parts: all composed, so focus always finds the one it left.
+                Column(
+                    Modifier.width(300.dp).fillMaxHeight().focusRestorer(focusOf(current)).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    sections.forEach { s ->
+                        ListItem(
+                            selected = s.part == current,
+                            onClick = { current = s.part },
+                            headlineContent = { Text(s.part.label.text()) },
+                            supportingContent = { Text(s.value.text(), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (s.narrows) dev.nitrate.tv.ui.theme.accentText() else Color.Unspecified) },
+                            modifier = Modifier.focusRequester(focusOf(s.part)).onFocusChanged { if (it.isFocused) current = s.part },
+                        )
+                    }
+                }
+                // ▶ from a part lands on its chosen choice (else its first).
+                val chosenFocus = remember(section.part) { FocusRequester() }
+                val landing = section.choices.indexOfFirst { it.chosen }.coerceAtLeast(0)
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxHeight().focusRestorer(chosenFocus), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    item(key = "heading-${section.part.name}") {
+                        Column(Modifier.padding(start = 16.dp, bottom = 4.dp)) {
+                            Text(section.part.label.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                            if (section.part.many) Text(stringResource(R.string.browse_library_any_of), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    items(section.choices.size, key = { "${section.part.name}-$it" }) { i ->
+                        val c = section.choices[i]
+                        ListItem(
+                            selected = false,
+                            onClick = { onChange(c.pick) },
+                            leadingContent = { ChoiceMark(section.part.many, c.chosen) },
+                            headlineContent = { Text(c.label.text()) },
+                            modifier = Modifier.selectableChoice(c.chosen).then(if (i == landing) Modifier.focusRequester(chosenFocus) else Modifier),
+                        )
+                    }
+                    // Tags can run to hundreds: the chosen ones here, the rest in a panel of their own.
+                    if (section.part == dev.nitrate.core.pages.FilterPart.TAGS) item(key = "more-tags") {
+                        ListItem(
+                            selected = false,
+                            onClick = { choosingTags = true },
+                            headlineContent = { Text(if (options.tags.isEmpty()) stringResource(R.string.browse_library_choose_tags, available.tags.size) else stringResource(R.string.browse_library_more_tags)) },
+                        )
+                    }
+                }
             }
             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         }
     }
 }
+
+/** A choice's mark: a ring with a dot for one of several, a box with a tick for any of. */
+@Composable
+private fun ChoiceMark(many: Boolean, chosen: Boolean) {
+    val accent = dev.nitrate.tv.ui.theme.accentText()
+    val shape = if (many) androidx.compose.foundation.shape.RoundedCornerShape(5.dp) else androidx.compose.foundation.shape.CircleShape
+    Box(
+        Modifier.size(22.dp).clip(shape)
+            .background(if (chosen && many) accent else Color.Transparent)
+            .border(2.dp, if (chosen) accent else androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (chosen && !many) Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(accent))
+        if (chosen && many) androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** Read out as chosen or not, as a radio button or checkbox would be. */
+private fun Modifier.selectableChoice(chosen: Boolean) = semantics { selected = chosen }
 
 /**
  * Filter by tags: type to find one (names starting with what's typed first), or page through them
