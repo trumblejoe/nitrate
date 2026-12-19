@@ -355,7 +355,7 @@
     <string name="movie_night_hosts_not_dealt">%1$s hosts · the picks aren't dealt yet</string>
     <string name="movie_night_hosts_tap">%1$s hosts · tap the one you'd watch</string>
     <string name="movie_night_with_host">Movie night with %1$s</string>
-    <string name="movie_night_what_to_watch">What should we watch?</string>
+    <string name="movie_night_what_to_watch">Tonight</string>
     <string name="discover_title">Discover</string>
     <string name="discover_entry_detail">Films and shows from your libraries, one after another</string>
     <string name="discover_back">Back</string>

@@ -126,7 +126,7 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable object QueryAnalyzerRoute
 @Serializable object ChannelsRoute
 
-/** "What should we watch?": a movie night. */
+/** Tonight: a movie night. */
 @Serializable object MovieNightRoute
 @Serializable object DiscoverRoute
 

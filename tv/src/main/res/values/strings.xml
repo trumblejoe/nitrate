@@ -206,8 +206,7 @@
     <!-- The menu's stops (MenuCatalog) and where a spot is (MenuStopsScreen.spotName). -->
     <string name="menu_stop_search">Search</string>
     <string name="menu_stop_home">Home</string>
-    <string name="menu_stop_tonight">What should we watch?</string>
-    <string name="menu_stop_discover">Discover</string>
+    <string name="menu_stop_tonight">Tonight</string>
     <string name="discover_finding">Finding films and shows…</string>
     <string name="discover_none">No films or shows with artwork yet</string>
     <string name="discover_play">Play</string>

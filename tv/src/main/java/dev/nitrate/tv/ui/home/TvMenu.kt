@@ -164,7 +164,6 @@ object NavIcons {
     val profile = Icons.Filled.AccountCircle
     val channels by lazy { drawn("LiveTv", LIVE_TV) }
     val tonight = Icons.Filled.ThumbUp
-    val discover by lazy { drawn("Explore", EXPLORE) }
     val comics = Icons.Filled.Star
     val music by lazy { drawn("MusicNote", MUSIC_NOTE) }
     val more = Icons.Filled.MoreVert
@@ -184,7 +183,6 @@ object NavIcons {
     }
 
     // Material Icons (Apache 2.0, as Compose's core set) not in that core set: their 24 × 24 shapes.
-    private const val EXPLORE = "M12,10.9c-0.61,0 -1.1,0.49 -1.1,1.1s0.49,1.1 1.1,1.1c0.61,0 1.1,-0.49 1.1,-1.1s-0.49,-1.1 -1.1,-1.1zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM14.19,14.19L6,18l3.81,-8.19L18,6l-3.81,8.19z"
     private const val MOVIE = "M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4z"
     private const val TV = "M21,3H3c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h5v2h8v-2h5c1.1,0 1.99,-0.9 1.99,-2L23,5c0,-1.1 -0.9,-2 -2,-2zM21,17H3V5h18v12z"
     private const val LIVE_TV = "M21,6h-7.59l3.29,-3.29L16,2l-4,4 -4,-4 -0.71,0.71L10.59,6H3c-1.1,0 -2,0.89 -2,2v12c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.9 2,-2V8c0,-1.11 -0.9,-2 -2,-2zM21,20H3V8h18v12zM9,10v8l7,-4z"

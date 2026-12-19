@@ -13,7 +13,7 @@ import dev.nitrate.core.partners.WatchGroup
 import kotlinx.serialization.Serializable
 
 /**
- * Movie night ("What should we watch?", docs/features/partners.md): who's here, how long there is
+ * Movie night ("Tonight", docs/features/partners.md): who's here, how long there is
  * and the mood; Nitrate deals three picks from the library ([Deal]), everyone votes ([Votes]), the
  * winner plays through the guards. Guests' queue ([QueuedTitle]) feeds the deal. Everything here
  * is platform-neutral; the Companion (feature `nights`) holds a night for votes and guests.

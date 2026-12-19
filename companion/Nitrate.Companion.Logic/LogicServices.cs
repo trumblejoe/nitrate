@@ -88,7 +88,7 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new WatchSessions(sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>()));
         // Asks to watch together: a member asks the group to start a session, someone else hosts it.
         serviceCollection.AddSingleton(sp => new WatchAsks(sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<TimeProvider>()));
-        // Movie nights ("What should we watch?"): who's here, three picks, votes and guests, held for one evening.
+        // Movie nights (the apps' Tonight): who's here, three picks, votes and guests, held for one evening.
         serviceCollection.AddSingleton<Nitrate.Companion.Nights.INightLibrary, Nitrate.Companion.Nights.JellyfinNightLibrary>();
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Nights.MovieNights(
             sp.GetRequiredService<PartnerHub>(), sp.GetRequiredService<Nitrate.Companion.Nights.INightLibrary>(),

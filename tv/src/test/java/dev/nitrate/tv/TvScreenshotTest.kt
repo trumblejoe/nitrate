@@ -4858,11 +4858,12 @@ class TvScreenshotTest {
         )
     }
 
-    /** "What should we watch?": who's here (the user first, fixed), how long, the mood; focus on the first person. */
+    /** Tonight: who's here (the user first, fixed), how long, the mood; focus on the first person. */
     @Test fun movieNight() = shoot("tv-movie-night", setup = { c -> c.movieNights.showForTests(nightState()) }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Joe (you)") } }
         check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Deal three picks")).fetchSemanticsNodes().isNotEmpty()) { "Deal" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Discover")).fetchSemanticsNodes().isNotEmpty()) { "Discover beside Deal" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("13+")).fetchSemanticsNodes().isNotEmpty()) { "the age limit, guests or not" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 

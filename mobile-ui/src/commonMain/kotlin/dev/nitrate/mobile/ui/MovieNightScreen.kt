@@ -97,12 +97,13 @@ import dev.nitrate.mobile.ui.res.movie_night_who_is_here
 import dev.nitrate.mobile.ui.res.movie_night_your_vote
 
 /**
- * "What should we watch?" on phones, tablets and desktop (docs/features/partners.md "Movie night"):
+ * Tonight on phones, tablets and desktop (docs/features/partners.md "Movie night"):
  * who's here, how long, the mood (not in easy mode), Deal; then the three picks, each played with
  * a tap through the guards ([AppActions.play]: to the TV when choosing for one). A group's part plays
  * in the room with the group (Group), anything else Individual. With the Companion's movie nights:
  * the guests' link (Copy), whether guests can join, and tonight's queue (not in easy mode), and votes from
- * everyone's phones. Back from the picks returns to the choices.
+ * everyone's phones. Back from the picks returns to the choices. Discover (the libraries' artwork as a
+ * slideshow, [DiscoverScreen]) opens from its entry under the heading.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -142,6 +143,8 @@ fun MovieNightScreen(actions: AppActions) {
                 Text(if (showingPicks) stringResource(Res.string.movie_night_tonights_three) else stringResource(Res.string.movie_night_what_to_watch), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             }
         }
+        // Or look through the libraries' artwork instead of being dealt three.
+        if (!showingPicks) item { DiscoverEntry(actions) }
         if (!showingPicks) {
             item {
                 Column(verticalArrangement = gap) {
@@ -341,7 +344,7 @@ fun JoinedNightScreen(actions: AppActions) {
     }
 }
 
-/** The Library tab's way in: "What should we watch?", or the movie night this user joined. */
+/** The Library tab's way in: Tonight, or the movie night this user joined. */
 @Composable
 fun MovieNightEntry(actions: AppActions) {
     val joined by actions.container.movieNights.joined.collectAsState()

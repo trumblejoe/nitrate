@@ -1421,7 +1421,7 @@ class ScreenshotTest {
         )
     }
 
-    /** "What should we watch?": who's here, how long, the mood, Deal. */
+    /** Tonight: who's here, how long, the mood, Deal. */
     @Test fun movieNight() = shoot("phone-movie-night", setup = { c -> c.movieNights.showForTests(nightState()) }) { actions ->
         dev.nitrate.mobile.ui.MovieNightScreen(actions)
     }

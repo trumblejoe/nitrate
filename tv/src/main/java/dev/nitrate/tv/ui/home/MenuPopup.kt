@@ -368,7 +368,7 @@ private fun StopPane(
         Spacer(Modifier.height(10.dp))
 
         // ---- The picture, with nothing over it ----
-        // A page with no picture and no titles (What should we watch?) keeps the space empty.
+        // A page with no picture and no titles (Tonight) keeps the space empty.
         if (picture == null) Spacer(Modifier.weight(1f))
         else Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.04f))) {
             androidx.compose.animation.Crossfade(picture to pictureItem, animationSpec = tween(300), label = "menuPicture") { (url, item) ->

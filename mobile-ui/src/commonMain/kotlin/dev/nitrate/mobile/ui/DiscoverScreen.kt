@@ -150,7 +150,7 @@ private fun Words(actions: AppActions, title: MediaItem, modifier: Modifier, onN
     }
 }
 
-/** The Library tab's way in to Discover. */
+/** The way in to Discover, on the Tonight page. */
 @Composable
 fun DiscoverEntry(actions: AppActions) {
     Row(

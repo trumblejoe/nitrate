@@ -18,11 +18,8 @@ object MenuStops {
     const val TOGETHER = "together"
     const val CHANNELS = "channels"
 
-    /** "What should we watch?": a movie night (who's here, time, mood, three picks). */
+    /** Tonight: a movie night (who's here, time, mood, three picks), with Discover inside it. */
     const val TONIGHT = "tonight"
-
-    /** Discover: the libraries' films and shows as a slideshow of their artwork (core `discover/Discover`). */
-    const val DISCOVER = "discover"
 
     /**
      * Watch groups: the user's groups, each opening its page (one group: straight to its page).
@@ -52,7 +49,7 @@ object MenuStops {
     fun shownIn(ids: List<String>, style: TvMenuStyle): List<String> =
         if (style.cornerStops) ids.filter { it !in IN_CORNER } else ids
 
-    /** The stops Easy mode keeps: Home, Search, What should we watch?, Watch groups, the libraries (and their groups), Settings, switching user, and More. */
+    /** The stops Easy mode keeps: Home, Search, Tonight, Watch groups, the libraries (and their groups), Settings, switching user, and More. */
     fun essential(id: String): Boolean = id in setOf(HOME, SEARCH, TONIGHT, WATCH_GROUPS, SETTINGS, PROFILES, MORE) || id.startsWith("library:") || id.startsWith("group:")
 
     /**
@@ -67,9 +64,9 @@ object MenuStops {
     /** Spots per ring on the dial. */
     const val SPOKES = 4
 
-    /** The menu before the user changes it: Search, Home, What should we watch?, Discover, Watch groups, each library, pinned pages, then the rest. */
+    /** The menu before the user changes it: Search, Home, Tonight, Watch groups, each library, pinned pages, then the rest. */
     fun defaults(libraryIds: List<String>, pinnedPageIds: List<String>): List<String> =
-        listOf(SEARCH, HOME, TONIGHT, DISCOVER, WATCH_GROUPS) + libraryIds.map(::library) + pinnedPageIds.map(::page) + listOf(CHANNELS, PAGES, SETTINGS, PROFILES)
+        listOf(SEARCH, HOME, TONIGHT, WATCH_GROUPS) + libraryIds.map(::library) + pinnedPageIds.map(::page) + listOf(CHANNELS, PAGES, SETTINGS, PROFILES)
 
     /**
      * What to show: the saved slots (or [defaults]) without stops that no longer exist (a removed

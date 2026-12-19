@@ -97,7 +97,7 @@ sealed interface NightPlay {
 data class JoinedNight(val night: ServerNight, val items: List<MediaItem>)
 
 /**
- * This device's movie night ("What should we watch?", docs/features/partners.md "Movie night").
+ * This device's movie night ("Tonight", docs/features/partners.md "Movie night").
  * Without the Companion's `nights`: the host and the people of their watch groups, ticked as in the
  * room (as "Watching in the same room"), the picks dealt from the host's own history. With it, a night
  * on the server: accounts signed in on this device count as here with their own history; people from
