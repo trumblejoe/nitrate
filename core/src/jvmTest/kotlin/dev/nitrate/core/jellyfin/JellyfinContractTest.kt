@@ -227,8 +227,7 @@ class JellyfinContractTest {
         val found = client.search("pilot")
         assertEquals(1, found.episodes.size)
         client.itemsWithPerson(DASHED)
-        client.titlesWithTrailers()
-        client.localTrailers(DASHED)
+        client.discoverTitles()
         client.mediaSegments(DASHED)
         val trickplay = client.trickplay(DASHED, HEX)!!
         assertEquals(320, trickplay.width)

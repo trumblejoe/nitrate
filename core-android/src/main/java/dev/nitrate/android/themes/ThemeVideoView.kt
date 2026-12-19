@@ -25,8 +25,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  * picture. Each app shows it with `AndroidView` (and [release] as it goes). [onShown] says when its
  * first frame is drawn and [onFailed] when it can't play (the artwork stays). Pauses while its screen
  * is out of view (the app hidden, another page over it). Never takes audio focus: theme music and
- * anything else play on. A [ThemeVideo.trailer] (Previews) is the exception: it plays once with its
- * sound (taking audio focus as a film does), the whole picture shown, and [onEnded] at its end.
+ * anything else play on.
  */
 @OptIn(UnstableApi::class)
 class ThemeVideoView(
@@ -34,7 +33,6 @@ class ThemeVideoView(
     video: ThemeVideo,
     private val onShown: () -> Unit,
     private val onFailed: () -> Unit,
-    private val onEnded: () -> Unit = {},
 ) : TextureView(context), Player.Listener {
     private val player = ExoPlayer.Builder(context)
         // The server's file over HTTP, or a clip inside the app (asset:///, the moving-background test).
@@ -45,14 +43,10 @@ class ThemeVideoView(
                     this@ThemeVideoView.decoderName = decoderName
                 }
             })
-            if (video.trailer) {
-                setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-            } else {
-                // Silent: no audio decoded at all.
-                trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
-                volume = 0f
-                repeatMode = Player.REPEAT_MODE_ONE
-            }
+            // Silent: no audio decoded at all.
+            trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
             setVideoTextureView(this@ThemeVideoView)
             addListener(this@ThemeVideoView)
             setMediaItem(MediaItem.fromUri(video.url))
@@ -84,7 +78,6 @@ class ThemeVideoView(
     }
 
     private var videoRatio = 0f
-    private val fit = video.trailer
     private var lifecycle: Lifecycle? = null
     private val follow = LifecycleEventObserver { _, event ->
         when (event) {
@@ -117,10 +110,6 @@ class ThemeVideoView(
         onShown()
     }
 
-    override fun onPlaybackStateChanged(playbackState: Int) {
-        if (playbackState == Player.STATE_ENDED) onEnded()
-    }
-
     override fun onPlayerError(error: PlaybackException) {
         failure = error.errorCodeName
         // Written down for problem reports (Android's log goes with them).
@@ -139,18 +128,12 @@ class ThemeVideoView(
         crop()
     }
 
-    /**
-     * Scales the picture past the view's shorter side, from the middle, so it fills (the texture
-     * otherwise stretches); a trailer is shown whole instead, with bars where its shape differs.
-     */
+    /** Scales the picture past the view's shorter side, from the middle, so it fills (the texture otherwise stretches). */
     private fun crop() {
         if (width == 0 || height == 0 || videoRatio == 0f) return
         val m = Matrix()
         val viewRatio = width.toFloat() / height
-        if (fit) {
-            if (videoRatio > viewRatio) m.setScale(1f, viewRatio / videoRatio, width / 2f, height / 2f)
-            else m.setScale(videoRatio / viewRatio, 1f, width / 2f, height / 2f)
-        } else if (videoRatio > viewRatio) m.setScale(videoRatio / viewRatio, 1f, width / 2f, height / 2f)
+        if (videoRatio > viewRatio) m.setScale(videoRatio / viewRatio, 1f, width / 2f, height / 2f)
         else m.setScale(1f, viewRatio / videoRatio, width / 2f, height / 2f)
         setTransform(m)
     }

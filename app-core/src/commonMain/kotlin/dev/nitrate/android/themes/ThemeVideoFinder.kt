@@ -5,12 +5,8 @@ import dev.nitrate.core.themes.ThemeVideos
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/**
- * A theme video to play: its file's address and the headers to ask for it with (Jellyfin 12.4 takes no
- * `api_key`). A [trailer] (Previews) plays once with sound and the whole picture shown; a theme video
- * silently on a loop, cropped to fill.
- */
-data class ThemeVideo(val url: String, val headers: Map<String, String>, val trailer: Boolean = false)
+/** A theme video to play: its file's address and the headers to ask for it with (Jellyfin 12.4 takes no `api_key`). */
+data class ThemeVideo(val url: String, val headers: Map<String, String>)
 
 /**
  * Which theme video a details page plays (core `themes/ThemeVideos`), asked once per title and kept

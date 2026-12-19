@@ -89,7 +89,7 @@ import kotlinx.serialization.Serializable
 /** Settings → Tools → Household devices (admins). */
 @Serializable object HouseholdDevicesRoute
 @Serializable object ChannelsRoute
-@Serializable object PreviewsRoute
+@Serializable object DiscoverRoute
 
 /** "What should we watch?": a movie night. */
 @Serializable object MovieNightRoute

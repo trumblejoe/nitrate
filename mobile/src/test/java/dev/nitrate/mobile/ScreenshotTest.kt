@@ -1426,11 +1426,10 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.MovieNightScreen(actions)
     }
 
-    /** Previews on a title with only a web trailer: its artwork, facts and description, then Play, Details, Watch the trailer online and Next. */
-    @Test fun previews() = shoot("phone-previews", setup = { c ->
-        val film = c.server.getItem("m1").copy(localTrailerCount = 0, remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer")))
-        c.previews.showForTests(dev.nitrate.android.previews.PreviewsModel.State(titles = listOf(film), loading = false, still = true))
-    }) { actions -> dev.nitrate.mobile.ui.PreviewsScreen(actions) }
+    /** Discover on a film: its backdrop, facts and description, then Play, Details and Next. */
+    @Test fun discover() = shoot("phone-discover", setup = { c ->
+        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(titles = listOf(c.server.getItem("m1")), loading = false))
+    }) { actions -> dev.nitrate.mobile.ui.DiscoverScreen(actions) }
 
     /** Tonight's three: a film, a group's next part (Group · Will, never its unwatched name), a film from the queue. */
     @Test fun movieNightPicks() = shoot("phone-movie-night-picks", setup = { c ->

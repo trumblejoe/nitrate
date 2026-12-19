@@ -2611,23 +2611,20 @@ class JellyfinClient(
     override suspend fun additionalParts(itemId: String): List<MediaItem> =
         items("Videos", itemId, "AdditionalParts", query = mapOf("userId" to userId))
 
-    override suspend fun titlesWithTrailers(limit: Int): List<MediaItem> = items(
+    override suspend fun discoverTitles(limit: Int): List<MediaItem> = items(
         "Items",
         query = mapOf(
             "recursive" to true,
             "includeItemTypes" to "Movie,Series",
-            "hasTrailer" to true,
+            "imageTypes" to "Backdrop",
             "sortBy" to "Random",
-            "fields" to "$ROW_FIELDS,RemoteTrailers",
+            "fields" to ROW_FIELDS,
             "limit" to limit,
         ),
     )
 
-    override suspend fun localTrailers(itemId: String): List<MediaItem> =
-        get("Items", itemId, "LocalTrailers", query = mapOf("userId" to userId)).decode<List<ItemDto>>().map { it.toMediaItem().copy(extraType = it.extraType?.let(::extraLabel) ?: "Trailer") }
-
     override suspend fun extras(itemId: String): List<MediaItem> = coroutineScope {
-        val trailers = async { runCatching { localTrailers(itemId) }.getOrDefault(emptyList()) }
+        val trailers = async { runCatching { get("Items", itemId, "LocalTrailers", query = mapOf("userId" to userId)).decode<List<ItemDto>>().map { it.toMediaItem().copy(extraType = it.extraType?.let(::extraLabel) ?: "Trailer") } }.getOrDefault(emptyList()) }
         val features = async { runCatching { get("Items", itemId, "SpecialFeatures", query = mapOf("userId" to userId)).decode<List<ItemDto>>().map { it.toMediaItem() } }.getOrDefault(emptyList()) }
         (trailers.await() + features.await()).distinctBy { it.id }
     }

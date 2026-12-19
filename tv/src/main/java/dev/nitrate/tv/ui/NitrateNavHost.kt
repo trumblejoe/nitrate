@@ -208,7 +208,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onPages = { nav.navigate(PagesRoute, fromHome) },
                 onChannels = if (channelsOn) ({ nav.navigate(ChannelsRoute, fromHome) }) else null,
                 onTonight = { nav.navigate(MovieNightRoute, fromHome) },
-                onPreviews = { nav.navigate(PreviewsRoute, fromHome) },
+                onDiscover = { nav.navigate(DiscoverRoute, fromHome) },
                 // One group: straight to its page; more: the list of them.
                 onWatchGroups = if (watchGroupsOn) ({
                     val groups = container.partners.value?.groups.orEmpty()
@@ -641,9 +641,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 dev.nitrate.tv.ui.nights.MovieNightScreen(container, displayPrefs.easyMode, onPlay = { item -> gate.play(item) })
             }
         }
-        composable<PreviewsRoute> {
-            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.PREVIEWS, overlay = true) {
-                dev.nitrate.tv.ui.previews.PreviewsScreen(container, onPlay = { item -> gate.play(item) }, onDetails = { item -> nav.openItem(item) })
+        composable<DiscoverRoute> {
+            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.DISCOVER, overlay = true) {
+                dev.nitrate.tv.ui.discover.DiscoverScreen(container, onPlay = { item -> gate.play(item) }, onDetails = { item -> nav.openItem(item) })
             }
         }
         composable<ChannelEditorRoute> { entry ->

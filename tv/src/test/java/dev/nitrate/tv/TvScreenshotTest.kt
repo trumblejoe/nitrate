@@ -4867,26 +4867,25 @@ class TvScreenshotTest {
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
     /**
-     * Previews on a title with only a web trailer: its artwork, the facts line and two lines of its
-     * description, Play focused, then Details, Watch the trailer online and Next.
+     * Discover on a film: its backdrop, the facts line and two lines of its description, Play focused,
+     * then Details and Next.
      */
-    @Test fun previews() = shoot("tv-previews", setup = { c ->
-        val film = c.server.getItem("m1").copy(localTrailerCount = 0, remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer")))
-        c.previews.showForTests(dev.nitrate.android.previews.PreviewsModel.State(titles = listOf(film), loading = false, still = true))
+    @Test fun discover() = shoot("tv-discover", setup = { c ->
+        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(titles = listOf(c.server.getItem("m1")), loading = false))
     }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Play") } }
         check(focusedHasText("Play")) { "Play is focused; focused: ${focusedNodes()}" }
-        listOf("Details", "Watch the trailer online", "Next").forEach { words ->
+        listOf("Details", "Next").forEach { words ->
             check(compose.onAllNodes(androidx.compose.ui.test.hasText(words)).fetchSemanticsNodes().isNotEmpty()) { words }
         }
-    }) { c -> dev.nitrate.tv.ui.previews.PreviewsScreen(c, onPlay = {}, onDetails = {}) }
+    }) { c -> dev.nitrate.tv.ui.discover.DiscoverScreen(c, onPlay = {}, onDetails = {}) }
 
-    /** Previews on a server with no trailers: says so. */
-    @Test fun previewsNone() = shoot("tv-previews-none", setup = { c ->
-        c.previews.showForTests(dev.nitrate.android.previews.PreviewsModel.State(loading = false))
+    /** Discover on a server with nothing to show: says so. */
+    @Test fun discoverNone() = shoot("tv-discover-none", setup = { c ->
+        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(loading = false))
     }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("No trailers found")).fetchSemanticsNodes().isNotEmpty()) { "the empty page" }
-    }) { c -> dev.nitrate.tv.ui.previews.PreviewsScreen(c, onPlay = {}, onDetails = {}) }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("No films or shows with artwork yet")).fetchSemanticsNodes().isNotEmpty()) { "the empty page" }
+    }) { c -> dev.nitrate.tv.ui.discover.DiscoverScreen(c, onPlay = {}, onDetails = {}) }
 
     /** Easy mode: no mood step. */
     @Test fun movieNightEasy() = shoot("tv-movie-night-easy", setup = { c -> c.movieNights.showForTests(nightState()) }, act = {

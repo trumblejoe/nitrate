@@ -50,9 +50,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Fuller dialogue "always for this title" (a per-title Sound choice, synced like the subtitle look); and try it on real devices: the Alfred-leaves and Bane-and-Daggett conversations of The Dark Knight Rises on a 5.1 receiver and on TV speakers (stereo), and whether the desktop mpv approximation sounds like the Android processor.
 - Mix: a loudness strip under the seek bar and live channel meters in the player's Info while sound is decoded here; a scene-by-scene breakdown behind a reveal (spoilers), as in the owner's artifact "The Dark Knight Rises: the dialogue mix".
 - Theme videos: trying them on real devices (4K HEVC files on low-end TVs, how long the first frame takes, the iPhone's Apple player view and Windows' software mpv picture at 4K, which costs CPU).
-- Previews on real devices and a real server: whether Jellyfin's `hasTrailer` filter counts trailer files beside a title as well as web links (else titles with only a file are missed), how quickly a 4K trailer file starts on the Fire Stick (played as it is, never converted), and the iPhone and Windows playing one with sound.
-- Previews for titles without a trailer: play a stretch of the film itself (from early on, with sound, nothing made or stored), offered but not chosen yet.
-- Previews: web trailers (YouTube links from metadata) play only outside the app; playing them inside the page would need an embedded player the apps don't have.
 - Clip drift on real devices: whether moving the texture each frame stays smooth on the Fire Stick behind Home's full art and on details pages, and whether the framing finds the right person in crowded scenes and letterboxed films.
 - Clip ranking on a real library: whether the tiers put the titles people care about first (how many titles land in "acclaimed" with ratings and box sets as Jellyfin fills them; a lower acclaimed bar or genre awards if too few), and how long the nightly rank takes on a library with many accounts.
 - Details looks on the phone, tablet, iPhone and Windows (TV has them: `browsing.md` "Details looks"; the phone ignores `DisplayPrefs.detailsStyle` for now).
@@ -60,3 +57,5 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Try Full frame and Artwork first on real TVs (opening on the artwork alone, the first press only bringing the rest in, the 10-second wait before it rests again).
 - Redesigned panels and menus from the design canvas the owner liked, not built yet: the two-column Sort and filter panel, the player's track pickers opening beside their button (the details looks' do: `AnchoredPanel`), and the phone details page and its More sheet redesign.
 - Try the details looks on real TVs: Moving artwork's drift and the drench colour on older and slower boxes (Fire TV), and the poster glow on Android 9–11.
+
+- Discover on a real Unraid server: confirm with the array spun down that a visit wakes no disk (artwork from Jellyfin's metadata and image cache on the cache pool), including a library set to save artwork into media folders.

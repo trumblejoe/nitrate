@@ -190,10 +190,6 @@ expect fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplayS
 /** Whether this platform plays theme videos behind details pages (core `themes/ThemeVideos`); where not, the switch isn't offered and nothing is asked. */
 expect val playsThemeVideos: Boolean
 
-/**
- * A theme video playing silently on a loop, cropped to fill [modifier]; [onShown] at its first frame,
- * [onFailed] when it can't play. A [dev.nitrate.android.themes.ThemeVideo.trailer] (Previews) plays
- * once with its sound, shown whole, and [onEnded] at its end.
- */
+/** A theme video playing silently on a loop, cropped to fill [modifier]; [onShown] at its first frame, [onFailed] when it can't play. */
 @androidx.compose.runtime.Composable
-expect fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit, onEnded: () -> Unit = {})
+expect fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit)
