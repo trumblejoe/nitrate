@@ -1313,12 +1313,6 @@ interface MediaServer {
      */
     suspend fun intros(itemId: String): List<MediaItem> = emptyList()
 
-    /**
-     * Films and shows with a backdrop, for Discover (core `discover/Discover`): at most [limit], in
-     * random order, from the server's database alone (no media file is read). Asked only while Discover is open.
-     */
-    suspend fun discoverTitles(limit: Int = 60): List<MediaItem> = emptyList()
-
     /** Trailers (files on the server) then extras: behind the scenes, deleted scenes, featurettes... */
     suspend fun extras(itemId: String): List<MediaItem> = emptyList()
 

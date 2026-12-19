@@ -46,6 +46,8 @@ data class NightState(
     /** The oldest age a pick may be rated for, guests or not (Any: no limit). */
     val age: dev.nitrate.core.nights.AgeLimit = dev.nitrate.core.nights.AgeLimit.ANY,
     val picks: List<Pick> = emptyList(),
+    /** Browse more: the rest of what fits tonight's choices, best first, after [picks] (core `Deal.more`). */
+    val more: List<Pick> = emptyList(),
     val dealing: Boolean = false,
     /** This device's votes, without the Companion (voter id → pick); with it the votes are [night]'s. */
     val votes: Map<String, String> = emptyMap(),
@@ -241,19 +243,23 @@ class MovieNights(
             val pool = narrowed?.let { keep -> candidates.filter { it.first.id in keep } } ?: candidates
             val t = taste ?: ((if (diaryOn()) runCatching { Taste.of(server.diary()) }.getOrNull() else null) ?: Taste()).also { taste = it }
             val queued = queuedCandidates(night)
+            val seed = round++
             val dealt = Deal.deal(
                 pool, s.time, s.mood, t,
                 queue = night?.queue.orEmpty().mapIndexed { i, q -> q.asQueued(i) },
                 queued = { q -> queued[q.id] },
-                dealtBefore = dealtBefore.toSet(), seed = round++,
+                dealtBefore = dealtBefore.toSet(), seed = seed,
                 age = s.age, scale = ratingScale(),
             )
+            // Browse more: the rest of what fits, in the deal's order (nothing more is asked of the server).
+            val rest = Deal.more(pool, dealt, s.time, s.mood, t, dealtBefore.toSet(), seed, s.age, ratingScale())
+            val more = shown(rest.map { it.item }).map { it.id }.toSet().let { keep -> rest.filter { it.item.id in keep } }
             val picks = NightCandidates.filledOut(server, dealt, s.time).let { all -> shown(all.map { it.item }).map { it.id }.toSet().let { keep -> all.filter { it.item.id in keep } } }
             dealtBefore += picks.map { it.id }
             val updated = night?.let { n -> runCatching { server.setNightPicks(n.id, picks.map { it.id }) }.getOrNull() } ?: night
             update {
                 it.copy(
-                    picks = picks, dealing = false, votes = emptyMap(), night = updated,
+                    picks = picks, more = more, dealing = false, votes = emptyMap(), night = updated,
                     note = if (picks.isEmpty()) noneFits(s) else null,
                 )
             }
@@ -292,7 +298,7 @@ class MovieNights(
     }
 
     /** Back to who, time and mood (the picks put away). */
-    fun change() = update { it.copy(picks = emptyList(), votes = emptyMap(), note = null) }
+    fun change() = update { it.copy(picks = emptyList(), more = emptyList(), votes = emptyMap(), note = null) }
 
     /** [voter]'s vote (one each, changeable until it plays): this device's own, or the host's on the Companion. */
     fun vote(voter: String, pickId: String) {

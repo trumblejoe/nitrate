@@ -405,8 +405,8 @@ class AppContainer(
     val groupAsks by lazy { dev.nitrate.android.partners.GroupAsks(server, networkScope) }
 
     /** This device's movie night ("Tonight"): who's here, time and mood, three picks and the votes. */
-    /** Discover: the libraries' films and shows as a slideshow of their artwork (asked only while the page is open). */
-    val discover by lazy { dev.nitrate.android.discover.DiscoverModel({ server }, { family.shown(it) }, networkScope) }
+    /** Browse more on Tonight's picks: the rest of what fits, as a slideshow of artwork (nothing runs while it's closed). */
+    val discover by lazy { dev.nitrate.android.discover.DiscoverModel({ server }, networkScope) }
 
     val movieNights by lazy {
         dev.nitrate.android.nights.MovieNights(

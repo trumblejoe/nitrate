@@ -56,6 +56,7 @@ import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.movie_night_age_limit
 import dev.nitrate.mobile.ui.res.movie_night_any_age
 import dev.nitrate.mobile.ui.res.movie_night_deal_again
+import dev.nitrate.mobile.ui.res.movie_night_browse_more
 import dev.nitrate.mobile.ui.res.movie_night_deal_three
 import dev.nitrate.mobile.ui.res.movie_night_dealing
 import dev.nitrate.mobile.ui.res.movie_night_guest_line
@@ -102,8 +103,8 @@ import dev.nitrate.mobile.ui.res.movie_night_your_vote
  * a tap through the guards ([AppActions.play]: to the TV when choosing for one). A group's part plays
  * in the room with the group (Group), anything else Individual. With the Companion's movie nights:
  * the guests' link (Copy), whether guests can join, and tonight's queue (not in easy mode), and votes from
- * everyone's phones. Back from the picks returns to the choices. Discover (the libraries' artwork as a
- * slideshow, [DiscoverScreen]) opens from its entry under the heading.
+ * everyone's phones. Back from the picks returns to the choices. On the picks, Browse more opens the rest
+ * of what fits as a slideshow of artwork ([DiscoverScreen]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -121,15 +122,7 @@ fun MovieNightScreen(actions: AppActions) {
     PlatformBackHandler(enabled = showingPicks) { nights.change() }
     val safe = spoilerSafe(state.picks.map { it.item })
     val tally = state.tally()
-    fun play(pick: Pick) {
-        when (val how = nights.playAs(pick)) {
-            is NightPlay.Individual -> actions.play(pick.item, false)
-            is NightPlay.InTheRoom -> scope.launch {
-                val e = container.runTogether(how.choice)
-                if (e != null) error = e else actions.play(pick.item.copy(watchGroupId = how.choice.groupId), false)
-            }
-        }
-    }
+    fun play(pick: Pick) = playPick(actions, pick, scope) { error = it }
     val gap = Arrangement.spacedBy(8.dp)
     val night = state.night
     LazyColumn(
@@ -143,8 +136,6 @@ fun MovieNightScreen(actions: AppActions) {
                 Text(if (showingPicks) stringResource(Res.string.movie_night_tonights_three) else stringResource(Res.string.movie_night_what_to_watch), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             }
         }
-        // Or look through the libraries' artwork instead of being dealt three.
-        if (!showingPicks) item { DiscoverEntry(actions) }
         if (!showingPicks) {
             item {
                 Column(verticalArrangement = gap) {
@@ -223,6 +214,8 @@ fun MovieNightScreen(actions: AppActions) {
                 FlowRow(horizontalArrangement = gap) {
                     if (state.anyVotes) Button(onClick = { nights.winner()?.let(::play) }) { Text(stringResource(Res.string.movie_night_play_winner)) }
                     OutlinedButton(onClick = nights::deal, enabled = !state.dealing) { Text(if (state.dealing) stringResource(Res.string.movie_night_dealing) else stringResource(Res.string.movie_night_deal_again)) }
+                    // The rest of what fits, as a slideshow of artwork.
+                    if (state.more.isNotEmpty()) OutlinedButton(onClick = { container.discover.open(state.more); actions.nav.navigate(DiscoverRoute) }) { Text(stringResource(Res.string.movie_night_browse_more)) }
                     if (!easy) OutlinedButton(onClick = nights::change) { Text(stringResource(Res.string.movie_night_change)) }
                 }
             }
@@ -357,5 +350,20 @@ fun MovieNightEntry(actions: AppActions) {
     ) {
         Text(if (j != null) stringResource(Res.string.movie_night_with_host, j.night.hostName) else stringResource(Res.string.movie_night_what_to_watch), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Text("›", style = MaterialTheme.typography.headlineSmall, color = accentColor())
+    }
+}
+
+/**
+ * Plays [pick] as tonight plays it (through the guards, [AppActions.play]): Individual, or with a
+ * group's part everyone from the group who's here counts it with them (Watching in the same room) and
+ * it plays from the group's card; [onError] when that can't be started.
+ */
+internal fun playPick(actions: AppActions, pick: Pick, scope: kotlinx.coroutines.CoroutineScope, onError: (String) -> Unit) {
+    when (val how = actions.container.movieNights.playAs(pick)) {
+        is NightPlay.Individual -> actions.play(pick.item, false)
+        is NightPlay.InTheRoom -> scope.launch {
+            val e = actions.container.runTogether(how.choice)
+            if (e != null) onError(e) else actions.play(pick.item.copy(watchGroupId = how.choice.groupId), false)
+        }
     }
 }

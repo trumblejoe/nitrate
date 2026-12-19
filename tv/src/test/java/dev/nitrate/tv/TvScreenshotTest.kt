@@ -4863,29 +4863,23 @@ class TvScreenshotTest {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Joe (you)") } }
         check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Deal three picks")).fetchSemanticsNodes().isNotEmpty()) { "Deal" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Discover")).fetchSemanticsNodes().isNotEmpty()) { "Discover beside Deal" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("13+")).fetchSemanticsNodes().isNotEmpty()) { "the age limit, guests or not" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
     /**
-     * Discover on a film: its backdrop, the facts line and two lines of its description, Play focused,
-     * then Details and Next.
+     * Browse more on Tonight's picks, on a film: why it's here, its backdrop, the facts line and two
+     * lines of its description, Play focused, then Details and Next.
      */
-    @Test fun discover() = shoot("tv-discover", setup = { c ->
-        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(titles = listOf(c.server.getItem("m1")), loading = false))
+    @Test fun browseMore() = shoot("tv-browse-more", setup = { c ->
+        val film = c.server.getItem("m1")
+        val pick = dev.nitrate.core.nights.Pick(listOf(film), dev.nitrate.core.words.words("nights_why_because", "Interstellar"))
+        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(picks = listOf(pick), shown = mapOf(pick.id to film)))
     }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Play") } }
         check(focusedHasText("Play")) { "Play is focused; focused: ${focusedNodes()}" }
-        listOf("Details", "Next").forEach { words ->
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText(words)).fetchSemanticsNodes().isNotEmpty()) { words }
+        listOf("Details", "Next", "Because you watched Interstellar").forEach { words ->
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty()) { words }
         }
-    }) { c -> dev.nitrate.tv.ui.discover.DiscoverScreen(c, onPlay = {}, onDetails = {}) }
-
-    /** Discover on a server with nothing to show: says so. */
-    @Test fun discoverNone() = shoot("tv-discover-none", setup = { c ->
-        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(loading = false))
-    }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("No films or shows with artwork yet")).fetchSemanticsNodes().isNotEmpty()) { "the empty page" }
     }) { c -> dev.nitrate.tv.ui.discover.DiscoverScreen(c, onPlay = {}, onDetails = {}) }
 
     /** Easy mode: no mood step. */
@@ -4910,10 +4904,12 @@ class TvScreenshotTest {
                 dev.nitrate.core.nights.Pick(listOf(ep, ep5), dev.nitrate.core.words.words("nights_why_group", "Will"), groupId = "g1", groupTitleId = "series-1"),
                 dev.nitrate.core.nights.Pick(listOf(queued), dev.nitrate.core.words.words("nights_why_queue", "Priya"), fromQueue = true),
             ),
+            more = listOf(dev.nitrate.core.nights.Pick(listOf(film.copy(id = "m3", name = "Gate Weave")), dev.nitrate.core.words.words("nights_why_unseen"))),
             votes = mapOf("user-1" to "m1", "user-2" to "s1e4"),
         ))
     }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() } }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Browse more")).fetchSemanticsNodes().isNotEmpty()) { "Browse more beside Deal again" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the group's part says Group" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Play the winner")).fetchSemanticsNodes().isNotEmpty()) { "votes in: Play the winner" }

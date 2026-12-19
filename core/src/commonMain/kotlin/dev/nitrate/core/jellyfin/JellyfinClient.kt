@@ -2611,18 +2611,6 @@ class JellyfinClient(
     override suspend fun additionalParts(itemId: String): List<MediaItem> =
         items("Videos", itemId, "AdditionalParts", query = mapOf("userId" to userId))
 
-    override suspend fun discoverTitles(limit: Int): List<MediaItem> = items(
-        "Items",
-        query = mapOf(
-            "recursive" to true,
-            "includeItemTypes" to "Movie,Series",
-            "imageTypes" to "Backdrop",
-            "sortBy" to "Random",
-            "fields" to ROW_FIELDS,
-            "limit" to limit,
-        ),
-    )
-
     override suspend fun extras(itemId: String): List<MediaItem> = coroutineScope {
         val trailers = async { runCatching { get("Items", itemId, "LocalTrailers", query = mapOf("userId" to userId)).decode<List<ItemDto>>().map { it.toMediaItem().copy(extraType = it.extraType?.let(::extraLabel) ?: "Trailer") } }.getOrDefault(emptyList()) }
         val features = async { runCatching { get("Items", itemId, "SpecialFeatures", query = mapOf("userId" to userId)).decode<List<ItemDto>>().map { it.toMediaItem() } }.getOrDefault(emptyList()) }

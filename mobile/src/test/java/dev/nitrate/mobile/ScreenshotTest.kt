@@ -1426,9 +1426,11 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.MovieNightScreen(actions)
     }
 
-    /** Discover on a film: its backdrop, facts and description, then Play, Details and Next. */
-    @Test fun discover() = shoot("phone-discover", setup = { c ->
-        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(titles = listOf(c.server.getItem("m1")), loading = false))
+    /** Browse more on Tonight's picks, on a film: why it's here, its backdrop, facts and description, then Play, Details and Next. */
+    @Test fun browseMore() = shoot("phone-browse-more", setup = { c ->
+        val film = c.server.getItem("m1")
+        val pick = dev.nitrate.core.nights.Pick(listOf(film), dev.nitrate.core.words.words("nights_why_because", "Interstellar"))
+        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(picks = listOf(pick), shown = mapOf(pick.id to film)))
     }) { actions -> dev.nitrate.mobile.ui.DiscoverScreen(actions) }
 
     /** Tonight's three: a film, a group's next part (Group · Will, never its unwatched name), a film from the queue. */

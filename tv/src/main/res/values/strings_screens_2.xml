@@ -315,7 +315,7 @@
     <string name="movie_night_person_you">%1$s (you)</string>
     <string name="movie_night_person_waiting">%1$s · waiting to join</string>
     <string name="movie_night_title">Tonight</string>
-    <string name="movie_night_discover">Discover</string>
+    <string name="movie_night_browse_more">Browse more</string>
     <string name="movie_night_who_is_here">Who is here</string>
     <string name="movie_night_from">From</string>
     <string name="movie_night_how_long">How long</string>

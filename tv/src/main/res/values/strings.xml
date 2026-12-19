@@ -207,8 +207,7 @@
     <string name="menu_stop_search">Search</string>
     <string name="menu_stop_home">Home</string>
     <string name="menu_stop_tonight">Tonight</string>
-    <string name="discover_finding">Finding films and shows…</string>
-    <string name="discover_none">No films or shows with artwork yet</string>
+    <string name="discover_none">Nothing more fits tonight\'s choices</string>
     <string name="discover_play">Play</string>
     <string name="discover_details">Details</string>
     <string name="discover_next">Next</string>

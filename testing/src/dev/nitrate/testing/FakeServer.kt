@@ -355,8 +355,6 @@ class FakeServer : MediaServer {
     }
 
     override suspend fun playlists() = listOf(MediaItem("p1", "Rainy day", ItemKind.PLAYLIST), MediaItem("p2", "Road trip", ItemKind.PLAYLIST))
-    /** Discover: the films and the show. */
-    override suspend fun discoverTitles(limit: Int) = films + series
     override suspend fun extras(itemId: String) =
         if (itemId == "m1") listOf(MediaItem("m1-trailer", "Trailer", ItemKind.VIDEO, extraType = "Trailer")) else emptyList()
     /** The signed-in account: an admin unless a test makes it a metadata editor ([signInAsEditor]). */

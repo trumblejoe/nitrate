@@ -58,4 +58,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Redesigned panels and menus from the design canvas the owner liked, not built yet: the two-column Sort and filter panel, the player's track pickers opening beside their button (the details looks' do: `AnchoredPanel`), and the phone details page and its More sheet redesign.
 - Try the details looks on real TVs: Moving artwork's drift and the drench colour on older and slower boxes (Fire TV), and the poster glow on Android 9–11.
 
-- Discover on a real Unraid server: confirm with the array spun down that a visit wakes no disk (artwork from Jellyfin's metadata and image cache on the cache pool), including a library set to save artwork into media folders.
+- Tonight's Browse more on a real Unraid server: confirm with the array spun down that a visit wakes no disk (artwork from Jellyfin's metadata and image cache on the cache pool), including a library set to save artwork into media folders.
