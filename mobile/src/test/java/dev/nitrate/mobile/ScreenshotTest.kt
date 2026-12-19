@@ -947,7 +947,8 @@ class ScreenshotTest {
     /** Timeline: the seasons as one bar, the episodes as large pictures in a row. */
     @Test fun seasonTimeline() {
         seasonLayout("timeline", dev.nitrate.core.pages.SeasonLayout.TIMELINE, "episode-strip")
-        compose.onAllNodesWithText("Episode details").onFirst().assertExists()
+        compose.onAllNodesWithText("Something flickers in booth 4.").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Play")).onFirst().assertExists()
     }
 
     @Test fun seasonGrid() {

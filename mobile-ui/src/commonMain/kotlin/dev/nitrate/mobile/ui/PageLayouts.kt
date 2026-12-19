@@ -237,18 +237,23 @@ internal fun EpisodePicture(actions: AppActions, episode: MediaItem, modifier: M
 
 /** An episode in a grid or a strip: its picture, name and "Next up · 24m"; tapping it does [onClick]. */
 @Composable
-internal fun EpisodeTile(actions: AppActions, episode: MediaItem, upNext: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, chosen: Boolean = false) {
+internal fun EpisodeTile(actions: AppActions, episode: MediaItem, upNext: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, chosen: Boolean = false, described: Boolean = false) {
     Column(
         modifier.clip(MaterialTheme.shapes.medium)
             .then(if (chosen) Modifier.border(2.dp, Color.White, MaterialTheme.shapes.medium) else Modifier)
             .pressable(onClick).padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        EpisodePicture(actions, episode, Modifier.fillMaxWidth())
-        Column(Modifier.padding(horizontal = 2.dp)) {
+        // Described (Timeline's chosen episode): Play on its picture and its description under its name, so
+        // everything about it sits together rather than in a block further down the page.
+        EpisodePicture(actions, episode, Modifier.fillMaxWidth(), play = described && chosen)
+        Column(Modifier.padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(episodeTitle(episode), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             episodeSubtitle(episode, upNext)?.let {
                 Text(it, style = MaterialTheme.typography.labelMedium, color = if (upNext) accentTextColor() else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            if (described && chosen) plotOf(episode)?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -309,13 +314,13 @@ internal fun EpisodeLine(actions: AppActions, episode: MediaItem, upNext: Boolea
 internal fun EpisodeStrip(actions: AppActions, listed: List<MediaItem>, upNext: MediaItem?, chosen: MediaItem?, onChoose: (MediaItem) -> Unit, tileWidth: Dp) {
     val start = listed.indexOfFirst { it.id == (chosen ?: upNext)?.id }.coerceAtLeast(0)
     val row = rememberLazyListState(start)
-    LazyRow(state = row, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+    LazyRow(state = row, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
         itemsIndexed(listed, key = { _, e -> "strip-${e.id}" }) { _, episode ->
             val isChosen = episode.id == chosen?.id
             val next = episode.id == upNext?.id
             // The next one larger, the ones already seen dimmed: where the season is at a glance.
             EpisodeTile(
-                actions, episode, upNext = next, chosen = isChosen,
+                actions, episode, upNext = next, chosen = isChosen, described = true,
                 modifier = Modifier.width(if (next) tileWidth * 1.25f else tileWidth)
                     .graphicsLayer { alpha = if (episode.user.played && !isChosen) 0.6f else 1f },
                 onClick = { if (isChosen) actions.open(episode, "ep-${episode.id}") else onChoose(episode) },

@@ -584,13 +584,12 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                             EpisodeLine(actions, spoilerSafe(episode), upNext = episode.id == upNextId, chosen = episode.id == shown, onClick = { chosenId = episode.id })
                         }
                     }
-                    // Timeline: large pictures in a row, the chosen one's details under them.
+                    // Timeline: large pictures in a row, the chosen one described under its own picture.
                     dev.nitrate.core.pages.SeasonLayout.TIMELINE -> item(key = "episode-strip") {
                         val safe = spoilerSafe(listed)
                         val chosen = safe.firstOrNull { it.id == chosenId } ?: safe.firstOrNull { it.id == upNextId } ?: safe.firstOrNull()
-                        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(Modifier.padding(top = 14.dp)) {
                             EpisodeStrip(actions, safe, safe.firstOrNull { it.id == upNextId }, chosen, onChoose = { chosenId = it.id }, tileWidth = if (wide) 300.dp else 260.dp)
-                            chosen?.let { EpisodePreview(actions, it, it.id == upNextId, withPicture = false) }
                         }
                     }
                     // Poster and grid: the season's poster and progress, then its episodes in a grid.

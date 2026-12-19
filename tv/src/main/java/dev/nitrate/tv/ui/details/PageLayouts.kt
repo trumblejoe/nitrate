@@ -418,9 +418,8 @@ private fun EpisodeAbout(episode: MediaItem, lines: Int, modifier: Modifier = Mo
 }
 
 /**
- * Timeline: the show's seasons as one bar across the page, each as wide as it is long and filled as
- * far as it's watched (moving along it switches season), then the season's episodes as large pictures
- * in a row, the focused one described under them.
+ * Timeline: the show's seasons as ringed numbers (moving along them switches season), then the season's
+ * episodes as large pictures in a row, the focused one described under its own name.
  */
 @Composable
 internal fun SeasonTimeline(
@@ -445,26 +444,35 @@ internal fun SeasonTimeline(
             modifier = Modifier.focusRestorer(here),
         ) {
             items(safe, key = { it.id }) { episode ->
-                // The next one larger; those already watched quieter, until focused.
+                // The next one larger; those already watched quieter, until focused. The focused one's description
+                // sits under its own name (room kept under every picture, so nothing moves): everything about an
+                // episode in one place, and Down goes straight on to the rest of the page.
                 val next = episode.id == upNext?.id
                 val quiet = episode.user.played && episode.id != focusedId
-                MediaCard(
-                    item = episode,
-                    imageUrl = repository.imageUrl(episode, ImageKind.PRIMARY, 480),
-                    width = if (next) 420.dp else 320.dp,
-                    aspectRatio = 16f / 9f,
-                    title = episodeTitle(episode),
-                    subtitle = episodeSubtitle(episode, upNext = episode.id == upNext?.id),
-                    onFocus = { focusedId = episode.id },
-                    onClick = { onOpen(episode) },
-                    onPlay = { if (episode.isPlayable) onPlay(episode, false) },
-                    modifier = (if (safe.isNotEmpty() && episode.id == safe[start].id) Modifier.focusRequester(here) else Modifier)
-                        .graphicsLayer { alpha = if (quiet) 0.6f else 1f },
-                )
+                val width = if (next) 420.dp else 320.dp
+                Column(Modifier.width(width).graphicsLayer { alpha = if (quiet) 0.6f else 1f }) {
+                    MediaCard(
+                        item = episode,
+                        imageUrl = repository.imageUrl(episode, ImageKind.PRIMARY, 480),
+                        width = width,
+                        aspectRatio = 16f / 9f,
+                        title = episodeTitle(episode),
+                        subtitle = episodeSubtitle(episode, upNext = episode.id == upNext?.id),
+                        onFocus = { focusedId = episode.id },
+                        onClick = { onOpen(episode) },
+                        onPlay = { if (episode.isPlayable) onPlay(episode, false) },
+                        modifier = if (safe.isNotEmpty() && episode.id == safe[start].id) Modifier.focusRequester(here) else Modifier,
+                    )
+                    val plot = plotOf(episode)?.takeIf { it.isNotBlank() && !descriptionHidden(episode) && !episode.spoiler }
+                    Text(
+                        if (episode.id == focusedId) plot.orEmpty() else "",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp).height(60.dp),
+                    )
+                }
             }
         }
-        val about = safe.firstOrNull { it.id == focusedId } ?: safe.getOrNull(start)
-        if (about != null) EpisodeAbout(about, lines = 2, modifier = Modifier.padding(horizontal = PagePadding).fillMaxWidth(0.62f))
     }
 }
 
