@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -176,7 +177,13 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
             val list = rememberLazyListState()
             PrefetchRows(list, s.rows, overrides, actions.server)
 
+            // A wide window (tablet, desktop): the title to carry on with stands large on the left, the rows beside it.
+            val window = dev.nitrate.mobile.platform.windowSizeDp()
+            val heroItems = if (window.width >= HERO_WIDTH && window.width > window.height) heroTitles(s.rows) else emptyList()
             TintedBackdrop(tint, modifier) {
+              Row(Modifier.fillMaxSize()) {
+                if (heroItems.isNotEmpty()) HomeHero(heroItems, actions, Modifier.width((window.width * 0.3f).coerceIn(320.dp, 440.dp)).fillMaxHeight())
+                Box(Modifier.weight(1f).fillMaxHeight()) {
                 PullToRefreshBox(isRefreshing = refreshing, onRefresh = { pulled = true; vm.refresh() }) {
                     // The list stops above the navigation and the bars over it (what's playing), so they never sit over
                     // a card; the backdrop still runs to the foot of the screen.
@@ -210,10 +217,85 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                     IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.home_screen_edit_home), tint = onPage()) }
                     IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage()) }
                 }
+                }
+              }
             }
         }
     }
     }
+}
+
+/** How wide a window must be before Home sets a title beside its rows. */
+private val HERO_WIDTH = 1000.dp
+
+/** The rows the hero draws from, in this order: what's under way, then what's next. */
+private val HERO_ROWS = listOf(dev.nitrate.core.rows.ContinueAndNext.KEY, "home/continue_watching", "home/next_up")
+
+/** The titles to carry on with (each once, up to eight) and the row each came from. */
+private fun heroTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
+    HERO_ROWS.mapNotNull { key -> rows.firstOrNull { it.key == key } }
+        .flatMap { row -> row.items.filter { it.isPlayable }.map { it to row } }
+        .distinctBy { it.first.id }
+        .take(8)
+
+/**
+ * Home's hero on a wide window: the title to carry on with, its artwork filling a third of the screen, with its name
+ * and Resume or Play. Swiped for the next one; its row's name sits at the top, in capitals as on the TV.
+ */
+@Composable
+private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, actions: AppActions, modifier: Modifier) {
+    val server = actions.server
+    val prefs = LocalDisplayPrefs.current
+    val items = spoilerSafe(titles.map { it.first })
+    val pager = androidx.compose.foundation.pager.rememberPagerState { items.size }
+    // Its right edge melts into the page's colour rather than ending on a line beside the rows.
+    Box(modifier.fadeEnd()) { AlwaysDark { Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }) { page ->
+            val item = items[page]
+            val sharedKey = "hero-${item.id}"
+            Box(Modifier.fillMaxSize().cardPress(actions, item) { actions.open(item, sharedKey) }) {
+                AsyncImage(
+                    server.fullShowcaseImage(item, portrait = true), contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().sharedArtwork(sharedKey).spoilerBlur(item),
+                )
+                // Shaded only where words sit: the row's name at the top, the title and buttons at the foot.
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to scrim(0.55f), 0.16f to Color.Transparent, 0.5f to Color.Transparent, 1f to scrim(0.95f))))
+                Column(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = ScreenPadding, end = ScreenPadding, bottom = NavBarClearance + 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    var logoFailed by remember(item.id) { mutableStateOf(false) }
+                    val logo = server.logoUrl(item)?.takeIf { prefs.logos && !logoFailed }
+                    if (logo != null) {
+                        AsyncImage(logo, item.displayTitle, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                            onSuccess = { if (unreadableLogo(it)) logoFailed = true }, onError = { logoFailed = true },
+                            modifier = Modifier.widthIn(max = 260.dp).heightIn(max = 88.dp))
+                    } else {
+                        Text(item.displayTitle, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                    item.episodeLabel?.let { Text(it, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    PillButton(
+                        if (item.user.positionMs > 0) stringResource(Res.string.home_screen_resume) else stringResource(Res.string.home_screen_play),
+                        Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) }, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+        Text(
+            titles[pager.currentPage.coerceIn(0, titles.lastIndex)].second.title.text().uppercase(),
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.85f),
+            modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBars).padding(start = ScreenPadding, top = 18.dp),
+        )
+        // Which one this is, as dots, when there's more than one.
+        if (items.size > 1) Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = NavBarClearance - 8.dp).clearAndSetSemantics { },
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            repeat(items.size) { i ->
+                Box(Modifier.size(if (i == pager.currentPage) 8.dp else 6.dp).background(Color.White.copy(alpha = if (i == pager.currentPage) 0.95f else 0.4f), androidx.compose.foundation.shape.CircleShape))
+            }
+        }
+    } } }
 }
 
 /** A page pinned to Home, shown as one of Home's sections: its rows under the wordmark and "Home ⌄". */
@@ -561,6 +643,20 @@ internal fun Modifier.fadeFoot(height: androidx.compose.ui.unit.Dp = 28.dp): Mod
                 androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - foot, endY = size.height),
                 topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - foot),
                 size = androidx.compose.ui.geometry.Size(size.width, foot),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+            )
+        }
+
+/** The last few dp on the right fading out, so a picture meets what's beside it softly. */
+private fun Modifier.fadeEnd(width: androidx.compose.ui.unit.Dp = 56.dp): Modifier =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val edge = width.toPx()
+            drawRect(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = size.width - edge, endX = size.width),
+                topLeft = androidx.compose.ui.geometry.Offset(size.width - edge, 0f),
+                size = androidx.compose.ui.geometry.Size(edge, size.height),
                 blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
             )
         }

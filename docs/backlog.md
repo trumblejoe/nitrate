@@ -62,3 +62,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Try the two-column Sort & filter with a D-pad on real TVs (moving through the parts redraws the choices; whether that feels quick enough on a Fire TV) and with touch on phones and tablets.
 - Sort & filter: counts beside each choice (how many titles each would leave), offered in the design canvas; it needs a count per choice from the server, so it waits on a cheap way to ask (Jellyfin's filters endpoint gives names, not counts).
 - Try the details looks on real TVs: Moving artwork's drift and the drench colour on older and slower boxes (Fire TV), and the poster glow on Android 9–11.
+- TV full-art Home: a Resume/Play button on the hero was offered and not chosen (OK opens details, Play plays; a button would muddle that).
+- TV Stacked layout: the owner reports layout and functional problems; ask what goes wrong and fix them.
+- Tablet Home hero: try on a real tablet and iPad (swiping, size beside the rail, portrait shows no hero).
