@@ -355,6 +355,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="nights_why_unseen">Nobody here has seen it</string>
     <!-- Movie night: from the queue -->
     <string name="nights_why_queue">From tonight's queue, added by %1$s</string>
+    <string name="nights_show_plots">Show plots</string>
+    <string name="nights_plot_overviews">Plot overviews</string>
+    <string name="nights_no_plot">No plot overview to show.</string>
     <!-- Watch groups: notifications and what the apps say after a choice (app-core partners, notifications) -->
     <string name="notify_invite_title">Watch with them?</string>
     <string name="notify_request_title">Watch %1$s together?</string>

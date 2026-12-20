@@ -39,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nitrate.android.nights.NightPlay
@@ -131,6 +133,8 @@ fun MovieNightScreen(actions: AppActions) {
     }
     val gap = Arrangement.spacedBy(8.dp)
     val night = state.night
+    var plots by remember { mutableStateOf(false) }
+    if (plots && state.picks.isNotEmpty()) PlotsSheet(state.picks, safe, onPlay = { plots = false; play(it) }, onDismiss = { plots = false })
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
         contentPadding = PaddingValues(ScreenPadding),
@@ -219,6 +223,7 @@ fun MovieNightScreen(actions: AppActions) {
             item {
                 FlowRow(horizontalArrangement = gap) {
                     if (state.anyVotes) Button(onClick = { nights.winner()?.let(::play) }) { Text(stringResource(Res.string.movie_night_play_winner)) }
+                    if (state.picks.isNotEmpty()) OutlinedButton(onClick = { plots = true }) { Text(dev.nitrate.core.nights.PickPlots.button.text()) }
                     OutlinedButton(onClick = nights::deal, enabled = !state.dealing) { Text(if (state.dealing) stringResource(Res.string.movie_night_dealing) else stringResource(Res.string.movie_night_deal_again)) }
                     if (!easy) OutlinedButton(onClick = nights::change) { Text(stringResource(Res.string.movie_night_change)) }
                 }
@@ -249,6 +254,38 @@ fun MovieNightScreen(actions: AppActions) {
                         Text(stringResource(Res.string.movie_night_guest_line, g.name), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         TextButton(onClick = { nights.removeGuest(g.id) }, modifier = Modifier.semantics { contentDescription = removeGuestDescription }) { Text(stringResource(Res.string.movie_night_remove)) }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Show plots (core `PickPlots`, shared with the TV): the picks' plot overviews together in a sheet, so they can be
+ * compared before voting, each with its name, facts line and Play (through the same path as the pick's own Play).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PlotsSheet(picks: List<Pick>, safe: List<MediaItem>, onPlay: (Pick) -> Unit, onDismiss: () -> Unit) {
+    val plots = safe.map { plotOf(it) }
+    val entries = dev.nitrate.core.nights.PickPlots.entries(picks, plots)
+    NitrateSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = ScreenPadding).padding(top = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text(dev.nitrate.core.nights.PickPlots.heading.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            entries.forEach { entry ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(entry.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(entry.facts.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        entry.plot.text(), style = MaterialTheme.typography.bodyMedium,
+                        color = if (entry.hasPlot) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                    val playDescription = stringResource(Res.string.movie_night_play_title, entry.title)
+                    TextButton(onClick = { onPlay(entry.pick) }, modifier = Modifier.semantics { contentDescription = playDescription }) { Text(stringResource(Res.string.movie_night_play)) }
                 }
             }
         }

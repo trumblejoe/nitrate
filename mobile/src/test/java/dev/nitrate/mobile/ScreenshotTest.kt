@@ -1508,6 +1508,27 @@ class ScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
     }) { actions -> dev.nitrate.mobile.ui.MovieNightScreen(actions) }
 
+    /** Show plots: the picks' plot overviews together in a sheet (core `PickPlots`), one kept back saying so. */
+    @Test fun movieNightPlots() = shoot("phone-movie-night-plots", setup = { c ->
+        c.refreshCompanionForTests()
+        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13",
+            overview = "A linguist is recruited by the military to talk with the visitors whose ships have landed across the world.")
+        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG",
+            overview = "Paddington takes on odd jobs to buy the perfect present for his aunt's birthday, until it is stolen.")
+        val bare = dev.nitrate.core.model.MediaItem("m3", "Silver Screen", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2019, runtimeMs = 98 * 60_000L)
+        c.movieNights.showForTests(nightState().copy(picks = listOf(
+            dev.nitrate.core.nights.Pick(listOf(film), dev.nitrate.core.words.words("nights_why_because", "Interstellar")),
+            dev.nitrate.core.nights.Pick(listOf(queued), dev.nitrate.core.words.words("nights_why_queue", "Priya"), fromQueue = true),
+            dev.nitrate.core.nights.Pick(listOf(bare), dev.nitrate.core.words.words("nights_why_because", "Arrival")),
+        )))
+    }, act = {
+        compose.onNode(androidx.compose.ui.test.hasText("Show plots") and androidx.compose.ui.test.hasClickAction()).performScrollTo().performClick()
+        compose.waitForIdle()
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Plot overviews")).fetchSemanticsNodes().isNotEmpty()) { "the sheet opened" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("A linguist", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "a pick's plot" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("No plot overview to show.")).fetchSemanticsNodes().isNotEmpty()) { "a pick without one says so" }
+    }) { actions -> dev.nitrate.mobile.ui.MovieNightScreen(actions) }
+
     private fun hostedNight() = dev.nitrate.core.nights.ServerNight(
         "n1", "Joe", isHost = true, joined = true,
         here = listOf(dev.nitrate.core.nights.NightMember("user-1", "Joe")),
