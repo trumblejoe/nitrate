@@ -98,6 +98,13 @@ class MovieNightTest {
         assertTrue(again[2] in first, "then one from before, so it still deals three")
     }
 
+    @Test fun dealAgainRunsOutWhenFewerThanThreeFittingAreLeft() {
+        val all = (1..5).map { c(film("f$it", 90, rating = 9f - it)) } + c(film("long", 300))
+        assertFalse(Deal.exhausted(all, NightTime.TWO_HOURS, Mood.ANYTHING, emptySet()))
+        assertFalse(Deal.exhausted(all, NightTime.TWO_HOURS, Mood.ANYTHING, setOf("f1", "f2")), "three that fit are left")
+        assertTrue(Deal.exhausted(all, NightTime.TWO_HOURS, Mood.ANYTHING, setOf("f1", "f2", "f3")), "a film too long for tonight doesn't count")
+    }
+
     @Test fun reasonsAndTasteLeadTheOrder() {
         val taste = Taste.of(listOf(diary("Comedy", 10), diary("Comedy", 9), diary("Horror", 2), diary("Horror", 1)))
         assertTrue(taste.genres.getValue("comedy") > 0.7)

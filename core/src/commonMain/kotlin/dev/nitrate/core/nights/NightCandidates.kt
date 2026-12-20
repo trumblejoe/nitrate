@@ -22,7 +22,7 @@ import kotlinx.coroutines.coroutineScope
  */
 object NightCandidates {
     const val FILMS = 60
-    const val SHOWS = 6
+    const val SHOWS = 24
     const val RECENT = 5
 
     /** The fewest asked of each library when several share the handful. */

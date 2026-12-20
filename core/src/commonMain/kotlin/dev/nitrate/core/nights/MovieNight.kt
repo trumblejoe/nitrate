@@ -255,8 +255,7 @@ object Deal {
             picks += Pick(c.parts, words("nights_why_queue", q.addedBy ?: words("night_a_guest")), c.groupId, fromQueue = true, groupTitleId = c.groupTitleId)
             titles += c.titleId
         }
-        val fitting = candidates.mapNotNull { fitted(it, time) }.filter { mood.fits(it.first, it.showGenres) && age.fits(it.rating, scale) }
-        val (fresh, again) = fitting.partition { it.first.id !in dealtBefore }
+        val (fresh, again) = fitting(candidates, time, mood, age, scale).partition { it.first.id !in dealtBefore }
         for (c in fresh.sortedByDescending { score(it, taste, seed) } + again.sortedByDescending { score(it, taste, seed) }) {
             if (picks.size >= COUNT) break
             if (!titles.add(c.titleId)) continue
@@ -265,6 +264,22 @@ object Deal {
         }
         return picks
     }
+
+    /**
+     * Whether Deal again has run out: fewer than [COUNT] titles that fit the time, [mood] and [age]
+     * haven't been dealt yet tonight, so a fresh random batch should be gathered before dealing.
+     */
+    fun exhausted(
+        candidates: List<Candidate>,
+        time: NightTime,
+        mood: Mood,
+        dealtBefore: Set<String>,
+        age: AgeLimit = AgeLimit.ANY,
+        scale: dev.nitrate.core.family.RatingScale = dev.nitrate.core.family.RatingScale.BUILT_IN,
+    ): Boolean = fitting(candidates, time, mood, age, scale).filter { it.first.id !in dealtBefore }.distinctBy { it.titleId }.size < COUNT
+
+    private fun fitting(candidates: List<Candidate>, time: NightTime, mood: Mood, age: AgeLimit, scale: dev.nitrate.core.family.RatingScale) =
+        candidates.mapNotNull { fitted(it, time) }.filter { mood.fits(it.first, it.showGenres) && age.fits(it.rating, scale) }
 
     /** [c] cut to the parts that fit [time] (at least its first), or null when even that doesn't. */
     fun fitted(c: Candidate, time: NightTime): Candidate? {

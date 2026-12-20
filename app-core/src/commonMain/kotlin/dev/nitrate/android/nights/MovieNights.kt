@@ -231,7 +231,7 @@ class MovieNights(
 
     private fun rulesOf(s: NightState, open: Boolean) = GuestRules(s.from.toList(), s.age.maxAge, open)
 
-    /** Deals three (Deal again: the ones just dealt go last). */
+    /** Deals three (Deal again: the ones dealt before go last; once everything that fits has been dealt, a fresh random batch is gathered). */
     fun deal() {
         if (job?.isActive == true) return
         val s = stateFlow.value
@@ -240,22 +240,35 @@ class MovieNights(
             // From: only the libraries ticked (null: all of them, so a collection's next film may come from any).
             val from = s.libraryItems.filter { it.id in s.from }.takeIf { it.size < s.libraryItems.size }
             val key = Triple(s.here, s.from, s.watched)
-            val gatheredNow = gathered?.takeIf { it.first == key }?.second
-                ?: NightCandidates.gather(server, partners(), standings(), s.here, from = from, watched = s.watched).also { gathered = key to it }
+            suspend fun batch() = NightCandidates.gather(server, partners(), standings(), s.here, from = from, watched = s.watched)
+            var gatheredNow = gathered?.takeIf { it.first == key }?.second ?: batch().also { gathered = key to it }
             // The host's own playlists under way: each one's next entry as a pick, the entries after it held back.
             val own = runCatching { ownPlaylists() }.getOrDefault(emptyList())
             val ahead = own.flatMap { it.ahead }.toSet()
-            val candidates = (own.map { Candidate(listOf(it.next), playlist = it.name, fresh = !it.next.user.played) } + gatheredNow)
-                .filterNot { it.first.id in ahead }.distinctBy { it.first.id }
             val night = stateFlow.value.night
-            // On the Companion, for everyone here, the host included: what everyone can open, what nobody has yet to reach
-            // in a playlist or collection they're partway through, and Watched before. Else the host's own Watched alone.
-            val narrowed = if (night != null) runCatching { server.narrowNight(night.id, candidates.map { it.first.id }, s.watched) }.getOrNull() else null
-            val pool = if (narrowed != null) {
-                val keep = narrowed.keep.toSet()
-                candidates.filter { it.first.id in keep }.map { it.copy(fresh = it.first.id in narrowed.fresh) }
-            } else {
-                candidates.filter { s.watched.keepsAlone(it.first.user.played) }
+            suspend fun poolOf(gathered: List<Candidate>): List<Candidate> {
+                val candidates = (own.map { Candidate(listOf(it.next), playlist = it.name, fresh = !it.next.user.played) } + gathered)
+                    .filterNot { it.first.id in ahead }.distinctBy { it.first.id }
+                // On the Companion, for everyone here, the host included: what everyone can open, what nobody has yet to reach
+                // in a playlist or collection they're partway through, and Watched before. Else the host's own Watched alone.
+                val narrowed = if (night != null) runCatching { server.narrowNight(night.id, candidates.map { it.first.id }, s.watched) }.getOrNull() else null
+                return if (narrowed != null) {
+                    val keep = narrowed.keep.toSet()
+                    candidates.filter { it.first.id in keep }.map { it.copy(fresh = it.first.id in narrowed.fresh) }
+                } else {
+                    candidates.filter { s.watched.keepsAlone(it.first.user.played) }
+                }
+            }
+            val scale = ratingScale()
+            var pool = poolOf(gatheredNow)
+            // Deal again has shown everything that fits: a fresh random batch joins the earlier ones (a few requests, only on this press).
+            if (dealtBefore.isNotEmpty() && Deal.exhausted(pool, s.time, s.mood, dealtBefore, s.age, scale)) {
+                val more = (gatheredNow + batch()).distinctBy { it.first.id }
+                if (more.size > gatheredNow.size) {
+                    gatheredNow = more
+                    gathered = key to more
+                    pool = poolOf(more)
+                }
             }
             val t = taste ?: ((if (diaryOn()) runCatching { Taste.of(server.diary()) }.getOrNull() else null) ?: Taste()).also { taste = it }
             val queued = queuedCandidates(night)
@@ -264,7 +277,7 @@ class MovieNights(
                 queue = night?.queue.orEmpty().mapIndexed { i, q -> q.asQueued(i) },
                 queued = { q -> queued[q.id] },
                 dealtBefore = dealtBefore.toSet(), seed = round++,
-                age = s.age, scale = ratingScale(),
+                age = s.age, scale = scale,
             )
             val picks = NightCandidates.filledOut(server, dealt, s.time).let { all -> shown(all.map { it.item }).map { it.id }.toSet().let { keep -> all.filter { it.item.id in keep } } }
             dealtBefore += picks.map { it.id }
