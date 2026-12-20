@@ -90,7 +90,15 @@ private fun label(p: NightPerson, first: Boolean) = when {
 @Composable
 private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onToggle: (String) -> Unit, onTime: (NightTime) -> Unit, onMood: (Mood) -> Unit, onAge: (dev.nitrate.core.nights.AgeLimit) -> Unit, onLibrary: (String) -> Unit, onGuestsOpen: (Boolean) -> Unit, onQueue: () -> Unit) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(state.people.isNotEmpty()) { if (state.people.isNotEmpty()) runCatching { first.requestFocus() } }
+    var landed by remember { mutableStateOf(false) }
+    LaunchedEffect(state.people.isNotEmpty()) {
+        if (state.people.isEmpty()) return@LaunchedEffect
+        for (wait in longArrayOf(0, 16, 50, 100, 200, 400)) {
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            if (landed) return@LaunchedEffect
+            runCatching { first.requestFocus() }
+        }
+    }
     val gap = Arrangement.spacedBy(10.dp)
     Row(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         Column(Modifier.weight(1.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -99,7 +107,7 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
             FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
                 state.people.forEachIndexed { i, p ->
                     val on = p.id in state.here || p.kind == NightPerson.Kind.WAITING
-                    FilterChip(on, onClick = { onToggle(p.id) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(label(p, i == 0)) }
+                    FilterChip(on, onClick = { onToggle(p.id) }, modifier = if (i == 0) Modifier.focusRequester(first).onFocusChanged { if (it.isFocused) landed = true } else Modifier) { Text(label(p, i == 0)) }
                 }
                 state.night?.guests?.takeIf { it.isNotEmpty() }?.let { g -> Text(pluralStringResource(R.plurals.movie_night_guests, g.size, g.size), style = MaterialTheme.typography.bodyMedium) }
             }
@@ -159,7 +167,16 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
     var focused by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     BackHandler { nights.change() }
-    LaunchedEffect(state.picks) { runCatching { if (state.picks.isEmpty()) dealAgain.requestFocus() else first.requestFocus() } }
+    // Focus is asked over the first frames until the first pick (or Deal again, with none) has it: asked once, while
+    // the page is still being placed, it can land nowhere, and the remote's first press then goes anywhere.
+    var landed by remember(state.picks) { mutableStateOf(false) }
+    LaunchedEffect(state.picks) {
+        for (wait in longArrayOf(0, 16, 50, 100, 200, 400)) {
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            if (landed) return@LaunchedEffect
+            runCatching { if (state.picks.isEmpty()) dealAgain.requestFocus() else first.requestFocus() }
+        }
+    }
     fun play(pick: Pick) {
         when (val how = nights.playAs(pick)) {
             is NightPlay.Individual -> onPlay(pick.item)
@@ -171,6 +188,8 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
         }
     }
     val tally = state.tally()
+    var plots by remember { mutableStateOf(false) }
+    if (plots) PlotsPanel(state.picks, safe, startAt = focused, onPlay = { plots = false; play(it) }, onDismiss = { plots = false })
     Column(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Text(stringResource(R.string.movie_night_tonights_three), style = MaterialTheme.typography.headlineMedium)
@@ -194,7 +213,7 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
                         onClick = { play(pick) }, onPlay = { play(pick) },
                         onFocus = { focused = pick.id },
                         modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier)
-                            .onFocusChanged { if (it.isFocused) focused = pick.id }
+                            .onFocusChanged { if (it.isFocused) { focused = pick.id; landed = true } }
                             .semantics { contentDescription = pickDescription },
                     )
                     Text(pick.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -209,9 +228,53 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (state.anyVotes) Button(onClick = { nights.winner(focused)?.let(::play) }) { Text(stringResource(R.string.movie_night_play_winner)) }
-            OutlinedButton(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.focusRequester(dealAgain)) { Text(if (state.dealing) stringResource(R.string.movie_night_dealing) else stringResource(R.string.movie_night_deal_again)) }
+            if (state.picks.isNotEmpty()) OutlinedButton(onClick = { plots = true }) { Text(stringResource(R.string.movie_night_show_plots)) }
+            OutlinedButton(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.focusRequester(dealAgain).onFocusChanged { if (it.isFocused) landed = true }) { Text(if (state.dealing) stringResource(R.string.movie_night_dealing) else stringResource(R.string.movie_night_deal_again)) }
             state.night?.let { n -> if (!easy) OutlinedButton(onClick = onQueue) { Text(stringResource(R.string.movie_night_queue_count, n.queue.size)) } }
             if (!easy) OutlinedButton(onClick = nights::change) { Text(stringResource(R.string.movie_night_change)) }
+        }
+    }
+}
+
+/**
+ * Show plots: the three picks' plot overviews side by side in a panel, so they can be compared before voting.
+ * Each is a stop of its own (focus starts on the pick last focused on the page, and moving through them scrolls
+ * the panel); OK on one plays it, as its card does. A plot What's shown or spoilers keep back says so instead.
+ */
+@Composable
+private fun PlotsPanel(picks: List<Pick>, safe: List<MediaItem>, startAt: String?, onPlay: (Pick) -> Unit, onDismiss: () -> Unit) {
+    val start = remember { FocusRequester() }
+    // The panel's window opens over the first frames: focus is asked until it lands.
+    var landed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { repeat(20) { if (landed) return@LaunchedEffect; runCatching { start.requestFocus() }; kotlinx.coroutines.delay(50) } }
+    val startIndex = picks.indexOfFirst { it.id == startAt }.coerceAtLeast(0)
+    dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 640) {
+        Text(stringResource(R.string.movie_night_plots_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+        picks.forEachIndexed { i, pick ->
+            val shown = safe.getOrElse(i) { pick.item }
+            val plot = dev.nitrate.tv.ui.partners.plotOf(shown)
+            androidx.tv.material3.Surface(
+                onClick = { onPlay(pick) },
+                shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
+                colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    focusedContainerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
+                    contentColor = MaterialTheme.colorScheme.onSurface, focusedContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                modifier = Modifier.fillMaxWidth().then(if (i == startIndex) Modifier.focusRequester(start).onFocusChanged { if (it.isFocused) landed = true } else Modifier),
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(pick.title, style = MaterialTheme.typography.titleLarge)
+                    Text(pick.facts.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        plot ?: stringResource(R.string.movie_night_no_plot),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (plot == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
         }
     }
 }

@@ -2115,7 +2115,7 @@ class TvScreenshotTest {
             row("library/x/next_up", "Next Up", 5),
         ))
         fun focusedOn(n: Int) = compose.onAllNodes(androidx.compose.ui.test.isFocused() and
-            androidx.compose.ui.test.hasContentDescription("Ep $n")).fetchSemanticsNodes().isNotEmpty()
+            androidx.compose.ui.test.hasContentDescription("Show, season 1, episode $n")).fetchSemanticsNodes().isNotEmpty()
         // Named apart from the class's settle(ms): an Int argument would pick this one.
         fun waitForFocusOn(on: Int) {
             runCatching { compose.waitUntil(timeoutMillis = 10_000) { settle(100L); focusedOn(on) } }
@@ -4928,6 +4928,8 @@ class TvScreenshotTest {
      */
     @Test fun movieNightPicks() = shoot("tv-movie-night-picks", setup = { c -> picksNight(c) }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() } }
+        // Focus lands on the first pick by itself, so the remote's first press moves from there.
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("Arrival", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "focus starts on the first pick: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the group's part says Group" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Play the winner")).fetchSemanticsNodes().isNotEmpty()) { "votes in: Play the winner" }
@@ -4943,18 +4945,35 @@ class TvScreenshotTest {
     /** Down from the picks reaches the buttons under them (Play the winner first), not something above. */
     @Test fun movieNightPicksDownToButtons() = shoot("tv-movie-night-picks-buttons", setup = { c -> picksNight(c) }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() } }
-        press("right", "down")
-        check(focusedIs("Play the winner")) { "down from a pick: ${focusedNodes()}" }
+        press("down")
+        check(focusedIs("Play the winner")) { "down from the first pick: ${focusedNodes()}" }
         press("right")
-        check(focusedIs("Deal again")) { "right along the buttons: ${focusedNodes()}" }
+        check(focusedIs("Show plots")) { "right along the buttons: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+
+    /** Show plots: the picks' plot overviews in a panel, focus on the pick last focused, OK playing it. */
+    @Test fun movieNightPlots() = shoot("tv-movie-night-plots", setup = { c -> picksNight(c) }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() } }
+        press("right")
+        // The pick focused on the page (its card says its title first), which the panel should start on.
+        val on = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first()
+            .config.let { c -> if (androidx.compose.ui.semantics.SemanticsProperties.ContentDescription in c) c[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription] else null }?.firstOrNull().orEmpty().substringBefore(",")
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("The Night Reel", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "right from the first pick: ${focusedNodes()}" }
+        press("down")
+        chooseExact("Show plots")
+        settle(600)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Plot overviews")).fetchSemanticsNodes().isNotEmpty()) { "the panel opened" }
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("The Night Reel", substring = true) and androidx.compose.ui.test.hasText("The projectionist", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "starts on the pick last focused: ${focusedNodes()}" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("A linguist", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "every pick's plot is there" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
     private suspend fun picksNight(c: AppContainer) {
         c.refreshCompanionForTests()
-        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13")
-        val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L)
+        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13", overview = "A linguist is recruited by the military to talk with the visitors whose ships have landed across the world.")
+        val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L, overview = "The projectionist finds a reel nobody remembers loading.")
         val ep5 = ep.copy(id = "s1e5", name = "Everything Changes", indexNumber = 5)
-        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG")
+        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG", overview = "Paddington takes on odd jobs to buy the perfect present for his aunt's birthday, until it is stolen.")
         c.movieNights.showForTests(nightState().copy(
             picks = listOf(
                 dev.nitrate.core.nights.Pick(listOf(film), dev.nitrate.core.words.words("nights_why_because", "Interstellar")),

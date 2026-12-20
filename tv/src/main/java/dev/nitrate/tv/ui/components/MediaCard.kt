@@ -108,7 +108,7 @@ fun MediaCard(
                 if (imageUrl != null) {
                     AsyncImage(
                         imageUrl,
-                        contentDescription = item.name,
+                        contentDescription = item.spokenTitle,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().then(if (dev.nitrate.tv.ui.partners.spoilerStill(item)) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier),
                     )

@@ -337,6 +337,9 @@
     <string name="movie_night_pick_description">%1$s. %2$s. Play it</string>
     <string name="movie_night_play_winner">Play the winner</string>
     <string name="movie_night_deal_again">Deal again</string>
+    <string name="movie_night_show_plots">Show plots</string>
+    <string name="movie_night_plots_title">Plot overviews</string>
+    <string name="movie_night_no_plot">No plot overview to show.</string>
     <string name="movie_night_change">Change the guests, time or mood</string>
     <string name="movie_night_queue_title">Tonight\'s queue</string>
     <string name="movie_night_queue_empty">Nothing queued yet. Guests add titles from their phones.</string>
