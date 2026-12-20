@@ -297,7 +297,7 @@ class MovieNights(
             async {
                 runCatching {
                     val item = server.getItem(q.itemId)
-                    val first = if (item.kind == ItemKind.SERIES) server.nextUpFor(item.id) else item
+                    val first = if (item.kind == ItemKind.SERIES) dev.nitrate.core.playback.PlayTargets.nextOf(server, item.id) else item
                     first?.let { q.itemId to Candidate(listOf(it), showGenres = item.genres, showRating = item.officialRating) }
                 }.getOrNull()
             }
@@ -363,7 +363,7 @@ class MovieNights(
     /** A queued title as it plays: a film itself, a show its next part. */
     suspend fun playable(itemId: String): MediaItem? = runCatching {
         val item = server.getItem(itemId)
-        if (item.kind == ItemKind.SERIES) server.nextUpFor(item.id) else item
+        if (item.kind == ItemKind.SERIES) dev.nitrate.core.playback.PlayTargets.nextOf(server, item.id) else item
     }.getOrNull()
 
     // ---- News, and phones asked to join ----

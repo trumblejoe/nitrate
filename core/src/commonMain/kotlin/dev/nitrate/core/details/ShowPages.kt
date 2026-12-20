@@ -8,6 +8,16 @@ import dev.nitrate.core.model.MediaItem
 /** A show's and a season's pages: what Play says, and how far through each season is (no I/O). */
 object ShowPages {
     /**
+     * Which of [seasons] a show's page opens on for its next episode [next]: its own season, or for a
+     * special placed in the watch order the season it airs in (whose list holds it); -1 when none.
+     */
+    fun seasonIndexOf(seasons: List<MediaItem>, next: MediaItem): Int {
+        val placedIn = next.takeIf { it.seasonNumber == 0 }?.let { it.airsBeforeSeason ?: it.airsAfterSeason }
+        if (placedIn != null) seasons.indexOfFirst { (it.indexNumber ?: it.seasonNumber) == placedIn }.takeIf { it >= 0 }?.let { return it }
+        return seasons.indexOfFirst { it.id == next.seasonId }
+    }
+
+    /**
      * A show's seasons as its pages list them: Specials (season 0) after the numbered seasons, since
      * they're extras rather than where the show starts; the rest in the server's order.
      */

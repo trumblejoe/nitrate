@@ -270,7 +270,7 @@ class FakeServer : MediaServer {
     }
     override suspend fun seasons(seriesId: String) = seasonList
     override suspend fun episodes(seriesId: String, seasonId: String) = (seasonId.removePrefix("season-").toIntOrNull() ?: 2).let { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } }
-    override suspend fun allEpisodes(seriesId: String) = (1..3).flatMap { s -> (1..6).map { episode(s, it, s < 2) } } + special
+    override suspend fun allEpisodes(seriesId: String) = (1..3).flatMap { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } } + special
     /** The next new episode: S3:E7, on 4 Jan 2030. */
     override suspend fun nextAiring(seriesId: String) = episode(3, 7, false).copy(premiereDateMs = 1_893_715_200_000L, isMissing = true)
     /** Maya from the start; Sam first turns up in S2:E4, the first episode not watched yet. */

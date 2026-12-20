@@ -5416,7 +5416,7 @@ class TvScreenshotTest {
         compose.onAllNodesWithText("Next: S3:E7 · Fri 4 Jan", substring = true).onFirst().assertExists()
         // Where it airs shares the airing line.
         compose.onAllNodesWithText("Sundays 21:00   ·   Next: S3:E7 · Fri 4 Jan   ·   Nitrate Pictures · Created by Lena Frame", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("7 of 19 watched", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("10 of 19 watched", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("left", substring = true).onFirst().assertExists()
     }
 
@@ -5428,7 +5428,7 @@ class TvScreenshotTest {
         listOf("Continuing", "Created by", "left", "Ends").forEach { gone ->
             check(compose.onAllNodesWithText(gone, substring = true).fetchSemanticsNodes().isEmpty()) { "Minimal still shows \"$gone\"" }
         }
-        // How far through the show ("7 of 19 watched"); the Mark watched button stays.
+        // How far through the show ("10 of 19 watched"); the Mark watched button stays.
         val progress = Regex("""\d+ of \d+ watched""")
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("watched", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
             .none { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }.orEmpty().any { progress.containsMatchIn(it.text) } }) { "Minimal still shows the show's progress" }
@@ -5438,7 +5438,7 @@ class TvScreenshotTest {
         shoot("tv-series-no-time-left", setup = { c ->
             c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsOff = setOf(dev.nitrate.core.details.DetailsPart.TIME_LEFT)))
         }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
-        compose.onAllNodesWithText("7 of 19 watched", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("10 of 19 watched", substring = true).onFirst().assertExists()
         check(compose.onAllNodesWithText("left", substring = true).fetchSemanticsNodes().isEmpty()) { "time left still shown" }
     }
 

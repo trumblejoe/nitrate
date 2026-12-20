@@ -1,12 +1,13 @@
 package dev.nitrate.core.playback
 
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.episodes.UpNext
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 
 /**
  * What Play on a card means for things that aren't played themselves: a show plays its next
- * episode (the server's Next Up for it, resuming), else its first season's first (Specials come last); a season its first episode not
+ * episode in watch order (resuming; a special placed before it included), else, all watched, the first in watch order; a season its first episode not
  * watched yet, else its first. Anything else plays as it is.
  */
 object PlayTargets {
@@ -14,15 +15,29 @@ object PlayTargets {
     fun needsEpisode(item: MediaItem): Boolean = item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON
 
     suspend fun episodeFor(server: MediaServer, item: MediaItem): MediaItem? = when (item.kind) {
-        ItemKind.SERIES -> runCatching { server.nextUpFor(item.id) }.getOrNull()
-            // Never a special: the first numbered season (Specials only when there's nothing else).
-            ?: firstOf(server, item.id, dev.nitrate.core.details.ShowPages.specialsLast(runCatching { server.seasons(item.id) }.getOrDefault(emptyList())).firstOrNull()?.id)
+        ItemKind.SERIES -> {
+            val episodes = runCatching { server.allEpisodes(item.id) }.getOrDefault(emptyList())
+            if (episodes.isNotEmpty()) UpNext.fromNext(episodes).firstOrNull() ?: UpNext.inOrder(episodes).firstOrNull()
+            // The episodes couldn't be read: the server's Next Up, else the first numbered season's first.
+            else runCatching { server.nextUpFor(item.id) }.getOrNull()
+                ?: firstOf(server, item.id, dev.nitrate.core.details.ShowPages.specialsLast(runCatching { server.seasons(item.id) }.getOrDefault(emptyList())).firstOrNull()?.id)
+        }
         ItemKind.SEASON -> {
             val seriesId = item.seriesId ?: return null
             val episodes = runCatching { server.episodes(seriesId, item.id) }.getOrDefault(emptyList()).filterNot { it.isMissing }
             pick(episodes)
         }
         else -> item
+    }
+
+    /**
+     * A show's next episode in watch order (resuming one partway; a special placed before it
+     * included), null when it's all watched. Jellyfin's Next Up skips placed specials, so it's
+     * asked only when the episodes can't be read. Everything offering a show's next episode goes by this.
+     */
+    suspend fun nextOf(server: MediaServer, seriesId: String): MediaItem? {
+        val episodes = runCatching { server.allEpisodes(seriesId) }.getOrDefault(emptyList())
+        return if (episodes.isNotEmpty()) UpNext.fromNext(episodes).firstOrNull() else runCatching { server.nextUpFor(seriesId) }.getOrNull()
     }
 
     private suspend fun firstOf(server: MediaServer, seriesId: String, seasonId: String?): MediaItem? {

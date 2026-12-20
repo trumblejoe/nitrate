@@ -163,7 +163,7 @@ class Trips(
     /** The original's bitrate (and runtime when missing) from one of the pick's files, for its size at Original. */
     private suspend fun withSize(pick: TripPick): TripPick {
         val sample = when (pick.kind) {
-            PickKind.SHOW -> runCatching { server.nextUpFor(pick.seriesId ?: pick.id) }.getOrNull()?.id
+            PickKind.SHOW -> dev.nitrate.core.playback.PlayTargets.nextOf(server, pick.seriesId ?: pick.id)?.id
             PickKind.TITLE -> pick.id
             else -> null
         } ?: return pick

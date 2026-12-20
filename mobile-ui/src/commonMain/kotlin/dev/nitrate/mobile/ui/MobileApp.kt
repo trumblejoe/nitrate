@@ -266,8 +266,7 @@ class AppActions(
         when {
             item.isPlayable -> play(item, false)
             item.kind == ItemKind.SERIES -> scope.launch {
-                val next = runCatching { server.nextUpFor(item.id) }.getOrNull()
-                    ?: runCatching { server.allEpisodes(item.id).firstOrNull { !it.user.played } }.getOrNull()
+                val next = dev.nitrate.core.playback.PlayTargets.episodeFor(server, item)
                 // A watch group's card plays from that group's card.
                 if (next != null) play(next.copy(watchGroupId = item.watchGroupId), false) else open(item)
             }

@@ -127,7 +127,7 @@ class DetailsViewModel(
             val states = if (ids.isEmpty()) emptyMap() else runCatching { repository.userStates(ids) }.getOrDefault(emptyMap())
             fun List<MediaItem>.fresh() = map { e -> states[e.id]?.let { e.copy(user = it) } ?: e }
             // A show's next episode may have moved on.
-            val nextUp = if (item.kind == ItemKind.SERIES) runCatching { repository.nextUpFor(item.id) }.getOrNull() ?: shown.nextUp else shown.nextUp
+            val nextUp = if (item.kind == ItemKind.SERIES) dev.nitrate.core.playback.PlayTargets.nextOf(repository, item.id) ?: shown.nextUp else shown.nextUp
             _state.update {
                 it.copy(
                     item = item, error = null, nextUp = nextUp,
@@ -186,16 +186,16 @@ class DetailsViewModel(
 
     private suspend fun loadSeries(series: String, ownSeason: String? = null) {
         seriesId = series
-        // Specials after the numbered seasons, so a show not started opens on (and plays) Season 1.
+        // Specials after the numbered seasons; the page opens on the season holding the next episode in watch order (a placed special: the season it airs in).
         val seasons = dev.nitrate.core.details.ShowPages.specialsLast(runCatching { repository.seasons(series) }.getOrDefault(emptyList()))
-        val nextUp = if (ownSeason == null) runCatching { repository.nextUpFor(series) }.getOrNull() else null
+        val nextUp = if (ownSeason == null) dev.nitrate.core.playback.PlayTargets.nextOf(repository, series) else null
         val current = _state.value
         // Keep the user's season on reload; otherwise open on the episode's own, the requested or the next-up season.
         val seasonIndex = when {
             current.seasons.isNotEmpty() -> current.selectedSeason
             ownSeason != null -> seasons.indexOfFirst { it.id == ownSeason }
             initialSeasonId != null -> seasons.indexOfFirst { it.id == initialSeasonId }
-            nextUp?.seasonId != null -> seasons.indexOfFirst { it.id == nextUp.seasonId }
+            nextUp != null -> dev.nitrate.core.details.ShowPages.seasonIndexOf(seasons, nextUp)
             else -> 0
         }.coerceIn(0, (seasons.size - 1).coerceAtLeast(0))
         _state.update { it.copy(seasons = seasons, nextUp = nextUp, selectedSeason = seasonIndex) }
