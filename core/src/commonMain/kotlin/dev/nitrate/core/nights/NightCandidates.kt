@@ -36,6 +36,8 @@ object NightCandidates {
         becauseOf: Map<String, String> = emptyMap(),
         /** The libraries to deal from (the picker's From), or null for every library. */
         from: List<MediaItem>? = null,
+        /** Watched before: films the host has watched are drawn too unless it's Unwatched only (narrowing decides). */
+        watched: WatchedBefore = WatchedBefore.DEFAULT,
     ): List<Candidate> = coroutineScope {
         val groups = partners?.groups.orEmpty()
         // Films from film libraries, shows from TV libraries (a mixed library has both).
@@ -45,17 +47,17 @@ object NightCandidates {
         val showsOn = showLibraries == null || showLibraries.isNotEmpty()
 
         /** [kind] from each of [libraries] (null: the whole library), sharing [limit] between them. */
-        suspend fun query(kind: ItemKind, libraries: List<MediaItem>?, limit: Int): List<MediaItem> {
+        suspend fun query(kind: ItemKind, libraries: List<MediaItem>?, limit: Int, seen: WatchFilter = WatchFilter.UNWATCHED): List<MediaItem> {
             val ids = libraries?.map { it.id } ?: listOf(null)
             val each = (limit / ids.size.coerceAtLeast(1)).coerceAtLeast(MIN_EACH)
             return ids.flatMap { lib ->
-                runCatching { server.queryItems(ItemQuery(libraryId = lib, types = listOf(kind), watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM, limit = each)) }.getOrDefault(emptyList())
+                runCatching { server.queryItems(ItemQuery(libraryId = lib, types = listOf(kind), watched = seen, sort = QuerySort.RANDOM, limit = each)) }.getOrDefault(emptyList())
             }
         }
         val groupTitles = groups.flatMap { g -> g.titles.map { it.id } }.toSet()
         fun inAGroup(item: MediaItem) = (item.seriesId ?: item.id) in groupTitles || item.id in groupTitles
 
-        val films = async { if (filmsOn) query(ItemKind.MOVIE, filmLibraries, FILMS) else emptyList() }
+        val films = async { if (filmsOn) query(ItemKind.MOVIE, filmLibraries, FILMS, if (watched == WatchedBefore.UNWATCHED_ONLY) WatchFilter.UNWATCHED else WatchFilter.ANY) else emptyList() }
         val shows = async {
             val series = if (showsOn) query(ItemKind.SERIES, showLibraries, SHOWS) else emptyList()
             series.filterNot { it.id in groupTitles }.map { s -> async { runCatching { server.nextUpFor(s.id) }.getOrNull()?.let { ep -> Candidate(listOf(ep), showGenres = s.genres, showRating = s.officialRating) } } }.awaitAll().filterNotNull()
@@ -79,7 +81,7 @@ object NightCandidates {
         }
         val fromCollections = collections.await()
         val inCollections = fromCollections.map { it.first.id }.toSet()
-        val own = films.await().filterNot { inAGroup(it) || it.id in inCollections }.map { Candidate(listOf(it), because = becauseOf[it.id]) } +
+        val own = films.await().filterNot { inAGroup(it) || it.id in inCollections }.map { Candidate(listOf(it), because = becauseOf[it.id], fresh = !it.user.played) } +
             shows.await() + fromCollections.filterNot { inAGroup(it.first) }
         own.filterNot { it.first.user.played } + forGroups.await()
     }

@@ -45,6 +45,8 @@ import kotlin.time.Instant
 @Serializable internal data class NightPostDto(val rules: GuestRulesDto? = null)
 @Serializable internal data class NightPeopleDto(val userIds: List<String>)
 @Serializable internal data class NightItemsDto(val itemIds: List<String>)
+@Serializable internal data class NightNarrowDto(val itemIds: List<String>, val watched: String)
+@Serializable internal data class NarrowedDealDto(val keep: List<String> = emptyList(), val fresh: List<String> = emptyList())
 @Serializable internal data class NightItemDto(val itemId: String, val up: Boolean = true)
 @Serializable internal data class NightAnswerDto(val join: Boolean)
 @Serializable internal data class NightNewsDto(val kind: String, val nightId: String, val event: String = "")
@@ -78,8 +80,9 @@ internal class JellyfinNights(private val client: JellyfinClient) {
         call { client.http.post(client.url("Nitrate", "Nights", id, "Leave")) { json(SessionEmptyDto()) } }
     }
 
-    suspend fun narrow(id: String, itemIds: List<String>): List<String> =
-        call { client.http.post(client.url("Nitrate", "Nights", id, "Narrow")) { json(NightItemsDto(itemIds)) } }.decode<List<String>>().map(::normalizeId)
+    suspend fun narrow(id: String, itemIds: List<String>, watched: dev.nitrate.core.nights.WatchedBefore): dev.nitrate.core.nights.NarrowedDeal =
+        call { client.http.post(client.url("Nitrate", "Nights", id, "Narrow")) { json(NightNarrowDto(itemIds, watched.wire)) } }.decode<NarrowedDealDto>()
+            .let { dev.nitrate.core.nights.NarrowedDeal(it.keep.map(::normalizeId), it.fresh.map(::normalizeId).toSet()) }
 
     suspend fun picks(id: String, itemIds: List<String>): ServerNight = post(NightItemsDto(itemIds), "Nitrate", "Nights", id, "Picks")
 

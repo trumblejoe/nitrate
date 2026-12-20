@@ -2168,7 +2168,7 @@ class JellyfinClient(
     override suspend fun nightAsk(id: String, userIds: List<String>) = nightsApi.ask(id, userIds)
     override suspend fun answerNight(id: String, join: Boolean) = nightsApi.answer(id, join)
     override suspend fun leaveNight(id: String) = nightsApi.leave(id)
-    override suspend fun narrowNight(id: String, itemIds: List<String>) = nightsApi.narrow(id, itemIds)
+    override suspend fun narrowNight(id: String, itemIds: List<String>, watched: dev.nitrate.core.nights.WatchedBefore) = nightsApi.narrow(id, itemIds, watched)
     override suspend fun setNightPicks(id: String, itemIds: List<String>) = nightsApi.picks(id, itemIds)
     override suspend fun voteInNight(id: String, itemId: String) = nightsApi.vote(id, itemId)
     override suspend fun addToNight(id: String, itemId: String) = nightsApi.add(id, itemId)

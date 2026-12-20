@@ -1512,7 +1512,11 @@ class JellyfinLiveTest {
         val night = client.startNight(dev.nitrate.core.nights.GuestRules())
         try {
             assertTrue("the host has the guests' code", night.code != null && client.nightGuestUrl(night.code!!)!!.endsWith("/Nitrate/Night/${night.code}"))
-            assertEquals(candidates.map { it.first.id }.distinct(), client.narrowNight(night.id, candidates.map { it.first.id }))
+            // The host alone: Rewatches welcome keeps every candidate, and those the host hasn't watched are the fresh ones.
+            val ids = candidates.map { it.first.id }
+            val narrowed = client.narrowNight(night.id, ids, dev.nitrate.core.nights.WatchedBefore.REWATCHES)
+            assertEquals(ids.distinct(), narrowed.keep)
+            assertEquals(candidates.filter { !it.first.user.played }.map { it.first.id }.toSet(), narrowed.fresh)
             val withPicks = client.setNightPicks(night.id, picks.map { it.id })
             assertEquals(picks.map { it.id }, withPicks.picks.map { it.itemId })
             assertEquals(1, client.voteInNight(night.id, picks.first().id).tally[picks.first().id])

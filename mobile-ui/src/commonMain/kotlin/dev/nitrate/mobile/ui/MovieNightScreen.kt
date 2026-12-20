@@ -177,6 +177,13 @@ fun MovieNightScreen(actions: AppActions) {
                             Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { nights.setMood(m) }, label = { Text(m.label.text()) }) }
                         }
                     }
+                    if (!easy) {
+                        // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
+                        Text(dev.nitrate.core.nights.WatchedBefore.heading.text(), style = MaterialTheme.typography.titleSmall)
+                        FlowRow(horizontalArrangement = gap) {
+                            dev.nitrate.core.nights.WatchedBefore.entries.forEach { w -> FilterChip(state.watched == w, onClick = { nights.setWatched(w) }, label = { Text(w.label.text()) }) }
+                        }
+                    }
                     // Guests or not: the oldest age a pick may be rated for.
                     Text(stringResource(Res.string.movie_night_age), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = gap) {

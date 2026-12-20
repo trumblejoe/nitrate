@@ -38,7 +38,32 @@ public interface INightLibrary
 
     /// <summary>Films and shows matching <paramref name="term"/> that the host can open, within <paramref name="rules"/>.</summary>
     IReadOnlyList<NightTitle> Search(Guid host, string term, GuestRules rules, int limit);
+
+    /// <summary>
+    /// Of <paramref name="itemIds"/>, those <paramref name="user"/> hasn't reached yet in something they're partway
+    /// through: a playlist (its own record: entries after its next one) or a collection (its films after their next).
+    /// Dealing one would spoil the order they're watching it in.
+    /// </summary>
+    IReadOnlySet<Guid> HeldBack(Guid user, IReadOnlyCollection<Guid> itemIds);
 }
+
+/// <summary>How much having watched a title before keeps it out of a night's deal (the host's choice).</summary>
+public enum WatchedBefore
+{
+    /// <summary>Only what nobody in the night has watched.</summary>
+    UnwatchedOnly,
+
+    /// <summary>What no more than half of those in the night have watched (the default: one heavy watcher can't empty the deal).</summary>
+    MostlyUnwatched,
+
+    /// <summary>Anything; what nobody has watched is still dealt first.</summary>
+    RewatchesWelcome,
+}
+
+/// <summary>A night's deal narrowed: what stays, and of those what nobody in the night has watched.</summary>
+/// <param name="Keep">The titles that stay, in the order given.</param>
+/// <param name="Fresh">Those of them nobody in the night has watched (dealt first).</param>
+public record NarrowedDeal(IReadOnlyList<Guid> Keep, IReadOnlyList<Guid> Fresh);
 
 /// <summary>Something a movie night's people should hear at once (to their open Nitrate apps; never guests).</summary>
 /// <param name="NightId">The night.</param>
@@ -349,19 +374,48 @@ public class MovieNights
     }, hostOnly: false);
 
     /// <summary>
-    /// Of the host's <paramref name="itemIds"/> (films and episodes it might deal), those nobody in the
-    /// night has watched and everyone in it can open, in the order given. The host's own history is the
-    /// app's to go by; this adds everyone else's, without saying whose.
+    /// The host's deal narrowed for everyone in the night, the host included: titles everyone can open, that nobody
+    /// hasn't reached yet in a playlist or collection they're partway through (<see cref="INightLibrary.HeldBack"/>),
+    /// and watched before by no more of them than <paramref name="watched"/> allows. Says only which stay and which
+    /// nobody has watched, never how many or who.
     /// </summary>
-    public IReadOnlyList<Guid> Narrow(Guid host, Guid nightId, IReadOnlyList<Guid> itemIds)
+    public NarrowedDeal Narrow(Guid host, Guid nightId, IReadOnlyList<Guid> itemIds, WatchedBefore watched = WatchedBefore.MostlyUnwatched)
     {
-        List<Guid> others;
+        List<Guid> people;
         lock (_lock)
         {
-            others = HostsNight(host, nightId).Here.ToList();
+            people = HostsNight(host, nightId).Here.Append(host).Distinct().ToList();
         }
 
-        return itemIds.Distinct().Where(id => others.All(u => !_library.Seen(u, id) && _library.Opens(u, id))).ToList();
+        var ids = itemIds.Distinct().ToList();
+        var held = people.SelectMany(u => _library.HeldBack(u, ids)).ToHashSet();
+        var keep = new List<Guid>();
+        var fresh = new List<Guid>();
+        foreach (var id in ids)
+        {
+            if (held.Contains(id) || !people.All(u => _library.Opens(u, id)))
+            {
+                continue;
+            }
+
+            var seen = people.Count(u => _library.Seen(u, id));
+            var stays = watched switch
+            {
+                WatchedBefore.UnwatchedOnly => seen == 0,
+                WatchedBefore.MostlyUnwatched => seen * 2 <= people.Count,
+                _ => true,
+            };
+            if (stays)
+            {
+                keep.Add(id);
+                if (seen == 0)
+                {
+                    fresh.Add(id);
+                }
+            }
+        }
+
+        return new NarrowedDeal(keep, fresh);
     }
 
     /// <summary>The host's three dealt: votes start again.</summary>

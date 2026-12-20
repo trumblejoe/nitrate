@@ -45,6 +45,8 @@ data class NightState(
     val mood: Mood = Mood.ANYTHING,
     /** The oldest age a pick may be rated for, guests or not (Any: no limit). */
     val age: dev.nitrate.core.nights.AgeLimit = dev.nitrate.core.nights.AgeLimit.ANY,
+    /** Watched before: how much having watched a title keeps it out, for everyone here (Mostly unwatched at first). */
+    val watched: dev.nitrate.core.nights.WatchedBefore = dev.nitrate.core.nights.WatchedBefore.DEFAULT,
     val picks: List<Pick> = emptyList(),
     val dealing: Boolean = false,
     /** This device's votes, without the Companion (voter id → pick); with it the votes are [night]'s. */
@@ -120,6 +122,8 @@ class MovieNights(
     private val shown: suspend (List<MediaItem>) -> List<MediaItem> = { it },
     /** The age scale ratings are compared on (the Family lock's: the server's list, Nitrate's table for the rest). */
     private val ratingScale: suspend () -> dev.nitrate.core.family.RatingScale = { dev.nitrate.core.family.RatingScale.BUILT_IN },
+    /** The host's own playlists under way: each one's next entry is dealt as a pick, the entries after it held back. */
+    private val ownPlaylists: suspend () -> List<dev.nitrate.core.nights.PlaylistUnderWay> = { emptyList() },
 ) {
     private val stateFlow = MutableStateFlow(NightState())
     val state: StateFlow<NightState> = stateFlow
@@ -134,7 +138,7 @@ class MovieNights(
     /** The night this user joined from their phone (someone else hosts it): its three to vote on. */
     val joined: StateFlow<JoinedNight?> = joinedFlow
 
-    private var gathered: Pair<Pair<Set<String>, Set<String>>, List<Candidate>>? = null
+    private var gathered: Pair<Triple<Set<String>, Set<String>, dev.nitrate.core.nights.WatchedBefore>, List<Candidate>>? = null
     private var taste: Taste? = null
     private val dealtBefore = mutableSetOf<String>()
     private var round = 0
@@ -200,6 +204,9 @@ class MovieNights(
     /** The age limit, for the deal and for what guests may add. */
     fun setAge(age: dev.nitrate.core.nights.AgeLimit) { update { it.copy(age = age) }; syncGuests() }
 
+    /** Watched before (Unwatched only, Mostly unwatched, Rewatches welcome), for the next deal. */
+    fun setWatched(watched: dev.nitrate.core.nights.WatchedBefore) { update { it.copy(watched = watched) } }
+
     /** Ticks a library in or out of From (the deal and what guests may add); the last one stays. */
     fun toggleLibrary(id: String) {
         val s = stateFlow.value
@@ -232,13 +239,24 @@ class MovieNights(
         job = scope.launch {
             // From: only the libraries ticked (null: all of them, so a collection's next film may come from any).
             val from = s.libraryItems.filter { it.id in s.from }.takeIf { it.size < s.libraryItems.size }
-            val key = s.here to s.from
-            val candidates = gathered?.takeIf { it.first == key }?.second
-                ?: NightCandidates.gather(server, partners(), standings(), s.here, from = from).also { gathered = key to it }
+            val key = Triple(s.here, s.from, s.watched)
+            val gatheredNow = gathered?.takeIf { it.first == key }?.second
+                ?: NightCandidates.gather(server, partners(), standings(), s.here, from = from, watched = s.watched).also { gathered = key to it }
+            // The host's own playlists under way: each one's next entry as a pick, the entries after it held back.
+            val own = runCatching { ownPlaylists() }.getOrDefault(emptyList())
+            val ahead = own.flatMap { it.ahead }.toSet()
+            val candidates = (own.map { Candidate(listOf(it.next), playlist = it.name, fresh = !it.next.user.played) } + gatheredNow)
+                .filterNot { it.first.id in ahead }.distinctBy { it.first.id }
             val night = stateFlow.value.night
-            // With others here on the Companion: only what nobody else here has seen and everyone here can open.
-            val narrowed = if (night != null && night.here.size > 1) runCatching { server.narrowNight(night.id, candidates.map { it.first.id }) }.getOrNull()?.toSet() else null
-            val pool = narrowed?.let { keep -> candidates.filter { it.first.id in keep } } ?: candidates
+            // On the Companion, for everyone here, the host included: what everyone can open, what nobody has yet to reach
+            // in a playlist or collection they're partway through, and Watched before. Else the host's own Watched alone.
+            val narrowed = if (night != null) runCatching { server.narrowNight(night.id, candidates.map { it.first.id }, s.watched) }.getOrNull() else null
+            val pool = if (narrowed != null) {
+                val keep = narrowed.keep.toSet()
+                candidates.filter { it.first.id in keep }.map { it.copy(fresh = it.first.id in narrowed.fresh) }
+            } else {
+                candidates.filter { s.watched.keepsAlone(it.first.user.played) }
+            }
             val t = taste ?: ((if (diaryOn()) runCatching { Taste.of(server.diary()) }.getOrNull() else null) ?: Taste()).also { taste = it }
             val queued = queuedCandidates(night)
             val dealt = Deal.deal(

@@ -20,6 +20,11 @@ public record NightPeoplePost(IReadOnlyList<Guid> UserIds);
 /// <param name="ItemIds">The films and episodes.</param>
 public record NightItemsPost(IReadOnlyList<Guid> ItemIds);
 
+/// <summary>The titles a host would deal from, and how much having watched one before keeps it out.</summary>
+/// <param name="ItemIds">The films and episodes.</param>
+/// <param name="Watched">unwatched_only, mostly_unwatched or rewatches (none: mostly unwatched).</param>
+public record NightNarrowPost(IReadOnlyList<Guid> ItemIds, string? Watched);
+
 /// <summary>One title, and whether it's up (queue votes).</summary>
 /// <param name="ItemId">The film, show or episode.</param>
 /// <param name="Up">Up, or taking the vote back.</param>
@@ -101,8 +106,16 @@ public class NightsController : ControllerBase
 
     /// <summary>The host: of these, what nobody else here has watched and everyone here can open.</summary>
     [HttpPost("Nights/{id}/Narrow")]
-    public ActionResult<IReadOnlyList<Guid>> Narrow([FromRoute] Guid id, [FromBody] NightItemsPost body) =>
-        Run(me => _nights.Narrow(me, id, (body.ItemIds ?? Array.Empty<Guid>()).Take(400).ToList()));
+    public ActionResult<NarrowedDeal> Narrow([FromRoute] Guid id, [FromBody] NightNarrowPost body) =>
+        Run(me => _nights.Narrow(me, id, (body.ItemIds ?? Array.Empty<Guid>()).Take(400).ToList(), WatchedRule(body.Watched)));
+
+    /// <summary>The apps' name for a <see cref="WatchedBefore"/> (unwatched_only, mostly_unwatched, rewatches); unknown or none: mostly unwatched.</summary>
+    private static WatchedBefore WatchedRule(string? name) => name switch
+    {
+        "unwatched_only" => WatchedBefore.UnwatchedOnly,
+        "rewatches" => WatchedBefore.RewatchesWelcome,
+        _ => WatchedBefore.MostlyUnwatched,
+    };
 
     /// <summary>The host: tonight's three (votes start again).</summary>
     [HttpPost("Nights/{id}/Picks")]

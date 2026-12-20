@@ -67,6 +67,11 @@ public class MovieNightTests
 
         public bool SignedInOn(Guid user, string deviceId) => Devices.Contains((user, deviceId));
 
+        public HashSet<(Guid User, Guid Item)> Ahead { get; } = new();
+
+        public IReadOnlySet<Guid> HeldBack(Guid user, IReadOnlyCollection<Guid> itemIds) =>
+            itemIds.Where(id => Ahead.Contains((user, id))).ToHashSet();
+
         public NightTitle? Title(Guid host, Guid itemId, GuestRules? rules)
         {
             var t = All.FirstOrDefault(x => x.Title.Id == itemId);
@@ -132,16 +137,58 @@ public class MovieNightTests
     }
 
     [Fact]
-    public void NarrowingKeepsWhatNobodyElseHereHasSeenAndEveryoneCanOpenWithoutSayingWhose()
+    public void UnwatchedOnlyKeepsWhatNobodyHereHasWatchedAndEveryoneCanOpenWithoutSayingWhose()
     {
         var (nights, lib, _) = Setup();
         var n = nights.Start(Joe, Tv, null);
         nights.SetHere(Joe, n.Id, new[] { Kim });
         lib.Watched.Add((Kim, Arrival));
         lib.Watched.Add((Out, Paddington));
-        Assert.Equal(new[] { Paddington, Saw }, nights.Narrow(Joe, n.Id, new[] { Arrival, Paddington, Saw }));
+        var narrowed = nights.Narrow(Joe, n.Id, new[] { Arrival, Paddington, Saw }, WatchedBefore.UnwatchedOnly);
+        // Paddington: Out watched it but isn't in the night; Saw: only Out can't open it.
+        Assert.Equal(new[] { Paddington, Saw }, narrowed.Keep);
+        Assert.Equal(new[] { Paddington, Saw }, narrowed.Fresh);
         // Someone not in the night can't narrow it.
         Assert.Throws<PartnerException>(() => nights.Narrow(Kim, n.Id, new[] { Arrival }));
+    }
+
+    [Fact]
+    public void MostlyUnwatchedLetsOneHeavyWatcherNotEmptyTheDeal()
+    {
+        var (nights, lib, _) = Setup();
+        var n = nights.Start(Joe, Tv, null);
+        nights.SetHere(Joe, n.Id, new[] { Kim });
+        // Of the two here, Kim alone has watched Arrival: half, so it stays (watched before, so not fresh); both have watched Paddington.
+        lib.Watched.Add((Kim, Arrival));
+        lib.Watched.Add((Kim, Paddington));
+        lib.Watched.Add((Joe, Paddington));
+        var narrowed = nights.Narrow(Joe, n.Id, new[] { Arrival, Paddington }, WatchedBefore.MostlyUnwatched);
+        Assert.Equal(new[] { Arrival }, narrowed.Keep);
+        Assert.Empty(narrowed.Fresh);
+    }
+
+    [Fact]
+    public void RewatchesWelcomeKeepsWatchedTitlesAndMarksTheUnwatchedOnesFresh()
+    {
+        var (nights, lib, _) = Setup();
+        var n = nights.Start(Joe, Tv, null);
+        nights.SetHere(Joe, n.Id, new[] { Kim });
+        lib.Watched.Add((Kim, Paddington));
+        lib.Watched.Add((Joe, Paddington));
+        var narrowed = nights.Narrow(Joe, n.Id, new[] { Arrival, Paddington }, WatchedBefore.RewatchesWelcome);
+        Assert.Equal(new[] { Arrival, Paddington }, narrowed.Keep);
+        Assert.Equal(new[] { Arrival }, narrowed.Fresh);
+    }
+
+    [Fact]
+    public void WhatAnyoneHereHasntReachedInAPlaylistOrCollectionIsHeldBackWhateverTheRule()
+    {
+        var (nights, lib, _) = Setup();
+        var n = nights.Start(Joe, Tv, null);
+        nights.SetHere(Joe, n.Id, new[] { Kim });
+        lib.Ahead.Add((Kim, Arrival));
+        var narrowed = nights.Narrow(Joe, n.Id, new[] { Arrival, Paddington }, WatchedBefore.RewatchesWelcome);
+        Assert.Equal(new[] { Paddington }, narrowed.Keep);
     }
 
     [Fact]

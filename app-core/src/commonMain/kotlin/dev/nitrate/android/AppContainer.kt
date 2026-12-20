@@ -418,6 +418,7 @@ class AppContainer(
             nightsOn = { nightsAvailable() },
             shown = { family.shown(it) },
             ratingScale = { family.scale() },
+            ownPlaylists = { playlists.underWay() },
         )
     }
 

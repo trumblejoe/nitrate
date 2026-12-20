@@ -1017,8 +1017,8 @@ interface MediaServer {
 
     suspend fun leaveNight(id: String): Unit = unsupported()
 
-    /** The host: of [itemIds], those nobody else in the night has watched and everyone in it can open. */
-    suspend fun narrowNight(id: String, itemIds: List<String>): List<String> = unsupported()
+    /** The host: [itemIds] narrowed for everyone in the night, the host included, by [watched] (and what anyone has yet to reach in a playlist or collection they are partway through). */
+    suspend fun narrowNight(id: String, itemIds: List<String>, watched: dev.nitrate.core.nights.WatchedBefore): dev.nitrate.core.nights.NarrowedDeal = unsupported()
 
     /** The host: tonight's three (votes start again). */
     suspend fun setNightPicks(id: String, itemIds: List<String>): dev.nitrate.core.nights.ServerNight = unsupported()

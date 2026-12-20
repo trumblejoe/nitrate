@@ -270,6 +270,24 @@ class PlaylistPlaying(
     }
 
     /**
+     * The playlists sat in lately and not finished (their own records), for a movie night's deal: each one's
+     * name, the entry it carries on with (carrying the playlist, so playing it is a sitting) and the entries
+     * after that not watched in it yet.
+     */
+    suspend fun underWay(): List<dev.nitrate.core.nights.PlaylistUnderWay> {
+        val since = nowMs() - PlaylistPlaces.ACTIVE_MS
+        val active = loadRecords().filter { it.lastAtMs >= since && it.lastId != null }.sortedByDescending { it.lastAtMs }.take(LOOK_IN)
+        return active.mapNotNull { r ->
+            val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
+            val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
+            val next = PlaylistPlaces.continueFrom(entries, place) ?: return@mapNotNull null
+            val at = entries.indexOfFirst { it.id == next.id }
+            val ahead = entries.drop(at + 1).filterNot { it.user.played }.map { it.id }.toSet()
+            dev.nitrate.core.nights.PlaylistUnderWay(nameOf(r.playlistId) ?: return@mapNotNull null, next.copy(playlistId = r.playlistId), ahead)
+        }
+    }
+
+    /**
      * Marks everything in [playlistId] up to and including [itemId] watched in the playlist (or,
      * [watched] false, from it on not), in its own record: the user's own marks stay as they are.
      * [itemId] may be a whole show or season in the playlist: all its episodes count.

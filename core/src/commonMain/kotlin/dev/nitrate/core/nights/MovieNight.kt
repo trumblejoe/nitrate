@@ -69,6 +69,39 @@ enum class Mood(val label: Words, private val genres: Set<String>, private val t
  * "15" 15, "FSK 16" 16). [ANY] lets everything in; under a limit an unrated title is left out, as the
  * Family lock and the guest rules do.
  */
+/**
+ * How much having watched a title before keeps it out of the deal, for everyone here (the host's choice, every app).
+ * The Companion counts everyone here, the host included, and says only which titles stay and which nobody has
+ * watched; alone or without it, it goes by the host's own Watched. [wire] is what's sent to the Companion.
+ */
+@Serializable
+enum class WatchedBefore(val wire: String, val label: Words) {
+    /** Only what nobody here has watched. */
+    UNWATCHED_ONLY("unwatched_only", words("nights_watched_unwatched_only")),
+    /** What no more than half of those here have watched: one heavy watcher can't empty the deal. */
+    MOSTLY_UNWATCHED("mostly_unwatched", words("nights_watched_mostly_unwatched")),
+    /** Anything; what nobody here has watched is dealt first. */
+    REWATCHES("rewatches", words("nights_watched_rewatches"));
+
+    /** Whether a title the host alone has [played] stays, going by the host's own Watched (alone, or without the Companion). */
+    fun keepsAlone(played: Boolean): Boolean = this == REWATCHES || !played
+
+    companion object {
+        val DEFAULT = MOSTLY_UNWATCHED
+        /** The choice's heading on the picker. */
+        val heading: Words get() = words("nights_watched_before")
+    }
+}
+
+/**
+ * One of the host's own playlists under way, for the deal: its [name], the entry it carries on with ([next], carrying
+ * the playlist so playing it is a sitting) and the entries after that not reached yet ([ahead], held back).
+ */
+data class PlaylistUnderWay(val name: String, val next: MediaItem, val ahead: Set<String>)
+
+/** The deal narrowed by the Companion for everyone here: the titles that stay (in order) and those nobody here has watched. */
+data class NarrowedDeal(val keep: List<String>, val fresh: Set<String>)
+
 @Serializable
 enum class AgeLimit(val maxAge: Int?, val label: Words) {
     ANY(null, words("age_limit_any")),
@@ -101,7 +134,7 @@ data class NightPerson(val id: String, val name: String, val kind: Kind) {
         GUEST,
     }
 
-    /** Counted for "nobody here has seen it" (accounts only: a guest has no history). */
+    /** Counted for "nobody here has watched it" (accounts only: a guest has no history). */
     val hasHistory get() = kind == Kind.HERE || kind == Kind.JOINED
     val votes get() = kind != Kind.WAITING
 }
@@ -127,6 +160,10 @@ data class Candidate(
     val showRating: String? = null,
     /** How well it suits everyone here, from the Companion (0 none, 1 best; never names anyone). */
     val roomFit: Double = 0.0,
+    /** Nobody here has watched it (false: a rewatch for someone, dealt after the rest). */
+    val fresh: Boolean = true,
+    /** The next title in one of the host's own playlists under way: the playlist's name (its first part carries the playlist, so playing it is a sitting). */
+    val playlist: String? = null,
 ) {
     val first: MediaItem get() = parts.first()
     /** The rating it goes by: its own, else its show's. */
@@ -243,7 +280,9 @@ object Deal {
 
     fun why(c: Candidate): Words = when {
         c.groupId != null -> words("nights_why_group", c.groupName ?: words("partners_party_your_group"))
+        c.playlist != null -> words("nights_why_playlist", c.playlist)
         c.collection != null -> words("nights_why_collection", c.collection)
+        !c.fresh -> words("nights_why_rewatch")
         c.because != null -> words("nights_why_because", c.because)
         else -> words("nights_why_unseen")
     }
@@ -256,6 +295,9 @@ object Deal {
         if (c.groupId != null) s += 1.2
         if (c.collection != null) s += 1.0
         if (c.because != null) s += 0.8
+        if (c.playlist != null) s += 1.0
+        // What someone here has watched comes after what nobody has, however well regarded.
+        if (!c.fresh) s -= 3.0
         return s + jitter(item.id, seed)
     }
 

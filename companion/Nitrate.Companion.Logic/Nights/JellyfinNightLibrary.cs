@@ -17,10 +17,12 @@ public class JellyfinNightLibrary : INightLibrary
     private readonly IUserDataManager _userData;
     private readonly IDeviceManager _devices;
     private readonly ILocalizationManager _localization;
+    private readonly Nitrate.Companion.Playlists.PlaylistRecordBook _playlists;
 
     /// <summary>Initializes a new instance of the <see cref="JellyfinNightLibrary"/> class.</summary>
-    public JellyfinNightLibrary(ILibraryManager library, IUserManager users, IUserDataManager userData, IDeviceManager devices, ILocalizationManager localization)
+    public JellyfinNightLibrary(ILibraryManager library, IUserManager users, IUserDataManager userData, IDeviceManager devices, ILocalizationManager localization, Nitrate.Companion.Playlists.PlaylistRecordBook playlists)
     {
+        _playlists = playlists;
         _library = library;
         _users = users;
         _userData = userData;
@@ -85,6 +87,58 @@ public class JellyfinNightLibrary : INightLibrary
             IsVirtualItem = false,
             Limit = limit * 3,
         }).Where(i => Within(i, rules)).Take(limit).Select(TitleOf).ToList();
+    }
+
+    /// <inheritdoc />
+    public IReadOnlySet<Guid> HeldBack(Guid user, IReadOnlyCollection<Guid> itemIds)
+    {
+        var u = _users.GetUserById(user);
+        var wanted = itemIds.ToHashSet();
+        var held = new HashSet<Guid>();
+        if (u is null || wanted.Count == 0)
+        {
+            return held;
+        }
+
+        // Playlists they're partway through, by each one's own record: the entries after its next one.
+        foreach (var record in _playlists.All(user))
+        {
+            if (record.Watched.Count == 0 && record.Resume.Count == 0)
+            {
+                continue;
+            }
+
+            if (_library.GetItemById(record.PlaylistId) is not MediaBrowser.Controller.Playlists.Playlist playlist)
+            {
+                continue;
+            }
+
+            var watched = record.Watched.ToHashSet();
+            var ahead = playlist.GetLinkedChildren().Select(c => c.Id).Where(id => !watched.Contains(id)).Skip(1);
+            held.UnionWith(ahead.Where(wanted.Contains));
+        }
+
+        // Collections they're partway through (one film watched, not all): the films after their next.
+        var boxSets = _library.GetItemList(new InternalItemsQuery(u) { IncludeItemTypes = new[] { BaseItemKind.BoxSet }, Recursive = true });
+        foreach (var set in boxSets.OfType<BoxSet>())
+        {
+            var films = set.GetLinkedChildren().OfType<Movie>().OrderBy(f => f.PremiereDate ?? DateTime.MaxValue).ThenBy(f => f.ProductionYear ?? int.MaxValue).ToList();
+            if (!films.Any(f => wanted.Contains(f.Id)))
+            {
+                continue;
+            }
+
+            var played = films.Select(f => _userData.GetUserData(u, f)?.Played == true).ToList();
+            if (!played.Contains(true) || !played.Contains(false))
+            {
+                continue;
+            }
+
+            var ahead = films.Where((f, i) => !played[i]).Skip(1).Select(f => f.Id);
+            held.UnionWith(ahead.Where(wanted.Contains));
+        }
+
+        return held;
     }
 
     private bool Within(BaseItem item, GuestRules rules)

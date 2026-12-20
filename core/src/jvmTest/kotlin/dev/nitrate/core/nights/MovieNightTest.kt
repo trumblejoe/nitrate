@@ -175,5 +175,28 @@ class MovieNightTest {
             queued = { Candidate(listOf(rated("r", "R"))) }, age = AgeLimit.THIRTEEN, scale = scale)
         assertTrue(queued.isEmpty())
     }
-}
 
+    @Test fun whatNobodyHereHasWatchedIsDealtBeforeAWellRegardedRewatch() {
+        val classic = Candidate(listOf(film("classic", 100, rating = 9.5f)), fresh = false)
+        val newer = Candidate(listOf(film("newer", 100, rating = 6f)))
+        val picks = Deal.deal(listOf(classic, newer), NightTime.TWO_HOURS, Mood.ANYTHING)
+        assertEquals(listOf("newer", "classic"), picks.map { it.id })
+        assertEquals(Words("nights_why_rewatch"), picks[1].why)
+    }
+
+    @Test fun aPlaylistsNextIsDealtAsTheNextInIt() {
+        val next = film("next", 100).copy(playlistId = "pl1")
+        val picks = Deal.deal(listOf(Candidate(listOf(next), playlist = "Marvel order")), NightTime.TWO_HOURS, Mood.ANYTHING)
+        assertEquals(Words("nights_why_playlist", listOf("Marvel order")), picks.single().why)
+        // Playing it is a sitting of the playlist.
+        assertEquals("pl1", picks.single().item.playlistId)
+    }
+
+    @Test fun watchedBeforeAloneGoesByTheHostsOwnWatched() {
+        assertTrue(WatchedBefore.UNWATCHED_ONLY.keepsAlone(played = false))
+        assertFalse(WatchedBefore.UNWATCHED_ONLY.keepsAlone(played = true))
+        assertFalse(WatchedBefore.MOSTLY_UNWATCHED.keepsAlone(played = true))
+        assertTrue(WatchedBefore.REWATCHES.keepsAlone(played = true))
+        assertEquals(WatchedBefore.MOSTLY_UNWATCHED, WatchedBefore.DEFAULT)
+    }
+}

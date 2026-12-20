@@ -65,3 +65,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - TV full-art Home: a Resume/Play button on the hero was offered and not chosen (OK opens details, Play plays; a button would muddle that).
 - TV Stacked layout: the owner reports layout and functional problems; ask what goes wrong and fix them.
 - Tablet Home hero: try on a real tablet and iPad (swiping, size beside the rail, portrait shows no hero).
+- Movie night Watched before and held-back playlists/collections: try a real night with two accounts on the Companion (one heavy watcher, one playlist under way) and check the live test (`live.yml`) still passes.

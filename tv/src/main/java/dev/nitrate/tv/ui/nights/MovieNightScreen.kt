@@ -72,7 +72,7 @@ fun MovieNightScreen(container: AppContainer, easy: Boolean, onPlay: (MediaItem)
     when {
         page == Page.QUEUE -> Queue(state, onBack = { page = Page.CHOICES }, onPlay = { id -> scope.launch { nights.playable(id)?.let(onPlay) } }, onRemove = nights::removeQueued, onRemoveGuest = nights::removeGuest)
         state.dealt || state.note != null -> Picks(container, state, easy, onPlay, onQueue = { page = Page.QUEUE })
-        else -> Choices(state, easy, onDeal = nights::deal, onToggle = nights::toggle, onTime = nights::setTime, onMood = nights::setMood, onAge = nights::setAge, onLibrary = nights::toggleLibrary, onGuestsOpen = nights::setGuestsOpen, onQueue = { page = Page.QUEUE })
+        else -> Choices(state, easy, onDeal = nights::deal, onToggle = nights::toggle, onTime = nights::setTime, onMood = nights::setMood, onAge = nights::setAge, onWatched = nights::setWatched, onLibrary = nights::toggleLibrary, onGuestsOpen = nights::setGuestsOpen, onQueue = { page = Page.QUEUE })
     }
 }
 
@@ -88,7 +88,7 @@ private fun label(p: NightPerson, first: Boolean) = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onToggle: (String) -> Unit, onTime: (NightTime) -> Unit, onMood: (Mood) -> Unit, onAge: (dev.nitrate.core.nights.AgeLimit) -> Unit, onLibrary: (String) -> Unit, onGuestsOpen: (Boolean) -> Unit, onQueue: () -> Unit) {
+private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onToggle: (String) -> Unit, onTime: (NightTime) -> Unit, onMood: (Mood) -> Unit, onAge: (dev.nitrate.core.nights.AgeLimit) -> Unit, onWatched: (dev.nitrate.core.nights.WatchedBefore) -> Unit, onLibrary: (String) -> Unit, onGuestsOpen: (Boolean) -> Unit, onQueue: () -> Unit) {
     val first = remember { FocusRequester() }
     var landed by remember { mutableStateOf(false) }
     LaunchedEffect(state.people.isNotEmpty()) {
@@ -126,6 +126,13 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
                 Text(stringResource(R.string.movie_night_mood), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
                     Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { onMood(m) }) { Text(m.label.text()) } }
+                }
+            }
+            if (!easy) {
+                // Watched before, for everyone here: one heavy watcher can't empty the deal unless it's Unwatched only.
+                Text(dev.nitrate.core.nights.WatchedBefore.heading.text(), style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+                    dev.nitrate.core.nights.WatchedBefore.entries.forEach { w -> FilterChip(state.watched == w, onClick = { onWatched(w) }) { Text(w.label.text()) } }
                 }
             }
             // Guests or not: the oldest age a pick may be rated for.

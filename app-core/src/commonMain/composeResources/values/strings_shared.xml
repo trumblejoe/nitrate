@@ -352,7 +352,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="nights_why_group">Next with %1$s, who is here</string>
     <string name="nights_why_collection">Next in %1$s</string>
     <string name="nights_why_because">Because you watched %1$s</string>
-    <string name="nights_why_unseen">Nobody here has seen it</string>
+    <string name="nights_why_unseen">Nobody here has watched it</string>
+    <string name="nights_why_rewatch">Watched before by someone here</string>
+    <string name="nights_why_playlist">Next in %1$s</string>
+    <string name="nights_watched_before">Watched before</string>
+    <string name="nights_watched_unwatched_only">Unwatched only</string>
+    <string name="nights_watched_mostly_unwatched">Mostly unwatched</string>
+    <string name="nights_watched_rewatches">Rewatches welcome</string>
     <!-- Movie night: from the queue -->
     <string name="nights_why_queue">From tonight's queue, added by %1$s</string>
     <string name="nights_show_plots">Show plots</string>
