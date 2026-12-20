@@ -197,13 +197,13 @@ private fun DoubleBill(left: MediaItem, right: MediaItem, actions: AppActions, m
         AsyncImage(actions.artwork(right), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(right).clip(GenericShape { s, _ -> addPath(RowArtDrawing.boltSide(s.width, s.height, true)) }))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(scrim(0.60f), Color.Transparent, scrim(0.67f)))))
         Canvas(Modifier.fillMaxSize()) { drawBolt(accent) }
-        Column(Modifier.align(Alignment.TopStart).padding(20.dp).fillMaxWidth(0.55f)) {
-            Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TitleOverArt)
+        Column(Modifier.align(Alignment.TopStart).padding(20.dp).fillMaxWidth(0.48f)) {
+            Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TitleOverArt)
             Text(listOfNotNull(left.episodeLabel ?: left.productionYear?.toString()).joinToString(), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
             LocalCardLine.current(left)?.let { Text(it.text(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
         }
-        Column(Modifier.align(Alignment.BottomEnd).padding(20.dp).fillMaxWidth(0.55f), horizontalAlignment = Alignment.End) {
-            Text(right.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TitleOverArt)
+        Column(Modifier.align(Alignment.BottomEnd).padding(20.dp).fillMaxWidth(0.48f), horizontalAlignment = Alignment.End) {
+            Text(right.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TitleOverArt)
             Text(listOfNotNull(right.episodeLabel ?: right.productionYear?.toString()).joinToString(), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
             LocalCardLine.current(right)?.let { Text(it.text(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
         }
@@ -217,7 +217,7 @@ private fun SingleBill(item: MediaItem, actions: AppActions, modifier: Modifier)
         AsyncImage(actions.artwork(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to scrim(0.80f))))
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-            Text(item.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
             LocalCardLine.current(item)?.let { Text(it.text(), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
             PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) }, modifier = Modifier.padding(top = 10.dp))
         }

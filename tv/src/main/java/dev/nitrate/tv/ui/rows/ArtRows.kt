@@ -271,12 +271,13 @@ private fun DoubleBill(row: MediaRow, left: MediaItem, right: MediaItem, reposit
         // Above both sides, even the focused one (TV surfaces rise when focused).
         Box(Modifier.fillMaxSize().zIndex(2f).background(Brush.verticalGradient(listOf(dev.nitrate.tv.ui.theme.scrim(0.53f), Color.Transparent, dev.nitrate.tv.ui.theme.scrim(0.60f)))))
         Canvas(Modifier.fillMaxSize().zIndex(2f)) { drawBolt(accent, highlightRight = lit) }
-        Column(Modifier.align(Alignment.TopStart).zIndex(2f).padding(22.dp).fillMaxWidth(0.5f)) {
-            Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Each title keeps to its own side of the bolt: the left one hugs the left, the right one the right.
+        Column(Modifier.align(Alignment.TopStart).zIndex(2f).padding(22.dp).fillMaxWidth(0.46f)) {
+            Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 34.sp, lineHeight = 37.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(left.episodeLabel ?: left.productionYear?.toString().orEmpty(), color = Color.White.copy(alpha = 0.8f), fontSize = 22.sp)
         }
-        Column(Modifier.align(Alignment.BottomEnd).zIndex(2f).padding(22.dp).fillMaxWidth(0.5f), horizontalAlignment = Alignment.End) {
-            Text(right.displayTitle.uppercase(), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.align(Alignment.BottomEnd).zIndex(2f).padding(22.dp).fillMaxWidth(0.46f), horizontalAlignment = Alignment.End) {
+            Text(right.displayTitle.uppercase(), color = Color.White, fontSize = 34.sp, lineHeight = 37.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(right.episodeLabel ?: right.productionYear?.toString().orEmpty(), color = Color.White.copy(alpha = 0.8f), fontSize = 22.sp)
         }
     }
@@ -294,7 +295,7 @@ private fun SingleBill(row: MediaRow, item: MediaItem, repository: MediaServer, 
     ) {
         AsyncImage(repository.artwork(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to dev.nitrate.tv.ui.theme.scrim(0.80f))))
-        Text(item.displayTitle.uppercase(), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomStart).padding(22.dp))
+        Text(item.displayTitle.uppercase(), color = Color.White, fontSize = 38.sp, lineHeight = 41.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(22.dp))
     }
 }
 

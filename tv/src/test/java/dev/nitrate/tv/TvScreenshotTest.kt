@@ -5674,6 +5674,11 @@ class TvScreenshotTest {
 
     @Test fun filmStripRow() = artRow("tv-row-film-strip") { r, s, a -> dev.nitrate.tv.ui.rows.FilmStripRow(r, s, a) }
     @Test fun lightningRow() = artRow("tv-row-lightning") { r, s, a -> dev.nitrate.tv.ui.rows.LightningRow(r, s, a) }
+    /** Long names wrap onto a second line with room between the lines, never one line over the other. */
+    @Test fun lightningRowLongTitles() = artRow("tv-row-lightning-long") { r, s, a ->
+        val long = listOf("Dexter: Resurrection", "The Pendragon Cycle", "A Very Long Title for the Second Line")
+        dev.nitrate.tv.ui.rows.LightningRow(r.copy(items = r.items.mapIndexed { i, it -> it.copy(name = long[i % long.size]) }), s, a)
+    }
     @Test fun cressidaRow() = artRow("tv-row-cressida") { r, s, a -> dev.nitrate.tv.ui.rows.CressidaRow(r, s, a) }
 
     @Test fun cressidaDragonRow() = shoot("tv-row-cressida-dragon") { c ->
