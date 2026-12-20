@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -177,7 +178,9 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
 
             TintedBackdrop(tint, modifier) {
                 PullToRefreshBox(isRefreshing = refreshing, onRefresh = { pulled = true; vm.refresh() }) {
-                    LazyColumn(state = list, contentPadding = PaddingValues(bottom = NavBarClearance + 24.dp), verticalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.fillMaxSize()) {
+                    // The list stops above the navigation and the bars over it (what's playing), so they never sit over
+                    // a card; the backdrop still runs to the foot of the screen.
+                    LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.fillMaxSize().padding(bottom = NavBarClearance).fadeFoot()) {
                         // Room for the wordmark bar.
                         item(key = "top") { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) }
                         if (sections.size > 1) item(key = "sections") { homeTitle() }
@@ -219,7 +222,8 @@ private fun HomePinnedPage(actions: AppActions, pageId: String, title: String, m
     TintedBackdrop(null, modifier) {
         SectionRows(
             actions, "custom-$pageId", PageKeys.custom(pageId), title, null, loadBuiltIn = { emptyList() }, loadProgress = null,
-            contentPadding = PaddingValues(bottom = NavBarClearance + 24.dp),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            listModifier = Modifier.padding(bottom = NavBarClearance).fadeFoot(),
             top = {
                 Column {
                     Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(56.dp))
@@ -546,3 +550,17 @@ fun timeLeft(item: MediaItem): String? {
 
 /** The page a row is on, for title themes (on or off per page): Home, libraries and your own pages provide it. */
 val LocalTitleThemePage = androidx.compose.runtime.compositionLocalOf<String?> { null }
+
+/** A list's last few dp fading out, so it ends softly above the bars under it rather than on a hard line. */
+internal fun Modifier.fadeFoot(height: androidx.compose.ui.unit.Dp = 28.dp): Modifier =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val foot = height.toPx()
+            drawRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - foot, endY = size.height),
+                topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - foot),
+                size = androidx.compose.ui.geometry.Size(size.width, foot),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+            )
+        }

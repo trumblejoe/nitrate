@@ -245,6 +245,8 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         Triple(stringResource(R.string.pages_shown_watched_ticks), { p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) }),
         Triple(stringResource(R.string.pages_shown_unwatched_counts), { p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) }),
         Triple(stringResource(R.string.pages_shown_logos), { p -> p.logos }, { p, v -> p.copy(logos = v) }),
+        // Full art and rows one at a time: "3 / 9" by the row marker and after the row's name in the caption.
+        Triple(stringResource(R.string.pages_row_marker), { p -> p.tvRowMarker }, { p, v -> p.copy(tvRowMarker = v) }),
         Triple(stringResource(R.string.pages_shown_cast), { p -> p.cast }, { p, v -> p.copy(cast = v) }),
         Triple(stringResource(R.string.pages_shown_similar), { p -> p.similar }, { p, v -> p.copy(similar = v) }),
     )

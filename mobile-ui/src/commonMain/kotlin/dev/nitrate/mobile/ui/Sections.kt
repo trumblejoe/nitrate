@@ -193,6 +193,7 @@ fun SectionRows(
     empty: String = stringResource(Res.string.sections_no_rows),
     contentPadding: PaddingValues = PaddingValues(top = 16.dp, bottom = bottomInset(16.dp)),
     top: (@Composable () -> Unit)? = null,
+    listModifier: Modifier = Modifier,
 ) {
     val c = actions.container
     val vm = viewModel(key = vmKey) { RowsViewModel(pageKey, loadBuiltIn, c.displaySettings, c.server, c.serverChanges, cache = c.dataCache, loadProgressSkipping = loadProgress) }
@@ -207,7 +208,7 @@ fun SectionRows(
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
             PrefetchRows(list, s.rows, overrides, actions.server)
             val shown = s.rows.filter { it.items.isNotEmpty() }
-            LazyColumn(state = list, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            LazyColumn(state = list, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(24.dp), modifier = listModifier) {
                 if (top != null) item(key = "top") { top() }
                 if (shown.isEmpty()) item(key = "empty") {
                     Text(empty, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding))

@@ -209,7 +209,7 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
         dev.nitrate.tv.ui.components.ArtCaptionShade()
         if (capTop) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
         dev.nitrate.tv.ui.components.ArtCaption(
-            item, label = "${row.title.text()}  ·  ${index + 1} / ${row.items.size}", end = end,
+            item, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), index + 1, row.items.size), end = end,
             logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, item, size = captionSize).takeIf { options.showLogo }, size = captionSize,
             showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
             inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred,

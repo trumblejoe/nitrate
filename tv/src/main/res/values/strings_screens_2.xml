@@ -1019,7 +1019,7 @@
     <string name="pages_focus_style">Focus style</string>
     <string name="pages_card_corners">Card corners</string>
     <string name="pages_card_spacing">Card spacing</string>
-    <string name="pages_row_marker">Which row this is</string>
+    <string name="pages_row_marker">Row position</string>
     <string name="pages_clock">Clock</string>
     <string name="pages_caption_box">Caption box</string>
     <string name="pages_updown">Up/Down</string>

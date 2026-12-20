@@ -206,7 +206,7 @@ fun FullArtPage(
             Box(Modifier.fillMaxSize()) {
                 val end = capEnd
                 dev.nitrate.tv.ui.components.ArtCaption(
-                    it, label = "${row.title.text()}  ·  ${current + 1} / ${row.items.size}", end = end,
+                    it, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), current + 1, row.items.size), end = end,
                     logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, it, showcase.showLogo, captionSize), size = captionSize,
                     showDetails = showcase.showDetails, showRatings = showcase.showRatings, showOverview = showcase.showOverview,
                     inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, centred = corner.centred,

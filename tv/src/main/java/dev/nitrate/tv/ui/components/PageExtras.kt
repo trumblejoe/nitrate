@@ -71,6 +71,14 @@ fun RowMarker(index: Int, count: Int, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * A row's name over its focused title's caption, with where that title is in the row ("TV Shows · 3 / 40")
+ * while Row position is on.
+ */
+@Composable
+fun rowCaptionLabel(rowName: String, number: Int, count: Int): String =
+    if (LocalDisplayPrefs.current.tvRowMarker) "$rowName  ·  $number / $count" else rowName
+
 /** A small clock for a page's top corner: the device's own 12/24-hour format, moved on each minute. */
 @Composable
 fun PageClock(modifier: Modifier = Modifier) {

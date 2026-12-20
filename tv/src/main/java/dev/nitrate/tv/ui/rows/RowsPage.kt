@@ -621,7 +621,7 @@ fun RowsPage(
                                 val captionPad = Modifier.padding(start = if (capEnd) 0.dp else RowPadding, end = if (capEnd) RowPadding else 0.dp, top = if (capTop) 12.dp + (if (capEnd && clockRoom > 0.dp) 56.dp else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 10.dp)
                                 val caption: @Composable (Modifier) -> Unit = { m ->
                                     if (shownItem != null) dev.nitrate.tv.ui.components.ArtCaption(
-                                        shownItem, label = "${row.title.text()}  ·  $number / ${row.items.size}", end = capEnd,
+                                        shownItem, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), number, row.items.size), end = capEnd,
                                         logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shownItem, size = capSize),
                                         size = capSize, compact = compact, modifier = m.then(captionPad).width(dev.nitrate.tv.ui.components.captionWidth(compact)),
                                         inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,

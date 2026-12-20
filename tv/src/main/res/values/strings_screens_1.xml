@@ -778,7 +778,7 @@
     <string name="customize_panel_profile_name">“%1$s”</string>
     <string name="customize_panel_whats_shown">What\'s shown</string>
     <string name="customize_panel_whats_shown_detail">What is written about titles everywhere: ratings, year, runtime, end time, plots, logos…</string>
-    <string name="customize_panel_row_marker">Which row this is</string>
+    <string name="customize_panel_row_marker">Row position</string>
     <string name="customize_panel_clock">Clock</string>
     <string name="customize_panel_caption_box">Caption box</string>
     <string name="customize_panel_own_layout">Its own layout</string>
