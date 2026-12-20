@@ -35,6 +35,17 @@ object UpNext {
         return EpisodeOrder.viewingOrder(seriesEpisodes.map { it.toRef() }).mapNotNull { byId[it.id] }.filterNot { it.isMissing }
     }
 
+    /**
+     * Where a show stands in viewing order: the episodes after the last one watched, the first being
+     * the one to watch next (a show not started begins with whatever comes first, a placed special
+     * included); empty when it's all watched. Jellyfin's Next Up skips placed specials, so anything
+     * offering a show's next episode goes by this.
+     */
+    fun fromNext(seriesEpisodes: List<MediaItem>): List<MediaItem> {
+        val order = inOrder(seriesEpisodes)
+        return order.drop(order.indexOfLast { it.user.played } + 1)
+    }
+
     /** Whether [item] has a place in viewing order: anything but a special with no "airs before/after". */
     fun placed(item: MediaItem): Boolean =
         item.kind != dev.nitrate.core.model.ItemKind.EPISODE || (item.seasonNumber ?: 0) != 0 ||

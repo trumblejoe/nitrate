@@ -1,6 +1,7 @@
 package dev.nitrate.core.nights
 
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.episodes.UpNext
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -16,7 +17,7 @@ import kotlinx.coroutines.coroutineScope
 /**
  * What a movie night may deal, from the host's own library and what Nitrate already knows, asked
  * only when a deal is wanted and kept light (CLAUDE.md "Server load"): a random handful of films
- * and shows the host hasn't watched, the host's Next Up, the next film of collections they've
+ * and shows the host hasn't finished (each from its place in watch order), the next film of collections they've
  * started, and each watch group's next part where someone else from the group is here.
  * A title held by one of the host's groups is only ever dealt as that group's ([GroupPlace]).
  */
@@ -60,7 +61,13 @@ object NightCandidates {
         val films = async { if (filmsOn) query(ItemKind.MOVIE, filmLibraries, FILMS, if (watched == WatchedBefore.UNWATCHED_ONLY) WatchFilter.UNWATCHED else WatchFilter.ANY) else emptyList() }
         val shows = async {
             val series = if (showsOn) query(ItemKind.SERIES, showLibraries, SHOWS) else emptyList()
-            series.filterNot { it.id in groupTitles }.map { s -> async { runCatching { server.nextUpFor(s.id) }.getOrNull()?.let { ep -> Candidate(listOf(ep), showGenres = s.genres, showRating = s.officialRating) } } }.awaitAll().filterNotNull()
+            // Each show from its place in watch order (a placed special included), its next few parts with it.
+            series.filterNot { it.id in groupTitles }.map { s ->
+                async {
+                    runCatching { UpNext.fromNext(server.allEpisodes(s.id)) }.getOrNull()?.takeIf { it.isNotEmpty() }
+                        ?.let { parts -> Candidate(parts.take(NightTime.MOST_PARTS), showGenres = s.genres, showRating = s.officialRating) }
+                }
+            }.awaitAll().filterNotNull()
         }
         // A collection's next film can sit in any library: offered only when dealing from all of them.
         val collections = async { if (from == null) collectionNext(server) else emptyList() }

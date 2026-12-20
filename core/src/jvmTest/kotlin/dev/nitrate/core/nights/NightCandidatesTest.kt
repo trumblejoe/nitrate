@@ -29,6 +29,8 @@ class NightCandidatesTest {
 
     private val bear = (1..5).map { ep("bear$it", "bear", it) }
     private val loki = (1..5).map { ep("loki$it", "loki", it, played = it <= 2) }
+    /** A show nobody has started whose watch order opens with a special placed before season 1. */
+    private val prequel = listOf(ep("pre1", "pre", 1), ep("pre2", "pre", 2), ep("pre0", "pre", 1).copy(seasonNumber = 0, airsBeforeSeason = 1, airsBeforeEpisode = 1))
     private val alien = listOf(film("alien1", played = true), film("alien2"), film("alien3"))
     private val queries = mutableListOf<ItemQuery>()
 
@@ -38,9 +40,9 @@ class NightCandidatesTest {
             override suspend fun queryItems(query: ItemQuery): List<MediaItem> {
                 queries += query
                 return if (query.types == listOf(ItemKind.MOVIE)) listOf(film("a"), film("b"), film("alien2"))
-                else listOf(MediaItem("bear", "The Bear", ItemKind.SERIES), MediaItem("loki", "Loki", ItemKind.SERIES, genres = listOf("Comedy")))
+                else listOf(MediaItem("bear", "The Bear", ItemKind.SERIES), MediaItem("loki", "Loki", ItemKind.SERIES, genres = listOf("Comedy")), MediaItem("pre", "Prequel", ItemKind.SERIES))
             }
-            override suspend fun nextUpFor(seriesId: String) = (bear + loki).firstOrNull { it.seriesId == seriesId && !it.user.played }
+            override suspend fun allEpisodes(seriesId: String) = (bear + loki + prequel).filter { it.seriesId == seriesId }
             override suspend fun getItem(id: String) = (bear + loki + alien).first { it.id == id }
             override suspend fun recentlyWatched(limit: Int) = listOf(alien[0])
             override suspend fun collectionsOf(itemId: String) = if (itemId == "alien1") listOf(MediaItem("set", "Alien Collection", ItemKind.BOX_SET)) else emptyList()
@@ -70,6 +72,8 @@ class NightCandidatesTest {
         assertEquals("Alien Collection", all.single { it.first.id == "alien2" }.collection, "the next film of a collection started, once")
         assertEquals("loki3", all.single { it.first.seriesId == "loki" }.first.id)
         assertEquals(listOf("Comedy"), all.single { it.first.seriesId == "loki" }.showGenres)
+        assertEquals(listOf("loki3", "loki4", "loki5"), all.single { it.first.seriesId == "loki" }.parts.map { it.id }, "its next parts come along, no further request")
+        assertEquals("pre0", all.single { it.first.seriesId == "pre" }.first.id, "a show not started opens where its watch order does: the special placed before season 1")
         assertTrue(queries.all { it.limit <= NightCandidates.FILMS }, "a handful, never the whole library")
     }
 

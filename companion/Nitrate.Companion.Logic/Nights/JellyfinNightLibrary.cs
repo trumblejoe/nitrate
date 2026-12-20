@@ -30,6 +30,19 @@ public class JellyfinNightLibrary : INightLibrary
         _localization = localization;
     }
 
+    /// <summary>A playlist entry as the ids played through: a show's episodes in watch order, anything else itself.</summary>
+    private IEnumerable<Guid> Entries(BaseItem entry) => entry is Series
+        ? Nitrate.Companion.Partners.EpisodeOrder.Viewing(
+            _library.GetItemList(new InternalItemsQuery
+            {
+                AncestorIds = new[] { entry.Id },
+                IncludeItemTypes = new[] { BaseItemKind.Episode },
+                Recursive = true,
+                IsVirtualItem = false,
+            }).OfType<Episode>(),
+            Nitrate.Companion.Partners.EpisodeOrder.Of).Select(e => e.Id)
+        : new[] { entry.Id };
+
     /// <inheritdoc />
     public bool Seen(Guid user, Guid itemId)
     {
@@ -113,8 +126,9 @@ public class JellyfinNightLibrary : INightLibrary
                 continue;
             }
 
+            // A whole show in the playlist stands for its episodes in watch order, as the apps play it.
             var watched = record.Watched.ToHashSet();
-            var ahead = playlist.GetLinkedChildren().Select(c => c.Id).Where(id => !watched.Contains(id)).Skip(1);
+            var ahead = playlist.GetLinkedChildren().SelectMany(Entries).Where(id => !watched.Contains(id)).Skip(1);
             held.UnionWith(ahead.Where(wanted.Contains));
         }
 
