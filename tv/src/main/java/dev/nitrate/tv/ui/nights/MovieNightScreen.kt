@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -176,28 +177,34 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
             if (state.night != null && state.picks.isNotEmpty()) Text(state.voted.text(), style = MaterialTheme.typography.bodyMedium)
         }
         state.note?.let { Text(it.text(), style = MaterialTheme.typography.bodyLarge) }
+        // The buttons under the picks always keep their room: the cards take what's left, so on a TV's 540 dp
+        // the posters shrink rather than pushing Deal again and the others off the screen.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val cardHeight = (maxHeight - PICK_WORDS).coerceIn(150.dp, 330.dp)
+        val cardWidth = cardHeight * (2f / 3f)
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             state.picks.forEachIndexed { i, pick ->
                 val shown = safe.getOrElse(i) { pick.item }.showPictured()
                 val pickDescription = stringResource(R.string.movie_night_pick_description, shown.spokenTitle, pick.why.text())
-                Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.width(maxOf(cardWidth, 220.dp)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MediaCard(
                         item = shown,
                         imageUrl = container.server.imageUrl(shown, ImageKind.PRIMARY, 480),
-                        width = 220.dp, aspectRatio = 2f / 3f,
+                        width = cardWidth, aspectRatio = 2f / 3f,
                         onClick = { play(pick) }, onPlay = { play(pick) },
                         onFocus = { focused = pick.id },
                         modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier)
                             .onFocusChanged { if (it.isFocused) focused = pick.id }
                             .semantics { contentDescription = pickDescription },
                     )
-                    Text(pick.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                    Text(pick.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text(pick.facts.text(), style = MaterialTheme.typography.bodySmall)
                     Text(pick.why.text(), style = MaterialTheme.typography.bodySmall)
                     Text(pick.viewing(groups).text(), style = MaterialTheme.typography.labelMedium)
                     if (state.anyVotes) Text(Votes.words(tally[pick.id] ?: 0).text(), style = MaterialTheme.typography.labelMedium)
                 }
             }
+        }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -208,6 +215,9 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
         }
     }
 }
+
+/** Room under each pick's poster for its name (two lines), facts, why, Group or Individual, and votes. */
+private val PICK_WORDS = 150.dp
 
 /** Tonight's queue: most-voted first, Play (through the guards) or Remove each; the guests, each removable. Back returns. */
 @Composable

@@ -4926,7 +4926,30 @@ class TvScreenshotTest {
      * Tonight's three: a film, a group's next part (Group · Will, spoiler-safe: never the unwatched
      * episode's name) and a film from the queue; focus on the first; the votes so far.
      */
-    @Test fun movieNightPicks() = shoot("tv-movie-night-picks", setup = { c ->
+    @Test fun movieNightPicks() = shoot("tv-movie-night-picks", setup = { c -> picksNight(c) }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() } }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the group's part says Group" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Play the winner")).fetchSemanticsNodes().isNotEmpty()) { "votes in: Play the winner" }
+        // The buttons under the picks are whole and on the screen, never squeezed to a line by the posters.
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        listOf("Play the winner", "Deal again", "Change the guests, time or mood").forEach { name ->
+            val b = compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasText(name) or androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText(name)))).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+                ?: error("no $name button: ${compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.config }}")
+            check(b.height > 60f && b.bottom <= root.bottom) { "$name is whole and on screen: $b in $root" }
+        }
+    }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+
+    /** Down from the picks reaches the buttons under them (Play the winner first), not something above. */
+    @Test fun movieNightPicksDownToButtons() = shoot("tv-movie-night-picks-buttons", setup = { c -> picksNight(c) }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() } }
+        press("right", "down")
+        check(focusedIs("Play the winner")) { "down from a pick: ${focusedNodes()}" }
+        press("right")
+        check(focusedIs("Deal again")) { "right along the buttons: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+
+    private suspend fun picksNight(c: AppContainer) {
         c.refreshCompanionForTests()
         val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13")
         val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L)
@@ -4940,12 +4963,7 @@ class TvScreenshotTest {
             ),
             votes = mapOf("user-1" to "m1", "user-2" to "s1e4"),
         ))
-    }, act = {
-        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() } }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the group's part says Group" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Play the winner")).fetchSemanticsNodes().isNotEmpty()) { "votes in: Play the winner" }
-    }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+    }
 
     private fun hostedNight() = dev.nitrate.core.nights.ServerNight(
         "n1", "Joe", isHost = true, joined = true,
