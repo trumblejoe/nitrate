@@ -18,7 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * "What should we watch?" through the real client against a server that answers as Jellyfin 12.4 does: three picks
+ * Tonight through the real client against a server that answers as Jellyfin 12.4 does: three picks
  * from a plain library. A random order once sent two sort orders for one field, which 12.4 refuses, and every deal came back empty.
  */
 class NightDealOverClientTest {

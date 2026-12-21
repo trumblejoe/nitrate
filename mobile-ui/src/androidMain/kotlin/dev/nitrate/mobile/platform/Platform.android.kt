@@ -190,13 +190,12 @@ actual fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplayS
 actual val playsThemeVideos: Boolean = true
 
 @androidx.compose.runtime.Composable
-actual fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit, onEnded: () -> Unit) {
+actual fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit) {
     val show = androidx.compose.runtime.rememberUpdatedState(onShown)
     val fail = androidx.compose.runtime.rememberUpdatedState(onFailed)
-    val end = androidx.compose.runtime.rememberUpdatedState(onEnded)
     androidx.compose.runtime.key(video.url) {
         androidx.compose.ui.viewinterop.AndroidView(
-            factory = { dev.nitrate.android.themes.ThemeVideoView(it, video, onShown = { show.value() }, onFailed = { fail.value() }, onEnded = { end.value() }) },
+            factory = { dev.nitrate.android.themes.ThemeVideoView(it, video, onShown = { show.value() }, onFailed = { fail.value() }) },
             modifier = modifier, onRelease = { it.release() },
         )
     }

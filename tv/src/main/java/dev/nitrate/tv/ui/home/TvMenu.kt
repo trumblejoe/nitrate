@@ -164,7 +164,6 @@ object NavIcons {
     val profile = Icons.Filled.AccountCircle
     val channels by lazy { drawn("LiveTv", LIVE_TV) }
     val tonight = Icons.Filled.ThumbUp
-    val previews = Icons.Filled.PlayArrow
     val comics = Icons.Filled.Star
     val music by lazy { drawn("MusicNote", MUSIC_NOTE) }
     val more = Icons.Filled.MoreVert
@@ -174,13 +173,34 @@ object NavIcons {
     private val tv by lazy { drawn("Tv", TV) }
     private val photo by lazy { drawn("Photo", PHOTO) }
 
-    fun library(item: MediaItem): ImageVector = when (item.collection) {
-        CollectionKind.TV_SHOWS -> tv
-        CollectionKind.MUSIC, CollectionKind.MUSIC_VIDEOS -> music
-        CollectionKind.LIVE_TV -> channels
-        CollectionKind.BOX_SETS, CollectionKind.PLAYLISTS -> Icons.AutoMirrored.Filled.List
-        CollectionKind.PHOTOS, CollectionKind.HOME_VIDEOS -> photo
-        else -> movie
+    private val anime by lazy { drawn("AutoAwesome", ANIME) }
+    private val kids by lazy { drawn("ChildCare", KIDS, KIDS_EYE_LEFT, KIDS_EYE_RIGHT) }
+    private val documentaries by lazy { drawn("Public", DOCUMENTARIES) }
+    private val comedy by lazy { drawn("TheaterComedy", COMEDY_LEFT, COMEDY_RIGHT) }
+    private val sports by lazy { drawn("EmojiEvents", SPORTS) }
+    private val holiday by lazy { drawn("AcUnit", HOLIDAY) }
+    private val books by lazy { drawn("Book", BOOK) }
+    /** A group whose stops are of different kinds. */
+    val mixed by lazy { drawn("VideoLibrary", MIXED) }
+
+    /** A library's icon: what its name says it's about (Anime, Kids…), else its type (core `LibraryIcons`). */
+    fun library(item: MediaItem): ImageVector = of(dev.nitrate.core.pages.LibraryIcons.of(item.name, item.collection))
+
+    fun of(icon: dev.nitrate.core.pages.LibraryIcon): ImageVector = when (icon) {
+        dev.nitrate.core.pages.LibraryIcon.MOVIES -> movie
+        dev.nitrate.core.pages.LibraryIcon.SHOWS -> tv
+        dev.nitrate.core.pages.LibraryIcon.ANIME -> anime
+        dev.nitrate.core.pages.LibraryIcon.KIDS -> kids
+        dev.nitrate.core.pages.LibraryIcon.DOCUMENTARIES -> documentaries
+        dev.nitrate.core.pages.LibraryIcon.COMEDY -> comedy
+        dev.nitrate.core.pages.LibraryIcon.SPORTS -> sports
+        dev.nitrate.core.pages.LibraryIcon.HOLIDAY -> holiday
+        dev.nitrate.core.pages.LibraryIcon.MUSIC -> music
+        dev.nitrate.core.pages.LibraryIcon.LIVE_TV -> channels
+        dev.nitrate.core.pages.LibraryIcon.LISTS -> Icons.AutoMirrored.Filled.List
+        dev.nitrate.core.pages.LibraryIcon.PHOTOS -> photo
+        dev.nitrate.core.pages.LibraryIcon.BOOKS -> books
+        dev.nitrate.core.pages.LibraryIcon.MIXED -> mixed
     }
 
     // Material Icons (Apache 2.0, as Compose's core set) not in that core set: their 24 × 24 shapes.
@@ -190,10 +210,22 @@ object NavIcons {
     private const val MUSIC_NOTE = "M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"
     private const val PHOTO = "M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2zM8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z"
 
-    private fun drawn(name: String, path: String): ImageVector =
-        ImageVector.Builder("Filled.$name", 24.dp, 24.dp, 24f, 24f)
-            .addPath(androidx.compose.ui.graphics.vector.addPathNodes(path), fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black))
-            .build()
+    private const val ANIME = "M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"
+    private const val KIDS = "M22.94 12.66c.04-.21.06-.43.06-.66s-.02-.45-.06-.66c-.25-1.51-1.36-2.74-2.81-3.17-.53-1.12-1.28-2.1-2.19-2.91C16.36 3.85 14.28 3 12 3s-4.36.85-5.94 2.26c-.92.81-1.67 1.8-2.19 2.91-1.45.43-2.56 1.65-2.81 3.17-.04.21-.06.43-.06.66s.02.45.06.66c.25 1.51 1.36 2.74 2.81 3.17.52 1.11 1.27 2.09 2.17 2.89C7.62 20.14 9.71 21 12 21s4.38-.86 5.97-2.28c.9-.8 1.65-1.79 2.17-2.89 1.44-.43 2.55-1.65 2.8-3.17zM19 14c-.1 0-.19-.02-.29-.03-.2.67-.49 1.29-.86 1.86C16.6 17.74 14.45 19 12 19s-4.6-1.26-5.85-3.17c-.37-.57-.66-1.19-.86-1.86-.1.01-.19.03-.29.03-1.1 0-2-.9-2-2s.9-2 2-2c.1 0 .19.02.29.03.2-.67.49-1.29.86-1.86C7.4 6.26 9.55 5 12 5s4.6 1.26 5.85 3.17c.37.57.66 1.19.86 1.86.1-.01.19-.03.29-.03 1.1 0 2 .9 2 2s-.9 2-2 2zM7.5 14c.76 1.77 2.49 3 4.5 3s3.74-1.23 4.5-3h-9z"
+    private const val KIDS_EYE_LEFT = "M8.25 10.5a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z"
+    private const val KIDS_EYE_RIGHT = "M13.25 10.5a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z"
+    private const val DOCUMENTARIES = "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"
+    private const val COMEDY_LEFT = "M2,16.5C2,19.54,4.46,22,7.5,22s5.5-2.46,5.5-5.5V10H2V16.5z M7.5,18.5C6.12,18.5,5,17.83,5,17h5C10,17.83,8.88,18.5,7.5,18.5z M10,13c0.55,0,1,0.45,1,1c0,0.55-0.45,1-1,1s-1-0.45-1-1C9,13.45,9.45,13,10,13z M5,13c0.55,0,1,0.45,1,1c0,0.55-0.45,1-1,1s-1-0.45-1-1C4,13.45,4.45,13,5,13z"
+    private const val COMEDY_RIGHT = "M11,3v6h3v2.5c0-0.83,1.12-1.5,2.5-1.5c1.38,0,2.5,0.67,2.5,1.5h-5V14v0.39c0.75,0.38,1.6,0.61,2.5,0.61c3.04,0,5.5-2.46,5.5-5.5V3H11z M14,8.08c-0.55,0-1-0.45-1-1c0-0.55,0.45-1,1-1s1,0.45,1,1C15,7.64,14.55,8.08,14,8.08z M19,8.08c-0.55,0-1-0.45-1-1c0-0.55,0.45-1,1-1s1,0.45,1,1C20,7.64,19.55,8.08,19,8.08z"
+    private const val SPORTS = "M19,5h-2V3H7v2H5C3.9,5,3,5.9,3,7v1c0,2.55,1.92,4.63,4.39,4.94c0.63,1.5,1.98,2.63,3.61,2.96V19H7v2h10v-2h-4v-3.1c1.63-0.33,2.98-1.46,3.61-2.96C19.08,12.63,21,10.55,21,8V7C21,5.9,20.1,5,19,5z M5,8V7h2v3.82C5.84,10.4,5,9.3,5,8z M19,8c0,1.3-0.84,2.4-2,2.82V7h2V8z"
+    private const val HOLIDAY = "M22 11h-4.17l3.24-3.24-1.41-1.42L15 11h-2V9l4.66-4.66-1.42-1.41L13 6.17V2h-2v4.17L7.76 2.93 6.34 4.34 11 9v2H9L4.34 6.34 2.93 7.76 6.17 11H2v2h4.17l-3.24 3.24 1.41 1.42L9 13h2v2l-4.66 4.66 1.42 1.41L11 17.83V22h2v-4.17l3.24 3.24 1.42-1.41L13 15v-2h2l4.66 4.66 1.41-1.42L17.83 13H22z"
+    private const val BOOK = "M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"
+    private const val MIXED = "M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"
+
+    private fun drawn(name: String, vararg paths: String): ImageVector =
+        ImageVector.Builder("Filled.$name", 24.dp, 24.dp, 24f, 24f).apply {
+            paths.forEach { addPath(androidx.compose.ui.graphics.vector.addPathNodes(it), fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black)) }
+        }.build()
 }
 
 /**

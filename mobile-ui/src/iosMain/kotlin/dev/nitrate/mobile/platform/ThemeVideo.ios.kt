@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitViewController
 import dev.nitrate.android.themes.ThemeVideo
 import kotlinx.coroutines.delay
-import platform.AVFoundation.AVLayerVideoGravityResizeAspect
 import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
@@ -35,27 +34,22 @@ actual val playsThemeVideos: Boolean = true
 /**
  * The theme video in Apple's player view with no controls, filling its place (aspect fill), muted and
  * looping; paused while the app is in the background. [onShown] once a frame is ready, [onFailed] when
- * the file can't play. A trailer (Previews) plays once with its sound, shown whole (aspect fit), and
- * [onEnded] at its end.
+ * the file can't play.
  */
 @Composable
-actual fun ThemeVideoSurface(video: ThemeVideo, modifier: Modifier, onShown: () -> Unit, onFailed: () -> Unit, onEnded: () -> Unit) {
+actual fun ThemeVideoSurface(video: ThemeVideo, modifier: Modifier, onShown: () -> Unit, onFailed: () -> Unit) {
     val show = rememberUpdatedState(onShown)
     val fail = rememberUpdatedState(onFailed)
-    val end = rememberUpdatedState(onEnded)
     val item = remember(video.url) {
         NSURL.URLWithString(video.url)?.let { AVPlayerItem(asset = AVURLAsset(uRL = it, options = mapOf<Any?, Any?>(HEADER_FIELDS to video.headers))) }
     }
-    val playing = remember(item) { AVPlayer(playerItem = item).apply { muted = !video.trailer } }
+    val playing = remember(item) { AVPlayer(playerItem = item).apply { muted = true } }
     DisposableEffect(playing) {
         val center = NSNotificationCenter.defaultCenter
-        // Round and round while the page is open (a trailer plays once).
+        // Round and round while the page is open.
         val looping = center.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, item, NSOperationQueue.mainQueue) { _ ->
-            if (video.trailer) end.value()
-            else {
-                playing.seekToTime(CMTimeMake(0, 1))
-                playing.play()
-            }
+            playing.seekToTime(CMTimeMake(0, 1))
+            playing.play()
         }
         val hidden = center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) { _ -> playing.pause() }
         val back = center.addObserverForName(UIApplicationWillEnterForegroundNotification, null, NSOperationQueue.mainQueue) { _ -> playing.play() }
@@ -72,7 +66,7 @@ actual fun ThemeVideoSurface(video: ThemeVideo, modifier: Modifier, onShown: () 
         AVPlayerViewController().apply {
             player = playing
             showsPlaybackControls = false
-            videoGravity = if (video.trailer) AVLayerVideoGravityResizeAspect else AVLayerVideoGravityResizeAspectFill
+            videoGravity = AVLayerVideoGravityResizeAspectFill
             updatesNowPlayingInfoCenter = false
             allowsPictureInPicturePlayback = false
             view.backgroundColor = UIColor.clearColor

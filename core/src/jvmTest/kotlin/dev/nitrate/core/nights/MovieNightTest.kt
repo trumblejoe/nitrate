@@ -65,6 +65,23 @@ class MovieNightTest {
         assertEquals(1, picks.count { it.id.startsWith("alien") })
     }
 
+    @Test fun browseMoreIsTheRestThatFitsInTheDealsOrder() {
+        val candidates = listOf(
+            c(film("long", 170)), c(film("best", 100, rating = 9f)), c(film("good", 95, rating = 8f)), c(film("ok", 100, rating = 7f)),
+            c(film("fine", 100, rating = 6f)), c(film("meh", 100, rating = 5f)), c(ep("e1", "show", 1, 1)), c(ep("e2", "show", 1, 2)),
+        )
+        val picks = Deal.deal(candidates, NightTime.TWO_HOURS, Mood.ANYTHING)
+        val more = Deal.more(candidates, picks, NightTime.TWO_HOURS, Mood.ANYTHING)
+        // Nothing dealt again, nothing too long, one per show, and the whole fitting list between them.
+        assertTrue(more.none { m -> picks.any { it.id == m.id } })
+        assertTrue(more.none { it.id == "long" })
+        assertEquals(1, (picks + more).count { it.item.seriesId == "show" })
+        assertEquals(6, picks.size + more.size)
+        // Best first, as the deal ranks them.
+        val ranked = more.filter { it.item.seriesId == null }.map { it.id }
+        assertEquals(ranked.sortedByDescending { id -> Deal.score(candidates.first { it.first.id == id }, Taste(), 0) }, ranked)
+    }
+
     @Test fun aShowPlaysAsManyPartsAsFit() {
         val parts = (1..6).map { ep("e$it", "show", 1, it, 25) }
         assertEquals(2, Deal.fitted(Candidate(parts), NightTime.HOUR)!!.parts.size)

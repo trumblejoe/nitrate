@@ -106,9 +106,8 @@ class MenuActions(
     val onPages: () -> Unit = {},
     /** Set when the household's channels are available (Companion plugin and the Channels plugin on). */
     val onChannels: (() -> Unit)? = null,
-    /** "What should we watch?" (a movie night), null where it can't open. */
+    /** Tonight (a movie night), null where it can't open. */
     val onTonight: (() -> Unit)? = null,
-    val onPreviews: (() -> Unit)? = null,
     /** Watch groups (the user's groups' pages), null without the Companion's watch groups or any group. */
     val onWatchGroups: (() -> Unit)? = null,
     val onComics: () -> Unit = {},
@@ -182,7 +181,8 @@ class MenuCatalog(
         val group = prefs.tvMenuGroups.firstOrNull { MenuStops.group(it.id) == id } ?: return null
         val members = group.stops.mapNotNull { m -> entries[m]?.let { it.copy(label = MenuGroups.memberLabel(group, it.label)) } }
         if (members.isEmpty()) return null
-        return NavEntry(group.name, members.first().icon, selected = members.any { it.selected }, id = id, children = members, onClick = {})
+        val icon = dev.nitrate.core.pages.LibraryIcons.group(group.name, members.map { it.icon }, NavIcons::of, NavIcons.mixed)
+        return NavEntry(group.name, icon, selected = members.any { it.selected }, id = id, children = members, onClick = {})
     }
 
     /** The menu's stops as the user arranged them (linear, as stop ids), groups standing for their members and More for what's in it. */
@@ -262,7 +262,6 @@ fun menuCatalog(
         add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_search), NavIcons.search, id = MenuStops.SEARCH, onClick = actions.onSearch))
         add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_home), NavIcons.home, id = MenuStops.HOME, onClick = actions.onHome))
         actions.onTonight?.let { add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_tonight), NavIcons.tonight, id = MenuStops.TONIGHT, onClick = it)) }
-        actions.onPreviews?.let { add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_previews), NavIcons.previews, id = MenuStops.PREVIEWS, onClick = it)) }
         actions.onWatchGroups?.let { add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_watch_groups), NavIcons.together, id = MenuStops.WATCH_GROUPS, onClick = it)) }
         libraries.forEach { lib -> add(NavEntry(lib.name, NavIcons.library(lib), id = MenuStops.library(lib.id)) { actions.onLibrary(lib) }) }
         pages.forEach { p -> add(NavEntry(p.title, NavIcons.pages, id = MenuStops.page(p.id)) { actions.onPage(p.id) }) }

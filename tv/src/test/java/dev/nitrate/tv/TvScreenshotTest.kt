@@ -4929,7 +4929,7 @@ class TvScreenshotTest {
         )
     }
 
-    /** "What should we watch?": who's here (the user first, fixed), how long, the mood; focus on the first person. */
+    /** Tonight: who's here (the user first, fixed), how long, the mood; focus on the first person. */
     @Test fun movieNight() = shoot("tv-movie-night", setup = { c -> c.movieNights.showForTests(nightState()) }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Joe (you)") } }
         check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
@@ -4938,26 +4938,20 @@ class TvScreenshotTest {
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
     /**
-     * Previews on a title with only a web trailer: its artwork, the facts line and two lines of its
-     * description, Play focused, then Details, Watch the trailer online and Next.
+     * Browse more on Tonight's picks, on a film: why it's here, its backdrop, the facts line and two
+     * lines of its description, Play focused, then Details and Next.
      */
-    @Test fun previews() = shoot("tv-previews", setup = { c ->
-        val film = c.server.getItem("m1").copy(localTrailerCount = 0, remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer")))
-        c.previews.showForTests(dev.nitrate.android.previews.PreviewsModel.State(titles = listOf(film), loading = false, still = true))
+    @Test fun browseMore() = shoot("tv-browse-more", setup = { c ->
+        val film = c.server.getItem("m1")
+        val pick = dev.nitrate.core.nights.Pick(listOf(film), dev.nitrate.core.words.words("nights_why_because", "Interstellar"))
+        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(picks = listOf(pick), shown = mapOf(pick.id to film)))
     }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Play") } }
         check(focusedHasText("Play")) { "Play is focused; focused: ${focusedNodes()}" }
-        listOf("Details", "Watch the trailer online", "Next").forEach { words ->
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText(words)).fetchSemanticsNodes().isNotEmpty()) { words }
+        listOf("Details", "Next", "Because you watched Interstellar").forEach { words ->
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty()) { words }
         }
-    }) { c -> dev.nitrate.tv.ui.previews.PreviewsScreen(c, onPlay = {}, onDetails = {}) }
-
-    /** Previews on a server with no trailers: says so. */
-    @Test fun previewsNone() = shoot("tv-previews-none", setup = { c ->
-        c.previews.showForTests(dev.nitrate.android.previews.PreviewsModel.State(loading = false))
-    }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("No trailers found")).fetchSemanticsNodes().isNotEmpty()) { "the empty page" }
-    }) { c -> dev.nitrate.tv.ui.previews.PreviewsScreen(c, onPlay = {}, onDetails = {}) }
+    }) { c -> dev.nitrate.tv.ui.discover.DiscoverScreen(c, onPlay = {}, onDetails = {}) }
 
     /** Easy mode: no mood step. */
     @Test fun movieNightEasy() = shoot("tv-movie-night-easy", setup = { c -> c.movieNights.showForTests(nightState()) }, act = {
@@ -4978,10 +4972,10 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Play the winner")).fetchSemanticsNodes().isNotEmpty()) { "votes in: Play the winner" }
         // The buttons under the picks are whole and on the screen, never squeezed to a line by the posters.
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        listOf("Play the winner", "Deal again", "Change the guests, time or mood").forEach { name ->
+        listOf("Play the winner", "Show plots", "Deal again", "Browse more", "Change the guests, time or mood").forEach { name ->
             val b = compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasText(name) or androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText(name)))).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
                 ?: error("no $name button: ${compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.config }}")
-            check(b.height > 60f && b.bottom <= root.bottom) { "$name is whole and on screen: $b in $root" }
+            check(b.height > 60f && b.bottom <= root.bottom && b.right <= root.right) { "$name is whole and on screen: $b in $root" }
         }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
@@ -5023,6 +5017,7 @@ class TvScreenshotTest {
                 dev.nitrate.core.nights.Pick(listOf(ep, ep5), dev.nitrate.core.words.words("nights_why_group", "Will"), groupId = "g1", groupTitleId = "series-1"),
                 dev.nitrate.core.nights.Pick(listOf(queued), dev.nitrate.core.words.words("nights_why_queue", "Priya"), fromQueue = true),
             ),
+            more = listOf(dev.nitrate.core.nights.Pick(listOf(film.copy(id = "m3", name = "Gate Weave")), dev.nitrate.core.words.words("nights_why_unseen"))),
             votes = mapOf("user-1" to "m1", "user-2" to "s1e4"),
         ))
     }
@@ -6027,12 +6022,16 @@ class TvScreenshotTest {
     @Test fun overlayMoreSection() = menuHome("tv-overlay-more", rowsHome) {
         press("menu")
         check(focusedHasText("Home"))
-        check(shows("Your pages")) { "More's stops show in the pop-up" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("More")).fetchSemanticsNodes().size == 1) { "one More heading, no More tile" }
-        repeat(12) { if (!(focusedHasText("Your pages") || focusedHasText("Comics"))) press("down") }
-        check(focusedHasText("Your pages") || focusedHasText("Comics")) { "Down the list reaches More's; focused: ${focusedNodes()}" }
+        check(!shows("Your pages")) { "More's stops wait behind More's line" }
+        repeat(12) { if (!focusedHasText("More")) press("down") }
+        check(focusedHasText("More")) { "Down the list reaches More, a line like the rest; focused: ${focusedNodes()}" }
+        check(shows("Your pages")) { "More's stops show on the right" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-overlay-more-line.png")
         repeat(6) { press("down") }
-        check(menuOpen()) { "Down past the bottom goes nowhere" }
+        check(menuOpen() && focusedHasText("More")) { "Down past the bottom goes nowhere" }
+        press("ok")
+        settle(300)
+        check(focusedHasText("Your pages") || focusedHasText("Comics")) { "OK on More goes to its first stop; focused: ${focusedNodes()}" }
     }
 
     /** A page kept in More (Your pages): the pop-up opens on its tile in the More section, marked. */
@@ -6059,7 +6058,7 @@ class TvScreenshotTest {
         press("down", "down")
         check(focusedHasText("Anime")) { "Down twice from Movies reaches the Anime group; focused: ${focusedNodes()}" }
         check(shows("2 inside")) { "the right side shows the group in focus" }
-        check(shows("Collections")) { "Collections (kept in More) shows in the More section" }
+        check(shows("More")) { "Collections is kept in More, its own line at the bottom" }
         press("ok")
         settle(600)
         check(focusedHasText("Movies") && !focusedHasText("Anime")) { "OK on the group goes to its first member: ${focusedNodes()}" }
@@ -6087,9 +6086,9 @@ class TvScreenshotTest {
     @Test fun overlayScrollsManyStops() = shoot("tv-overlay-many", act = {
         press("menu")
         check(focusedHasText("Home")) { "Menu opens the pop-up on Home" }
-        repeat(30) { if (!(focusedHasText("Comics") || focusedHasText("Your pages"))) press("down") }
+        repeat(30) { if (!focusedHasText("More")) press("down") }
         val at = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
-        check(focusedHasText("Comics") || focusedHasText("Your pages")) { "Down reaches the More section at the bottom; focused: ${focusedNodes()}" }
+        check(focusedHasText("More")) { "Down reaches More at the bottom; focused: ${focusedNodes()}" }
         check(at.top >= 0f && at.bottom <= 1080f) { "the focused tile is on screen: $at" }
     }) { c ->
         val many = (1..24).map { library("x$it", "Library $it", dev.nitrate.core.model.CollectionKind.MOVIES) }

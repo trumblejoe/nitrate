@@ -126,9 +126,9 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable object QueryAnalyzerRoute
 @Serializable object ChannelsRoute
 
-/** "What should we watch?": a movie night. */
+/** Tonight: a movie night. */
 @Serializable object MovieNightRoute
-@Serializable object PreviewsRoute
+@Serializable object DiscoverRoute
 
 /** A movie night this user joined from their phone: vote on tonight's three. */
 @Serializable object JoinedNightRoute
@@ -564,7 +564,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<QueryAnalyzerRoute> { QueryAnalyzerScreen(actions) }
             screen<ChannelsRoute> { ChannelsScreen(actions) }
             screen<MovieNightRoute> { MovieNightScreen(actions) }
-            screen<PreviewsRoute> { PreviewsScreen(actions) }
+            screen<DiscoverRoute> { DiscoverScreen(actions) }
             screen<JoinedNightRoute> { JoinedNightScreen(actions) }
             screen<CatalogsRoute> { CatalogsScreen(actions) }
             screen<CatalogFeedRoute> { entry -> entry.toRoute<CatalogFeedRoute>().let { CatalogFeedScreen(actions, it.catalogId, it.target) } }

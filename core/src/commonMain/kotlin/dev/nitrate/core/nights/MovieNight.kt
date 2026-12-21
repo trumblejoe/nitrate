@@ -13,7 +13,7 @@ import dev.nitrate.core.partners.WatchGroup
 import kotlinx.serialization.Serializable
 
 /**
- * Movie night ("What should we watch?", docs/features/partners.md): who's here, how long there is
+ * Movie night ("Tonight", docs/features/partners.md): who's here, how long there is
  * and the mood; Nitrate deals three picks from the library ([Deal]), everyone votes ([Votes]), the
  * winner plays through the guards. Guests' queue ([QueuedTitle]) feeds the deal. Everything here
  * is platform-neutral; the Companion (feature `nights`) holds a night for votes and guests.
@@ -255,9 +255,42 @@ object Deal {
             picks += Pick(c.parts, words("nights_why_queue", q.addedBy ?: words("night_a_guest")), c.groupId, fromQueue = true, groupTitleId = c.groupTitleId)
             titles += c.titleId
         }
+        picks += ranked(candidates, time, mood, taste, dealtBefore, seed, age, scale, skipTitles = titles, limit = COUNT - picks.size)
+        return picks
+    }
+
+    /** How many titles Browse more shows after the three. */
+    const val MORE = 60
+
+    /**
+     * Browse more: the rest of what fits the time, [mood] and [age], after [picks], in the order the
+     * deal ranks them (the same [seed]), one per title, at most [MORE].
+     */
+    fun more(
+        candidates: List<Candidate>,
+        picks: List<Pick>,
+        time: NightTime,
+        mood: Mood,
+        taste: Taste = Taste(),
+        dealtBefore: Set<String> = emptySet(),
+        seed: Int = 0,
+        age: AgeLimit = AgeLimit.ANY,
+        scale: dev.nitrate.core.family.RatingScale = dev.nitrate.core.family.RatingScale.BUILT_IN,
+    ): List<Pick> = ranked(candidates, time, mood, taste, dealtBefore, seed, age, scale, skipTitles = picks.map { it.item.seriesId ?: it.item.id }.toSet(), limit = MORE)
+
+    /**
+     * [candidates] that fit, best first ([dealtBefore] last), one per title and one per collection,
+     * leaving out [skipTitles], at most [limit].
+     */
+    private fun ranked(
+        candidates: List<Candidate>, time: NightTime, mood: Mood, taste: Taste, dealtBefore: Set<String>, seed: Int,
+        age: AgeLimit, scale: dev.nitrate.core.family.RatingScale, skipTitles: Set<String>, limit: Int,
+    ): List<Pick> {
+        val picks = mutableListOf<Pick>()
+        val titles = skipTitles.toMutableSet()
         val (fresh, again) = fitting(candidates, time, mood, age, scale).partition { it.first.id !in dealtBefore }
         for (c in fresh.sortedByDescending { score(it, taste, seed) } + again.sortedByDescending { score(it, taste, seed) }) {
-            if (picks.size >= COUNT) break
+            if (picks.size >= limit) break
             if (!titles.add(c.titleId)) continue
             c.collection?.let { if (!titles.add("collection:$it")) { titles.remove(c.titleId); continue } }
             picks += Pick(c.parts, why(c), c.groupId, groupTitleId = c.groupTitleId)

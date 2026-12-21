@@ -55,28 +55,51 @@ import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 
 /**
- * "What should we watch?" (docs/features/partners.md "Movie night"): who's here, how long, the
+ * Tonight (docs/features/partners.md "Movie night"): who's here, how long, the
  * mood (not in easy mode), then three picks. With the Companion's movie nights, a QR code for guests
  * (beside the choices, not focusable; Guests can join and Tonight's queue beside it; not in easy mode),
  * votes from everyone's phones on the picks, and Play the winner. Focus starts on the first choice of
  * each page; Back on the picks or the queue returns to the page before, then leaves. A pick plays
  * through the guards ([onPlay]); a group's part plays in the room with the group (Group), anything else Individual.
+ * On the picks, Browse more opens the rest of what fits as a slideshow of artwork in place
+ * (`discover/DiscoverScreen`; Back returns to the picks), its Details through [onDetails].
  */
 @Composable
-fun MovieNightScreen(container: AppContainer, easy: Boolean, onPlay: (MediaItem) -> Unit) {
+fun MovieNightScreen(container: AppContainer, easy: Boolean, onPlay: (MediaItem) -> Unit, onDetails: (MediaItem) -> Unit = {}) {
     val nights = container.movieNights
     LaunchedEffect(Unit) { nights.open() }
     val state by nights.state.collectAsState()
     var page by remember { mutableStateOf(Page.CHOICES) }
     val scope = rememberCoroutineScope()
     when {
+        page == Page.DISCOVER && state.dealt -> {
+            BackHandler { page = Page.CHOICES }
+            dev.nitrate.tv.ui.discover.DiscoverScreen(container, onPlay = { pick -> playPick(container, pick, onPlay, scope) {} }, onDetails = onDetails)
+        }
         page == Page.QUEUE -> Queue(state, onBack = { page = Page.CHOICES }, onPlay = { id -> scope.launch { nights.playable(id)?.let(onPlay) } }, onRemove = nights::removeQueued, onRemoveGuest = nights::removeGuest)
-        state.dealt || state.note != null -> Picks(container, state, easy, onPlay, onQueue = { page = Page.QUEUE })
+        state.dealt || state.note != null -> Picks(container, state, easy, onPlay, onQueue = { page = Page.QUEUE }, onMore = {
+            container.discover.open(state.more)
+            page = Page.DISCOVER
+        })
         else -> Choices(state, easy, onDeal = nights::deal, onToggle = nights::toggle, onTime = nights::setTime, onMood = nights::setMood, onAge = nights::setAge, onWatched = nights::setWatched, onLibrary = nights::toggleLibrary, onGuestsOpen = nights::setGuestsOpen, onQueue = { page = Page.QUEUE })
     }
 }
 
-private enum class Page { CHOICES, QUEUE }
+private enum class Page { CHOICES, QUEUE, DISCOVER }
+
+/**
+ * Plays [pick] as tonight plays it: Individual, or with a group's part everyone from the group who's
+ * here counts it with them (Watching in the same room) and it plays from the group's card.
+ */
+private fun playPick(container: AppContainer, pick: Pick, onPlay: (MediaItem) -> Unit, scope: kotlinx.coroutines.CoroutineScope, onError: (String) -> Unit) {
+    when (val how = container.movieNights.playAs(pick)) {
+        is NightPlay.Individual -> onPlay(pick.item)
+        is NightPlay.InTheRoom -> scope.launch {
+            val e = container.runTogether(how.choice)
+            if (e != null) onError(e) else onPlay(pick.item.copy(watchGroupId = how.choice.groupId))
+        }
+    }
+}
 
 /** "Joe (you)", "Tommy · waiting to join", "Kim". */
 @Composable
@@ -163,7 +186,7 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
 }
 
 @Composable
-private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onPlay: (MediaItem) -> Unit, onQueue: () -> Unit) {
+private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onPlay: (MediaItem) -> Unit, onQueue: () -> Unit, onMore: () -> Unit) {
     val nights = container.movieNights
     val scope = rememberCoroutineScope()
     val partners by container.partners.collectAsState()
@@ -184,16 +207,7 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
             runCatching { if (state.picks.isEmpty()) dealAgain.requestFocus() else first.requestFocus() }
         }
     }
-    fun play(pick: Pick) {
-        when (val how = nights.playAs(pick)) {
-            is NightPlay.Individual -> onPlay(pick.item)
-            // Everyone from the group who's here counts it with them (Watching in the same room), then it plays from the group's card.
-            is NightPlay.InTheRoom -> scope.launch {
-                val e = container.runTogether(how.choice)
-                if (e != null) error = e else onPlay(pick.item.copy(watchGroupId = how.choice.groupId))
-            }
-        }
-    }
+    fun play(pick: Pick) = playPick(container, pick, onPlay, scope) { error = it }
     val tally = state.tally()
     var plots by remember { mutableStateOf(false) }
     if (plots) PlotsPanel(state.picks, safe, startAt = focused, onPlay = { plots = false; play(it) }, onDismiss = { plots = false })
@@ -237,6 +251,8 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
             if (state.anyVotes) Button(onClick = { nights.winner(focused)?.let(::play) }) { Text(stringResource(R.string.movie_night_play_winner)) }
             if (state.picks.isNotEmpty()) OutlinedButton(onClick = { plots = true }) { Text(dev.nitrate.core.nights.PickPlots.button.text()) }
             OutlinedButton(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.focusRequester(dealAgain).onFocusChanged { if (it.isFocused) landed = true }) { Text(if (state.dealing) stringResource(R.string.movie_night_dealing) else stringResource(R.string.movie_night_deal_again)) }
+            // The rest of what fits, as a slideshow of artwork.
+            if (state.more.isNotEmpty()) OutlinedButton(onClick = onMore) { Text(stringResource(R.string.movie_night_browse_more)) }
             state.night?.let { n -> if (!easy) OutlinedButton(onClick = onQueue) { Text(stringResource(R.string.movie_night_queue_count, n.queue.size)) } }
             if (!easy) OutlinedButton(onClick = nights::change) { Text(stringResource(R.string.movie_night_change)) }
         }

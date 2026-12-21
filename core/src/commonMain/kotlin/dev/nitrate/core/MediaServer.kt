@@ -1313,15 +1313,6 @@ interface MediaServer {
      */
     suspend fun intros(itemId: String): List<MediaItem> = emptyList()
 
-    /**
-     * Films and shows the server knows a trailer for (a file beside the title or a web link), for
-     * Previews (core `previews/Previews`): at most [limit], in any order. Asked only while Previews is open.
-     */
-    suspend fun titlesWithTrailers(limit: Int = 60): List<MediaItem> = emptyList()
-
-    /** [itemId]'s trailer files on the server (no other extras), played as they are with [themeVideoUrl]. */
-    suspend fun localTrailers(itemId: String): List<MediaItem> = emptyList()
-
     /** Trailers (files on the server) then extras: behind the scenes, deleted scenes, featurettes... */
     suspend fun extras(itemId: String): List<MediaItem> = emptyList()
 

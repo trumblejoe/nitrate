@@ -355,14 +355,6 @@ class FakeServer : MediaServer {
     }
 
     override suspend fun playlists() = listOf(MediaItem("p1", "Rainy day", ItemKind.PLAYLIST), MediaItem("p2", "Road trip", ItemKind.PLAYLIST))
-    /** Previews: two films with a trailer file and one with only a web trailer. */
-    override suspend fun titlesWithTrailers(limit: Int) = films.take(3).mapIndexed { i, m ->
-        if (i == 2) m.copy(remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer", "Trailer"))) else m.copy(localTrailerCount = 1)
-    }
-    override suspend fun localTrailers(itemId: String) = extras(itemId).ifEmpty {
-        if (itemId == "m2") listOf(MediaItem("m2-trailer", "Trailer", ItemKind.VIDEO, extraType = "Trailer")) else emptyList()
-    }
-    override fun themeVideoUrl(itemId: String) = "https://fake/$itemId.mp4"
     override suspend fun extras(itemId: String) =
         if (itemId == "m1") listOf(MediaItem("m1-trailer", "Trailer", ItemKind.VIDEO, extraType = "Trailer")) else emptyList()
     /** The signed-in account: an admin unless a test makes it a metadata editor ([signInAsEditor]). */

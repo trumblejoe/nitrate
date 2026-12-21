@@ -404,9 +404,9 @@ class AppContainer(
     /** Asks to watch together: the group asked to start a Group Watch Session, someone else hosting it. */
     val groupAsks by lazy { dev.nitrate.android.partners.GroupAsks(server, networkScope) }
 
-    /** This device's movie night ("What should we watch?"): who's here, time and mood, three picks and the votes. */
-    /** Previews: the library's trailers, one after another (asked only while the page is open). */
-    val previews by lazy { dev.nitrate.android.previews.PreviewsModel({ server }, { family.shown(it) }, networkScope) }
+    /** This device's movie night ("Tonight"): who's here, time and mood, three picks and the votes. */
+    /** Browse more on Tonight's picks: the rest of what fits, as a slideshow of artwork (nothing runs while it's closed). */
+    val discover by lazy { dev.nitrate.android.discover.DiscoverModel({ server }, networkScope) }
 
     val movieNights by lazy {
         dev.nitrate.android.nights.MovieNights(

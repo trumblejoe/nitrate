@@ -1482,16 +1482,17 @@ class ScreenshotTest {
         )
     }
 
-    /** "What should we watch?": who's here, how long, the mood, Deal. */
+    /** Tonight: who's here, how long, the mood, Deal. */
     @Test fun movieNight() = shoot("phone-movie-night", setup = { c -> c.movieNights.showForTests(nightState()) }) { actions ->
         dev.nitrate.mobile.ui.MovieNightScreen(actions)
     }
 
-    /** Previews on a title with only a web trailer: its artwork, facts and description, then Play, Details, Watch the trailer online and Next. */
-    @Test fun previews() = shoot("phone-previews", setup = { c ->
-        val film = c.server.getItem("m1").copy(localTrailerCount = 0, remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer")))
-        c.previews.showForTests(dev.nitrate.android.previews.PreviewsModel.State(titles = listOf(film), loading = false, still = true))
-    }) { actions -> dev.nitrate.mobile.ui.PreviewsScreen(actions) }
+    /** Browse more on Tonight's picks, on a film: why it's here, its backdrop, facts and description, then Play, Details and Next. */
+    @Test fun browseMore() = shoot("phone-browse-more", setup = { c ->
+        val film = c.server.getItem("m1")
+        val pick = dev.nitrate.core.nights.Pick(listOf(film), dev.nitrate.core.words.words("nights_why_because", "Interstellar"))
+        c.discover.showForTests(dev.nitrate.android.discover.DiscoverModel.State(picks = listOf(pick), shown = mapOf(pick.id to film)))
+    }) { actions -> dev.nitrate.mobile.ui.DiscoverScreen(actions) }
 
     /** Tonight's three: a film, a group's next part (Group · Will, never its unwatched name), a film from the queue. */
     @Test fun movieNightPicks() = shoot("phone-movie-night-picks", setup = { c ->

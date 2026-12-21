@@ -51,9 +51,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Fuller dialogue "always for this title" (a per-title Sound choice, synced like the subtitle look); and try it on real devices: the Alfred-leaves and Bane-and-Daggett conversations of The Dark Knight Rises on a 5.1 receiver and on TV speakers (stereo), and whether the desktop mpv approximation sounds like the Android processor.
 - Mix: a loudness strip under the seek bar and live channel meters in the player's Info while sound is decoded here; a scene-by-scene breakdown behind a reveal (spoilers), as in the owner's artifact "The Dark Knight Rises: the dialogue mix".
 - Theme videos: trying them on real devices (4K HEVC files on low-end TVs, how long the first frame takes, the iPhone's Apple player view and Windows' software mpv picture at 4K, which costs CPU).
-- Previews on real devices and a real server: whether Jellyfin's `hasTrailer` filter counts trailer files beside a title as well as web links (else titles with only a file are missed), how quickly a 4K trailer file starts on the Fire Stick (played as it is, never converted), and the iPhone and Windows playing one with sound.
-- Previews for titles without a trailer: play a stretch of the film itself (from early on, with sound, nothing made or stored), offered but not chosen yet.
-- Previews: web trailers (YouTube links from metadata) play only outside the app; playing them inside the page would need an embedded player the apps don't have.
 - Clip drift on real devices: whether moving the texture each frame stays smooth on the Fire Stick behind Home's full art and on details pages, and whether the framing finds the right person in crowded scenes and letterboxed films.
 - Clip ranking on a real library: whether the tiers put the titles people care about first (how many titles land in "acclaimed" with ratings and box sets as Jellyfin fills them; a lower acclaimed bar or genre awards if too few), and how long the nightly rank takes on a library with many accounts.
 - Try Full frame and Artwork first on real TVs (opening on the artwork alone, the first press only bringing the rest in, the 10-second wait before it rests again).
@@ -66,3 +63,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - TV Stacked layout: the owner reports layout and functional problems; ask what goes wrong and fix them.
 - Tablet Home hero: try on a real tablet and iPad (swiping, size beside the rail, portrait shows no hero).
 - Movie night Watched before and held-back playlists/collections: try a real night with two accounts on the Companion (one heavy watcher, one playlist under way) and check the live test (`live.yml`) still passes.
+- Tonight's Browse more on a real Unraid server: confirm with the array spun down that a visit wakes no disk (artwork from Jellyfin's metadata and image cache on the cache pool), including a library set to save artwork into media folders.

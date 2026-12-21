@@ -185,7 +185,7 @@ public class QueuedState
 
 /// <summary>
 /// Movie nights (feature <c>nights</c>, docs/features/partners.md "Movie night"): a host's evening of
-/// "What should we watch?", held in memory for at most <see cref="Lasts"/>. In it: accounts signed in on
+/// The apps' Tonight, held in memory for at most <see cref="Lasts"/>. In it: accounts signed in on
 /// the host's device that the host ticked, people from the host's watch groups who said yes on their
 /// phone, and guests with no account who opened the night's code. The host's app deals three picks
 /// (narrowed here to what nobody in it has watched and everyone in it can open, <see cref="Narrow"/>);

@@ -89,9 +89,8 @@ import kotlinx.serialization.Serializable
 /** Settings → Tools → Household devices (admins). */
 @Serializable object HouseholdDevicesRoute
 @Serializable object ChannelsRoute
-@Serializable object PreviewsRoute
 
-/** "What should we watch?": a movie night. */
+/** Tonight: a movie night. */
 @Serializable object MovieNightRoute
 /** The menu's "More": the stops kept out of the menu itself. */
 @Serializable object MoreRoute
