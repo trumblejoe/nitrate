@@ -271,6 +271,7 @@
     <string name="you_diary">Watch diary</string>
     <string name="you_diary_detail">Everything you finished, with ratings and notes</string>
     <string name="you_trips">Packing for a trip</string>
+    <string name="section_switcher_change">Change section</string>
     <string name="you_trips_detail">Titles to take with you on a trip</string>
     <string name="you_watch_groups">Watch groups</string>
     <string name="you_watch_groups_none">Watch something with someone</string>

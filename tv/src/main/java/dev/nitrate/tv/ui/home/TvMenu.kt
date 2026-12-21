@@ -286,6 +286,8 @@ fun TvMenu(
     playTitle: ((MediaItem) -> Unit)? = null,
     /** The overlay: asks for titles for a stop it shows with none kept. */
     wantPreview: ((String) -> Unit)? = null,
+    /** Up off the page's top: the page's own top first (its section switcher); says whether it went there. */
+    toPageTop: () -> Boolean = { false },
     content: @Composable (MenuInsets) -> Unit,
 ) {
     // A hidden menu takes no room of its own: it fades in over the page on every page, not only
@@ -370,6 +372,8 @@ fun TvMenu(
     // Past the page's top (where the menu isn't): the profile corner.
     val reach: (Key) -> Boolean = { key ->
         when {
+            // Up off the page's top goes to its section switcher first, when it has one.
+            key == Key.DirectionUp && toPageTop() -> true
             side(key) -> { toMenu(); true }
             key == Key.DirectionUp && showCorner -> { toCorner(); true }
             else -> false
@@ -399,6 +403,7 @@ fun TvMenu(
                         else -> null
                     }
                     when {
+                        key == Key.DirectionUp && toPageTop() -> FocusRequester.Cancel
                         key != null && side(key) -> { mainHandler.post { toMenu() }; FocusRequester.Cancel }
                         key == Key.DirectionUp && showCorner -> { mainHandler.post { toCorner() }; FocusRequester.Cancel }
                         else -> FocusRequester.Default
@@ -607,6 +612,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     TvMenu(
         style, stops, marked.dial(prefs).map { it?.live() }, overlay, autoHide = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE, corner = corner,
         more = more, railStays = prefs.tvRailStays, openTitle = marked.openTitle, playTitle = marked.playTitle, wantPreview = marked.wantPreview,
+        toPageTop = sectionHost::toSwitcher,
     ) { insets ->
         CompositionLocalProvider(LocalSectionHost provides sectionHost) {
             ThemedPage(pageKey, insets, customize) { content(insets) }
