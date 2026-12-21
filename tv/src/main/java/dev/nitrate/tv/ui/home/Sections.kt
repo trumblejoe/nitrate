@@ -224,6 +224,9 @@ fun SectionSwitcher(
         }
     }
     val accent = MaterialTheme.colorScheme.secondary
+    val scheme = MaterialTheme.colorScheme
+    val pill = dev.nitrate.tv.ui.theme.pillShape()
+    val outlined = dev.nitrate.showviews.look.cardMark(dev.nitrate.tv.ui.theme.LocalThemeTokens.current).restFrameWidth > 0.dp
     val changeLabel = androidx.compose.ui.res.stringResource(dev.nitrate.tv.R.string.section_switcher_change)
     val spoken = listOfNotNull(name, sectionName).joinToString(", ")
     androidx.tv.material3.Surface(
@@ -265,20 +268,27 @@ fun SectionSwitcher(
                 contentDescription = spoken
                 onClick(changeLabel) { listOpen = true; true }
             },
-        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        // The theme's pill, and focused as the theme's buttons are: its ink, or its focus colour where its
+        // mark fills (Signal, Drench, Poster board). Words at rest stay white (they sit over artwork);
+        // themes whose buttons are always outlined (Poster board) keep their line.
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(pill),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent, contentColor = Color.White,
-            focusedContainerColor = Color.White, focusedContentColor = Color.Black,
-            pressedContainerColor = Color.White.copy(alpha = 0.8f), pressedContentColor = Color.Black,
+            focusedContainerColor = scheme.inverseSurface, focusedContentColor = scheme.inverseOnSurface,
+            pressedContainerColor = scheme.inverseSurface.copy(alpha = 0.8f), pressedContentColor = scheme.inverseOnSurface,
         ),
+        border = if (outlined) androidx.tv.material3.ClickableSurfaceDefaults.border(
+            border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, scheme.border), shape = pill),
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, scheme.onSurface), shape = pill),
+        ) else androidx.tv.material3.ClickableSurfaceDefaults.border(),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Row(
             Modifier.clearAndSetSemantics { }.padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.width(3.dp).height(18.dp).background(if (focused) Color.Black else accent, RoundedCornerShape(2.dp)))
             val ink = androidx.tv.material3.LocalContentColor.current
+            Box(Modifier.width(3.dp).height(18.dp).background(if (focused) ink else accent, RoundedCornerShape(2.dp)))
             Text(name.uppercase(), style = LabelStyle(), color = ink)
             if (sectionName != null) Text("/  " + sectionName.uppercase(), style = LabelStyle(), color = ink.copy(alpha = if (focused) 0.75f else 0.62f))
             androidx.tv.material3.Icon(

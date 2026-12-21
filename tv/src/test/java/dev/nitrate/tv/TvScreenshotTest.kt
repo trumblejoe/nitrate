@@ -943,6 +943,16 @@ class TvScreenshotTest {
         check(somethingFocused() && !focusedHasDescription("Movies, All")) { "focus should go into the page; focused: ${focusedNodes()}" }
     }
 
+    /** The switcher focused takes the theme's pill and focus colours: square in Editorial, the focus fill in Signal, outlined in Poster board. */
+    @Test fun sectionSwitcherEditorial() = switcherInTheme(dev.nitrate.core.look.AppTheme.EDITORIAL)
+    @Test fun sectionSwitcherSignal() = switcherInTheme(dev.nitrate.core.look.AppTheme.SIGNAL)
+    @Test fun sectionSwitcherPosterBoard() = switcherInTheme(dev.nitrate.core.look.AppTheme.POSTER_BOARD)
+    private fun switcherInTheme(theme: dev.nitrate.core.look.AppTheme) = libraryShot("tv-section-switcher-${theme.name.lowercase()}", rowsLibrary.copy(appTheme = theme)) {
+        settle(500)
+        repeat(4) { if (!focusedHasDescription("Movies, Recommended")) press("up") }
+        check(focusedHasDescription("Movies, Recommended")) { "Up from the first row should reach the switcher; focused: ${focusedNodes()}" }
+    }
+
     /** Full art pages handle their own keys: ▲ from the first row reaches the switcher there too. */
     @Test fun librarySectionSwitcherFullArt() = libraryShot("tv-library-section-switcher-full-art", dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.FULL_ART)) {
         settle(500)
