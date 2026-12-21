@@ -32,9 +32,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class CustomPageRoute(val pageId: String, val editNow: Boolean = false)
 @Serializable object DisplaySettingsRoute
 @Serializable object PageSetupRoute
-@Serializable object HomeSetupRoute
 @Serializable object EffectsSettingsRoute
-@Serializable data class LibraryTabsRoute(val libraryId: String)
 @Serializable object MenuStopsRoute
 @Serializable object ServerAddressesRoute
 @Serializable object LicensesRoute

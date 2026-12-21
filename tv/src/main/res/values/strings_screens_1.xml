@@ -77,8 +77,6 @@
     <!-- RowsPage -->
     <string name="rows_page_style_note">%1$s: %2$s</string>
     <string name="rows_page_changing_look">%1$s: changing look</string>
-    <string name="rows_page_edit_page">Edit page</string>
-    <string name="rows_page_customize_rows">Customize rows</string>
 
     <!-- MenuPopup -->
     <string name="menu_popup_search">Search</string>
@@ -845,8 +843,6 @@
     <string name="settings_hub_device_plays_detail">Reported, checked and chosen, per format</string>
     <string name="settings_hub_guide">Checking how things play</string>
     <string name="settings_hub_guide_detail">Guide</string>
-    <string name="settings_hub_advanced_playback">Advanced playback settings</string>
-    <string name="settings_hub_advanced_playback_detail">Formats · Dolby Vision 7 · tunneling</string>
     <string name="settings_hub_playback_test">Playback test</string>
     <string name="settings_hub_audio_test">Audio channel test</string>
     <string name="settings_hub_tv_check">TV &amp; receiver check</string>

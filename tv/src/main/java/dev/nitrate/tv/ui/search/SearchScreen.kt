@@ -279,7 +279,7 @@ fun PersonScreen(
                     rows = listOf(dev.nitrate.core.rows.MediaRow(MORE_FROM_ROW, dev.nitrate.core.words.Words.plain(person.name), list, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))),
                     overrides = overrides, repository = repository, onOpen = onOpen, onPlay = onPlay,
                     onSaveDisplay = { row, display -> if (user != null && displaySettings != null) scope.launch { displaySettings.save(user, row, display) } },
-                    header = header, editButton = false,
+                    header = header,
                 )
             }
         }

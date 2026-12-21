@@ -549,7 +549,10 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<ReportsRoute> { ReportsScreen(actions.container) }
             screen<CheckupRoute> { CheckupScreen(actions) }
             screen<DevicePlaysRoute> { DevicePlaysScreen(actions) }
-            screen<GuideRoute> { GuideScreen(admin = actions.container.account.collectAsState().value?.isAdmin == true) }
+            screen<GuideRoute> {
+                val openSettings = rememberOpenSettingsPage(actions)
+                GuideScreen(admin = actions.container.account.collectAsState().value?.isAdmin == true, onOpen = { openPlace(actions, it, openSettings) })
+            }
             screen<PlaybackOverviewRoute> { PlaybackOverviewScreen(actions) }
             screen<PhoneCheckRoute> { entry ->
                 val r = entry.toRoute<PhoneCheckRoute>()

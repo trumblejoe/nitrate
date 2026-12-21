@@ -642,6 +642,7 @@
 
     <!-- Checking how things play (guide) -->
     <string name="guide_screen_title">Checking how things play</string>
+    <string name="guide_screen_go_to">Go to %1$s</string>
 
     <!-- Library health -->
     <string name="library_health_read_failed">Could not read the library</string>

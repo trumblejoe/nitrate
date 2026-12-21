@@ -284,7 +284,6 @@
     </plurals>
 
     <!-- Rows: customize rows dialog -->
-    <string name="row_settings_dialog_customize_rows">Customize rows</string>
     <string name="row_settings_dialog_edit_page">Edit page</string>
     <string name="row_settings_dialog_style">Style</string>
     <string name="row_settings_dialog_size">Size</string>
@@ -913,11 +912,13 @@
     <string name="pages_grid_details_on">The focused title\'s details stay at the top of library lists · a section can have its own in Customize</string>
     <string name="pages_grid_details_off">Library list posters fill the page, with names under them · a section can have its own in Customize</string>
     <string name="pages_new_page">New page</string>
-    <string name="pages_home_section">A section of Home</string>
+    <string name="pages_home_section">Pinned to Home</string>
     <string name="pages_name_example">e.g. Friday night</string>
     <string name="pages_rename_page">Rename page</string>
-    <string name="pages_unpin_home">Remove from Home\'s sections</string>
-    <string name="pages_pin_home">Add as a section of Home</string>
+    <string name="pages_unpin_home">Unpin from Home</string>
+    <string name="pages_pin_home">Pin to Home</string>
+    <string name="pages_add_menu">Add to the menu</string>
+    <string name="pages_remove_menu">Remove from the menu</string>
     <string name="pages_no_rows">No rows yet</string>
     <string name="pages_your_own">Your own</string>
     <string name="pages_minutes">%1$d min</string>

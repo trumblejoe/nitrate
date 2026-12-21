@@ -88,14 +88,12 @@ import dev.nitrate.mobile.ui.res.settings_screen_reports_detail
 import dev.nitrate.mobile.ui.res.settings_screen_reports_new
 import org.jetbrains.compose.resources.stringResource
 import dev.nitrate.mobile.ui.res.cancel
-import dev.nitrate.mobile.ui.res.settings_screen_advanced
-import dev.nitrate.mobile.ui.res.settings_screen_advanced_detail
 import dev.nitrate.mobile.ui.res.settings_screen_checkup
 import dev.nitrate.mobile.ui.res.settings_screen_checkup_detail
 import dev.nitrate.mobile.ui.res.settings_screen_clear_search
-import dev.nitrate.mobile.ui.res.settings_screen_control_device
 import dev.nitrate.mobile.ui.res.settings_screen_device_backup
 import dev.nitrate.mobile.ui.res.settings_screen_diary
+import dev.nitrate.mobile.ui.res.catalogs_title
 import dev.nitrate.mobile.ui.res.settings_screen_display
 import dev.nitrate.mobile.ui.res.settings_screen_display_detail
 import dev.nitrate.mobile.ui.res.settings_screen_family
@@ -242,19 +240,18 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link(stringResource(Res.string.settings_screen_set_up_again), null) { c.setup.rerun() } }
 
         group(groupWatching)
+        item { Link(stringResource(Res.string.catalogs_title), "OPDS · CLU") { actions.nav.navigate(CatalogsRoute) } }
         item { Link(stringResource(Res.string.settings_screen_your_year), null) { actions.nav.navigate(StatsRoute) } }
         item { Link(stringResource(Res.string.settings_screen_trip), null) { actions.nav.navigate(TripsRoute) } }
         if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) item {
             Link(stringResource(Res.string.settings_screen_diary), null) { actions.nav.navigate(DiaryRoute) }
         }
         item { if (partnersAvailable(actions)) Link(stringResource(Res.string.settings_screen_watch_groups), null) { actions.nav.navigate(WatchPartnersRoute) } }
-        item { Link(stringResource(Res.string.settings_screen_control_device), null) { open(SettingsPage.REMOTE) } }
 
         group(groupTools)
         item { Link(stringResource(Res.string.settings_screen_checkup), stringResource(Res.string.settings_screen_checkup_detail)) { actions.nav.navigate(CheckupRoute) } }
         // The PC: every key the pages and the player answer (F1 or ? opens it too).
         if (c.platform.appKind == "desktop") item { Link(stringResource(Res.string.settings_screen_keyboard_shortcuts), null) { PageKeys.listShowing.value = true } }
-        item { Link(stringResource(Res.string.settings_screen_advanced), stringResource(Res.string.settings_screen_advanced_detail)) { open(SettingsPage.ADVANCED) } }
         item { SpeedCheckRow(actions) }
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
         item { Link(stringResource(Res.string.settings_screen_query_analyzer), stringResource(Res.string.settings_screen_query_analyzer_detail)) { actions.nav.navigate(QueryAnalyzerRoute) } }

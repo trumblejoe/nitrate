@@ -97,6 +97,8 @@ fun GroupScreen(
     groupId: String,
     titleId: String?,
     onPlay: (MediaItem) -> Unit,
+    /** Manage watch groups (invites, privacy), as the list of groups offers it: with one group the menu opens this page instead. */
+    onManage: (() -> Unit)? = null,
     onOpenTitle: (id: String, groupId: String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -148,6 +150,9 @@ fun GroupScreen(
                             }
                         }
                     }
+                }
+                if (onManage != null) item("manage") {
+                    OutlinedButton(onClick = onManage) { Text(stringResource(R.string.watch_groups_manage)) }
                 }
             }
             if (!easy && state.chatOn) ConversationPanel(

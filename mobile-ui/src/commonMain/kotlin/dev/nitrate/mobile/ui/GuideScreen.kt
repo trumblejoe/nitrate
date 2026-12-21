@@ -1,5 +1,9 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+
+import androidx.compose.foundation.clickable
+
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,11 +24,15 @@ import androidx.compose.ui.unit.dp
 import dev.nitrate.core.help.PlaybackGuide
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.guide_screen_title
+import dev.nitrate.mobile.ui.res.guide_screen_go_to
 import org.jetbrains.compose.resources.stringResource
 
-/** Settings → Tools → Checking how things play: the guide to the playback tools ([PlaybackGuide]). */
+/**
+ * Settings → Tools → Checkup → Checking how things play: the guide to the playback tools ([PlaybackGuide]).
+ * A part about something this device has opens it ([onOpen]), as the TV's cards do; the TV-only checks stay text.
+ */
 @Composable
-fun GuideScreen(admin: Boolean) {
+fun GuideScreen(admin: Boolean, onOpen: ((dev.nitrate.core.settings.SettingsPlace) -> Unit)? = null) {
     val sections = remember(admin) { PlaybackGuide.sectionsFor(tv = false, admin = admin) }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
@@ -43,8 +51,23 @@ fun GuideScreen(admin: Boolean) {
                     }
                 }
                 s.tips.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                val opens = s.opens?.takeIf { it in PHONE_OPENS }
+                if (onOpen != null && opens != null) Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(opens) }.padding(vertical = 6.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(Res.string.guide_screen_go_to, opens.path.text()), style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.weight(1f))
+                    Chevron()
+                }
             }
         }
         item { Spacer(Modifier.padding(bottom = NavBarClearance)) }
     }
 }
+
+/** The places the guide's parts open that a phone, tablet or computer has (the TV's own checks are on the TV). */
+private val PHONE_OPENS = setOf(
+    dev.nitrate.core.settings.SettingsPlace.CHECKUP, dev.nitrate.core.settings.SettingsPlace.OVERVIEW,
+    dev.nitrate.core.settings.SettingsPlace.PHONE_CHECK, dev.nitrate.core.settings.SettingsPlace.SOUND,
+    dev.nitrate.core.settings.SettingsPlace.HOUSEHOLD,
+)

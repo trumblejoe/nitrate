@@ -65,6 +65,7 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.writing.WritingPlugin
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.main_screen_arrange
+import dev.nitrate.mobile.ui.res.home_screen_search
 import dev.nitrate.mobile.ui.res.main_screen_channels
 import dev.nitrate.mobile.ui.res.main_screen_libraries_failed
 import dev.nitrate.mobile.ui.res.main_screen_library
@@ -128,8 +129,14 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
         // Easy mode: Home, Search, Remote, Library and Settings (Downloads only once there are some).
         .filter { !easy || it in setOf(Tab.HOME, Tab.SEARCH, Tab.REMOTE, Tab.LIBRARIES, Tab.SETTINGS) || (it == Tab.DOWNLOADS && hasDownloads.isNotEmpty()) }
     if (tab !in tabs || tab == Tab.REMOTE) tab = Tab.HOME
-    // The bar and rail: search lives on Home (its search box), and Remote opens the remote rather than a page.
-    val barTabs = tabs.filter { it != Tab.SEARCH }
+    // A settings page asked for from elsewhere in a wide window: the Settings tab shows it beside the list.
+    val settingsAsked by SettingsPaneRequest.page.collectAsState()
+    LaunchedEffect(settingsAsked) { if (settingsAsked != null) tab = Tab.SETTINGS }
+    // Wide windows (tablets, iPad, desktop): a rail down the left instead of the floating pill.
+    val rail = wideDetails()
+    // The pill: search lives on Home (its search box) and the Library's magnifier; the rail has room for it, as the TV's menu does.
+    // Remote opens the remote rather than a page.
+    val barTabs = tabs.filter { it != Tab.SEARCH || rail }
     var pickingRemote by remember { mutableStateOf(false) }
     fun select(i: Int) {
         val t = barTabs[i]
@@ -152,8 +159,6 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     var listening by remember { mutableStateOf(false) }
     var casting by remember { mutableStateOf(false) }
     val cast = dev.nitrate.mobile.platform.rememberCast()
-    // Wide windows (tablets, iPad, desktop): a rail down the left instead of the floating pill.
-    val rail = wideDetails()
     val sectionHost = remember { SectionHost() }
     androidx.compose.runtime.CompositionLocalProvider(LocalNavRail provides rail, LocalSectionHost provides sectionHost) {
     val base = NavBarClearance
@@ -178,7 +183,7 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
         when (tab) {
             Tab.HOME -> HomeTab(actions, Modifier.fillMaxSize(), onSearch = { tab = Tab.SEARCH })
             Tab.SEARCH -> androidx.compose.runtime.key(remoteSearch) { SearchScreen(actions, Modifier.fillMaxSize(), initialQuery = remoteSearch.query) }
-            Tab.LIBRARIES -> LibrariesTab(actions, padded)
+            Tab.LIBRARIES -> LibrariesTab(actions, padded, onSearch = { tab = Tab.SEARCH })
             Tab.DOWNLOADS -> DownloadsScreen(actions, padded)
             Tab.WRITING -> WritingScreen(actions, onBack = null, modifier = padded)
             Tab.REMOTE -> Unit
@@ -220,7 +225,7 @@ private fun ChannelsEntry(actions: AppActions) {
 }
 
 @Composable
-private fun LibrariesTab(actions: AppActions, modifier: Modifier) {
+private fun LibrariesTab(actions: AppActions, modifier: Modifier, onSearch: () -> Unit) {
     // Last seen libraries at once (if any), then the server's current list.
     val cache = actions.container.libraryCache
     val views by produceState<Result<List<MediaItem>>?>(cache.cached(actions.server).takeIf { it.isNotEmpty() }?.let { Result.success(it) }) {
@@ -249,6 +254,7 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier) {
                         Text(stringResource(Res.string.main_screen_library), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                         // The page's own order and hidden libraries (the TV menu keeps its own).
                         androidx.compose.material3.TextButton(onClick = { arranging = true }) { Text(stringResource(Res.string.main_screen_arrange), color = accentTextColor()) }
+                        androidx.compose.material3.IconButton(onClick = onSearch) { androidx.compose.material3.Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search)) }
                     }
                 }
             }

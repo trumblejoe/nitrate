@@ -94,8 +94,6 @@ fun RowsPage(
     footer: LazyListScope.() -> Unit = {},
     /** Opens the page editor (order, hide, rename, own rows); without it, only row looks can change. */
     onEditPage: (() -> Unit)? = null,
-    /** An "Edit page" button after the rows: off everywhere now (Settings → Display → Pages does it; holding OK on a row offers it too). */
-    editButton: Boolean = false,
     /**
      * Focus coming into the page goes to the card left, else the first row (opening the page or coming
      * back to it). Home and library pages have it on.
@@ -145,7 +143,6 @@ fun RowsPage(
     // The picture each cards-hidden row is showing (its title's, or the one its rotation reached).
     val cardlessArt = remember { mutableStateMapOf<String, String?>() }
     var editing by remember { mutableStateOf<MediaRow?>(null) }
-    var listingRows by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val pageScope = androidx.compose.runtime.rememberCoroutineScope()
     // Style names for the note Fast-forward and Rewind show, written outside composition.
@@ -676,11 +673,6 @@ fun RowsPage(
                         }
                     }
                 }
-                if (editButton) item(key = "customize-rows") {
-                    OutlinedButton(onClick = { onEditPage?.invoke() ?: run { listingRows = true } }, modifier = Modifier.padding(start = RowPadding)) {
-                        Text(if (onEditPage != null) stringResource(R.string.rows_page_edit_page) else stringResource(R.string.rows_page_customize_rows))
-                    }
-                }
                 footer()
             }
             }
@@ -696,9 +688,6 @@ fun RowsPage(
             // Back returns to the row list if that is where the user came from.
             onDismiss = { editing = null },
         )
-    }
-    if (listingRows && editing == null) {
-        RowListDialog(rows, overrides, onPick = { editing = it }, onDismiss = { listingRows = false })
     }
 }
 

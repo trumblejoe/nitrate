@@ -187,14 +187,11 @@
     <string name="settings_screen_trip">Packing for a trip</string>
     <string name="settings_screen_diary">Watch diary</string>
     <string name="settings_screen_watch_groups">Watch groups</string>
-    <string name="settings_screen_control_device">Remote</string>
     <string name="settings_screen_checkup">Checkup</string>
     <string name="settings_screen_checkup_detail">What to run, and when again</string>
     <string name="settings_screen_device_plays">What this device plays</string>
     <string name="settings_screen_device_plays_detail">Reported, checked and chosen, per format</string>
     <string name="settings_screen_guide">Checking how things play</string>
-    <string name="settings_screen_advanced">Advanced playback settings</string>
-    <string name="settings_screen_advanced_detail">Formats, direct play, resolution</string>
     <string name="settings_screen_overview">Library playback overview</string>
     <string name="settings_screen_query_analyzer">Query analyzer</string>
     <string name="settings_screen_query_analyzer_detail">Requests to your server</string>

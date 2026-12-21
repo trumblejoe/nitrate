@@ -201,6 +201,8 @@ fun PlayerScreen(
      * the app's groups, standings and watch party; null: no button.
      */
     watchGroups: dev.nitrate.android.AppContainer? = null,
+    /** Leaves the player for someone's full page, from the cast pop-up (null: no link). */
+    onOpenPerson: ((dev.nitrate.core.model.Person) -> Unit)? = null,
 ) {
     // Counted for the test that keeps the controls and More from rebuilding the whole player.
     PlayerBuilds.count++
@@ -1159,7 +1161,7 @@ fun PlayerScreen(
     LaunchedEffect(chatLabel == null) { if (chatLabel == null && panel == Panel.CHAT) panel = Panel.NONE }
     person?.let { who ->
         // Focus stays on their photo in the cast strip; the controls stay up a while longer.
-        PersonDialog(repository, who, item, onDismiss = { person = null; touch() })
+        PersonDialog(repository, who, item, onDismiss = { person = null; touch() }, onOpenPage = onOpenPerson?.let { open -> { person = null; open(who) } })
     }
     if (p != null && panel == Panel.AUDIO) {
         TrackDialog(stringResource(R.string.player_screen_audio), p.source.audioChoices(session.trackLabels(p)), p.audioIndex, onSelect = { selectTrack(StreamKind.AUDIO, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE }, anchor = besideButton(stringResource(R.string.player_screen_audio)))

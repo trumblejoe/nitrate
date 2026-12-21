@@ -27,6 +27,7 @@
     <string name="person_dialog_role">as %1$s</string>
     <string name="person_dialog_born">Born %1$s</string>
     <string name="person_dialog_also_in_library">Also in your library</string>
+    <string name="person_dialog_open_page">Open their page</string>
     <string name="person_dialog_searching">Searching…</string>
     <string name="person_dialog_no_other_titles">No other titles.</string>
     <string name="person_dialog_loading">Loading…</string>

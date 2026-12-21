@@ -47,6 +47,7 @@ fun DevicePlaysScreen(
 ) {
     val c = actions.container
     val scope = rememberCoroutineScope()
+    val openSettings = rememberOpenSettingsPage(actions)
     val settings by c.playbackSettings.settings.collectAsState(null)
     val s = settings ?: return
     val rows = remember(s, caps) { DevicePlays.rows(caps, s) }
@@ -74,7 +75,7 @@ fun DevicePlaysScreen(
             items(inGroup, key = { it.id }) { r ->
                 ListItem(
                     modifier = Modifier.clickable {
-                        if (r.fix == null) actions.nav.navigate(SettingsPageRoute((if (r.group == DevicePlays.Group.SUBTITLES) SettingsPage.SUBTITLES else SettingsPage.ADVANCED).name))
+                        if (r.fix == null) openSettings(if (r.group == DevicePlays.Group.SUBTITLES) SettingsPage.SUBTITLES else SettingsPage.ADVANCED)
                     },
                     headlineContent = { Text((if (r.disagreement != null) "⚠ " else "") + r.name.text()) },
                     supportingContent = {

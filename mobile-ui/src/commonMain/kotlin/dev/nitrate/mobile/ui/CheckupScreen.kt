@@ -79,6 +79,7 @@ fun CheckupScreen(actions: AppActions) {
     }
     val phoneChecks = dev.nitrate.mobile.platform.rememberSyncMeter() != null || dev.nitrate.mobile.platform.rememberCheckWatcher() != null
     var confirmUndo by remember { mutableStateOf(false) }
+    val openSettings = rememberOpenSettingsPage(actions)
     val groupThisDevice = stringResource(Res.string.checkup_screen_group_this_device)
     val groupFormats = stringResource(Res.string.checkup_screen_group_formats)
     val groupOutputs = stringResource(Res.string.checkup_screen_group_outputs)
@@ -100,7 +101,7 @@ fun CheckupScreen(actions: AppActions) {
         if (items.isNotEmpty()) group(groupThisDevice)
         items(items, key = { it.part.id }) { item ->
             ListItem(
-                modifier = Modifier.clickable { if (item.part == CheckupPart.SPEAKERS) actions.nav.navigate(SettingsPageRoute(SettingsPage.SOUND.name)) },
+                modifier = Modifier.clickable { if (item.part == CheckupPart.SPEAKERS) openSettings(SettingsPage.SOUND) },
                 headlineContent = { Text(item.part.title.text()) },
                 supportingContent = { Text(item.reasons.ifEmpty { listOf(item.part.covers) }.joined().text()) },
                 trailingContent = { Text(if (item.due) item.state.label.text() else "›", color = MaterialTheme.colorScheme.primary) },

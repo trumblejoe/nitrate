@@ -1129,7 +1129,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         "plays" -> CheckPlaybackDialog(actions, item, onDismiss)
         "moments" -> GroupNotesDialog(actions, item, { at -> dev.nitrate.android.playback.ChatChoices.arm(item.id); actions.playFrom(item, at) }, onDismiss)
         "add" -> AddToListDialog(actions, item, onDismiss)
-        "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
+        "together" -> TogetherChoicesSheet(actions, item, onStart = {}, groupPages = true, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)
         "maketracks" -> MakeTracksDialog(actions, item, onDismiss)
         "ttheme" -> ChoiceSheet(stringResource(Res.string.details_screen_title_theme), onDismiss) { entry ->

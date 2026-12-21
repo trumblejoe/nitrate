@@ -189,7 +189,8 @@ private fun EverywhereSection(actions: AppActions, onDismiss: () -> Unit) {
     val user = actions.server.userId
     val profile by remember(user) { user?.let { actions.container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
     Text(profile?.let { stringResource(Res.string.customize_sheet_display_profile_named, it) } ?: stringResource(Res.string.customize_sheet_display_profile), style = MaterialTheme.typography.titleMedium, color = accentTextColor())
-    TextButton(onClick = { onDismiss(); actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) }) {
+    val openSettings = rememberOpenSettingsPage(actions)
+    TextButton(onClick = { onDismiss(); openSettings(SettingsPage.SHOWN) }) {
         Text(stringResource(Res.string.customize_sheet_what_is_shown))
     }
 }

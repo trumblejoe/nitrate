@@ -384,7 +384,7 @@ class ScreenshotTest {
 
     @Test fun libraryHealth() = shoot("phone-library-health", setup = { c -> c.checkLibraryHealth(null) }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
 
-    @Test fun guide() = shoot("phone-guide") { dev.nitrate.mobile.ui.GuideScreen(admin = true) }
+    @Test fun guide() = shoot("phone-guide") { dev.nitrate.mobile.ui.GuideScreen(admin = true, onOpen = {}) }
 
     /** Settings → Tools → Checkup on a phone: the TV's audio sync check and Undo for the last checks. */
     @Test fun checkup() = shoot("phone-checkup", setup = { c ->

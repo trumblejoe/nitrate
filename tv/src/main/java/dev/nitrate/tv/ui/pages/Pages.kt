@@ -155,6 +155,9 @@ internal fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, o
 fun CustomPageScreen(
     container: AppContainer, pageId: String, editNow: Boolean, onOpen: (MediaItem) -> Unit, onPlay: (MediaItem) -> Unit, onDeleted: () -> Unit,
     insets: dev.nitrate.tv.ui.home.MenuInsets = dev.nitrate.tv.ui.home.MenuInsets(),
+    /** Whether the page is a stop in the menu itself, and putting it there or taking it out (null: not offered). */
+    inMenu: Boolean? = null,
+    setMenu: (Boolean) -> Unit = {},
 ) {
     val pages = rememberCustomPages(container)
     val page = pages.firstOrNull { it.id == pageId }
@@ -184,6 +187,10 @@ fun CustomPageScreen(
             OutlinedButton(onClick = { save(pages.map { if (it.id == pageId) it.copy(pinned = !it.pinned) else it }) }) {
                 Text(if (page?.pinned == true) stringResource(R.string.pages_unpin_home) else stringResource(R.string.pages_pin_home))
             }
+            // Pinned the same two ways as a playlist: to Home, and to the menu.
+            if (inMenu != null) OutlinedButton(onClick = { setMenu(!inMenu) }) {
+                Text(if (inMenu) stringResource(R.string.pages_remove_menu) else stringResource(R.string.pages_add_menu))
+            }
             OutlinedButton(onClick = {
                 user?.let { scope.launch { container.displaySettings.deleteCustomPage(it, pageId) } }
                 onDeleted()
@@ -201,7 +208,7 @@ fun CustomPageScreen(
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalPageRows provides vm) {
                 if (dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvArrangement.fullArt)
                     dev.nitrate.tv.ui.home.FullArtPage(s.rows, overrides, container.server, onOpen, onPlay, vm::save, onEditPage = { editing = true }, insets = insets)
-                else RowsPage(s.rows, overrides, container.server, onOpen, onPlay, vm::save, header = title, onEditPage = { editing = true }, editButton = false)
+                else RowsPage(s.rows, overrides, container.server, onOpen, onPlay, vm::save, header = title, onEditPage = { editing = true })
             }
         }
         is RowsState.Error -> Column { header(); Text(s.message, Modifier.padding(PagePadding), color = MaterialTheme.colorScheme.error) }

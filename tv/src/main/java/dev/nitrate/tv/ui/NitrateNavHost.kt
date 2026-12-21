@@ -332,12 +332,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 displaySettings = container.displaySettings,
                 onOpen = nav::openItem,
                 onPlay = { item -> gate.play(item) },
-                onSettings = { nav.navigate(SettingsHubRoute) },
                 onOffline = { nav.navigate(OfflineRoute) { popUpTo(0) { inclusive = true } } },
                 changes = container.serverChanges,
                 dataCache = container.dataCache,
                 customPages = customPages,
-                onOpenPage = { id -> nav.navigate(CustomPageRoute(id)) },
                 playlistPage = { id, header -> playlistPage(id, header, null) { savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) } } },
                 onSignOut = {
                     // On a child's profile, the parent PIN first.
@@ -436,12 +434,12 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<GroupRoute> { entry ->
             val route = entry.toRoute<GroupRoute>()
             // Plays from the group's page count for the group, as from its card.
-            dev.nitrate.tv.ui.partners.GroupScreen(container, route.groupId, route.titleId, onPlay = { item -> gate.play(item) }) { id, group ->
+            dev.nitrate.tv.ui.partners.GroupScreen(container, route.groupId, route.titleId, onPlay = { item -> gate.play(item) }, onManage = { nav.navigate(WatchPartnersRoute) }, onOpenTitle = { id, group ->
                 scope.launch {
                     val title = runCatching { container.server.getItem(id) }.getOrNull()
                     if (title == null) nav.navigate(DetailsRoute(id, group = group)) else nav.openItem(title, group)
                 }
-            }
+            })
         }
         composable<SettingsHubRoute> { TvSettingsHub(container, nav, scope) }
         composable<SettingsRoute> {
@@ -478,15 +476,23 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.page(route.pageId), overlay = pagePrefs.tvArrangement.fullArt) { insets ->
                 // The Watching together row works here too (its invites, start card and choices), as on Home.
                 dev.nitrate.tv.ui.partners.TogetherHost(container, togetherRowOn, onPlay = { item -> gate.play(item) }, onOpenShow = { id, group -> nav.navigate(DetailsRoute(id, group = group)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) }) {
-                    CustomPageScreen(container, route.pageId, route.editNow, onOpen = nav::openItem, onPlay = { item -> gate.play(item) }, onDeleted = { nav.popBackStack() }, insets = insets)
+                    val stop = dev.nitrate.core.pages.MenuStops.page(route.pageId)
+                    CustomPageScreen(container, route.pageId, route.editNow, onOpen = nav::openItem, onPlay = { item -> gate.play(item) }, onDeleted = { nav.popBackStack() }, insets = insets,
+                        // In the menu itself (not More, not hidden); taking it out hides it there (Your pages still lists it).
+                        inMenu = stop in menuCatalog.stopIds(storedPrefs),
+                        setMenu = { on ->
+                            savePrefs { p ->
+                                val place = if (on) dev.nitrate.core.pages.StopPlace.MENU else dev.nitrate.core.pages.StopPlace.HIDDEN
+                                dev.nitrate.core.pages.MenuLayout.setPlace(p, stop, place, menuCatalog.arranged(p), menuCatalog.moreArranged(p))
+                            }
+                        },
+                    )
                 }
             }
         }
         composable<DisplaySettingsRoute> { DisplaySettingsScreen(container, onMenuStops = { nav.navigate(MenuStopsRoute) }, onShown = { nav.navigate(ShownSettingsRoute) }, onDetails = { nav.navigate(DetailsSettingsRoute) }, onPages = { nav.navigate(PageSetupRoute) }, onEffects = { nav.navigate(EffectsSettingsRoute) }) }
         composable<EffectsSettingsRoute> { dev.nitrate.tv.ui.effects.EffectsSettingsScreen(container) }
         composable<PageSetupRoute> { dev.nitrate.tv.ui.pages.PageSetupScreen(container) }
-        composable<HomeSetupRoute> { dev.nitrate.tv.ui.pages.HomeSetupScreen(container) }
-        composable<LibraryTabsRoute> { entry -> dev.nitrate.tv.ui.pages.LibraryTabsScreen(container, entry.toRoute<LibraryTabsRoute>().libraryId) }
         composable<ShownSettingsRoute> { DisplaySettingsScreen(container, dev.nitrate.tv.ui.pages.DisplayPage.SHOWN) }
         composable<DetailsSettingsRoute> { DisplaySettingsScreen(container, dev.nitrate.tv.ui.pages.DisplayPage.DETAILS) }
         composable<WhileWatchingRoute> { DisplaySettingsScreen(container, dev.nitrate.tv.ui.pages.DisplayPage.WATCHING, onPrerolls = { nav.navigate(PrerollSettingsRoute) }) }
@@ -758,6 +764,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     remember(route.itemId) { container.timelineChat(chatScope, live = true) }
                 } else null,
                 watchGroups = container.takeIf { route.clipEndMs < 0 && !route.test },
+                // The cast pop-up's way to the full person page: the player closes first (its place is kept as on any exit).
+                onOpenPerson = if (route.clipEndMs < 0 && !route.test) { p -> nav.popBackStack(); nav.navigate(PersonRoute(p.id, p.name)) } else null,
                 testPlay = if (route.test) { result -> scope.launch { container.saveTestPlay(result) } } else null,
                 onEnded = {
                     val next = route.queue.split(',').filter(String::isNotBlank)
