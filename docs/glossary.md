@@ -78,6 +78,8 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Test play** | About 30 seconds of a real file through the normal path | | `TestPlayResult` |
 | **How it plays** | One title's prediction and its fixes (the playback fixer) | Playback info | `PlaybackDoctor` |
 | **Playback info** | The player's live figures while something plays | Info, How it plays | |
+| **Passthrough timing check** | Whether audio passed through to the receiver keeps time | Sound Timing Check | `checkup_timing` |
+| **Audio sync check with your phone** | The phone timing how far audio is ahead of or behind the picture | | `checkup_sync` |
 | **TV & receiver check** | Clips that ask what the TV and receiver show | | `TvCheck` |
 | **Check with your phone** | The phone watching and listening to the TV | | `PhoneCheck` |
 | **Report** | What a device sends to the server's admin (Send a report) | Device report, Log (on screen) | core `ProblemReport` |
@@ -109,7 +111,7 @@ What disagrees with the glossary today. String names are the entries in the stri
 4. **Title Case outside row names.** "Sound Timing Check" (`checkup_timing`, `splace_sound_timing`,
    `ssearch_sound_timing_check`, `guide_sound_timing_check`, `stiming_quoted_*`), "Default Layout"
    (`splace_display_layout`, `ssearch_default_layout`), "Full Showcase" (`rowstyle_full_showcase`). Sentence
-   case (and see Open 2 for the timing check's name).
+   case (and fix 17 for the timing check's name).
 5. **Switch user and Switch account.** TV says "Switch user" (`menu_stop_profiles`, `settings_hub_switch_user`,
    `profile_corner_switch_user`), the phone "Switch account" (`settings_screen_switch_account`) for the same
    page. "Switch user" on both: it is Jellyfin's word and settings search already finds it by that name.
@@ -157,19 +159,21 @@ What disagrees with the glossary today. String names are the entries in the stri
     (`menu_stop_tonight`, TV `movie_night_title`) and the phone's Library card (`movie_night_what_to_watch`) say
     "Movie night"; "Tonight's three" and "Tonight's queue" stay inside it.
 
+17. **Two timing checks with near-identical names** (chosen December 2026). "Sound Timing Check" (whether
+    audio passed through to the receiver keeps time: `checkup_timing`, `splace_sound_timing`,
+    `ssearch_sound_timing_check`, `guide_sound_timing_check`, `stiming_quoted_*`, `devplays_sound_timing`)
+    becomes **Passthrough timing check**; the phone's check (`checkup_sync`, `guide_audio_sync_check_your`) is
+    **Audio sync check with your phone**.
+
 ### Open (the owner's choice)
 
 1. **Thread on screen.** "Replay an earlier thread" (`chat_pick_replay_earlier`, `chat_line_replaying_earlier`)
    is the one place users meet "thread"; the group page says "Conversation". Offered: "Replay an earlier
    conversation".
-2. **Two timing checks with near-identical names.** "Sound Timing Check" (does audio passed through to the
-   receiver keep time) and "Audio sync check" (with your phone: how far audio is ahead of or behind the
-   picture, `checkup_sync`, `guide_audio_sync_check_your`). Offered: **Passthrough timing check** and **Audio
-   sync check with your phone**.
-3. **Catalog or catalogue.** OPDS feeds say "catalog" in 14 strings (the OPDS specification's word); the
+2. **Catalog or catalogue.** OPDS feeds say "catalog" in 14 strings (the OPDS specification's word); the
    details look says "Catalogue". Offered: keep "catalog" for feeds as the field's term, and rename the look
    ("Index card" or "Listing") so the two never meet.
-4. **Picture & Sound.** The settings group keeps "Sound" while the rule says "audio" for tracks and formats.
+3. **Picture & Sound.** The settings group keeps "Sound" while the rule says "audio" for tracks and formats.
    Offered: keep it (it's about the output, not tracks), and say "Audio" for everything inside that is a
    track or format.
 
