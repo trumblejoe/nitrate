@@ -2456,7 +2456,7 @@ class TvScreenshotTest {
     )
 
     /** Moments, down in its filmstrip: the chapter Resume starts in marked, those before it dimmed. */
-    @Test fun detailsLookFilmstrip() = lookShot("tv-details-look-filmstrip", dev.nitrate.core.details.DetailsLook.MOMENTS.style, act = { press("down", "down", "down") })
+    @Test fun detailsLookFilmstrip() = lookShot("tv-details-look-filmstrip", dev.nitrate.core.details.DetailsLook.MOMENTS.style, act = { press("down", "down") })
 
     /**
      * A details look's Audio button: its tracks open beside it (an `AnchoredPanel` under the button, the page
@@ -2583,7 +2583,14 @@ class TvScreenshotTest {
     @Test fun detailsAlongTheButtons() = mixPage("tv-details-along-buttons") { press("right", "right") }
 
     /** Down to the Mix panel: the page moves by the whole section, the panel whole below the screen's top, no buttons cut in half above it. */
-    @Test fun detailsDownToMix() = mixPage("tv-details-down-to-mix") { press("down", "down") }
+    @Test fun detailsDownToMix() = mixPage("tv-details-down-to-mix") { press("down", "down", "down") }
+    /** A film's cast comes straight under its buttons: one press down from Play lands on Cast & crew, before chapters, Mix and the collection. */
+    @Test fun detailsFilmCastFirst() = shoot("tv-details-film-cast-first", setup = { c -> (c.server as dev.nitrate.testing.FakeServer).mixReports = mapOf("m1" to dev.nitrate.testing.SampleMix.film) }, act = {
+        press("down")
+        compose.onNode(androidx.compose.ui.test.hasText("Cast & crew")).assertExists()
+    }) { c ->
+        dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
+    }
 
     private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
 

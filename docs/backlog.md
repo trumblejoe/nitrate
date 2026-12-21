@@ -64,6 +64,5 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Tablet Home hero: try on a real tablet and iPad (swiping, size beside the rail, portrait shows no hero).
 - Movie night Watched before and held-back playlists/collections: try a real night with two accounts on the Companion (one heavy watcher, one playlist under way) and check the live test (`live.yml`) still passes.
 - Tonight's Browse more on a real Unraid server: confirm with the array spun down that a visit wakes no disk (artwork from Jellyfin's metadata and image cache on the cache pool), including a library set to save artwork into media folders.
-- TV screenshot test `detailsLookFilmstrip` (Moments, three presses down) lands on Cast & crew rather than the filmstrip (it did before the section scrolling too): fix the presses or the page's order so it shows the filmstrip again.
 - TV details pages on a real TV: check the section scrolling (along the buttons, down to Chapters, Mix and the rows, back up) on a Fire TV and a Google TV, and whether the Audio/Subtitles/Chat line sits level with the buttons.
 - Styles on a real TV and phone: pick each of the ten and check Home, a film, a show and a season page look as `styles.md` says, and that the previews match what the pages really do; consider a phone preview of the phone's own Home rather than the TV's.

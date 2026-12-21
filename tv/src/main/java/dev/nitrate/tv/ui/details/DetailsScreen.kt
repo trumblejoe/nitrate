@@ -248,6 +248,7 @@ fun DetailsScreen(
         LaunchedEffect(areaFocused) {
             if (areaFocused) list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "episode-area" }?.index?.let { runCatching { list.animateScrollToItem(it) } }
         }
+        val filmCastFirst = item.kind == dev.nitrate.core.model.ItemKind.MOVIE
         val people = (soFar ?: item.people).filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast && !episodeHidden }.orEmpty()
         val peopleTitle = if (soFar != null) stringResource(R.string.details_screen_cast_so_far) else if (item.kind == dev.nitrate.core.model.ItemKind.EPISODE) stringResource(R.string.details_screen_in_this_episode) else stringResource(R.string.details_screen_cast_crew)
         val seasonPlayable = state.episodes.filter { !it.isMissing }
@@ -271,6 +272,12 @@ fun DetailsScreen(
             contentPadding = PaddingValues(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
+            fun castSection() {
+                if (people.isEmpty() || tabbed) return
+                // Cast as faces: a row of faces in the cast's place, under the bar (docs/design.md: read above, act below).
+                if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) section("cast", pageScroll) { Faces(people, repository, padded = true, title = peopleTitle) }
+                else section("cast", pageScroll) { CastRow(people, repository, peopleTitle) }
+            }
             section("header", pageScroll) {
                 Box(Modifier.onFocusChanged { headerFocused = it.hasFocus }) {
                     val header: @Composable (Float?, androidx.compose.ui.unit.Dp) -> Unit = { fraction, start ->
@@ -365,6 +372,9 @@ fun DetailsScreen(
                     }
                 }
             }
+            // A film's cast comes straight under its buttons, before chapters, Mix and the collection: who's in
+            // it is what people look for first (a show's comes after its seasons, an episode's after the season).
+            if (filmCastFirst) castSection()
             // A film's or episode's chapters (Display → Details pages → Chapters).
             if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.nitrate.core.details.DetailsPart.CHAPTERS)) {
                 section("chapters", pageScroll) { if (look?.has(dev.nitrate.core.details.DetailsTouch.FILMSTRIP) == true) Filmstrip(item, repository, onPlayFrom) else ChaptersRow(item, repository, onPlayFrom) }
@@ -455,11 +465,7 @@ fun DetailsScreen(
                     }
                 }
             }
-            if (people.isNotEmpty() && !tabbed) {
-                // Cast as faces: a row of faces in the cast's place, under the bar (docs/design.md: read above, act below).
-                if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) section("cast", pageScroll) { Faces(people, repository, padded = true, title = peopleTitle) }
-                else section("cast", pageScroll) { CastRow(people, repository, peopleTitle) }
-            }
+            if (!filmCastFirst) castSection()
 
             if (state.tracks.isNotEmpty()) {
                 items(state.tracks.size, key = { "track-" + state.tracks[it].id }) { i ->
