@@ -4306,8 +4306,11 @@ class TvScreenshotTest {
         press("ok")
         settle(300)
         check(focusedHasText("Enter the model")) { "opens on its field; focused: ${focusedNodes()}" }
-        press("back")
+        // Android closes the dialog on Back: sent to its window, not to the page in it.
+        compose.runOnUiThread { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }
         settle(300)
+        check(!shows("Enter the model")) { "Back closes the dialog" }
+        check(focusedHasText("Receiver model")) { "focus is back on its line; focused: ${focusedNodes()}" }
         press("up")
         press("ok")
         settle(300)
