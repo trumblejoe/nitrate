@@ -68,7 +68,7 @@ jobs:
             # What the iOS app is built from: shared Kotlin (not Android- or desktop-only code), the
             # iOS module and Swift host, the build setup and this workflow.
             changed=$(git diff --name-only "$from" HEAD -- core app-core mobile-ui ios-app iosApp gradle \
-              build.gradle.kts settings.gradle.kts gradle.properties .github/workflows/ios-release.yml \
+              build.gradle.kts settings.gradle.kts gradle.properties .github/workflows/ios-release.yml tools/ios-packages.sh \
               | grep -Ev '/src/(androidMain|desktopMain|jvmTest|androidUnitTest|desktopTest|test)/|^core/src/jvmMain/' || true)
             if [ -z "$changed" ]; then build=false; echo "iOS unchanged since $from: reusing $asset"; else echo "iOS changed since $from:"; echo "$changed" | head -20; fi
           fi
@@ -102,6 +102,15 @@ jobs:
         run: |
           xcodebuild -version
           brew install xcodegen
+      # Swift packages: fetched before the hour-long Kotlin build (with retries), and kept between
+      # runs; the versions are exact, so project.yml decides when they change.
+      - name: Swift packages cache
+        uses: actions/cache@v4
+        with:
+          path: iosApp/build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('iosApp/project.yml') }}
+      - name: Swift packages
+        run: tools/ios-packages.sh
       - name: Kotlin framework
         # The release link is Kotlin/Native's heaviest step. The compiler runs in its own process with
         # most of the Mac's 14 GB, apart from Gradle's own heap (6 GB on the 7 GB Mac ran out in
@@ -116,6 +125,7 @@ jobs:
           xcodegen generate
           xcodebuild -project Nitrate.xcodeproj -scheme Nitrate -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            -clonedSourcePackagesDirPath build/SourcePackages -disableAutomaticPackageResolution \
             MARKETING_VERSION="$NAME" CURRENT_PROJECT_VERSION="$((1000 + NUMBER))" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Package

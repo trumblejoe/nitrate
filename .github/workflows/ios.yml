@@ -29,6 +29,15 @@ jobs:
         run: |
           xcodebuild -version
           brew install xcodegen
+      # Swift packages: fetched before the hour-long Kotlin build (with retries), and kept between
+      # runs; the versions are exact, so project.yml decides when they change.
+      - name: Swift packages cache
+        uses: actions/cache@v4
+        with:
+          path: iosApp/build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('iosApp/project.yml') }}
+      - name: Swift packages
+        run: tools/ios-packages.sh
       - name: Kotlin framework
         # The release link is Kotlin/Native's heaviest step. The compiler runs in its own process with
         # most of the Mac's 7 GB, apart from Gradle's own heap (sharing 6 GB inside Gradle ran out once
@@ -40,6 +49,7 @@ jobs:
           xcodegen generate
           xcodebuild -project Nitrate.xcodeproj -scheme Nitrate -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            -clonedSourcePackagesDirPath build/SourcePackages -disableAutomaticPackageResolution \
             MARKETING_VERSION="0.0.0-dev.${GITHUB_RUN_NUMBER}" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Package
