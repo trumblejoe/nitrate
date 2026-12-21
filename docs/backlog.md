@@ -24,6 +24,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Listening on real files: how likely English comes out for real dialogue (accents, shouting, music under it) against lines in another language, the 15% threshold and the 0.7 s shortest line (`TrackPicking.OwnAtMost`, `ListenMinMs`), how long an episode and a film take on a typical server, the plugin loading Whisper.net and its native libraries in Jellyfin on Docker, Windows and macOS (a plain Linux Jellyfin 12.4 loads it and makes a track by listening), and the models' first download from the companion-models release (made by the first release after this change).
 - Track fixes on real files: how often mkvmerge-made MKV files have padding after the track list (otherwise tags that must be added are refused); Jellyfin's rescan picking up changed tags and the new `….forced.ass/.srt` files, and naming them from the file name; the sign heuristics and the frame-text thresholds (`FrameText.MinMarks`/`MinSharp`) on real anime and live-action episodes; hearing-impaired language marks across real SDH tracks.
 - TV rows one at a time without the glide (`stepRow`, `RowStaysPut`): on the Fire TV 4K Max, a library's Recommended with cards shown and with cards hidden, ▼▲ replacing the row in one step with no caption or row showing twice, the background changing with the row, focus landing on the card left in each row, and coming back from the menu and from a title onto the right row.
+- iPhone player's Chapters, Lyrics, Write, Find subtitles, Play on and Send a report (December 2026): compiled on Linux, not yet tried on a real iPhone.
 
 ## Ideas offered, not yet chosen
 - Watch group pages: an older thread's conversation on the page.
@@ -37,7 +38,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Trakt sync in the app, per person.
 - Android film-motion measurement through the camera's high-speed mode.
 - The TV asking a phone to check when Nitrate isn't open on it (a notification through the Companion).
-- iPhone player's Chapters, Lyrics, Write, Find subtitles, Play on and Send a report (December 2026): compiled on Linux, not yet tried on a real iPhone.
 - TV sections as one switcher at the page's top corner ("Films / Recommended", ◀▶ to step, OK for a list) instead of in the menu (direction B of the sections redesign).
 - TV sections as menu stops of their own ("Films · All"), libraries made groups automatically (direction C of the sections redesign).
 - In-task tabs (phone Live TV, Manage item, Server admin, the writing story tabs, the page editor's row builder) looked at with the same eye as page sections.
