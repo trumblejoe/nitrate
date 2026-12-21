@@ -58,6 +58,8 @@
 
     <!-- WritingUi -->
     <string name="writing_ui_backup_to_server">Back up screenplays to the server</string>
+    <string name="writing_ui_typing_help">Screenplay typing help</string>
+    <string name="writing_ui_typing_help_note">Suggestions while typing, and Enter and Tab as in screenplay software.</string>
     <string name="writing_ui_sync_requires_companion">Syncing requires the Nitrate Companion on the server</string>
     <string name="writing_ui_sync_with">Sync scripts with %1$s · %2$s</string>
     <string name="writing_ui_primary_server">Primary server</string>

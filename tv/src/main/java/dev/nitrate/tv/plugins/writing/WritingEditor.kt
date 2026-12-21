@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -114,6 +115,8 @@ fun WritingEditor(
     shared: dev.nitrate.android.writing.SharedWriting? = null,
     /** This user's name, on their comments and changes. */
     selfName: String? = null,
+    /** Suggestions while typing, Enter leaving the blank lines, Tab changing the line (core `ScriptAssist`). */
+    typingHelp: Boolean = true,
 ) {
     val docs by store.docs.collectAsState()
     var docId by remember { mutableStateOf<String?>(null) }
@@ -178,10 +181,27 @@ fun WritingEditor(
             status = context.getString(R.string.writing_editor_unshared)
         }
     }
-    /** Every change to the text goes through here, so a shared script hears of it. */
+    /**
+     * Every change to the text goes through here, so a shared script hears of it. With typing
+     * help, Enter alone leaves the blank lines a screenplay needs (core `ScriptAssist`).
+     */
     fun change(v: TextFieldValue) {
-        value = v
-        session?.edit(v.text, v.selection.start)
+        val old = value
+        val smart = if (typingHelp && v.selection.collapsed) {
+            dev.nitrate.core.writing.ScriptAssist.enterTyped(old.text, old.selection.start, !old.selection.collapsed, v.text, v.selection.start)
+        } else null
+        val next = smart?.let { TextFieldValue(it.text, TextRange(it.caret)) } ?: v
+        value = next
+        session?.edit(next.text, next.selection.start)
+    }
+
+    fun applyTyped(edit: dev.nitrate.core.writing.TypedEdit) = change(TextFieldValue(edit.text, TextRange(edit.caret)))
+
+    // Suggestions for the line being typed; Escape puts them away until the text changes.
+    var dismissedAt by remember(docId) { mutableStateOf<String?>(null) }
+    val completion = remember(value.text, value.selection, typingHelp, dismissedAt) {
+        if (!typingHelp || !value.selection.collapsed || dismissedAt == value.text) null
+        else dev.nitrate.core.writing.ScriptAssist.complete(value.text, value.selection.start)
     }
 
     fun applyOp(op: dev.nitrate.core.writing.TextOperation) {
@@ -260,6 +280,9 @@ fun WritingEditor(
     val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PDF.mime)) { uri ->
         writeTo(uri) { ExportFormat.PDF.bytes(value.text) }
     }
+    val exportFinalDraft = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FINAL_DRAFT.mime)) { uri ->
+        writeTo(uri) { ExportFormat.FINAL_DRAFT.bytes(value.text) }
+    }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -275,6 +298,7 @@ fun WritingEditor(
                 ExportFormat.FOUNTAIN -> exportFountain.launch(name)
                 ExportFormat.FADE_IN -> exportFadeIn.launch(name)
                 ExportFormat.PDF -> exportPdf.launch(name)
+                ExportFormat.FINAL_DRAFT -> exportFinalDraft.launch(name)
             }
         } catch (_: ActivityNotFoundException) {
             // Many TVs have no file picker: fall back to the shared Downloads folder.
@@ -283,20 +307,13 @@ fun WritingEditor(
     }
     fun importNow() {
         try {
-            import.launch(arrayOf("text/*", "application/octet-stream"))
+            import.launch(arrayOf("text/*", "application/octet-stream", "application/zip", "application/xml"))
         } catch (_: ActivityNotFoundException) {
             status = context.getString(R.string.writing_editor_no_file_picker)
         }
     }
 
-    fun convertCurrentLine(element: Element) {
-        val text = value.text
-        val caret = value.selection.start
-        val start = text.lastIndexOf('\n', (caret - 1).coerceAtLeast(0)).let { if (it < 0 || caret == 0) 0 else it + 1 }
-        val end = text.indexOf('\n', caret).let { if (it < 0) text.length else it }
-        val converted = Fountain.convertLine(text.substring(start, end), element)
-        change(TextFieldValue(text.replaceRange(start, end, converted), TextRange(start + converted.length)))
-    }
+    fun convertCurrentLine(element: Element) = applyTyped(dev.nitrate.core.writing.ScriptAssist.convert(value.text, value.selection.start, element))
 
     // Computer transfer: off unless switched on here, and always off once the editor closes.
     val transfer = remember(store) { TransferServer(store.asTransferDocs()) { it.string() } }
@@ -339,7 +356,8 @@ fun WritingEditor(
         }
 
         when (mode) {
-            Mode.EDIT -> BasicTextField(
+            Mode.EDIT -> Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              BasicTextField(
                 value = value,
                 onValueChange = { change(it) },
                 visualTransformation = highlight,
@@ -352,6 +370,20 @@ fun WritingEditor(
                     .padding(16.dp)
                     .focusRequester(editorFocus)
                     .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && typingHelp && !event.isCtrlPressed) {
+                            when (event.key) {
+                                // Tab takes the first suggestion, else changes what the line is (Shift+Tab the other way).
+                                Key.Tab -> {
+                                    val c = completion
+                                    if (c != null && !event.isShiftPressed) { applyTyped(c.apply(value.text, c.options.first())); return@onPreviewKeyEvent true }
+                                    val cycled = dev.nitrate.core.writing.ScriptAssist.cycle(value.text, value.selection.start, event.isShiftPressed)
+                                    if (cycled != null) { applyTyped(cycled); return@onPreviewKeyEvent true }
+                                    return@onPreviewKeyEvent false
+                                }
+                                Key.Escape -> if (completion != null) { dismissedAt = value.text; return@onPreviewKeyEvent true }
+                                else -> Unit
+                            }
+                        }
                         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
                         ELEMENT_KEYS[event.key]?.let { convertCurrentLine(it); return@onPreviewKeyEvent true }
                         when (event.key) {
@@ -365,7 +397,18 @@ fun WritingEditor(
                             else -> false
                         }
                     },
-            )
+              )
+              // Suggestions under the script: Tab takes the first, or Down from the last line reaches them.
+              completion?.let { c ->
+                  Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                      c.options.take(4).forEach { option ->
+                          OutlinedButton(onClick = { applyTyped(c.apply(value.text, option)); runCatching { editorFocus.requestFocus() } }) {
+                              Text(option.removeSuffix(" - ").trim(), maxLines = 1)
+                          }
+                      }
+                  }
+              }
+            }
             Mode.DOCUMENTS -> Documents(
                 docs = docs,
                 current = docId,
@@ -396,7 +439,7 @@ fun WritingEditor(
                     }
                 }) else null,
             )
-            Mode.HELP -> Help(playback != null, Modifier.weight(1f))
+            Mode.HELP -> Help(playback != null, typingHelp, Modifier.weight(1f))
             Mode.SCENES, Mode.LISTS, Mode.MAP, Mode.ACTIVITY -> StoryTvPanel(
                 storyCtx,
                 when (mode) { Mode.SCENES -> StoryTvTab.SCENES; Mode.LISTS -> StoryTvTab.LISTS; Mode.MAP -> StoryTvTab.MAP; else -> StoryTvTab.ACTIVITY },
@@ -437,6 +480,7 @@ private fun Documents(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onNew) { Text(stringResource(R.string.writing_editor_new)) }
             OutlinedButton(onClick = { onExport(ExportFormat.PDF) }) { Text(stringResource(R.string.writing_editor_export_pdf)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.FINAL_DRAFT) }) { Text(stringResource(R.string.writing_editor_export_fdx)) }
             OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN) }) { Text(stringResource(R.string.writing_editor_export_fadein)) }
             OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN) }) { Text(stringResource(R.string.writing_editor_export_fountain)) }
             OutlinedButton(onClick = onImport) { Text(stringResource(R.string.writing_editor_import)) }
@@ -509,7 +553,7 @@ private fun Documents(
 }
 
 @Composable
-private fun Help(withVideo: Boolean, modifier: Modifier) {
+private fun Help(withVideo: Boolean, typingHelp: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     val rows = buildList {
         add("Ctrl+1" to context.getString(R.string.writing_editor_key_scene_heading))
@@ -521,6 +565,12 @@ private fun Help(withVideo: Boolean, modifier: Modifier) {
         add("Ctrl+S" to context.getString(R.string.writing_editor_key_save))
         add("Ctrl+N" to context.getString(R.string.writing_editor_key_new))
         add("Ctrl+O" to context.getString(R.string.writing_editor_key_documents))
+        if (typingHelp) {
+            add("Enter" to context.getString(R.string.writing_editor_key_enter)) // English on purpose: the key's name as printed on keyboards
+            add("Tab" to context.getString(R.string.writing_editor_key_tab)) // English on purpose: the key's name as printed on keyboards
+            add("Shift+Tab" to context.getString(R.string.writing_editor_key_shift_tab)) // English on purpose: the key's name as printed on keyboards
+            add("Esc" to context.getString(R.string.writing_editor_key_escape)) // English on purpose: the key's name as printed on keyboards
+        }
         if (withVideo) {
             add("Ctrl+K" to context.getString(R.string.writing_editor_key_play_pause))
             add("Ctrl+J / Ctrl+L" to context.getString(R.string.writing_editor_key_seek))

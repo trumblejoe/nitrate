@@ -4,7 +4,11 @@ import dev.nitrate.core.plugins.NitratePlugin
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class WritingSettings(val backupToServer: Boolean = true)
+data class WritingSettings(
+    val backupToServer: Boolean = true,
+    /** Suggestions while typing, Enter leaving the blank lines a screenplay needs, Tab changing the line (core `ScriptAssist`). */
+    val typingHelp: Boolean = true,
+)
 
 /** A Fountain screenplay editor for a keyboard; each app provides the editor screens. */
 object WritingPlugin : NitratePlugin {

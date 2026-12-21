@@ -25,6 +25,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Track fixes on real files: how often mkvmerge-made MKV files have padding after the track list (otherwise tags that must be added are refused); Jellyfin's rescan picking up changed tags and the new `….forced.ass/.srt` files, and naming them from the file name; the sign heuristics and the frame-text thresholds (`FrameText.MinMarks`/`MinSharp`) on real anime and live-action episodes; hearing-impaired language marks across real SDH tracks.
 - TV rows one at a time without the glide (`stepRow`, `RowStaysPut`): on the Fire TV 4K Max, a library's Recommended with cards shown and with cards hidden, ▼▲ replacing the row in one step with no caption or row showing twice, the background changing with the row, focus landing on the card left in each row, and coming back from the menu and from a title onto the right row.
 - Screenplay PDFs: open one exported from a phone, the TV (Downloads/Nitrate) and the Transfer page in a PDF reader and print one; a script with a title page, dual dialogue and a speech across a page break.
+- Screenplay typing help: Enter with phone keyboards that autocorrect as the line ends (Gboard, Samsung, iOS), the suggestion buttons reached with the D-pad under the TV editor, and an .fdx from Nitrate opened in Final Draft (and one from Final Draft brought in).
 
 ## Ideas offered, not yet chosen
 - Watch group pages: an older thread's conversation on the page.

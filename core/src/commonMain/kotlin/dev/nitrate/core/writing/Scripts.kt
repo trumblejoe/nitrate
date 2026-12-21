@@ -46,8 +46,9 @@ object Scripts {
     fun fileName(text: String, format: ExportFormat): String =
         titleOf(text).orEmpty().replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { "Untitled" } + "." + format.extension // English on purpose: a file name, never shown as a sentence
 
-    /** Fountain text from an imported file: `.fadein` ZIPs and OSF XML are converted, anything else is read as text. */
+    /** Fountain text from an imported file: Final Draft `.fdx`, `.fadein` ZIPs and OSF XML are converted, anything else is read as text. */
     fun importText(bytes: ByteArray): String {
+        if (FinalDraft.looksLike(bytes)) return FinalDraft.import(bytes)
         val head = bytes.take(64).toByteArray().decodeToString().trimStart()
         val isZip = bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
         return if (isZip || head.startsWith("<?xml") || head.startsWith("<document")) FadeIn.import(bytes) else bytes.decodeToString()
@@ -58,6 +59,7 @@ enum class ExportFormat(val extension: String, val mime: String) {
     FOUNTAIN("fountain", "text/plain"),
     FADE_IN("fadein", "application/octet-stream"),
     PDF("pdf", "application/pdf"),
+    FINAL_DRAFT("fdx", "application/xml"),
     ;
 
     fun bytes(text: String): ByteArray = when (this) {
@@ -65,5 +67,6 @@ enum class ExportFormat(val extension: String, val mime: String) {
         FOUNTAIN -> dev.nitrate.core.writing.story.Outline.stripMarkers(text).encodeToByteArray()
         FADE_IN -> FadeIn.export(dev.nitrate.core.writing.story.Outline.stripMarkers(text))
         PDF -> ScreenplayPdf.export(text)
+        FINAL_DRAFT -> FinalDraft.export(dev.nitrate.core.writing.story.Outline.stripMarkers(text))
     }
 }

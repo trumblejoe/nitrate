@@ -167,7 +167,7 @@ class TransferHandler(
             return HttpResponse.text(403, say(words("transfer_http_bad_pin")))
         }
 
-        val download = Regex("^/api/docs/([A-Za-z0-9-]+)\\.(fountain|fadein|pdf)$").find(req.path)
+        val download = Regex("^/api/docs/([A-Za-z0-9-]+)\\.(fountain|fadein|pdf|fdx)$").find(req.path)
         return when {
             req.method == "GET" && req.path == "/api/docs" -> {
                 val untitled = say(Scripts.shown(null))
@@ -219,7 +219,7 @@ class TransferHandler(
          */
         suspend fun page(say: suspend (Words) -> String): String {
             val title = html(say(words("transfer_page_title")))
-            val choose = """<label class="button">${html(say(words("transfer_page_choose")))}<input id="file" type="file" multiple accept=".fadein,.fountain,.txt" hidden></label>"""
+            val choose = """<label class="button">${html(say(words("transfer_page_choose")))}<input id="file" type="file" multiple accept=".fdx,.fadein,.fountain,.txt" hidden></label>"""
             val marks = mapOf(
                 "{{lang}}" to html(say(words("transfer_page_lang"))),
                 "{{title}}" to title,
@@ -282,7 +282,7 @@ async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{'X-N
 async function load(){const docs=await (await api('/api/docs')).json();byId('login').hidden=true;byId('app').hidden=false;
 const list=byId('list');list.textContent='';if(!docs.length){list.innerHTML='<li><span>'+{{js:empty}}+'</span></li>';}
 for(const d of docs){const li=document.createElement('li');const s=document.createElement('span');s.textContent=d.title+' — '+new Date(d.modified).toLocaleString();li.append(s);
-for(const ext of ['pdf','fadein','fountain']){const a=document.createElement('a');a.href='/api/docs/'+d.id+'.'+ext+'?pin='+encodeURIComponent(pin);a.textContent='.'+ext;li.append(a);}list.append(li);}}
+for(const ext of ['pdf','fdx','fadein','fountain']){const a=document.createElement('a');a.href='/api/docs/'+d.id+'.'+ext+'?pin='+encodeURIComponent(pin);a.textContent='.'+ext;li.append(a);}list.append(li);}}
 async function upload(files){for(const f of files){try{const r=await api('/api/upload',{method:'POST',body:f});const j=await r.json();byId('msg').textContent={{js:sent}}.replace('{title}',j.title);}catch(e){byId('msg').textContent=f.name+': '+e.message;}}load();}
 byId('login').onsubmit=e=>{e.preventDefault();pin=byId('pin').value.trim();sessionStorage.setItem('pin',pin);load().catch(e=>byId('msg').textContent=e.message);};
 byId('file').onchange=e=>upload(e.target.files);

@@ -139,6 +139,8 @@ import dev.nitrate.mobile.ui.res.settings_pages_auto_lower_quality
 import dev.nitrate.mobile.ui.res.settings_pages_back
 import dev.nitrate.mobile.ui.res.settings_pages_background_audio
 import dev.nitrate.mobile.ui.res.settings_pages_backup_screenplays
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_typing_help
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_typing_help_note
 import dev.nitrate.mobile.ui.res.settings_pages_beta_note
 import dev.nitrate.mobile.ui.res.settings_pages_beta_note_on_beta
 import dev.nitrate.mobile.ui.res.settings_pages_beta_updates
@@ -651,6 +653,9 @@ internal fun LazyListScope.pluginSettings(actions: AppActions) {
                         WritingPlugin.id -> {
                             Toggle(stringResource(Res.string.settings_pages_backup_screenplays), null, writing.backupToServer) { v ->
                                 scope.launch { store.update(WritingPlugin.id, WritingSettings()) { it.copy(backupToServer = v) } }
+                            }
+                            Toggle(stringResource(Res.string.settings_pages_screenplay_typing_help), stringResource(Res.string.settings_pages_screenplay_typing_help_note), writing.typingHelp) { v ->
+                                scope.launch { store.update(WritingPlugin.id, WritingSettings()) { it.copy(typingHelp = v) } }
                             }
                             ScriptSyncSettings(actions)
                         }

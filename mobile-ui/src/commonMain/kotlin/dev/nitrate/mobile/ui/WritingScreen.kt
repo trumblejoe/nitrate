@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -108,6 +110,7 @@ import dev.nitrate.mobile.ui.res.writing_screen_element_scene
 import dev.nitrate.mobile.ui.res.writing_screen_element_transition
 import dev.nitrate.mobile.ui.res.writing_screen_export_fadein
 import dev.nitrate.mobile.ui.res.writing_screen_export_pdf
+import dev.nitrate.mobile.ui.res.writing_screen_export_fdx
 import dev.nitrate.mobile.ui.res.writing_screen_export_fountain
 import dev.nitrate.mobile.ui.res.writing_screen_failed
 import dev.nitrate.mobile.ui.res.writing_screen_import
@@ -237,10 +240,28 @@ fun WritingScreen(
             status = getString(Res.string.writing_screen_unshared)
         }
     }
-    /** Every change to the text goes through here, so a shared script hears of it. */
+    /**
+     * Every change to the text goes through here, so a shared script hears of it. With typing
+     * help, Enter alone leaves the blank lines a screenplay needs (core `ScriptAssist`).
+     */
     fun change(v: TextFieldValue) {
-        value = v
-        session?.edit(v.text, v.selection.start)
+        val old = value
+        val smart = if (settings.typingHelp && v.selection.collapsed) {
+            dev.nitrate.core.writing.ScriptAssist.enterTyped(old.text, old.selection.start, !old.selection.collapsed, v.text, v.selection.start)
+        } else null
+        val next = smart?.let { TextFieldValue(it.text, TextRange(it.caret)) } ?: v
+        value = next
+        session?.edit(next.text, next.selection.start)
+    }
+
+    fun applyTyped(edit: dev.nitrate.core.writing.TypedEdit) = change(TextFieldValue(edit.text, TextRange(edit.caret)))
+
+    // Suggestions for the line being typed (names, places, times of day, transitions); Escape
+    // puts them away until the text changes.
+    var dismissedAt by remember(docId) { mutableStateOf<String?>(null) }
+    val completion = remember(value.text, value.selection, settings.typingHelp, dismissedAt) {
+        if (!settings.typingHelp || !value.selection.collapsed || dismissedAt == value.text) null
+        else dev.nitrate.core.writing.ScriptAssist.complete(value.text, value.selection.start)
     }
 
     /** A change made from the scene cards or a restore: applied with the cursor kept in place. */
@@ -345,14 +366,7 @@ fun WritingScreen(
         }
     }
 
-    fun convert(element: Element) {
-        val text = value.text
-        val caret = value.selection.start
-        val start = if (caret == 0) 0 else text.lastIndexOf('\n', caret - 1) + 1
-        val end = text.indexOf('\n', caret).let { if (it < 0) text.length else it }
-        val converted = Fountain.convertLine(text.substring(start, end), element)
-        change(TextFieldValue(text.replaceRange(start, end, converted), TextRange(start + converted.length)))
-    }
+    fun convert(element: Element) = applyTyped(dev.nitrate.core.writing.ScriptAssist.convert(value.text, value.selection.start, element))
 
     val colors = MaterialTheme.colorScheme
     val highlight = remember(colors, others, writers) {
@@ -393,6 +407,10 @@ fun WritingScreen(
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf)) }, onClick = {
                     menu = false
                     pickers.save(Scripts.fileName(value.text, ExportFormat.PDF), ExportFormat.PDF.mime, ExportFormat.PDF.bytes(value.text))
+                })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fdx)) }, onClick = {
+                    menu = false
+                    pickers.save(Scripts.fileName(value.text, ExportFormat.FINAL_DRAFT), ExportFormat.FINAL_DRAFT.mime, ExportFormat.FINAL_DRAFT.bytes(value.text))
                 })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fadein)) }, onClick = {
                     menu = false
@@ -487,6 +505,20 @@ fun WritingScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(if (pane) 8.dp else 12.dp)
                     .background(colors.surfaceContainer, MaterialTheme.shapes.medium).padding(14.dp)
                     .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && settings.typingHelp && !event.isCtrlPressed) {
+                            when (event.key) {
+                                // Tab takes the first suggestion, else changes what the line is (Shift+Tab the other way).
+                                Key.Tab -> {
+                                    val c = completion
+                                    if (c != null && !event.isShiftPressed) { applyTyped(c.apply(value.text, c.options.first())); return@onPreviewKeyEvent true }
+                                    val cycled = dev.nitrate.core.writing.ScriptAssist.cycle(value.text, value.selection.start, event.isShiftPressed)
+                                    if (cycled != null) { applyTyped(cycled); return@onPreviewKeyEvent true }
+                                    return@onPreviewKeyEvent false
+                                }
+                                Key.Escape -> if (completion != null) { dismissedAt = value.text; return@onPreviewKeyEvent true }
+                                else -> Unit
+                            }
+                        }
                         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
                         ELEMENT_KEYS[event.key]?.let { convert(it); return@onPreviewKeyEvent true }
                         when (event.key) {
@@ -500,6 +532,17 @@ fun WritingScreen(
                         }
                     },
             )
+            // Suggestions sit under the script, just above the keyboard.
+            completion?.let { c ->
+                LazyRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(c.options) { option ->
+                        SuggestionChip(onClick = { applyTyped(c.apply(value.text, option)) }, label = { Text(option.removeSuffix(" - ").trim()) })
+                    }
+                }
+            }
         }
     }
 }

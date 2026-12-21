@@ -144,7 +144,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="plugin_channels_name">Channels</string>
     <string name="plugin_channels_description">TV channels from your library, with a guide the household shares. Requires the Nitrate Companion.</string>
     <string name="plugin_writing_name">Writing pane</string>
-    <string name="plugin_writing_description">A screenplay editor beside the video or on its own, for Fountain and Fade In files.</string>
+    <string name="plugin_writing_description">A screenplay editor beside the video or on its own, for Fountain, Final Draft and Fade In files.</string>
     <string name="plugin_previous_episode_name">Unwatched previous episode</string>
     <string name="plugin_previous_episode_description">Before an episode plays, checks whether earlier episodes are unwatched or missing.</string>
     <string name="words_newline">
