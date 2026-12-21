@@ -72,7 +72,7 @@ Jellyfin client for Android TV, Android phones/tablets, and (later) iOS. Kotlin 
 
 ## Feature notes
 
-The long descriptions of each feature live in `docs/features/` (how every app should look: `docs/design.md`; CI and releases: `docs/ci.md`; open work: `docs/backlog.md`). Read the one for the area you're changing, and keep it up to date when you change that area:
+The long descriptions of each feature live in `docs/features/` (how every app should look: `docs/design.md`; the words for each thing: `docs/glossary.md`; every way into every feature on each app: `docs/map.md`; CI and releases: `docs/ci.md`; open work: `docs/backlog.md`). Read the one for the area you're changing, and keep it up to date when you change that area:
 
 - `docs/features/tv-ui.md` – TV pages, rows and navigation: How the TV app's pages are built: rows, full art, menu, tabs, Customize, layouts, the small TV-only extras, and the TV player's controls and focus rules.
 - `docs/features/phone-ui.md` – Phone and tablet UI: The phone/tablet look and layout (mobile-ui common, so iOS too), widgets, notifications and the player's swipes.
