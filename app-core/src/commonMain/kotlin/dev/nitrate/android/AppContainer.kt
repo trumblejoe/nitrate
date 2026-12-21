@@ -1854,6 +1854,14 @@ class AppContainer(
         dev.nitrate.core.comingup.ComingUpPage(upcoming.await(), dev.nitrate.core.comingup.ComingUp.shownGroups(groups, titles.keys), titles)
     }
 
+    /** The last Server stats, kept while the app runs (admins; Companion feature `serverstats`). */
+    var lastServerStats: Pair<dev.nitrate.core.stats.StatsPeriod, dev.nitrate.core.stats.ServerStats>? = null
+        private set
+
+    /** What the whole server watched in [period] (kept as [lastServerStats]). */
+    suspend fun serverStats(period: dev.nitrate.core.stats.StatsPeriod): dev.nitrate.core.stats.ServerStats =
+        server.serverStats(period.days).also { lastServerStats = period to it }
+
     /** The last Free up space list, kept while the app runs (admins; Companion feature `space`). */
     var lastSpace: Pair<dev.nitrate.core.admin.SpaceAsk, dev.nitrate.core.admin.SpaceOverview>? = null
         private set

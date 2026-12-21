@@ -391,6 +391,15 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString<ImageOverviewDto>(text).toModel()
     }
 
+    /** What the whole server watched (feature `serverstats`, admins), by this device's days. */
+    suspend fun serverStats(days: Int, offsetMs: Long): dev.nitrate.core.stats.ServerStats {
+        val text = client.http.get(client.url("Nitrate", "ServerStats", query = mapOf("days" to days, "offsetMinutes" to offsetMs / 60_000))) {
+            with(client) { auth() }
+            timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+        }.bodyAsText()
+        return JellyfinJson.decodeFromString<ServerStatsDto>(text).toModel()
+    }
+
     /** Free up space (feature `space`, admins). */
     suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview {
         val text = client.http.get(
@@ -997,6 +1006,30 @@ internal data class ImageOverviewDto(
             largest = largest.map { b -> dev.nitrate.core.admin.BigImageFile(normalizeId(b.id), dev.nitrate.core.admin.ImageGuide.title(b.name, itemKind(b.kind), b.seriesName, b.season, b.episode), itemKind(b.kind), type(b.type), b.type, b.index, b.bytes, b.width, b.height) },
         )
     }
+}
+
+@Serializable
+internal data class StatsDayDto(val day: Long, val watchedMs: Long = 0)
+
+@Serializable
+internal data class StatsTitleDto(val id: String? = null, val name: String = "", val kind: String = "", val watchedMs: Long = 0, val people: Int = 0)
+
+@Serializable
+internal data class StatsBeforeDto(val watchedMs: Long = 0, val viewings: Int = 0, val people: Int = 0)
+
+@Serializable
+internal data class ServerStatsDto(
+    val fromDay: Long = 0, val toDay: Long = 0, val recordedSince: Long? = null, val watchedMs: Long = 0, val viewings: Int = 0, val people: Int = 0,
+    val mostAtOnce: Int = 0, val mostAtOnceDay: Long? = null, val days: List<StatsDayDto> = emptyList(), val hours: List<Long> = emptyList(),
+    val titles: List<StatsTitleDto> = emptyList(), val before: StatsBeforeDto? = null,
+) {
+    fun toModel() = dev.nitrate.core.stats.ServerStats(
+        fromDay, toDay, recordedSince, watchedMs, viewings, people, mostAtOnce, mostAtOnceDay,
+        days.associate { it.day to it.watchedMs },
+        List(7 * 24) { hours.getOrElse(it) { 0 } },
+        titles.map { dev.nitrate.core.stats.StatsTitle(it.id?.let(::normalizeId), it.name, itemKind(it.kind), it.watchedMs, it.people) },
+        before?.let { dev.nitrate.core.stats.StatsBefore(it.watchedMs, it.viewings, it.people) },
+    )
 }
 
 @Serializable

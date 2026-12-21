@@ -711,6 +711,9 @@ interface MediaServer {
     /** The Library images overview (Companion feature `imagesurvey`, admins): one library (or all) by core `admin/ImageGuide`. */
     suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview = unsupported()
 
+    /** What the whole server watched in the last [days] days (0: all of the record), as totals (Companion feature `serverstats`, admins). */
+    suspend fun serverStats(days: Int): dev.nitrate.core.stats.ServerStats = unsupported()
+
     /** Free up space (Companion feature `space`, admins): what nobody has watched for a long time and nobody is keeping, biggest first. */
     suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview = unsupported()
 

@@ -99,6 +99,8 @@ import dev.nitrate.mobile.ui.res.settings_screen_family
 import dev.nitrate.mobile.ui.res.settings_screen_family_detail
 import dev.nitrate.mobile.ui.res.settings_screen_keyboard_shortcuts
 import dev.nitrate.mobile.ui.res.settings_screen_household_devices
+import dev.nitrate.mobile.ui.res.settings_screen_server_stats
+import dev.nitrate.mobile.ui.res.settings_screen_server_stats_detail
 import dev.nitrate.mobile.ui.res.settings_screen_free_space
 import dev.nitrate.mobile.ui.res.settings_screen_free_space_detail
 import dev.nitrate.mobile.ui.res.settings_screen_images_overview
@@ -258,6 +260,9 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
             if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) item {
                 Link(stringResource(Res.string.settings_screen_images_overview), null) { actions.nav.navigate(ImagesOverviewRoute) }
             }
+            if (companion?.features?.contains(dev.nitrate.core.stats.ServerStats.FEATURE) == true) item {
+                Link(stringResource(Res.string.settings_screen_server_stats), stringResource(Res.string.settings_screen_server_stats_detail)) { actions.nav.navigate(ServerStatsRoute) }
+            }
             if (companion?.features?.contains(dev.nitrate.core.admin.SpaceOverview.FEATURE) == true) item {
                 Link(stringResource(Res.string.settings_screen_free_space), stringResource(Res.string.settings_screen_free_space_detail)) { actions.nav.navigate(FreeSpaceRoute) }
             }
@@ -328,6 +333,7 @@ internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.Set
         dev.nitrate.core.settings.SettingsPlace.HOUSEHOLD -> actions.nav.navigate(HouseholdDevicesRoute)
         dev.nitrate.core.settings.SettingsPlace.HEALTH -> actions.nav.navigate(LibraryHealthRoute)
         dev.nitrate.core.settings.SettingsPlace.IMAGES -> actions.nav.navigate(ImagesOverviewRoute)
+        dev.nitrate.core.settings.SettingsPlace.SERVER_STATS -> actions.nav.navigate(ServerStatsRoute)
         dev.nitrate.core.settings.SettingsPlace.SPACE -> actions.nav.navigate(FreeSpaceRoute)
         dev.nitrate.core.settings.SettingsPlace.COMING_UP -> actions.nav.navigate(ComingUpRoute)
         dev.nitrate.core.settings.SettingsPlace.SKIP_MARKS -> actions.nav.navigate(SkipMarksRoute)

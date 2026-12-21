@@ -37,6 +37,12 @@ class SpaceAndComingUpTest {
                     {"Id":"aaaaaaaabbbbccccddddeeeeeeeeeeee","Name":"Dune","Kind":"Movie","Bytes":1500000000,"Files":1,"AddedAt":1520121600000,"Watched":false,"Deletable":false}]}""",
                 HttpStatusCode.OK, json,
             )
+            path == "/Nitrate/ServerStats" -> respond(
+                """{"FromDay":20151,"ToDay":20157,"RecordedSince":1520121600000,"WatchedMs":7200000,"Viewings":3,"People":2,"MostAtOnce":2,"MostAtOnceDay":20157,
+                    "Days":[{"Day":20157,"WatchedMs":7200000}],"Hours":[0,7200000],"Titles":[{"Id":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Kind":"Series","WatchedMs":3600000,"People":2},{"Id":null,"Name":"Gone","Kind":"Movie","WatchedMs":60000,"People":2}],
+                    "Before":{"WatchedMs":3600000,"Viewings":1,"People":1}}""",
+                HttpStatusCode.OK, json,
+            )
             path.startsWith("/Nitrate/Space/") -> if (refuse) respond("""{"Code":"space_in_use","Args":[],"Message":"Kept","More":[]}""", HttpStatusCode.Conflict, json) else respond("{}", HttpStatusCode.OK, json)
             path == "/Items" && request.url.parameters["includeItemTypes"] == "Episode" -> respond(
                 """{"Items":[
@@ -62,6 +68,15 @@ class SpaceAndComingUpTest {
         engine, ClientIdentity("Nitrate", "1.0", "dev1", "Test"),
         MemorySessionStorage(listOf(StoredSession("http://jf.example:8096", "token", "user1", "sam"))), { caps() }, settings,
     ).also { runBlocking { it.restoreSession() } }
+
+    @Test fun theServersStatsAreReadByThisDevicesDays() = runBlocking {
+        val s = client().also { it.utcOffsetMs = { -5 * 3_600_000L } }.serverStats(7)
+        val q = asked.last { it.url.encodedPath == "/Nitrate/ServerStats" }.url.parameters
+        assertEquals(listOf("7", "-300"), listOf(q["days"], q["offsetMinutes"]))
+        assertEquals(listOf("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", null), s.titles.map { it.id })
+        assertEquals(168, s.hours.size)
+        assertEquals("100% more than in the 7 days before", s.change(dev.nitrate.core.stats.StatsPeriod.WEEK)?.english())
+    }
 
     @Test fun whatCouldGoIsRead() = runBlocking {
         val o = client().spaceOverview(SpaceAsk("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", SpaceAge.NEVER, limit = 50))

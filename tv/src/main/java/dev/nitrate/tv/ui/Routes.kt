@@ -54,6 +54,7 @@ import kotlinx.serialization.Serializable
 @Serializable object PlaybackOverviewRoute
 @Serializable object ImagesOverviewRoute
 @Serializable object FreeSpaceRoute
+@Serializable object ServerStatsRoute
 
 /** Settings → Tools → Skip marks ([dev.nitrate.core.companion.SkipMarks]), and one show or film's. */
 @Serializable object SkipMarksRoute

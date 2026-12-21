@@ -820,6 +820,26 @@ class FakeServer : MediaServer {
             .map { (e, f) -> dev.nitrate.core.comingup.UpcomingEpisode(e, f) }
     }
 
+    /** A household's evenings, more at weekends; the last days ending today (UTC). */
+    var serverStatsAsked = 0
+    override suspend fun serverStats(days: Int): dev.nitrate.core.stats.ServerStats {
+        serverStatsAsked = days
+        val hour = 3_600_000L
+        val today = System.currentTimeMillis() / 86_400_000L
+        val from = today - (if (days == 0) 500 else days) + 1
+        val byDay = (from..today).associateWith { d -> if (d % 11 == 0L) 0L else (2 + (d * 7 % 5) + (if ((d + 3) % 7 >= 5) 4 else 0)) * hour }.filterValues { it > 0 }
+        val hours = List(168) { i -> val h = i % 24; val end = if (i / 24 >= 5) 2L else 1L; when { h in 19..22 -> (h - 17) * end * hour; h in 12..18 -> end * hour / 2; else -> 0L } }
+        return dev.nitrate.core.stats.ServerStats(
+            from, today, 1_520_121_600_000, byDay.values.sum(), byDay.size * 3, 5, 4, today - 2, byDay, hours,
+            listOf(
+                dev.nitrate.core.stats.StatsTitle("series-1", "The Night Reel", ItemKind.SERIES, 42 * hour, 2),
+                dev.nitrate.core.stats.StatsTitle("m2", "Silver Screen", ItemKind.MOVIE, 9 * hour, 4),
+                dev.nitrate.core.stats.StatsTitle(null, "Gate Weave", ItemKind.MOVIE, 4 * hour, 2),
+            ),
+            if (days == 0) null else dev.nitrate.core.stats.StatsBefore(byDay.values.sum() * 4 / 5, 1, 1),
+        )
+    }
+
     /** Titles deleted by [deleteForSpace], and why it refuses (null: it doesn't). */
     val deletedForSpace = mutableListOf<String>()
     var spaceRefusal: dev.nitrate.core.words.Words? = null

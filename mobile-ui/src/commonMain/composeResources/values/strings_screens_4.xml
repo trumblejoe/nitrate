@@ -843,4 +843,31 @@
     <string name="coming_up_back">Back</string>
     <string name="settings_screen_free_space">Free up space</string>
     <string name="settings_screen_free_space_detail">Large titles nobody has watched for a long time</string>
+    <!-- Server stats (Settings, Tools; admins) -->
+    <string name="server_stats_title">Server stats</string>
+    <string name="server_stats_intro">What everyone on this server watches, as totals. Nobody is named.</string>
+    <string name="server_stats_reading">Adding up the viewings…</string>
+    <string name="server_stats_failed">The stats could not be read: %1$s</string>
+    <string name="server_stats_try_again">Try again</string>
+    <string name="server_stats_none_yet">Nothing has been recorded yet. Nitrate Companion records viewings from the day it is installed.</string>
+    <string name="server_stats_none">Nothing was watched in this time.</string>
+    <string name="server_stats_watched">watched</string>
+    <plurals name="server_stats_viewings">
+        <item quantity="one">viewing</item>
+        <item quantity="other">viewings</item>
+    </plurals>
+    <plurals name="server_stats_active">
+        <item quantity="one">person watching</item>
+        <item quantity="other">people watching</item>
+    </plurals>
+    <string name="server_stats_at_once">most at once</string>
+    <string name="server_stats_at_once_on">most at once, on %1$s</string>
+    <string name="server_stats_over_time">Time watched</string>
+    <string name="server_stats_when">When people watch</string>
+    <string name="server_stats_when_detail">An average week. The stronger the colour, the more is watched.</string>
+    <string name="server_stats_most_watched">Most watched</string>
+    <string name="server_stats_no_titles">No film or show was watched by more than one person.</string>
+    <string name="server_stats_note">Recorded by Nitrate Companion since %1$s, from every Jellyfin app: videos only, viewings of a minute or more, with pauses left out. Titles only one person watched are part of the totals but are not listed.</string>
+    <string name="settings_screen_server_stats">Server stats</string>
+    <string name="settings_screen_server_stats_detail">Hours watched, busiest times and most watched titles</string>
 </resources>

@@ -2333,6 +2333,8 @@ class JellyfinClient(
     override suspend fun receiverChoices(receiver: String) = companionApi.receiverChoices(receiver, identity.deviceId)
     override suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk) = companionApi.imageOverview(ask)
 
+    override suspend fun serverStats(days: Int) = companionApi.serverStats(days, utcOffsetMs())
+
     override suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk) = companionApi.spaceOverview(ask)
 
     override suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge) {

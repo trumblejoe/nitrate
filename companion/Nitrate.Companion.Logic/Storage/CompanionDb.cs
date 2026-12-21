@@ -348,6 +348,22 @@ public sealed class CompanionDb : IDisposable
     public List<KeyValuePair<string, string>> RecordsBetween(string kind, string owner, long from, long to) =>
         Rows("SELECT key, json FROM records WHERE kind = $k AND owner = $o AND at >= $f AND at < $t ORDER BY at", ("$k", kind), ("$o", owner), ("$f", from), ("$t", to));
 
+    /// <summary>Every owner's records of a kind written in [from, to) (owner → JSON), oldest first.</summary>
+    public List<KeyValuePair<string, string>> EveryonesRecordsBetween(string kind, long from, long to) =>
+        Rows("SELECT owner, json FROM records WHERE kind = $k AND at >= $f AND at < $t ORDER BY at", ("$k", kind), ("$f", from), ("$t", to));
+
+    /// <summary>When the oldest record of a kind was written, null with none.</summary>
+    public long? FirstRecordAt(string kind)
+    {
+        lock (_lock)
+        {
+            using var cmd = _db.CreateCommand();
+            cmd.CommandText = "SELECT MIN(at) FROM records WHERE kind = $k";
+            cmd.Parameters.AddWithValue("$k", kind);
+            return cmd.ExecuteScalar() is long at ? at : null;
+        }
+    }
+
     /// <summary>Runs SQL with named parameters (for stores with tables of their own).</summary>
     public void Execute(string sql, params (string Name, object? Value)[] parameters)
     {

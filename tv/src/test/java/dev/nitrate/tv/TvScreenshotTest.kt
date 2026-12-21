@@ -2664,6 +2664,35 @@ class TvScreenshotTest {
         }) { c -> dev.nitrate.tv.ui.settings.FreeSpaceScreen(c, onOpen = {}) }
     }
 
+    /** Server stats: ◀ ▶ on the bars reads each one's time; the most watched by people; OK opens a title. */
+    @Test fun serverStats() {
+        var opened: String? = null
+        shoot("tv-server-stats", setup = { c ->
+            (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE
+            c.refreshCompanionForTests()
+        }, act = {
+            check(focusedHasText("7 days")) { "the first period takes focus; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = { opened = it }) }
+        fun said() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().single().config[androidx.compose.ui.semantics.SemanticsProperties.Text].map { it.text }
+        press("down")
+        check(focusedHasText("Time watched")) { "the bars; focused: ${focusedNodes()}" }
+        val before = said()
+        press("left")
+        check(focusedHasText("Time watched") && said() != before) { "another bar's time: $before, ${said()}" }
+        press("down")
+        check(focusedHasText("Busiest hour")) { "the week; focused: ${focusedNodes()}" }
+        press("down", "right", "ok")
+        check(focusedHasText("By people")) { "the order; focused: ${focusedNodes()}" }
+        press("down", "ok")
+        check(opened == "m2") { "the most people's title is first and opens: $opened" }
+    }
+
+    /** Server stats further down: the week by the hour and the most watched. */
+    @Test fun serverStatsBelow() = shoot("tv-server-stats-below", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE
+        c.refreshCompanionForTests()
+    }, act = { press("down", "down", "down", "down") }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}) }
+
     /** Watched at least once: what nobody ever watched goes; pressed again it comes back. */
     @Test fun freeSpaceWatchedOnce() = shoot("tv-free-space-watched", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE

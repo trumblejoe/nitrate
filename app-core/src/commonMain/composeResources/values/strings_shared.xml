@@ -2073,6 +2073,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_query_analyzer">Tools › Query analyzer</string>
     <string name="splace_household">Tools › Household devices</string>
     <string name="splace_health">Tools › Library health</string>
+    <string name="splace_server_stats">Tools › Server stats</string>
     <string name="splace_space">Tools › Free up space</string>
     <string name="splace_coming_up">You › Coming up</string>
     <string name="splace_images">Tools › Library images overview</string>
@@ -2364,6 +2365,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_household_devices_find">admin devices reports</string>
     <string name="ssearch_library_health">Library health</string>
     <string name="ssearch_library_health_find">missing artwork duplicates metadata</string>
+    <string name="ssearch_server_stats">Server stats</string>
+    <string name="ssearch_server_stats_find">analytics statistics usage hours watched busiest popular activity household totals</string>
     <string name="ssearch_free_up_space">Free up space</string>
     <string name="ssearch_free_up_space_find">storage disk full delete remove unwatched never watched old large biggest size titles</string>
     <string name="ssearch_coming_up">Coming up</string>
@@ -4956,4 +4959,24 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">%1$d title, out of %2$d films and shows taking %3$s</item>
         <item quantity="other">%1$d titles, out of %2$d films and shows taking %3$s</item>
     </plurals>
+    <!-- Server stats (Settings, Tools; admins): the whole server's watching, as totals -->
+    <string name="server_stats_week">7 days</string>
+    <string name="server_stats_month">30 days</string>
+    <string name="server_stats_quarter">3 months</string>
+    <string name="server_stats_year">1 year</string>
+    <string name="server_stats_all">All time</string>
+    <string name="server_stats_by_time">By time</string>
+    <string name="server_stats_by_people">By people</string>
+    <plurals name="server_stats_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <string name="server_stats_bar">%1$s: %2$s</string>
+    <string name="server_stats_week_from">Week from %1$s</string>
+    <string name="server_stats_day_month">%1$d %2$s</string>
+    <string name="server_stats_month_year">%1$s %2$s</string>
+    <string name="server_stats_busiest">Busiest hour: %1$s, %2$s</string>
+    <string name="server_stats_more">%1$d% more than in the %2$d days before</string>
+    <string name="server_stats_less">%1$d% less than in the %2$d days before</string>
+    <string name="server_stats_same">The same as in the %1$d days before</string>
 </resources>

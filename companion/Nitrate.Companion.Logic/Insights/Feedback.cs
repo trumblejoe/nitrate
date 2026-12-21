@@ -131,6 +131,13 @@ public class PeopleRecords
     public IReadOnlyList<Sitting> Sittings(Guid user, long from, long to) =>
         _db.RecordsBetween("sitting", user.ToString("N"), from, to).Select(r => DbDiaryStorage.Read<Sitting>(r.Value)).OfType<Sitting>().ToList();
 
+    /// <summary>Everyone's sittings begun in [from, to) (ms), each with whose it is (for totals only).</summary>
+    public IReadOnlyList<(string Who, Sitting Sitting)> EveryonesSittings(long from, long to) =>
+        _db.EveryonesRecordsBetween("sitting", from, to).Select(r => (r.Key, Sitting: DbDiaryStorage.Read<Sitting>(r.Value))).Where(r => r.Sitting is not null).Select(r => (r.Key, r.Sitting!)).ToList();
+
+    /// <summary>When the first sitting kept began (ms), null with none.</summary>
+    public long? FirstSitting() => _db.FirstRecordAt("sitting");
+
     /// <summary>Notes a problem (counted per title, device and kind).</summary>
     public void AddProblem(PlaybackProblem report)
     {

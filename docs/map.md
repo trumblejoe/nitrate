@@ -86,7 +86,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Library playback overview** | Checkup → More checks | Checkup → More checks |
 | **Server speed check, Query analyzer** | Settings → Tools only | Settings → Tools only |
 | **Reports** (one "Send a report…" panel, saying what it sends) | Settings → Tools "Send a report…"; Tools "Nitrate closed unexpectedly" (after a crash) opens it; the player's More and How it plays "Send a report…" (this playback included) | The same: Tools, the crash line, the player's Info and the fixer; admins: Tools → Reports |
-| **Admin tools** (Household devices, Library health, Images, Free up space, Skip marks, Manage server) | Settings → Tools (admins; Images, Free up space and Skip marks need the Companion) | The same |
+| **Admin tools** (Household devices, Library health, Images, Server stats, Free up space, Skip marks, Manage server) | Settings → Tools (admins; Images, Server stats, Free up space and Skip marks need the Companion) | The same |
 | **Manage a title** | Details More "Manage"; collection "Manage"; Library health; Images overview | Details More "Manage"; Library health; Images overview; "Edit comic details" on a book; library "Select to edit" (bulk) |
 | **Updates, Plugins, Licences** | Settings → About; "Server update waiting" (admins) | Settings → About |
 | **Recap** | Before resuming, by itself only | Before resuming and in story-order playlists, by itself only |

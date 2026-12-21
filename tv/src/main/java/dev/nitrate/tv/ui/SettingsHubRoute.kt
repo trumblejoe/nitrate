@@ -144,6 +144,8 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_library_health), stringResource(R.string.settings_hub_library_health_detail)) { nav.navigate(LibraryHealthRoute) },
                 ) + (if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_images_overview)) { nav.navigate(ImagesOverviewRoute) },
+                ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.stats.ServerStats.FEATURE) == true) listOf(
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_server_stats), stringResource(R.string.settings_hub_server_stats_detail)) { nav.navigate(ServerStatsRoute) },
                 ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.admin.SpaceOverview.FEATURE) == true) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_free_space), stringResource(R.string.settings_hub_free_space_detail)) { nav.navigate(FreeSpaceRoute) },
                 ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.companion.SkipMarks.FEATURE) == true) listOf(
@@ -217,6 +219,7 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.nitrate.core.settings.SettingsPlace.HOUSEHOLD -> nav.navigate(HouseholdDevicesRoute)
         dev.nitrate.core.settings.SettingsPlace.HEALTH -> nav.navigate(LibraryHealthRoute)
         dev.nitrate.core.settings.SettingsPlace.IMAGES -> nav.navigate(ImagesOverviewRoute)
+        dev.nitrate.core.settings.SettingsPlace.SERVER_STATS -> nav.navigate(ServerStatsRoute)
         dev.nitrate.core.settings.SettingsPlace.SPACE -> nav.navigate(FreeSpaceRoute)
         dev.nitrate.core.settings.SettingsPlace.COMING_UP -> nav.navigate(ComingUpRoute)
         dev.nitrate.core.settings.SettingsPlace.SKIP_MARKS -> nav.navigate(SkipMarksRoute)

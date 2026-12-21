@@ -12,6 +12,7 @@ import dev.nitrate.mobile.ui.RepackagePrompt
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
@@ -567,6 +568,29 @@ class ScreenshotTest {
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.FreeSpaceScreen(it) }
+
+    /** Server stats: a tap on a bar reads its time; another period asks again. */
+    @Test fun serverStats() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("phone-server-stats", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE
+            c.refreshCompanionForTests()
+        }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+        compose.onNodeWithText("7 days").performClick()
+        compose.waitForIdle()
+        check(fake.serverStatsAsked == 7) { "asked for ${fake.serverStatsAsked}" }
+        val today = dev.nitrate.core.model.AirDates.civil(System.currentTimeMillis()).day
+        val bar = compose.onAllNodes(androidx.compose.ui.test.isSelectable() and androidx.compose.ui.test.hasContentDescription(" $today ", substring = true)).onFirst()
+        bar.performClick()
+        bar.assert(androidx.compose.ui.test.isSelected())
+    }
+
+    /** Server stats further down: the week by the hour, and the most watched. */
+    @Test fun serverStatsBelow() = shoot("phone-server-stats-below", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE
+        c.refreshCompanionForTests()
+    }, act = { compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("when") }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
 
     /** Watched at least once: what nobody ever watched goes; pressed again it comes back. */
     @Test fun freeSpaceWatchedOnce() {
