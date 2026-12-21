@@ -194,6 +194,23 @@ class TvScreenshotTest {
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
     }
 
+    /** Home's switcher: ▲ from the first row reaches it (before the menu), ▶ steps to Kids with focus staying on it. */
+    @Test fun homeSectionSwitcher() = shoot("tv-home-section-switcher", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
+        settle(500)
+        repeat(4) { if (!focusedHasDescription("Home")) press("up") }
+        check(focusedHasDescription("Home")) { "Up from the first row should reach Home's switcher; focused: ${focusedNodes()}" }
+        press("right")
+        settle(1_000)
+        check(focusedHasDescription("Home, Kids")) { "Right should step to Kids, focus staying on the switcher; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-home-section-switcher-kids.png")
+        press("down")
+        settle(500)
+        check(somethingFocused() && !focusedHasDescription("Home, Kids")) { "Down goes into the page; focused: ${focusedNodes()}" }
+    }) { c ->
+        val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = true))
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
+    }
+
     /** A theme far down the list is focused when the picker opens on it, so another can be chosen straight from it. */
     @Test fun themePickerFromLastTheme() {
         var picked: dev.nitrate.core.effects.PageTheme? = null
@@ -838,7 +855,7 @@ class TvScreenshotTest {
         settle(500)
         press("up")
         settle(300)
-        check(focusedHasText("Collections")) { "Up from the first row should reach the Collections tab; focused: ${focusedNodes()}" }
+        check(focusedHasDescription("Movies, Collections")) { "Up from the first row should reach the section switcher on Collections; focused: ${focusedNodes()}" }
         check(!shows("View:")) { "no View button on the bar" }
         press("down")
         settle(500)
@@ -896,6 +913,50 @@ class TvScreenshotTest {
         channel()
         check(labelSays("Movies, All")) { "the label should say All" }
         check(somethingFocused()) { "focus should be on the page" }
+    }
+
+    /**
+     * The section switcher at the page's top left: never focused as the page opens; ▲ from the first
+     * row reaches it; ◀▶ step through the sections with focus staying on it; OK lists them beside it,
+     * and choosing one sends focus into the page.
+     */
+    @Test fun librarySectionSwitcher() = libraryShot("tv-library-section-switcher", rowsLibrary) {
+        settle(500)
+        check(!focusedHasDescription("Movies, Recommended")) { "the switcher never takes focus as the page opens; focused: ${focusedNodes()}" }
+        repeat(4) { if (!focusedHasDescription("Movies, Recommended")) press("up") }
+        check(focusedHasDescription("Movies, Recommended")) { "Up from the first row should reach the switcher; focused: ${focusedNodes()}" }
+        check(!menuOpen()) { "the switcher comes before the menu" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-library-section-switcher-focused.png")
+        press("right")
+        settle(800)
+        check(focusedHasDescription("Movies, All")) { "Right should step to All, focus staying on the switcher; focused: ${focusedNodes()}" }
+        press("left")
+        settle(800)
+        check(focusedHasDescription("Movies, Recommended")) { "Left should step back; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(500)
+        check(focusedHasText("Recommended")) { "OK should list the sections at the one showing; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-library-section-switcher-list.png")
+        press("down", "ok")
+        settle(1_000)
+        check(labelSays("Movies, All")) { "choosing All should show it" }
+        check(somethingFocused() && !focusedHasDescription("Movies, All")) { "focus should go into the page; focused: ${focusedNodes()}" }
+    }
+
+    /** Full art pages handle their own keys: ▲ from the first row reaches the switcher there too. */
+    @Test fun librarySectionSwitcherFullArt() = libraryShot("tv-library-section-switcher-full-art", dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.FULL_ART)) {
+        settle(500)
+        repeat(4) { if (!focusedHasDescription("Movies, Recommended")) press("up") }
+        check(focusedHasDescription("Movies, Recommended")) { "Up from the first row should reach the switcher; focused: ${focusedNodes()}" }
+        press("right")
+        settle(800)
+        check(focusedHasDescription("Movies, All")) { "Right should step to All, focus staying on the switcher; focused: ${focusedNodes()}" }
+        press("left")
+        settle(800)
+        check(focusedHasDescription("Movies, Recommended")) { "Left should step back to the full art page, focus staying; focused: ${focusedNodes()}" }
+        press("down")
+        settle(300)
+        check(somethingFocused() && !focusedHasDescription("Movies, Recommended")) { "Down goes back into the page; focused: ${focusedNodes()}" }
     }
 
     /** The All view: the A–Z bar down the right (away from the menu rail on the left). */

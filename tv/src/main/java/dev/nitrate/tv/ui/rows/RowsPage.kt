@@ -211,10 +211,13 @@ fun RowsPage(
     }
     // Back on the page (from a details page): focus to the card left, once its row is composed.
     val cameBackTo = remember { lastCard }
+    // Not while the page's section switcher has focus or is taking it (a section stepped to with ◀▶).
+    val sectionHost = dev.nitrate.tv.ui.home.LocalSectionHost.current
     LaunchedEffect(cameBackTo, rows.isNotEmpty()) {
         if (cameBackTo == null || rows.isEmpty()) return@LaunchedEffect
         repeat(40) {
             kotlinx.coroutines.delay(50)
+            if (sectionHost?.armed == true) return@LaunchedEffect
             runCatching { returnRequester.requestFocus() }
             kotlinx.coroutines.delay(30)
             if (focused?.id == cameBackTo.second) return@LaunchedEffect

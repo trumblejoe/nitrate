@@ -93,7 +93,7 @@ fun HomeScreen(
     val prefs = dev.nitrate.core.pages.PageLooks.forPage(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current, PageKeys.HOME)
     val fullArt = prefs.tvArrangement.fullArt
     // Home's sections: Home, then the pages pinned to it, then the playlists pinned to it. They're
-    // shown in the menu (under Home's stop), never on the page.
+    // shown in the menu (under Home's stop) and changed from the page's switcher.
     val pinnedPlaylists = if (playlistPage == null) emptyMap() else dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.homePlaylists
     val sections = dev.nitrate.core.pages.PageSections.forHome(customPages, pinnedPlaylists)
     val start = LocalStartSection.current
@@ -114,20 +114,24 @@ fun HomeScreen(
             runCatching { content.requestFocus() }
         }
     }
-    fun select(id: String) { if (id != section.id) { sectionId = id.takeIf { it != dev.nitrate.core.pages.PageSection.HOME }; switched = id + "#" + System.nanoTime() } }
+    // Stepped with ◀▶ on the switcher ([keep]): focus stays on it; otherwise it goes into the new section.
+    fun select(id: String, keep: Boolean = false) { if (id != section.id) { sectionId = id.takeIf { it != dev.nitrate.core.pages.PageSection.HOME }; if (!keep) switched = id + "#" + System.nanoTime() } }
     // Back on a pinned page goes to Home itself first (as on a library's other sections).
     androidx.activity.compose.BackHandler(enabled = !section.isHome) { select(dev.nitrate.core.pages.PageSection.HOME) }
-    // Where you are, small at the top left, once Home has sections to tell apart; not focusable.
+    // Where you are and the way to another section, small at the top left, once Home has sections to
+    // tell apart; reached with ▲ from the page's top.
     val tabs: (@Composable () -> Unit)? = if (sections.size < 2) null else {
         {
-            SectionLabel(
-                stringResource(R.string.home_screen_title), section.label.text().takeIf { !section.isHome },
+            SectionSwitcher(
+                stringResource(R.string.home_screen_title), sections, section,
+                onStep = { select(it, keep = true) }, onSelect = { select(it) },
                 Modifier.padding(start = 58.dp, end = 58.dp, top = 24.dp, bottom = 8.dp),
+                sectionName = section.label.text().takeIf { !section.isHome },
             )
         }
     }
     MainMenu(dev.nitrate.core.pages.MenuStops.HOME, overlay = fullArt) { insets ->
-    ReportSections(sections, section.id, ::select)
+    ReportSections(sections, section.id, ::select, content)
     // Channel/Page keys step through Home and its pinned pages from anywhere on the page.
     Box(Modifier.fillMaxSize()
         .tabKeys(sections.map { it.id }, section.id, ::select)

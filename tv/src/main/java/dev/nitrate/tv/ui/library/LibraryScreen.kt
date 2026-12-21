@@ -101,7 +101,7 @@ fun LibraryScreen(
     val stop = dev.nitrate.core.pages.MenuStops.library(lib.id)
     // The sections as arranged in Settings → Display → Pages (Recommended and All until then): the
     // library's tabs as before (same stored list and ids), a music library's All as Albums and Artists.
-    // They're shown in the menu, never on the page.
+    // They're shown in the menu and changed on the page from its switcher (SectionSwitcher).
     val userId = repository.userId
     val saved by remember(userId, lib.id) {
         userId?.let { displaySettings.libraryTabs(it, lib.id) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
@@ -130,8 +130,10 @@ fun LibraryScreen(
             runCatching { pageFocus.requestFocus() }
         }
     }
-    fun select(id: String) { if (id != section.id) { sectionId = id; switched = id + "#" + System.nanoTime() } }
-    dev.nitrate.tv.ui.home.ReportSections(sections, section.id, ::select)
+    // From the menu, the Channel keys or the switcher's list: focus goes into the new section. Stepped
+    // with ◀▶ on the switcher ([keep]): focus stays on the switcher.
+    fun select(id: String, keep: Boolean = false) { if (id != section.id) { sectionId = id; if (!keep) switched = id + "#" + System.nanoTime() } }
+    dev.nitrate.tv.ui.home.ReportSections(sections, section.id, ::select, pageFocus)
     // Opening the library: focus starts on the page (its first row or title). Coming back to it (from
     // a details page) leaves focus to the page, which puts it on the title left; a page that can't say
     // where it was (a grid view) still gets focus rather than nothing.
@@ -147,10 +149,11 @@ fun LibraryScreen(
     val first = sections.first()
     androidx.activity.compose.BackHandler(enabled = section.id != first.id) { select(first.id) }
 
-    // Where you are: the library's name and the section, small at the top left; not focusable.
+    // Where you are and the way to another section: the library's name and the section, small at the
+    // top left, reached with ▲ from the page's top.
     val tabs: @Composable () -> Unit = {
-        dev.nitrate.tv.ui.home.SectionLabel(
-            lib.name.orEmpty(), section.label.text().takeIf { sections.size > 1 },
+        dev.nitrate.tv.ui.home.SectionSwitcher(
+            lib.name.orEmpty(), sections, section, onStep = { select(it, keep = true) }, onSelect = { select(it) },
             // 24 dp from the top: inside the TV's overscan margin (Android TV's guidance is about 27 dp).
             Modifier.padding(start = PagePadding, end = PagePadding, top = 24.dp, bottom = 8.dp),
         )

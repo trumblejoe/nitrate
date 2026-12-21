@@ -132,10 +132,13 @@ fun FullArtPage(
     val together = dev.nitrate.tv.ui.partners.LocalTogetherCards.current?.takeIf { row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS }
 
     val along = LocalDisplayPrefs.current.tvUpDownAlong
+    var selfFocused by remember { mutableStateOf(false) }
     Box(
         modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
+                // The page's own keys only while it has focus itself, not while the section switcher drawn on it does.
+                if (!selfFocused) return@onPreviewKeyEvent false
                 val down = event.type == KeyEventType.KeyDown
                 when (event.key) {
                     // Past the first/last item: on to the menu if it's that way, else round to the other
@@ -183,6 +186,7 @@ fun FullArtPage(
                     else -> false
                 }
             }
+            .onFocusChanged { selfFocused = it.isFocused }
             .focusRequester(pageFocus)
             .focusable(),
     ) {
@@ -229,7 +233,7 @@ fun FullArtPage(
             )
         }
 
-        // Where you are (the page's name and section), small at the top left; never focusable.
+        // Where you are (the page's name and section) and the way to another, small at the top left.
         header?.let { label ->
             Box(Modifier.align(Alignment.TopStart).padding(start = insets.start, top = insets.top)) { label() }
         }

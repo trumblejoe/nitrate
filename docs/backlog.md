@@ -38,7 +38,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Trakt sync in the app, per person.
 - Android film-motion measurement through the camera's high-speed mode.
 - The TV asking a phone to check when Nitrate isn't open on it (a notification through the Companion).
-- TV sections as one switcher at the page's top corner ("Films / Recommended", ◀▶ to step, OK for a list) instead of in the menu (direction B of the sections redesign).
 - TV sections as menu stops of their own ("Films · All"), libraries made groups automatically (direction C of the sections redesign).
 - Movie night: a background notification for "asked" on phones with the app closed (like watch group requests), the queue playing on by itself after the winner (Up Next from tonight's queue), guests seeing the night's posters blurred like spoilers when an account here hides spoilers, and a Companion "room fit" score from everyone here's diary ratings (anonymous).
 - Family: live TV programmes and recordings locked by their rating (channels are never locked today).

@@ -85,6 +85,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Check with your phone** | The phone watching and listening to the TV | | `PhoneCheck` |
 | **Report** | What a device sends to the server's admin: "Send a report…" everywhere, one panel that says what it sends | Device report, Log (on screen) | core `ProblemReport` |
 | **Customize** | Changing how one page looks, from the page (the only place: no Settings page for it) | Page setup | `CustomizePanel` |
+| **Section switcher** | The page's name and section at its top left, which changes the section (TV: ▲ to it, ◀▶ step, OK lists them; phone: "Movies ⌄") | Tabs, Section label | `SectionSwitcher`, phone `SectionTitle` |
 | **Edit rows** | The row editor: order, hide, rename, add | Edit page, Edit Home, Edit this page, Rows: order, hide, add | `PageEditor` |
 | **Menu stops** | The places in the TV menu | | `MenuStops` |
 | **Easy mode** | Bigger text, fewer menus | | `easyMode` |
