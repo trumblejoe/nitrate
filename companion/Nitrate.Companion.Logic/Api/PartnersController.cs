@@ -205,6 +205,11 @@ public class PartnersController : ControllerBase
     [HttpDelete("Partners/Groups/{id}")]
     public ActionResult Leave([FromRoute] Guid id) => Done(me => _partners.Leave(me, id));
 
+    /// <summary>The group's own numbers (feature <c>groupstats</c>), by the caller's days. Members only.</summary>
+    [HttpGet("Partners/Groups/{id}/Stats")]
+    public ActionResult<GroupStatsView> Stats([FromRoute] Guid id, [FromQuery] int offsetMinutes = 0) =>
+        Run(me => _partners.Stats(me, id, TimeSpan.FromMinutes(Math.Clamp(offsetMinutes, -14 * 60, 14 * 60))));
+
     /// <summary>Where the other members of the caller's groups on a show are.</summary>
     [HttpGet("Partners/Progress")]
     public ActionResult<IReadOnlyList<PartnerProgressView>> Progress([FromQuery] Guid seriesId) => Run(me => _partners.Progress(me, seriesId));

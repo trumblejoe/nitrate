@@ -67,6 +67,12 @@ class SpaceAndComingUpTest {
                 """{"Items":[{"Id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Name":"Mine","Type":"Series","UserData":{"PlayedPercentage":12.5}},{"Id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Name":"Other","Type":"Series","UserData":{"Played":false}}]}""",
                 HttpStatusCode.OK, json,
             )
+            path == "/Nitrate/Partners/Groups/g1/Stats" -> respond(
+                """{"Since":"2026-01-02T20:00:00Z","Parts":3,"WatchedMs":10800000,"Together":2,"TogetherMs":7200000,"TogetherDays":2,"Weekday":null,
+                    "Titles":[{"Id":"aaaaaaaabbbbccccddddeeeeeeeeeeee","Name":"Mine","Parts":5,"Everyone":2,"Some":1}],
+                    "Members":[{"Id":"user1","Name":"sam","Parts":3},{"Id":"user2","Name":"Kim","Parts":2}]}""",
+                HttpStatusCode.OK, json,
+            )
             else -> respond("", HttpStatusCode.NoContent)
         }
     }
@@ -98,6 +104,15 @@ class SpaceAndComingUpTest {
         assertEquals("50% as they are, 0% repackaged, 25% with the audio converted, 25% with the video converted", p.said.english())
         assertEquals(listOf("Nitrate", "4K HEVC, Dolby Vision", "DTS"), (p.apps + p.video + p.audio).map { it.label.english() })
         assertEquals("The audio format is not supported", p.reasons.single().label.english())
+    }
+
+    @Test fun aGroupsOwnNumbersAreRead() = runBlocking {
+        val g = client().also { it.utcOffsetMs = { -5 * 3_600_000L } }.groupStats("g1")
+        assertEquals("-300", asked.last { it.url.encodedPath.endsWith("/g1/Stats") }.url.parameters["offsetMinutes"])
+        assertEquals("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" to 2, g.titles.single().let { it.id to it.none })
+        // The user's own line carries no id, so the apps say "You".
+        assertEquals(listOf(null to 3, "Kim" to 2), g.people.map { p -> p.name.takeIf { p.userId != null } to p.parts })
+        assertEquals("2 episodes and films · 2 hours · on 2 days", g.togetherSaid?.english())
     }
 
     @Test fun theLibrariesUseIsRead() = runBlocking {

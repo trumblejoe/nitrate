@@ -140,6 +140,8 @@ public class CompanionController : ControllerBase
             // messages written between parts (POST /Nitrate/Notes with Between) and how far each person read
             // (PUT .../Conversation/Read).
             features.Add("groupconversation");
+            // A watch group's own numbers, for its members (GET /Nitrate/Partners/Groups/{id}/Stats).
+            features.Add("groupstats");
             features.Add("notereactions");
             features.Add("notereplies");
         }

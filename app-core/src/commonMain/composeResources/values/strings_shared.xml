@@ -5026,4 +5026,18 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     </plurals>
     <string name="library_use_additions_line">%1$d% watched within a month, %2$d% later, %3$d% not yet</string>
     <string name="library_use_stopped_line">%1$d of %2$d people stopped, after about %3$d of %4$d episodes</string>
+
+    <!-- A watch group's own numbers -->
+    <plurals name="group_stats_parts">
+        <item quantity="one">%1$d episode or film</item>
+        <item quantity="other">%1$d episodes and films</item>
+    </plurals>
+    <plurals name="group_stats_days">
+        <item quantity="one">on %1$d day</item>
+        <item quantity="other">on %1$d days</item>
+    </plurals>
+    <string name="group_stats_weekday">Most often on a %1$s</string>
+    <string name="group_stats_finished">Finished by everyone</string>
+    <string name="group_stats_everyone">Everyone has watched %1$d of %2$d</string>
+    <string name="group_stats_some">%1$d more watched by some of you</string>
 </resources>

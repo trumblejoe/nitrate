@@ -95,6 +95,8 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Free up space** | Large titles nobody has watched for a long time (admins) | Clean up, Storage | `FreeSpaceScreen`, `FreeSpace` |
 | **Server stats** | What the whole server watches, as totals with nobody named (admins) | Analytics, Statistics | `ServerStatsScreen`, `ServerStats` |
 | **Library use** | The part of Server stats on how much of each library and genre gets watched (admins) | Utilisation, Library stats | `LibraryUse` |
+| **Playback** (Server stats) | The part of Server stats on how files were sent and why some were converted (admins) | Transcoding stats, Server load | `PlaybackStats` |
+| **Group stats** | A watch group's own numbers, for the people in it | Group analytics | `GroupStats` |
 
 ## Audit, December 2026
 

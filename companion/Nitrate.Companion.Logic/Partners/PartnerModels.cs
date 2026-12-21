@@ -271,6 +271,9 @@ public interface IWatchState
     /// <summary>"S2 E4" for an episode, else its name (null when unknown).</summary>
     string? Label(Guid itemId) => null;
 
+    /// <summary>How long it is (0 when unknown).</summary>
+    long RuntimeMs(Guid itemId) => 0;
+
     /// <summary>
     /// Whether <paramref name="userId"/> can't see the title only because its owner keeps it to
     /// themselves (someone else's playlist, not shared with them): sharing it would let them.

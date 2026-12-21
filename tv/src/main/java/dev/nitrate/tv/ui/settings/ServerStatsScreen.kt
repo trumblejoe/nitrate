@@ -366,7 +366,7 @@ private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.
 
 /** A part of the page the D-pad can land on (a faint outline shows where), so the page scrolls to it. */
 @Composable
-private fun Stop(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun Stop(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(
         modifier.fillMaxWidth()

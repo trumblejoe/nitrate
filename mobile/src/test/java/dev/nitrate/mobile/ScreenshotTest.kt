@@ -887,6 +887,9 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.GroupScreen(it, "g2") }
 
+    /** Group stats (the sheet's contents): what the group watched, what was together, each title's bar, each person's count. */
+    @Test fun groupStats() = shoot("phone-group-stats") { actions -> androidx.compose.foundation.layout.Column { dev.nitrate.mobile.ui.GroupStatsContent(actions, "g2") } }
+
     /** The user's watch groups (Home's Watching together heading): each group's poster, titles, people and line, Watch something with someone and Invites and privacy below. */
     @Test fun watchGroups() = shoot("phone-watch-groups", setup = { c -> c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WatchGroupsScreen(it) }
 

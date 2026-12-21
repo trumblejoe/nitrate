@@ -405,4 +405,19 @@
         <item quantity="one">play</item>
         <item quantity="other">plays</item>
     </plurals>
+
+    <!-- A watch group's own numbers -->
+    <string name="group_stats_open">Group stats</string>
+    <string name="group_stats_since">Since %1$s. Only the people in the group can see this.</string>
+    <string name="group_stats_reading">Reading the group\'s record</string>
+    <string name="group_stats_failed">The group\'s stats could not be read: %1$s</string>
+    <string name="group_stats_watched">Watched by the group</string>
+    <string name="group_stats_together">Watched together</string>
+    <string name="group_stats_together_detail">What you watched at the same time as someone else in the group.</string>
+    <string name="group_stats_together_none">Nothing yet. What you watch at the same time as someone else in the group is counted here.</string>
+    <string name="group_stats_titles">Titles</string>
+    <string name="group_stats_key_everyone">Everyone</string>
+    <string name="group_stats_key_some">Some of you</string>
+    <string name="group_stats_key_none">Not yet</string>
+    <string name="group_stats_people">Episodes and films by person</string>
 </resources>

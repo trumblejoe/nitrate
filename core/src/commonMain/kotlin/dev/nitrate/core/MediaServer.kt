@@ -1124,6 +1124,9 @@ interface MediaServer {
     /** Leaves a watch group (one left with a single person ends). */
     suspend fun leaveGroup(groupId: String): Unit = unsupported()
 
+    /** A watch group's own numbers, for someone in it (Companion feature `groupstats`). */
+    suspend fun groupStats(groupId: String): dev.nitrate.core.stats.GroupStats = unsupported()
+
     /** Where the other members of the user's groups on a show are (empty: none, or no Companion plugin). */
     /**
      * Scenes in [itemId]'s credits as the server found them (Companion feature `credits`, its

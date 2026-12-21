@@ -5514,6 +5514,20 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
     }
 
+    /** Group stats from the group's page: what it watched, what was together, each title's bar and each person's count, the D-pad going down through them. */
+    @Test fun groupStats() = shoot("tv-group-stats", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += "groupstats"
+        c.refreshCompanionForTests()
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("group")
+        settle(200)
+        compose.onNode(androidx.compose.ui.test.hasText("Group stats") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(200)
+        compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionCenter) }
+        settle(600)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watched by the group") and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "the first part is focused" }
+    }) { c -> dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> } }
+
     /** The menu's Watch groups stop with several groups: each group's poster and who's in it (the first focused), Watch something with someone and Invites and privacy below. */
     @Test fun watchGroups() = shoot("tv-watch-groups", setup = { c -> c.refreshCompanionForTests() }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch groups")).fetchSemanticsNodes().isNotEmpty()) { "the list is titled Watch groups" }

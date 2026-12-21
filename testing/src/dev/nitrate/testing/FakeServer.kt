@@ -853,6 +853,18 @@ class FakeServer : MediaServer {
         )
     }
 
+    override suspend fun groupStats(groupId: String) = dev.nitrate.core.stats.GroupStats(
+        sinceMs = 1_520_121_600_000, parts = 38, watchedMs = 29 * 3_600_000L, together = 24, togetherMs = 18 * 3_600_000L, togetherDays = 15, weekday = 5,
+        titles = listOf(
+            dev.nitrate.core.stats.GroupTitleStats("series-1", "The Night Reel", 24, 12, 7),
+            dev.nitrate.core.stats.GroupTitleStats("m1", "Nitrate", 1, 1, 0),
+        ),
+        people = listOf(
+            dev.nitrate.core.stats.GroupPersonStats("user-5", "Tommy", 38), dev.nitrate.core.stats.GroupPersonStats(null, "sam", 31),
+            dev.nitrate.core.stats.GroupPersonStats("user-4", "Frank", 26), dev.nitrate.core.stats.GroupPersonStats("user-6", "Jane", 13),
+        ),
+    )
+
     var playbackStatsAsked = 0
     override suspend fun playbackStats(days: Int): dev.nitrate.core.stats.PlaybackStats {
         playbackStatsAsked = days

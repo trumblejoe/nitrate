@@ -138,6 +138,9 @@ public class JellyfinWatchState : IWatchState
     /// <inheritdoc />
     public string? Label(Guid itemId) => _library.GetItemById(itemId) is { } item ? Label(item) : null;
 
+    /// <inheritdoc />
+    public long RuntimeMs(Guid itemId) => (_library.GetItemById(itemId)?.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+
     /// <summary>"S2 E4" for an episode, else the title's name.</summary>
     private static string Label(BaseItem item) =>
         item is Episode e ? $"S{e.ParentIndexNumber ?? 0} E{e.IndexNumber ?? 0}" : item.Name;
