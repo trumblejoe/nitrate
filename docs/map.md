@@ -70,14 +70,16 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Advanced playback** | Settings → Tools "Advanced playback settings"; Picture & Sound → "Advanced"; What this device plays → a format | The same three |
 | **Speakers** | The start-up prompt; Picture & Sound; the player's More → Speakers; Checkup "Speakers" | The prompt; Picture & Sound; Checkup |
 | **Subtitle look** | Settings → Subtitles (everything); player More → "Subtitle look for this show" | The same |
-| **Checkup** | Settings → Tools; the dot on Settings and the avatar while checks are due | Settings → Tools |
-| **Your setup** | Picture & Sound → "Your setup"; Checkup's "Your setup" line | — |
-| **What this device plays** | Settings → Tools; Checkup "Warning: N disagree"; Your setup | Settings → Tools; Checkup |
-| **Checking how things play** (guide) | Settings → Tools; each card opens the check or setting it is about | Settings → Tools |
-| **Playback test, Audio channel test, TV & receiver check, Sound Timing Check** | Settings → Tools; Checkup parts; first-run setup | (TV only) |
-| **Check with your phone** | Started from the phone | Settings → Tools (with a camera and microphone); Checkup; a TV's prompt |
+| **Checkup** (every check of this device) | Settings → Tools; the dot on Settings and the avatar while checks are due | Settings → Tools |
+| **Your setup** | Checkup's "Your setup" line | — |
+| **What this device plays** | Checkup → More checks; Checkup "Warning: N disagree"; Your setup | Checkup → More checks; Checkup "Warning: N disagree" |
+| **Checking how things play** (guide) | Checkup → More checks; each card opens the check or setting it is about | Checkup → More checks |
+| **Playback test, TV & receiver check, Passthrough timing check** | Checkup parts; first-run setup | (TV only) |
+| **Audio channel test** | Checkup → More checks | (TV only) |
+| **Check with your phone** | Started from the phone | Checkup (with a camera and microphone); a TV's prompt |
 | **How it plays** (fixer) | Details More; the player's "Out of sync? Fix it" / "Stuttering? Convert" / "Why is it converting?" | Details More; the player's Playback info → fix buttons |
-| **Library playback overview, Server speed check, Query analyzer** | Settings → Tools only | Settings → Tools only |
+| **Library playback overview** | Checkup → More checks | Checkup → More checks |
+| **Server speed check, Query analyzer** | Settings → Tools only | Settings → Tools only |
 | **Reports** | Tools "Send device report"; About "Send a report to your server"; Tools "Nitrate closed unexpectedly" (after a crash); player "Send log" | The same, plus Windows' player "Send report"; admins: Tools → Reports |
 | **Admin tools** (Household devices, Library health, Images, Skip marks, Manage server) | Settings → Tools (admins; Images and Skip marks need the Companion) | The same |
 | **Manage a title** | Details More "Manage"; collection "Manage"; Library health; Images overview | Details More "Manage"; Library health; Images overview; "Edit comic details" on a book; library "Select to edit" (bulk) |
@@ -88,7 +90,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 
 ### Problems to fix
 
-Numbers stay as first listed, so a problem keeps its number when others are done (4 is done).
+Numbers stay as first listed, so a problem keeps its number when others are done (4 and 5 are done).
 
 1. **Two pages called "Watch groups"** (both apps). The menu stop or Home heading opens the groups and their
    pages; Settings → Your watching → Watch groups opens invites, privacy and each group's buttons, and both
@@ -102,15 +104,6 @@ Numbers stay as first listed, so a problem keeps its number when others are done
 3. **The phone's guide links to nothing** (mobile-ui `GuideScreen.kt`): its parts are plain text. The TV's
    cards open their check or setting (core `PlaybackGuide.opens`); the phone's could do the same through
    `openPlace`, once it can open the TV-only checks' phone counterparts or leave those parts unlinked.
-5. **Diagnostics in four overlapping hubs** (both). Checkup, Your setup (TV, under Picture & Sound), What this
-   device plays and the guide each list some of the same checks, and Tools holds 10–16 items mixing everyday
-   checks with admin tools. Chosen (December 2026): **every check lives in Checkup only**. Checkup shows what's
-   due, then every check of this device and how things play (Playback test, Audio channel test, TV & receiver
-   check, Passthrough timing check, Audio sync check with your phone, Library playback overview), then "What
-   this device plays", Your setup and the guide. Their lines leave Settings → Tools and Picture & Sound. Tools
-   keeps Server speed check and Query analyzer (they test the server, not the device), the admins' server
-   tools and reports. Settings search still finds each check by name, opening it from
-   Checkup, and the guide's cards open the checks (problem 4).
 6. **Page customization in nine places on the phone, five on TV** (Edit Home, a row's Customize, library
    "Customize this page" and "Edit this page", "Edit sections", "Arrange", Your pages, Display → What's
    shown / Details pages, Title theme). The row editor alone is "Edit rows", "Edit page", "Customize rows",

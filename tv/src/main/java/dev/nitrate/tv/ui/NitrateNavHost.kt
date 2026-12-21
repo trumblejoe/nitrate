@@ -446,7 +446,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<SettingsHubRoute> { TvSettingsHub(container, nav, scope) }
         composable<SettingsRoute> {
             PlaybackSettingsScreen(container.playbackSettings, container.capabilities, onAdvanced = { nav.navigate(AdvancedPlaybackRoute) }, receiverOffers = container::receiverOffers, receivers = container.receivers, detectWiring = { container.detectWiring() },
-                hdmiReport = { container.platform.hdmiReport() }, sendLog = { container.server.sendClientLog(it) }, onYourSetup = { nav.navigate(YourSetupRoute) })
+                hdmiReport = { container.platform.hdmiReport() }, sendLog = { container.server.sendClientLog(it) })
         }
         composable<AdvancedPlaybackRoute> { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED) }
         composable<SubtitleSettingsRoute> { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.SUBTITLES) }
@@ -561,6 +561,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onFromPlays = { nav.navigate(SettingsRoute) },
                 onRunDue = { nav.navigate(CheckupRunRoute) },
                 onFormats = { nav.navigate(DevicePlaysRoute) },
+                onPlace = { nav.openSettingsPlace(it, container) },
             )
         }
         composable<YourSetupRoute> { dev.nitrate.tv.ui.settings.YourSetupScreen(container, onTvCheck = { nav.navigate(TvCheckRoute()) }, onDevicePlays = { nav.navigate(DevicePlaysRoute) }) }

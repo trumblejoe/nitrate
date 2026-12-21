@@ -36,6 +36,11 @@ import dev.nitrate.mobile.ui.res.checkup_screen_device_plays
 import dev.nitrate.mobile.ui.res.checkup_screen_disagree
 import dev.nitrate.mobile.ui.res.checkup_screen_group_formats
 import dev.nitrate.mobile.ui.res.checkup_screen_group_new
+import dev.nitrate.mobile.ui.res.checkup_screen_group_more
+import dev.nitrate.mobile.ui.res.settings_screen_device_plays
+import dev.nitrate.mobile.ui.res.settings_screen_device_plays_detail
+import dev.nitrate.mobile.ui.res.settings_screen_guide
+import dev.nitrate.mobile.ui.res.settings_screen_overview
 import dev.nitrate.mobile.ui.res.checkup_screen_group_outputs
 import dev.nitrate.mobile.ui.res.checkup_screen_group_this_device
 import dev.nitrate.mobile.ui.res.checkup_screen_group_tv
@@ -80,6 +85,7 @@ fun CheckupScreen(actions: AppActions) {
     val groupTv = stringResource(Res.string.checkup_screen_group_tv)
     val groupNew = stringResource(Res.string.checkup_screen_group_new)
     val groupUndo = stringResource(Res.string.checkup_screen_group_undo)
+    val groupMore = stringResource(Res.string.checkup_screen_group_more)
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
@@ -151,6 +157,30 @@ fun CheckupScreen(actions: AppActions) {
                     trailingContent = { Chevron() },
                 )
             }
+        }
+        // Every other check lives here too, not in Tools (docs/map.md).
+        group(groupMore)
+        item {
+            ListItem(
+                modifier = Modifier.clickable { actions.nav.navigate(DevicePlaysRoute) },
+                headlineContent = { Text(stringResource(Res.string.settings_screen_device_plays)) },
+                supportingContent = { Text(stringResource(Res.string.settings_screen_device_plays_detail)) },
+                trailingContent = { Chevron() },
+            )
+        }
+        item {
+            ListItem(
+                modifier = Modifier.clickable { actions.nav.navigate(PlaybackOverviewRoute) },
+                headlineContent = { Text(stringResource(Res.string.settings_screen_overview)) },
+                trailingContent = { Chevron() },
+            )
+        }
+        item {
+            ListItem(
+                modifier = Modifier.clickable { actions.nav.navigate(GuideRoute) },
+                headlineContent = { Text(stringResource(Res.string.settings_screen_guide)) },
+                trailingContent = { Chevron() },
+            )
         }
         val s = settings
         val snap = snapshot

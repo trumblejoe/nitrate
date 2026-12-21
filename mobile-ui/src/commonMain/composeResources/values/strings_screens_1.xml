@@ -605,6 +605,7 @@
     <string name="checkup_screen_group_outputs">Audio outputs</string>
     <string name="checkup_screen_group_tv">Your TV</string>
     <string name="checkup_screen_group_new">New since your setup</string>
+    <string name="checkup_screen_group_more">More checks</string>
     <string name="checkup_screen_group_undo">Undo</string>
     <string name="checkup_screen_title">Checkup</string>
     <string name="checkup_screen_nothing_to_run">Nothing to run here</string>

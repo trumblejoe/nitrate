@@ -75,7 +75,6 @@ fun PlaybackSettingsScreen(
     /** Sends a log to the server and answers the file's name (null: not offered). */
     sendLog: (suspend (String) -> String)? = null,
     /** Opens Your setup (null: not offered). */
-    onYourSetup: (() -> Unit)? = null,
     /** Receivers on the home network (null: not offered). */
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
     /** Works out how the box is wired ([dev.nitrate.android.AppContainer.detectWiring]), as the page opens and the HDMI setup changes. */
@@ -141,7 +140,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, capabilities.hdr, hdmiReport, sendLog, onYourSetup, capabilities.nitrateDecodes, capabilities.audio["ac3"]?.passthrough == true)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, capabilities.hdr, hdmiReport, sendLog, capabilities.nitrateDecodes, capabilities.audio["ac3"]?.passthrough == true)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first, changedOnly)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -158,24 +157,11 @@ private fun LazyListScope.mainPage(
     displayHdr: Set<String> = emptySet(),
     hdmiReport: () -> dev.nitrate.core.playback.EdidFacts? = { null },
     sendLog: (suspend (String) -> String)? = null,
-    onYourSetup: (() -> Unit)? = null,
     nitrateDecodes: Set<String> = emptySet(),
     takesDolby: Boolean = false,
 ) {
     val suggestions = dev.nitrate.core.playback.PlayTrouble.suggestions(settings, nitrateDecodes)
     val hasSuggestions = suggestions.isNotEmpty()
-    // Your setup first: picture, HDR and sound in plain verdicts, the details behind it.
-    if (onYourSetup != null) item(key = "your-setup") {
-        ListItem(
-            selected = false,
-            onClick = onYourSetup,
-            // The page's first line takes focus when nothing is suggested.
-            modifier = if (hasSuggestions) Modifier else Modifier.focusRequester(first),
-            headlineContent = { Text(stringResource(R.string.playback_settings_your_setup)) },
-            supportingContent = { Text(stringResource(R.string.playback_settings_your_setup_detail)) },
-            trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
-        )
-    }
     // Suggestions first, only when there are some: what real plays showed (PlayTrouble), what other
     // household devices on the same receiver chose and the HDMI report's starting points (ReceiverFixes).
     // Offered, never applied by themselves.
@@ -206,8 +192,7 @@ private fun LazyListScope.mainPage(
         }
     }
     section(R.string.playback_settings_connection)
-    // Without Your setup, the connection is the first line.
-    item(key = "wiring") { WiringRow(settings, update, if (hasSuggestions || onYourSetup != null) Modifier else Modifier.focusRequester(first)) }
+    item(key = "wiring") { WiringRow(settings, update, if (hasSuggestions) Modifier else Modifier.focusRequester(first)) }
     if (settings.wiringNow != null) item(key = "wiring-guide") {
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
         WiringGuideRow(settings, output?.name)

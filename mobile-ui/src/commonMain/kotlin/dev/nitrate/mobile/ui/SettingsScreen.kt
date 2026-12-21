@@ -95,14 +95,11 @@ import dev.nitrate.mobile.ui.res.settings_screen_checkup_detail
 import dev.nitrate.mobile.ui.res.settings_screen_clear_search
 import dev.nitrate.mobile.ui.res.settings_screen_control_device
 import dev.nitrate.mobile.ui.res.settings_screen_device_backup
-import dev.nitrate.mobile.ui.res.settings_screen_device_plays
-import dev.nitrate.mobile.ui.res.settings_screen_device_plays_detail
 import dev.nitrate.mobile.ui.res.settings_screen_diary
 import dev.nitrate.mobile.ui.res.settings_screen_display
 import dev.nitrate.mobile.ui.res.settings_screen_display_detail
 import dev.nitrate.mobile.ui.res.settings_screen_family
 import dev.nitrate.mobile.ui.res.settings_screen_family_detail
-import dev.nitrate.mobile.ui.res.settings_screen_guide
 import dev.nitrate.mobile.ui.res.settings_screen_keyboard_shortcuts
 import dev.nitrate.mobile.ui.res.settings_screen_household_devices
 import dev.nitrate.mobile.ui.res.settings_screen_images_overview
@@ -113,8 +110,6 @@ import dev.nitrate.mobile.ui.res.settings_screen_manage_server
 import dev.nitrate.mobile.ui.res.settings_screen_manage_server_detail
 import dev.nitrate.mobile.ui.res.settings_screen_not_signed_in
 import dev.nitrate.mobile.ui.res.settings_screen_notifications
-import dev.nitrate.mobile.ui.res.settings_screen_overview
-import dev.nitrate.mobile.ui.res.settings_screen_phone_check_detail
 import dev.nitrate.mobile.ui.res.settings_screen_picture_sound
 import dev.nitrate.mobile.ui.res.settings_screen_picture_sound_detail
 import dev.nitrate.mobile.ui.res.settings_screen_plugins
@@ -179,8 +174,6 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
     val scope = rememberCoroutineScope()
     val account by c.account.collectAsState()
     val companion by c.companion.collectAsState()
-    val syncMeter = dev.nitrate.mobile.platform.rememberSyncMeter()
-    val checkWatcher = dev.nitrate.mobile.platform.rememberCheckWatcher()
     // Admins: a Companion update waiting for a server restart shows at the very top.
     val companionUpdates by c.companionUpdates.collectAsState()
     LaunchedEffect(account?.isAdmin, companion) { c.refreshCompanionUpdates() }
@@ -259,14 +252,9 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
 
         group(groupTools)
         item { Link(stringResource(Res.string.settings_screen_checkup), stringResource(Res.string.settings_screen_checkup_detail)) { actions.nav.navigate(CheckupRoute) } }
-        item { Link(stringResource(Res.string.settings_screen_device_plays), stringResource(Res.string.settings_screen_device_plays_detail)) { actions.nav.navigate(DevicePlaysRoute) } }
-        item { Link(stringResource(Res.string.settings_screen_guide), null) { actions.nav.navigate(GuideRoute) } }
         // The PC: every key the pages and the player answer (F1 or ? opens it too).
         if (c.platform.appKind == "desktop") item { Link(stringResource(Res.string.settings_screen_keyboard_shortcuts), null) { PageKeys.listShowing.value = true } }
         item { Link(stringResource(Res.string.settings_screen_advanced), stringResource(Res.string.settings_screen_advanced_detail)) { open(SettingsPage.ADVANCED) } }
-        item { Link(stringResource(Res.string.settings_screen_overview), null) { actions.nav.navigate(PlaybackOverviewRoute) } }
-        // Check with your phone: the TV & receiver check answered, and the TV's sound timed, by the phone's camera and microphone (Android phones and iPhones).
-        if (syncMeter != null || checkWatcher != null) item { Link(dev.nitrate.core.setup.PhoneCheck.TITLE.text(), stringResource(Res.string.settings_screen_phone_check_detail)) { actions.nav.navigate(PhoneCheckRoute()) } }
         item { SpeedCheckRow(actions) }
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
         item { Link(stringResource(Res.string.settings_screen_query_analyzer), stringResource(Res.string.settings_screen_query_analyzer_detail)) { actions.nav.navigate(QueryAnalyzerRoute) } }

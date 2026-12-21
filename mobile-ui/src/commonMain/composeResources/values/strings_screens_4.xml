@@ -361,7 +361,7 @@
     <string name="library_screens_rename">Rename</string>
     <string name="library_screens_delete_playlist">Delete playlist</string>
 
-    <!-- Settings → Tools → Check with your phone -->
+    <!-- Settings → Tools → Checkup → Check with your phone -->
     <string name="phone_check_which_both">Both</string>
     <string name="phone_check_which_tv_check">Only the TV &amp; receiver check</string>
     <string name="phone_check_which_audio_sync">Only audio sync</string>

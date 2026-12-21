@@ -171,7 +171,7 @@
     <string name="checkup_run_screen_next">Next: %1$s</string>
     <string name="checkup_run_screen_finish">Finish</string>
     <string name="checkup_run_screen_audio_sync_title">Audio sync check</string>
-    <string name="checkup_run_screen_on_phone">On your phone: Nitrate › Settings › Tools › %1$s</string>
+    <string name="checkup_run_screen_on_phone">On your phone: Nitrate › Settings › Tools › Checkup › %1$s</string>
     <string name="checkup_run_screen_keep_open">Keep Nitrate open here · sit where you watch · %1$s</string>
     <string name="checkup_run_screen_arrives">Once saved on the phone, it arrives here automatically; then choose Finish</string>
     <string name="checkup_run_screen_ask_phone">Ask my phone</string>
@@ -777,8 +777,6 @@
     <string name="playback_settings_title_advanced">Picture &amp; Sound: Advanced</string>
     <string name="playback_settings_title_subtitles">Subtitles</string>
     <string name="playback_settings_device_line">%1$s · display %2$s×%3$s</string>
-    <string name="playback_settings_your_setup">Your setup</string>
-    <string name="playback_settings_your_setup_detail">Picture, HDR and audio: what you get, and anything to fix</string>
     <string name="playback_settings_suggestions">Suggestions</string>
     <string name="playback_settings_warning">Warning: %1$s</string>
     <string name="playback_settings_change_it">Change it</string>

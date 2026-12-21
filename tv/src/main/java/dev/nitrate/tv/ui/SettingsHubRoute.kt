@@ -140,14 +140,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> dev.nitrate.tv.ui.settings.SettingsLink(stringResource(p.screenLabel)) { nav.navigate(PluginScreenRoute(p.pluginId)) } }),
                 dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_tools), listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_checkup), checkupDue?.let { if (it == 0) stringResource(R.string.settings_hub_checkup_up_to_date) else stringResource(R.string.settings_hub_checkup_to_run, it) } ?: stringResource(R.string.settings_hub_checkup_detail)) { nav.navigate(CheckupRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_device_plays), stringResource(R.string.settings_hub_device_plays_detail)) { nav.navigate(DevicePlaysRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_guide), stringResource(R.string.settings_hub_guide_detail)) { nav.navigate(GuideRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_advanced_playback), stringResource(R.string.settings_hub_advanced_playback_detail)) { nav.navigate(AdvancedPlaybackRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_playback_test)) { nav.navigate(PlaybackTestRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_audio_test)) { nav.navigate(AudioChannelTestRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_tv_check), stringResource(R.string.settings_hub_tv_check_detail)) { nav.navigate(TvCheckRoute()) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_sound_timing), stringResource(R.string.settings_hub_sound_timing_detail)) { nav.navigate(SoundTimingRoute()) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_playback_overview)) { nav.navigate(PlaybackOverviewRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_speed_check), stringResource(R.string.settings_hub_speed_check_detail)) { nav.navigate(SpeedCheckRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_query_analyzer)) { nav.navigate(QueryAnalyzerRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_device_report), stringResource(R.string.settings_hub_device_report_detail)) {

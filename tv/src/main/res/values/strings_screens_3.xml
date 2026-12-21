@@ -514,6 +514,7 @@
     <string name="checkup_screen_put_back">Put back</string>
     <string name="checkup_screen_keep">Keep them</string>
     <string name="checkup_screen_last_run">Last run %1$s</string>
+    <string name="checkup_screen_more_checks">More checks</string>
 
     <!-- Skip marks -->
     <string name="skip_marks_unreachable">Could not reach the server: %1$s</string>

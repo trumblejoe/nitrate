@@ -139,7 +139,7 @@
     <string name="phone_check_waiting_waiting">Waiting for your phone · open Nitrate on your phone</string>
     <string name="phone_check_waiting_opened">Opened on your phone · start it there</string>
     <string name="phone_check_waiting_declined">Your phone declined</string>
-    <string name="phone_check_waiting_on_phone">Or on the phone: Settings › Tools › %1$s</string>
+    <string name="phone_check_waiting_on_phone">Or on the phone: Settings › Tools › Checkup › %1$s</string>
     <string name="phone_check_waiting_keep_open">Keep Nitrate open here · sit where you watch</string>
     <string name="phone_check_waiting_ask_again">Ask again</string>
     <string name="phone_check_waiting_continue_without">Continue without it</string>

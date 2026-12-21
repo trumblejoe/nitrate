@@ -106,11 +106,6 @@ timing check, Catalog, and conversation for thread. The TV player's compact Info
     `send_report_panel_title`), "Send report" (`desktop_player_more_send_report`, `playing_marker_send_report`),
     "Send log" (`player_screen_send_log`, `player_desktop_send_log`). One "Send a report…", opening one panel
     that says what goes (see `docs/map.md`, problem 9).
-2. **The Device check has no place called that.** Strings send people to "The device check (Settings →
-    Tools)" (`doctor_device_check_settings_tools`) and report "Device check: …" (`ptest_hardest_*`,
-    `overview_device_check`, `predict_device_check`), but Tools has no such item: it is part of the Playback
-    test (settings search finds it there, `ssearch_playback_test_find`). Say "the Playback test's device check
-    (Settings → Tools → Playback test)", or make it a Checkup part of its own name.
 
 ### Enforcing it
 

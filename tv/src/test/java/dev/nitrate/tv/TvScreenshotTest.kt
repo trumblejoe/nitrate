@@ -6203,7 +6203,7 @@ class TvScreenshotTest {
         press("ok")
         settle(300)
         check(shows("Checkup · 2 of 2")) { "on to the phone's part" }
-        check(shows("On your phone: Nitrate › Settings › Tools › Check with your phone")) { "where to start it on the phone" }
+        check(shows("On your phone: Nitrate › Settings › Tools › Checkup › Check with your phone")) { "where to start it on the phone" }
         repeat(20) { if (!focusedHasText("Ask my phone")) { Thread.sleep(25); settle(100) } }
         check(focusedHasText("Ask my phone")) { "asking the phones takes focus; focused: ${focusedNodes()}" }
         // Asking: the waiting panel, its Cancel focused (audio sync has no going on without a phone); Back closes it, focus back on Ask my phone.

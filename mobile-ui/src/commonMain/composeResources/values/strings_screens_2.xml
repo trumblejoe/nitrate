@@ -196,7 +196,6 @@
     <string name="settings_screen_advanced">Advanced playback settings</string>
     <string name="settings_screen_advanced_detail">Formats, direct play, resolution</string>
     <string name="settings_screen_overview">Library playback overview</string>
-    <string name="settings_screen_phone_check_detail">Your phone answers the TV &amp; receiver check and times its audio</string>
     <string name="settings_screen_query_analyzer">Query analyzer</string>
     <string name="settings_screen_query_analyzer_detail">Requests to your server</string>
     <string name="settings_screen_household_devices">Household devices</string>
