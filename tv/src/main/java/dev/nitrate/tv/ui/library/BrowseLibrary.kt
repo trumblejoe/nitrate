@@ -281,15 +281,22 @@ fun BrowseLibrary(
         refocus = sortButton,
     )
     // Two small buttons at the end of the bar (admins a third): Sort & filter (accented while a filter
-    // is on; the count and the sort are inside it) and View. ▲ from them leaves the page for the menu.
+    // is on; the count and the sort are inside it) and View. ▲ from them leaves the page for the menu;
+    // ◀ from the first goes to the section switcher at the bar's other end.
+    val sectionHost = dev.nitrate.tv.ui.home.LocalSectionHost.current
+    val reachMenu = dev.nitrate.tv.ui.home.LocalMenuEdge.current
     val buttons: @Composable () -> Unit = {
         val viewDescription = stringResource(R.string.browse_library_view_description, options.view.label.text())
         val patternDescription = stringResource(R.string.browse_library_pattern_description, options.composition.label.text())
         Row(
-            Modifier.focusProperties { if (tabFocus != null) up = tabFocus },
+            Modifier.focusProperties { if (tabFocus != null) up = tabFocus }.onPreviewKeyEvent { e ->
+                e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp && tabFocus == null && sectionHost?.pastSwitcher(reachMenu) == true
+            },
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarButton(stringResource(R.string.browse_library_sort_filter), Modifier.focusRequester(sortButton), accented = options.filterCount > 0) { dialog = "filters" }
+            BarButton(stringResource(R.string.browse_library_sort_filter), Modifier.focusRequester(sortButton).onPreviewKeyEvent { e ->
+                e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && sectionHost?.toSwitcher() == true
+            }, accented = options.filterCount > 0) { dialog = "filters" }
             // The view, as ⏪ ⏩ change it: here for remotes without those keys.
             BarButton(options.view.label.text(), Modifier.semantics { contentDescription = viewDescription }) { dialog = "view" }
             // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
