@@ -90,10 +90,22 @@ class SectionHost {
      * (from it, ▲ goes on to the menu or the account corner). Says whether it went.
      */
     fun toSwitcher(): Boolean {
-        if (!hasSwitcher || switcherFocused) return false
+        if (!hasSwitcher || switcherFocused || passing) return false
         armed = true
         wanted++
         return true
+    }
+
+    /** Set while [pastSwitcher] asks for the menu. */
+    private var passing = false
+
+    /**
+     * ▲ from what sits beside the switcher (a library's Sort & filter): straight on to the menu (or
+     * the account corner) through [reachMenu] ([LocalMenuEdge]); the switcher is ◀ from there.
+     */
+    fun pastSwitcher(reachMenu: (androidx.compose.ui.input.key.Key) -> Boolean): Boolean {
+        passing = true
+        return try { reachMenu(androidx.compose.ui.input.key.Key.DirectionUp) } finally { passing = false }
     }
 }
 

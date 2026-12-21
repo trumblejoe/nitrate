@@ -1012,8 +1012,8 @@ class TvScreenshotTest {
 
     /**
      * The All section laid out as [layout] (Fixed: details held at the top; Scrolling: posters fill
-     * the page): it opens on the first title, Up reaches Sort in the bar, Up again the section
-     * switcher, and Up from there opens the menu on All; then a title with a picture is focused for the shot.
+     * the page): it opens on the first title, Up reaches Sort in the bar; from there Up opens the
+     * menu on All, and Left goes to the section switcher, whose Up opens the menu too; then a title with a picture is focused for the shot.
      */
     private fun browseLayoutShot(name: String, details: Boolean) = shoot(name, setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary.copy(tvGridDetails = details))
@@ -1030,7 +1030,16 @@ class TvScreenshotTest {
         check(focusedHasText("Sort")) { "Up from the first row should reach Sort; focused: ${focusedNodes()}" }
         press("up")
         settle(500)
-        check(focusedHasDescription("Movies, All") && !menuOpen()) { "Up from the bar should reach the section switcher; focused: ${focusedNodes()}" }
+        check(focusedHasText("All") && menuOpen()) { "Up from the bar should open the menu on All; focused: ${focusedNodes()}" }
+        press("back")
+        settle(500)
+        repeat(8) { if (!focusedHasText("Arclight")) press("left") }
+        press("up")
+        settle(500)
+        check(focusedHasText("Sort")) { "Up from the first row should reach Sort again; focused: ${focusedNodes()}" }
+        press("left")
+        settle(500)
+        check(focusedHasDescription("Movies, All") && !menuOpen()) { "Left from Sort should reach the section switcher; focused: ${focusedNodes()}" }
         press("up")
         settle(500)
         check(focusedHasText("All") && menuOpen()) { "Up from the switcher should open the menu on All; focused: ${focusedNodes()}" }
