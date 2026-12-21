@@ -138,16 +138,22 @@ class DeviceChecks {
         if (!remote.waitFor(8_000) { !remote.shows(page) }) remote.choose(button)
     }
 
-    /** Waits for Home, past the first-run setup. */
+    /** Waits for Home, past the first-run setup (the emulator's; on the owner's TV its questions are theirs to answer). */
     private fun atHome() {
         val before = listOf(ScreenWords.connect, ScreenWords.username, ScreenWords.gettingReady)
-        // The setup opens a moment after signing in, over Home, and once more if its first tap was missed.
-        val settled = remote.waitFor(60_000) {
-            if (remote.shows(ScreenWords.skipRest)) { remote.choose(ScreenWords.skipRest); Thread.sleep(1_500) }
-            val here = { before.none(remote::shows) && !remote.shows(ScreenWords.skipRest) && remote.focus(0) != null }
-            here() && run { Thread.sleep(4_000); here() }
+        fun setup() = listOf(ScreenWords.skipRest, ScreenWords.later, ScreenWords.startWatching).firstOrNull(remote::shows)
+            .takeIf { it == ScreenWords.skipRest || remote.shows(ScreenWords.yourSetup) }
+        var asking = false
+        // The setup opens a moment after signing in, over Home, with its last page after "Skip the rest" or alone.
+        val settled = remote.waitFor(90_000) {
+            setup()?.let { way ->
+                if (args.getString("server") == null) asking = true else { remote.choose(way); Thread.sleep(1_500) }
+            }
+            val here = { before.none(remote::shows) && setup() == null && remote.focus(0) != null }
+            asking || here() && run { Thread.sleep(4_000); here() }
         }
-        if (!settled) error("Home didn't appear within a minute")
+        if (asking) error("Nitrate's setup is open on the TV. Finish it there, then start the checks again")
+        if (!settled) error("Home didn't appear within a minute and a half")
     }
 
     private fun page(id: String, name: String): Finding {
@@ -192,14 +198,19 @@ class DeviceChecks {
         if (remote.focus(20_000) == null) error("Nothing on the page took focus within 20 seconds")
         val picture = remote.picture(page)
         val nameless = mutableListOf<Int>()
+        val seen = mutableSetOf<String>()
         keys.forEachIndexed { i, key ->
             remote.press(key)
             val focus = remote.focus() ?: error("Focus was lost after ${NAMES[key]}, press ${i + 1} of ${keys.size}")
             if (focus.isBlank()) nameless += i + 1
+            seen += focus
         }
+        // Whatever took the keys, it wasn't a page that works.
+        if (seen.size == 1) error("The arrows moved nothing: focus stayed on \"${seen.first()}\"")
         val frames = remote.shell("dumpsys gfxinfo $app")
         fun figure(name: String) = Regex("(?m)^\\s*${Regex.escape(name)}: (.+)$").find(frames)?.groupValues?.get(1)?.trim()
-        val worst = figure("99th percentile")
+        // With hardly a frame drawn, Android's percentiles are made up.
+        val worst = figure("99th percentile").takeIf { (figure("Total frames rendered")?.toIntOrNull() ?: 0) >= 20 }
         val facts = listOf("Slow frames" to figure("Janky frames"), "Slowest 1 in 100 frames" to worst).mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
         val slow = (worst?.removeSuffix("ms")?.toIntOrNull() ?: 0) >= FROZEN_MS
         return when {

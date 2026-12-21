@@ -16,6 +16,9 @@ object ScreenWords {
         "profiles_whos_watching" to "Who's watching?",
         "first_run_getting_ready" to "Getting ready…",
         "first_run_skip_rest" to "Skip the rest",
+        "first_run_your_setup" to "Your setup",
+        "first_run_later" to "Later",
+        "first_run_start_watching" to "Start watching",
         "menu_stop_settings" to "Settings",
         "menu_popup_more" to "More",
     )
@@ -29,6 +32,9 @@ object ScreenWords {
     val whosWatching = entries.getValue("profiles_whos_watching")
     val gettingReady = entries.getValue("first_run_getting_ready")
     val skipRest = entries.getValue("first_run_skip_rest")
+    val yourSetup = entries.getValue("first_run_your_setup")
+    val later = entries.getValue("first_run_later")
+    val startWatching = entries.getValue("first_run_start_watching")
     val settings = entries.getValue("menu_stop_settings")
     val more = entries.getValue("menu_popup_more")
 }
