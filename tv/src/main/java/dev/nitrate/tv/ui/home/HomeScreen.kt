@@ -51,14 +51,11 @@ fun HomeScreen(
     displaySettings: DisplaySettingsStore,
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem) -> Unit,
-    /** Opens the settings list (playback, display, plugins, account...). */
-    onSettings: () -> Unit,
     onSignOut: () -> Unit,
     /** Switches to the offline home when the server can't be reached. */
     onOffline: () -> Unit = {},
     /** The user's custom pages: pinned ones show above the classic rows. */
     customPages: List<dev.nitrate.core.pages.CustomPage> = emptyList(),
-    onOpenPage: (String) -> Unit = {},
     /** Server pushes (new items, watch changes) that reload the rows. */
     changes: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
     /** Rows as last loaded, shown at once while fresh ones load. */

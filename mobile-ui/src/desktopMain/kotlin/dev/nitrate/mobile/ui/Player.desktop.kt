@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.problem_reports_open
+
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.animation.AnimatedVisibility
@@ -123,10 +125,6 @@ import dev.nitrate.mobile.ui.res.player_desktop_muted
 import dev.nitrate.mobile.ui.res.player_desktop_pause
 import dev.nitrate.mobile.ui.res.player_desktop_pip
 import dev.nitrate.mobile.ui.res.player_desktop_play
-import dev.nitrate.mobile.ui.res.player_desktop_send_failed
-import dev.nitrate.mobile.ui.res.player_desktop_send_log
-import dev.nitrate.mobile.ui.res.player_desktop_sending
-import dev.nitrate.mobile.ui.res.player_desktop_sent
 import dev.nitrate.mobile.ui.res.player_desktop_subtitles
 import dev.nitrate.mobile.ui.res.player_desktop_timeline
 import dev.nitrate.mobile.ui.res.player_desktop_timeline_state
@@ -870,6 +868,8 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     var logMessage by remember { mutableStateOf<String?>(null) }
+    var reportOf by remember { mutableStateOf<dev.nitrate.android.PlayerReport?>(null) }
+    reportOf?.let { r -> SendReportDialog(session.container, onDismiss = { reportOf = null }, playing = r) }
     // Info's Fix: the phone's "Why converting? / Stuttering?" helper, over this PC's play.
     var fixing by remember { mutableStateOf(false) }
     if (fixing) {
@@ -880,6 +880,8 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
             error = null,
             onFix = { fix -> session.applyFix(fix); fixing = false; onDismiss() },
             onDismiss = { fixing = false },
+            report = session.container,
+            playing = { session.report() },
         )
         return
     }
@@ -931,18 +933,9 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
         dismissButton = {
-            val sending = stringResource(Res.string.player_desktop_sending)
             Row {
-                // To the Jellyfin server's logs (Dashboard → Logs), as the phone's Send log.
-                TextButton(onClick = {
-                    logMessage = sending
-                    scope.launch {
-                        logMessage = session.container.sendPlaybackReport(session.report()).fold(
-                            { name -> getString(Res.string.player_desktop_sent, name) },
-                            { e -> getString(Res.string.player_desktop_send_failed, (e.said() ?: e::class.simpleName).toString()) },
-                        )
-                    }
-                }) { Text(stringResource(Res.string.player_desktop_send_log)) }
+                // A report with this playback in it: the one report dialog, as everywhere.
+                TextButton(onClick = { scope.launch { reportOf = session.report() } }) { Text(stringResource(Res.string.problem_reports_open)) }
                 // A PC's share sheet: the clipboard.
                 TextButton(onClick = {
                     scope.launch {

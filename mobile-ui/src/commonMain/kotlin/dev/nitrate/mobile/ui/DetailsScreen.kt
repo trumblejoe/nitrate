@@ -553,6 +553,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 )
                             }
                         }
+                        DownloadAsYouWatch(actions, item.id, item.name, Modifier.padding(start = ScreenPadding, top = 10.dp))
                     }
                 }
             }
@@ -605,6 +606,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     }
                 }
                 if (!timeline) item(key = "download-season") { downloadSeason(false) }
+                // The show's own rule: keep its next episodes here as they're watched.
+                if (showId != null) item(key = "download-as-you-watch") {
+                    DownloadAsYouWatch(actions, showId, if (item.kind == ItemKind.SERIES) item.name else item.seriesName ?: item.name, Modifier.padding(start = ScreenPadding, top = 4.dp))
+                }
                 // A season's page: the specials that aired in it among its episodes, where they aired (when wanted).
                 val listed = if (season != null && prefs.shows(dev.nitrate.core.details.DetailsPart.SPECIALS)) dev.nitrate.core.details.DetailsFacts.seasonWithSpecials(season, state.episodes, state.allEpisodes) else state.episodes
                 val upNextId = playTarget?.id
@@ -1129,7 +1134,7 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         "plays" -> CheckPlaybackDialog(actions, item, onDismiss)
         "moments" -> GroupNotesDialog(actions, item, { at -> dev.nitrate.android.playback.ChatChoices.arm(item.id); actions.playFrom(item, at) }, onDismiss)
         "add" -> AddToListDialog(actions, item, onDismiss)
-        "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
+        "together" -> TogetherChoicesSheet(actions, item, onStart = {}, groupPages = true, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)
         "maketracks" -> MakeTracksDialog(actions, item, onDismiss)
         "ttheme" -> ChoiceSheet(stringResource(Res.string.details_screen_title_theme), onDismiss) { entry ->

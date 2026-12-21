@@ -3,7 +3,6 @@ package dev.nitrate.tv.ui
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.fillMaxWidth
-import dev.nitrate.android.sendPlaybackReport
 import dev.nitrate.android.playbackReport
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.unit.dp
@@ -93,8 +92,6 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 nav.navigate(next) { popUpTo(0) { inclusive = true } }
             }
         } }
-        var reportMessage by remember { mutableStateOf<String?>(null) }
-        val context = LocalContext.current
         // The Checkup's count, from what's kept here (no server question for it).
         val checkupDue by androidx.compose.runtime.produceState<Int?>(null) {
             value = runCatching { dev.nitrate.core.setup.Checkup.dueCount(dev.nitrate.core.setup.Checkup.items(container.checkupFacts(tv = true, askClips = false))) }.getOrNull()
@@ -130,35 +127,16 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 )),
                 dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_your_watching), listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_comic_catalogs), "OPDS · CLU") { nav.navigate(CatalogsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_your_year)) { nav.navigate(StatsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_trips)) { nav.navigate(TripsRoute) },
-                ) + (if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_diary)) { nav.navigate(DiaryRoute) },
-                ) else emptyList()) + (if (partnersOn) listOf(
+                ) + (if (partnersOn) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_watch_groups)) { nav.navigate(WatchPartnersRoute) },
                 ) else emptyList()) +
                     enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> dev.nitrate.tv.ui.settings.SettingsLink(stringResource(p.screenLabel)) { nav.navigate(PluginScreenRoute(p.pluginId)) } }),
                 dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_tools), listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_checkup), checkupDue?.let { if (it == 0) stringResource(R.string.settings_hub_checkup_up_to_date) else stringResource(R.string.settings_hub_checkup_to_run, it) } ?: stringResource(R.string.settings_hub_checkup_detail)) { nav.navigate(CheckupRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_device_plays), stringResource(R.string.settings_hub_device_plays_detail)) { nav.navigate(DevicePlaysRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_guide), stringResource(R.string.settings_hub_guide_detail)) { nav.navigate(GuideRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_advanced_playback), stringResource(R.string.settings_hub_advanced_playback_detail)) { nav.navigate(AdvancedPlaybackRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_playback_test)) { nav.navigate(PlaybackTestRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_audio_test)) { nav.navigate(AudioChannelTestRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_tv_check), stringResource(R.string.settings_hub_tv_check_detail)) { nav.navigate(TvCheckRoute()) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_sound_timing), stringResource(R.string.settings_hub_sound_timing_detail)) { nav.navigate(SoundTimingRoute()) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_playback_overview)) { nav.navigate(PlaybackOverviewRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_speed_check), stringResource(R.string.settings_hub_speed_check_detail)) { nav.navigate(SpeedCheckRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_query_analyzer)) { nav.navigate(QueryAnalyzerRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_device_report), stringResource(R.string.settings_hub_device_report_detail)) {
-                        reportMessage = context.getString(R.string.settings_hub_sending)
-                        scope.launch {
-                            reportMessage = container.sendPlaybackReport().fold(
-                                { name -> context.getString(R.string.settings_hub_report_saved, name) },
-                                { e -> context.getString(R.string.settings_hub_report_failed, (e.said() ?: e::class.simpleName).toString()) },
-                            )
-                        }
-                    },
+                    // Every report goes through one panel, which says what it sends (a crash line opens it too).
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.send_report_open), stringResource(R.string.settings_hub_report_detail)) { reporting = true; reportingCrash = false },
                 ) + (if (crashKept) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_crash), stringResource(R.string.settings_hub_crash_detail)) { reporting = true; reportingCrash = true },
                 ) else emptyList()) + (if (account?.isAdmin == true) listOf(
@@ -175,58 +153,10 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_updates), "Nitrate ${container.updater.versionName}") { nav.navigate(UpdatesRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_plugins)) { nav.navigate(PluginsRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_licences)) { nav.navigate(LicensesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_crash_detail), stringResource(R.string.settings_hub_report_detail)) { reporting = true; reportingCrash = false },
                 )),
             ),
-            message = reportMessage,
             admin = account?.isAdmin == true,
-            onFound = { place ->
-                when (place) {
-                    dev.nitrate.core.settings.SettingsPlace.SOUND -> nav.navigate(SettingsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.SOUND_ADVANCED -> nav.navigate(AdvancedPlaybackRoute)
-                    dev.nitrate.core.settings.SettingsPlace.SUBTITLES -> nav.navigate(SubtitleSettingsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.DISPLAY, dev.nitrate.core.settings.SettingsPlace.DISPLAY_LAYOUT -> nav.navigate(DisplaySettingsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.DISPLAY_SHOWN -> nav.navigate(ShownSettingsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.DISPLAY_DETAILS -> nav.navigate(DetailsSettingsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.DISPLAY_EFFECTS -> nav.navigate(EffectsSettingsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.DISPLAY_PAGES -> nav.navigate(PageSetupRoute)
-                    dev.nitrate.core.settings.SettingsPlace.MENU_STOPS -> nav.navigate(MenuStopsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.DISPLAY_PROFILE -> nav.navigate(DisplayProfilesRoute)
-                    dev.nitrate.core.settings.SettingsPlace.WATCHING -> nav.navigate(WhileWatchingRoute)
-                    dev.nitrate.core.settings.SettingsPlace.BEFORE_IT_PLAYS -> nav.navigate(PrerollSettingsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.PROFILES -> nav.navigate(ProfilesRoute)
-                    dev.nitrate.core.settings.SettingsPlace.FAMILY -> nav.navigate(FamilyRoute)
-                    dev.nitrate.core.settings.SettingsPlace.SERVERS -> nav.navigate(ServerAddressesRoute)
-                    dev.nitrate.core.settings.SettingsPlace.SERVER_SETTINGS -> nav.navigate(ServerSettingsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.BACKUP -> nav.navigate(DeviceBackupRoute)
-                    dev.nitrate.core.settings.SettingsPlace.SETUP -> container.setup.rerun()
-                    dev.nitrate.core.settings.SettingsPlace.CHECKUP -> nav.navigate(CheckupRoute)
-                    dev.nitrate.core.settings.SettingsPlace.DEVICE_PLAYS -> nav.navigate(DevicePlaysRoute)
-                    dev.nitrate.core.settings.SettingsPlace.STATS -> nav.navigate(StatsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.TRIPS -> nav.navigate(TripsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.DIARY -> nav.navigate(DiaryRoute)
-                    dev.nitrate.core.settings.SettingsPlace.PARTNERS -> nav.navigate(WatchPartnersRoute)
-                    dev.nitrate.core.settings.SettingsPlace.CATALOGS -> nav.navigate(CatalogsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.GUIDE -> nav.navigate(GuideRoute)
-                    dev.nitrate.core.settings.SettingsPlace.PLAYBACK_TEST -> nav.navigate(PlaybackTestRoute)
-                    dev.nitrate.core.settings.SettingsPlace.AUDIO_TEST -> nav.navigate(AudioChannelTestRoute)
-                    dev.nitrate.core.settings.SettingsPlace.TV_CHECK -> nav.navigate(TvCheckRoute())
-                    dev.nitrate.core.settings.SettingsPlace.SOUND_TIMING -> nav.navigate(SoundTimingRoute())
-                    dev.nitrate.core.settings.SettingsPlace.OVERVIEW -> nav.navigate(PlaybackOverviewRoute)
-                    dev.nitrate.core.settings.SettingsPlace.SPEED_CHECK -> nav.navigate(SpeedCheckRoute)
-                    dev.nitrate.core.settings.SettingsPlace.QUERY_ANALYZER -> nav.navigate(QueryAnalyzerRoute)
-                    dev.nitrate.core.settings.SettingsPlace.HOUSEHOLD -> nav.navigate(HouseholdDevicesRoute)
-                    dev.nitrate.core.settings.SettingsPlace.HEALTH -> nav.navigate(LibraryHealthRoute)
-                    dev.nitrate.core.settings.SettingsPlace.IMAGES -> nav.navigate(ImagesOverviewRoute)
-                    dev.nitrate.core.settings.SettingsPlace.SKIP_MARKS -> nav.navigate(SkipMarksRoute)
-                    dev.nitrate.core.settings.SettingsPlace.MANAGE_SERVER -> nav.navigate(ServerAdminRoute)
-                    dev.nitrate.core.settings.SettingsPlace.UPDATES -> nav.navigate(UpdatesRoute)
-                    dev.nitrate.core.settings.SettingsPlace.PLUGINS -> nav.navigate(PluginsRoute)
-                    dev.nitrate.core.settings.SettingsPlace.LICENCES -> nav.navigate(LicensesRoute)
-                    // Phone only.
-                    dev.nitrate.core.settings.SettingsPlace.NOTIFICATIONS, dev.nitrate.core.settings.SettingsPlace.REMOTE, dev.nitrate.core.settings.SettingsPlace.PHONE_CHECK -> Unit
-                }
-            },
+            onFound = { place -> nav.openSettingsPlace(place, container) },
         )
         // Easy mode asks first.
         if (askSignOut) androidx.compose.ui.window.Dialog(onDismissRequest = { askSignOut = false }) {
@@ -244,4 +174,53 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
             }
             LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }
         }
+}
+
+/** Opens a place in Settings: where Settings search and the guide's cards lead. */
+internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.nitrate.core.settings.SettingsPlace, container: AppContainer) {
+    val nav = this
+    when (place) {
+        dev.nitrate.core.settings.SettingsPlace.SOUND -> nav.navigate(SettingsRoute)
+        dev.nitrate.core.settings.SettingsPlace.SOUND_ADVANCED -> nav.navigate(AdvancedPlaybackRoute)
+        dev.nitrate.core.settings.SettingsPlace.SUBTITLES -> nav.navigate(SubtitleSettingsRoute)
+        dev.nitrate.core.settings.SettingsPlace.DISPLAY, dev.nitrate.core.settings.SettingsPlace.DISPLAY_LAYOUT -> nav.navigate(DisplaySettingsRoute)
+        dev.nitrate.core.settings.SettingsPlace.DISPLAY_SHOWN -> nav.navigate(ShownSettingsRoute)
+        dev.nitrate.core.settings.SettingsPlace.DISPLAY_DETAILS -> nav.navigate(DetailsSettingsRoute)
+        dev.nitrate.core.settings.SettingsPlace.DISPLAY_EFFECTS -> nav.navigate(EffectsSettingsRoute)
+        dev.nitrate.core.settings.SettingsPlace.MENU_STOPS -> nav.navigate(MenuStopsRoute)
+        dev.nitrate.core.settings.SettingsPlace.DISPLAY_PROFILE -> nav.navigate(DisplayProfilesRoute)
+        dev.nitrate.core.settings.SettingsPlace.WATCHING -> nav.navigate(WhileWatchingRoute)
+        dev.nitrate.core.settings.SettingsPlace.BEFORE_IT_PLAYS -> nav.navigate(PrerollSettingsRoute)
+        dev.nitrate.core.settings.SettingsPlace.PROFILES -> nav.navigate(ProfilesRoute)
+        dev.nitrate.core.settings.SettingsPlace.FAMILY -> nav.navigate(FamilyRoute)
+        dev.nitrate.core.settings.SettingsPlace.SERVERS -> nav.navigate(ServerAddressesRoute)
+        dev.nitrate.core.settings.SettingsPlace.SERVER_SETTINGS -> nav.navigate(ServerSettingsRoute)
+        dev.nitrate.core.settings.SettingsPlace.BACKUP -> nav.navigate(DeviceBackupRoute)
+        dev.nitrate.core.settings.SettingsPlace.SETUP -> container.setup.rerun()
+        dev.nitrate.core.settings.SettingsPlace.CHECKUP -> nav.navigate(CheckupRoute)
+        dev.nitrate.core.settings.SettingsPlace.DEVICE_PLAYS -> nav.navigate(DevicePlaysRoute)
+        dev.nitrate.core.settings.SettingsPlace.STATS -> nav.navigate(StatsRoute)
+        dev.nitrate.core.settings.SettingsPlace.TRIPS -> nav.navigate(TripsRoute)
+        dev.nitrate.core.settings.SettingsPlace.DIARY -> nav.navigate(DiaryRoute)
+        dev.nitrate.core.settings.SettingsPlace.PARTNERS -> nav.navigate(WatchPartnersRoute)
+        dev.nitrate.core.settings.SettingsPlace.CATALOGS -> nav.navigate(CatalogsRoute)
+        dev.nitrate.core.settings.SettingsPlace.GUIDE -> nav.navigate(GuideRoute)
+        dev.nitrate.core.settings.SettingsPlace.PLAYBACK_TEST -> nav.navigate(PlaybackTestRoute)
+        dev.nitrate.core.settings.SettingsPlace.AUDIO_TEST -> nav.navigate(AudioChannelTestRoute)
+        dev.nitrate.core.settings.SettingsPlace.TV_CHECK -> nav.navigate(TvCheckRoute())
+        dev.nitrate.core.settings.SettingsPlace.SOUND_TIMING -> nav.navigate(SoundTimingRoute())
+        dev.nitrate.core.settings.SettingsPlace.OVERVIEW -> nav.navigate(PlaybackOverviewRoute)
+        dev.nitrate.core.settings.SettingsPlace.SPEED_CHECK -> nav.navigate(SpeedCheckRoute)
+        dev.nitrate.core.settings.SettingsPlace.QUERY_ANALYZER -> nav.navigate(QueryAnalyzerRoute)
+        dev.nitrate.core.settings.SettingsPlace.HOUSEHOLD -> nav.navigate(HouseholdDevicesRoute)
+        dev.nitrate.core.settings.SettingsPlace.HEALTH -> nav.navigate(LibraryHealthRoute)
+        dev.nitrate.core.settings.SettingsPlace.IMAGES -> nav.navigate(ImagesOverviewRoute)
+        dev.nitrate.core.settings.SettingsPlace.SKIP_MARKS -> nav.navigate(SkipMarksRoute)
+        dev.nitrate.core.settings.SettingsPlace.MANAGE_SERVER -> nav.navigate(ServerAdminRoute)
+        dev.nitrate.core.settings.SettingsPlace.UPDATES -> nav.navigate(UpdatesRoute)
+        dev.nitrate.core.settings.SettingsPlace.PLUGINS -> nav.navigate(PluginsRoute)
+        dev.nitrate.core.settings.SettingsPlace.LICENCES -> nav.navigate(LicensesRoute)
+        // Phone only.
+        dev.nitrate.core.settings.SettingsPlace.NOTIFICATIONS, dev.nitrate.core.settings.SettingsPlace.REMOTE, dev.nitrate.core.settings.SettingsPlace.PHONE_CHECK -> Unit
+    }
 }

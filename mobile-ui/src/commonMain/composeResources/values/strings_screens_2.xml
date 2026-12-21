@@ -177,26 +177,19 @@
     <string name="settings_screen_sign_out">Sign out</string>
     <string name="settings_screen_sign_out_title">Sign out?</string>
     <string name="settings_screen_sign_out_text">You will need your password to sign in again.</string>
-    <string name="settings_screen_switch_account">Switch account</string>
+    <string name="settings_screen_switch_account">Switch user</string>
     <string name="settings_screen_family">Family</string>
     <string name="settings_screen_family_detail">Parent PIN · locked titles</string>
-    <string name="settings_screen_servers">Servers</string>
+    <string name="settings_screen_servers">Server addresses</string>
     <string name="settings_screen_device_backup">Device backup</string>
     <string name="settings_screen_set_up_again">Set up this device again</string>
-    <string name="settings_screen_your_year">Your year</string>
-    <string name="settings_screen_trip">Packing for a trip</string>
-    <string name="settings_screen_diary">Watch diary</string>
-    <string name="settings_screen_watch_groups">Watch groups</string>
-    <string name="settings_screen_control_device">Control a device</string>
+    <string name="settings_screen_watch_groups">Watch group invites and privacy</string>
     <string name="settings_screen_checkup">Checkup</string>
     <string name="settings_screen_checkup_detail">What to run, and when again</string>
     <string name="settings_screen_device_plays">What this device plays</string>
     <string name="settings_screen_device_plays_detail">Reported, checked and chosen, per format</string>
     <string name="settings_screen_guide">Checking how things play</string>
-    <string name="settings_screen_advanced">Advanced playback settings</string>
-    <string name="settings_screen_advanced_detail">Formats, direct play, resolution</string>
     <string name="settings_screen_overview">Library playback overview</string>
-    <string name="settings_screen_phone_check_detail">Your phone answers the TV &amp; receiver check and times its audio</string>
     <string name="settings_screen_query_analyzer">Query analyzer</string>
     <string name="settings_screen_query_analyzer_detail">Requests to your server</string>
     <string name="settings_screen_household_devices">Household devices</string>
@@ -357,7 +350,7 @@
     <string name="movie_night_hosts_not_dealt">%1$s hosts · the picks aren't dealt yet</string>
     <string name="movie_night_hosts_tap">%1$s hosts · tap the one you'd watch</string>
     <string name="movie_night_with_host">Movie night with %1$s</string>
-    <string name="movie_night_what_to_watch">Tonight</string>
+    <string name="movie_night_what_to_watch">Movie night</string>
     <string name="movie_night_browse_more">Browse more</string>
     <string name="discover_title">Browse more</string>
     <string name="discover_back">Back</string>
@@ -464,7 +457,7 @@
     <string name="customize_sheet_pattern">Pattern</string>
     <string name="customize_sheet_lines_join">Lines join</string>
     <string name="customize_sheet_full_list">Full list</string>
-    <string name="customize_sheet_what_is_shown">What is shown: ratings, year, runtime, end time, plots, logos…</string>
+    <string name="customize_sheet_what_is_shown">What's shown</string>
     <string name="customize_sheet_rename_row">Rename row</string>
     <string name="customize_sheet_save">Save</string>
     <string name="customize_sheet_this_row">This row</string>
@@ -599,7 +592,7 @@
 
     <!-- HomeScreen.kt: Home -->
     <string name="home_screen_home">Home</string>
-    <string name="home_screen_edit_home">Edit Home</string>
+    <string name="home_screen_edit_home">Edit rows</string>
     <string name="home_screen_search">Search</string>
     <string name="home_screen_show_cards">Show cards</string>
     <string name="home_screen_ink">Ink</string>
@@ -625,7 +618,7 @@
     <string name="stats_screen_month_nov">N</string>
     <string name="stats_screen_month_dec">D</string>
     <string name="stats_screen_your_year">Your %1$d</string>
-    <string name="stats_screen_your_watching">Your watching</string>
+    <string name="stats_screen_your_watching">Your year</string>
     <string name="stats_screen_history_failed">Could not read your history: %1$s</string>
     <string name="stats_screen_from_diary">From your watch diary since %1$s</string>
     <string name="stats_screen_from_history">From your server's watch history</string>
@@ -690,7 +683,7 @@
     <string name="servers_saved_no_response">Saved, but no address is responding right now</string>
 
     <!-- Servers.kt: labels -->
-    <string name="servers_title">Servers</string>
+    <string name="servers_title">Server addresses</string>
     <string name="servers_add">Add a server</string>
     <string name="servers_primary">PRIMARY</string>
     <string name="servers_local">Local address</string>
@@ -792,7 +785,7 @@
 
     <!-- PlayerMore.kt (Android): labels -->
     <string name="player_more_find_subtitles">Find subtitles</string>
-    <string name="player_more_play_on">Play on another device</string>
+    <string name="player_more_play_on">Play on</string>
     <string name="player_more_second_subtitles">Second subtitles (at the top)</string>
     <string name="player_more_off">Off</string>
     <string name="player_more_speed">Speed</string>
@@ -800,13 +793,13 @@
     <string name="player_more_sound">Sound</string>
     <string name="player_more_reset">Reset</string>
     <string name="player_more_find_subtitles_more">Find subtitles…</string>
-    <string name="player_more_play_on_more">Play on another device…</string>
+    <string name="player_more_play_on_more">Play on…</string>
     <string name="player_more_pip">Picture-in-picture</string>
 
     <!-- DesktopPlayerMore.kt (Windows): the player's More -->
     <string name="desktop_player_more_title_more">More</string>
     <string name="desktop_player_more_find_subtitles">Find subtitles</string>
-    <string name="desktop_player_more_play_on">Play on another device</string>
+    <string name="desktop_player_more_play_on">Play on</string>
     <string name="desktop_player_more_sleep_timer">Sleep timer</string>
     <string name="desktop_player_more_sleep_stops_at">Sleep timer · stops at %1$s</string>
     <string name="desktop_player_more_sleep_end_of_this">Sleep timer · end of this</string>
@@ -818,7 +811,7 @@
     <string name="desktop_player_more_subtitle_timing_hint">+ shows subtitles later</string>
     <string name="desktop_player_more_find_subtitles_more">Find subtitles…</string>
     <string name="desktop_player_more_find_subtitles_detail">Search the server's subtitle providers</string>
-    <string name="desktop_player_more_play_on_more">Play on another device…</string>
+    <string name="desktop_player_more_play_on_more">Play on…</string>
     <string name="desktop_player_more_play_on_detail">Carry on watching on a TV or phone</string>
     <string name="desktop_player_more_in_sync">In sync</string>
 
@@ -836,7 +829,7 @@
     <string name="desktop_player_more_hardware_decoding">Hardware decoding</string>
     <string name="desktop_player_more_media_overlay">Media overlay</string>
     <string name="desktop_player_more_media_info">Media info</string>
-    <string name="desktop_player_more_send_report">Send report</string>
+    <string name="desktop_player_more_send_report">Send a report…</string>
     <string name="desktop_player_more_back">Back</string>
     <string name="desktop_player_more_reset">Reset</string>
 

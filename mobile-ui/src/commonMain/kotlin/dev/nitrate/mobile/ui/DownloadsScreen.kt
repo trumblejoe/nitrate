@@ -1,5 +1,9 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.downloads_as_you_watch_on
+
+import dev.nitrate.mobile.ui.res.downloads_as_you_watch
+
 import dev.nitrate.core.words.Words
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
@@ -667,6 +671,28 @@ fun DownloadAction(actions: AppActions, item: MediaItem, iconOnly: Boolean = fal
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(Res.string.downloads_remove_keep)) } },
         )
     }
+}
+
+/**
+ * A show's page (and its seasons' and episodes'): "Download as you watch", the show's own rule for
+ * keeping its next episodes here ([SmartDownloadDialog], as Downloads' "Add a show" sets it), or,
+ * once set, what it keeps, to change it.
+ */
+@Composable
+fun DownloadAsYouWatch(actions: AppActions, showId: String, showName: String, modifier: Modifier = Modifier) {
+    val rules by actions.container.downloads.rules.collectAsState(emptyList())
+    val rule = rules.firstOrNull { it.seriesId == showId }
+    var open by remember { mutableStateOf(false) }
+    val words = rule?.let { pluralStringResource(Res.plurals.downloads_as_you_watch_on, it.keep, it.keep) } ?: stringResource(Res.string.downloads_as_you_watch)
+    Row(
+        modifier.clip(pillShape()).pressable({ open = true }).padding(vertical = 6.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(NitrateIcons.Auto, null, tint = accentColor(), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(words, color = accentTextColor(), style = MaterialTheme.typography.labelLarge)
+    }
+    if (open) SmartDownloadDialog(actions, MediaItem(showId, showName, ItemKind.SERIES), rule) { open = false }
 }
 
 /** "Auto" action on a show: keeps its next episodes downloaded. */

@@ -154,7 +154,7 @@ class TvScreenshotTest {
 
     private fun fullArt(menu: dev.nitrate.core.pages.TvMenuStyle) =
         shoot("tv-home-full-art-${menu.name.lowercase()}", { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenu = menu)) }) { c ->
-            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
         }
 
     /** Set by the menu's Sign out (the account panel's), as the nav host's would sign out. */
@@ -164,7 +164,7 @@ class TvScreenshotTest {
     @Composable
     private fun WithMenu(c: AppContainer, content: @Composable () -> Unit) {
         val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() }
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onSignOut = { signedOut = true }))
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onSignOut = { signedOut = true }, onYou = {}))
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c, content = content)
     }
 
@@ -191,7 +191,7 @@ class TvScreenshotTest {
         check(somethingFocused() && !focusedHasText("Kids")) { "focus should go to the page, not stay in the menu; focused: ${focusedNodes()}" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = true))
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
     }
 
     /** A theme far down the list is focused when the picker opens on it, so another can be chosen straight from it. */
@@ -212,7 +212,7 @@ class TvScreenshotTest {
         shoot("tv-home-${theme.name.lowercase()}-${arrangement.name.lowercase()}", { c ->
             c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(appTheme = theme, tvArrangement = arrangement))
         }) { c ->
-            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
         }
 
     @Test fun homeGlassRows() = themedHome(dev.nitrate.core.look.AppTheme.GLASS, dev.nitrate.core.pages.PageArrangement.STACKED)
@@ -239,7 +239,7 @@ class TvScreenshotTest {
         settle(600)
         check(somethingFocused()) { "the menu should take focus" }
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** The Theme choice in Display settings: reached from Easy mode, ◀ to another theme, OK, and the page redraws in it. */
@@ -257,7 +257,7 @@ class TvScreenshotTest {
     @Test fun homeDrawnTheme() = shoot("tv-home-theme-roses", { c ->
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(pageThemes = mapOf(PageKeys.HOME to dev.nitrate.core.effects.PageTheme.ROSES)))
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** Black menu: the overlay's pop-up card on solid black, the page's theme kept off it. */
@@ -267,27 +267,27 @@ class TvScreenshotTest {
         press("menu")
         check(menuOpen()) { "Menu opens the pop-up" }
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     @Test fun blackBarOverTheme() = shoot("tv-home-black-bar", { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP, tvMenuBlack = true, pageThemes = mapOf(PageKeys.HOME to dev.nitrate.core.effects.PageTheme.FLOWERS)))
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** One row at a time: Down moves the next row up to the bottom; the others stay hidden. */
     @Test fun rowsOneAtATimeDown() = shoot("tv-home-rows-one-at-a-time-down", { c ->
         c.displaySettings.savePrefs("user-1", rowsHome)
     }, act = { press("down") }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** Rows one at a time in each place, with the caption in another corner or beside them. */
     private fun rowLayout(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs, down: Boolean = false) = shoot(name, { c ->
         c.displaySettings.savePrefs("user-1", prefs)
     }, act = { if (down) press("down") }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     @Test fun rowsAtTopCaptionBottom() = rowLayout("tv-rows-top-caption-bottom-right", rowsHome.copy(
@@ -311,12 +311,12 @@ class TvScreenshotTest {
         val rows = c.server.homeRows()
         c.displaySettings.save("user-1", rows[1], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false))
     }, act = { press("down") }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** Full art: the caption alternates corners title by title, as the screensaver's does. */
     @Test fun fullArtCaptionRight() = shoot("tv-full-art-caption-right", act = { press("right") }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /**
@@ -533,21 +533,21 @@ class TvScreenshotTest {
         org.junit.Assert.assertTrue("Left reaches the rail", focusedHasText("Home"))
         press("right")
         org.junit.Assert.assertFalse("Right leaves the rail", focusedHasText("Home"))
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** The rail kept in view (Signal's layout, any theme): its icons beside the page, Home marked; Left still opens it whole. */
     @Test fun railStays() = prefsShot("tv-rail-stays", dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT, tvRailStays = true, appTheme = dev.nitrate.core.look.AppTheme.SIGNAL), {
         press("left")
         org.junit.Assert.assertTrue("Left still reaches the rail", focusedHasText("Home"))
         press("right")
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Fade in on the Top/Bottom bar: nothing over the art until you move up. */
     @Test fun fadeInBar() = prefsShot("tv-home-fade-hidden", dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP, tvMenuAutoHide = true), {
         press("up")
         org.junit.Assert.assertTrue(focusedHasText("Home"))
         press("down")
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Library pages carry the menu too, with their library underlined. */
     /** A library page with a title focused: summary, tabs and more than one row on screen. */
@@ -1062,7 +1062,7 @@ class TvScreenshotTest {
         check(!focusedSays("Menu") && !focusedSays("account")) { "focus went to the menu's edge or the corner" }
     }
 
-    /** Settings → Display → Pages → a library: its tabs, shown or not, and adding your own. */
+    /** Customize → a library's sections: its tabs, shown or not, and adding your own. */
     /**
      * Settings → Device backup → Saved backups: Save a backup files it under this TV and its display
      * profile as "1_<date>", locked; opening it offers Restore… and Unlock; unlocked, Delete… asks
@@ -1124,18 +1124,6 @@ class TvScreenshotTest {
         check(!shows("Theme") && !shows("Layout")) { "theme and layout are beside it in This page, not repeated here" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "the first section takes focus" }
     }) { c -> dev.nitrate.tv.ui.pages.LibraryTabsScreen(c, "lib-movies") }
-
-    /** Settings → Display → Pages. */
-    /** Settings → Display → Pages: each page says how it's laid out and its theme, and opens its Customize panel at This page alone. */
-    @Test fun pageSetup() = shoot("tv-page-setup", act = {
-        settle(600)
-        check(shows("Uses the Default Layout")) { "each page says how it's laid out" }
-        check(focusedHasText("Home")) { "Home takes focus; focused: ${focusedNodes()}" }
-        press("ok")
-        settle(800)
-        check(shows("This page") && !shows("Main menu") && !shows("Everywhere")) { "the page's Customize panel, This page only" }
-        check(shows("Sections") && shows("Theme") && shows("How it is laid out")) { "its sections, theme and layout" }
-    }) { c -> dev.nitrate.tv.ui.pages.PageSetupScreen(c) }
 
     @Test fun homeSetup() = shoot("tv-home-setup", { c -> c.displaySettings.saveCustomPages("user-1", listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids"), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = false))) }) { c -> dev.nitrate.tv.ui.pages.HomeSetupScreen(c) }
 
@@ -1490,7 +1478,7 @@ class TvScreenshotTest {
     @Test fun homeSmartGradient() = shoot("tv-home-smart-gradient", { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(pageBackdrops = mapOf(PageKeys.HOME to dev.nitrate.core.effects.PageBackdrop.SMART_GRADIENT)))
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** A More from page: one row as Home's are, over the background chosen for these pages. */
@@ -1528,7 +1516,7 @@ class TvScreenshotTest {
         check(at() == place) { "and the row should stay put (no bounce): was $place, now ${at()}" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true))
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
     }
 
     /** On a cards-hidden row, Left at its start keeps focus (the overlay opens with Menu or Up past the top); Menu opens it there and Back comes back. */
@@ -1547,7 +1535,7 @@ class TvScreenshotTest {
         check(!menuOpen()) { "Back closes it" }
         // The row's layer is the whole screen (the overlay menu takes no room of its own).
         check(at().left > 100f || at().width > 1000f) { "Back from the menu should return to the row, got ${at()}" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     @Test fun cardsHiddenLeftToMenu() = cardsHiddenToMenu("tv-cards-hidden-left-to-menu", dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false))
     /** A row saved as Full Showcase before it was retired shows (and behaves) as Artwork with its cards hidden. */
@@ -1574,7 +1562,7 @@ class TvScreenshotTest {
         check(at().width > at().height) { "Down should come back to the strip, got ${at()}" }
         press("down")
         check(at().height > at().width) { "Down from the strip should reach the poster row below, got ${at()}" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Stacked rows: moving down the page never leaves a row's title or cards under the focused title's summary. */
     @Test fun stackedRowsClearOfSummary() = shoot("tv-stacked-rows-clear", setup = { c ->
@@ -1592,7 +1580,7 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Three seasons inside a cinema", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "Normal shows the description" }
         // Each row in turn takes the same place under the summary (none left part shown above it).
         check(tops.max() - tops.min() < 40f) { "Rows should take one place under the summary, cards at $tops" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Fast-forward through every style of a row keeps focus in the row each time, never the menu. */
     private fun everyStyleKeepsFocus(name: String, arrangement: dev.nitrate.core.pages.PageArrangement) = shoot(name, setup = { c ->
@@ -1614,7 +1602,7 @@ class TvScreenshotTest {
             // The menu is hidden until called (overlay): focus must not have opened it.
             check(!menuOpen()) { "Step $step: focus went to the menu, at $at (so far $looks)" }
         }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     @Test fun everyStyleKeepsFocusStacked() = everyStyleKeepsFocus("tv-every-style-stacked", dev.nitrate.core.pages.PageArrangement.STACKED)
     @Test fun everyStyleKeepsFocusOneAtATime() = everyStyleKeepsFocus("tv-every-style-rows", dev.nitrate.core.pages.PageArrangement.ROWS)
@@ -1628,7 +1616,7 @@ class TvScreenshotTest {
         settle(800)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Night Reel")).fetchSemanticsNodes().isNotEmpty()) { "the show should be in the summary" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Three seasons inside a cinema", substring = true)).fetchSemanticsNodes().isEmpty()) { "Compact should leave the description out" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Rows down the left or right: ▲▼ along each column and on to the next row; the menu only past the page's very top (as the overlay opens). */
     private fun sideRowsKeepFocus(name: String, place: dev.nitrate.core.pages.RowPlace) = shoot(name, setup = { c ->
@@ -1652,7 +1640,7 @@ class TvScreenshotTest {
             check(!menuOpen()) { "Back closes the menu again" }
         }
         println("TRAIL $name: $trail")
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     @Test fun leftRowsKeepFocus() = sideRowsKeepFocus("tv-left-rows-focus", dev.nitrate.core.pages.RowPlace.LEFT)
     @Test fun rightRowsKeepFocus() = sideRowsKeepFocus("tv-right-rows-focus", dev.nitrate.core.pages.RowPlace.RIGHT)
@@ -1670,7 +1658,7 @@ class TvScreenshotTest {
         check(label("NEXT UP  ·  1 / 1")) { "▼ past the row's last title should go to the next row" }
         press("up"); settle(500)
         check(label("2 / 2")) { "▲ past the first title should go back to the row above, at its last title" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Holds a key: a press, two repeats, then its release (cards and pages read a held key from its repeats). */
     private fun holdKey(code: Int) {
@@ -1698,7 +1686,7 @@ class TvScreenshotTest {
         holdKey(android.view.KeyEvent.KEYCODE_DPAD_UP)
         check(hasWords("Row 1 of")) { "holding ▲ should go to the first row" }
         check(!focusedHasText("Home") && !menuOpen() && compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "focus should be on the first row's cards" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Full art: the marker too, and holding ▲ to the first row. */
     @Test fun fullArtMarkerAndHoldUp() = shoot("tv-full-art-marker", act = {
@@ -1707,13 +1695,13 @@ class TvScreenshotTest {
         check(hasWords("Row 3 of")) { "the marker should say the third row" }
         holdKey(android.view.KeyEvent.KEYCODE_DPAD_UP)
         check(hasWords("Row 1 of")) { "holding ▲ should go to the first row" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** The focus styles other than Grow keep the card its size. */
     private fun focusStyle(name: String, style: dev.nitrate.core.pages.FocusStyle) = shoot(name, setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvFocusStyle = style))
     }, act = { press("right"); settle(800) }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
     @Test fun focusStyleOutline() = focusStyle("tv-focus-outline", dev.nitrate.core.pages.FocusStyle.OUTLINE)
     @Test fun focusStyleGlow() = focusStyle("tv-focus-glow", dev.nitrate.core.pages.FocusStyle.GLOW)
@@ -1730,14 +1718,14 @@ class TvScreenshotTest {
         check(times.isNotEmpty()) { "the clock should show a time" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true))
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
     }
 
     /** Square, tightly spaced cards. */
     @Test fun squareTightCards() = shoot("tv-cards-square-tight", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvCardCorners = dev.nitrate.core.pages.CardCorners.SQUARE, tvCardSpacing = dev.nitrate.core.pages.CardSpacing.TIGHT))
     }, act = { press("down", "down", "right"); settle(800) }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** Channel/Page keys step through Home's sections from the rows, without opening the menu. */
@@ -1761,7 +1749,7 @@ class TvScreenshotTest {
         check(somethingFocused()) { "focus should be on the page" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true))
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
     }
 
     /** Continue Watching and Next Up as one row on Home. */
@@ -1771,7 +1759,7 @@ class TvScreenshotTest {
         settle(800)
         check(hasWords(dev.nitrate.testing.sayEnglish(dev.nitrate.core.rows.ContinueAndNext.TITLE))) { "the combined row should show" }
         check(!hasWords("Next Up", exact = true)) { "Next Up shouldn't show on its own" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** A row set to load more grows as focus nears its end; wrap round goes from the last card back to the first. */
     @Test fun rowLoadsMoreAndWrapsRound() = shoot("tv-row-load-more", setup = { c ->
@@ -1793,7 +1781,7 @@ class TvScreenshotTest {
         press("right")
         settle(800)
         check(label("1 / 20")) { "past the last card should wrap to the first" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Titles only on the focused card, and logo cards on a wide row. */
     @Test fun titlesOnFocusAndLogoCards() = shoot("tv-titles-on-focus-logos", setup = { c ->
@@ -1802,21 +1790,21 @@ class TvScreenshotTest {
         c.displaySettings.save("user-1", rows[0], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true, titlesOnFocus = true))
         c.displaySettings.save("user-1", rows[2], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, logoCards = true))
     }, act = { press("right"); settle(800) }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** Progress as a small circle in the card's corner. */
     @Test fun progressCircle() = shoot("tv-progress-circle", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.withProgress(dev.nitrate.core.pages.ProgressStyle.CIRCLE))
     }, act = { settle(800) }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** The caption box: the words on a dark box, no shade along the screen's edge. */
     @Test fun captionBox() = shoot("tv-caption-box", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvCaptionBox = true))
     }, act = { settle(800) }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** Leaving a row and coming back lands on the card left in it, whatever was done in other rows meanwhile. */
@@ -1838,7 +1826,7 @@ class TvScreenshotTest {
         check(at() == bill) { "Back up should land on it too: ${at()} vs $bill" }
         press("up", "up")
         check(at() == first) { "Continue Watching should still be on its second card: ${at()} vs $first" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Home with sections opens (or is come back to, e.g. Back from a library) on the first row's card. */
     @Test fun homeWithSectionsOpensOnRows() = shoot("tv-home-sections-opens-on-rows", setup = { c ->
@@ -1850,7 +1838,7 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot.top > 400f) { "focus should be on the row along the bottom" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true))
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
     }
 
     /** A row's own caption size wins over the page's: Compact on this row, so no description. */
@@ -1863,7 +1851,7 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("projectionist discovers", substring = true)).fetchSemanticsNodes().isEmpty()) { "the row's compact caption shouldn't show a description" }
         press("down")
         settle(800)
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Customize → This page → How it is laid out, over Home: a change is this page's own, every other page keeps its layout. */
     @Test fun customizeLayoutPerPage() {
@@ -1886,7 +1874,7 @@ class TvScreenshotTest {
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Stacked rows", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the choice should show" }
         }) { c ->
             WithMenu(c) {
-                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
+                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
                 dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE)) {}
             }
         }
@@ -1909,28 +1897,28 @@ class TvScreenshotTest {
         }, act = {
             settle(800)
             check(shows("Its own layout")) { "the panel says Home has its own layout" }
-            repeat(24) { if (!focusedHasText("Save as Default Layout")) { press("down"); settle(150) } }
-            check(focusedHasText("Save as Default Layout")) { "the button is at the end of the layout; focused: ${focusedNodes()}" }
+            repeat(24) { if (!focusedHasText("Save as the default layout")) { press("down"); settle(150) } }
+            check(focusedHasText("Save as the default layout")) { "the button is at the end of the layout; focused: ${focusedNodes()}" }
             press("ok")
             settle(600)
-            check(shows("Save as Default Layout?") && shows("Pages using the Default Layout change too: Shows") && shows("Pages with their own layout keep it: Movies")) { "it asks first, naming the pages that change and those that keep theirs" }
+            check(shows("Save as the default layout?") && shows("Pages using the default layout change too: Shows") && shows("Pages with their own layout keep it: Movies")) { "it asks first, naming the pages that change and those that keep theirs" }
             check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
             compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { roots -> roots[roots.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-customize-layout-confirm-dialog.png")
             press("ok")
             settle(600)
             check(stored().pageLooks.size == 2) { "Cancel changes nothing: ${stored().pageLooks}" }
-            repeat(24) { if (!focusedHasText("Save as Default Layout")) { press("down"); settle(150) } }
+            repeat(24) { if (!focusedHasText("Save as the default layout")) { press("down"); settle(150) } }
             press("ok")
             settle(600)
             press("right")
-            check(focusedHasText("Save as Default Layout")) { "the action is beside Cancel; focused: ${focusedNodes()}" }
+            check(focusedHasText("Save as the default layout")) { "the action is beside Cancel; focused: ${focusedNodes()}" }
             press("ok")
             var s = stored()
             repeat(30) { if (s.pageLooks.size != 1) { settle(200); s = stored() } }
             check(s.tvArrangement == dev.nitrate.core.pages.PageArrangement.STACKED && PageKeys.HOME !in s.pageLooks && PageKeys.library("lib-movies") in s.pageLooks) { "Home's layout is the Default Layout, Home uses it, Movies keeps its own: ${s.pageLooks}, ${s.tvArrangement}" }
         }) { c ->
             WithMenu(c) {
-                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
+                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
                 dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE)) {}
             }
         }
@@ -1985,11 +1973,11 @@ class TvScreenshotTest {
             check(shows("This section")) { "a page with sections has This section" }
             repeat(16) { if (!focusedHasText("Stationary title details")) { press("down"); settle(200) } }
             check(focusedHasText("Stationary title details")) { "the section's choices include Stationary title details; focused: ${focusedNodes()}" }
-            check(focusedHasText("On") && focusedHasText("the Default Layout's")) { "it says it's on, as the Default Layout has it" }
+            check(focusedHasText("On") && focusedHasText("the default layout's")) { "it says it's on, as the Default Layout has it" }
             press("ok")
             settle(400)
             check(saved == false) { "the section's own setting is saved off: $saved" }
-            check(focusedHasText("Off") && !focusedHasText("the Default Layout's")) { "it says it's off, the section's own" }
+            check(focusedHasText("Off") && !focusedHasText("the default layout's")) { "it says it's off, the section's own" }
         }) { c ->
             val view = dev.nitrate.tv.ui.pages.TabViewChoice("All", rows = null, view = dev.nitrate.core.pages.BrowseView.GRID, columns = null, onRows = {}, onView = {}, onColumns = {},
                 gridDetails = details, onGridDetails = { saved = it; details = it })
@@ -2012,7 +2000,7 @@ class TvScreenshotTest {
             check(stored.tvMenuBlack) { "Black menu is saved from Customize" }
         }) { c ->
             WithMenu(c) {
-                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
+                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
                 dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.MENU)) {}
             }
         }
@@ -2039,7 +2027,7 @@ class TvScreenshotTest {
             check(stored.pageThemes["home"] != null) { "the picked theme should be saved: ${stored.pageThemes}" }
         }) { c ->
             WithMenu(c) {
-                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
+                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
                 dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE)) {}
             }
         }
@@ -2054,7 +2042,7 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Always")).fetchSemanticsNodes().isNotEmpty()) { "Home's sections should open" }
     }) { c ->
         WithMenu(c) {
-            HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
+            HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
             dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE)) {}
         }
     }
@@ -2070,7 +2058,7 @@ class TvScreenshotTest {
         val state by vm.state.collectAsState()
         val row = (state as? dev.nitrate.android.viewmodel.RowsState.Loaded)?.rows?.getOrNull(1)
         WithMenu(c) {
-            HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
+            HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
             if (row != null) dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(row, vm, dev.nitrate.tv.ui.pages.CustomizeSection.ROW)) {}
         }
     }
@@ -2085,7 +2073,7 @@ class TvScreenshotTest {
             .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(1000)
         compose.onAllNodesWithText("This page", substring = true).onFirst().assertExists()
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** Customize a row's style and close the panel: focus comes back to the row, never the menu. */
     @Test fun customizeStyleKeepsFocus() = shoot("tv-customize-style-focus", setup = { c ->
@@ -2117,7 +2105,7 @@ class TvScreenshotTest {
         // The menu is hidden until called, so the row's first card can sit near the edge: check the menu isn't open.
         check(!menuOpen()) { "Closing the panel should leave focus in the row, not the menu; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "focus stays on the page" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** To a details page and Back: Home comes back with focus on the card left, not its start. */
     @Test fun backFromDetailsKeepsPlace() {
@@ -2141,7 +2129,7 @@ class TvScreenshotTest {
             val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
             val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true))
             if (onDetails) androidx.tv.material3.Text("Details") else holder.SaveableStateProvider("home") {
-                WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages) }
+                WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
             }
         }
     }
@@ -2277,7 +2265,7 @@ class TvScreenshotTest {
         check(at() == first) { "Up should come back to Continue Watching's card: ${at()} vs $first" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true))
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = pages) }
     }
 
     /** Art rows (design-size cards) stay along the bottom when moved along, not pulled up the page. */
@@ -2291,7 +2279,7 @@ class TvScreenshotTest {
         press("right"); press("up"); press("down")
         check(at().top == first.top) { "The row moved: was $first, now ${at()}" }
         check(at().bottom > 700f) { "The row should sit along the bottom, got ${at()}" }
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     /** A library with more tabs switched on (Genres, and your own) and Genres open. */
     @Test fun libraryGenresTab() = shoot("tv-library-genres-tab", setup = { c ->
@@ -3416,7 +3404,7 @@ class TvScreenshotTest {
         .mapIndexed { i, (n, r) -> dev.nitrate.core.model.Person("p$i", n, r, imageTag = "t".takeIf { i % 3 != 1 }) }
 
     @Test fun personDialog() = shoot("tv-person-dialog") { c ->
-        dev.nitrate.tv.ui.player.PersonDialog(c.server, sampleCast[1], null, onDismiss = {})
+        dev.nitrate.tv.ui.player.PersonDialog(c.server, sampleCast[1], null, onDismiss = {}, onOpenPage = {})
     }
     private fun sampleStrips(c: AppContainer, current: dev.nitrate.core.model.MediaItem): List<dev.nitrate.tv.ui.player.TitleStrip> {
         val art = { i: dev.nitrate.core.model.MediaItem -> c.server.imageUrl(current, dev.nitrate.core.model.ImageKind.BACKDROP, 320).takeIf { i.id.last() != '3' } }
@@ -3619,7 +3607,7 @@ class TvScreenshotTest {
 
     private fun menuShot(name: String, menu: dev.nitrate.core.pages.TvMenuStyle, check: () -> Unit) =
         shoot(name, { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenu = menu)) }, act = check) { c ->
-            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
         }
 
     /** Top/Bottom: the bar is at the top on the first row and at the bottom on the last; towards the page goes back. */
@@ -3655,7 +3643,7 @@ class TvScreenshotTest {
         compose.onNodeWithText("Home").assertExists()
         press("up")
         compose.onNodeWithText("Search").assertExists()
-    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+    }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
 
     private fun stopsEditor(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs) = shoot(name) { c ->
         val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() }
@@ -3782,7 +3770,7 @@ class TvScreenshotTest {
         check(labelSays("Home, Rainy day")) { "the label should say Rainy day" }
         check(somethingFocused()) { "focus should be on the playlist's page" }
     }) { c ->
-        HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {},
+        HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {},
             playlistPage = { id, header ->
                 dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, id, onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists, header = header)
             })
@@ -3811,7 +3799,7 @@ class TvScreenshotTest {
     @Test fun homeFullArtTop() = fullArt(dev.nitrate.core.pages.TvMenuStyle.TOP)
 
     @Test fun home() = shoot("tv-home", { c -> customize(c); c.displaySettings.savePrefs("user-1", rowsHome) }) { c ->
-        HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = listOf(dev.nitrate.core.pages.CustomPage("pg1", "Friday night")))
+        HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = listOf(dev.nitrate.core.pages.CustomPage("pg1", "Friday night")))
     }
 
     @Test fun homeArtRows() = shoot("tv-home-art-rows", { c ->
@@ -3820,7 +3808,7 @@ class TvScreenshotTest {
         c.displaySettings.save("user-1", rows[0], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.CRESSIDA))
         c.displaySettings.save("user-1", rows[1], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.LIGHTNING))
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** Rows of different styles one under another, on a tall canvas so the whole page shows. */
@@ -3832,7 +3820,7 @@ class TvScreenshotTest {
         c.displaySettings.save("user-1", rows[1], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.FILM_STRIP))
         c.displaySettings.save("user-1", rows[3], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.CRESSIDA))
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     @Test
@@ -3844,7 +3832,7 @@ class TvScreenshotTest {
         c.displaySettings.save("user-1", rows[1], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.LIGHTNING))
         c.displaySettings.save("user-1", rows[2], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, size = dev.nitrate.core.rows.RowSize.LARGE))
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** The first row with its cards hidden: its title's picture behind the page, the caption over it. */
@@ -3853,7 +3841,7 @@ class TvScreenshotTest {
         val rows = c.server.homeRows()
         c.displaySettings.save("user-1", rows[0], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false))
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** A cards-hidden row takes the row's effects: the browsing effect lands on the title showing, and only on it. */
@@ -3930,7 +3918,7 @@ class TvScreenshotTest {
         }) { c ->
             val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
             if (shown) holder.SaveableStateProvider("home") {
-                WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+                WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
             }
         }
     }
@@ -3941,7 +3929,7 @@ class TvScreenshotTest {
         val rows = c.server.homeRows()
         c.displaySettings.save("user-1", rows[0], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false))
     }, act = { press("down") }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /**
@@ -3970,7 +3958,7 @@ class TvScreenshotTest {
                 repeat(40) { i -> compose.mainClock.advanceTimeByFrame(); noBanner("$i frames after $name") }
             }
             compose.mainClock.autoAdvance = true
-        }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
+        }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) } }
     }
 
     /** Now Playing on TV: the cover beside the song, the controls (Play/Pause focused), then what's up next. */
@@ -4013,7 +4001,7 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.SettingsHubScreen(
             listOf(
                 dev.nitrate.tv.ui.settings.SettingsSection(null, links("Picture & Sound" to "Sound · speakers · frame rate · formats", "Subtitles" to "Size · colour · background", "Display" to "Home · menu · colours · screensaver", "While watching" to "Recaps · credits · spoilers · theme music")),
-                dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", links("Switch user" to "Users · PINs", "Sign out" to "http://jellyfin.local:8096")),
+                dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", links("Switch user" to "Other users, servers and PINs", "Sign out" to "http://jellyfin.local:8096")),
                 dev.nitrate.tv.ui.settings.SettingsSection("About", links("Updates" to "Nitrate 0.0.0-dev.18")),
             ),
         )
@@ -4941,7 +4929,7 @@ class TvScreenshotTest {
                 hidden += row.items.filter { it.kind == dev.nitrate.core.model.ItemKind.EPISODE && !it.user.played }.map { it.name }
             }
         }) { c ->
-            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
         }
         check(hidden.isNotEmpty()) { "the sample Home has no unwatched episode to hide" }
         hidden.distinct().forEach { name ->
@@ -4997,7 +4985,7 @@ class TvScreenshotTest {
     @Test fun longOverviewEpisode() = shoot("tv-long-overview-episode", setup = longOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e3", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }
     @Test fun longOverviewMovie() = shoot("tv-long-overview-movie", setup = longOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m2", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }
     @Test fun longOverviewHome() = shoot("tv-long-overview-home", { c -> longOverviews(c); customize(c); c.displaySettings.savePrefs("user-1", rowsHome.copy(overview = true)) }) { c ->
-        HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = listOf(dev.nitrate.core.pages.CustomPage("pg1", "Friday night")))
+        HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}, customPages = listOf(dev.nitrate.core.pages.CustomPage("pg1", "Friday night")))
     }
     @Test fun longOverviewLibrary() = shoot("tv-long-overview-library", setup = longOverviews) { c ->
         dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = {}, onOpen = {}, onPlay = {})
@@ -5010,7 +4998,7 @@ class TvScreenshotTest {
 
     /** Home's full art with the caption centred along the bottom (Velvet's hero, any theme). */
     @Test fun homeCaptionCentred() = prefsShot("tv-home-caption-centred", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.VELVET, tvCaptionCorner = dev.nitrate.core.pages.CaptionCorner.BOTTOM_CENTRE), {}) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** Details layouts from the design boards, as Customize choices any theme can use. */
@@ -5214,20 +5202,30 @@ class TvScreenshotTest {
 
     @Test fun serverSettings() = shoot("tv-server-settings") { c -> dev.nitrate.tv.ui.settings.ServerSettingsScreen(c) }
 
-    @Test fun watchPartners() = shoot("tv-watch-partners", setup = { c -> c.refreshCompanionForTests() }) { c ->
-        dev.nitrate.tv.ui.partners.WatchPartnersScreen(c) { _, _ -> }
-    }
+    /** Invites and privacy: Keep private, the invitations waiting with Answer, the user's own waiting with Cancel; no group's buttons. */
+    @Test fun watchPartners() = shoot("tv-watch-partners", setup = { c -> c.refreshCompanionForTests() }, act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Answer")).fetchSemanticsNodes().isNotEmpty()) { "an invitation to answer" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Leave the group")).fetchSemanticsNodes().isEmpty()) { "a group's buttons are on its own page" }
+    }) { c -> dev.nitrate.tv.ui.partners.WatchPartnersScreen(c) }
 
-    /** A watch group's page: the title, Play for the group's next episode (focused), where everyone is, the titles, and the conversation beside them. */
+    /** A watch group's page: the title, Play for the group's next episode (focused), where everyone is, the titles, the group's own buttons, and the conversation beside them. */
     @Test fun groupPage() = shoot("tv-group-page", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")
         c.refreshCompanionForTests()
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("group")
+        settle(200)
+        listOf("Schedule", "Invite someone", "Leave the group").forEach { w -> check(compose.onAllNodes(androidx.compose.ui.test.hasText(w) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty()) { "the group's $w button" } }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("hero")
+        settle(200)
     }) { c ->
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
     }
 
-    /** The menu's Watch groups stop with several groups: each group's poster and who's in it (the first focused), Manage watch groups below. */
-    @Test fun watchGroups() = shoot("tv-watch-groups", setup = { c -> c.refreshCompanionForTests() }) { c ->
+    /** The menu's Watch groups stop with several groups: each group's poster and who's in it (the first focused), Watch something with someone and Invites and privacy below. */
+    @Test fun watchGroups() = shoot("tv-watch-groups", setup = { c -> c.refreshCompanionForTests() }, act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch groups")).fetchSemanticsNodes().isNotEmpty()) { "the list is titled Watch groups" }
+    }) { c ->
         dev.nitrate.tv.ui.partners.WatchGroupsScreen(c, onOpenGroup = {}, onManage = {})
     }
 
@@ -5363,9 +5361,9 @@ class TvScreenshotTest {
 
     /** The last step: the Together switch (focused) with what on means, what's chosen, and Send. */
     @Test fun groupSetupTogether() = shoot("tv-group-setup-together", setup = { c -> c.refreshCompanionForTests() }, act = {
-        check(focusedHasText("Together: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
+        check(focusedHasText("Keep pace: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
         press("ok")
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Together: On")).fetchSemanticsNodes().isNotEmpty()) { "OK turns it on" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Keep pace: On")).fetchSemanticsNodes().isNotEmpty()) { "OK turns it on" }
     }) { c ->
         val start = dev.nitrate.core.partners.GroupSetup(
             dev.nitrate.core.partners.GroupSetup.Step.TOGETHER,
@@ -5414,7 +5412,7 @@ class TvScreenshotTest {
     /** The last step with a paced schedule: "If someone plays ahead" under the switch, reached with ▼; Do not allow shows in the summary. */
     @Test fun groupSetupPlayAhead() = shoot("tv-group-setup-play-ahead", setup = { c -> c.refreshCompanionForTests() }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD.en())).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
-        check(focusedHasText("Together: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
+        check(focusedHasText("Keep pace: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Ask first") || focusedHasText("Do not allow")) { "▼ reaches the choice; focused: ${focusedNodes()}" }
         if (focusedHasText("Ask first")) press("right")
@@ -5452,7 +5450,7 @@ class TvScreenshotTest {
         }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday " + dev.nitrate.android.words.clockText(19, 0))).fetchSemanticsNodes().isNotEmpty()) { "says when it opens" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("does not allow playing ahead", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "says why" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch as Individual")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
         // Focus is asked for over the dialog's first frames.
         repeat(20) { if (!focusedHasText("OK")) { settle(100) } }
         check(focusedHasText("OK")) { "focus on OK; focused: ${focusedNodes()}" }
@@ -5663,7 +5661,7 @@ class TvScreenshotTest {
     @Test fun seasonLook() {
         shoot("tv-season-look") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
         compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
-        compose.onAllNodesWithText("Next up", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Next episode", substring = true).onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Season 3")).onFirst().assertExists()
     }
 
@@ -5672,11 +5670,11 @@ class TvScreenshotTest {
 
     @Test fun seasonLandsOnNextEpisode() = shoot("tv-season-next-up", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }, act = {
         repeat(6) {
-            if (focusedHasText("Next up")) return@repeat
+            if (focusedHasText("Next episode")) return@repeat
             check(!focusedHasText("1. Episode title 1")) { "coming down landed on episode 1; focused: ${focusedNodes()}" }
             press("down")
         }
-        check(focusedHasText("Next up") && focusedHasText("4. Episode title 4")) { "coming down should land on episode 4, Next up; focused: ${focusedNodes()}" }
+        check(focusedHasText("Next episode") && focusedHasText("4. Episode title 4")) { "coming down should land on episode 4, Next up; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
 
     /** Customize's show-page arrangements: Cinematic and Poster and tabs put the rows under tabs, Magazine adds the numbers. */
@@ -6093,7 +6091,7 @@ class TvScreenshotTest {
 
     private fun menuHome(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs, check: () -> Unit) =
         shoot(name, { c -> c.displaySettings.savePrefs("user-1", prefs) }, act = check) { c ->
-            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+            WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
         }
 
     private fun focusedBounds() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
@@ -6187,7 +6185,7 @@ class TvScreenshotTest {
         check(menuOpen() && focusedHasText("More")) { "Down past the bottom goes nowhere" }
         press("ok")
         settle(300)
-        check(focusedHasText("Your pages") || focusedHasText("Comics")) { "OK on More goes to its first stop; focused: ${focusedNodes()}" }
+        check(focusedHasText("Your pages") || focusedHasText("Comic catalogs")) { "OK on More goes to its first stop; focused: ${focusedNodes()}" }
     }
 
     /** A page kept in More (Your pages): the pop-up opens on its tile in the More section, marked. */
@@ -6289,7 +6287,7 @@ class TvScreenshotTest {
         press("ok")
         settle(300)
         check(shows("Checkup · 2 of 2")) { "on to the phone's part" }
-        check(shows("On your phone: Nitrate › Settings › Tools › Check with your phone")) { "where to start it on the phone" }
+        check(shows("On your phone: Nitrate › Settings › Tools › Checkup › Check with your phone")) { "where to start it on the phone" }
         repeat(20) { if (!focusedHasText("Ask my phone")) { Thread.sleep(25); settle(100) } }
         check(focusedHasText("Ask my phone")) { "asking the phones takes focus; focused: ${focusedNodes()}" }
         // Asking: the waiting panel, its Cancel focused (audio sync has no going on without a phone); Back closes it, focus back on Ask my phone.
@@ -6417,7 +6415,7 @@ class TvScreenshotTest {
             compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("checks to run", substring = true, ignoreCase = true), useUnmergedTree = true).fetchSemanticsNodes().size
         check(marked > 0) { "Settings (or the avatar holding it) carries the Checkup's mark while checks are due; nudge: ${nudged}" }
     }) { c ->
-        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
     }
 
     /** The side rail: hidden until called, then at once a column of icons and words; Right and Back close it. */
@@ -6457,8 +6455,8 @@ class TvScreenshotTest {
         check(focusedSays("Search")) { "Search sits beside the avatar" }
         press("right", "ok")
         settle(500)
-        check(shows("Switch user") && shows("Settings") && shows("Sign out")) { "the account panel offers Switch user, Settings and Sign out" }
-        check(focusedHasText("Switch user")) { "the panel opens on its first choice; focused: ${focusedNodes()}" }
+        check(shows("You") && shows("Switch user") && shows("Settings") && shows("Sign out")) { "the account panel offers You, Switch user, Settings and Sign out" }
+        check(focusedHasText("You")) { "the panel opens on its first choice, You; focused: ${focusedNodes()}" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-profile-corner-panel.png")
         press("back")
         settle(500)
@@ -6467,6 +6465,39 @@ class TvScreenshotTest {
         press("down")
         check(!focusedSays("account")) { "Down goes back to the page" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "something on the page has focus" }
+    }
+
+    /** You (the account panel's first line): Your year first and focused, the diary, trips and watch groups below. */
+    @Test fun youPage() = shoot("tv-you", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf(dev.nitrate.core.diary.Diary.FEATURE)
+        c.refreshCompanionForTests()
+    }, act = {
+        check(focusedHasText("Your year")) { "Your year takes focus; focused: ${focusedNodes()}" }
+        check(shows("Watch diary") && shows("Packing for a trip") && shows("Watch groups")) { "the diary, trips and watch groups" }
+    }) { c ->
+        dev.nitrate.tv.ui.home.YouScreen(c, dev.nitrate.tv.ui.home.YouActions(onYear = {}, onTrips = {}, onDiary = {}, onWatchGroups = {}))
+    }
+
+    /** The account panel lists the other users here, each switched to in one press (what holding OK on Switch user does). */
+    @Test fun profileCornerUsers() {
+        var chosen: String? = null
+        shoot("tv-profile-corner-users", { c -> c.displaySettings.savePrefs("user-1", rowsHome.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT)) }, act = {
+            press("down", "up")
+            repeat(3) { if (!focusedSays("account")) press("up") }
+            press("ok")
+            settle(500)
+            check(shows("Sam") && shows("Kids")) { "the other users on this server are listed" }
+            check(shows("Switch to this user on Cabin")) { "another server's user says which server" }
+            press("down", "down")
+            check(focusedHasText("Sam")) { "the next user is a press below Switch user; focused: ${focusedNodes()}" }
+            press("ok")
+            settle(300)
+            check(chosen == "home|sam") { "OK switches to that user: $chosen" }
+        }) { c ->
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalSwitchTo provides { a -> chosen = a.key }) {
+                WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
+            }
+        }
     }
 
     /**

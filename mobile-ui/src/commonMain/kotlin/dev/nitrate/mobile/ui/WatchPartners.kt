@@ -68,7 +68,6 @@ import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
-import dev.nitrate.mobile.ui.res.group_page_open_group
 import dev.nitrate.mobile.ui.res.watch_partners_accept
 import dev.nitrate.mobile.ui.res.watch_partners_add
 import dev.nitrate.mobile.ui.res.watch_partners_add_to_title
@@ -96,9 +95,9 @@ import dev.nitrate.mobile.ui.res.watch_partners_group_session
 import dev.nitrate.mobile.ui.res.watch_partners_hour_earlier
 import dev.nitrate.mobile.ui.res.watch_partners_hour_later
 import dev.nitrate.mobile.ui.res.watch_partners_invitations
+import dev.nitrate.mobile.ui.res.watch_partners_no_invitations
 import dev.nitrate.mobile.ui.res.watch_partners_invite_into
 import dev.nitrate.mobile.ui.res.watch_partners_invite_schedule
-import dev.nitrate.mobile.ui.res.watch_partners_invite_someone
 import dev.nitrate.mobile.ui.res.watch_partners_leave
 import dev.nitrate.mobile.ui.res.watch_partners_leave_last
 import dev.nitrate.mobile.ui.res.watch_partners_leave_others
@@ -125,7 +124,6 @@ import dev.nitrate.mobile.ui.res.watch_partners_private_by_admin
 import dev.nitrate.mobile.ui.res.watch_partners_private_detail
 import dev.nitrate.mobile.ui.res.watch_partners_recently_watched
 import dev.nitrate.mobile.ui.res.watch_partners_release_schedule
-import dev.nitrate.mobile.ui.res.watch_partners_schedule
 import dev.nitrate.mobile.ui.res.watch_partners_schedule_now
 import dev.nitrate.mobile.ui.res.watch_partners_screen_title
 import dev.nitrate.mobile.ui.res.watch_partners_send
@@ -145,7 +143,6 @@ import dev.nitrate.mobile.ui.res.watch_partners_waiting
 import dev.nitrate.mobile.ui.res.watch_partners_watch_with_title
 import dev.nitrate.mobile.ui.res.watch_partners_with
 import dev.nitrate.mobile.ui.res.watch_partners_would_see_you
-import dev.nitrate.mobile.ui.res.watch_partners_your_groups
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.getString
@@ -513,6 +510,11 @@ fun InviteDetails(summary: dev.nitrate.core.partners.InviteSummary, note: dev.ni
 
 /** Settings → Watch partners: privacy, invites, and the user's groups. */
 @OptIn(ExperimentalLayoutApi::class)
+/**
+ * Invites and privacy (Settings → Your watching, and the Watch groups page): whether others can find
+ * the user, invitations waiting for an answer, and the user's own invitations still waiting. Each
+ * group's own buttons (schedule, invite, leave) are on its group page.
+ */
 @Composable
 fun WatchPartnersScreen(actions: AppActions) {
     val container = actions.container
@@ -520,10 +522,6 @@ fun WatchPartnersScreen(actions: AppActions) {
     val info by container.partners.collectAsState()
     var privacy by remember { mutableStateOf<dev.nitrate.core.partners.Privacy?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var leaving by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
-    var inviting by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
-    var starting by remember { mutableStateOf(false) }
-    var changingSchedule by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var answeringInvite by remember { mutableStateOf<dev.nitrate.core.partners.IncomingRequest?>(null) }
     LaunchedEffect(Unit) {
         container.refreshPartners()
@@ -552,8 +550,12 @@ fun WatchPartnersScreen(actions: AppActions) {
         }
 
         val incoming = info?.incoming.orEmpty()
-        if (incoming.isNotEmpty()) {
-            SectionTitleSmall(stringResource(Res.string.watch_partners_invitations))
+        SectionTitleSmall(stringResource(Res.string.watch_partners_invitations))
+        if (incoming.isEmpty()) Text(
+            if (info == null) stringResource(Res.string.watch_partners_loading) else stringResource(Res.string.watch_partners_no_invitations),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        run {
             // Each opens the invite's own prompt (what it agrees to, the schedule included) to answer there.
             incoming.forEach { r ->
                 androidx.compose.material3.ListItem(
@@ -566,32 +568,6 @@ fun WatchPartnersScreen(actions: AppActions) {
                 )
             }
             answeringInvite?.let { r -> InviteAnswerDialog(actions, r) { answeringInvite = null; act { } } }
-        }
-
-        SectionTitleSmall(stringResource(Res.string.watch_partners_your_groups))
-        TextButton(onClick = { starting = true }) { Text(stringResource(Res.string.watch_partners_start)) }
-        val groups = info?.groups.orEmpty()
-        if (groups.isEmpty()) Text(if (info == null) stringResource(Res.string.watch_partners_loading) else stringResource(Res.string.watch_partners_no_groups), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        groups.forEach { g ->
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // Each title opens its page.
-                g.titles.forEach { t ->
-                    // Opens in the group: its marks and plays are the group's there.
-                    Text(t.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.pressable({ openInGroup(actions, g.id, t.id) }))
-                    // Someone in the group can't open it here (library access, parental rating).
-                    t.reachNote?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
-                }
-                Text(groupLine(g), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                g.pending?.let { p -> Text(stringResource(Res.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                g.party?.let { p -> Text(p.line(dev.nitrate.android.nowMs()).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Row {
-                    TextButton(onClick = { actions.nav.navigate(GroupRoute(g.id)) }) { Text(stringResource(Res.string.group_page_open_group)) }
-                    if (g.party != null) TextButton(onClick = { actions.container.parties.open(g) }) { Text(stringResource(Res.string.watch_partners_group_session)) }
-                    TextButton(onClick = { changingSchedule = g }) { Text(stringResource(Res.string.watch_partners_schedule)) }
-                    TextButton(onClick = { inviting = g }) { Text(stringResource(Res.string.watch_partners_invite_someone)) }
-                    TextButton(onClick = { leaving = g }) { Text(stringResource(Res.string.watch_partners_leave)) }
-                }
-            }
         }
 
         val outgoing = info?.outgoing.orEmpty()
@@ -607,20 +583,6 @@ fun WatchPartnersScreen(actions: AppActions) {
         }
         Spacer(Modifier.padding(bottom = 24.dp))
     }
-    leaving?.let { g ->
-        NitrateDialog(
-            onDismissRequest = { leaving = null },
-            title = { Text(stringResource(Res.string.watch_partners_leave_title, g.titleNames.text(), g.label.text())) },
-            text = { Text(if (g.others.size == 1) stringResource(Res.string.watch_partners_leave_last) else stringResource(Res.string.watch_partners_leave_others)) },
-            confirmButton = { TextButton(onClick = { leaving = null; act { container.server.leaveGroup(g.id) } }) { Text(stringResource(Res.string.watch_partners_leave)) } },
-            dismissButton = { TextButton(onClick = { leaving = null }) { Text(stringResource(Res.string.watch_partners_stay)) } },
-        )
-    }
-    inviting?.let { g ->
-        WatchWithDialog(actions, MediaItem(g.seriesId, g.seriesName, dev.nitrate.core.model.ItemKind.SERIES), g.id) { inviting = null }
-    }
-    if (starting) StartTogetherDialog(actions) { starting = false }
-    changingSchedule?.let { g -> ScheduleChangeDialog(actions, g) { changingSchedule = null } }
 }
 
 /**

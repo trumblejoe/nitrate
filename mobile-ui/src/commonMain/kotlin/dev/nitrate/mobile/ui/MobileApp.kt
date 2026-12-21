@@ -74,6 +74,7 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable object MainRoute
 @Serializable object StatsRoute
 @Serializable object DiaryRoute
+@Serializable object YouRoute
 @Serializable data class LibraryRoute(val libraryId: String)
 /** [artKey] names the card it was opened from, so its artwork can morph into the page. */
 /** [group]: opened from that watch group's card on Home's Watching together row (plays from the page count as from the card). */
@@ -549,7 +550,10 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<ReportsRoute> { ReportsScreen(actions.container) }
             screen<CheckupRoute> { CheckupScreen(actions) }
             screen<DevicePlaysRoute> { DevicePlaysScreen(actions) }
-            screen<GuideRoute> { GuideScreen(admin = actions.container.account.collectAsState().value?.isAdmin == true) }
+            screen<GuideRoute> {
+                val openSettings = rememberOpenSettingsPage(actions)
+                GuideScreen(admin = actions.container.account.collectAsState().value?.isAdmin == true, onOpen = { openPlace(actions, it, openSettings) })
+            }
             screen<PlaybackOverviewRoute> { PlaybackOverviewScreen(actions) }
             screen<PhoneCheckRoute> { entry ->
                 val r = entry.toRoute<PhoneCheckRoute>()
@@ -591,6 +595,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<TripsRoute> { TripsScreen(actions) }
             screen<TripRoute> { entry -> TripScreen(actions, entry.toRoute<TripRoute>().tripId) }
             screen<DiaryRoute> { DiaryScreen(actions) }
+            screen<YouRoute> { YouScreen(actions) }
             screen<CustomPageRoute> { entry ->
                 val route = entry.toRoute<CustomPageRoute>()
                 CustomPageScreen(actions, route.pageId, route.editNow)

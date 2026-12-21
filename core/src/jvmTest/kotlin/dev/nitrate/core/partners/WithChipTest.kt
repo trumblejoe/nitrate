@@ -269,7 +269,7 @@ class WithChipTest {
         assertEquals("Individual", company.chip.value!!.label?.english())
         company.left("e4", 60_000, 60_000, ended = true)
         assertEquals(emptyList<String>(), marked)
-        // "Watch individually": no group.
+        // "Watch as Individual": no group.
         val mine = WatchCompany(backgroundScope, MutableStateFlow(info(tommySuzy, kimAhead)), MutableStateFlow(st), MutableStateFlow(null), { "Me" }, mark = { g, i -> marked += "$g $i" })
         mine.start(eps[3], st, PlayOrigin.ForMyself)
         advanceUntilIdle()

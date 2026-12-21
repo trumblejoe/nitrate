@@ -64,6 +64,9 @@ internal data class CornerAccount(val name: String, val imageUrl: String?) {
     val initial get() = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
 }
 
+/** Switching to another user in one press from the account panel (null: the panel lists none, e.g. in tests). */
+val LocalSwitchTo = androidx.compose.runtime.staticCompositionLocalOf<((dev.nitrate.core.model.SavedAccount) -> Unit)?> { null }
+
 /** What the corner and its account panel do (from the menu's catalog; null = not offered). */
 class CornerActions(
     val onSearch: (() -> Unit)?,
@@ -71,6 +74,8 @@ class CornerActions(
     val onProfiles: (() -> Unit)?,
     val onQuickSwitch: (() -> Unit)?,
     val onSignOut: (() -> Unit)?,
+    /** The You page: Your year, the watch diary, trips and watch groups. */
+    val onYou: (() -> Unit)? = null,
 )
 
 @Composable
@@ -210,6 +215,16 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                     }
                 }
             }
+            // The user's own things to look at (not settings): first, under their name.
+            actions.onYou?.let { you ->
+                ListItem(
+                    selected = false,
+                    onClick = then(you),
+                    headlineContent = { Text(stringResource(R.string.profile_corner_you)) },
+                    supportingContent = { Text(stringResource(R.string.profile_corner_you_detail)) },
+                    modifier = Modifier.focusRequester(first),
+                )
+            }
             actions.onProfiles?.let { profiles ->
                 ListItem(
                     selected = false,
@@ -217,15 +232,35 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                     onLongClick = actions.onQuickSwitch?.let { then(it) },
                     headlineContent = { Text(stringResource(R.string.profile_corner_switch_user)) },
                     supportingContent = { Text(stringResource(R.string.profile_corner_switch_user_detail)) },
-                    modifier = Modifier.focusRequester(first),
+                    modifier = if (actions.onYou == null) Modifier.focusRequester(first) else Modifier,
                 )
+            }
+            // The other users here, each a press away (their PIN first, a child's profile the parent PIN): what
+            // holding OK on Switch user does, without the hidden gesture.
+            val switchTo = LocalSwitchTo.current
+            if (container != null && switchTo != null && actions.onProfiles != null) {
+                val others by produceState(emptyList<dev.nitrate.core.model.SavedAccount>(), container.server.currentAccountKey) {
+                    value = runCatching { container.server.savedAccounts() }.getOrDefault(emptyList()).filter { it.key != container.server.currentAccountKey }
+                }
+                others.forEach { other ->
+                    ListItem(
+                        selected = false,
+                        onClick = then { switchTo(other) },
+                        leadingContent = { Avatar(CornerAccount(other.userName, other.imageUrl), 36.dp) },
+                        headlineContent = { Text(other.userName) },
+                        // Another server's user says which server.
+                        supportingContent = {
+                            Text(if (other.serverUrl == container.server.serverUrl) stringResource(R.string.profile_corner_switch_to) else stringResource(R.string.profile_corner_switch_to_on, other.serverName))
+                        },
+                    )
+                }
             }
             actions.onSettings?.let { settings ->
                 ListItem(
                     selected = false,
                     onClick = then(settings),
                     headlineContent = { Text(stringResource(R.string.profile_corner_settings)) },
-                    modifier = if (actions.onProfiles == null) Modifier.focusRequester(first) else Modifier,
+                    modifier = if (actions.onProfiles == null && actions.onYou == null) Modifier.focusRequester(first) else Modifier,
                 )
             }
             // The display profile this TV uses: only when there's one of the user's own to switch to.

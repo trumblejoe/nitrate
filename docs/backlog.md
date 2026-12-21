@@ -31,6 +31,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - iOS has no script beside the video, so reference clips can't be saved there (played only).
 - Table reads on devices: voices on a Fire TV and Google TV (some ship no offline voices), Windows' PowerShell voices (a moment's start per line), macOS `say`, iOS voices, and a reading together across a phone and a TV with parts taken and Done pressed; a Final Draft file with revision marks opened in Final Draft; a Cyrillic or Greek script's PDF in Acrobat, Preview and Chrome.
 - Table reads: voices chosen per character aren't kept between openings; keeping them per script on each device, and a reading's speed per voice.
+- iPhone player's Chapters, Lyrics, Write, Find subtitles, Play on and Send a report (December 2026): compiled on Linux, not yet tried on a real iPhone.
 
 ## Ideas offered, not yet chosen
 - Watch group pages: an older thread's conversation on the page.
@@ -46,7 +47,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - The TV asking a phone to check when Nitrate isn't open on it (a notification through the Companion).
 - TV sections as one switcher at the page's top corner ("Films / Recommended", ◀▶ to step, OK for a list) instead of in the menu (direction B of the sections redesign).
 - TV sections as menu stops of their own ("Films · All"), libraries made groups automatically (direction C of the sections redesign).
-- In-task tabs (phone Live TV, Manage item, Server admin, the writing story tabs, the page editor's row builder) looked at with the same eye as page sections.
 - Movie night: a background notification for "asked" on phones with the app closed (like watch group requests), the queue playing on by itself after the winner (Up Next from tonight's queue), guests seeing the night's posters blurred like spoilers when an account here hides spoilers, and a Companion "room fit" score from everyone here's diary ratings (anonymous).
 - Family: live TV programmes and recordings locked by their rating (channels are never locked today).
 - Family: the TV's Family page listing children on other accounts with Give more time, as the phone's does for admins; Settings' tools (test plays, sound checks) behind the parent PIN on a locked device.

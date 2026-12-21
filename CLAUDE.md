@@ -72,7 +72,7 @@ Jellyfin client for Android TV, Android phones/tablets, and (later) iOS. Kotlin 
 
 ## Feature notes
 
-The long descriptions of each feature live in `docs/features/` (how every app should look: `docs/design.md`; CI and releases: `docs/ci.md`; open work: `docs/backlog.md`). Read the one for the area you're changing, and keep it up to date when you change that area:
+The long descriptions of each feature live in `docs/features/` (how every app should look: `docs/design.md`; the words for each thing: `docs/glossary.md`; every way into every feature on each app: `docs/map.md`; CI and releases: `docs/ci.md`; open work: `docs/backlog.md`). Read the one for the area you're changing, and keep it up to date when you change that area:
 
 - `docs/features/tv-ui.md` – TV pages, rows and navigation: How the TV app's pages are built: rows, full art, menu, tabs, Customize, layouts, the small TV-only extras, and the TV player's controls and focus rules.
 - `docs/features/phone-ui.md` – Phone and tablet UI: The phone/tablet look and layout (mobile-ui common, so iOS too), widgets, notifications and the player's swipes.
@@ -83,7 +83,7 @@ The long descriptions of each feature live in `docs/features/` (how every app sh
 - `docs/features/playback.md` – Playback: Deciding how things play, tracks, sound (dialogue boost, upmix), refresh rate, Dolby Vision 7, 3D, credits scenes, Up Next, recaps, downloads and the player's Info.
 - `docs/features/diagnostics.md` – Diagnostics and troubleshooting tools: Playback fixer, predictions, test plays and the TV check, reports, server settings, library health, stats, speed check and the query analyzer.
 - `docs/features/remote.md` – Remote control, Cast and SyncPlay: The phone as a remote, Google Cast through Jellyfin's receiver, and what's left of SyncPlay (compatibility only; watching now together is a Group Watch Session, partners.md).
-- `docs/features/partners.md` – Watch groups and Group Watch Sessions: Watch groups (people and their titles), each group's own record and marks (apart from the user's Watched; a page is in a group only when entered from it), group resume points, schedules and the Together switch, private accounts (privacy rules here are strict), Home's Watching together row, which group a playback counts for, the player's group button and panel, the player's Chat button (TV chat strip, phone chat sheet), Group Watch Sessions, and group chat (one conversation per group and title: threads) and invites.
+- `docs/features/partners.md` – Watch groups and Group Watch Sessions: Watch groups (people and their titles), each group's own record and marks (apart from the user's Watched; a page is in a group only when entered from it), group resume points, schedules and the Keep pace switch, private accounts (privacy rules here are strict), Home's Watching together row, which group a playback counts for, the player's group button and panel, the player's Chat button (TV chat strip, phone chat sheet), Group Watch Sessions, and group chat (one conversation per group and title: threads) and invites.
 - `docs/features/companion.md` – Nitrate Companion (server plugin): What the plugin does and how the apps use it.
 - `docs/features/writing.md` – Shared screenplays and script story: Writing: OT sessions, ownership and sync, scenes, lists, the story map and history.
 - `docs/features/comics.md` – Comics and books: Comic and EPUB reading, series, catalogs (OPDS/CLU) and ComicInfo editing.

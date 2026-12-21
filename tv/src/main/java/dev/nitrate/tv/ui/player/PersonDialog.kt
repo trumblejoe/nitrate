@@ -61,10 +61,11 @@ import kotlinx.coroutines.launch
 /**
  * Someone from the cast, over the video so the player stays where it is: photo, the part they play
  * here, when they were born, their biography (Up/Down scrolls it) and what else of theirs is in
- * the library. Back closes it, with focus still on their photo in the cast strip.
+ * the library, and a way to their full page (which leaves the player). Back closes it, with focus
+ * still on their photo in the cast strip.
  */
 @Composable
-fun PersonDialog(server: MediaServer, person: Person, current: MediaItem?, onDismiss: () -> Unit) {
+fun PersonDialog(server: MediaServer, person: Person, current: MediaItem?, onDismiss: () -> Unit, onOpenPage: (() -> Unit)? = null) {
     // null while asking; a failed answer counts as no details.
     val answer by produceState<Result<MediaItem>?>(null, person.id) { value = runCatching { server.getItem(person.id) } }
     val details = answer?.getOrNull()
@@ -98,6 +99,8 @@ fun PersonDialog(server: MediaServer, person: Person, current: MediaItem?, onDis
                         Text(stringResource(R.string.person_dialog_born, java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(born))),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    // The person page, as Search and the details page's cast open it (Up from the biography).
+                    if (onOpenPage != null) dev.nitrate.tv.ui.theme.OutlinedButton(onClick = onOpenPage) { Text(stringResource(R.string.person_dialog_open_page)) }
                     Biography(details, loaded = answer != null, focus = first)
                 }
             }

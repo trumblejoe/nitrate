@@ -59,6 +59,8 @@ fun CheckupScreen(
     onFormats: () -> Unit = {},
     /** Your setup, whose verdicts lead the page (null: not offered). */
     onYourSetup: (() -> Unit)? = null,
+    /** The checks that aren't parts (what this device plays, the audio channel test, the library overview, the guide). */
+    onPlace: (dev.nitrate.core.settings.SettingsPlace) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val settings by container.playbackSettings.settings.collectAsState(null)
@@ -219,6 +221,24 @@ fun CheckupScreen(
                     selected = false, onClick = { container.setup.runOnly(newSteps.toSet()) },
                     headlineContent = { Text(newSteps.map { it.title.text() }.joinToString(" · ")) },
                     supportingContent = { Text(stringResource(R.string.checkup_screen_only_these)) },
+                    trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    modifier = Modifier.widthIn(max = 720.dp),
+                )
+            }
+        }
+        // Every other check lives here too, not in Tools (docs/map.md).
+        item(key = "more") { Heading(stringResource(R.string.checkup_screen_more_checks)) }
+        listOf(
+            Triple(dev.nitrate.core.settings.SettingsPlace.DEVICE_PLAYS, R.string.settings_hub_device_plays, R.string.settings_hub_device_plays_detail),
+            Triple(dev.nitrate.core.settings.SettingsPlace.AUDIO_TEST, R.string.settings_hub_audio_test, null),
+            Triple(dev.nitrate.core.settings.SettingsPlace.OVERVIEW, R.string.settings_hub_playback_overview, null),
+            Triple(dev.nitrate.core.settings.SettingsPlace.GUIDE, R.string.settings_hub_guide, R.string.settings_hub_guide_detail),
+        ).forEach { (place, name, detail) ->
+            item(key = "more/$place") {
+                ListItem(
+                    selected = false, onClick = { onPlace(place) },
+                    headlineContent = { Text(stringResource(name)) },
+                    supportingContent = detail?.let { { Text(stringResource(it)) } },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )

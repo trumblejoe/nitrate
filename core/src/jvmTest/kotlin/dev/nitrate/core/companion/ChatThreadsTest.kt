@@ -32,7 +32,7 @@ class ChatThreadsTest {
         val groups = listOf(ThreadGroup("g1", "The Bear", "show", false, listOf(ChatThread("now", now, current = true), ChatThread("old", now - 30 * day))))
         assertEquals("Chat · Will", Threads.line(null, groups, "Will") { 0 }.english())
         assertEquals("Replaying 2026/10/25 · Will", Threads.line("old", groups, "Will") { 0 }.english())
-        assertEquals("Replaying an earlier thread", Threads.line("gone", groups, null) { 0 }.english())
+        assertEquals("Replaying an earlier conversation", Threads.line("gone", groups, null) { 0 }.english())
         assertEquals("Not a favourite", Threads.heart(ChatThread("t")).english())
     }
 

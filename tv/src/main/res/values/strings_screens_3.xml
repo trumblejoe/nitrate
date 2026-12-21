@@ -6,6 +6,7 @@
 
     <!-- Small screens: guide, grid, placeholders, offline, playback info, rows, menu, person, still watching, chat -->
     <string name="guide_screen_title">Checking how things play</string>
+    <string name="guide_screen_opens">Press OK to open %1$s.</string>
     <string name="title_grid_empty">No titles yet.</string>
     <string name="ways_of_watching_no_response">No response</string>
     <string name="placeholders_loading">Loading</string>
@@ -26,6 +27,7 @@
     <string name="person_dialog_role">as %1$s</string>
     <string name="person_dialog_born">Born %1$s</string>
     <string name="person_dialog_also_in_library">Also in your library</string>
+    <string name="person_dialog_open_page">Open their page</string>
     <string name="person_dialog_searching">Searching…</string>
     <string name="person_dialog_no_other_titles">No other titles.</string>
     <string name="person_dialog_loading">Loading…</string>
@@ -88,7 +90,7 @@
     <string name="library_screen_no_music_playlists">No music playlists yet.</string>
     <string name="library_screen_no_titles">No titles yet.</string>
     <string name="library_screen_no_collections">No collections on this server yet.</string>
-    <string name="servers_screen_title">Servers</string>
+    <string name="servers_screen_title">Server addresses</string>
     <string name="servers_screen_add">Add a server</string>
     <string name="servers_screen_primary_badge">PRIMARY</string>
     <string name="servers_screen_local_address">Local address</string>
@@ -113,7 +115,9 @@
     <string name="profile_corner_cancel">Cancel</string>
     <string name="profile_corner_sign_out">Sign out</string>
     <string name="profile_corner_switch_user">Switch user</string>
-    <string name="profile_corner_switch_user_detail">Other users and servers</string>
+    <string name="profile_corner_switch_user_detail">Other users, servers and PINs</string>
+    <string name="profile_corner_switch_to">Switch to this user</string>
+    <string name="profile_corner_switch_to_on">Switch to this user on %1$s</string>
     <string name="profile_corner_settings">Settings</string>
     <string name="profile_corner_display_profile">Display profile</string>
     <string name="profile_corner_profile_used">Used on this TV</string>
@@ -224,7 +228,7 @@
 
     <!-- Your year, your setup, display profiles -->
     <string name="stats_screen_title_year">Your %1$s</string>
-    <string name="stats_screen_title">Your watching</string>
+    <string name="stats_screen_title">Your year</string>
     <string name="stats_screen_calculating">Calculating…</string>
     <string name="stats_screen_read_failed">Could not read your history: %1$s</string>
     <string name="stats_screen_empty">No finished titles yet</string>
@@ -513,6 +517,7 @@
     <string name="checkup_screen_put_back">Put back</string>
     <string name="checkup_screen_keep">Keep them</string>
     <string name="checkup_screen_last_run">Last run %1$s</string>
+    <string name="checkup_screen_more_checks">More checks</string>
 
     <!-- Skip marks -->
     <string name="skip_marks_unreachable">Could not reach the server: %1$s</string>
@@ -885,15 +890,15 @@
     <string name="watch_partners_titles">Titles</string>
     <string name="watch_partners_move_up">Move %1$s up</string>
     <string name="watch_partners_move_down">Move %1$s down</string>
-    <string name="watch_partners_together_on">Together: On</string>
-    <string name="watch_partners_together_off">Together: Off</string>
+    <string name="watch_partners_together_on">Keep pace: On</string>
+    <string name="watch_partners_together_off">Keep pace: Off</string>
     <string name="watch_partners_change_schedule">Change the schedule for %1$s</string>
     <string name="watch_partners_binge">Binge</string>
     <string name="watch_partners_now_one_agrees">Now: %1$s · %2$s agrees first</string>
     <string name="watch_partners_now_most_agree">Now: %1$s · most of the group agrees first</string>
     <string name="watch_partners_ask_group">Ask the group</string>
     <string name="watch_partners_groups_schedule">The group\'s schedule</string>
-    <string name="watch_partners_title">Watch groups</string>
+    <string name="watch_partners_title">Invites and privacy</string>
     <string name="watch_partners_keep_private">Keep me private</string>
     <string name="watch_partners_private_by_admin">Set by your server\'s admin</string>
     <string name="watch_partners_private_note">Not listed · cannot be found by name</string>
@@ -901,16 +906,14 @@
     <string name="watch_partners_would_see">Would see you: %1$s</string>
     <string name="watch_partners_would_see_schedule">Would see you: %1$s · %2$s</string>
     <string name="watch_partners_answer">Answer</string>
-    <string name="watch_partners_your_groups">Your groups</string>
     <string name="watch_partners_watch_something">Watch something with someone</string>
     <string name="watch_partners_loading">Loading…</string>
     <string name="watch_partners_none_yet">None yet.</string>
     <string name="watch_partners_asks">%1$s asks: %2$s</string>
     <string name="watch_partners_group_watch_session">Group Watch Session</string>
     <string name="watch_partners_schedule">Schedule</string>
-    <string name="watch_partners_open">Open</string>
     <string name="watch_partners_invite_someone">Invite someone</string>
-    <string name="watch_partners_leave">Leave</string>
+    <string name="watch_partners_leave">Leave the group</string>
     <string name="watch_partners_waiting">Waiting for an answer (up to 14 days)</string>
     <string name="watch_partners_outgoing">%1$s with %2$s</string>
     <string name="watch_partners_from_titles">%1$s: %2$s</string>
@@ -925,8 +928,8 @@
     <string name="watch_partners_asked">Asked %1$s</string>
     <string name="watch_partners_with_line">With %1$s · %2$s</string>
     <string name="watch_partners_customize_row">Customize this row</string>
-    <string name="watch_partners_together_on_short">Together on</string>
-    <string name="watch_partners_together_off_short">Together off</string>
+    <string name="watch_partners_together_on_short">Keep pace on</string>
+    <string name="watch_partners_together_off_short">Keep pace off</string>
     <string name="watch_partners_find_title">Find a show, film, playlist or collection</string>
     <string name="watch_partners_picked">Picked: %1$s</string>
     <string name="watch_partners_found">Found</string>
@@ -970,10 +973,6 @@
     <string name="player_screen_fix_sync">Out of sync? Fix it</string>
     <string name="player_screen_stuttering">Stuttering? Convert</string>
     <string name="player_screen_why_converting">Why is it converting?</string>
-    <string name="player_screen_send_log">Send log</string>
-    <string name="player_screen_sending_log">Sending the playback log…</string>
-    <string name="player_screen_log_saved">Playback log saved on your server as %1$s (Jellyfin Dashboard → Logs).</string>
-    <string name="player_screen_log_failed">Could not send the log: %1$s</string>
     <string name="player_screen_keeps_buffering">Playback keeps buffering</string>
     <string name="player_screen_test_play_left">Test play · %1$d s left</string>
     <string name="player_screen_test_play_starting">Test play · starting…</string>

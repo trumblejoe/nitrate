@@ -6,7 +6,7 @@ playback starts, and a shared Individual chat is a live link the owner can take 
 ## 1. Viewing is locked in the player
 
 What a play is for is chosen before it starts: the page's pill (`Viewing`), the card it was
-played from, or the guard's question ("Watch individually"). The player only shows it.
+played from, or the guard's question ("Watch as Individual"). The player only shows it.
 
 - The player's pill becomes a label: the people mark and the group ("Will"), or the check and
   "Individual". No ▾, no "Change": `WithChip.label` loses " · Change", `button` its "  ▾".

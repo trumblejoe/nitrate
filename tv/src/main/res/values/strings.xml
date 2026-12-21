@@ -206,7 +206,7 @@
     <!-- The menu's stops (MenuCatalog) and where a spot is (MenuStopsScreen.spotName). -->
     <string name="menu_stop_search">Search</string>
     <string name="menu_stop_home">Home</string>
-    <string name="menu_stop_tonight">Tonight</string>
+    <string name="menu_stop_tonight">Movie night</string>
     <string name="discover_none">Nothing more fits tonight\'s choices</string>
     <string name="discover_play">Play</string>
     <string name="discover_details">Details</string>
@@ -214,7 +214,7 @@
     <string name="menu_stop_channels">Channels</string>
     <string name="menu_stop_watch_groups">Watch groups</string>
     <string name="menu_stop_pages">Your pages</string>
-    <string name="menu_stop_comics">Comics</string>
+    <string name="menu_stop_comics">Comic catalogs</string>
     <string name="menu_stop_more">More</string>
     <string name="menu_stop_settings">Settings</string>
     <string name="menu_stop_profiles">Switch user</string>
@@ -265,7 +265,29 @@
     <string name="group_page_not_found">This watch group is no longer available.</string>
     <string name="group_page_open_group">Group page</string>
     <string name="watch_groups_card">%1$s, with %2$s</string>
-    <string name="watch_groups_manage">Manage watch groups</string>
+    <string name="you_title">You</string>
+    <string name="you_your_year">Your year</string>
+    <string name="you_your_year_detail">What you watched this year, in numbers</string>
+    <string name="you_diary">Watch diary</string>
+    <string name="you_diary_detail">Everything you finished, with ratings and notes</string>
+    <string name="you_trips">Packing for a trip</string>
+    <string name="you_trips_detail">Titles to take with you on a trip</string>
+    <string name="you_watch_groups">Watch groups</string>
+    <string name="you_watch_groups_none">Watch something with someone</string>
+    <plurals name="you_watch_groups_count">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
+    <string name="profile_corner_you">You</string>
+    <string name="profile_corner_you_detail">Your year, watch diary, trips and watch groups</string>
+    <string name="watch_groups_title">Watch groups</string>
+    <string name="group_page_this_group">This group</string>
+    <string name="watch_partners_no_invitations">No invitations are waiting.</string>
+    <plurals name="watch_groups_invitations_waiting">
+        <item quantity="one">%1$d invitation is waiting.</item>
+        <item quantity="other">%1$d invitations are waiting.</item>
+    </plurals>
+    <string name="watch_groups_manage">Invites and privacy</string>
     <plurals name="style_with_changes">
         <item quantity="one">%1$s, with %2$d change</item>
         <item quantity="other">%1$s, with %2$d changes</item>

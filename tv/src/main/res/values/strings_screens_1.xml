@@ -35,7 +35,7 @@
     <!-- ConfirmChange -->
     <string name="confirm_change_page_home">Home</string>
     <string name="confirm_change_page_more_from">More from… pages</string>
-    <string name="confirm_change_using_default">Pages using the Default Layout change too: %1$s.</string>
+    <string name="confirm_change_using_default">Pages using the default layout change too: %1$s.</string>
     <string name="confirm_change_keeping_own">Pages with their own layout keep it: %1$s.</string>
 
     <!-- RecapScreen -->
@@ -79,8 +79,6 @@
     <!-- RowsPage -->
     <string name="rows_page_style_note">%1$s: %2$s</string>
     <string name="rows_page_changing_look">%1$s: changing look</string>
-    <string name="rows_page_edit_page">Edit page</string>
-    <string name="rows_page_customize_rows">Customize rows</string>
 
     <!-- MenuPopup -->
     <string name="menu_popup_search">Search</string>
@@ -107,8 +105,8 @@
         <item quantity="other">%1$d playlists</item>
     </plurals>
     <string name="menu_popup_playlists_many">%1$d+ playlists</string>
-    <string name="menu_preview_in_progress">Continue watching</string>
-    <string name="menu_preview_next_up">Next up</string>
+    <string name="menu_preview_in_progress">Continue Watching</string>
+    <string name="menu_preview_next_up">Next Up</string>
     <string name="menu_preview_recent">Recently added</string>
     <string name="menu_preview_why_title">%1$s · %2$s</string>
 
@@ -141,7 +139,7 @@
     <string name="phone_check_waiting_waiting">Waiting for your phone · open Nitrate on your phone</string>
     <string name="phone_check_waiting_opened">Opened on your phone · start it there</string>
     <string name="phone_check_waiting_declined">Your phone declined</string>
-    <string name="phone_check_waiting_on_phone">Or on the phone: Settings › Tools › %1$s</string>
+    <string name="phone_check_waiting_on_phone">Or on the phone: Settings › Tools › Checkup › %1$s</string>
     <string name="phone_check_waiting_keep_open">Keep Nitrate open here · sit where you watch</string>
     <string name="phone_check_waiting_ask_again">Ask again</string>
     <string name="phone_check_waiting_continue_without">Continue without it</string>
@@ -212,11 +210,6 @@
     <string name="playback_fix_on_this_device">On this device</string>
     <string name="playback_fix_admin_tip">For your server\'s admin: %1$s</string>
     <string name="playback_fix_choose_in_player">Choose this in the player.</string>
-    <string name="playback_fix_sending">Sending…</string>
-    <string name="playback_fix_log_saved">Saved on your server as %1$s (Jellyfin Dashboard → Logs)</string>
-    <string name="playback_fix_log_failed">Could not send it: %1$s</string>
-    <string name="playback_fix_send_log">Send the log from the last attempt</string>
-    <string name="playback_fix_to_server_logs">To your server\'s logs</string>
 
     <!-- SubtitleSearch -->
     <string name="subtitle_search_english">English</string>
@@ -773,7 +766,7 @@
     <string name="customize_panel_grid_details">Stationary title details</string>
     <string name="customize_panel_grid_details_on">The focused title\'s details stay at the top</string>
     <string name="customize_panel_grid_details_off">The posters fill the page, with names under them</string>
-    <string name="customize_panel_default_layouts">%1$s · the Default Layout\'s</string>
+    <string name="customize_panel_default_layouts">%1$s · the default layout\'s</string>
     <string name="customize_panel_columns">Columns</string>
     <string name="customize_panel_automatic">Automatic</string>
     <string name="customize_panel_your_profile">Your display profile</string>
@@ -784,7 +777,7 @@
     <string name="customize_panel_clock">Clock</string>
     <string name="customize_panel_caption_box">Caption box</string>
     <string name="customize_panel_own_layout">Its own layout</string>
-    <string name="customize_panel_uses_default">Uses the Default Layout</string>
+    <string name="customize_panel_uses_default">Uses the default layout</string>
     <string name="customize_panel_own_layout_note">Changes here apply to this page only</string>
     <string name="customize_panel_uses_default_note">Changing anything below gives this page its own layout</string>
     <string name="customize_panel_look">Look</string>
@@ -800,14 +793,14 @@
     <string name="customize_panel_between_rows">Between rows</string>
     <string name="customize_panel_row_position">Row position</string>
     <string name="customize_panel_row_length">Row length</string>
-    <string name="customize_panel_save_default_more">Save as Default Layout…</string>
-    <string name="customize_panel_reset_default_more">Reset to Default Layout…</string>
-    <string name="customize_panel_save_default_title">Save as Default Layout?</string>
-    <string name="customize_panel_save_default_body">This page\'s layout becomes the Default Layout, and this page uses it.</string>
-    <string name="customize_panel_save_default">Save as Default Layout</string>
-    <string name="customize_panel_reset_default_title">Reset to Default Layout?</string>
-    <string name="customize_panel_reset_default_body">This page\'s own layout is removed, and it uses the Default Layout.</string>
-    <string name="customize_panel_reset_default">Reset to Default Layout</string>
+    <string name="customize_panel_save_default_more">Save as the default layout…</string>
+    <string name="customize_panel_reset_default_more">Reset to the default layout…</string>
+    <string name="customize_panel_save_default_title">Save as the default layout?</string>
+    <string name="customize_panel_save_default_body">This page\'s layout becomes the default layout, and this page uses it.</string>
+    <string name="customize_panel_save_default">Save as the default layout</string>
+    <string name="customize_panel_reset_default_title">Reset to the default layout?</string>
+    <string name="customize_panel_reset_default_body">This page\'s own layout is removed, and it uses the default layout.</string>
+    <string name="customize_panel_reset_default">Reset to the default layout</string>
 
     <!-- SettingsHubRoute -->
     <string name="settings_hub_server_update_waiting">Server update waiting</string>
@@ -822,10 +815,10 @@
     <string name="settings_hub_while_watching_detail">Recaps · credits · spoilers · theme music</string>
     <string name="settings_hub_account_servers">Account &amp; servers</string>
     <string name="settings_hub_switch_user">Switch user</string>
-    <string name="settings_hub_switch_user_detail">Users · PINs</string>
+    <string name="settings_hub_switch_user_detail">Other users, servers and PINs</string>
     <string name="settings_hub_family">Family</string>
     <string name="settings_hub_family_detail">Parent PIN · locked titles</string>
-    <string name="settings_hub_servers">Servers</string>
+    <string name="settings_hub_servers">Server addresses</string>
     <string name="settings_hub_servers_detail">Local · VPN · remote</string>
     <string name="settings_hub_server_settings">Server-side settings</string>
     <string name="settings_hub_server_settings_detail">Languages · subtitles · permissions</string>
@@ -835,10 +828,7 @@
     <string name="settings_hub_sign_out">Sign out</string>
     <string name="settings_hub_your_watching">Your watching</string>
     <string name="settings_hub_comic_catalogs">Comic catalogs</string>
-    <string name="settings_hub_your_year">Your year</string>
-    <string name="settings_hub_trips">Packing for a trip</string>
-    <string name="settings_hub_diary">Watch diary</string>
-    <string name="settings_hub_watch_groups">Watch groups</string>
+    <string name="settings_hub_watch_groups">Watch group invites and privacy</string>
     <string name="settings_hub_tools">Tools</string>
     <string name="settings_hub_checkup">Checkup</string>
     <string name="settings_hub_checkup_up_to_date">All up to date</string>
@@ -847,22 +837,18 @@
     <string name="settings_hub_device_plays_detail">Reported, checked and chosen, per format</string>
     <string name="settings_hub_guide">Checking how things play</string>
     <string name="settings_hub_guide_detail">Guide</string>
-    <string name="settings_hub_advanced_playback">Advanced playback settings</string>
-    <string name="settings_hub_advanced_playback_detail">Formats · Dolby Vision 7 · tunneling</string>
     <string name="settings_hub_playback_test">Playback test</string>
     <string name="settings_hub_audio_test">Audio channel test</string>
     <string name="settings_hub_tv_check">TV &amp; receiver check</string>
     <string name="settings_hub_tv_check_detail">HDR · Dolby Vision · audio formats</string>
-    <string name="settings_hub_sound_timing">Sound Timing Check</string>
+    <string name="settings_hub_sound_timing">Passthrough timing check</string>
     <string name="settings_hub_sound_timing_detail">Drift passed through to the receiver</string>
     <string name="settings_hub_playback_overview">Library playback overview</string>
     <string name="settings_hub_speed_check">Server speed check</string>
     <string name="settings_hub_speed_check_detail">Network · server · this TV</string>
     <string name="settings_hub_query_analyzer">Query analyzer</string>
-    <string name="settings_hub_device_report">Send device report</string>
-    <string name="settings_hub_device_report_detail">To your server\'s logs</string>
     <string name="settings_hub_crash">Nitrate closed unexpectedly</string>
-    <string name="settings_hub_crash_detail">Send a report to your server</string>
+    <string name="settings_hub_crash_detail">Send a report…</string>
     <string name="settings_hub_household">Household devices</string>
     <string name="settings_hub_library_health">Library health</string>
     <string name="settings_hub_library_health_detail">Missing art · duplicates · gaps</string>
@@ -877,9 +863,6 @@
     <string name="settings_hub_licences">Open-source licences</string>
     <string name="settings_hub_report_detail">Logs and this TV\'s details, for your server\'s admin</string>
     <string name="settings_hub_checkup_to_run">%1$d to run</string>
-    <string name="settings_hub_sending">Sending…</string>
-    <string name="settings_hub_report_saved">Device report saved on your server as %1$s (Jellyfin Dashboard → Logs)</string>
-    <string name="settings_hub_report_failed">Could not send the device report: %1$s</string>
     <string name="settings_hub_sign_out_title">Sign out?</string>
     <string name="settings_hub_sign_out_body">You will need your password to sign in again.</string>
 

@@ -70,34 +70,6 @@ private fun DialogPanel(title: String, subtitle: String? = null, content: @Compo
     }
 }
 
-/** Lists every row on the page; picking one opens its display settings. */
-@Composable
-fun RowListDialog(
-    rows: List<MediaRow>,
-    overrides: Map<String, RowDisplay>,
-    onPick: (MediaRow) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val first = remember { FocusRequester() }
-    Dialog(onDismissRequest = onDismiss) {
-        DialogPanel(stringResource(R.string.row_settings_dialog_customize_rows)) {
-            LazyColumn {
-                items(rows, key = { it.key }) { row ->
-                    val display = (overrides[row.key] ?: row.defaultDisplay).normalized()
-                    ListItem(
-                        selected = false,
-                        onClick = { onPick(row) },
-                        headlineContent = { Text(row.title.text()) },
-                        supportingContent = { Text(display.styleLabel.text()) },
-                        modifier = if (row == rows.first()) Modifier.focusRequester(first) else Modifier,
-                    )
-                }
-            }
-        }
-    }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-}
-
 /** Display settings for one row. Changes apply live so the row updates behind the dialog. */
 @Composable
 fun RowSettingsDialog(

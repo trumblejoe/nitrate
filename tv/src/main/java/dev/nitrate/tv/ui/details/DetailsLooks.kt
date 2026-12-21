@@ -720,6 +720,7 @@ internal fun Faces(people: List<Person>, repository: MediaServer, padded: Boolea
     Column {
         title?.let { RowTitle(it) }
         val first = remember { FocusRequester() }
+        val openPerson = LocalOpenPerson.current
         LazyRow(
             contentPadding = PaddingValues(horizontal = if (padded) PagePadding else 0.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.focusRestorer(first),
@@ -727,7 +728,7 @@ internal fun Faces(people: List<Person>, repository: MediaServer, padded: Boolea
             itemsIndexed(shown, key = { i, p -> "$i:${p.id}" }) { i, person ->
                 Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Surface(
-                        onClick = {},
+                        onClick = { openPerson?.invoke(person) },
                         modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier).size(64.dp).semantics { contentDescription = person.name },
                         shape = ClickableSurfaceDefaults.shape(CircleShape),
                         border = ClickableSurfaceDefaults.border(focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Color.White), shape = CircleShape)),

@@ -41,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
@@ -415,9 +414,7 @@ fun RowBuilderDialog(
                     onSave(source, name.ifBlank { null })
                 }) { Text(stringResource(Res.string.page_editor_save)) }
             }
-            PrimaryTabRow(selectedTabIndex = tab.ordinal) {
-                BuilderTab.entries.forEach { t -> NitrateTab(tab == t, onClick = { tab = t; picked = null }, text = { Text(stringResource(t.label)) }) }
-            }
+            TaskTabs(BuilderTab.entries.map { stringResource(it.label) }, tab.ordinal, onSelect = { tab = BuilderTab.entries[it]; picked = null })
             when (tab) {
                 BuilderTab.FILTER -> Column(Modifier.weight(1f).fadingScroll().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.page_editor_row_name)) }, placeholder = { Text(query.genres.firstOrNull() ?: stringResource(Res.string.page_editor_row_name_example)) }, singleLine = true, modifier = Modifier.fillMaxWidth())

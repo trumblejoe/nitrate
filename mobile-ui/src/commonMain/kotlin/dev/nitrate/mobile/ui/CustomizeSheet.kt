@@ -14,7 +14,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -103,11 +102,11 @@ fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDis
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text(stringResource(Res.string.customize_sheet_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
             Text(if (tab == 0) list?.title ?: panel?.title.orEmpty() else stringResource(Res.string.customize_sheet_on_every_page), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-            PrimaryTabRow(selectedTabIndex = tab) {
-                // A library's list (a section of the library) is This section; any other page, This page.
-                NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(if (list != null) stringResource(Res.string.customize_sheet_this_section) else stringResource(Res.string.customize_sheet_this_page)) })
-                NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(Res.string.customize_sheet_everywhere)) })
-            }
+            // A library's list (a section of the library) is This section; any other page, This page.
+            TaskTabs(
+                listOf(if (list != null) stringResource(Res.string.customize_sheet_this_section) else stringResource(Res.string.customize_sheet_this_page), stringResource(Res.string.customize_sheet_everywhere)),
+                tab, onSelect = { tab = it },
+            )
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tab == 0) {
                     ListSections(list, actions, divider = false)
@@ -189,7 +188,8 @@ private fun EverywhereSection(actions: AppActions, onDismiss: () -> Unit) {
     val user = actions.server.userId
     val profile by remember(user) { user?.let { actions.container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
     Text(profile?.let { stringResource(Res.string.customize_sheet_display_profile_named, it) } ?: stringResource(Res.string.customize_sheet_display_profile), style = MaterialTheme.typography.titleMedium, color = accentTextColor())
-    TextButton(onClick = { onDismiss(); actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) }) {
+    val openSettings = rememberOpenSettingsPage(actions)
+    TextButton(onClick = { onDismiss(); openSettings(SettingsPage.SHOWN) }) {
         Text(stringResource(Res.string.customize_sheet_what_is_shown))
     }
 }
@@ -225,12 +225,15 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text(stringResource(Res.string.customize_sheet_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
             Text(when (tab) { 0 -> row.title.text(); 1 -> panel.title; else -> stringResource(Res.string.customize_sheet_on_every_page) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-            PrimaryTabRow(selectedTabIndex = tab) {
-                NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(Res.string.customize_sheet_this_row)) })
-                // A library's rows are one of its sections: their page is This section there.
-                NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(if (panel.libraryId != null) stringResource(Res.string.customize_sheet_this_section) else stringResource(Res.string.customize_sheet_this_page)) })
-                NitrateTab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(Res.string.customize_sheet_everywhere)) })
-            }
+            // A library's rows are one of its sections: their page is This section there.
+            TaskTabs(
+                listOf(
+                    stringResource(Res.string.customize_sheet_this_row),
+                    if (panel.libraryId != null) stringResource(Res.string.customize_sheet_this_section) else stringResource(Res.string.customize_sheet_this_page),
+                    stringResource(Res.string.customize_sheet_everywhere),
+                ),
+                tab, onSelect = { tab = it },
+            )
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tab == 0) {
                     Text(stringResource(Res.string.customize_sheet_style), style = MaterialTheme.typography.titleSmall)

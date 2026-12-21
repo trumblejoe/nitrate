@@ -31,10 +31,7 @@ import kotlinx.serialization.Serializable
 @Serializable object PagesRoute
 @Serializable data class CustomPageRoute(val pageId: String, val editNow: Boolean = false)
 @Serializable object DisplaySettingsRoute
-@Serializable object PageSetupRoute
-@Serializable object HomeSetupRoute
 @Serializable object EffectsSettingsRoute
-@Serializable data class LibraryTabsRoute(val libraryId: String)
 @Serializable object MenuStopsRoute
 @Serializable object ServerAddressesRoute
 @Serializable object LicensesRoute
@@ -95,6 +92,7 @@ import kotlinx.serialization.Serializable
 /** The menu's "More": the stops kept out of the menu itself. */
 @Serializable object MoreRoute
 @Serializable object WatchPartnersRoute
+@Serializable object YouRoute
 /** A watch group's page ([titleId]: which of its titles to show first). */
 /** The menu's Watch groups stop with more than one group: each group, opening its page. */
 @Serializable object WatchGroupsRoute

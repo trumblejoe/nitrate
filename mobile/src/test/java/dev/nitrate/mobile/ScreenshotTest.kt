@@ -477,7 +477,7 @@ class ScreenshotTest {
 
     @Test fun libraryHealth() = shoot("phone-library-health", setup = { c -> c.checkLibraryHealth(null) }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
 
-    @Test fun guide() = shoot("phone-guide") { dev.nitrate.mobile.ui.GuideScreen(admin = true) }
+    @Test fun guide() = shoot("phone-guide") { dev.nitrate.mobile.ui.GuideScreen(admin = true, onOpen = {}) }
 
     /** Settings → Tools → Checkup on a phone: the TV's audio sync check and Undo for the last checks. */
     @Test fun checkup() = shoot("phone-checkup", setup = { c ->
@@ -772,7 +772,7 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.GroupScreen(it, "g2") }
 
-    /** The user's watch groups (Home's Watching together heading): each group's poster, titles, people and line, Manage watch groups below. */
+    /** The user's watch groups (Home's Watching together heading): each group's poster, titles, people and line, Watch something with someone and Invites and privacy below. */
     @Test fun watchGroups() = shoot("phone-watch-groups", setup = { c -> c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WatchGroupsScreen(it) }
 
     /** The group's whole conversation: headings where it was said, the user's own on the right, further on locked, the message box. */
@@ -877,7 +877,7 @@ class ScreenshotTest {
         }) { dev.nitrate.mobile.ui.GuardDialog(ask!!) {} }
         check(ask!!.title.en() == "Opens Thursday " + dev.nitrate.android.words.clockText(19, 0)) { ask!!.title.en() }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("OK")).fetchSemanticsNodes().isNotEmpty()) { "OK" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch as Individual")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
     }
 
     /** A long press on a group's card: that group's choices (mark for the group, same room, add a title, …). */
@@ -1223,7 +1223,10 @@ class ScreenshotTest {
         lookShot("phone-details-look-season-episodes", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "series-1", season = "season-2", act = { scrollTo("seasons") })
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Season 3")).onFirst().assertExists()
         scrollTo("episode-strip")
-        compose.onAllNodesWithText("Next up", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Next episode", substring = true).onFirst().assertExists()
+        // The show's own download rule sits with the season's downloads.
+        scrollTo("download-as-you-watch")
+        compose.onAllNodesWithText("Download as you watch").onFirst().assertExists()
     }
     /** The look's touches under the buttons: the cast as faces and the chapters on a strip of film. */
     @Test fun detailsLookTouches() = lookShot(
@@ -1929,7 +1932,7 @@ class ScreenshotTest {
         check(compose.onAllNodesWithText("Pattern", substring = true).fetchSemanticsNodes().isEmpty()) { "a view's pattern is its list's own, on This page" }
         check(compose.onAllNodesWithText("Full list").fetchSemanticsNodes().isEmpty()) { "Full list is this list's own" }
         compose.onNodeWithText("Your display profile", substring = true).assertExists()
-        compose.onNodeWithText("What is shown", substring = true).assertExists()
+        compose.onNodeWithText("What's shown").assertExists()
     }
 
     /** Artwork picked in Customize: the All tab shows wide artwork at once, saved under the library's own key. */
@@ -2696,11 +2699,24 @@ class ScreenshotTest {
 
     @Test fun settingsFolded() = shoot("phone-settings") { SettingsScreen(it, {}) }
 
-    /** Your watching lists Watch groups when the server's Companion has them (not only through search). */
+    /** Your watching lists Watch group invites and privacy when the server's Companion has them (not only through search). */
     @Test fun settingsListWatchGroups() {
         shoot("phone-settings-your-watching", setup = { c -> c.refreshCompanionForTests() }) { SettingsScreen(it, {}) }
-        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Watch diary"))
-        compose.onAllNodesWithText("Watch groups").onFirst().assertExists()
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Watch group invites and privacy"))
+        compose.onAllNodesWithText("Watch group invites and privacy").onFirst().assertExists()
+        // Things to look at are on the You page, not in Settings.
+        check(compose.onAllNodesWithText("Your year").fetchSemanticsNodes().isEmpty()) { "Your year is on the You page" }
+    }
+
+    /** You (Home's avatar): Your year, the watch diary, trips, watch groups and downloads under the user's name. */
+    @Test fun youPage() {
+        shoot("phone-you", setup = { c ->
+            (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf(dev.nitrate.core.diary.Diary.FEATURE)
+            c.refreshCompanionForTests()
+        }) { dev.nitrate.mobile.ui.YouScreen(it) }
+        listOf("Your year", "Watch diary", "Packing for a trip", "Watch groups", "Downloads").forEach { w ->
+            compose.onAllNodesWithText(w).onFirst().assertExists()
+        }
     }
 
     /** Settings search: settings found by the words around them, with where each lives. */

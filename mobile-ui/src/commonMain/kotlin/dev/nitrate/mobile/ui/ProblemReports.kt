@@ -58,6 +58,8 @@ import dev.nitrate.mobile.ui.res.problem_reports_send
 import dev.nitrate.mobile.ui.res.problem_reports_send_note
 import dev.nitrate.mobile.ui.res.problem_reports_send_row_detail
 import dev.nitrate.mobile.ui.res.problem_reports_send_title
+import dev.nitrate.mobile.ui.res.problem_reports_open
+import dev.nitrate.mobile.ui.res.settings_rows_forget
 import dev.nitrate.mobile.ui.res.problem_reports_sending
 import dev.nitrate.mobile.ui.res.problem_reports_sent
 import dev.nitrate.mobile.ui.res.problem_reports_sent_where
@@ -83,6 +85,10 @@ fun SendReportDialog(
     crashAtMs: Long? = null,
     crashedAt: String? = null,
     extra: List<ReportPart> = emptyList(),
+    /** Asked for from the player: that playback, as it was when pressed. */
+    playing: dev.nitrate.android.PlayerReport? = null,
+    /** The crash line: forgets the crash note instead of sending it (null: not offered). */
+    onForget: (() -> Unit)? = null,
 ) {
     var report by remember { mutableStateOf<ProblemReport?>(null) }
     var note by remember { mutableStateOf("") }
@@ -91,7 +97,7 @@ fun SendReportDialog(
     var sent by remember { mutableStateOf<Result<SentReport>?>(null) }
     val scope = rememberCoroutineScope()
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
-    LaunchedEffect(Unit) { report = container.problemReport(note = "", crash = crash, crashAtMs = crashAtMs, crashedAt = crashedAt, extra = extra) }
+    LaunchedEffect(Unit) { report = container.problemReport(note = "", crash = crash, crashAtMs = crashAtMs, crashedAt = crashedAt, extra = extra, playing = playing) }
     // Rendered when it's asked for (with the words written so far), not again on every keystroke.
     val shown = remember(report, showing) { report?.takeIf { showing }?.let { container.problemReportText(it.copy(note = note)) } }
     val done = sent
@@ -150,6 +156,7 @@ fun SendReportDialog(
                     done != null -> if (done.isFailure) TextButton(onClick = { sent = null }) { Text(stringResource(Res.string.problem_reports_try_again)) }
                     else -> {
                         report?.takeIf { showing }?.let { r -> TextButton(onClick = { platform.copy(container.problemReportText(r.copy(note = note)), "Nitrate report") }) { Text(stringResource(Res.string.problem_reports_copy)) } }
+                        if (onForget != null) TextButton(enabled = !sending, onClick = onForget) { Text(stringResource(Res.string.settings_rows_forget)) }
                         TextButton(enabled = !sending, onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
                     }
                 }
@@ -173,13 +180,16 @@ internal fun ReportLines(text: String, modifier: Modifier = Modifier) {
 
 private const val LINE_CHARS = 2_000
 
-/** Settings → About: "Send a report to your server", for any problem (a crash offers it by itself). */
+/**
+ * Settings → Tools: "Send a report…", for any problem: the one way to send anything to the server
+ * (the crash line, the players' Info and the fixer open the same dialog).
+ */
 @Composable
 internal fun SendReportRow(container: AppContainer) {
     var open by remember { mutableStateOf(false) }
     ListItem(
         modifier = Modifier.clickable { open = true },
-        headlineContent = { Text(stringResource(Res.string.problem_reports_send_title)) },
+        headlineContent = { Text(stringResource(Res.string.problem_reports_open)) },
         supportingContent = { Text(stringResource(Res.string.problem_reports_send_row_detail)) },
     )
     if (open) SendReportDialog(container, onDismiss = { open = false })

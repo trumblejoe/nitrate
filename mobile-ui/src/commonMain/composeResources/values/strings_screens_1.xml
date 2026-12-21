@@ -59,8 +59,8 @@
     <string name="settings_pages_backup_screenplays">Back up screenplays to the server</string>
     <string name="settings_pages_screenplay_typing_help">Screenplay typing help</string>
     <string name="settings_pages_screenplay_typing_help_note">Suggestions while typing, and Enter and Tab as in screenplay software.</string>
-    <string name="settings_pages_watch_groups">Watch groups</string>
-    <string name="settings_pages_open_channels">Open Channels</string>
+    <string name="settings_pages_watch_groups">Watch group invites and privacy</string>
+    <string name="settings_pages_open_channels">Channels</string>
     <string name="settings_pages_easy_mode">Easy mode</string>
     <string name="settings_pages_easy_mode_detail">Bigger text, fewer buttons</string>
     <string name="settings_pages_theme">Theme</string>
@@ -78,7 +78,7 @@
     <string name="settings_pages_accent_colour">Accent colour</string>
     <string name="settings_pages_true_black">True black</string>
     <string name="settings_pages_card_titles">Titles under cards</string>
-    <string name="settings_pages_combine_continue">Continue and Next Up together</string>
+    <string name="settings_pages_combine_continue">Continue Watching and Next Up in one row</string>
     <string name="settings_pages_combine_continue_detail">One row on Home</string>
     <string name="settings_pages_row_titles">Titles per row</string>
     <string name="settings_pages_row_titles_detail">How many titles each row loads at first, on every page. Rows set to Load more fetch further titles as you reach the end.</string>
@@ -463,6 +463,7 @@
 
     <!-- Problem reports (ProblemReports.kt) -->
     <string name="problem_reports_send_title">Send a report to your server</string>
+    <string name="problem_reports_open">Send a report…</string>
     <string name="problem_reports_sent">Sent · report %1$s</string>
     <string name="problem_reports_not_sent">Not sent</string>
     <string name="problem_reports_sent_where">It is in %1$s. Tell your server's admin the number.</string>
@@ -607,6 +608,7 @@
     <string name="checkup_screen_group_outputs">Audio outputs</string>
     <string name="checkup_screen_group_tv">Your TV</string>
     <string name="checkup_screen_group_new">New since your setup</string>
+    <string name="checkup_screen_group_more">More checks</string>
     <string name="checkup_screen_group_undo">Undo</string>
     <string name="checkup_screen_title">Checkup</string>
     <string name="checkup_screen_nothing_to_run">Nothing to run here</string>
@@ -642,6 +644,12 @@
     <string name="lists_name">Name</string>
     <string name="lists_add_to_selection">Add to selection</string>
     <string name="lists_title">Add “%1$s” to…</string>
+    <string name="lists_tab_playlists">Playlists</string>
+    <string name="lists_tab_collections">Collections</string>
+    <string name="lists_tab_playlists_count">Playlists (%1$d)</string>
+    <string name="lists_tab_collections_count">Collections (%1$d)</string>
+    <string name="lists_tab_playlists_picked">Playlists (%1$d) · %2$d chosen</string>
+    <string name="lists_tab_collections_picked">Collections (%1$d) · %2$d chosen</string>
     <string name="lists_new_row">＋ New %1$s</string>
     <string name="lists_loading">Loading…</string>
     <string name="lists_none">No lists yet</string>
@@ -732,10 +740,6 @@
     <string name="player_screen_fix_sync">Audio out of sync? Fix it</string>
     <string name="player_screen_fix_stutter">Stuttering? Convert</string>
     <string name="player_screen_fix_converting">Why is it converting? Fix it</string>
-    <string name="player_screen_sending">Sending…</string>
-    <string name="player_screen_log_saved">Saved on your server as %1$s (Jellyfin Dashboard → Logs)</string>
-    <string name="player_screen_log_failed">Could not send: %1$s</string>
-    <string name="player_screen_send_log">Send log</string>
     <string name="player_screen_log_subject">Nitrate playback log</string>
     <string name="player_screen_log_share_title">Share playback log</string>
     <string name="player_screen_share">Share</string>
@@ -746,7 +750,7 @@
     <string name="playing_marker_last_time">Last time it closed while something was playing.</string>
     <string name="playing_marker_nothing_changed">Nothing has been changed. A report with what was playing, the logs and this PC's details helps find the cause.</string>
     <string name="playing_marker_crash_report_in">The crash report is in %1$s</string>
-    <string name="playing_marker_send_report">Send report</string>
+    <string name="playing_marker_send_report">Send a report…</string>
     <string name="playing_marker_open_log_folder">Open log folder</string>
     <string name="playing_marker_not_now">Not now</string>
 
@@ -781,7 +785,7 @@
     <string name="settings_page_title_notifications">Notifications</string>
     <string name="settings_page_title_backup">Device backup</string>
     <string name="settings_page_title_family">Family</string>
-    <string name="settings_page_title_remote">Control a device</string>
+    <string name="settings_page_title_remote">Remote</string>
     <string name="settings_page_title_updates">Updates</string>
     <string name="settings_page_title_plugins">Plugins</string>
     <string name="settings_pages_formats_changed_only">Show changed formats only</string>

@@ -24,7 +24,7 @@
     <string name="partners_pace_weekly">weekly</string>
     <string name="partners_pace_monthly">monthly</string>
     <string name="partners_pace_binge">binge</string>
-    <string name="partners_schedule_together">together</string>
+    <string name="partners_schedule_together">keep pace</string>
     <string name="partners_schedule_locked">locked</string>
     <string name="partners_schedule_session">Group Watch Session %1$s</string>
     <string name="partners_pace_label_daily">Daily, %1$s</string>
@@ -41,8 +41,8 @@
     <string name="partners_terms_sequential">Titles: one after another</string>
     <string name="partners_terms_ahead_no">Playing ahead: no · each part opens on the schedule</string>
     <string name="partners_terms_ahead_yes">Playing ahead: yes · with a note saying when it opens</string>
-    <string name="partners_terms_together_locked">Together: spoilers hidden to the group's progress · new parts play only together</string>
-    <string name="partners_terms_together_ask">Together: spoilers hidden to the group's progress · new parts ask first</string>
+    <string name="partners_terms_together_locked">Keep pace: spoilers hidden to the group's progress · new parts play only together</string>
+    <string name="partners_terms_together_ask">Keep pace: spoilers hidden to the group's progress · new parts ask first</string>
     <string name="partners_terms_session">Group Watch Session: %1$s</string>
     <string name="partners_lock_on_together">Do not allow: what the group has not watched yet plays only together (in a Group Watch Session, or in the same room).</string>
     <string name="partners_lock_on_paced">Do not allow: a part that is not out yet cannot be played until it opens.</string>
@@ -51,10 +51,10 @@
     <string name="partners_invite_terms_pace">The group goes at its own pace: %1$s.</string>
     <string name="partners_invite_terms_ahead_no">Playing ahead is not allowed: each part opens on the schedule.</string>
     <string name="partners_invite_terms_ahead_yes">Nothing is locked: playing ahead says when it opens.</string>
-    <string name="partners_invite_terms_together_locked">Together is on: spoilers are hidden by the group's progress, and what the group has not watched yet plays only when you watch it together.</string>
-    <string name="partners_invite_terms_together_ask">Together is on: spoilers are hidden by the group's progress, and playing something the group has not watched yet asks first.</string>
+    <string name="partners_invite_terms_together_locked">Keep pace is on: spoilers are hidden by the group's progress, and what the group has not watched yet plays only when you watch it together.</string>
+    <string name="partners_invite_terms_together_ask">Keep pace is on: spoilers are hidden by the group's progress, and playing something the group has not watched yet asks first.</string>
     <string name="partners_schedule_note_open">Anything someone in the group has watched with it stays open, so whoever is behind can catch up.</string>
-    <string name="partners_schedule_note_together">Together: spoilers are hidden by the group's progress, and playing what the group has not watched yet from anywhere but the group's card asks first.</string>
+    <string name="partners_schedule_note_together">Keep pace: spoilers are hidden by the group's progress, and playing what the group has not watched yet from anywhere but the group's card asks first.</string>
     <string name="partners_schedule_note_locked">Playing ahead is not allowed.</string>
     <string name="partners_schedule_note_nitrate_only">Only Nitrate keeps to it: Jellyfin's own apps do not know about it.</string>
     <string name="partners_cadence_binge">Binge</string>
@@ -68,10 +68,10 @@
     <string name="partners_order_separate">Separate</string>
     <string name="partners_order_sequential">Sequential</string>
     <string name="partners_order_note">Separate: each title keeps its own pace. Sequential: the titles go one after another, each starting when the one before is done. For a mixed order, such as two shows interleaved, make a playlist and watch that.</string>
-    <string name="partners_together_on">Together on: spoilers are hidden by the group's progress, and playing what the group has not watched yet asks first.</string>
-    <string name="partners_together_off">Together off: the group keeps track of progress and pace; everyone watches when they like.</string>
-    <string name="partners_how_off">Together off</string>
-    <string name="partners_how_on">Together</string>
+    <string name="partners_together_on">Keep pace on: spoilers are hidden by the group's progress, and playing what the group has not watched yet asks first.</string>
+    <string name="partners_together_off">Keep pace off: the group keeps track of its progress; everyone watches when they like.</string>
+    <string name="partners_how_off">Keep pace off</string>
+    <string name="partners_how_on">Keep pace</string>
     <string name="partners_play_ahead">If someone plays ahead</string>
     <string name="partners_lock_ask_first">Ask first</string>
     <string name="partners_lock_do_not_allow">Do not allow</string>
@@ -91,10 +91,10 @@
     <string name="partners_standing_behind">Behind</string>
     <string name="partners_standing_ahead">Ahead</string>
     <string name="partners_standing_level">Level</string>
-    <string name="partners_standing_seen">Seen</string>
-    <string name="partners_standing_not_seen">Not seen</string>
+    <string name="partners_standing_seen">Watched</string>
+    <string name="partners_standing_not_seen">Unwatched</string>
     <string name="partners_standing_not_yet">Not yet</string>
-    <string name="partners_says_seen">%1$s seen</string>
+    <string name="partners_says_seen">%1$s watched</string>
     <string name="partners_says_not_yet">%1$s not yet</string>
     <string name="partners_says_ahead">%1$s %2$d ahead</string>
     <string name="partners_says_behind">%1$s %2$d behind</string>
@@ -105,21 +105,21 @@
     <string name="partners_long_behind_on">%1$s is on %2$s, %3$s behind you</string>
     <string name="partners_long_behind_not_started">%1$s has not started, %2$s behind you</string>
     <string name="partners_long_level">%1$s is level with you</string>
-    <string name="partners_just_me">Just me</string>
+    <string name="partners_just_me">Individual</string>
     <string name="partners_with">With %1$s</string>
     <string name="partners_opens">Opens %1$s</string>
     <string name="partners_opens_later">Opens later</string>
     <string name="partners_watch_together">Watch together</string>
     <string name="plugin_partners_name">Watch groups</string>
     <string name="plugin_partners_description">Watch with others: shared progress, schedules and a Home row. Requires the Nitrate Companion.</string>
-    <string name="partners_guard_individually">Watch individually</string>
+    <string name="partners_guard_individually">Watch as Individual</string>
     <string name="partners_guard_opens_after">once the group has watched the one before</string>
     <string name="partners_guard_not_out">%1$s · group with %2$s
 Opens %3$s on the schedule (%4$s). Watching it now counts as Individual.</string>
     <string name="partners_guard_refused">%1$s · group with %2$s
 The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the group can agree to change it.</string>
     <string name="partners_guard_same_room">Watching in the same room</string>
-    <string name="partners_guard_unwatched_alone">You watch %1$s together with %2$s. Start a Group Watch Session, watch here in the same room, or individually (it counts as Individual).</string>
+    <string name="partners_guard_unwatched_alone">You watch %1$s together with %2$s. Start a Group Watch Session, watch here in the same room, or watch as Individual.</string>
     <string name="partners_guard_unwatched_locked">You watch %1$s together with %2$s, and the group's schedule (%3$s) keeps what it has not watched yet for watching together. Start a Group Watch Session, or watch here in the same room.</string>
     <string name="partners_guard_ok">OK</string>
     <string name="partners_guard_not_now">Not now</string>
@@ -233,7 +233,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_setup_who">Who with</string>
     <string name="partners_setup_pace">Release schedule</string>
     <string name="partners_setup_session">Group Watch Session</string>
-    <string name="partners_setup_together">Together</string>
+    <string name="partners_setup_together">Keep pace</string>
     <string name="partners_setup_heading">Step %1$d of %2$d · %3$s</string>
     <string name="partners_setup_sent">Sent. If this person is on this server, they will see it the next time they open Nitrate.</string>
     <string name="partners_mark_watched">Watched · %1$s</string>
@@ -379,7 +379,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="partners_done_skip_asked">Request sent to the group. If most do not agree, the others go ahead without you.</string>
     <string name="partners_done_cant_make">The others will be asked whether to start without you. You will fall behind.</string>
     <string name="partners_error_party">That did not work</string>
-    <string name="partners_error_all_seen">Everyone has seen all of %1$s.</string>
+    <string name="partners_error_all_seen">Everyone has watched all of %1$s.</string>
     <string name="partners_done_starting">%1$s is starting the Group Watch Session. You will be asked to join in a moment.</string>
     <!-- Downloads: a group download as the list names it (app-core AppContainer) -->
     <string name="downloads_keep_group_title">%1$s · %2$s</string>
@@ -402,7 +402,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="doctor_converted_picture_this_play">For this play the server converts the picture (%1$s); the audio is sent as it is. Nothing is remembered: the next play tries %1$s on this device again, unless you choose to always convert it here.</string>
     <string name="doctor_converted_audio_this_play">For this play the server converts the audio (%1$s); the picture is sent as it is. Nothing is remembered: the next play tries %1$s on this device again, unless you choose to always convert it here.</string>
     <string name="doctor_tries_device_again_from">Tries %1$s on this device again from this moment.</string>
-    <string name="doctor_device_check_settings_tools">The device check (Settings → Tools) can time it on your library's hardest %1$s file.</string>
+    <string name="doctor_device_check_settings_tools">The Playback test's device check (Settings → Tools → Checkup → Playback test) can time it on your library's hardest %1$s file.</string>
     <string name="doctor_device_check_played_your">The device check played your library's hardest %1$s file smoothly here.</string>
     <string name="doctor_device_check_played_dropped">The device check played your library's hardest %1$s file smoothly here (%2$s of %3$s frames dropped).</string>
     <string name="doctor_device_check_found_your">The device check found your library's hardest %1$s file too demanding here (%2$s of %3$s frames dropped).</string>
@@ -1018,7 +1018,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="audiopath_decoded_here_chosen_picture">%1$s decoded here, as chosen in Picture &amp; Sound.</string>
     <string name="audiopath_playing_audio_another_speed">Playing at %1$s×: audio at another speed has to be decoded.</string>
     <string name="audiopath_android_reports_output_will">Android reports that this output will not accept %1$s untouched: check the device's own surround setting (Fire TV: Display &amp; Sounds → Audio → Surround Sound, Best Available or Dolby Digital Plus) and that the TV or receiver supports it (over ARC some TVs pass only Dolby Digital).</string>
-    <string name="audiopath_output_accepts_untouched_but">The output accepts %1$s untouched, but the player decoded it; Send log would show why.</string>
+    <string name="audiopath_output_accepts_untouched_but">The output accepts %1$s untouched, but the player decoded it; a report would show why.</string>
     <!-- Decoders, whole sentences (playback/Decoders) -->
     <string name="decoders_named">%1$s (%2$s)</string>
     <string name="decoders_for">%1$s for %2$s</string>
@@ -1194,7 +1194,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="devplays_tv_check_receiver">TV check: receiver %1$s</string>
     <string name="devplays_showed_it">showed it</string>
     <string name="devplays_did_not_show_it">did not show it</string>
-    <string name="devplays_sound_timing">Sound timing: %1$s</string>
+    <string name="devplays_sound_timing">Passthrough timing: %1$s</string>
     <string name="devplays_decoded_here_chosen">decoded here (your choice)</string>
     <string name="devplays_sent_untouched">sent untouched</string>
     <string name="devplays_misplaced">In the playback test, %1$s</string>
@@ -1603,10 +1603,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="checkup_tvcheck">TV &amp; receiver check</string>
     <string name="checkup_tvcheck_covers">HDR badges, audio formats, black level and what plays here, as you see them</string>
     <string name="checkup_tvcheck_takes">about half a minute per clip</string>
-    <string name="checkup_timing">Sound Timing Check</string>
+    <string name="checkup_timing">Passthrough timing check</string>
     <string name="checkup_timing_covers">Whether surround formats sent to the receiver keep time</string>
     <string name="checkup_timing_takes">about 4 min per format</string>
-    <string name="checkup_sync">Audio sync check</string>
+    <string name="checkup_sync">Audio sync check with your phone</string>
     <string name="checkup_sync_covers">Audio against picture for each format, timed by your phone</string>
     <string name="checkup_sync_takes">about 10 min</string>
     <string name="checkup_state_to_do">Not run yet</string>
@@ -1678,7 +1678,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">%1$s channel</item>
         <item quantity="other">%1$s channels</item>
     </plurals>
-    <!-- Sound Timing Check -->
+    <!-- Passthrough timing check -->
     <string name="stiming_keeps_time">Keeps time</string>
     <string name="stiming_keeps_time_lower">keeps time</string>
     <string name="stiming_drifts">Drifts passed through</string>
@@ -1703,10 +1703,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="stiming_drifted">drifted %1$s×</string>
     <string name="stiming_ran_dry">ran dry %1$s×</string>
     <string name="stiming_steady">steady</string>
-    <string name="stiming_quoted_steady">Sound Timing Check: %1$s passed through kept time here</string>
-    <string name="stiming_quoted_drifted">Sound Timing Check: %1$s passed through drifted here</string>
-    <string name="stiming_quoted_drifted_changed">Sound Timing Check: %1$s passed through drifted here; %2$s</string>
-    <string name="stiming_quoted_both">Sound Timing Check: %1$s was unsteady when decoded here too</string>
+    <string name="stiming_quoted_steady">Passthrough timing check: %1$s passed through kept time here</string>
+    <string name="stiming_quoted_drifted">Passthrough timing check: %1$s passed through drifted here</string>
+    <string name="stiming_quoted_drifted_changed">Passthrough timing check: %1$s passed through drifted here; %2$s</string>
+    <string name="stiming_quoted_both">Passthrough timing check: %1$s was unsteady when decoded here too</string>
     <!-- Phone watching the TV check -->
     <string name="pwatch_point_speakers">Keep the phone in the room, near the speakers</string>
     <string name="pwatch_point_tv">Point the phone at the TV</string>
@@ -2034,11 +2034,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_sound_advanced">Picture &amp; Sound › Advanced</string>
     <string name="splace_subtitles">Subtitles</string>
     <string name="splace_display">Display</string>
-    <string name="splace_display_layout">Display › Default Layout</string>
+    <string name="splace_display_layout">Display › Default layout</string>
     <string name="splace_display_shown">Display › What's shown</string>
     <string name="splace_display_details">Display › Details pages</string>
     <string name="splace_display_effects">Display › Effects</string>
-    <string name="splace_display_pages">Display › Pages</string>
     <string name="splace_menu_stops">Display › Menu stops</string>
     <string name="splace_display_profile">Display profile</string>
     <string name="splace_watching">While watching</string>
@@ -2046,25 +2045,25 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_notifications">Notifications</string>
     <string name="splace_profiles">Account › Switch user</string>
     <string name="splace_family">Account › Family</string>
-    <string name="splace_servers">Account › Servers</string>
+    <string name="splace_servers">Account › Server addresses</string>
     <string name="splace_server_settings">Account › Server-side settings</string>
     <string name="splace_backup">Account › Device backup</string>
     <string name="splace_setup">Account › Set up this device again</string>
-    <string name="splace_stats">Your watching › Your year</string>
-    <string name="splace_diary">Your watching › Watch diary</string>
-    <string name="splace_trips">Your watching › Packing for a trip</string>
-    <string name="splace_partners">Your watching › Watch groups</string>
+    <string name="splace_stats">You › Your year</string>
+    <string name="splace_diary">You › Watch diary</string>
+    <string name="splace_trips">You › Packing for a trip</string>
+    <string name="splace_partners">Your watching › Watch group invites and privacy</string>
     <string name="splace_catalogs">Your watching › Comic catalogs</string>
-    <string name="splace_remote">Your watching › Control a device</string>
+    <string name="splace_remote">Your watching › Remote</string>
     <string name="splace_checkup">Tools › Checkup</string>
-    <string name="splace_device_plays">Tools › What this device plays</string>
-    <string name="splace_guide">Tools › Checking how things play</string>
-    <string name="splace_playback_test">Tools › Playback test</string>
-    <string name="splace_audio_test">Tools › Audio channel test</string>
-    <string name="splace_tv_check">Tools › TV &amp; receiver check</string>
-    <string name="splace_sound_timing">Tools › Sound Timing Check</string>
-    <string name="splace_phone_check">Tools › Check with your phone</string>
-    <string name="splace_overview">Tools › Library playback overview</string>
+    <string name="splace_device_plays">Tools › Checkup › What this device plays</string>
+    <string name="splace_guide">Tools › Checkup › Checking how things play</string>
+    <string name="splace_playback_test">Tools › Checkup › Playback test</string>
+    <string name="splace_audio_test">Tools › Checkup › Audio channel test</string>
+    <string name="splace_tv_check">Tools › Checkup › TV &amp; receiver check</string>
+    <string name="splace_sound_timing">Tools › Checkup › Passthrough timing check</string>
+    <string name="splace_phone_check">Tools › Checkup › Check with your phone</string>
+    <string name="splace_overview">Tools › Checkup › Library playback overview</string>
     <string name="splace_speed_check">Tools › Server speed check</string>
     <string name="splace_query_analyzer">Tools › Query analyzer</string>
     <string name="splace_household">Tools › Household devices</string>
@@ -2183,7 +2182,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_page_themes_and_backgrounds_find">theme scene background gradient colour roses poetry</string>
     <string name="ssearch_looks_layout_presets">Looks (layout presets)</string>
     <string name="ssearch_looks_layout_presets_find">preset cinematic classic compact minimal style</string>
-    <string name="ssearch_default_layout">Default Layout</string>
+    <string name="ssearch_default_layout">Default layout</string>
     <string name="ssearch_default_layout_find">every page layout for every page arrangement full art rows one at a time stacked</string>
     <string name="ssearch_caption_corner_and_size">Caption corner and size</string>
     <string name="ssearch_caption_corner_and_size_find">caption title position compact minimal logo</string>
@@ -2314,7 +2313,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_locked_titles_find">parental lock age rating mature grown-up adult kids children child pg-13 rated hide</string>
     <string name="ssearch_parent_pin">Parent PIN</string>
     <string name="ssearch_parent_pin_find">parental pin family kids children unlock grown-up</string>
-    <string name="ssearch_servers">Servers</string>
+    <string name="ssearch_servers">Server addresses</string>
     <string name="ssearch_servers_find">address url vpn local remote primary connection</string>
     <string name="ssearch_server_side_settings">Server-side settings</string>
     <string name="ssearch_server_side_settings_find">languages audio language subtitle language permissions jellyfin account</string>
@@ -2330,7 +2329,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_watch_groups_find">partners together schedule privacy private account watch party group watch session watch now together titles setup</string>
     <string name="ssearch_comic_catalogs">Comic catalogs</string>
     <string name="ssearch_comic_catalogs_find">opds komga kavita calibre clu books</string>
-    <string name="ssearch_control_a_device">Control a device</string>
+    <string name="ssearch_control_a_device">Remote</string>
     <string name="ssearch_control_a_device_find">remote tv play on cast</string>
     <string name="ssearch_what_this_device_plays">What this device plays</string>
     <string name="ssearch_what_this_device_plays_find">reported capabilities android hdmi report edid formats disagree overview what plays codecs hdr sound passthrough</string>
@@ -2346,7 +2345,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_tv_receiver_check_find">hdr dolby vision atmos clips receiver shows</string>
     <string name="ssearch_check_with_your_phone">Check with your phone</string>
     <string name="ssearch_check_with_your_phone_find">audio sync check lip sync out of sync delay phone watches the tv check camera microphone receiver sound hdr highlights black level crushed judder film motion 3:2 refresh measure</string>
-    <string name="ssearch_sound_timing_check">Sound Timing Check</string>
+    <string name="ssearch_sound_timing_check">Passthrough timing check</string>
     <string name="ssearch_sound_timing_check_find">drift out of sync lip sync passthrough receiver dts truehd dolby wobble</string>
     <string name="ssearch_library_playback_overview">Library playback overview</string>
     <string name="ssearch_library_playback_overview_find">converted transcoded titles test play</string>
@@ -2689,7 +2688,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="bv_pavement">Pavement</string>
     <string name="bv_composition">Composition</string>
     <!-- Library filters and sorts -->
-    <string name="pg_favorites">Favorites</string>
+    <string name="pg_favorites">Favourites</string>
     <string name="pg_year_from">%1$s on</string>
     <string name="pg_year_to">Up to %1$s</string>
     <string name="pg_any">Any</string>
@@ -2841,8 +2840,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_nitrate_plays_files_they">Nitrate plays files as they are whenever it can, and only lets your server convert what this device cannot play. These tools show you what happens, why, and how to fix it.</string>
     <string name="guide_something_looks_sounds_wrong">Something looks or sounds wrong right now: open the player's Info. Its Path shows every step from the file to the screen.</string>
     <string name="guide_checking_one_title_before">Checking one title before you play it: open it and choose How it plays.</string>
-    <string name="guide_checking_whole_library_settings">Checking the whole library: Settings → Tools → Library playback overview.</string>
-    <string name="guide_not_sure_whether_your">Not sure whether your TV or receiver shows HDR, Dolby Vision or surround: Settings → Tools → TV &amp; receiver check.</string>
+    <string name="guide_checking_whole_library_settings">Checking the whole library: Settings → Tools → Checkup → Library playback overview.</string>
+    <string name="guide_not_sure_whether_your">Not sure whether your TV or receiver shows HDR, Dolby Vision or surround: Settings → Tools → Checkup → TV &amp; receiver check.</string>
     <string name="guide_still_having_problems_send">Still having problems: send a log (player Info, or Settings → Tools → Send device report). It is saved on your server for its admin.</string>
     <string name="guide_settings_these_tools_change">The settings these tools change (each format: Automatic, This device or Server converts; direct play) are in Settings → Tools → Advanced playback settings, the same page as Picture &amp; Sound → Advanced.</string>
     <string name="guide_while_plays_info_path">While it plays: Info and its Path</string>
@@ -2855,7 +2854,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_before_plays_how_plays">Before it plays: How it plays</string>
     <string name="guide_title_s_page_how">On a title's page, How it plays works out what will happen on this device before you press play: whether it plays as it is or is converted (and why), the decoder, HDR, the audio, the refresh rate and the subtitles. "On this device" also quotes what your checks found.</string>
     <string name="guide_library_playback_overview">Library playback overview</string>
-    <string name="guide_settings_tools_library_playback">Settings → Tools → Library playback overview reads every film and episode you can see and works out how each plays here. It takes a moment for a big library.</string>
+    <string name="guide_settings_tools_library_playback">Settings → Tools → Checkup → Library playback overview reads every film and episode you can see and works out how each plays here. It takes a moment for a big library.</string>
     <string name="guide_pick_library_top_all">Pick a library at the top, or All.</string>
     <string name="guide_counts_tell_you_how">The counts tell you how many titles play as they are, are repackaged, or have their audio or picture converted. Pick one to see just those.</string>
     <string name="guide_open_title_see_why">Open a title to see why, then Test play to try it for real.</string>
@@ -2871,14 +2870,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_smoothness_shows_how_long">Smoothness shows how long it took to start, any stops to buffer, dropped frames, and the network against what the file needs.</string>
     <string name="guide_when_server_converts_server">When the server converts, Server reported shows what it really did and whether it keeps up.</string>
     <string name="guide_tv_receiver_check">TV &amp; receiver check</string>
-    <string name="guide_settings_tools_tv_receiver">Settings → Tools → TV &amp; receiver check plays short clips from your server (they come with the Nitrate Companion plugin), each about 20 seconds: HDR10, Dolby Vision, HLG, and Dolby Digital, Dolby Digital Plus, Dolby TrueHD, DTS and 7.1 audio.</string>
+    <string name="guide_settings_tools_tv_receiver">Settings → Tools → Checkup → TV &amp; receiver check plays short clips from your server (they come with the Nitrate Companion plugin), each about 20 seconds: HDR10, Dolby Vision, HLG, and Dolby Digital, Dolby Digital Plus, Dolby TrueHD, DTS and 7.1 audio.</string>
     <string name="guide_choose_check_them_all">Choose Check them all, or one clip.</string>
     <string name="guide_picture_clips_watch_tv">Picture clips: watch for the TV's HDR or Dolby Vision badge, or its picture mode changing to an HDR one (open the TV's picture settings while it plays to check).</string>
     <string name="guide_sound_clips_watch_receiver">Sound clips: watch the receiver's display for the format, and listen: each speaker plays in turn as it is named on screen.</string>
     <string name="guide_say_what_you_saw">Say what you saw. Your answers are kept for this device and shown in How it plays, and What to do suggests any setting to change.</string>
     <string name="guide_dolby_vision_clip_shows">The Dolby Vision 5 clip shows green or purple colours when Dolby Vision is not being processed: that is the clip working, not a fault in the clip.</string>
     <string name="guide_audio_sync_check_your">Audio sync check with your phone</string>
-    <string name="guide_phone_android_iphone_settings">On a phone (Android or iPhone), Settings → Tools → Check with your phone times your TV's sound against its picture. Nitrate on the TV plays short clips of white flashes and beeps: in each way its sound can go out (decoded in stereo, 5.1 and 7.1, and each surround format sent untouched), at 60 and 50 Hz as well as a film's 24, and in HDR10, HLG, HDR10+, Dolby Vision and dual-layer Dolby Vision (profile 7, played as this TV plays it). The phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.</string>
+    <string name="guide_phone_android_iphone_settings">On a phone (Android or iPhone), Settings → Tools → Checkup → Check with your phone times your TV's sound against its picture. Nitrate on the TV plays short clips of white flashes and beeps: in each way its sound can go out (decoded in stereo, 5.1 and 7.1, and each surround format sent untouched), at 60 and 50 Hz as well as a film's 24, and in HDR10, HLG, HDR10+, Dolby Vision and dual-layer Dolby Vision (profile 7, played as this TV plays it). The phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.</string>
     <string name="guide_open_nitrate_tv_sit">Open Nitrate on the TV, sit where you watch, and point the phone's camera at the screen.</string>
     <string name="guide_choose_start_each_format">Choose Start. Each format plays for about half a minute, and the first is timed again at the end: Save is offered only when the two agree.</string>
     <string name="guide_also_listens_each_speaker">It also listens: each speaker in turn, and a few seconds of a film you have watched for the formats no clip can test. A format that played nothing gets a button to decode it on the TV instead.</string>
@@ -2887,14 +2886,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_tv_flashes_bright_white">The TV flashes bright white and beeps for several minutes: do not run it with anyone in the room who has photosensitive epilepsy or is sensitive to flashing light or loud sound.</string>
     <string name="guide_dts_hd_ma_dts">DTS-HD MA, DTS:X and Dolby Digital Plus with Atmos cannot be timed: no test clip can be made for them, so they get no correction. The check says which of yours these are.</string>
     <string name="guide_nothing_camera_sees_microphone">Nothing the camera sees or the microphone hears is kept or sent anywhere.</string>
-    <string name="guide_sound_timing_check">Sound Timing Check</string>
-    <string name="guide_settings_tools_sound_timing">Settings → Tools → Sound Timing Check plays a few minutes of each surround format this TV sends untouched to a receiver (DTS, Dolby TrueHD, Dolby Digital Plus, Dolby Digital), from a file in your library you have watched, audio only, and watches whether the sound keeps time. Some devices' timing drifts with some formats; those are decoded here from then on.</string>
+    <string name="guide_sound_timing_check">Passthrough timing check</string>
+    <string name="guide_settings_tools_sound_timing">Settings → Tools → Checkup → Passthrough timing check plays a few minutes of each surround format this TV sends untouched to a receiver (DTS, Dolby TrueHD, Dolby Digital Plus, Dolby Digital), from a file in your library you have watched, audio only, and watches whether the sound keeps time. Some devices' timing drifts with some formats; those are decoded here from then on.</string>
     <string name="guide_choose_start_leave_runs">Choose Start and leave it: it runs on its own, about 4 minutes a format.</string>
     <string name="guide_format_drifted_sent_untouched">A format that drifted sent untouched, and kept time decoded here, is set to decode here (or the server converts its audio when this TV cannot decode it).</string>
     <string name="guide_undo_beside_result_puts">Undo beside a result puts it back. How it plays quotes what it found.</string>
     <string name="guide_cannot_hear_delay_stays">It cannot hear a delay that stays the same all the way through: for that, use Audio sync in Picture &amp; Sound.</string>
     <string name="guide_playback_test">Playback test</string>
-    <string name="guide_settings_tools_playback_test">Settings → Tools → Playback test plays tiny samples of each video and audio format to find what this TV really decodes, then times one refresh-rate switch. Run it once, and again after a system update. Its results make How it plays and the overview more exact.</string>
+    <string name="guide_settings_tools_playback_test">Settings → Tools → Checkup → Playback test plays tiny samples of each video and audio format to find what this TV really decodes, then times one refresh-rate switch. Run it once, and again after a system update. Its results make How it plays and the overview more exact.</string>
     <string name="guide_hdr_looks_washed_out">HDR looks washed out or grey</string>
     <string name="guide_hdr_picture_badly_converted">This is an HDR picture badly converted to an ordinary (SDR) one. Path's Picture steps say who converted it.</string>
     <string name="guide_tone_mapped_sdr_server">"Tone-mapped to SDR by the server": your server converted it. Its reason says why: often HDR10 or Dolby Vision set to Server converts, or the display not reporting HDR.</string>
@@ -3361,7 +3360,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="rowstyle_poster">Posters</string>
     <string name="rowstyle_wide">Artwork</string>
     <string name="rowstyle_showcase">Showcase</string>
-    <string name="rowstyle_full_showcase">Full Showcase</string>
+    <string name="rowstyle_full_showcase">Full showcase</string>
     <string name="rowstyle_film_strip">Film strip</string>
     <string name="rowstyle_lightning">Lightning split</string>
     <string name="rowstyle_cressida">Cressida</string>
@@ -3425,7 +3424,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="row_continue_listening">Continue Listening</string>
     <string name="row_continue_reading">Continue Reading</string>
     <string name="row_continue_watching">Continue Watching</string>
-    <string name="row_favorites">Favorites</string>
+    <string name="row_favorites">Favourites</string>
     <string name="row_next_up">Next Up</string>
     <string name="row_not_read_yet">Not Read Yet</string>
     <string name="row_recently_added">Recently Added</string>
@@ -3435,7 +3434,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="row_latest_in">Latest in %1$s</string>
     <string name="row_because_you_watched_name">Because you watched %1$s</string>
     <string name="row_because_you_watched_slot">Because you watched…</string>
-    <string name="row_continue_and_next">Continue and Next Up</string>
+    <string name="row_continue_and_next">Continue Watching and Next Up</string>
     <!-- Row titles: Watching together -->
     <string name="row_watching_together">Watching together</string>
     <!-- Row titles: the job loading every library's latest row -->
@@ -3447,7 +3446,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="chat_pick_off">Off</string>
     <string name="chat_pick_on">On</string>
     <string name="chat_pick_replay">Replay %1$s</string>
-    <string name="chat_pick_replay_earlier">Replay an earlier thread</string>
+    <string name="chat_pick_replay_earlier">Replay an earlier conversation</string>
     <string name="chat_thread_started">Started %1$s</string>
     <!-- A watch group's conversation on its page -->
     <string name="partners_choice_group_page">Open the group page</string>
@@ -3465,7 +3464,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     </plurals>
     <string name="chat_no_messages">No messages</string>
     <string name="chat_line_replaying">Replaying %1$s</string>
-    <string name="chat_line_replaying_earlier">Replaying an earlier thread</string>
+    <string name="chat_line_replaying_earlier">Replaying an earlier conversation</string>
     <string name="chat_line_chat">Chat</string>
     <string name="chat_line_who">%1$s · %2$s</string>
     <string name="chat_shared_name">%1$s's chat · %2$s</string>
@@ -4058,7 +4057,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Movie night picks (core nights) -->
     <string name="night_then">then %1$s</string>
     <!-- SyncPlay, seasons, ambient, widgets and playlists (core) -->
-    <string name="syncplay_joined_group">Watching now together: %1$s</string>
+    <string name="syncplay_joined_group">Joined the SyncPlay group %1$s</string>
     <string name="syncplay_left_group">Left the group</string>
     <string name="syncplay_user_joined">%1$s joined</string>
     <string name="syncplay_user_left">%1$s left</string>
@@ -4071,13 +4070,13 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="season_to_watch">%1$d to watch</string>
     <string name="ambient_off">Off</string>
     <string name="ambient_after">After %1$d minutes</string>
-    <string name="ambient_continue">Continue watching</string>
+    <string name="ambient_continue">Continue Watching</string>
     <string name="ambient_up_next">Up next</string>
     <string name="ambient_new">New</string>
     <string name="ambient_library">From your library</string>
-    <string name="widget_continue">Continue watching</string>
+    <string name="widget_continue">Continue Watching</string>
     <string name="widget_continue_empty">Nothing half watched</string>
-    <string name="widget_next_up">Next up</string>
+    <string name="widget_next_up">Next Up</string>
     <string name="widget_next_up_empty">No next episodes</string>
     <string name="playlist_nothing_yet">Nothing to watch yet</string>
     <plurals name="playlist_all_watched">
@@ -4395,8 +4394,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="party_needs_newer_companion">Group Watch Sessions require a newer Nitrate Companion on the server.</string>
     <string name="party_pick_group">Pick a watch group to watch with.</string>
     <string name="party_other_title_running">Your group already has a Group Watch Session in progress for another title. Join it from the group's card, or end it first.</string>
-    <string name="report_no_log_kept">No log was kept for this title.</string>
-    <string name="report_nothing_to_send">There is nothing to send.</string>
     <string name="trackfix_not_made_by_nitrate">This is not a track Nitrate made.</string>
     <string name="not_signed_in">You are not signed in.</string>
     <string name="stiming_no_file">there was no file to play</string>
@@ -4421,7 +4418,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_channel_channel_needs_name">A channel needs a name.</string>
     <string name="srv_channel_no_such_channel">No such channel.</string>
     <string name="srv_channel_only_administrators_change_channels">Only administrators can change channels.</string>
-    <string name="srv_channel_programs_start_5_10_15">Programs can start on 5, 10, 15, 30 or 60-minute marks.</string>
+    <string name="srv_channel_programs_start_5_10_15">Programmes can start on 5, 10, 15, 30 or 60-minute marks.</string>
     <string name="srv_channel_slot_needs_days">The time slot "%1$s" needs days and a time of day.</string>
     <string name="srv_chat_message_empty">The message is empty.</string>
     <string name="srv_chat_not_watch_group_title">You are not in a watch group for this title.</string>
@@ -4777,7 +4774,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_details_standard_detail">The title and its facts at the left, over the picture.</string>
     <string name="dp_details_centred">Centred</string>
     <string name="dp_details_centred_detail">The title, its facts and its buttons centred on the page.</string>
-    <string name="dp_details_catalogue">Catalogue</string>
+    <string name="dp_details_catalogue">Catalog</string>
     <string name="dp_details_catalogue_detail">The file's technical details in a panel beside the title.</string>
     <string name="more_group_places">Go to</string>
     <string name="more_group_share">Save and share</string>

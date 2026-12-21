@@ -86,16 +86,9 @@ import dev.nitrate.mobile.ui.res.settings_rows_quick_connect
 import dev.nitrate.mobile.ui.res.settings_rows_approve_failed
 import dev.nitrate.mobile.ui.res.settings_rows_approved
 import dev.nitrate.mobile.ui.res.settings_rows_code
-import dev.nitrate.mobile.ui.res.settings_rows_copy
 import dev.nitrate.mobile.ui.res.settings_rows_crashed
 import dev.nitrate.mobile.ui.res.settings_rows_done
-import dev.nitrate.mobile.ui.res.settings_rows_forget
-import dev.nitrate.mobile.ui.res.settings_rows_report_failed
-import dev.nitrate.mobile.ui.res.settings_rows_report_saved
-import dev.nitrate.mobile.ui.res.settings_rows_report_where
-import dev.nitrate.mobile.ui.res.settings_rows_send_report
-import dev.nitrate.mobile.ui.res.settings_rows_send_report_row
-import dev.nitrate.mobile.ui.res.settings_rows_sending
+import dev.nitrate.mobile.ui.res.problem_reports_open
 import dev.nitrate.mobile.ui.res.settings_rows_sign_in_device
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
@@ -215,60 +208,25 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
     )
 }
 
-/** Sends what this device can play (and what Nitrate allows) to the server's logs, for diagnosing playback. */
-@Composable
-internal fun DeviceReportRow(actions: AppActions) {
-    val scope = rememberCoroutineScope()
-    var message by remember { mutableStateOf<String?>(null) }
-    val sendingText = stringResource(Res.string.settings_rows_sending)
-    ListItem(
-        modifier = Modifier.clickable {
-            message = sendingText
-            scope.launch {
-                message = actions.container.sendPlaybackReport().fold(
-                    { name -> getString(Res.string.settings_rows_report_saved, name) },
-                    { e -> getString(Res.string.settings_rows_report_failed, (e.said() ?: e::class.simpleName).toString()) },
-                )
-            }
-        },
-        headlineContent = { Text(stringResource(Res.string.settings_rows_send_report_row)) },
-        supportingContent = { Text(message ?: stringResource(Res.string.settings_rows_report_where)) },
-        trailingContent = { Chevron() },
-    )
-}
-
 /**
- * "Nitrate closed unexpectedly", only after it did: what went wrong (kept on this device, written as
- * it closed), to copy or save in the server's logs for a bug report, or forget.
+ * "Nitrate closed unexpectedly", only after it did: opens "Send a report…" with what went wrong in it
+ * (kept on this device, written as it closed; "See what's sent" shows it, Copy copies it), or Forget.
  */
 @Composable
 internal fun LastCrashRow(actions: AppActions) {
     var crash by remember { mutableStateOf(actions.container.lastCrash()) }
-    val text = crash ?: return
-    var open by remember { mutableStateOf(false) }
+    if (crash == null) return
     var sending by remember { mutableStateOf(false) }
-    val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     // Sent with everything else a report holds; the note is forgotten once it's on the server.
-    if (sending) SendReportDialog(actions.container, crash = true, onDismiss = { sending = false; crash = actions.container.lastCrash() })
-    ListItem(
-        modifier = Modifier.clickable { open = true },
-        headlineContent = { Text(stringResource(Res.string.settings_rows_crashed)) },
-        trailingContent = { Chevron() },
+    if (sending) SendReportDialog(
+        actions.container, crash = true,
+        onDismiss = { sending = false; crash = actions.container.lastCrash() },
+        onForget = { actions.container.clearLastCrash(); crash = null; sending = false },
     )
-    if (open) NitrateDialog(
-        onDismissRequest = { open = false },
-        title = { Text(stringResource(Res.string.settings_rows_crashed)) },
-        text = {
-            androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-            }
-        },
-        confirmButton = {
-            androidx.compose.foundation.layout.Row {
-                TextButton(onClick = { platform.copy(text, "Nitrate crash") }) { Text(stringResource(Res.string.settings_rows_copy)) }
-                TextButton(onClick = { open = false; sending = true }) { Text(stringResource(Res.string.settings_rows_send_report)) }
-            }
-        },
-        dismissButton = { TextButton(onClick = { actions.container.clearLastCrash(); crash = null; open = false }) { Text(stringResource(Res.string.settings_rows_forget)) } },
+    ListItem(
+        modifier = Modifier.clickable { sending = true },
+        headlineContent = { Text(stringResource(Res.string.settings_rows_crashed)) },
+        supportingContent = { Text(stringResource(Res.string.problem_reports_open)) },
+        trailingContent = { Chevron() },
     )
 }

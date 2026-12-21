@@ -44,13 +44,18 @@ fun PlaybackFixDialog(
     onFix: (PlaybackFix) -> Unit,
     onDismiss: () -> Unit,
     canApply: (PlaybackFix) -> Boolean = { true },
-    /** Saves the last playback's log of this title in the server's logs (only when one is kept on the device). */
-    sendLog: (suspend () -> Result<String>)? = null,
+    /** "Send a report…" (the report panel, the last playback's log in it), where a report can be sent from (null: none). */
+    report: dev.nitrate.android.AppContainer? = null,
+    /** The playback on screen, when the fixer is opened from the player. */
+    playing: (() -> dev.nitrate.android.PlayerReport)? = null,
 ) {
     val focus = remember { FocusRequester() }
-    val logScope = androidx.compose.runtime.rememberCoroutineScope()
-    val context = LocalContext.current
-    var logMessage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var reporting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<dev.nitrate.android.PlayerReport?>(null) }
+    var reportOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (reportOpen && report != null) {
+        dev.nitrate.tv.ui.settings.SendReportPanel(report, onDismiss = { reportOpen = false; reporting = null }, playing = reporting)
+        return
+    }
     // Focus starts on the first fix that can be applied here, else on Close.
     val firstFix = diagnosis?.findings?.flatMap { it.fixes }?.firstOrNull(canApply)
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 680) {
@@ -107,20 +112,12 @@ fun PlaybackFixDialog(
                                 }
                             }
                         }
-                        if (sendLog != null) item {
+                        if (report != null) item {
                             ListItem(
                                 selected = false,
-                                onClick = {
-                                    logMessage = context.getString(R.string.playback_fix_sending)
-                                    logScope.launch {
-                                        logMessage = sendLog().fold(
-                                            { name -> context.getString(R.string.playback_fix_log_saved, name) },
-                                            { e -> context.getString(R.string.playback_fix_log_failed, (e.said() ?: e::class.simpleName).toString()) },
-                                        )
-                                    }
-                                },
-                                headlineContent = { Text(stringResource(R.string.playback_fix_send_log)) },
-                                supportingContent = { Text(logMessage ?: stringResource(R.string.playback_fix_to_server_logs)) },
+                                onClick = { reporting = playing?.invoke(); reportOpen = true },
+                                headlineContent = { Text(stringResource(R.string.send_report_open)) },
+                                supportingContent = { Text(stringResource(R.string.settings_hub_report_detail)) },
                             )
                         }
                         item {

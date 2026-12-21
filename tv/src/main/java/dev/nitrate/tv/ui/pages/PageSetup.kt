@@ -60,48 +60,6 @@ import dev.nitrate.tv.R
 private val Padding = 58.dp
 
 /**
- * Settings → Display → Pages: every page with a look of its own to set (Home, each library, More
- * from… pages), each saying how it's laid out and its theme. Each opens that page's Customize panel at
- * This page (its sections, theme, background and layout): the same choices as on the page itself, not
- * a second copy of them.
- */
-@Composable
-fun PageSetupScreen(container: AppContainer) {
-    val first = remember { FocusRequester() }
-    val prefs = rememberStoredPrefs(container)
-    val libraries by produceState(emptyList<MediaItem>()) { value = runCatching { container.server.views() }.getOrDefault(emptyList()) }
-    val shown = libraries.filter { it.collection != CollectionKind.LIVE_TV && it.collection != CollectionKind.PLAYLISTS }
-    @Composable
-    fun summary(key: String) = listOf(
-        if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, key)) stringResource(R.string.page_setup_own_layout) else stringResource(R.string.page_setup_default_layout),
-        stringResource(R.string.page_setup_theme_line, (prefs.pageThemes[key] ?: PageTheme.NONE).label.text()),
-    ).joinToString(" · ")
-    var customizing by remember { mutableStateOf<String?>(null) }
-    @Composable
-    fun PageLine(key: String, name: String, modifier: Modifier = Modifier) = ListItem(
-        selected = false, onClick = { customizing = key },
-        headlineContent = { Text(name) },
-        supportingContent = { Text(summary(key)) },
-        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
-        modifier = modifier,
-    )
-    LazyColumn(contentPadding = PaddingValues(horizontal = Padding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize()) {
-        item { SetupHeader(stringResource(R.string.page_setup_pages), null) }
-        item { PageLine(PageKeys.HOME, stringResource(R.string.page_setup_home), Modifier.focusRequester(first)) }
-        items(shown, key = { it.id }) { lib -> PageLine(PageKeys.library(lib.id), lib.name) }
-        // The pages a title's studio, year or cast open: one look for them all.
-        item { PageLine(PageKeys.MORE_FROM, stringResource(R.string.page_setup_more_from)) }
-    }
-    customizing?.let { key ->
-        CustomizePanel(container, key, CustomizeRequest(null, null, CustomizeSection.PAGE), only = setOf(CustomizeSection.PAGE)) { customizing = null }
-    }
-    // Onto Home as the page opens (the list places its lines a frame or two later: asked until it's there).
-    LaunchedEffect(Unit) {
-        repeat(20) { kotlinx.coroutines.android.awaitFrame(); if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(50) }
-    }
-}
-
-/**
  * Home's setup, laid out like a library's: its theme, then its tabs. "Home" (its own rows) comes
  * first and always shows; the user's own pages follow, shown as tabs when switched on (pinned), and
  * "Add your own section" makes a new one.

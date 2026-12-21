@@ -34,22 +34,19 @@
     <string name="watch_partners_binge">Binge</string>
     <string name="watch_partners_ask_group">Ask the group</string>
     <string name="watch_partners_invite_schedule">The group's schedule</string>
-    <string name="watch_partners_screen_title">Watch groups</string>
+    <string name="watch_partners_screen_title">Invites and privacy</string>
     <string name="watch_partners_private">Keep me private</string>
     <string name="watch_partners_private_by_admin">Set by your server's admin</string>
     <string name="watch_partners_private_detail">Not listed or searchable</string>
     <string name="watch_partners_invitations">Invitations for you</string>
     <string name="watch_partners_would_see_you">Would see you: %1$s</string>
     <string name="watch_partners_answer">Answer ›</string>
-    <string name="watch_partners_your_groups">Your groups</string>
     <string name="watch_partners_start">Watch something with someone</string>
     <string name="watch_partners_loading">Loading…</string>
     <string name="watch_partners_no_groups">No groups yet.</string>
     <string name="watch_partners_asks">%1$s asks: %2$s</string>
     <string name="watch_partners_group_session">Group Watch Session</string>
-    <string name="watch_partners_schedule">Schedule</string>
-    <string name="watch_partners_invite_someone">Invite someone</string>
-    <string name="watch_partners_leave">Leave</string>
+    <string name="watch_partners_leave">Leave the group</string>
     <string name="watch_partners_waiting">Waiting for an answer</string>
     <string name="watch_partners_outgoing_line">%1$s with %2$s</string>
     <string name="watch_partners_from_titles">%1$s: %2$s</string>
@@ -65,8 +62,8 @@
     <string name="watch_partners_ask_title">Ask %1$s to watch together</string>
     <string name="watch_partners_ask_when">When?</string>
     <string name="watch_partners_back">Back</string>
-    <string name="watch_partners_together_on">Together on</string>
-    <string name="watch_partners_together_off">Together off</string>
+    <string name="watch_partners_together_on">Keep pace on</string>
+    <string name="watch_partners_together_off">Keep pace off</string>
     <string name="watch_partners_find_hint">Find a show, film, playlist or collection</string>
     <string name="watch_partners_picked">Picked: %1$s</string>
     <string name="watch_partners_found">Found</string>
@@ -510,14 +507,7 @@
     <string name="settings_rows_approved">Approved</string>
     <string name="settings_rows_approve_failed">Could not approve that code</string>
     <string name="settings_rows_approve">Approve</string>
-    <string name="settings_rows_sending">Sending…</string>
-    <string name="settings_rows_report_saved">Saved on your server as %1$s (Jellyfin Dashboard → Logs)</string>
-    <string name="settings_rows_report_failed">Could not send: %1$s</string>
-    <string name="settings_rows_send_report_row">Send device report</string>
-    <string name="settings_rows_report_where">To your server's logs</string>
     <string name="settings_rows_crashed">Nitrate closed unexpectedly</string>
-    <string name="settings_rows_copy">Copy</string>
-    <string name="settings_rows_send_report">Send report</string>
     <string name="settings_rows_forget">Forget</string>
 
     <!-- DisplayProfiles.kt: choosing and managing display profiles -->
@@ -686,6 +676,17 @@
     <string name="player_ios_audio">Audio</string>
     <string name="player_ios_subtitles">Subtitles</string>
     <string name="player_ios_more">More</string>
+    <string name="player_ios_chapters">Chapters</string>
+    <string name="player_ios_lyrics">Lyrics</string>
+    <string name="player_ios_hide_lyrics">Hide lyrics</string>
+    <string name="player_ios_write">Write beside the video</string>
+    <string name="player_ios_find_subtitles">Find subtitles</string>
+    <string name="player_ios_find_subtitles_more">Find subtitles…</string>
+    <string name="player_ios_find_subtitles_detail">Search the server's subtitle providers</string>
+    <string name="player_ios_play_on">Play on</string>
+    <string name="player_ios_play_on_more">Play on…</string>
+    <string name="player_ios_play_on_detail">Carry on watching on a TV or another device</string>
+    <string name="player_ios_send_report">Send a report…</string>
     <string name="player_ios_keeps_buffering">It keeps buffering</string>
     <string name="player_ios_play">Play</string>
     <string name="player_ios_pause">Pause</string>
@@ -702,7 +703,7 @@
     <string name="player_ios_minutes">%1$d min</string>
     <string name="player_ios_end_of_this">End of this</string>
     <string name="player_ios_second_subtitles">Second subtitles</string>
-    <string name="player_ios_how_it_plays">How it plays</string>
+    <string name="player_ios_how_it_plays">Playback info</string>
     <string name="player_ios_playing">Playing</string>
     <string name="player_ios_player">Player</string>
     <string name="player_ios_apple_player">Apple's player</string>

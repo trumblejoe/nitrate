@@ -1,9 +1,10 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.problem_reports_open
+
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.core.playback.forLook
-import dev.nitrate.android.sendPlaybackReport
 import dev.nitrate.android.playbackReport
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.nitrate.android.playback.PlaybackSession
+import dev.nitrate.android.report
 import dev.nitrate.android.playback.runTestPlay
 import dev.nitrate.core.model.PlayMethod
 import dev.nitrate.core.model.StreamKind
@@ -106,16 +108,12 @@ import dev.nitrate.mobile.ui.res.player_screen_fix_sync
 import dev.nitrate.mobile.ui.res.player_screen_hide_lyrics
 import dev.nitrate.mobile.ui.res.player_screen_info
 import dev.nitrate.mobile.ui.res.player_screen_keeps_buffering
-import dev.nitrate.mobile.ui.res.player_screen_log_failed
-import dev.nitrate.mobile.ui.res.player_screen_log_saved
 import dev.nitrate.mobile.ui.res.player_screen_log_share_title
 import dev.nitrate.mobile.ui.res.player_screen_log_subject
 import dev.nitrate.mobile.ui.res.player_screen_lyrics
 import dev.nitrate.mobile.ui.res.player_screen_media_info
 import dev.nitrate.mobile.ui.res.player_screen_more
 import dev.nitrate.mobile.ui.res.player_screen_path
-import dev.nitrate.mobile.ui.res.player_screen_send_log
-import dev.nitrate.mobile.ui.res.player_screen_sending
 import dev.nitrate.mobile.ui.res.player_screen_share
 import dev.nitrate.mobile.ui.res.player_screen_subtitles
 import dev.nitrate.mobile.ui.res.player_screen_test_play_left
@@ -181,6 +179,9 @@ actual fun PlayerScreen(
         }
     }
     var logMessage by remember { mutableStateOf<String?>(null) }
+    // "Send a report…" from Info: this playback as it was when pressed.
+    var reportOf by remember { mutableStateOf<dev.nitrate.android.PlayerReport?>(null) }
+    reportOf?.let { r -> SendReportDialog(actions.container, onDismiss = { reportOf = null }, playing = r) }
     val logScope = rememberCoroutineScope()
     val thisDevice = stringResource(Res.string.player_screen_this_device)
     val session = remember(itemId) {
@@ -636,6 +637,8 @@ actual fun PlayerScreen(
                 error = null,
                 onFix = { fix -> session.applyFix(fix); dialog = PlayerDialog.NONE },
                 onDismiss = { dialog = PlayerDialog.NONE },
+                report = actions.container,
+                playing = { session.report() },
             )
         }
         dialog == PlayerDialog.MEDIA_INFO -> {
@@ -700,18 +703,9 @@ actual fun PlayerScreen(
             },
             confirmButton = { TextButton(onClick = { dialog = PlayerDialog.NONE }) { Text(stringResource(Res.string.close)) } },
             dismissButton = {
-                val sendingNote = stringResource(Res.string.player_screen_sending)
                 Row {
-                    // A report of this playback: to the Jellyfin server's logs, or out through the share sheet.
-                    TextButton(onClick = {
-                        logMessage = sendingNote
-                        logScope.launch {
-                            logMessage = actions.container.sendPlaybackReport(session).fold(
-                                { name -> getString(Res.string.player_screen_log_saved, name) },
-                                { e -> getString(Res.string.player_screen_log_failed, (e.said() ?: e::class.simpleName).toString()) },
-                            )
-                        }
-                    }) { Text(stringResource(Res.string.player_screen_send_log)) }
+                    // A report with this playback in it (the one report dialog), or this playback's report out through the share sheet.
+                    TextButton(onClick = { reportOf = session.report() }) { Text(stringResource(Res.string.problem_reports_open)) }
                     TextButton(onClick = {
                         logScope.launch {
                             val text = actions.container.playbackReport(session)

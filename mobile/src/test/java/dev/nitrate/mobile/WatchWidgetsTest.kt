@@ -27,8 +27,8 @@ class WatchWidgetsTest {
             WidgetCard("e1", "Gate Weave", "S2 · E5", 0.4f, "Gate Weave, season 2, episode 5"),
             WidgetCard("m1", "The Night Reel", "2019", null, "The Night Reel, 2019"),
         )
-        provideComposable { Content(context, WidgetKind.CONTINUE, Shown(cards.map { it to null }, null).apply { title = "Continue watching" }) }
-        onNode(hasText("Continue watching")).assertExists()
+        provideComposable { Content(context, WidgetKind.CONTINUE, Shown(cards.map { it to null }, null).apply { title = "Continue Watching" }) }
+        onNode(hasText("Continue Watching")).assertExists()
         onNode(hasText("Gate Weave")).assertExists()
         onNode(hasText("S2 · E5")).assertExists()
         // Never the episode's own name: a home screen shouldn't spoil.
@@ -38,8 +38,8 @@ class WatchWidgetsTest {
 
     @Test fun emptySaysWhy() = runGlanceAppWidgetUnitTest {
         setAppWidgetSize(DpSize(200.dp, 120.dp))
-        provideComposable { Content(context, WidgetKind.NEXT_UP, Shown(emptyList(), "Open Nitrate to sign in").apply { title = "Next up" }) }
-        onNode(hasText("Next up")).assertExists()
+        provideComposable { Content(context, WidgetKind.NEXT_UP, Shown(emptyList(), "Open Nitrate to sign in").apply { title = "Next Up" }) }
+        onNode(hasText("Next Up")).assertExists()
         onNode(hasText("Open Nitrate to sign in")).assertExists()
     }
 }

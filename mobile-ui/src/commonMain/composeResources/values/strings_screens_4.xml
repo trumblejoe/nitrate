@@ -29,7 +29,7 @@
     <string name="downloads_trip_this_device">this %1$s</string>
     <string name="downloads_trip_device">device</string>
     <string name="downloads_trip_plan">Plan a trip</string>
-    <string name="downloads_trip_past">Past trips</string>
+    <string name="downloads_trip_past">All trips</string>
     <string name="downloads_empty">Nothing downloaded yet</string>
     <string name="downloads_remove_delete_title">Delete download?</string>
     <string name="downloads_remove_cancel_title">Cancel download?</string>
@@ -76,6 +76,11 @@
     <string name="downloads_action_downloaded">Downloaded</string>
     <string name="downloads_action_downloading">Downloading</string>
     <string name="downloads_smart_title">Keep %1$s</string>
+    <string name="downloads_as_you_watch">Download as you watch</string>
+    <plurals name="downloads_as_you_watch_on">
+        <item quantity="one">Downloading as you watch: the next episode</item>
+        <item quantity="other">Downloading as you watch: the next %1$d episodes</item>
+    </plurals>
     <string name="downloads_smart_episodes">Episodes to keep</string>
     <string name="downloads_smart_quality">Quality</string>
     <string name="downloads_smart_keep_watched">Keep watched ones</string>
@@ -292,7 +297,7 @@
     <string name="channels_number">Channel %1$d</string>
     <string name="channels_section_lineup">Lineup</string>
     <string name="channels_section_turns">Taking turns</string>
-    <string name="channels_section_start">Programs start</string>
+    <string name="channels_section_start">Programmes start</string>
     <string name="channels_section_slots">Time slots</string>
     <string name="channels_slot_summary">%1$s · %2$d in lineup</string>
     <string name="channels_remove">Remove</string>
@@ -326,7 +331,7 @@
     <string name="library_screens_load_failed">Could not load the library</string>
     <string name="library_screens_no_collections">No collections on this server yet.</string>
     <string name="library_screens_no_music_playlists">No music playlists yet.</string>
-    <string name="library_screens_edit_page">Edit this page</string>
+    <string name="library_screens_edit_page">Edit rows</string>
     <string name="library_screens_all_watched">All watched</string>
     <string name="library_screens_unwatched">%1$d unwatched</string>
     <string name="library_screens_change_failed">Could not change the playlist</string>
@@ -361,7 +366,7 @@
     <string name="library_screens_rename">Rename</string>
     <string name="library_screens_delete_playlist">Delete playlist</string>
 
-    <!-- Settings → Tools → Check with your phone -->
+    <!-- Settings → Tools → Checkup → Check with your phone -->
     <string name="phone_check_which_both">Both</string>
     <string name="phone_check_which_tv_check">Only the TV &amp; receiver check</string>
     <string name="phone_check_which_audio_sync">Only audio sync</string>
@@ -589,10 +594,6 @@
     <string name="playback_fix_nothing_here">Nothing on this device can change that.</string>
     <string name="playback_fix_for_admin">For your server's admin: %1$s</string>
     <string name="playback_fix_choose_in_player">Choose this in the player.</string>
-    <string name="playback_fix_sending">Sending…</string>
-    <string name="playback_fix_sent">Saved on your server as %1$s (Jellyfin Dashboard → Logs)</string>
-    <string name="playback_fix_send_failed">Could not send it: %1$s</string>
-    <string name="playback_fix_send_log">Send the log from the last attempt</string>
     <string name="playback_fix_media_info">Media info</string>
 
     <!-- Remote: Group Watch Session -->
@@ -642,6 +643,7 @@
 
     <!-- Checking how things play (guide) -->
     <string name="guide_screen_title">Checking how things play</string>
+    <string name="guide_screen_go_to">Go to %1$s</string>
 
     <!-- Library health -->
     <string name="library_health_read_failed">Could not read the library</string>
@@ -706,7 +708,7 @@
     <string name="player_desktop_lyrics">Lyrics</string>
     <string name="player_desktop_write">Write beside the video (Ctrl+E)</string>
     <string name="player_desktop_chapters">Chapters</string>
-    <string name="player_desktop_info">Info</string>
+    <string name="player_desktop_info">Playback info</string>
     <string name="player_desktop_more">More</string>
     <string name="player_desktop_timeline">Timeline</string>
     <string name="player_desktop_timeline_state">%1$s of %2$s</string>
@@ -728,13 +730,9 @@
     <string name="player_desktop_info_path">Path: from the file to the screen</string>
     <string name="player_desktop_info_stuttering">Stuttering? Convert</string>
     <string name="player_desktop_info_why_converting">Why is it converting? Fix it</string>
-    <string name="player_desktop_sending">Sending…</string>
-    <string name="player_desktop_sent">Saved on your server as %1$s (Jellyfin Dashboard → Logs)</string>
-    <string name="player_desktop_send_failed">Could not send: %1$s</string>
-    <string name="player_desktop_send_log">Send log</string>
     <string name="player_desktop_copied_log">Copied the playback log</string>
     <string name="player_desktop_copy">Copy</string>
-    <string name="layouts_next_up">Next up</string>
+    <string name="layouts_next_up">Next episode</string>
     <string name="layouts_stat_seasons">Seasons</string>
     <string name="layouts_stat_episodes">Episodes</string>
     <string name="layouts_stat_rating">Rating</string>
@@ -749,7 +747,7 @@
     <string name="group_page_watch_group">Watch group · %1$s</string>
     <string name="group_page_watch_together">Watch together</string>
     <string name="group_page_schedule">Schedule</string>
-    <string name="group_page_invite">Invite</string>
+    <string name="group_page_invite">Invite someone</string>
     <string name="group_page_add_titles">Add titles</string>
     <string name="group_page_leave">Leave the group</string>
     <string name="group_page_conversation">Conversation</string>
@@ -772,10 +770,35 @@
     <string name="group_page_message_choices">React or reply</string>
     <string name="group_page_reaction_yours">Includes yours</string>
     <string name="group_page_not_found">This watch group is no longer available.</string>
-    <string name="group_page_open_group">Open the group page</string>
     <string name="viewing_group_page">Group page</string>
     <string name="watch_groups_card">%1$s, with %2$s</string>
-    <string name="watch_groups_manage">Manage watch groups</string>
+    <string name="you_title">You</string>
+    <string name="you_back">Back</string>
+    <string name="you_your_year">Your year</string>
+    <string name="you_your_year_detail">What you watched this year, in numbers</string>
+    <string name="you_diary">Watch diary</string>
+    <string name="you_diary_detail">Everything you finished, with ratings and notes</string>
+    <string name="you_trips">Packing for a trip</string>
+    <string name="you_trips_detail">Titles to take with you on a trip</string>
+    <string name="you_watch_groups">Watch groups</string>
+    <string name="you_watch_groups_none">Watch something with someone</string>
+    <plurals name="you_watch_groups_count">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
+    <string name="you_downloads">Downloads</string>
+    <string name="you_downloads_none">Nothing downloaded yet</string>
+    <plurals name="you_downloads_count">
+        <item quantity="one">%1$d download on this device</item>
+        <item quantity="other">%1$d downloads on this device</item>
+    </plurals>
+    <string name="watch_groups_title">Watch groups</string>
+    <string name="watch_partners_no_invitations">No invitations are waiting.</string>
+    <plurals name="watch_groups_invitations_waiting">
+        <item quantity="one">%1$d invitation is waiting.</item>
+        <item quantity="other">%1$d invitations are waiting.</item>
+    </plurals>
+    <string name="watch_groups_manage">Invites and privacy</string>
     <string name="watch_groups_heading_one">Group page</string>
     <string name="watch_groups_heading_many">Group pages</string>
 </resources>

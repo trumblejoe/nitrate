@@ -217,6 +217,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                     if (LocalNavRail.current) Spacer(Modifier.weight(1f)) else Wordmark(Modifier.weight(1f))
                     IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.home_screen_edit_home), tint = onPage()) }
                     IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage()) }
+                    YouButton(actions)
                 }
                 }
               }

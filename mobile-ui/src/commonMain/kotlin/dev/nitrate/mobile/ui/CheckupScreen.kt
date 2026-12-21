@@ -36,6 +36,11 @@ import dev.nitrate.mobile.ui.res.checkup_screen_device_plays
 import dev.nitrate.mobile.ui.res.checkup_screen_disagree
 import dev.nitrate.mobile.ui.res.checkup_screen_group_formats
 import dev.nitrate.mobile.ui.res.checkup_screen_group_new
+import dev.nitrate.mobile.ui.res.checkup_screen_group_more
+import dev.nitrate.mobile.ui.res.settings_screen_device_plays
+import dev.nitrate.mobile.ui.res.settings_screen_device_plays_detail
+import dev.nitrate.mobile.ui.res.settings_screen_guide
+import dev.nitrate.mobile.ui.res.settings_screen_overview
 import dev.nitrate.mobile.ui.res.checkup_screen_group_outputs
 import dev.nitrate.mobile.ui.res.checkup_screen_group_this_device
 import dev.nitrate.mobile.ui.res.checkup_screen_group_tv
@@ -74,12 +79,14 @@ fun CheckupScreen(actions: AppActions) {
     }
     val phoneChecks = dev.nitrate.mobile.platform.rememberSyncMeter() != null || dev.nitrate.mobile.platform.rememberCheckWatcher() != null
     var confirmUndo by remember { mutableStateOf(false) }
+    val openSettings = rememberOpenSettingsPage(actions)
     val groupThisDevice = stringResource(Res.string.checkup_screen_group_this_device)
     val groupFormats = stringResource(Res.string.checkup_screen_group_formats)
     val groupOutputs = stringResource(Res.string.checkup_screen_group_outputs)
     val groupTv = stringResource(Res.string.checkup_screen_group_tv)
     val groupNew = stringResource(Res.string.checkup_screen_group_new)
     val groupUndo = stringResource(Res.string.checkup_screen_group_undo)
+    val groupMore = stringResource(Res.string.checkup_screen_group_more)
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
@@ -94,7 +101,7 @@ fun CheckupScreen(actions: AppActions) {
         if (items.isNotEmpty()) group(groupThisDevice)
         items(items, key = { it.part.id }) { item ->
             ListItem(
-                modifier = Modifier.clickable { if (item.part == CheckupPart.SPEAKERS) actions.nav.navigate(SettingsPageRoute(SettingsPage.SOUND.name)) },
+                modifier = Modifier.clickable { if (item.part == CheckupPart.SPEAKERS) openSettings(SettingsPage.SOUND) },
                 headlineContent = { Text(item.part.title.text()) },
                 supportingContent = { Text(item.reasons.ifEmpty { listOf(item.part.covers) }.joined().text()) },
                 trailingContent = { Text(if (item.due) item.state.label.text() else "›", color = MaterialTheme.colorScheme.primary) },
@@ -151,6 +158,30 @@ fun CheckupScreen(actions: AppActions) {
                     trailingContent = { Chevron() },
                 )
             }
+        }
+        // Every other check lives here too, not in Tools (docs/map.md).
+        group(groupMore)
+        item {
+            ListItem(
+                modifier = Modifier.clickable { actions.nav.navigate(DevicePlaysRoute) },
+                headlineContent = { Text(stringResource(Res.string.settings_screen_device_plays)) },
+                supportingContent = { Text(stringResource(Res.string.settings_screen_device_plays_detail)) },
+                trailingContent = { Chevron() },
+            )
+        }
+        item {
+            ListItem(
+                modifier = Modifier.clickable { actions.nav.navigate(PlaybackOverviewRoute) },
+                headlineContent = { Text(stringResource(Res.string.settings_screen_overview)) },
+                trailingContent = { Chevron() },
+            )
+        }
+        item {
+            ListItem(
+                modifier = Modifier.clickable { actions.nav.navigate(GuideRoute) },
+                headlineContent = { Text(stringResource(Res.string.settings_screen_guide)) },
+                trailingContent = { Chevron() },
+            )
         }
         val s = settings
         val snap = snapshot

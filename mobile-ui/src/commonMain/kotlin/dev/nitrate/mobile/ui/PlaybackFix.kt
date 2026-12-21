@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.problem_reports_open
+
 import dev.nitrate.android.words.saidText
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
@@ -35,10 +37,6 @@ import dev.nitrate.mobile.ui.res.playback_fix_for_admin
 import dev.nitrate.mobile.ui.res.playback_fix_media_info
 import dev.nitrate.mobile.ui.res.playback_fix_nothing_here
 import dev.nitrate.mobile.ui.res.playback_fix_on_device
-import dev.nitrate.mobile.ui.res.playback_fix_send_failed
-import dev.nitrate.mobile.ui.res.playback_fix_send_log
-import dev.nitrate.mobile.ui.res.playback_fix_sending
-import dev.nitrate.mobile.ui.res.playback_fix_sent
 import dev.nitrate.mobile.ui.res.playback_fix_title
 import dev.nitrate.mobile.ui.res.server_unreachable
 import kotlinx.coroutines.launch
@@ -58,11 +56,18 @@ fun PlaybackFixDialog(
     canApply: (PlaybackFix) -> Boolean = { true },
     /** Opens the extended media information, when there's a file to describe. */
     onMediaInfo: (() -> Unit)? = null,
-    /** Saves the last playback's log of this title in the server's logs (only when one is kept on the device). */
-    sendLog: (suspend () -> Result<String>)? = null,
+    /** "Send a report…" (the one report dialog; the last playback's log is in it when kept), null: not offered. */
+    report: dev.nitrate.android.AppContainer? = null,
+    /** The playback on screen, when the fixer is opened from a player. */
+    playing: (suspend () -> dev.nitrate.android.PlayerReport)? = null,
 ) {
-    val logScope = rememberCoroutineScope()
-    var logMessage by remember { mutableStateOf<String?>(null) }
+    val reportScope = rememberCoroutineScope()
+    var reportOpen by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf<dev.nitrate.android.PlayerReport?>(null) }
+    if (reportOpen && report != null) {
+        SendReportDialog(report, onDismiss = { reportOpen = false; reporting = null }, playing = reporting)
+        return
+    }
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(diagnosis?.quality?.label?.text() ?: stringResource(Res.string.playback_fix_title)) },
@@ -108,20 +113,8 @@ fun PlaybackFixDialog(
                             }
                         }
                     }
-                    if (sendLog != null) item {
-                        Column(Modifier.padding(top = 12.dp)) {
-                            val sending = stringResource(Res.string.playback_fix_sending)
-                            OutlinedButton(onClick = {
-                                logMessage = sending
-                                logScope.launch {
-                                    logMessage = sendLog().fold(
-                                        { name -> getString(Res.string.playback_fix_sent, name) },
-                                        { e -> getString(Res.string.playback_fix_send_failed, (e.said() ?: e::class.simpleName).toString()) },
-                                    )
-                                }
-                            }) { Text(stringResource(Res.string.playback_fix_send_log)) }
-                            logMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)) }
-                        }
+                    if (report != null) item {
+                        OutlinedButton(onClick = { reportScope.launch { reporting = playing?.invoke(); reportOpen = true } }, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(Res.string.problem_reports_open)) }
                     }
                 }
             }
@@ -153,6 +146,6 @@ fun CheckPlaybackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> U
         onDismiss = onDismiss,
         canApply = { it is PlaybackFix.Change || it is PlaybackFix.UseVersion },
         onMediaInfo = { info = true }.takeIf { plan != null },
-        sendLog = actions.container.takeIf { it.lastPlaybackLog(item.id) != null }?.let { c -> { c.sendLastPlaybackLog(item.id) } },
+        report = actions.container,
     )
 }

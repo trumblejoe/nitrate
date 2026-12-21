@@ -202,6 +202,22 @@ fun NitrateTab(selected: Boolean, onClick: () -> Unit, text: @Composable () -> U
         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
+/**
+ * Tabs inside a task (Live TV, Manage item, Server admin, the writing story, the row builder,
+ * Customize's scopes, Add to a list): one look everywhere. Fixed and sharing the width when there
+ * are three or fewer, scrolling beyond that (Material's guidance), always see-through over the page
+ * or the glass, with the same indicator and line under them.
+ */
+@Composable
+fun TaskTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, edge: androidx.compose.ui.unit.Dp = ScreenPadding) {
+    val index = selected.coerceIn(0, (labels.size - 1).coerceAtLeast(0))
+    val tabs: @Composable () -> Unit = {
+        labels.forEachIndexed { i, label -> NitrateTab(i == index, onClick = { onSelect(i) }) { androidx.compose.material3.Text(label, maxLines = 1) } }
+    }
+    if (labels.size <= 3) androidx.compose.material3.PrimaryTabRow(selectedTabIndex = index, modifier = modifier, containerColor = androidx.compose.ui.graphics.Color.Transparent, tabs = tabs)
+    else androidx.compose.material3.PrimaryScrollableTabRow(selectedTabIndex = index, modifier = modifier, containerColor = androidx.compose.ui.graphics.Color.Transparent, edgePadding = edge, tabs = tabs)
+}
+
 /** The one title style for dialogs and sheets, so every glass surface reads the same. */
 @Composable
 fun glassTitleStyle(): androidx.compose.ui.text.TextStyle =

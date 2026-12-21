@@ -84,6 +84,19 @@ import dev.nitrate.mobile.ui.res.subtitle_look_mine
 import dev.nitrate.mobile.ui.res.subtitle_look_smart
 import dev.nitrate.mobile.ui.res.subtitle_look_smart_mine
 import dev.nitrate.mobile.ui.res.subtitle_look_title
+import dev.nitrate.mobile.ui.res.player_ios_chapters
+import dev.nitrate.mobile.ui.res.player_ios_lyrics
+import dev.nitrate.mobile.ui.res.player_ios_hide_lyrics
+import dev.nitrate.mobile.ui.res.player_ios_write
+import dev.nitrate.mobile.ui.res.player_ios_find_subtitles
+import dev.nitrate.mobile.ui.res.player_ios_find_subtitles_more
+import dev.nitrate.mobile.ui.res.player_ios_find_subtitles_detail
+import dev.nitrate.mobile.ui.res.player_ios_play_on
+import dev.nitrate.mobile.ui.res.player_ios_play_on_more
+import dev.nitrate.mobile.ui.res.player_ios_play_on_detail
+import dev.nitrate.mobile.ui.res.player_ios_send_report
+import dev.nitrate.mobile.platform.PlatformBackHandler
+import androidx.compose.material.icons.filled.Edit
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -224,17 +237,38 @@ actual fun PlayerScreen(
         play = { session.play() }, pause = { session.pause() }, seekTo = { session.seekTo(it) },
     )
 
+    // The writing pane beside the picture (Writing plugin), as on the other players.
+    val enabledPlugins by container.plugins.enabledIds.collectAsState(emptySet())
+    val canWrite = testPlay == null && clipEndMs == null && dev.nitrate.core.writing.WritingPlugin.id in enabledPlugins
+    var writing by remember { mutableStateOf(false) }
+    // A song's lyrics, when the server has them; shown over the picture when asked for.
+    val lyrics by androidx.compose.runtime.produceState<dev.nitrate.core.music.Lyrics?>(null, item?.id) {
+        value = item?.takeIf { it.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO }?.let { runCatching { actions.server.lyrics(it.id) }.getOrNull() }
+    }
+    var showLyrics by remember { mutableStateOf(false) }
+    var chapters by remember { mutableStateOf(false) }
+    var reportOf by remember { mutableStateOf<dev.nitrate.android.PlayerReport?>(null) }
+    PlatformBackHandler(enabled = writing && !chatPane) { writing = false }
+
     PlayerLayout(
-        writing = chatPane,
-        split = dev.nitrate.core.playback.WritingSplit.AUTO,
+        writing = chatPane || (writing && canWrite && !easy),
+        split = if (chatPane) dev.nitrate.core.playback.WritingSplit.AUTO else playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO,
         videoAspect = null,
         modifier = Modifier,
         pane = {
-            if (groupChat != null) PlayerChatPane(
+            if (chatPane && groupChat != null) PlayerChatPane(
                 actions, withChip, item, groupChat,
                 chatTitle = groupSession?.title ?: syncGroup?.name ?: groupChat.groups.collectAsState().value.firstOrNull()?.title,
                 positionMs = { session.currentMs() },
             ) { chatOpen = false }
+            else WritingScreen(
+                actions, onBack = { writing = false }, pane = true, playback = session.controls,
+                headerActions = {
+                    SplitChooser(playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO) { choice ->
+                        actions.scope.launch { container.playbackSettings.update { it.copy(writingSplit = choice) } }
+                    }
+                },
+            )
         },
     ) {
         val engine by session.engine.collectAsState()
@@ -248,6 +282,7 @@ actual fun PlayerScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        lyrics?.takeIf { showLyrics }?.let { LyricsView(it, positionMs, onSeek = { ms -> pressed(); session.seekTo(ms) }) }
 
         // Back, the title, and the track menus (Apple's own controls stay below).
         Row(
@@ -263,6 +298,15 @@ actual fun PlayerScreen(
             // The one group button: who it counts for, the chat and Group Watch Sessions (easy mode: who it counts for, said).
             GroupButton(withChip, easy, onOpen = { pressed(); withOpen = true }, modifier = Modifier.padding(horizontal = 4.dp))
             if (groupChat != null && chatAvailable && !easy) ChatButton(groupChat, onOpen = { pressed(); chatOpen = true })
+            if (canWrite && !easy && !writing && !chatPane) IconButton(onClick = { pressed(); writing = true }) {
+                Icon(Icons.Filled.Edit, stringResource(Res.string.player_ios_write), tint = Color.White)
+            }
+            if (lyrics != null) TextButton(onClick = { pressed(); showLyrics = !showLyrics }) {
+                Text(if (showLyrics) stringResource(Res.string.player_ios_hide_lyrics) else stringResource(Res.string.player_ios_lyrics), color = Color.White)
+            }
+            if (!easy && clipEndMs == null && item?.chapters.orEmpty().isNotEmpty()) TextButton(onClick = { pressed(); chapters = true }) {
+                Text(stringResource(Res.string.player_ios_chapters), color = Color.White)
+            }
             if (plan != null && clipEndMs == null) {
                 TextButton(onClick = { pressed(); picking = StreamKind.AUDIO }) { Text(stringResource(Res.string.player_ios_audio), color = Color.White) }
                 TextButton(onClick = { pressed(); picking = StreamKind.SUBTITLE }) { Text(stringResource(Res.string.player_ios_subtitles), color = Color.White) }
@@ -376,7 +420,12 @@ actual fun PlayerScreen(
     }
     if (more && p != null) IosPlayerMore(
         actions, session, p, local, sleepAt, sleepAtEnd, onSleep = { at, end -> sleepAt = at; sleepAtEnd = end },
+        // Sent to another device: the player here closes (PlayOnDevices opens the remote).
+        onPlayedElsewhere = { more = false; onExit() },
+        onReport = { more = false; actions.scope.launch { reportOf = session.report() } },
     ) { more = false }
+    if (chapters) item?.let { ChapterSheet(it, actions.server, session.currentMs(), onSeek = { at -> session.seekTo(at); chapters = false }, onDismiss = { chapters = false }) }
+    reportOf?.let { r -> SendReportDialog(container, onDismiss = { reportOf = null }, playing = r) }
     when {
         p == null || picking == null -> Unit
         picking == StreamKind.AUDIO -> TrackPicker(stringResource(Res.string.player_ios_audio), p.source.audioChoices(session.trackLabels(p)), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); picking = null }) { picking = null }
@@ -449,8 +498,37 @@ private fun clockOf(ms: Long): String {
 private fun IosPlayerMore(
     actions: AppActions, session: ApplePlayerSession, plan: dev.nitrate.core.model.PlaybackPlan, local: Boolean,
     sleepAt: Long?, sleepAtEnd: Boolean, onSleep: (at: Long?, atEnd: Boolean) -> Unit,
+    onPlayedElsewhere: () -> Unit, onReport: () -> Unit,
     groupChat: (@Composable () -> Unit)? = null, onDismiss: () -> Unit,
 ) {
+    // Find subtitles and Play on another device open in More's place, with Back (as on the others).
+    var page by remember { mutableStateOf(IosMorePage.MAIN) }
+    val itemNow by session.item.collectAsState()
+    if (page != IosMorePage.MAIN) {
+        NitrateSheet(onDismissRequest = onDismiss, solid = false) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { page = IosMorePage.MAIN }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.player_ios_back)) }
+                    Text(
+                        if (page == IosMorePage.SUBTITLES) stringResource(Res.string.player_ios_find_subtitles) else stringResource(Res.string.player_ios_play_on),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                when (page) {
+                    IosMorePage.SUBTITLES -> SubtitleSearch(actions.server, itemNow?.id, onDone = { language ->
+                        session.reloadWithNewSubtitle(language)
+                        onDismiss()
+                    })
+                    IosMorePage.PLAY_ON -> PlayOnDevices(actions, itemNow, positionMs = { session.currentMs() }, plan = { session.plan.value }, onPlayed = onPlayedElsewhere)
+                    IosMorePage.MAIN -> Unit
+                }
+            }
+        }
+        return
+    }
     val speed by session.speed.collectAsState()
     val offset by session.subtitleOffsetMs.collectAsState()
     val audioDelay by session.audioDelayMs.collectAsState()
@@ -560,10 +638,15 @@ private fun IosPlayerMore(
                 }
             }
             TextButton(onClick = { info = true }) { Text(stringResource(Res.string.player_ios_media_info)) }
+            // Subtitles from the server's providers (not for a downloaded copy), and carrying on elsewhere.
+            if (!local) PlayerMenuRow(stringResource(Res.string.player_ios_find_subtitles_more), stringResource(Res.string.player_ios_find_subtitles_detail)) { page = IosMorePage.SUBTITLES }
+            if (!local) PlayerMenuRow(stringResource(Res.string.player_ios_play_on_more), stringResource(Res.string.player_ios_play_on_detail)) { page = IosMorePage.PLAY_ON }
+            TextButton(onClick = onReport) { Text(stringResource(Res.string.player_ios_send_report)) }
         }
     }
 }
 
+private enum class IosMorePage { MAIN, SUBTITLES, PLAY_ON }
 
 /**
  * Smart subtitles over Apple's player (the iPhone's simpler version): each kind of line in its

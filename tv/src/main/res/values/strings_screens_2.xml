@@ -87,6 +87,7 @@
     <string name="send_report_panel_ok">OK</string>
     <string name="send_report_panel_try_again">Try again</string>
     <string name="send_report_panel_title">Send a report to your server</string>
+    <string name="send_report_open">Send a report…</string>
     <string name="send_report_panel_intro">Logs and this TV\'s details, for your server\'s admin. Sign-in details and passwords are removed.</string>
     <string name="send_report_panel_note">What happened? (optional)</string>
     <string name="send_report_panel_sending">Sending…</string>
@@ -106,7 +107,7 @@
     <string name="details_looks_next_episode">Next episode: %1$s</string>
     <string name="details_rows_seasons">Seasons</string>
     <string name="details_rows_special">Special</string>
-    <string name="details_rows_next_up">Next up</string>
+    <string name="details_rows_next_up">Next episode</string>
 
     <!-- Library: show views (deck, timeline) -->
     <string name="show_views_shuffle_deck">Shuffle the deck</string>
@@ -171,7 +172,7 @@
     <string name="checkup_run_screen_next">Next: %1$s</string>
     <string name="checkup_run_screen_finish">Finish</string>
     <string name="checkup_run_screen_audio_sync_title">Audio sync check</string>
-    <string name="checkup_run_screen_on_phone">On your phone: Nitrate › Settings › Tools › %1$s</string>
+    <string name="checkup_run_screen_on_phone">On your phone: Nitrate › Settings › Tools › Checkup › %1$s</string>
     <string name="checkup_run_screen_keep_open">Keep Nitrate open here · sit where you watch · %1$s</string>
     <string name="checkup_run_screen_arrives">Once saved on the phone, it arrives here automatically; then choose Finish</string>
     <string name="checkup_run_screen_ask_phone">Ask my phone</string>
@@ -183,8 +184,8 @@
     <string name="checkup_run_screen_changed">Changed in Picture &amp; Sound</string>
     <string name="checkup_run_screen_change_line">%1$s: %2$s → %3$s</string>
 
-    <!-- Settings: Sound Timing Check -->
-    <string name="sound_timing_title">Sound Timing Check</string>
+    <!-- Settings: Passthrough timing check -->
+    <string name="sound_timing_title">Passthrough timing check</string>
     <string name="sound_timing_contacting">Contacting the server…</string>
     <string name="sound_timing_no_passthrough">This TV does not pass surround audio through untouched</string>
     <string name="sound_timing_requires">Requires the Nitrate Companion and surround audio in your library</string>
@@ -284,8 +285,7 @@
     </plurals>
 
     <!-- Rows: customize rows dialog -->
-    <string name="row_settings_dialog_customize_rows">Customize rows</string>
-    <string name="row_settings_dialog_edit_page">Edit page</string>
+    <string name="row_settings_dialog_edit_page">Edit rows</string>
     <string name="row_settings_dialog_style">Style</string>
     <string name="row_settings_dialog_size">Size</string>
     <string name="row_settings_dialog_ink">Ink</string>
@@ -318,7 +318,7 @@
     <!-- Movie night -->
     <string name="movie_night_person_you">%1$s (you)</string>
     <string name="movie_night_person_waiting">%1$s · waiting to join</string>
-    <string name="movie_night_title">Tonight</string>
+    <string name="movie_night_title">Movie night</string>
     <string name="movie_night_browse_more">Browse more</string>
     <string name="movie_night_who_is_here">Who is here</string>
     <string name="movie_night_from">From</string>
@@ -530,7 +530,7 @@
     <string name="channel_editor_number">Channel %1$d</string>
     <string name="channel_editor_lineup">Lineup</string>
     <string name="channel_editor_taking_turns">Taking turns</string>
-    <string name="channel_editor_programs_start">Programs start</string>
+    <string name="channel_editor_programs_start">Programmes start</string>
     <string name="channel_editor_time_slots">Time slots</string>
     <string name="channel_editor_slot_line">%1$s · %2$s · %3$d in lineup</string>
     <string name="channel_editor_edit">Edit</string>
@@ -589,12 +589,7 @@
     <string name="menu_stops_leave_empty">Leave this spot empty</string>
 
     <!-- Settings: pages and their sections -->
-    <string name="page_setup_own_layout">Its own layout</string>
-    <string name="page_setup_default_layout">Uses the Default Layout</string>
-    <string name="page_setup_theme_line">Theme: %1$s</string>
-    <string name="page_setup_pages">Pages</string>
     <string name="page_setup_home">Home</string>
-    <string name="page_setup_more_from">More from… pages</string>
     <string name="page_setup_your_page">Your page</string>
     <string name="page_setup_playlist">Playlist</string>
     <string name="page_setup_delete_page">Delete this page</string>
@@ -609,7 +604,7 @@
     <string name="page_setup_remove_section">Remove this section</string>
     <string name="page_setup_show_section">Show this section</string>
     <string name="page_setup_hide_section">Hide this section</string>
-    <string name="page_setup_rows">Rows: order, hide, add</string>
+    <string name="page_setup_rows">Edit rows</string>
     <string name="page_setup_move_up">Move up</string>
     <string name="page_setup_move_down">Move down</string>
     <string name="page_setup_rename">Rename</string>
@@ -621,6 +616,7 @@
     <string name="page_setup_title_theme_off">Off</string>
     <string name="page_setup_background_title">%1$s: background</string>
     <string name="page_setup_layout">Layout</string>
+    <string name="page_setup_default_layout">Uses the default layout</string>
     <string name="page_setup_its_own">Its own</string>
 
     <!-- Settings: TV and receiver check -->
@@ -777,8 +773,6 @@
     <string name="playback_settings_title_advanced">Picture &amp; Sound: Advanced</string>
     <string name="playback_settings_title_subtitles">Subtitles</string>
     <string name="playback_settings_device_line">%1$s · display %2$s×%3$s</string>
-    <string name="playback_settings_your_setup">Your setup</string>
-    <string name="playback_settings_your_setup_detail">Picture, HDR and audio: what you get, and anything to fix</string>
     <string name="playback_settings_suggestions">Suggestions</string>
     <string name="playback_settings_warning">Warning: %1$s</string>
     <string name="playback_settings_change_it">Change it</string>
@@ -915,11 +909,13 @@
     <string name="pages_grid_details_on">The focused title\'s details stay at the top of library lists · a section can have its own in Customize</string>
     <string name="pages_grid_details_off">Library list posters fill the page, with names under them · a section can have its own in Customize</string>
     <string name="pages_new_page">New page</string>
-    <string name="pages_home_section">A section of Home</string>
+    <string name="pages_home_section">Pinned to Home</string>
     <string name="pages_name_example">e.g. Friday night</string>
     <string name="pages_rename_page">Rename page</string>
-    <string name="pages_unpin_home">Remove from Home\'s sections</string>
-    <string name="pages_pin_home">Add as a section of Home</string>
+    <string name="pages_unpin_home">Unpin from Home</string>
+    <string name="pages_pin_home">Pin to Home</string>
+    <string name="pages_add_menu">Add to the menu</string>
+    <string name="pages_remove_menu">Remove from the menu</string>
     <string name="pages_no_rows">No rows yet</string>
     <string name="pages_your_own">Your own</string>
     <string name="pages_minutes">%1$d min</string>
@@ -1012,7 +1008,7 @@
     <string name="pages_rename">Rename</string>
     <string name="pages_delete_page">Delete page</string>
     <string name="pages_display">Display</string>
-    <string name="pages_default_layout">Default Layout</string>
+    <string name="pages_default_layout">Default layout</string>
     <string name="pages_look">Look</string>
     <string name="pages_arrangement">Arrangement</string>
     <string name="pages_caption_corner">Caption corner</string>
@@ -1032,8 +1028,7 @@
     <string name="pages_grid_details">Stationary title details</string>
     <string name="pages_main_menu">Main menu</string>
     <string name="pages_pages_cards">Pages and cards</string>
-    <string name="pages_pages">Pages</string>
-    <string name="pages_pages_detail">Home · libraries</string>
+    <string name="pages_customize_on_page">Each page is customized on the page itself: press Menu there and choose Customize this page.</string>
     <string name="pages_effects">Effects</string>
     <string name="pages_card_titles">Titles under cards</string>
     <string name="pages_theme">Theme</string>
