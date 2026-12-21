@@ -403,6 +403,41 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.ReportsPanel(toolsContext(), dev.nitrate.mobile.ui.GoalView(500, dev.nitrate.core.writing.GoalUnit.WORDS, days, "2026-12-21") { _, _ -> }, Modifier.fillMaxSize())
     }
 
+    /** Find and replace over the script, on the second of the matches. */
+    @Test fun storyFind() = shoot("phone-story-find") {
+        val text = dev.nitrate.testing.SampleStory.revisedText
+        val state = androidx.compose.runtime.remember { dev.nitrate.mobile.ui.FindState().apply { query = "the"; replacement = "a" } }
+        val second = dev.nitrate.core.writing.FindReplace.find(text, state.q)[1]
+        dev.nitrate.mobile.ui.FindBar(state, text, androidx.compose.ui.text.TextRange(second.first, second.last + 1), replacing = true, onSelect = {}, onReplace = { _, _ -> }, onClose = {})
+    }
+
+    /** A table read: someone leading one to join, and this user's own line waiting for them. */
+    @Test fun storyTableRead() = shoot("phone-story-table-read") {
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val reader = androidx.compose.runtime.remember { dev.nitrate.android.writing.TableReader(ScreenshotSpeech, scope, ScreenshotReadingLink) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            val text = dev.nitrate.testing.SampleStory.revisedText
+            reader.setScript(text)
+            val lines = dev.nitrate.core.writing.TableRead.lines(text)
+            val mine = lines.indexOfFirst { it.speaker != null }
+            reader.takePart(lines[mine].speaker!!, true)
+            reader.goTo(mine)
+        }
+        dev.nitrate.mobile.ui.TableReadPanel(reader, together = true, modifier = Modifier.fillMaxSize())
+    }
+
+    private object ScreenshotSpeech : dev.nitrate.android.writing.Speech {
+        override suspend fun voices() = listOf(dev.nitrate.android.writing.Voice("n", "Narrator voice", "en-US"), dev.nitrate.android.writing.Voice("a", "Voice A", "en-US"))
+        override suspend fun say(text: String, voice: String?, rate: Float) = true
+        override fun stop() = Unit
+    }
+
+    private object ScreenshotReadingLink : dev.nitrate.android.writing.ReadingLink {
+        override val selfId = "me"
+        override val readers = kotlinx.coroutines.flow.MutableStateFlow(listOf(dev.nitrate.android.writing.Reader("u2", "Sam", dev.nitrate.core.writing.ReadingPresence(leads = true, line = 3))))
+        override fun share(reading: dev.nitrate.core.writing.ReadingPresence?) = Unit
+    }
+
     @Test fun storyMap() = shoot("phone-story-map") { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) { dev.nitrate.mobile.ui.MapPanel(storyContext(), Modifier.weight(1f)) } }
 
     @Test fun libraryHealth() = shoot("phone-library-health", setup = { c -> c.checkLibraryHealth(null) }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }

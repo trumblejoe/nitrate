@@ -2417,6 +2417,43 @@ class TvScreenshotTest {
         )
     }
 
+    /** Find and replace above the script, on the second match. */
+    @Test fun storyFind() = shoot("tv-story-find") {
+        val text = dev.nitrate.testing.SampleStory.revisedText
+        val state = androidx.compose.runtime.remember { dev.nitrate.tv.plugins.writing.TvFindState().apply { query = "the"; replacement = "a" } }
+        val second = dev.nitrate.core.writing.FindReplace.find(text, state.q)[1]
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(40.dp)) {
+            dev.nitrate.tv.plugins.writing.FindTv(state, text, androidx.compose.ui.text.TextRange(second.first, second.last + 1), onSelect = {}, onReplace = { _, _ -> }, onClose = {})
+        }
+    }
+
+    /** A table read: someone leading one to join, and this user's own line waiting for them. */
+    @Test fun storyTableRead() = shoot("tv-story-table-read") {
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val reader = androidx.compose.runtime.remember { dev.nitrate.android.writing.TableReader(TvScreenshotSpeech, scope, TvScreenshotReadingLink) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            val text = dev.nitrate.testing.SampleStory.revisedText
+            reader.setScript(text)
+            val lines = dev.nitrate.core.writing.TableRead.lines(text)
+            val mine = lines.indexOfFirst { it.speaker != null }
+            reader.takePart(lines[mine].speaker!!, true)
+            reader.goTo(mine)
+        }
+        dev.nitrate.tv.plugins.writing.TableReadTv(reader, together = true, modifier = Modifier.fillMaxSize().padding(40.dp))
+    }
+
+    private object TvScreenshotSpeech : dev.nitrate.android.writing.Speech {
+        override suspend fun voices() = listOf(dev.nitrate.android.writing.Voice("n", "Narrator voice", "en-US"), dev.nitrate.android.writing.Voice("a", "Voice A", "en-US"))
+        override suspend fun say(text: String, voice: String?, rate: Float) = true
+        override fun stop() = Unit
+    }
+
+    private object TvScreenshotReadingLink : dev.nitrate.android.writing.ReadingLink {
+        override val selfId = "me"
+        override val readers = kotlinx.coroutines.flow.MutableStateFlow(listOf(dev.nitrate.android.writing.Reader("u2", "Sam", dev.nitrate.core.writing.ReadingPresence(leads = true, line = 3))))
+        override fun share(reading: dev.nitrate.core.writing.ReadingPresence?) = Unit
+    }
+
     @Test fun storyMap() = shoot("tv-story-map") {
         dev.nitrate.tv.plugins.writing.StoryTvPanel(storyContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.MAP, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
     }

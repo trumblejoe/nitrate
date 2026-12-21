@@ -95,6 +95,24 @@ public class ScriptHubTests
     }
 
     [Fact]
+    public async Task ReadingTogetherRidesOnPresenceAndIsNeverKept()
+    {
+        var s = Shared("Sam walks in.");
+        _hub.SetPresence(s.Id, Writer, 0, 0, "{\"leads\":true,\"line\":3}");
+        var page = await _hub.WaitAsync(s.Id, Owner, 0, null, TimeSpan.Zero, default);
+        Assert.Equal("{\"leads\":true,\"line\":3}", Assert.Single(page.Presence).Reading);
+
+        // A change sent with a cursor keeps what they're sharing.
+        _hub.Edit(s.Id, Writer, "e1", 0, Ops("[13, \" Jo looks up.\"]"), null, 4);
+        Assert.Equal("{\"leads\":true,\"line\":3}", Assert.Single((await _hub.WaitAsync(s.Id, Owner, 0, null, TimeSpan.Zero, default)).Presence).Reading);
+
+        // Too long is dropped; null stops it; it's never in the script's history.
+        _hub.SetPresence(s.Id, Writer, 0, 1, new string('x', ScriptHub.MaxReadingLength + 1));
+        Assert.Null(Assert.Single((await _hub.WaitAsync(s.Id, Owner, 0, null, TimeSpan.Zero, default)).Presence).Reading);
+        Assert.Equal(1, _hub.Get(s.Id, Owner).Version);
+    }
+
+    [Fact]
     public async Task AppsFarBehindCatchUpFromTheStoredHistory()
     {
         var s = Shared("");

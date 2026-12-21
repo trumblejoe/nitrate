@@ -63,6 +63,7 @@ class IosPlatform(private val version: String) : AppPlatform {
 
     override fun probeCapabilities() = appleCapabilities()
     override fun themeMusic(server: MediaServer): ThemeMusic = IosThemeMusic(server)
+    override fun speech(): dev.nitrate.android.writing.Speech = IosSpeech()
 
     override fun listening(server: MediaServer, settings: dev.nitrate.android.storage.PlaybackSettingsStore, downloads: dev.nitrate.core.music.ListenDownloads): dev.nitrate.core.music.Listening =
         IosListening(server, settings, downloads)

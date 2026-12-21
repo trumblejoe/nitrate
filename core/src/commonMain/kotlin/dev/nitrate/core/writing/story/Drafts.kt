@@ -172,7 +172,7 @@ object Revisions {
     fun forPdf(story: Story, text: String): ScreenplayPdf.Revision? {
         val r = story.revision() ?: return null
         val name = ENGLISH[r.color.mod(ENGLISH.size)].let { if (r.color >= ENGLISH.size) "Double $it" else it } // English on purpose: printed in the PDF
-        return ScreenplayPdf.Revision("$name Revision${usDate(r.day)?.let { " ($it)" }.orEmpty()}", changedLines(story, text)) // English on purpose: the PDF's revision header
+        return ScreenplayPdf.Revision("$name Revision${usDate(r.day)?.let { " ($it)" }.orEmpty()}", changedLines(story, text), (swatch(r.color) and 0xFFFFFF).toInt()) // English on purpose: the PDF's revision header
     }
 
     /** "2026-12-21" as an American screenplay dates a revision: "12/21/26". */

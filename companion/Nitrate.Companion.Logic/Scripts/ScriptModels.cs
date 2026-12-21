@@ -107,7 +107,8 @@ public record RecordChange(string Id, string Type, Dictionary<string, string?>? 
 /// <param name="Cursor">Their cursor, as a character offset into the text at <paramref name="Version"/>.</param>
 /// <param name="Version">The version the cursor is in.</param>
 /// <param name="SeenAt">When they last said so.</param>
-public record Presence(Guid UserId, int Cursor, long Version, DateTimeOffset SeenAt);
+/// <param name="Reading">What they share while reading the script together (the apps' own format), or null; never kept.</param>
+public record Presence(Guid UserId, int Cursor, long Version, DateTimeOffset SeenAt, string? Reading = null);
 
 /// <summary>What happened to a change.</summary>
 public enum EditOutcome

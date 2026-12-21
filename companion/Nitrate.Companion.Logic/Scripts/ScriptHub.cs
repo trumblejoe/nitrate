@@ -28,6 +28,9 @@ public class ScriptHub
     /// <summary>How long someone counts as here after they last said where their cursor is.</summary>
     public static readonly TimeSpan PresenceLifetime = TimeSpan.FromSeconds(45);
 
+    /// <summary>The longest reading-together state kept on someone's presence.</summary>
+    public const int MaxReadingLength = 4_000;
+
     private readonly IScriptStorage _storage;
     private readonly TimeProvider _time;
     private readonly object _lock = new();
@@ -241,7 +244,7 @@ public class ScriptHub
 
             if (cursor is { } c)
             {
-                live.Presence[userId] = new Presence(userId, c, script.Version, now);
+                live.Presence[userId] = new Presence(userId, c, script.Version, now, live.Presence.GetValueOrDefault(userId)?.Reading);
             }
 
             _storage.Save(script);
@@ -423,13 +426,16 @@ public class ScriptHub
         return close < 0 ? null : text[(marker + 8)..close];
     }
 
-    /// <summary>Says where <paramref name="userId"/>'s cursor is, for the others.</summary>
-    public void SetPresence(Guid id, Guid userId, int cursor, long version)
+    /// <summary>
+    /// Says where <paramref name="userId"/>'s cursor is, for the others, and what they share while
+    /// reading together (<paramref name="reading"/>; too long and it's dropped).
+    /// </summary>
+    public void SetPresence(Guid id, Guid userId, int cursor, long version, string? reading = null)
     {
         lock (_lock)
         {
             var live = Find(id, userId);
-            live.Presence[userId] = new Presence(userId, cursor, version, _time.GetUtcNow());
+            live.Presence[userId] = new Presence(userId, cursor, version, _time.GetUtcNow(), reading is { Length: <= MaxReadingLength } ? reading : null);
             live.Wake();
         }
     }

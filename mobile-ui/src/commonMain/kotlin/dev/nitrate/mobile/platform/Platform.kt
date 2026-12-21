@@ -163,7 +163,7 @@ interface ScriptTransfer {
 
 /** The transfer page for [store]'s scripts, or null where the platform can't serve one (iOS for now). */
 @Composable
-expect fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore): ScriptTransfer?
+expect fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore, settings: suspend () -> dev.nitrate.core.writing.WritingSettings): ScriptTransfer?
 
 /** A loaded Coil image as a Compose bitmap (for drawing parts of it, like trickplay tiles). */
 expect fun toImageBitmap(image: coil3.Image): androidx.compose.ui.graphics.ImageBitmap

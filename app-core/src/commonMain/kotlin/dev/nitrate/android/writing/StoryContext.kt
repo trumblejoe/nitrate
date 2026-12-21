@@ -31,3 +31,12 @@ class StoryContext(
     /** Null for an unshared script (no history kept). */
     val history: StoryHistory?,
 )
+
+/** Renames character [from] to [to] across the script and in its list entry (core `FindReplace.renameCharacter`); null when nothing changed. */
+fun StoryContext.renameCharacter(from: String, to: String): dev.nitrate.core.writing.FindReplace.Renamed? {
+    val r = dev.nitrate.core.writing.FindReplace.renameCharacter(text, from, to, story)
+    if (r.text == text && r.story.isEmpty()) return null
+    if (r.text != text) applyText(TextOperation.diff(text, r.text))
+    if (r.story.isNotEmpty()) changeStory(r.story)
+    return r
+}

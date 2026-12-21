@@ -5,6 +5,9 @@ import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.android.writing.asTransferDocs
+import dev.nitrate.android.writing.RevisionPrint
+import dev.nitrate.android.writing.ScriptExports
+import dev.nitrate.core.writing.story.revision
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.net.Uri
@@ -38,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -88,7 +92,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private enum class Mode { EDIT, DOCUMENTS, HELP, SHARE, SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY }
+private enum class Mode { EDIT, DOCUMENTS, HELP, SHARE, SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY, TABLE_READ }
 
 private val ELEMENT_KEYS = mapOf(
     Key.One to Element.SCENE_HEADING,
@@ -123,6 +127,11 @@ fun WritingEditor(
     goal: Int = 0,
     goalUnit: dev.nitrate.core.writing.GoalUnit = dev.nitrate.core.writing.GoalUnit.WORDS,
     onSetGoal: (Int, dev.nitrate.core.writing.GoalUnit) -> Unit = { _, _ -> },
+    /** The writing settings, for how exports print (paper, scene numbers, CONT'D). */
+    settings: dev.nitrate.core.writing.WritingSettings = dev.nitrate.core.writing.WritingSettings(),
+    /** The device's voices for table reads (null: none), and this user's id for reading together. */
+    speech: dev.nitrate.android.writing.Speech? = null,
+    userId: String? = null,
 ) {
     val docs by store.docs.collectAsState()
     var docId by remember { mutableStateOf<String?>(null) }
@@ -134,6 +143,9 @@ fun WritingEditor(
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val editorFocus = remember { FocusRequester() }
+    // Find and replace above the script; the editor keeps what's looked for, for F3 and Enter on a match.
+    var finding by remember { mutableStateOf(false) }
+    val find = remember { TvFindState() }
     val context = LocalContext.current
 
     // Open the most recent document, after sending anything written offline and pulling in
@@ -165,6 +177,13 @@ fun WritingEditor(
     val sharedOn by (shared?.available ?: kotlinx.coroutines.flow.flowOf(false)).collectAsState(false)
     val linkedId = docs.firstOrNull { it.id == docId }?.sharedId
     val session = remember(docId, linkedId, sharedOn) { docId?.takeIf { linkedId != null && sharedOn }?.let { shared?.session(it, scope) } }
+    // The table read (and reading together, in a shared script): the voice starts only when it's opened.
+    val reader = remember(docId, session) {
+        dev.nitrate.android.writing.TableReader(speech, scope, session?.let { s -> userId?.let { dev.nitrate.android.writing.SessionReadingLink(s, it, scope) } })
+    }
+    DisposableEffect(reader) { onDispose { reader.close() } }
+    LaunchedEffect(reader, value.text) { reader.setScript(value.text) }
+    val readerState by reader.state.collectAsState()
     DisposableEffect(session) {
         session?.start()
         onDispose { session?.close() }
@@ -281,31 +300,20 @@ fun WritingEditor(
         }
     }
 
-    fun writeTo(uri: Uri?, bytes: () -> ByteArray) {
-        if (uri == null) return
-        runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes()) } }
+    // The file being exported, made before the file picker opens (through core's exports, so
+    // Nitrate's hidden scene ids never reach it), and written where the picker says.
+    var exporting by remember { mutableStateOf<ByteArray?>(null) }
+    fun writeTo(uri: Uri?) {
+        val bytes = exporting
+        exporting = null
+        if (uri == null || bytes == null) return
+        runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
             .onSuccess { status = context.getString(R.string.writing_editor_exported) }.onFailure { status = context.getString(R.string.writing_editor_export_failed, it.message.toString()) }
     }
-    // Through ExportFormat, so Nitrate's hidden scene ids never reach the file. A draft being
-    // exported is [exporting]; else the script, its PDF marking the revision being kept.
-    var exporting by remember { mutableStateOf<String?>(null) }
-    fun exportBytes(format: ExportFormat): ByteArray {
-        val draft = exporting
-        exporting = null
-        return if (draft != null) format.bytes(draft) else format.bytes(value.text, if (format == ExportFormat.PDF) dev.nitrate.core.writing.story.Revisions.forPdf(story, value.text) else null)
-    }
-    val exportFountain = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FOUNTAIN.mime)) { uri ->
-        writeTo(uri) { exportBytes(ExportFormat.FOUNTAIN) }
-    }
-    val exportFadeIn = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FADE_IN.mime)) { uri ->
-        writeTo(uri) { exportBytes(ExportFormat.FADE_IN) }
-    }
-    val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PDF.mime)) { uri ->
-        writeTo(uri) { exportBytes(ExportFormat.PDF) }
-    }
-    val exportFinalDraft = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FINAL_DRAFT.mime)) { uri ->
-        writeTo(uri) { exportBytes(ExportFormat.FINAL_DRAFT) }
-    }
+    val exportFountain = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FOUNTAIN.mime), ::writeTo)
+    val exportFadeIn = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FADE_IN.mime), ::writeTo)
+    val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PDF.mime), ::writeTo)
+    val exportFinalDraft = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FINAL_DRAFT.mime), ::writeTo)
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -314,19 +322,25 @@ fun WritingEditor(
             }
         }
     }
-    fun exportNow(format: ExportFormat, draft: String? = null) {
-        exporting = draft
-        val name = Scripts.fileName(draft ?: value.text, format)
-        try {
-            when (format) {
-                ExportFormat.FOUNTAIN -> exportFountain.launch(name)
-                ExportFormat.FADE_IN -> exportFadeIn.launch(name)
-                ExportFormat.PDF -> exportPdf.launch(name)
-                ExportFormat.FINAL_DRAFT -> exportFinalDraft.launch(name)
+    /** Exports [draft] (as it is, no revision marks) or else the script, its revision marked as [print] says. */
+    fun exportNow(format: ExportFormat, draft: String? = null, print: RevisionPrint = RevisionPrint.MARKED) {
+        val text = draft ?: value.text
+        val name = Scripts.fileName(text, format)
+        scope.launch {
+            val bytes = ScriptExports.bytes(format, text, settings, if (draft != null) null else story, if (draft != null) RevisionPrint.CLEAN else print)
+            exporting = bytes
+            try {
+                when (format) {
+                    ExportFormat.FOUNTAIN -> exportFountain.launch(name)
+                    ExportFormat.FADE_IN -> exportFadeIn.launch(name)
+                    ExportFormat.PDF -> exportPdf.launch(name)
+                    ExportFormat.FINAL_DRAFT -> exportFinalDraft.launch(name)
+                }
+            } catch (_: ActivityNotFoundException) {
+                // Many TVs have no file picker: fall back to the shared Downloads folder.
+                exporting = null
+                status = exportToDownloads(context, name, format.mime, bytes)
             }
-        } catch (_: ActivityNotFoundException) {
-            // Many TVs have no file picker: fall back to the shared Downloads folder.
-            status = exportToDownloads(context, name, format.mime, exportBytes(format))
         }
     }
     fun importNow() {
@@ -340,7 +354,8 @@ fun WritingEditor(
     fun convertCurrentLine(element: Element) = applyTyped(dev.nitrate.core.writing.ScriptAssist.convert(value.text, value.selection.start, element))
 
     // Computer transfer: off unless switched on here, and always off once the editor closes.
-    val transfer = remember(store) { TransferServer(store.asTransferDocs()) { it.string() } }
+    val latestSettings by rememberUpdatedState(settings)
+    val transfer = remember(store) { TransferServer(store.asTransferDocs { latestSettings }) { it.string() } }
     DisposableEffect(transfer) { onDispose { transfer.stop() } }
     val transferState by transfer.state.collectAsState()
 
@@ -381,11 +396,31 @@ fun WritingEditor(
                 OutlinedButton(onClick = { whoWrote = !whoWrote }) { Text(if (whoWrote) stringResource(R.string.writing_editor_who_wrote_on) else stringResource(R.string.writing_editor_who_wrote)) }
             }
             if (sharedOn) OutlinedButton(onClick = { mode = if (mode == Mode.SHARE) Mode.EDIT else Mode.SHARE }) { Text(if (linkedId != null) stringResource(R.string.writing_editor_sharing) else stringResource(R.string.writing_editor_share)) }
+            OutlinedButton(onClick = { mode = Mode.EDIT; finding = !finding }) { Text(stringResource(R.string.writing_editor_find)) }
+            OutlinedButton(onClick = { mode = if (mode == Mode.TABLE_READ) Mode.EDIT else Mode.TABLE_READ }) {
+                Text(
+                    when {
+                        mode == Mode.TABLE_READ -> stringResource(R.string.writing_editor_script)
+                        readerState.offers.isNotEmpty() -> stringResource(R.string.writing_editor_table_read_offer, readerState.offers.first().name)
+                        else -> stringResource(R.string.writing_editor_table_read)
+                    },
+                )
+            }
             OutlinedButton(onClick = { mode = if (mode == Mode.HELP) Mode.EDIT else Mode.HELP }) { Text(stringResource(R.string.writing_editor_keys)) }
         }
 
         when (mode) {
             Mode.EDIT -> Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              fun showMatch(r: IntRange) {
+                  value = value.copy(selection = TextRange(r.first, r.last + 1))
+                  runCatching { editorFocus.requestFocus() }
+              }
+              if (finding) FindTv(
+                  find, value.text, value.selection,
+                  onSelect = ::showMatch,
+                  onReplace = { t, caret -> change(TextFieldValue(t, TextRange(caret))) },
+                  onClose = { finding = false; runCatching { editorFocus.requestFocus() } },
+              )
               BasicTextField(
                 value = value,
                 onValueChange = { change(it, typed = true) },
@@ -399,6 +434,13 @@ fun WritingEditor(
                     .padding(16.dp)
                     .focusRequester(editorFocus)
                     .onPreviewKeyEvent { event ->
+                        // While finding: F3 (Shift+F3 back) goes on, Enter on a found match goes to the next.
+                        if (finding && event.type == KeyEventType.KeyDown && !event.isCtrlPressed &&
+                            (event.key == Key.F3 || (event.key == Key.Enter && find.onMatch(value.text, value.selection)))
+                        ) {
+                            find.step(value.text, value.selection, event.isShiftPressed)?.let(::showMatch)
+                            return@onPreviewKeyEvent true
+                        }
                         if (event.type == KeyEventType.KeyDown && typingHelp && !event.isCtrlPressed) {
                             when (event.key) {
                                 // Tab takes the first suggestion, else changes what the line is (Shift+Tab the other way).
@@ -420,6 +462,7 @@ fun WritingEditor(
                             Key.N -> { scope.launch { open(store.create()) }; true }
                             Key.O -> { mode = Mode.DOCUMENTS; true }
                             Key.Slash -> { mode = Mode.HELP; true }
+                            Key.F, Key.H -> { finding = true; true }
                             Key.K -> { playback?.togglePlay(); playback != null }
                             Key.J -> { playback?.seekBy(-10_000); playback != null }
                             Key.L -> { playback?.seekBy(30_000); playback != null }
@@ -457,7 +500,8 @@ fun WritingEditor(
                     }
                 },
                 moveTargets = { runCatching { shared?.syncOptions() }.getOrNull().orEmpty().filter { it.account.key != shared?.accountKey } },
-                onExport = ::exportNow,
+                onExport = { format, print -> exportNow(format, print = print) },
+                revising = story.revision() != null,
                 onImport = ::importNow,
                 transfer = transferState,
                 onTransfer = { on -> if (on) transfer.start(lanAddress(context)) else transfer.stop() },
@@ -469,6 +513,7 @@ fun WritingEditor(
                 }) else null,
             )
             Mode.HELP -> Help(playback != null, typingHelp, Modifier.weight(1f))
+            Mode.TABLE_READ -> TableReadTv(reader, together = session != null && userId != null, modifier = Modifier.weight(1f))
             Mode.SCENES, Mode.LISTS, Mode.MAP, Mode.DRAFTS, Mode.REPORTS, Mode.ACTIVITY -> StoryTvPanel(
                 storyCtx,
                 when (mode) {
@@ -500,7 +545,9 @@ private fun Documents(
     /** Moves a script to another account's server, or (null) keeps it on this TV only. */
     onMove: (String, String?) -> Unit = { _, _ -> },
     moveTargets: suspend () -> List<dev.nitrate.android.writing.SharedWriting.SyncOption> = { emptyList() },
-    onExport: (ExportFormat) -> Unit,
+    onExport: (ExportFormat, RevisionPrint) -> Unit,
+    /** A revision is being marked: offer its revised pages, and a PDF without the marks. */
+    revising: Boolean = false,
     onImport: () -> Unit,
     transfer: TransferServer.State,
     onTransfer: (Boolean) -> Unit,
@@ -514,10 +561,14 @@ private fun Documents(
         // Wraps when the editor shares the screen with a video.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onNew) { Text(stringResource(R.string.writing_editor_new)) }
-            OutlinedButton(onClick = { onExport(ExportFormat.PDF) }) { Text(stringResource(R.string.writing_editor_export_pdf)) }
-            OutlinedButton(onClick = { onExport(ExportFormat.FINAL_DRAFT) }) { Text(stringResource(R.string.writing_editor_export_fdx)) }
-            OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN) }) { Text(stringResource(R.string.writing_editor_export_fadein)) }
-            OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN) }) { Text(stringResource(R.string.writing_editor_export_fountain)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.PDF, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_pdf)) }
+            if (revising) {
+                OutlinedButton(onClick = { onExport(ExportFormat.PDF, RevisionPrint.REVISED_PAGES) }) { Text(stringResource(R.string.writing_editor_export_pdf_revised_pages)) }
+                OutlinedButton(onClick = { onExport(ExportFormat.PDF, RevisionPrint.CLEAN) }) { Text(stringResource(R.string.writing_editor_export_pdf_clean)) }
+            }
+            OutlinedButton(onClick = { onExport(ExportFormat.FINAL_DRAFT, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fdx)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fadein)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fountain)) }
             OutlinedButton(onClick = onImport) { Text(stringResource(R.string.writing_editor_import)) }
         }
         ListItem(
@@ -600,6 +651,8 @@ private fun Help(withVideo: Boolean, typingHelp: Boolean, modifier: Modifier) {
         add("Ctrl+S" to context.getString(R.string.writing_editor_key_save))
         add("Ctrl+N" to context.getString(R.string.writing_editor_key_new))
         add("Ctrl+O" to context.getString(R.string.writing_editor_key_documents))
+        add("Ctrl+F" to context.getString(R.string.writing_editor_key_find))
+        add("F3" to context.getString(R.string.writing_editor_key_find_next))
         add("Ctrl+\u2190\u2191\u2192\u2193" to context.getString(R.string.writing_editor_key_move_card))
         if (typingHelp) {
             add("Enter" to context.getString(R.string.writing_editor_key_enter)) // English on purpose: the key's name as printed on keyboards

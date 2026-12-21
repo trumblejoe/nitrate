@@ -159,4 +159,83 @@ class ScreenplayPdfTest {
         assertEquals('?'.code, ScreenplayPdf.winAnsi('日'))
         assertTrue(ExportFormat.PDF.bytes("It\u2019s \u201Cfine\u201D.").decodeToString().contains("(It\\222s \\223fine\\224.) Tj"))
     }
+
+    private val font by lazy { java.io.File("../app-core/src/commonMain/composeResources/files/fonts/NotoSansMono-Regular.ttf").readBytes() }
+
+    @Test
+    fun `A4 pages hold 57 lines and are A4 sized`() {
+        val script = (1..140).joinToString("\n\n") { "Line $it." }
+        val a4 = ScreenplayPdf.layout(script, ScreenplayPdf.Options(paper = ScreenplayPdf.Paper.A4)).pages
+        val letter = body(script)
+        assertTrue(a4.map { it.size }.toString(), a4.all { it.size <= 57 } && a4.first().size > 54)
+        assertTrue("${a4.size} ${letter.size}", a4.size < letter.size)
+        assertTrue(ScreenplayPdf.export(script, ScreenplayPdf.Options(paper = ScreenplayPdf.Paper.A4)).decodeToString().contains("/MediaBox [0 0 595.28 841.89]"))
+    }
+
+    @Test
+    fun `automatic scene numbers keep a heading's own number`() {
+        val text = "INT. ONE - DAY\n\nA.\n\nINT. TWO - DAY #7A#\n\nB.\n\nINT. THREE - DAY\n\nC."
+        val headings = rowsOf(text).size
+        check(headings > 0)
+        val numbered = ScreenplayPdf.layout(text, ScreenplayPdf.Options(sceneNumbers = true)).pages.flatten().filter { it.pieces.size == 3 }
+        assertEquals(listOf("1", "7A", "3"), numbered.map { it.pieces.first().text })
+        assertEquals(1, rowsOf(text).count { it.pieces.size == 3 })
+    }
+
+    @Test
+    fun `a character speaking again after action is continued`() {
+        val text = "INT. ROOM - DAY\n\nMAYA\nHello.\n\nShe sits.\n\nMAYA (V.O.)\nStill here.\n\nBEN\nHi.\n\nMAYA\nBye.\n\nINT. HALL - DAY\n\nMaya walks.\n\nMAYA\nNew scene."
+        val names = ScreenplayPdf.layout(text, ScreenplayPdf.Options(continueds = true)).pages.flatten().filter { it.role == ScreenplayPdf.Role.NAME }.map { it.text.trim() }
+        assertEquals(listOf("MAYA", "MAYA (V.O.) (CONT'D)", "BEN", "MAYA", "MAYA"), names)
+        assertEquals(listOf("MAYA", "MAYA (V.O.)", "BEN", "MAYA", "MAYA"), rowsOf(text).filter { it.role == ScreenplayPdf.Role.NAME }.map { it.text.trim() })
+    }
+
+    @Test
+    fun `a continued name split across pages isn't continued twice`() {
+        val speech = (1..60).joinToString(" ") { "word$it" }.repeat(4)
+        val text = "INT. ROOM - DAY\n\nMAYA\nHi.\n\nShe waits.\n\nMAYA\n$speech"
+        val names = ScreenplayPdf.layout(text, ScreenplayPdf.Options(continueds = true)).pages.flatten().filter { it.role == ScreenplayPdf.Role.NAME }.map { it.text.trim() }
+        assertTrue(names.drop(1).all { it == "MAYA (CONT'D)" })
+    }
+
+    @Test
+    fun `revised pages only keeps the pages with changes and their numbers`() {
+        val lines = (1..200).map { "Line $it." }
+        val text = "Title: T\n\n" + lines.joinToString("\n\n")
+        val changed = text.split('\n').indexOf("Line 150.")
+        val pdf = ScreenplayPdf.export(text, ScreenplayPdf.Options(revision = ScreenplayPdf.Revision("Blue Revision", setOf(changed)), revisedPagesOnly = true)).decodeToString()
+        assertEquals(1, Regex("/Type /Page /Parent").findAll(pdf).count())
+        val page = ScreenplayPdf.pagesOf(text)[changed]
+        assertTrue(pdf.contains("($page.) Tj"))
+        assertTrue(pdf.contains("(Blue Revision) Tj"))
+    }
+
+    @Test
+    fun `other alphabets embed the font, subset, with a map back to Unicode`() {
+        val text = "INT. КВАРТИРА - ДЕНЬ\n\nΑλέξης enters. Łukasz waves.\n\n日本"
+        assertTrue(ScreenplayPdf.needsFont(text))
+        assertFalse(ScreenplayPdf.needsFont("Caf\u00e9 \u201Cfine\u201D \u2014 ok"))
+        val bytes = ScreenplayPdf.export(text, ScreenplayPdf.Options(font = font))
+        val pdf = bytes.decodeToString()
+        assertTrue(bytes.all { it >= 0 })
+        assertTrue(pdf.contains("/Subtype /Type0") && pdf.contains("/CIDFontType2") && pdf.contains("/FontFile2") && pdf.contains("/ToUnicode"))
+        assertTrue(bytes.size < font.size) // only the glyphs used
+        // Cyrillic К (U+041A) maps back from its glyph.
+        val tt = TrueType(font)
+        val k = tt.glyph(0x041A)
+        assertTrue(k != 0)
+        assertTrue(pdf.contains("<${k.toString(16).uppercase().padStart(4, '0')}> <041A>"))
+        // Without a font (or with text Courier can print) nothing is embedded.
+        assertFalse(ScreenplayPdf.export(text).decodeToString().contains("/Type0"))
+        assertFalse(ScreenplayPdf.export("Plain.", ScreenplayPdf.Options(font = font)).decodeToString().contains("/Type0"))
+    }
+
+    @Test
+    fun `the subset font is a readable TrueType file`() {
+        val tt = TrueType(font)
+        val glyphs = "Αλέξης".map { tt.glyph(it.code) }.toSet()
+        val subset = TrueType(tt.subset(glyphs))
+        assertEquals(tt.glyphCount, subset.glyphCount)
+        assertEquals(1000, subset.unitsPerEm)
+    }
 }

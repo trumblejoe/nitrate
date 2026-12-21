@@ -1,6 +1,7 @@
 package dev.nitrate.core.writing
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -116,5 +117,15 @@ class FinalDraftTest {
             """.trimIndent() + "\n",
             text,
         )
+    }
+
+    @Test
+    fun `a revision marks its changed lines with Final Draft's revision set`() {
+        val fountain = "INT. ROOM - DAY\n\nShe sits.\n\nMAYA\nHello there.\n\nHe stands."
+        val xml = FinalDraft.export(fountain, ScreenplayPdf.Revision("Pink Revision", setOf(5), 0xF2A7C3)).decodeToString()
+        assertTrue(xml.contains("<Revision Color=\"#F2F2A7A7C3C3\" FullRevision=\"FALSE\" ID=\"1\" Mark=\"*\" Name=\"Pink Revision\""))
+        assertTrue(xml.contains("<Paragraph Type=\"Dialogue\"><Text RevisionID=\"1\">Hello there.</Text>"))
+        assertTrue(xml.contains("<Paragraph Type=\"Action\"><Text>She sits.</Text>"))
+        assertFalse(FinalDraft.export(fountain).decodeToString().contains("RevisionID"))
     }
 }

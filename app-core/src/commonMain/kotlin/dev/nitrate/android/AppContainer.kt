@@ -1196,6 +1196,8 @@ class AppContainer(
 
     /** Theme music behind details pages (each app's details screens ask for it; players stop it). */
     val themeMusic: dev.nitrate.android.playback.ThemeMusic by lazy { platform.themeMusic(server) }
+    /** Text-to-speech for screenplay table reads (null where the device has none), started on first use. */
+    val speech: dev.nitrate.android.writing.Speech? by lazy { platform.speech() }
 
     /** Per-show audio and subtitle languages, for the signed-in user. */
     val trackMemory by lazy { displaySettings.trackMemory { server.userId } }

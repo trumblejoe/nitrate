@@ -62,12 +62,15 @@ enum class ExportFormat(val extension: String, val mime: String) {
     FINAL_DRAFT("fdx", "application/xml"),
     ;
 
-    /** The file for [text]; a PDF marks [revision]'s changes when one is given (core `story/Revisions.forPdf`). */
-    fun bytes(text: String, revision: ScreenplayPdf.Revision? = null): ByteArray = when (this) {
+    /**
+     * The file for [text]. A PDF is printed as [options] say; a PDF and a Final Draft file mark
+     * [ScreenplayPdf.Options.revision]'s changes when one is given (core `story/Revisions.forPdf`).
+     */
+    fun bytes(text: String, options: ScreenplayPdf.Options = ScreenplayPdf.Options()): ByteArray = when (this) {
         // Scene ids are Nitrate's own bookkeeping: never in a file for other apps.
         FOUNTAIN -> dev.nitrate.core.writing.story.Outline.stripMarkers(text).encodeToByteArray()
         FADE_IN -> FadeIn.export(dev.nitrate.core.writing.story.Outline.stripMarkers(text))
-        PDF -> ScreenplayPdf.export(text, revision)
-        FINAL_DRAFT -> FinalDraft.export(dev.nitrate.core.writing.story.Outline.stripMarkers(text))
+        PDF -> ScreenplayPdf.export(text, options)
+        FINAL_DRAFT -> FinalDraft.export(dev.nitrate.core.writing.story.Outline.stripMarkers(text), options.revision)
     }
 }

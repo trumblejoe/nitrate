@@ -79,6 +79,7 @@ import dev.nitrate.core.writing.story.StoryColors
 import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
 import dev.nitrate.tv.R
+import dev.nitrate.android.writing.renameCharacter
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -313,6 +314,8 @@ private fun EntryDetail(ctx: StoryContext, entryId: String, listId: String, onDo
     var linking by remember { mutableStateOf(false) }
     var label by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var newName by remember(entryId) { mutableStateOf(entry.name) }
     val first = remember { FocusRequester() }
     val ref = Ref.entry(entryId)
     val res = LocalContext.current.resources
@@ -324,10 +327,22 @@ private fun EntryDetail(ctx: StoryContext, entryId: String, listId: String, onDo
             OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.story_tv_back)) }
             Button(onClick = { ctx.changeStory(listOf(Story.setEntry(entryId, listId, name.trim(), notes))) }, enabled = name.isNotBlank() && (name != entry.name || notes != entry.notes)) { Text(stringResource(R.string.story_tv_save)) }
             OutlinedButton(onClick = { linking = !linking }) { Text(if (linking) stringResource(R.string.story_tv_cancel_link) else stringResource(R.string.story_tv_add_link)) }
+            // A character's name changes in the script too: every cue and mention.
+            if (list?.kind == ListKind.CHARACTERS) OutlinedButton(onClick = { renaming = !renaming }) { Text(stringResource(R.string.find_tv_rename_everywhere)) }
             entry.record?.let { r ->
                 OutlinedButton(onClick = { if (confirmDelete) { ctx.changeStory(listOf(Story.deleteRecord(r))); onDone() } else confirmDelete = true }) {
                     Text(if (confirmDelete) stringResource(R.string.story_tv_delete_confirm) else stringResource(R.string.story_tv_delete))
                 }
+            }
+        }
+        if (renaming) {
+            TvTextField(newName, { newName = it }, stringResource(R.string.find_tv_new_name))
+            val preview = remember(ctx.text, entry.name, newName) { dev.nitrate.core.writing.FindReplace.renameCharacter(ctx.text, entry.name, newName, ctx.story) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Button(onClick = { ctx.renameCharacter(entry.name, newName); renaming = false }, enabled = newName.isNotBlank() && newName.trim() != entry.name) {
+                    Text(stringResource(R.string.find_tv_rename))
+                }
+                Text(stringResource(R.string.find_tv_rename_preview, preview.cues, preview.mentions), style = MaterialTheme.typography.bodySmall)
             }
         }
         TvTextField(name, { name = it }, stringResource(R.string.story_tv_name))

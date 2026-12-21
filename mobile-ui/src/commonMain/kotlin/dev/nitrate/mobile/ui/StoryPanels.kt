@@ -93,6 +93,7 @@ import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
 import dev.nitrate.core.writing.story.StoryList
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.story_find_rename_everywhere
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
@@ -432,6 +433,8 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
     var notes by remember(entry.id) { mutableStateOf(live.notes) }
     var linking by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var renamed by remember { mutableStateOf<String?>(null) }
     val ref = Ref.entry(entry.id)
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -443,6 +446,9 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
             if (name != live.name || notes != live.notes) {
                 TextButton(onClick = { ctx.changeStory(listOf(Story.setEntry(entry.id, entry.listId, name.trim(), notes))) }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.story_panels_save)) }
             }
+            // A character's name changes in the script too: every cue and mention.
+            if (list?.kind == ListKind.CHARACTERS) TextButton(onClick = { renaming = true }) { Text(stringResource(Res.string.story_find_rename_everywhere)) }
+            renamed?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             val scenes = ctx.story.scenesOf(live, list, ctx.scenes)
             if (scenes.isNotEmpty()) {
                 Text(stringResource(Res.string.story_panels_in_script), style = MaterialTheme.typography.labelLarge)
@@ -475,6 +481,7 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
         }
     }
     if (linking) LinkDialog(ctx, ref, onDismiss = { linking = false })
+    if (renaming) RenameCharacterDialog(ctx, live.name, onMessage = { renamed = it }) { renaming = false }
 }
 
 @Composable

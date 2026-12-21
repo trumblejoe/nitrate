@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -62,6 +63,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -91,9 +93,19 @@ import dev.nitrate.core.writing.Scripts
 import dev.nitrate.core.writing.WritingPlugin
 import dev.nitrate.core.writing.WritingSettings
 import dev.nitrate.core.plugins.update
+import dev.nitrate.android.writing.RevisionPrint
+import dev.nitrate.android.writing.SessionReadingLink
+import dev.nitrate.android.writing.TableReader
+import dev.nitrate.mobile.ui.res.writing_screen_reading_offer
+import dev.nitrate.mobile.ui.res.writing_screen_tab_table_read
+import dev.nitrate.android.writing.ScriptExports
+import dev.nitrate.core.writing.story.revision
 import dev.nitrate.mobile.platform.rememberFilePickers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.writing_screen_export_pdf_revised_pages
+import dev.nitrate.mobile.ui.res.writing_screen_export_pdf_clean
+import dev.nitrate.mobile.ui.res.writing_screen_find
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.writing_screen_back
@@ -304,6 +316,23 @@ fun WritingScreen(
         people = people, changeStory = { scriptStory?.change(it) }, applyText = ::applyOp, openInScript = ::showScene, history = history,
     )
     var commenting by remember { mutableStateOf(false) }
+    // The table read (and reading together, in a shared script): the device's voice starts only when it's opened.
+    val reader = remember(docId, session) {
+        TableReader(actions.container.speech, scope, session?.let { SessionReadingLink(it, actions.server.userId.orEmpty(), scope) })
+    }
+    DisposableEffect(reader) { onDispose { reader.close() } }
+    LaunchedEffect(reader, value.text) { reader.setScript(value.text) }
+    val readerState by reader.state.collectAsState()
+    // Find and replace: null when closed, else whether it opened for replacing.
+    var finding by remember { mutableStateOf<Boolean?>(null) }
+    val find = remember { FindState() }
+    val editorFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    /** Shows a match in the script: selected, with the script focused so it scrolls there. */
+    fun showMatch(r: IntRange) {
+        tab = StoryTab.SCRIPT
+        value = value.copy(selection = TextRange(r.first, r.last + 1))
+        runCatching { editorFocus.requestFocus() }
+    }
 
     // "Who wrote this" (shared scripts): the script coloured by writer.
     var whoWrote by remember(docId) { mutableStateOf(false) }
@@ -324,7 +353,8 @@ fun WritingScreen(
 
     // Computer transfer: off unless switched on, and off again when the editor closes or the
     // app goes to the background.
-    val transfer = dev.nitrate.mobile.platform.rememberScriptTransfer(store)
+    val latestSettings by rememberUpdatedState(settings)
+    val transfer = dev.nitrate.mobile.platform.rememberScriptTransfer(store) { latestSettings }
     val transferState by (transfer?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(dev.nitrate.mobile.platform.TransferState()) }).collectAsState()
     DisposableEffect(transfer) { onDispose { transfer?.stop() } }
     val transferOffBackground = stringResource(Res.string.writing_screen_transfer_off_background)
@@ -411,14 +441,17 @@ fun WritingScreen(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_new_script)) }, onClick = { menu = false; scope.launch { open(store.create()) } })
                 if (sharedOn) DropdownMenuItem(text = { Text(if (linkedId != null) stringResource(Res.string.writing_screen_sharing) else stringResource(Res.string.writing_screen_share_with_people)) }, onClick = { menu = false; sharing = true })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf)) }, onClick = {
+                fun export(format: ExportFormat, print: RevisionPrint = RevisionPrint.MARKED) {
                     menu = false
-                    pickers.save(Scripts.fileName(value.text, ExportFormat.PDF), ExportFormat.PDF.mime, ExportFormat.PDF.bytes(value.text, dev.nitrate.core.writing.story.Revisions.forPdf(story, value.text)))
-                })
-                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fdx)) }, onClick = {
-                    menu = false
-                    pickers.save(Scripts.fileName(value.text, ExportFormat.FINAL_DRAFT), ExportFormat.FINAL_DRAFT.mime, ExportFormat.FINAL_DRAFT.bytes(value.text))
-                })
+                    val text = value.text
+                    scope.launch { pickers.save(Scripts.fileName(text, format), format.mime, ScriptExports.bytes(format, text, settings, story, print)) }
+                }
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf)) }, onClick = { export(ExportFormat.PDF) })
+                if (story.revision() != null) {
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf_revised_pages)) }, onClick = { export(ExportFormat.PDF, RevisionPrint.REVISED_PAGES) })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf_clean)) }, onClick = { export(ExportFormat.PDF, RevisionPrint.CLEAN) })
+                }
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fdx)) }, onClick = { export(ExportFormat.FINAL_DRAFT) })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fadein)) }, onClick = {
                     menu = false
                     pickers.save(Scripts.fileName(value.text, ExportFormat.FADE_IN), ExportFormat.FADE_IN.mime, ExportFormat.FADE_IN.bytes(value.text))
@@ -427,6 +460,7 @@ fun WritingScreen(
                     menu = false
                     pickers.save(Scripts.fileName(value.text, ExportFormat.FOUNTAIN), ExportFormat.FOUNTAIN.mime, ExportFormat.FOUNTAIN.bytes(value.text))
                 })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_find)) }, onClick = { menu = false; tab = StoryTab.SCRIPT; showDocs = false; finding = true })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_import)) }, onClick = { menu = false; pickers.open() })
                 if (transfer != null) DropdownMenuItem(
                     text = { Text(if (transferState.running) stringResource(Res.string.writing_screen_transfer_on) else stringResource(Res.string.writing_screen_transfer)) },
@@ -484,13 +518,15 @@ fun WritingScreen(
             MapPanel(storyCtx, Modifier.weight(1f))
         } else if (tab == StoryTab.DRAFTS) {
             DraftsPanel(storyCtx, today(), onExport = { text, format ->
-                pickers.save(Scripts.fileName(text, format), format.mime, format.bytes(text))
+                scope.launch { pickers.save(Scripts.fileName(text, format), format.mime, ScriptExports.bytes(format, text, settings, null, RevisionPrint.CLEAN)) }
             }, modifier = Modifier.weight(1f))
         } else if (tab == StoryTab.REPORTS) {
             val pluginStore = actions.container.plugins.host.store
             ReportsPanel(storyCtx, GoalView(settings.goal, settings.goalUnit, store.writtenDays(writtenAll).filter { it.day != today() } + todayWritten, today()) { goal, unit ->
                 scope.launch { pluginStore.update(WritingPlugin.id, WritingSettings()) { it.copy(goal = goal, goalUnit = unit) } }
             }, Modifier.weight(1f))
+        } else if (tab == StoryTab.TABLE_READ) {
+            TableReadPanel(reader, together = session != null, modifier = Modifier.weight(1f))
         } else if (tab == StoryTab.ACTIVITY) {
             ActivityPanel(storyCtx, Modifier.weight(1f))
         } else {
@@ -499,6 +535,8 @@ fun WritingScreen(
                 // A comment on the line being written (kept on its scene, quoting the line).
                 item { AssistChip(onClick = { commenting = true }, enabled = scenes.any { it.start <= value.selection.start && it.id != null }, label = { Text(stringResource(Res.string.writing_screen_comment)) }) }
                 if (history != null) item { FilterChip(whoWrote, { whoWrote = !whoWrote }, label = { Text(stringResource(Res.string.writing_screen_who_wrote)) }) }
+                // Someone leading a table read of this script: one tap to see it and join.
+                readerState.offers.firstOrNull()?.let { o -> item { AssistChip(onClick = { tab = StoryTab.TABLE_READ }, label = { Text(stringResource(Res.string.writing_screen_reading_offer, o.name)) }) } }
             }
             if (whoWrote) {
                 val names = people.associate { it.id to it.name }
@@ -512,6 +550,14 @@ fun WritingScreen(
                     if (writers == null) Text(stringResource(Res.string.writing_screen_working_out_writers), style = MaterialTheme.typography.labelSmall)
                 }
             }
+            finding?.let { replacing ->
+                FindBar(
+                    find, value.text, value.selection, replacing,
+                    onSelect = ::showMatch,
+                    onReplace = { t, caret -> change(TextFieldValue(t, TextRange(caret))) },
+                    onClose = { finding = null; runCatching { editorFocus.requestFocus() } },
+                )
+            }
             BasicTextField(
                 value = value,
                 onValueChange = { change(it, typed = true) },
@@ -520,7 +566,16 @@ fun WritingScreen(
                 cursorBrush = SolidColor(colors.primary),
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(if (pane) 8.dp else 12.dp)
                     .background(colors.surfaceContainer, MaterialTheme.shapes.medium).padding(14.dp)
+                    .focusRequester(editorFocus)
                     .onPreviewKeyEvent { event ->
+                        // While finding: F3 (Shift+F3 back) goes on, Enter on a found match goes to the next, Escape closes.
+                        if (finding != null && event.type == KeyEventType.KeyDown && !event.isCtrlPressed) {
+                            val onMatch = find.q.query.isNotEmpty() && dev.nitrate.core.writing.FindReplace.find(value.text, find.q).any { it.first == value.selection.min && it.last + 1 == value.selection.max }
+                            when {
+                                event.key == Key.F3 || (event.key == Key.Enter && onMatch) -> { find.step(value.text, value.selection, event.isShiftPressed)?.let(::showMatch); return@onPreviewKeyEvent true }
+                                event.key == Key.Escape && completion == null -> { finding = null; return@onPreviewKeyEvent true }
+                            }
+                        }
                         if (event.type == KeyEventType.KeyDown && settings.typingHelp && !event.isCtrlPressed) {
                             when (event.key) {
                                 // Tab takes the first suggestion, else changes what the line is (Shift+Tab the other way).
@@ -541,6 +596,8 @@ fun WritingScreen(
                             Key.S -> { docId?.let { id -> scope.launch { store.save(id, value.text); saved = value.text; status = getString(Res.string.writing_screen_saved) } }; true }
                             Key.N -> { scope.launch { open(store.create()) }; true }
                             Key.O -> { showDocs = true; true }
+                            Key.F -> { finding = false; true }
+                            Key.H -> { finding = true; true }
                             Key.K -> { playback?.togglePlay(); playback != null }
                             Key.J -> { playback?.seekBy(-10_000); playback != null }
                             Key.L -> { playback?.seekBy(30_000); playback != null }
@@ -634,7 +691,8 @@ private fun ScriptActionsMenu(
 /** The editor's tabs: the script itself, then its story. */
 private enum class StoryTab(val label: StringResource) {
     SCRIPT(Res.string.writing_screen_tab_script), SCENES(Res.string.writing_screen_tab_scenes), LISTS(Res.string.writing_screen_tab_lists), MAP(Res.string.writing_screen_tab_map),
-    DRAFTS(Res.string.writing_screen_tab_drafts), REPORTS(Res.string.writing_screen_tab_reports), ACTIVITY(Res.string.writing_screen_tab_activity),
+    DRAFTS(Res.string.writing_screen_tab_drafts), REPORTS(Res.string.writing_screen_tab_reports), TABLE_READ(Res.string.writing_screen_tab_table_read),
+    ACTIVITY(Res.string.writing_screen_tab_activity),
 }
 
 /** What the writer has typed since it was last added to the day's count. */

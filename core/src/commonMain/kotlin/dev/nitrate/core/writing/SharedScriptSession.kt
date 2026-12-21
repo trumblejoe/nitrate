@@ -113,6 +113,12 @@ class SharedScriptSession(
     /** True while some of this device's changes haven't reached the server. */
     val pending: StateFlow<Boolean> = _pending
 
+    private val _readings = MutableStateFlow<List<ScriptPresence>>(emptyList())
+    /** Others reading the script together (their presence with a core `ReadingPresence`). */
+    val readings: StateFlow<List<ScriptPresence>> = _readings
+    private var reading: String? = null
+    private var readingJob: Job? = null
+
     private val kick = Channel<Unit>(Channel.CONFLATED)
     private var presenceJob: Job? = null
     private val jobs = mutableListOf<Job>()
@@ -136,6 +142,24 @@ class SharedScriptSession(
         jobs.forEach { it.cancel() }
         jobs.clear()
         presenceJob?.cancel()
+        readingJob?.cancel()
+    }
+
+    /**
+     * Shares what this user does while reading together ([ReadingPresence.encode], null when not
+     * reading): sent at once, and again every so often so the server keeps it while it lasts.
+     */
+    fun shareReading(r: String?) {
+        if (r == reading) return
+        reading = r
+        readingJob?.cancel()
+        readingJob = scope.launch {
+            runCatching { server.sendScriptPresence(scriptId, cursor, version, r) }
+            while (r != null) {
+                delay(READING_KEEPALIVE_MS)
+                runCatching { server.sendScriptPresence(scriptId, cursor, version, r) }
+            }
+        }
     }
 
     /** The editor's text changed to [newText] with the cursor at [newCursor]. */
@@ -177,7 +201,7 @@ class SharedScriptSession(
         presenceJob = scope.launch {
             delay(PRESENCE_DELAY_MS)
             // Only when everything here is on the server, so the offset means the same text there.
-            if (sent == null && buffer == null) runCatching { server.sendScriptPresence(scriptId, cursor, version) }
+            if (sent == null && buffer == null) runCatching { server.sendScriptPresence(scriptId, cursor, version, reading) }
         }
     }
 
@@ -291,6 +315,7 @@ class SharedScriptSession(
         }
         stamp = page.stamp
         presence = page.presence
+        _readings.value = page.presence.filter { it.reading != null }
         refreshOthers()
     }
 
@@ -393,6 +418,8 @@ class SharedScriptSession(
     }
 
     companion object {
+        /** How often reading-together presence is sent again (the server forgets it after 45 seconds). */
+        const val READING_KEEPALIVE_MS = 20_000L
         const val WAIT_MS = 25_000
         const val SEND_DELAY_MS = 300L
         const val PRESENCE_DELAY_MS = 1_500L

@@ -40,6 +40,9 @@ interface TransferDocs {
     fun list(): List<WritingDoc>
     suspend fun read(id: String): String?
     suspend fun create(text: String): String
+
+    /** Script [id] ([text]) as a [format] file, printed as the user's settings say. */
+    suspend fun export(id: String, text: String, format: ExportFormat): ByteArray = format.bytes(text)
 }
 
 data class HttpRequest(val method: String, val path: String, val query: Map<String, String>, val headers: Map<String, String>, val body: ByteArray) {
@@ -180,7 +183,7 @@ class TransferHandler(
                 val text = docs.read(id) ?: return HttpResponse.text(404, say(words("transfer_http_no_script")))
                 val format = ExportFormat.entries.first { it.extension == ext }
                 HttpResponse(
-                    200, format.mime, format.bytes(text),
+                    200, format.mime, docs.export(id, text, format),
                     mapOf("Content-Disposition" to "attachment; filename=\"${Scripts.fileName(text, format)}\""),
                 )
             }

@@ -11,6 +11,10 @@ data class WritingSettings(
     /** A daily writing goal ([goalUnit]s a day; 0 for none), counted on each device (core `WritingGoals`). */
     val goal: Int = 0,
     val goalUnit: GoalUnit = GoalUnit.WORDS,
+    /** How PDFs print (core `ScreenplayPdf.Options`): the paper, numbered scenes, and "(CONT'D)" after action. */
+    val pdfPaper: ScreenplayPdf.Paper = ScreenplayPdf.Paper.LETTER,
+    val pdfSceneNumbers: Boolean = false,
+    val pdfContinueds: Boolean = true,
 )
 
 /** A Fountain screenplay editor for a keyboard; each app provides the editor screens. */

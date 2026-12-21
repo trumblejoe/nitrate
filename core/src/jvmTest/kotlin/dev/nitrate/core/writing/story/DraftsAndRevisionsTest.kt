@@ -80,7 +80,7 @@ class DraftsAndRevisionsTest {
     @Test
     fun `the PDF marks changed lines in the margin and the revision on every page`() {
         val text = "INT. HOUSE - DAY\n\nAnn sits.\n\nANN\nHello.\n\nShe waits."
-        val pdf = ScreenplayPdf.export(text, ScreenplayPdf.Revision("Blue Revision (12/21/26)", setOf(5))).decodeToString()
+        val pdf = ScreenplayPdf.export(text, ScreenplayPdf.Options(revision = ScreenplayPdf.Revision("Blue Revision (12/21/26)", setOf(5)))).decodeToString()
         assertTrue(pdf.contains("(Blue Revision \\(12/21/26\\))") || pdf.contains("Blue Revision"))
         assertEquals(1, Regex("""576 [0-9.]+ Td \(\*\) Tj""").findAll(pdf).count())
         val plain = ScreenplayPdf.export(text).decodeToString()

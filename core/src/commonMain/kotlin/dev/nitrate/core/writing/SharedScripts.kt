@@ -44,7 +44,7 @@ data class ScriptEdit(
 )
 
 /** Where someone else's cursor is (an offset into the text at [version]). */
-data class ScriptPresence(val userId: String, val userName: String, val cursor: Int, val version: Long)
+data class ScriptPresence(val userId: String, val userName: String, val cursor: Int, val version: Long, val reading: String? = null)
 
 /** Changes after a version, who's here, and the server's version and stamp now. */
 data class ScriptEditsPage(val edits: List<ScriptEdit>, val version: Long, val presence: List<ScriptPresence>, val stamp: Long)

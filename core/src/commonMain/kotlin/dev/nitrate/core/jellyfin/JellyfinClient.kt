@@ -2338,7 +2338,7 @@ class JellyfinClient(
     override suspend fun sendScriptEdit(id: String, editId: String, baseVersion: Long, op: dev.nitrate.core.writing.TextOperation, cursor: Int?) =
         companionApi.sendScriptEdit(id, editId, baseVersion, op, cursor)
     override suspend fun scriptEdits(id: String, after: Long, seen: Long?, waitMs: Int) = companionApi.scriptEdits(id, after, seen, waitMs)
-    override suspend fun sendScriptPresence(id: String, cursor: Int, version: Long) = companionApi.sendScriptPresence(id, cursor, version)
+    override suspend fun sendScriptPresence(id: String, cursor: Int, version: Long, reading: String?) = companionApi.sendScriptPresence(id, cursor, version, reading)
 
     // ---- SyncPlay ----
 

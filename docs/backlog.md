@@ -27,6 +27,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Screenplay PDFs: open one exported from a phone, the TV (Downloads/Nitrate) and the Transfer page in a PDF reader and print one; a script with a title page, dual dialogue and a speech across a page break.
 - Screenplay typing help: Enter with phone keyboards that autocorrect as the line ends (Gboard, Samsung, iOS), the suggestion buttons reached with the D-pad under the TV editor, and an .fdx from Nitrate opened in Final Draft (and one from Final Draft brought in).
 - Screenplay tools on devices: dragging index cards on a phone, Ctrl and the arrows with a keyboard (phone, tablet, Windows, TV), the TV's Move cards with a remote, a revision-marked PDF in a PDF reader, and the daily goal counting while typing on a phone keyboard.
+- Table reads on devices: voices on a Fire TV and Google TV (some ship no offline voices), Windows' PowerShell voices (a moment's start per line), macOS `say`, iOS voices, and a reading together across a phone and a TV with parts taken and Done pressed; a Final Draft file with revision marks opened in Final Draft; a Cyrillic or Greek script's PDF in Acrobat, Preview and Chrome.
+- Table reads: voices chosen per character aren't kept between openings; keeping them per script on each device, and a reading's speed per voice.
 
 ## Ideas offered, not yet chosen
 - Watch group pages: an older thread's conversation on the page.
@@ -70,8 +72,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - TV details pages on a real TV: check the section scrolling (along the buttons, down to Chapters, Mix and the rows, back up) on a Fire TV and a Google TV, and whether the Audio/Subtitles/Chat line sits level with the buttons.
 - Styles on a real TV and phone: pick each of the ten and check Home, a film, a show and a season page look as `styles.md` says, and that the previews match what the pages really do; consider a phone preview of the phone's own Home rather than the TV's.
 - Watched undo (Companion `WatchedQueue`): offered, not chosen: hold each press a few seconds before saving, so a Watched undone at once never reaches Trakt or webhook plugins at all (today they hear Watched and then the undo); costs other apps and freshly loaded rows seeing the press a few seconds late. Also try Watched then Unwatched on a real server with Continue Watching and check the play count and last-played date stay.
-- Screenplay PDF: embed a font (a subset of a Courier-like font with wide coverage) so scripts in other alphabets print rather than show "?"; A4 paper as a choice; automatic scene numbering for shooting scripts; "(CONT'D)" when the same character speaks again after action in one scene.
-- Screenplay revisions and drafts: revision marks in Final Draft exports (its Revision attributes) and on the Transfer page's PDFs (they leave the marks out); a "PDF without revision marks" export; only the revised pages as their own PDF; drafts make a script's backup bigger (each one is a whole copy), so a cap or leaving older drafts out of backups if that becomes slow.
+- Screenplay PDF: scripts in CJK, Arabic or Hebrew still print as "?" (Noto Sans Mono covers Latin, Greek and Cyrillic; CJK needs a far larger font, right-to-left needs shaping); PDFs that embed the font aren't compressed (a few tens of KB more).
+- Screenplay drafts make a script's backup bigger (each one is a whole copy), so a cap or leaving older drafts out of backups if that becomes slow.
 - Writing goals: counted on each device (what was typed on it); bringing the days together across devices (in synced settings or on the Companion) so a streak follows the writer.
 - Fade In export: carry Fountain scene numbers (`#12A#`) as Fade In's own scene numbers rather than heading text.
 - Story history: the server could work out "who wrote this" itself, so a long shared script's attribution needn't fetch the whole history the first time.

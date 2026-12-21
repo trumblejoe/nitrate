@@ -1,6 +1,13 @@
 package dev.nitrate.mobile.ui
 
 import dev.nitrate.android.words.text
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_paper
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_paper_a4
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_paper_letter
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_scene_numbers
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_scene_numbers_note
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_continueds
+import dev.nitrate.mobile.ui.res.settings_pages_screenplay_pdf_continueds_note
 import dev.nitrate.mobile.ui.res.settings_pages_details_layout
 import dev.nitrate.mobile.ui.res.settings_pages_look
 import dev.nitrate.mobile.ui.res.settings_pages_details_shown
@@ -656,6 +663,22 @@ internal fun LazyListScope.pluginSettings(actions: AppActions) {
                             }
                             Toggle(stringResource(Res.string.settings_pages_screenplay_typing_help), stringResource(Res.string.settings_pages_screenplay_typing_help_note), writing.typingHelp) { v ->
                                 scope.launch { store.update(WritingPlugin.id, WritingSettings()) { it.copy(typingHelp = v) } }
+                            }
+                            Choice(
+                                stringResource(Res.string.settings_pages_screenplay_pdf_paper),
+                                if (writing.pdfPaper == dev.nitrate.core.writing.ScreenplayPdf.Paper.A4) stringResource(Res.string.settings_pages_screenplay_pdf_paper_a4) else stringResource(Res.string.settings_pages_screenplay_pdf_paper_letter),
+                            ) {
+                                scope.launch {
+                                    store.update(WritingPlugin.id, WritingSettings()) {
+                                        it.copy(pdfPaper = dev.nitrate.core.writing.ScreenplayPdf.Paper.entries[(it.pdfPaper.ordinal + 1) % dev.nitrate.core.writing.ScreenplayPdf.Paper.entries.size])
+                                    }
+                                }
+                            }
+                            Toggle(stringResource(Res.string.settings_pages_screenplay_pdf_scene_numbers), stringResource(Res.string.settings_pages_screenplay_pdf_scene_numbers_note), writing.pdfSceneNumbers) { v ->
+                                scope.launch { store.update(WritingPlugin.id, WritingSettings()) { it.copy(pdfSceneNumbers = v) } }
+                            }
+                            Toggle(stringResource(Res.string.settings_pages_screenplay_pdf_continueds), stringResource(Res.string.settings_pages_screenplay_pdf_continueds_note), writing.pdfContinueds) { v ->
+                                scope.launch { store.update(WritingPlugin.id, WritingSettings()) { it.copy(pdfContinueds = v) } }
                             }
                             ScriptSyncSettings(actions)
                         }

@@ -4,19 +4,20 @@ package dev.nitrate.core.writing
  * Final Draft's `.fdx` files (XML) to and from Fountain: scene headings (with scene numbers),
  * action, character, parenthetical, dialogue, transitions, shots, centered text, lyrics, dual
  * dialogue, forced page breaks, bold/italic/underline, and the title page. Notes, sections,
- * synopses and boneyard are Fountain's own and aren't written.
+ * synopses and boneyard are Fountain's own and aren't written. A revision being marked is
+ * written as Final Draft's revision set: its changed lines carry the set's mark and colour.
  */
 object FinalDraft {
     // ---- Export --------------------------------------------------------------------------------
 
-    private class Para(val type: String, val text: String, val number: String? = null, val center: Boolean = false, var newPage: Boolean = false)
+    private class Para(val type: String, val text: String, val number: String? = null, val center: Boolean = false, var newPage: Boolean = false, var revised: Boolean = false)
 
     private sealed class Node {
         class One(val p: Para) : Node()
         class Dual(val paras: List<Para>) : Node()
     }
 
-    fun export(fountain: String): ByteArray {
+    fun export(fountain: String, revision: ScreenplayPdf.Revision? = null): ByteArray {
         val text = fountain.replace("\r\n", "\n").replace('\r', '\n').replace("\t", "    ")
         val lines = text.split('\n')
         val elements = Fountain.classify(text)
@@ -26,8 +27,10 @@ object FinalDraft {
 
         val nodes = mutableListOf<Node>()
         var pageBreak = false
+        val changed = revision?.changedLines.orEmpty()
         fun add(p: Para) {
             if (pageBreak) { p.newPage = true; pageBreak = false }
+            if (i in changed) p.revised = true
             nodes += Node.One(p)
         }
         while (i < lines.size) {
@@ -59,9 +62,10 @@ object FinalDraft {
                             val first = before.filterNotNull()
                             while (nodes.size > start) nodes.removeAt(nodes.lastIndex)
                             val second = mutableListOf(Para("Character", name))
+                            second[0].revised = i in changed
                             i++
                             while (i < lines.size && elements[i] in setOf(Element.PARENTHETICAL, Element.DIALOGUE)) {
-                                second += Para(if (elements[i] == Element.PARENTHETICAL) "Parenthetical" else "Dialogue", lines[i].trim())
+                                second += Para(if (elements[i] == Element.PARENTHETICAL) "Parenthetical" else "Dialogue", lines[i].trim(), revised = i in changed)
                                 i++
                             }
                             nodes += Node.Dual(first + second)
@@ -88,6 +92,14 @@ object FinalDraft {
             }
         }
         out.append("</Content>\n")
+        if (revision != null) {
+            // One revision set, the one being marked, shown in its colour with an asterisk.
+            val c = revision.color
+            val color = "#" + listOf(16, 8, 0).joinToString("") { shift -> ((c shr shift) and 0xff).toString(16).padStart(2, '0').uppercase().repeat(2) }
+            out.append("<Revisions ActiveSet=\"1\" Location=\"7.75\" RevisionMode=\"FALSE\" RevisionsShown=\"Active\" ShowAllMarks=\"FALSE\" ShowAllSets=\"FALSE\">\n")
+            out.append("<Revision Color=\"").append(color).append("\" FullRevision=\"FALSE\" ID=\"1\" Mark=\"*\" Name=\"").append(Xml.escape(revision.label))
+                .append("\" PageColor=\"#FFFFFFFFFFFF\" Style=\"\"/>\n</Revisions>\n")
+        }
         if (titleLines.isNotEmpty()) out.append(titlePage(ScreenplayPdf.titleFields(titleLines)))
         out.append("</FinalDraft>\n")
         return out.toString().encodeToByteArray()
@@ -99,14 +111,14 @@ object FinalDraft {
         p.number?.let { append(" Number=\"").append(Xml.escape(it)).append('"') }
         if (p.newPage) append(" StartsNewPage=\"Yes\"")
         append(" Type=\"").append(p.type).append("\">")
-        append(runs(p.text))
+        append(runs(p.text, p.revised))
         append("</Paragraph>\n")
     }
 
     /** Fountain emphasis as Final Draft's styled text runs. */
-    private fun runs(text: String): String {
+    private fun runs(text: String, revised: Boolean = false): String {
         val chars = ScreenplayPdf.emphasis(text)
-        if (chars.isEmpty()) return "<Text></Text>"
+        if (chars.isEmpty()) return if (revised) "<Text RevisionID=\"1\"></Text>" else "<Text></Text>"
         val out = StringBuilder()
         var start = 0
         while (start < chars.size) {
@@ -115,6 +127,7 @@ object FinalDraft {
             while (end < chars.size && chars[end].bold == s.bold && chars[end].italic == s.italic && chars[end].underline == s.underline) end++
             val style = listOfNotNull("Bold".takeIf { s.bold }, "Italic".takeIf { s.italic }, "Underline".takeIf { s.underline }).joinToString("+")
             out.append("<Text")
+            if (revised) out.append(" RevisionID=\"1\"")
             if (style.isNotEmpty()) out.append(" Style=\"").append(style).append('"')
             out.append('>').append(Xml.escape(chars.subList(start, end).joinToString("") { it.c.toString() })).append("</Text>")
             start = end

@@ -39,6 +39,9 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             context.container.writing, settings.backupToServer, playback, modifier, shared = context.container.sharedWriting, selfName = account?.name, typingHelp = settings.typingHelp,
             goal = settings.goal, goalUnit = settings.goalUnit,
             onSetGoal = { goal, unit -> scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(goal = goal, goalUnit = unit) } } },
+            settings = settings,
+            speech = context.container.speech,
+            userId = context.container.server.userId,
         )
     }
 
@@ -64,6 +67,34 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             headlineContent = { Text(stringResource(R.string.writing_ui_typing_help)) },
             supportingContent = { Text(stringResource(R.string.writing_ui_typing_help_note)) },
             trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = s.typingHelp, onCheckedChange = null) },
+        )
+        ListItem(
+            selected = false,
+            onClick = {
+                scope.launch {
+                    context.store.update(pluginId, WritingSettings()) {
+                        it.copy(pdfPaper = dev.nitrate.core.writing.ScreenplayPdf.Paper.entries[(it.pdfPaper.ordinal + 1) % dev.nitrate.core.writing.ScreenplayPdf.Paper.entries.size])
+                    }
+                }
+            },
+            headlineContent = { Text(stringResource(R.string.writing_ui_pdf_paper)) },
+            trailingContent = {
+                Text(stringResource(if (s.pdfPaper == dev.nitrate.core.writing.ScreenplayPdf.Paper.A4) R.string.writing_ui_pdf_paper_a4 else R.string.writing_ui_pdf_paper_letter))
+            },
+        )
+        ListItem(
+            selected = false,
+            onClick = { scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(pdfSceneNumbers = !it.pdfSceneNumbers) } } },
+            headlineContent = { Text(stringResource(R.string.writing_ui_pdf_scene_numbers)) },
+            supportingContent = { Text(stringResource(R.string.writing_ui_pdf_scene_numbers_note)) },
+            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = s.pdfSceneNumbers, onCheckedChange = null) },
+        )
+        ListItem(
+            selected = false,
+            onClick = { scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(pdfContinueds = !it.pdfContinueds) } } },
+            headlineContent = { Text(stringResource(R.string.writing_ui_pdf_continueds)) },
+            supportingContent = { Text(stringResource(R.string.writing_ui_pdf_continueds_note)) },
+            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = s.pdfContinueds, onCheckedChange = null) },
         )
         // Which accounts' scripts sync with their server (this TV only; Primary by default).
         val shared = context.container.sharedWriting

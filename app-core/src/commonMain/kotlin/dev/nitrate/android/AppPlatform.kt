@@ -91,6 +91,9 @@ interface AppPlatform {
     /** What the HDMI device's EDID says, where this box lets an app read it; null elsewhere (most boxes, phones, iOS, Windows). */
     fun hdmiReport(): dev.nitrate.core.playback.EdidFacts? = null
 
+    /** Text-to-speech for screenplay table reads; null where the device has none. */
+    fun speech(): dev.nitrate.android.writing.Speech? = null
+
     /** Draws PDF pages for the comic reader; null where the device can't. */
     fun pdfPages(): dev.nitrate.android.comics.PdfPages? = null
 
