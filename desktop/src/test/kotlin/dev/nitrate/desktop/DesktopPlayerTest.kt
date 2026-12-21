@@ -185,8 +185,8 @@ class DesktopPlayerTest {
         onAllNodes(hasText("Clearer dialogue"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { kotlinx.coroutines.runBlocking { dev.nitrate.core.playback.SoundMode.of(c.playbackSettings.current()) } == dev.nitrate.core.playback.SoundMode.CLEARER_DIALOGUE }
         onAllNodes(hasText("Close"))[0].performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Info")).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasText("Info"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Playback info")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Playback info"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Send log")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Send log"))[0].performClick()
         waitUntil(timeoutMillis = 10_000) { fake.clientLogs.isNotEmpty() }
@@ -240,8 +240,8 @@ class DesktopPlayerTest {
 
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("More"))[0].performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Play on another device…")).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasText("Play on another device…"))[0].performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Play on…")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Play on…"))[0].performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Living room TV")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Back"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Find subtitles…")).fetchSemanticsNodes().isNotEmpty() }

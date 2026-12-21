@@ -186,12 +186,12 @@ class WatchPartnersTest {
         val samSaw = PartnerProgress("g", "sam", "Sam", setOf("dune"), "Dune", null)
         val k = KeepUp.of("dune", listOf(film), listOf(samSaw))
         assertEquals("title", k.noun)
-        assertEquals("Not seen · Sam seen", WatchPartners.standing(film, k)!!.short?.english())
+        assertEquals("Unwatched · Sam watched", WatchPartners.standing(film, k)!!.short?.english())
         assertEquals(Turn.CATCH_UP, TogetherRow.turn(k))
         val notYet = PartnerProgress("g", "sam", "Sam", emptySet(), null, null)
         assertEquals("Not yet · Sam not yet", WatchPartners.standing(film, KeepUp.of("dune", listOf(film), listOf(notYet)))!!.short)
         val seen = film.copy(user = UserState(played = true))
-        assertEquals("Seen · Sam not yet", WatchPartners.standing(seen, KeepUp.of("dune", listOf(seen), listOf(notYet)))!!.short)
+        assertEquals("Watched · Sam not yet", WatchPartners.standing(seen, KeepUp.of("dune", listOf(seen), listOf(notYet)))!!.short)
         // Everyone's seen it: no card, the group's done.
         val both = PartnerProgress("g", "sam", "Sam", setOf("dune"), "Dune", null)
         assertEquals(listOf(TogetherRow.START_ID), TogetherRow.items(emptyList(), listOf(SharedShow(seen, listOf(seen), KeepUp.of("dune", listOf(seen), listOf(both))))).map { it.id })
@@ -306,25 +306,25 @@ class WatchPartnersTest {
         for (soft in listOf(false, true)) {
             val ask = plugin.beforePlay(eps[2], dev.nitrate.core.plugins.PluginHost(server(soft), store), card) as dev.nitrate.core.plugins.GuardDecision.Ask
             assertEquals("Opens Thursday 7:00 PM", ask.title.english())
-            assertEquals(listOf("Watch individually", "Not now"), ask.choices.map { it.label })
+            assertEquals(listOf("Watch as Individual", "Not now"), ask.choices.map { it.label })
         }
         // What's out plays; from anywhere else, not out yet asks too, even with Together off.
         assertEquals(dev.nitrate.core.plugins.GuardDecision.Allow, plugin.beforePlay(eps[1], dev.nitrate.core.plugins.PluginHost(server(false), store), card))
         assertEquals(dev.nitrate.core.plugins.GuardDecision.Allow, plugin.beforePlay(eps[1], dev.nitrate.core.plugins.PluginHost(server(false), store)))
         val elsewhere = plugin.beforePlay(eps[2], dev.nitrate.core.plugins.PluginHost(server(false), store)) as dev.nitrate.core.plugins.GuardDecision.Ask
         assertEquals("Opens Thursday 7:00 PM", elsewhere.title.english())
-        assertEquals(listOf("Watch individually", "Not now"), elsewhere.choices.map { it.label })
+        assertEquals(listOf("Watch as Individual", "Not now"), elsewhere.choices.map { it.label })
     }
 
     // ---- Together ----
 
     @Test fun togetherIsPartOfTheLabel() {
-        assertEquals("Binge, together", GroupSchedule(together = true).label?.english())
-        assertEquals("Every Thursday, 7:00 PM, together", weekly.copy(together = true, softLock = true).label)
+        assertEquals("Binge, keep pace", GroupSchedule(together = true).label?.english())
+        assertEquals("Every Thursday, 7:00 PM, keep pace", weekly.copy(together = true, softLock = true).label)
         assertTrue(GroupSchedule(together = true).active)
         assertFalse(GroupSchedule().active)
-        assertEquals("Together", GroupSchedule(together = true).how)
-        assertEquals("Together off", GroupSchedule().how)
+        assertEquals("Keep pace", GroupSchedule(together = true).how)
+        assertEquals("Keep pace off", GroupSchedule().how)
     }
 
     private val samRef = dev.nitrate.core.writing.UserRef("sam", "Sam")
@@ -389,7 +389,7 @@ class WatchPartnersTest {
         // From the library, alone: asked first, never refused.
         val ask = plugin.beforePlay(eps[2], host(togetherGroup())) as dev.nitrate.core.plugins.GuardDecision.Ask
         assertEquals("Sam has not watched this yet", ask.title.english())
-        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch individually", "Not now"), ask.choices.map { it.label }?.english())
+        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch as Individual", "Not now"), ask.choices.map { it.label }?.english())
         assertTrue(ask.message.english(), ask.message.english().contains("Sam"))
         // Watching now together starts the session with the group's members invited, then plays.
         (ask.choices.first().action as dev.nitrate.core.plugins.GuardAction.RunThenPlay).run()

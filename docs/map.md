@@ -14,13 +14,13 @@ stops in `home/MenuCatalog.kt`); the phone's routes in `mobile-ui/.../ui/MobileA
 
 ## The frame of each app
 
-**TV.** The menu (Overlay by default; Top bar, Dial and rail styles too) has stops: Search, Home, Tonight,
+**TV.** The menu (Overlay by default; Top bar, Dial and rail styles too) has stops: Search, Home, Movie night,
 Watch groups (only with the Companion and at least one group: one group opens its page, more open the list),
 one stop per library, Channels, Your pages, Comics, More, Settings, Switch user, Now playing (only while
 music plays), and "Customize this page" (Home, libraries and custom pages, not in easy mode). Comics, Your
 pages, Switch user and the Collections and Playlists libraries start in More; with the Overlay menu, More is a
 section of the pop-up and Search, Settings and Switch user sit in the profile corner. Easy mode keeps Home,
-Search, Tonight, Watch groups, libraries, Settings, Switch user and More.
+Search, Movie night, Watch groups, libraries, Settings, Switch user and More.
 
 **Phone and tablet.** Tabs: Home, Remote (opens a device picker, not a page), Library, Downloads, Writing
 (with its plugin on, not in easy mode), Settings. Search is a tab with no button in the bar: it's the
@@ -41,14 +41,14 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Search** | Menu stop; profile corner magnifier; Overlay header; the remote's search or mic key; phone remote | Home's top bar magnifier only; Ctrl+F; phone remote |
 | **Library** | A menu stop per library (Collections and Playlists in More) | Library tab → library card |
 | **Details page** | Any card; seasons; tools that list titles (health, overview, household devices); the screensaver; Android TV's home-screen channel | Any card; the tablet hero's Details; notifications; tools that list titles |
-| **Person page** | Search → People; Details More → "More from <studio/year>". Cast on details pages can't be opened. The player's Cast tab opens a person pop-up instead | Cast on details pages; Look's faces; Search → People; Details More → "More from …" |
+| **Person page** | Cast on details pages (cards and faces); Search → People; Details More → "More from <studio/year>". The player's Cast tab opens a person pop-up instead | Cast on details pages; Look's faces; Search → People; Details More → "More from …" |
 | **Playlist** | Its card; "Continue your playlists"; a menu stop after "Add to the menu"; a Home section after "Pin to Home" | Its card; "Continue your playlists"; Home's section list when pinned |
 | **Your pages / custom page** | Menu stop "Your pages" (in More); a stop of its own only via Menu stops; a Home section after "Add as a section of Home" | Library tab "Your pages"; pinned to Home's section list |
 | **Customize a page** | Menu stop "Customize this page"; hold OK on any card | Home's pencil "Edit Home"; a row's style label → Customize; library "Customize this page" and "Edit this page"; "Edit sections"; Library tab "Arrange" |
 | **Row editor** | Customize → "Edit rows"; a row's dialog → "Edit page"; Page setup → "Rows: order, hide, add" | "Edit Home"; Customize sheet; library "Edit this page" |
 | **Page setup** | Settings → Display → Pages | (Inside Customize and Display) |
 | **Menu stops** | Settings → Display → Menu stops; Customize → Main menu | (No menu) |
-| **Movie night** | Menu stop "Tonight" (page "Tonight") | Library tab card "Tonight" or "Movie night with …" (page "Movie night"); the "asked" prompt |
+| **Movie night** | Menu stop "Movie night" | Library tab card "Movie night" or "Movie night with …"; the "asked" prompt |
 | **Browse more** | Movie night → Browse more | Movie night → Browse more |
 | **Watch groups list** | Menu stop "Watch groups" (two or more groups) | Home's Watching together heading → "Group pages" (two or more) |
 | **Group page** | Menu stop (one group); the list; the Viewing pill → "Group page"; hold OK on a Watching together card → "Open the group page"; Settings' Watch groups → "Group page" | Heading → "Group page" (one group); the list; the Viewing chip; long-press a Watching together card; Watch groups rows |
@@ -64,7 +64,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Watch diary** | Settings → Your watching only (Companion) | Settings → Your watching only (Companion) |
 | **Remote** | (TV is the controlled device) | Remote tab ("Remote for…"); Settings "Control a device"; Details "Play on…"; player More "Play on another device…"; the "Playing on" and "Casting to" bars |
 | **Writing** | Settings → Your watching → Writing; the offline screen; the player's "Write" | Writing tab; the player's "Write beside the video"; the offline screen |
-| **Switch user** | Menu stop "Switch user"; the account panel; Settings "Switch user"; hold OK on Switch user → quick switch | Settings "Switch account"; startup "Who's watching?" |
+| **Switch user** | Menu stop "Switch user"; the account panel; Settings "Switch user"; hold OK on Switch user → quick switch | Settings "Switch user"; startup "Who's watching?" |
 | **Servers** | Settings "Servers"; offline screen "Server addresses" | Settings "Servers"; offline screen "Server addresses" |
 | **Picture & Sound** | Settings; Checkup's "Speakers" and audio output lines | Settings; Checkup's "Speakers" |
 | **Advanced playback** | Settings → Tools "Advanced playback settings"; Picture & Sound → "Advanced"; What this device plays → a format | The same three |
@@ -73,7 +73,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Checkup** | Settings → Tools; the dot on Settings and the avatar while checks are due | Settings → Tools |
 | **Your setup** | Picture & Sound → "Your setup"; Checkup's "Your setup" line | — |
 | **What this device plays** | Settings → Tools; Checkup "Warning: N disagree"; Your setup | Settings → Tools; Checkup |
-| **Checking how things play** (guide) | Settings → Tools; its cards link nowhere | Settings → Tools |
+| **Checking how things play** (guide) | Settings → Tools; each card opens the check or setting it is about | Settings → Tools |
 | **Playback test, Audio channel test, TV & receiver check, Sound Timing Check** | Settings → Tools; Checkup parts; first-run setup | (TV only) |
 | **Check with your phone** | Started from the phone | Settings → Tools (with a camera and microphone); Checkup; a TV's prompt |
 | **How it plays** (fixer) | Details More; the player's "Out of sync? Fix it" / "Stuttering? Convert" / "Why is it converting?" | Details More; the player's Playback info → fix buttons |
@@ -88,6 +88,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 
 ### Problems to fix
 
+Numbers stay as first listed, so a problem keeps its number when others are done (4 is done).
+
 1. **Two pages called "Watch groups"** (both apps). The menu stop or Home heading opens the groups and their
    pages; Settings → Your watching → Watch groups opens invites, privacy and each group's buttons, and both
    are titled "Watch groups" (`watch_partners_screen_title`). Each group's Schedule, Invite, Leave and Group
@@ -97,11 +99,9 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 2. **Below two groups, "Manage watch groups" disappears** (TV): with one group the stop opens its page, with
    none the stop is hidden, so the settings page is reached only from Settings. Fix: the group page carries
    the same link.
-3. **Cast can't be opened on TV details pages** (`details/DetailsRows.kt` `PersonCard`, `details/DetailsLooks.kt`:
-   `onClick = {}`). The phone opens the person page; the TV reaches it only through Search. Fix: open
-   `PersonRoute`, as the phone does.
-4. **The guide links to nothing** (TV `settings/GuideScreen.kt` `GuideCard`: `onClick = {}`). "Checking how
-   things play" describes each tool and opens none. Fix: each card opens its tool.
+3. **The phone's guide links to nothing** (mobile-ui `GuideScreen.kt`): its parts are plain text. The TV's
+   cards open their check or setting (core `PlaybackGuide.opens`); the phone's could do the same through
+   `openPlace`, once it can open the TV-only checks' phone counterparts or leave those parts unlinked.
 5. **Diagnostics in four overlapping hubs** (both). Checkup, Your setup (TV, under Picture & Sound), What this
    device plays and the guide each list some of the same checks, and Tools holds 10–16 items mixing everyday
    checks with admin tools. Chosen (December 2026): **every check lives in Checkup only**. Checkup shows what's
@@ -129,8 +129,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 9. **Reports in four places** (both): "Send device report" (sends at once), "Send a report to your server"
    (a panel), the crash line, and the player's "Send log" (Windows "Send report"). Fix: one "Send a report…"
    panel everywhere, which says what it sends; the crash line opens it.
-10. **Remote under five names on the phone** (glossary item 9). Fix with the words; the Settings link can go
-    once the tab exists everywhere (it is the same page).
+10. **Remote reached two ways on the phone**: the Remote tab and Settings → Your watching → Remote open the
+    same page (the words now agree). The Settings line can go.
 11. **Search has one button on the phone and none on the tablet's rail.** Fix: the magnifier on the rail and
     on every tab's top bar, as on TV, where it is everywhere.
 12. **Comic catalogs**: TV "Comics" in the menu and "Comic catalogs" in Settings for the same page; on the
@@ -159,8 +159,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 
 ### Same feature, different names (one line each; the glossary holds the chosen word)
 
-- Movie night: TV "Tonight" (stop and page); phone "Tonight" (card), "Movie night" (page). Movie night everywhere (glossary fix 16).
-- Switch user: TV "Switch user" (details "Users · PINs" and "Other users and servers"); phone "Switch account".
+- Switch user: the line's details differ on TV ("Users · PINs" and "Other users and servers").
 - Servers: "Servers" in Settings, "Server addresses" on the offline screen. Both right (the page is the
   server's addresses); the Settings line can say "Servers and addresses".
 - Advanced: "Advanced playback settings" (Tools) and "Advanced" (Picture & Sound); page title "Picture &
@@ -168,5 +167,3 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 - What's shown: "What's shown" (Display) and "What is shown: ratings, year, runtime…" (Customize).
 - Channels: "Channels" and "Open Channels".
 - Trips: "Packing for a trip", "Plan a trip", "Past trips" (the last opens the list of every trip).
-- Leave and invite: "Leave" / "Leave the group"; "Invite someone" / "Invite".
-- Playback info: Android "Playback info", Windows "Info", iPhone "How it plays".

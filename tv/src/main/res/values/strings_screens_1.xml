@@ -35,7 +35,7 @@
     <!-- ConfirmChange -->
     <string name="confirm_change_page_home">Home</string>
     <string name="confirm_change_page_more_from">More from… pages</string>
-    <string name="confirm_change_using_default">Pages using the Default Layout change too: %1$s.</string>
+    <string name="confirm_change_using_default">Pages using the default layout change too: %1$s.</string>
     <string name="confirm_change_keeping_own">Pages with their own layout keep it: %1$s.</string>
 
     <!-- RecapScreen -->
@@ -105,8 +105,8 @@
         <item quantity="other">%1$d playlists</item>
     </plurals>
     <string name="menu_popup_playlists_many">%1$d+ playlists</string>
-    <string name="menu_preview_in_progress">Continue watching</string>
-    <string name="menu_preview_next_up">Next up</string>
+    <string name="menu_preview_in_progress">Continue Watching</string>
+    <string name="menu_preview_next_up">Next Up</string>
     <string name="menu_preview_recent">Recently added</string>
     <string name="menu_preview_why_title">%1$s · %2$s</string>
 
@@ -771,7 +771,7 @@
     <string name="customize_panel_grid_details">Stationary title details</string>
     <string name="customize_panel_grid_details_on">The focused title\'s details stay at the top</string>
     <string name="customize_panel_grid_details_off">The posters fill the page, with names under them</string>
-    <string name="customize_panel_default_layouts">%1$s · the Default Layout\'s</string>
+    <string name="customize_panel_default_layouts">%1$s · the default layout\'s</string>
     <string name="customize_panel_columns">Columns</string>
     <string name="customize_panel_automatic">Automatic</string>
     <string name="customize_panel_your_profile">Your display profile</string>
@@ -782,7 +782,7 @@
     <string name="customize_panel_clock">Clock</string>
     <string name="customize_panel_caption_box">Caption box</string>
     <string name="customize_panel_own_layout">Its own layout</string>
-    <string name="customize_panel_uses_default">Uses the Default Layout</string>
+    <string name="customize_panel_uses_default">Uses the default layout</string>
     <string name="customize_panel_own_layout_note">Changes here apply to this page only</string>
     <string name="customize_panel_uses_default_note">Changing anything below gives this page its own layout</string>
     <string name="customize_panel_look">Look</string>
@@ -798,14 +798,14 @@
     <string name="customize_panel_between_rows">Between rows</string>
     <string name="customize_panel_row_position">Row position</string>
     <string name="customize_panel_row_length">Row length</string>
-    <string name="customize_panel_save_default_more">Save as Default Layout…</string>
-    <string name="customize_panel_reset_default_more">Reset to Default Layout…</string>
-    <string name="customize_panel_save_default_title">Save as Default Layout?</string>
-    <string name="customize_panel_save_default_body">This page\'s layout becomes the Default Layout, and this page uses it.</string>
-    <string name="customize_panel_save_default">Save as Default Layout</string>
-    <string name="customize_panel_reset_default_title">Reset to Default Layout?</string>
-    <string name="customize_panel_reset_default_body">This page\'s own layout is removed, and it uses the Default Layout.</string>
-    <string name="customize_panel_reset_default">Reset to Default Layout</string>
+    <string name="customize_panel_save_default_more">Save as the default layout…</string>
+    <string name="customize_panel_reset_default_more">Reset to the default layout…</string>
+    <string name="customize_panel_save_default_title">Save as the default layout?</string>
+    <string name="customize_panel_save_default_body">This page\'s layout becomes the default layout, and this page uses it.</string>
+    <string name="customize_panel_save_default">Save as the default layout</string>
+    <string name="customize_panel_reset_default_title">Reset to the default layout?</string>
+    <string name="customize_panel_reset_default_body">This page\'s own layout is removed, and it uses the default layout.</string>
+    <string name="customize_panel_reset_default">Reset to the default layout</string>
 
     <!-- SettingsHubRoute -->
     <string name="settings_hub_server_update_waiting">Server update waiting</string>
@@ -851,7 +851,7 @@
     <string name="settings_hub_audio_test">Audio channel test</string>
     <string name="settings_hub_tv_check">TV &amp; receiver check</string>
     <string name="settings_hub_tv_check_detail">HDR · Dolby Vision · audio formats</string>
-    <string name="settings_hub_sound_timing">Sound Timing Check</string>
+    <string name="settings_hub_sound_timing">Passthrough timing check</string>
     <string name="settings_hub_sound_timing_detail">Drift passed through to the receiver</string>
     <string name="settings_hub_playback_overview">Library playback overview</string>
     <string name="settings_hub_speed_check">Server speed check</string>

@@ -24,7 +24,7 @@ class AmbientTest {
         ) { it.id != "m2" }
         assertEquals(listOf("e5", "m1"), slides.map { it.item.id })
         val first = slides.first()
-        assertEquals("Continue watching", first.label.english())
+        assertEquals("Continue Watching", first.label.english())
         assertEquals("The Night Reel", first.title)
         assertEquals("S2 · E5", first.detail)
         assertFalse(slides.any { s -> "Twist" in s.title || "Twist" in (s.detail ?: "") })

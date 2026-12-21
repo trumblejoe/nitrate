@@ -49,7 +49,7 @@
     <string name="watch_partners_group_session">Group Watch Session</string>
     <string name="watch_partners_schedule">Schedule</string>
     <string name="watch_partners_invite_someone">Invite someone</string>
-    <string name="watch_partners_leave">Leave</string>
+    <string name="watch_partners_leave">Leave the group</string>
     <string name="watch_partners_waiting">Waiting for an answer</string>
     <string name="watch_partners_outgoing_line">%1$s with %2$s</string>
     <string name="watch_partners_from_titles">%1$s: %2$s</string>
@@ -65,8 +65,8 @@
     <string name="watch_partners_ask_title">Ask %1$s to watch together</string>
     <string name="watch_partners_ask_when">When?</string>
     <string name="watch_partners_back">Back</string>
-    <string name="watch_partners_together_on">Together on</string>
-    <string name="watch_partners_together_off">Together off</string>
+    <string name="watch_partners_together_on">Keep pace on</string>
+    <string name="watch_partners_together_off">Keep pace off</string>
     <string name="watch_partners_find_hint">Find a show, film, playlist or collection</string>
     <string name="watch_partners_picked">Picked: %1$s</string>
     <string name="watch_partners_found">Found</string>
@@ -702,7 +702,7 @@
     <string name="player_ios_minutes">%1$d min</string>
     <string name="player_ios_end_of_this">End of this</string>
     <string name="player_ios_second_subtitles">Second subtitles</string>
-    <string name="player_ios_how_it_plays">How it plays</string>
+    <string name="player_ios_how_it_plays">Playback info</string>
     <string name="player_ios_playing">Playing</string>
     <string name="player_ios_player">Player</string>
     <string name="player_ios_apple_player">Apple's player</string>

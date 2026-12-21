@@ -40,6 +40,6 @@ class ChatPicksTest {
         assertEquals("Off", ChatPick.label(ChatPick.Off, groups) { 0 }.english())
         assertEquals("On", ChatPick.label(ChatPick.On, groups) { 0 }.english())
         assertEquals("Replay 1970/01/01", ChatPick.label(ChatPick.Replay("t1"), groups) { 0 }.english())
-        assertEquals("Replay an earlier thread", ChatPick.label(ChatPick.Replay("gone"), groups) { 0 }.english())
+        assertEquals("Replay an earlier conversation", ChatPick.label(ChatPick.Replay("gone"), groups) { 0 }.english())
     }
 }

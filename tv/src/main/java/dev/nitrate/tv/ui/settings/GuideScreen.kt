@@ -32,7 +32,7 @@ import dev.nitrate.tv.R
  * ([PlaybackGuide]), one part per card so ▲▼ moves through it a part at a time.
  */
 @Composable
-fun GuideScreen(admin: Boolean) {
+fun GuideScreen(admin: Boolean, onOpen: (dev.nitrate.core.settings.SettingsPlace) -> Unit = {}) {
     val first = remember { FocusRequester() }
     val sections = remember(admin) { PlaybackGuide.sectionsFor(tv = true, admin = admin) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -42,16 +42,18 @@ fun GuideScreen(admin: Boolean) {
             }
         }
         items(sections, key = { it.id }) { s ->
-            GuideCard(s, if (s == sections.first()) Modifier.focusRequester(first) else Modifier)
+            GuideCard(s, if (s == sections.first()) Modifier.focusRequester(first) else Modifier, onOpen)
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 }
 
 @Composable
-private fun GuideCard(s: GuideSection, modifier: Modifier) {
+private fun GuideCard(s: GuideSection, modifier: Modifier, onOpen: (dev.nitrate.core.settings.SettingsPlace) -> Unit) {
+    // A part about a check or setting opens it; the parts about the player and a title's page only read.
+    val opens = s.opens?.takeIf { it != dev.nitrate.core.settings.SettingsPlace.PHONE_CHECK } // the phone's own check
     Surface(
-        onClick = {},
+        onClick = { opens?.let(onOpen) },
         modifier = modifier.fillMaxWidth(),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors = ClickableSurfaceDefaults.colors(
@@ -70,6 +72,7 @@ private fun GuideCard(s: GuideSection, modifier: Modifier) {
                 }
             }
             s.tips.forEach { tip -> Text(tip.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            opens?.let { Text(stringResource(R.string.guide_screen_opens, it.path.text()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
         }
     }
 }

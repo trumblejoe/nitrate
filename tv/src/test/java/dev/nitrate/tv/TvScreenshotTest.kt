@@ -1129,7 +1129,7 @@ class TvScreenshotTest {
     /** Settings → Display → Pages: each page says how it's laid out and its theme, and opens its Customize panel at This page alone. */
     @Test fun pageSetup() = shoot("tv-page-setup", act = {
         settle(600)
-        check(shows("Uses the Default Layout")) { "each page says how it's laid out" }
+        check(shows("Uses the default layout")) { "each page says how it's laid out" }
         check(focusedHasText("Home")) { "Home takes focus; focused: ${focusedNodes()}" }
         press("ok")
         settle(800)
@@ -1909,21 +1909,21 @@ class TvScreenshotTest {
         }, act = {
             settle(800)
             check(shows("Its own layout")) { "the panel says Home has its own layout" }
-            repeat(24) { if (!focusedHasText("Save as Default Layout")) { press("down"); settle(150) } }
-            check(focusedHasText("Save as Default Layout")) { "the button is at the end of the layout; focused: ${focusedNodes()}" }
+            repeat(24) { if (!focusedHasText("Save as the default layout")) { press("down"); settle(150) } }
+            check(focusedHasText("Save as the default layout")) { "the button is at the end of the layout; focused: ${focusedNodes()}" }
             press("ok")
             settle(600)
-            check(shows("Save as Default Layout?") && shows("Pages using the Default Layout change too: Shows") && shows("Pages with their own layout keep it: Movies")) { "it asks first, naming the pages that change and those that keep theirs" }
+            check(shows("Save as the default layout?") && shows("Pages using the default layout change too: Shows") && shows("Pages with their own layout keep it: Movies")) { "it asks first, naming the pages that change and those that keep theirs" }
             check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
             compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { roots -> roots[roots.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-customize-layout-confirm-dialog.png")
             press("ok")
             settle(600)
             check(stored().pageLooks.size == 2) { "Cancel changes nothing: ${stored().pageLooks}" }
-            repeat(24) { if (!focusedHasText("Save as Default Layout")) { press("down"); settle(150) } }
+            repeat(24) { if (!focusedHasText("Save as the default layout")) { press("down"); settle(150) } }
             press("ok")
             settle(600)
             press("right")
-            check(focusedHasText("Save as Default Layout")) { "the action is beside Cancel; focused: ${focusedNodes()}" }
+            check(focusedHasText("Save as the default layout")) { "the action is beside Cancel; focused: ${focusedNodes()}" }
             press("ok")
             var s = stored()
             repeat(30) { if (s.pageLooks.size != 1) { settle(200); s = stored() } }
@@ -1985,11 +1985,11 @@ class TvScreenshotTest {
             check(shows("This section")) { "a page with sections has This section" }
             repeat(16) { if (!focusedHasText("Stationary title details")) { press("down"); settle(200) } }
             check(focusedHasText("Stationary title details")) { "the section's choices include Stationary title details; focused: ${focusedNodes()}" }
-            check(focusedHasText("On") && focusedHasText("the Default Layout's")) { "it says it's on, as the Default Layout has it" }
+            check(focusedHasText("On") && focusedHasText("the default layout's")) { "it says it's on, as the Default Layout has it" }
             press("ok")
             settle(400)
             check(saved == false) { "the section's own setting is saved off: $saved" }
-            check(focusedHasText("Off") && !focusedHasText("the Default Layout's")) { "it says it's off, the section's own" }
+            check(focusedHasText("Off") && !focusedHasText("the default layout's")) { "it says it's off, the section's own" }
         }) { c ->
             val view = dev.nitrate.tv.ui.pages.TabViewChoice("All", rows = null, view = dev.nitrate.core.pages.BrowseView.GRID, columns = null, onRows = {}, onView = {}, onColumns = {},
                 gridDetails = details, onGridDetails = { saved = it; details = it })
@@ -5277,9 +5277,9 @@ class TvScreenshotTest {
 
     /** The last step: the Together switch (focused) with what on means, what's chosen, and Send. */
     @Test fun groupSetupTogether() = shoot("tv-group-setup-together", setup = { c -> c.refreshCompanionForTests() }, act = {
-        check(focusedHasText("Together: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
+        check(focusedHasText("Keep pace: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
         press("ok")
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Together: On")).fetchSemanticsNodes().isNotEmpty()) { "OK turns it on" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Keep pace: On")).fetchSemanticsNodes().isNotEmpty()) { "OK turns it on" }
     }) { c ->
         val start = dev.nitrate.core.partners.GroupSetup(
             dev.nitrate.core.partners.GroupSetup.Step.TOGETHER,
@@ -5328,7 +5328,7 @@ class TvScreenshotTest {
     /** The last step with a paced schedule: "If someone plays ahead" under the switch, reached with ▼; Do not allow shows in the summary. */
     @Test fun groupSetupPlayAhead() = shoot("tv-group-setup-play-ahead", setup = { c -> c.refreshCompanionForTests() }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD.en())).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
-        check(focusedHasText("Together: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
+        check(focusedHasText("Keep pace: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Ask first") || focusedHasText("Do not allow")) { "▼ reaches the choice; focused: ${focusedNodes()}" }
         if (focusedHasText("Ask first")) press("right")
@@ -5366,7 +5366,7 @@ class TvScreenshotTest {
         }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday " + dev.nitrate.android.words.clockText(19, 0))).fetchSemanticsNodes().isNotEmpty()) { "says when it opens" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("does not allow playing ahead", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "says why" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch as Individual")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
         // Focus is asked for over the dialog's first frames.
         repeat(20) { if (!focusedHasText("OK")) { settle(100) } }
         check(focusedHasText("OK")) { "focus on OK; focused: ${focusedNodes()}" }
@@ -5577,7 +5577,7 @@ class TvScreenshotTest {
     @Test fun seasonLook() {
         shoot("tv-season-look") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
         compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
-        compose.onAllNodesWithText("Next up", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Next episode", substring = true).onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Season 3")).onFirst().assertExists()
     }
 
@@ -5586,11 +5586,11 @@ class TvScreenshotTest {
 
     @Test fun seasonLandsOnNextEpisode() = shoot("tv-season-next-up", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.CLASSIC.style)) }, act = {
         repeat(6) {
-            if (focusedHasText("Next up")) return@repeat
+            if (focusedHasText("Next episode")) return@repeat
             check(!focusedHasText("1. Episode title 1")) { "coming down landed on episode 1; focused: ${focusedNodes()}" }
             press("down")
         }
-        check(focusedHasText("Next up") && focusedHasText("4. Episode title 4")) { "coming down should land on episode 4, Next up; focused: ${focusedNodes()}" }
+        check(focusedHasText("Next episode") && focusedHasText("4. Episode title 4")) { "coming down should land on episode 4, Next up; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
 
     /** Customize's show-page arrangements: Cinematic and Poster and tabs put the rows under tabs, Magazine adds the numbers. */

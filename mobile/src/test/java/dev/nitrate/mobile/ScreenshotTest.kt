@@ -784,7 +784,7 @@ class ScreenshotTest {
         }) { dev.nitrate.mobile.ui.GuardDialog(ask!!) {} }
         check(ask!!.title.en() == "Opens Thursday " + dev.nitrate.android.words.clockText(19, 0)) { ask!!.title.en() }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("OK")).fetchSemanticsNodes().isNotEmpty()) { "OK" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch as Individual")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
     }
 
     /** A long press on a group's card: that group's choices (mark for the group, same room, add a title, …). */
@@ -1130,7 +1130,7 @@ class ScreenshotTest {
         lookShot("phone-details-look-season-episodes", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "series-1", season = "season-2", act = { scrollTo("seasons") })
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Season 3")).onFirst().assertExists()
         scrollTo("episode-strip")
-        compose.onAllNodesWithText("Next up", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Next episode", substring = true).onFirst().assertExists()
     }
     /** The look's touches under the buttons: the cast as faces and the chapters on a strip of film. */
     @Test fun detailsLookTouches() = lookShot(

@@ -1,5 +1,6 @@
 package dev.nitrate.core.help
 
+import dev.nitrate.core.settings.SettingsPlace
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 /**
@@ -14,7 +15,10 @@ data class GuideSection(
     val tips: List<Words> = emptyList(),
     val tvOnly: Boolean = false,
     val adminOnly: Boolean = false,
-)
+) {
+    /** The check or setting this part is about, which its card opens; none for the player's and a title's parts. */
+    val opens: SettingsPlace? get() = PlaybackGuide.opens[id]
+}
 
 /**
  * "Checking how things play": what each of Nitrate's playback tools is for, how to use it, and
@@ -173,6 +177,21 @@ object PlaybackGuide {
             ),
             adminOnly = true,
         ),
+    )
+
+    /** Where each part's card leads, by its id. */
+    internal val opens: Map<String, SettingsPlace> = mapOf(
+        "start" to SettingsPlace.CHECKUP,
+        "overview" to SettingsPlace.OVERVIEW,
+        "tvcheck" to SettingsPlace.TV_CHECK,
+        "avsync" to SettingsPlace.PHONE_CHECK,
+        "soundtiming" to SettingsPlace.SOUND_TIMING,
+        "devicecheck" to SettingsPlace.PLAYBACK_TEST,
+        "washedout" to SettingsPlace.TV_CHECK,
+        "nohdr" to SettingsPlace.TV_CHECK,
+        "surround" to SettingsPlace.SOUND,
+        "stutter" to SettingsPlace.SOUND,
+        "admin" to SettingsPlace.HOUSEHOLD,
     )
 
     /** The parts for a device: TV-only parts only on a TV, admin parts only for admins. */

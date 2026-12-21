@@ -177,7 +177,7 @@
     <string name="settings_screen_sign_out">Sign out</string>
     <string name="settings_screen_sign_out_title">Sign out?</string>
     <string name="settings_screen_sign_out_text">You will need your password to sign in again.</string>
-    <string name="settings_screen_switch_account">Switch account</string>
+    <string name="settings_screen_switch_account">Switch user</string>
     <string name="settings_screen_family">Family</string>
     <string name="settings_screen_family_detail">Parent PIN · locked titles</string>
     <string name="settings_screen_servers">Servers</string>
@@ -187,7 +187,7 @@
     <string name="settings_screen_trip">Packing for a trip</string>
     <string name="settings_screen_diary">Watch diary</string>
     <string name="settings_screen_watch_groups">Watch groups</string>
-    <string name="settings_screen_control_device">Control a device</string>
+    <string name="settings_screen_control_device">Remote</string>
     <string name="settings_screen_checkup">Checkup</string>
     <string name="settings_screen_checkup_detail">What to run, and when again</string>
     <string name="settings_screen_device_plays">What this device plays</string>
@@ -355,7 +355,7 @@
     <string name="movie_night_hosts_not_dealt">%1$s hosts · the picks aren't dealt yet</string>
     <string name="movie_night_hosts_tap">%1$s hosts · tap the one you'd watch</string>
     <string name="movie_night_with_host">Movie night with %1$s</string>
-    <string name="movie_night_what_to_watch">Tonight</string>
+    <string name="movie_night_what_to_watch">Movie night</string>
     <string name="movie_night_browse_more">Browse more</string>
     <string name="discover_title">Browse more</string>
     <string name="discover_back">Back</string>
@@ -790,7 +790,7 @@
 
     <!-- PlayerMore.kt (Android): labels -->
     <string name="player_more_find_subtitles">Find subtitles</string>
-    <string name="player_more_play_on">Play on another device</string>
+    <string name="player_more_play_on">Play on</string>
     <string name="player_more_second_subtitles">Second subtitles (at the top)</string>
     <string name="player_more_off">Off</string>
     <string name="player_more_speed">Speed</string>
@@ -798,13 +798,13 @@
     <string name="player_more_sound">Sound</string>
     <string name="player_more_reset">Reset</string>
     <string name="player_more_find_subtitles_more">Find subtitles…</string>
-    <string name="player_more_play_on_more">Play on another device…</string>
+    <string name="player_more_play_on_more">Play on…</string>
     <string name="player_more_pip">Picture-in-picture</string>
 
     <!-- DesktopPlayerMore.kt (Windows): the player's More -->
     <string name="desktop_player_more_title_more">More</string>
     <string name="desktop_player_more_find_subtitles">Find subtitles</string>
-    <string name="desktop_player_more_play_on">Play on another device</string>
+    <string name="desktop_player_more_play_on">Play on</string>
     <string name="desktop_player_more_sleep_timer">Sleep timer</string>
     <string name="desktop_player_more_sleep_stops_at">Sleep timer · stops at %1$s</string>
     <string name="desktop_player_more_sleep_end_of_this">Sleep timer · end of this</string>
@@ -816,7 +816,7 @@
     <string name="desktop_player_more_subtitle_timing_hint">+ shows subtitles later</string>
     <string name="desktop_player_more_find_subtitles_more">Find subtitles…</string>
     <string name="desktop_player_more_find_subtitles_detail">Search the server's subtitle providers</string>
-    <string name="desktop_player_more_play_on_more">Play on another device…</string>
+    <string name="desktop_player_more_play_on_more">Play on…</string>
     <string name="desktop_player_more_play_on_detail">Carry on watching on a TV or phone</string>
     <string name="desktop_player_more_in_sync">In sync</string>
 

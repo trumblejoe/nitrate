@@ -106,7 +106,7 @@
     <string name="details_looks_next_episode">Next episode: %1$s</string>
     <string name="details_rows_seasons">Seasons</string>
     <string name="details_rows_special">Special</string>
-    <string name="details_rows_next_up">Next up</string>
+    <string name="details_rows_next_up">Next episode</string>
 
     <!-- Library: show views (deck, timeline) -->
     <string name="show_views_shuffle_deck">Shuffle the deck</string>
@@ -183,8 +183,8 @@
     <string name="checkup_run_screen_changed">Changed in Picture &amp; Sound</string>
     <string name="checkup_run_screen_change_line">%1$s: %2$s → %3$s</string>
 
-    <!-- Settings: Sound Timing Check -->
-    <string name="sound_timing_title">Sound Timing Check</string>
+    <!-- Settings: Passthrough timing check -->
+    <string name="sound_timing_title">Passthrough timing check</string>
     <string name="sound_timing_contacting">Contacting the server…</string>
     <string name="sound_timing_no_passthrough">This TV does not pass surround audio through untouched</string>
     <string name="sound_timing_requires">Requires the Nitrate Companion and surround audio in your library</string>
@@ -318,7 +318,7 @@
     <!-- Movie night -->
     <string name="movie_night_person_you">%1$s (you)</string>
     <string name="movie_night_person_waiting">%1$s · waiting to join</string>
-    <string name="movie_night_title">Tonight</string>
+    <string name="movie_night_title">Movie night</string>
     <string name="movie_night_browse_more">Browse more</string>
     <string name="movie_night_who_is_here">Who is here</string>
     <string name="movie_night_from">From</string>
@@ -530,7 +530,7 @@
     <string name="channel_editor_number">Channel %1$d</string>
     <string name="channel_editor_lineup">Lineup</string>
     <string name="channel_editor_taking_turns">Taking turns</string>
-    <string name="channel_editor_programs_start">Programs start</string>
+    <string name="channel_editor_programs_start">Programmes start</string>
     <string name="channel_editor_time_slots">Time slots</string>
     <string name="channel_editor_slot_line">%1$s · %2$s · %3$d in lineup</string>
     <string name="channel_editor_edit">Edit</string>
@@ -590,7 +590,7 @@
 
     <!-- Settings: pages and their sections -->
     <string name="page_setup_own_layout">Its own layout</string>
-    <string name="page_setup_default_layout">Uses the Default Layout</string>
+    <string name="page_setup_default_layout">Uses the default layout</string>
     <string name="page_setup_theme_line">Theme: %1$s</string>
     <string name="page_setup_pages">Pages</string>
     <string name="page_setup_home">Home</string>
@@ -1012,7 +1012,7 @@
     <string name="pages_rename">Rename</string>
     <string name="pages_delete_page">Delete page</string>
     <string name="pages_display">Display</string>
-    <string name="pages_default_layout">Default Layout</string>
+    <string name="pages_default_layout">Default layout</string>
     <string name="pages_look">Look</string>
     <string name="pages_arrangement">Arrangement</string>
     <string name="pages_caption_corner">Caption corner</string>

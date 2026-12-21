@@ -6,6 +6,7 @@
 
     <!-- Small screens: guide, grid, placeholders, offline, playback info, rows, menu, person, still watching, chat -->
     <string name="guide_screen_title">Checking how things play</string>
+    <string name="guide_screen_opens">Press OK to open %1$s.</string>
     <string name="title_grid_empty">No titles yet.</string>
     <string name="ways_of_watching_no_response">No response</string>
     <string name="placeholders_loading">Loading</string>
@@ -879,8 +880,8 @@
     <string name="watch_partners_titles">Titles</string>
     <string name="watch_partners_move_up">Move %1$s up</string>
     <string name="watch_partners_move_down">Move %1$s down</string>
-    <string name="watch_partners_together_on">Together: On</string>
-    <string name="watch_partners_together_off">Together: Off</string>
+    <string name="watch_partners_together_on">Keep pace: On</string>
+    <string name="watch_partners_together_off">Keep pace: Off</string>
     <string name="watch_partners_change_schedule">Change the schedule for %1$s</string>
     <string name="watch_partners_binge">Binge</string>
     <string name="watch_partners_now_one_agrees">Now: %1$s · %2$s agrees first</string>
@@ -904,7 +905,7 @@
     <string name="watch_partners_schedule">Schedule</string>
     <string name="watch_partners_open">Open</string>
     <string name="watch_partners_invite_someone">Invite someone</string>
-    <string name="watch_partners_leave">Leave</string>
+    <string name="watch_partners_leave">Leave the group</string>
     <string name="watch_partners_waiting">Waiting for an answer (up to 14 days)</string>
     <string name="watch_partners_outgoing">%1$s with %2$s</string>
     <string name="watch_partners_from_titles">%1$s: %2$s</string>
@@ -919,8 +920,8 @@
     <string name="watch_partners_asked">Asked %1$s</string>
     <string name="watch_partners_with_line">With %1$s · %2$s</string>
     <string name="watch_partners_customize_row">Customize this row</string>
-    <string name="watch_partners_together_on_short">Together on</string>
-    <string name="watch_partners_together_off_short">Together off</string>
+    <string name="watch_partners_together_on_short">Keep pace on</string>
+    <string name="watch_partners_together_off_short">Keep pace off</string>
     <string name="watch_partners_find_title">Find a show, film, playlist or collection</string>
     <string name="watch_partners_picked">Picked: %1$s</string>
     <string name="watch_partners_found">Found</string>

@@ -133,7 +133,7 @@ class GroupRecordTest {
         assertEquals(listOf("tommy"), ctx(8, live = listOf("me", "TOMMY")).groups.map { it.id })
         assertEquals(PlayContext.Reason.LIVE, ctx(8, live = listOf("me", "tommy")).reason)
         // The user's own choice wins.
-        assertEquals("Just me", ctx(4, with = WatchingWith.JustMe).label)
+        assertEquals("Individual", ctx(4, with = WatchingWith.JustMe).label)
         assertEquals(listOf("suzy"), ctx(4, with = WatchingWith.Group("suzy")).groups.map { it.id })
     }
 
@@ -183,7 +183,7 @@ class GroupRecordTest {
         // Episode 8 from the library: Tommy's group (Together on) hasn't watched it, so it asks first.
         val ask = plugin.beforePlay(eps[7], host, PlayOrigin.Elsewhere) as GuardDecision.Ask
         assertEquals("Tommy has not watched this yet", ask.title.english())
-        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch individually", "Not now"), ask.choices.map { it.label }?.english())
+        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch as Individual", "Not now"), ask.choices.map { it.label }?.english())
         assertTrue(ask.message.english(), ask.message.english().contains("Tommy"))
         // "Start a Group Watch Session" starts the live session for Tommy's group, and the playback counts there.
         (ask.choices[0].action as GuardAction.RunThenPlay).run()
@@ -191,7 +191,7 @@ class GroupRecordTest {
         assertEquals(PlayOrigin.GroupCard("tommy"), plugin.originOf(host, eps[7]))
         // The answer is used once.
         assertEquals(PlayOrigin.Elsewhere, plugin.originOf(host, eps[7]))
-        // "Watch individually" plays and counts for no group.
+        // "Watch as Individual" plays and counts for no group.
         (ask.choices[2].action as GuardAction.RunThenPlay).run()
         assertEquals(PlayOrigin.ForMyself, plugin.originOf(host, eps[7], PlayOrigin.Elsewhere))
         // "Watching in the same room": the whole group's here, and it counts from the group's card.
@@ -205,7 +205,7 @@ class GroupRecordTest {
         // Episode 9 from Suzy's card isn't out yet: it says when, and offers it for oneself.
         val notYet = plugin.beforePlay(eps[8], host, PlayOrigin.GroupCard("suzy")) as GuardDecision.Ask
         assertEquals("Opens Thursday 7:00 PM", notYet.title.english())
-        assertEquals(listOf("Watch individually", "Not now"), notYet.choices.map { it.label })
+        assertEquals(listOf("Watch as Individual", "Not now"), notYet.choices.map { it.label })
         // What Tommy's group has watched (a rewatch, catching up) is free; so is anything once played for oneself.
         assertEquals(GuardDecision.Allow, plugin.beforePlay(eps[1], host, PlayOrigin.Elsewhere))
         assertEquals(GuardDecision.Allow, plugin.beforePlay(eps[7], host, PlayOrigin.ForMyself))
@@ -219,6 +219,6 @@ class GroupRecordTest {
         assertEquals("Opens Thursday 7:00 PM", (plugin.beforePlay(eps[8], off, null) as GuardDecision.Ask).title.english())
         // Without a way to start a live session here: only for myself, or not now.
         val bare = plugin.beforePlay(eps[7], PluginHost(server(info), noStore), PlayOrigin.Elsewhere) as GuardDecision.Ask
-        assertEquals(listOf("Watching in the same room", "Watch individually", "Not now"), bare.choices.map { it.label })
+        assertEquals(listOf("Watching in the same room", "Watch as Individual", "Not now"), bare.choices.map { it.label })
     }
 }

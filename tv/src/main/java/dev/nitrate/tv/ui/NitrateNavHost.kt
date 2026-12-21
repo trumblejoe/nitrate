@@ -370,6 +370,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             // Group (entered from a watch group, or picked in the page's pill) or Individual: the page's marks and plays follow it.
             var viewing by androidx.compose.runtime.saveable.rememberSaveable(route.itemId) { androidx.compose.runtime.mutableStateOf(route.group) }
             dev.nitrate.tv.ui.partners.ProvideGroupMarks(container, viewing, onSwitch = { viewing = it }, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }) {
+            // The cast's faces and cards open each person's page, as Search's people do.
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.details.LocalOpenPerson provides { p -> nav.navigate(PersonRoute(p.id, p.name)) }) {
             DetailsScreen(
                 repository = container.server,
                 itemId = route.itemId,
@@ -392,6 +394,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 watchPartners = partnersOn,
                 chat = container.detailsChat(viewing),
             )
+            }
             }
             }
         }
@@ -537,7 +540,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             ServerAdminScreen(container.server, metadataEditors = account?.isAdmin == true && companion?.features?.contains(dev.nitrate.core.admin.MetadataEditors.FEATURE) == true)
         }
         composable<HouseholdDevicesRoute> { dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
-        composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true) }
+        composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true, onOpen = { nav.openSettingsPlace(it, container) }) }
         composable<TvCheckRoute> { e ->
             val r = e.toRoute<TvCheckRoute>()
             dev.nitrate.tv.ui.settings.TvCheckScreen(container, start = r.run != null, onlyNew = r.onlyNew, phone = r.run?.let { dev.nitrate.tv.ui.settings.WatchingPhone(r.phone, it, r.phoneName) })

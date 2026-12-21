@@ -76,7 +76,7 @@
     <string name="settings_pages_accent_colour">Accent colour</string>
     <string name="settings_pages_true_black">True black</string>
     <string name="settings_pages_card_titles">Titles under cards</string>
-    <string name="settings_pages_combine_continue">Continue and Next Up together</string>
+    <string name="settings_pages_combine_continue">Continue Watching and Next Up in one row</string>
     <string name="settings_pages_combine_continue_detail">One row on Home</string>
     <string name="settings_pages_row_titles">Titles per row</string>
     <string name="settings_pages_row_titles_detail">How many titles each row loads at first, on every page. Rows set to Load more fetch further titles as you reach the end.</string>
@@ -779,7 +779,7 @@
     <string name="settings_page_title_notifications">Notifications</string>
     <string name="settings_page_title_backup">Device backup</string>
     <string name="settings_page_title_family">Family</string>
-    <string name="settings_page_title_remote">Control a device</string>
+    <string name="settings_page_title_remote">Remote</string>
     <string name="settings_page_title_updates">Updates</string>
     <string name="settings_page_title_plugins">Plugins</string>
     <string name="settings_pages_formats_changed_only">Show changed formats only</string>

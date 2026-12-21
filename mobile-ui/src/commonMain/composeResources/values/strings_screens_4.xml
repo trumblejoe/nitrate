@@ -292,7 +292,7 @@
     <string name="channels_number">Channel %1$d</string>
     <string name="channels_section_lineup">Lineup</string>
     <string name="channels_section_turns">Taking turns</string>
-    <string name="channels_section_start">Programs start</string>
+    <string name="channels_section_start">Programmes start</string>
     <string name="channels_section_slots">Time slots</string>
     <string name="channels_slot_summary">%1$s · %2$d in lineup</string>
     <string name="channels_remove">Remove</string>
@@ -706,7 +706,7 @@
     <string name="player_desktop_lyrics">Lyrics</string>
     <string name="player_desktop_write">Write beside the video (Ctrl+E)</string>
     <string name="player_desktop_chapters">Chapters</string>
-    <string name="player_desktop_info">Info</string>
+    <string name="player_desktop_info">Playback info</string>
     <string name="player_desktop_more">More</string>
     <string name="player_desktop_timeline">Timeline</string>
     <string name="player_desktop_timeline_state">%1$s of %2$s</string>
@@ -734,7 +734,7 @@
     <string name="player_desktop_send_log">Send log</string>
     <string name="player_desktop_copied_log">Copied the playback log</string>
     <string name="player_desktop_copy">Copy</string>
-    <string name="layouts_next_up">Next up</string>
+    <string name="layouts_next_up">Next episode</string>
     <string name="layouts_stat_seasons">Seasons</string>
     <string name="layouts_stat_episodes">Episodes</string>
     <string name="layouts_stat_rating">Rating</string>
@@ -749,7 +749,7 @@
     <string name="group_page_watch_group">Watch group · %1$s</string>
     <string name="group_page_watch_together">Watch together</string>
     <string name="group_page_schedule">Schedule</string>
-    <string name="group_page_invite">Invite</string>
+    <string name="group_page_invite">Invite someone</string>
     <string name="group_page_add_titles">Add titles</string>
     <string name="group_page_leave">Leave the group</string>
     <string name="group_page_conversation">Conversation</string>

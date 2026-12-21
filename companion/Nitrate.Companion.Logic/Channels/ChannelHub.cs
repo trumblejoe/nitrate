@@ -287,7 +287,7 @@ public class ChannelHub
 
         if (e.AlignMinutes is < 0 or > 60 || (e.AlignMinutes > 0 && 60 % e.AlignMinutes != 0))
         {
-            throw new ChannelException(ChannelError.Invalid, Said.It("channel_programs_start_5_10_15", "Programs can start on 5, 10, 15, 30 or 60-minute marks."));
+            throw new ChannelException(ChannelError.Invalid, Said.It("channel_programs_start_5_10_15", "Programmes can start on 5, 10, 15, 30 or 60-minute marks."));
         }
 
         foreach (var b in e.Blocks ?? Array.Empty<ChannelBlock>())

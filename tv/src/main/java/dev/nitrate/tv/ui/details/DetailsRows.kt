@@ -110,11 +110,15 @@ internal fun SeasonSelector(seasons: List<MediaItem>, selected: Int, onSelect: (
     }
 }
 
+/** Opens a person's page from the cast on a details page; provided where the page is shown (`NitrateNavHost`). */
+val LocalOpenPerson = androidx.compose.runtime.staticCompositionLocalOf<((Person) -> Unit)?> { null }
+
 @Composable
 internal fun PersonCard(person: Person, imageUrl: String?, modifier: Modifier = Modifier) {
+    val openPerson = LocalOpenPerson.current
     Column {
         Card(
-            onClick = {},
+            onClick = { openPerson?.invoke(person) },
             modifier = modifier.padding(bottom = 6.dp).height(150.dp).aspectRatio(2f / 3f),
         ) {
             if (imageUrl != null) {
