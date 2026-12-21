@@ -169,6 +169,8 @@ public class CompanionController : ControllerBase
         features.Add("serverstats");
         // How much of the libraries gets watched, as totals for admins (GET /Nitrate/ServerStats/Library).
         features.Add("libraryuse");
+        // How plays are sent and why the server converts, as totals for admins (GET /Nitrate/ServerStats/Playback).
+        features.Add("playbackstats");
         // Skip marks overview for admins (GET /Nitrate/Skips/Overview, /Titles, /{itemId}, /{seriesId}/Closest;
         // POST /Nitrate/Skips/{itemId}/Check): intros, recaps and final credits by library, show, season and episode.
         // Final credits are read for episodes too (an Outro for every episode with credits on a plain background).

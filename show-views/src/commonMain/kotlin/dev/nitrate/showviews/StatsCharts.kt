@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -106,11 +107,11 @@ fun UseBar(split: UseSplit, color: Color, empty: Color, modifier: Modifier = Mod
     }
 }
 
-/** What [UseBar]'s three strengths stand for ([names], strongest first). */
+/** What [UseBar]'s strengths stand for ([names], strongest first; two: the strongest and the empty track). */
 @Composable
 fun UseKey(names: List<String>, color: Color, empty: Color, label: TextStyle, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        names.zip(useColors(color, empty)).forEach { (name, c) ->
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        names.zip(useColors(color, empty).let { if (names.size == 2) listOf(it.first(), it.last()) else it }).forEach { (name, c) ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(c))
                 BasicText(name, style = label, maxLines = 1)

@@ -2366,7 +2366,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_library_health">Library health</string>
     <string name="ssearch_library_health_find">missing artwork duplicates metadata</string>
     <string name="ssearch_server_stats">Server stats</string>
-    <string name="ssearch_server_stats_find">analytics statistics usage hours watched busiest popular activity household totals library use unwatched never watched genres new additions stopped watching abandoned shows</string>
+    <string name="ssearch_server_stats_find">analytics statistics usage hours watched busiest popular activity household totals library use unwatched never watched genres new additions stopped watching abandoned shows playback transcoding converted direct play load hardware reasons formats</string>
     <string name="ssearch_free_up_space">Free up space</string>
     <string name="ssearch_free_up_space_find">storage disk full delete remove unwatched never watched old large biggest size titles</string>
     <string name="ssearch_coming_up">Coming up</string>
@@ -4981,6 +4981,33 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="server_stats_same">The same as in the %1$d days before</string>
     <string name="server_stats_part_viewing">Viewing</string>
     <string name="server_stats_part_library">Library use</string>
+    <string name="server_stats_part_playback">Playback</string>
+    <string name="playback_stats_unknown_app">Unknown app</string>
+    <plurals name="playback_stats_plays">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <string name="playback_stats_all_line">%1$d% as they are, %2$d% repackaged, %3$d% with the audio converted, %4$d% with the video converted</string>
+    <string name="playback_stats_line">%1$d% as they are, %2$d% repackaged or audio converted, %3$d% video converted</string>
+    <string name="playback_stats_audio_line">%1$d% as they are, %2$d% converted</string>
+    <plurals name="playback_stats_hardware">
+        <item quantity="one">Graphics hardware converted %1$d of %2$d video.</item>
+        <item quantity="other">Graphics hardware converted %1$d of %2$d videos.</item>
+    </plurals>
+    <string name="playback_reason_container">The file type is not supported</string>
+    <string name="playback_reason_video_format">The video format is not supported</string>
+    <string name="playback_reason_audio_format">The audio format is not supported</string>
+    <string name="playback_reason_subtitles">The subtitle format is not supported</string>
+    <string name="playback_reason_range">The HDR format is not supported</string>
+    <string name="playback_reason_video_profile">This kind of the video format is not supported</string>
+    <string name="playback_reason_resolution">The resolution is too high</string>
+    <string name="playback_reason_frame_rate">The frame rate is not supported</string>
+    <string name="playback_reason_interlaced">Interlaced video is not supported</string>
+    <string name="playback_reason_channels">Too many audio channels</string>
+    <string name="playback_reason_audio_profile">This kind of the audio format is not supported</string>
+    <string name="playback_reason_bitrate">The bitrate is over the limit</string>
+    <string name="playback_reason_second_audio">Audio tracks after the first are not supported</string>
+    <string name="playback_reason_failed">The app did not accept the original file</string>
     <string name="library_use_least_watched">Least watched</string>
     <string name="library_use_most_titles">Most titles</string>
     <plurals name="library_use_titles">

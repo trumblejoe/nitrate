@@ -8,8 +8,12 @@ import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.words
 import kotlin.math.roundToInt
 
-/** The two parts of Server stats. */
-enum class StatsPart(val label: Words) { VIEWING(words("server_stats_part_viewing")), LIBRARY(words("server_stats_part_library")) }
+/** The parts of Server stats, each shown when the Companion has its [feature]. */
+enum class StatsPart(val label: Words, val feature: String) {
+    VIEWING(words("server_stats_part_viewing"), ServerStats.FEATURE),
+    LIBRARY(words("server_stats_part_library"), LibraryUse.FEATURE),
+    PLAYBACK(words("server_stats_part_playback"), PlaybackStats.FEATURE),
+}
 
 /** What genres are put in order by. */
 enum class GenreOrder(val label: Words) { LEAST_WATCHED(words("library_use_least_watched")), MOST_TITLES(words("library_use_most_titles")) }
@@ -26,12 +30,15 @@ interface UseSplit {
 }
 
 /** Whole percents of [UseSplit]'s three parts, the largest left over first, so they always make a hundred. */
-internal fun UseSplit.percents(): List<Int> {
-    if (titles <= 0) return listOf(0, 0, 0)
-    val exact = listOf(most, some, none).map { it * 100.0 / titles }
-    val whole = exact.map { it.toInt() }.toMutableList()
-    exact.indices.sortedByDescending { exact[it] - whole[it] }.take((100 - whole.sum()).coerceIn(0, 3)).forEach { whole[it]++ }
-    return whole
+internal fun UseSplit.percents(): List<Int> = percentsOf(titles, listOf(most, some, none))
+
+/** [parts] of [whole] in whole percents that make a hundred (all 0 of nothing). */
+internal fun percentsOf(whole: Int, parts: List<Int>): List<Int> {
+    if (whole <= 0) return parts.map { 0 }
+    val exact = parts.map { it * 100.0 / whole }
+    val given = exact.map { it.toInt() }.toMutableList()
+    exact.indices.sortedByDescending { exact[it] - given[it] }.take((100 - given.sum()).coerceIn(0, parts.size)).forEach { given[it]++ }
+    return given
 }
 
 /** How much of a library ([id]) or a genre gets watched: by anyone in the last year, only before that, or never. A show is one title. */

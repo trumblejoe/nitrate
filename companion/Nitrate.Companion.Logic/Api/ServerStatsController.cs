@@ -61,6 +61,22 @@ public class ServerStatsController : ControllerBase
             ? Ok(await Task.Run(() => BuildUse(user), cancellationToken).ConfigureAwait(false))
             : StatusCode(StatusCodes.Status403Forbidden);
 
+    /// <summary>How plays were sent over the last <paramref name="days"/> days, and why the server converted (feature <c>playbackstats</c>).</summary>
+    [HttpGet("Playback")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<PlaybackStats> Playback([FromQuery] int days = 30, [FromQuery] int offsetMinutes = 0)
+    {
+        if (Admin() is null)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var now = _time.GetUtcNow().ToUnixTimeMilliseconds();
+        var (back, offset) = (Math.Clamp(days, 0, 3_660), Math.Clamp(offsetMinutes, -14 * 60, 14 * 60) * 60_000L);
+        return Ok(PlaybackStatsBuilder.Build(_records.Plays(back == 0 ? 0 : ServerStatsBuilder.From(now, back, offset), now + 1), _records.FirstPlay(), now, back, offset));
+    }
+
     private LibraryUse BuildUse(User user)
     {
         var now = _time.GetUtcNow().ToUnixTimeMilliseconds();

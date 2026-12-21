@@ -853,6 +853,23 @@ class FakeServer : MediaServer {
         )
     }
 
+    var playbackStatsAsked = 0
+    override suspend fun playbackStats(days: Int): dev.nitrate.core.stats.PlaybackStats {
+        playbackStatsAsked = days
+        fun line(kind: dev.nitrate.core.stats.PlayLineKind, name: String?, asIs: Int, light: Int, heavy: Int, range: String? = null, uhd: Boolean = false) =
+            dev.nitrate.core.stats.PlayLine(kind, name, range, uhd, asIs + light + heavy, asIs, light, heavy)
+        val app = dev.nitrate.core.stats.PlayLineKind.APP
+        val video = dev.nitrate.core.stats.PlayLineKind.VIDEO
+        val audio = dev.nitrate.core.stats.PlayLineKind.AUDIO
+        return dev.nitrate.core.stats.PlaybackStats(
+            1_520_121_600_000, 120, 86, 9, 11, 14, 10, 3, System.currentTimeMillis() / 86_400_000L - 2,
+            listOf("AudioCodecNotSupported" to 13, "VideoCodecNotSupported" to 8, "SubtitleCodecNotSupported" to 5, "ContainerNotSupported" to 4).map { (r, n) -> dev.nitrate.core.stats.PlayReason(r, n) },
+            listOf(line(app, "Nitrate", 74, 8, 3), line(app, "Jellyfin Web", 12, 12, 11)),
+            listOf(line(video, "h264", 48, 10, 2), line(video, "hevc", 26, 7, 6, "DOVI", true), line(video, "hevc", 12, 3, 6, "HDR10")),
+            listOf(line(audio, "eac3", 60, 0, 6), line(audio, "dts", 20, 0, 14), line(audio, "aac", 20, 0, 0)),
+        )
+    }
+
     /** Titles deleted by [deleteForSpace], and why it refuses (null: it doesn't). */
     val deletedForSpace = mutableListOf<String>()
     var spaceRefusal: dev.nitrate.core.words.Words? = null

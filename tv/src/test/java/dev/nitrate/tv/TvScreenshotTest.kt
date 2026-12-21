@@ -2713,6 +2713,35 @@ class TvScreenshotTest {
         check(opened == "series-1") { "a show opens: $opened; focused: ${focusedNodes()}" }
     }
 
+    private suspend fun playbackStats(c: dev.nitrate.android.AppContainer) {
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += setOf(dev.nitrate.core.stats.ServerStats.FEATURE, dev.nitrate.core.stats.PlaybackStats.FEATURE)
+        c.refreshCompanionForTests()
+    }
+
+    /** Server stats' playback: the periods are its too, and every line can be reached. */
+    @Test fun playbackStats() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("tv-playback-stats", setup = { c -> playbackStats(c); fake = c.server as dev.nitrate.testing.FakeServer }, act = {
+            press("right", "ok")
+            check(focusedHasText("Playback")) { "Library use isn't offered without its feature; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}, onFreeSpace = {}) }
+        press("down", "ok")
+        check(fake.playbackStatsAsked != 0) { "another period asks again" }
+        press("down")
+        check(focusedHasText("How everything played")) { "the whole; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("The audio format is not supported")) { "the reasons; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("Nitrate")) { "the apps; focused: ${focusedNodes()}" }
+        press(*Array(8) { "down" })
+        check(focusedHasText("Recorded by Nitrate Companion")) { "the note; focused: ${focusedNodes()}" }
+    }
+
+    /** Server stats' playback further down: the reasons, apps and formats. */
+    @Test fun playbackStatsBelow() = shoot("tv-playback-stats-below", setup = { playbackStats(it) }, act = {
+        press("right", "ok", *Array(6) { "down" })
+    }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}, onFreeSpace = {}) }
+
     /** Library use further down: new additions, genres and the shows people stopped watching. */
     @Test fun libraryUseBelow() = shoot("tv-library-use-below", setup = ::libraryUse, act = {
         press("right", "ok", *Array(11) { "down" })

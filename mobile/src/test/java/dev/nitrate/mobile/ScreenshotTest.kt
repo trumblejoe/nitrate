@@ -596,6 +596,23 @@ class ScreenshotTest {
         compose.onNodeWithText("Library use").performClick()
     }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
 
+    private suspend fun playbackStats(c: dev.nitrate.android.AppContainer) {
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += setOf(dev.nitrate.core.stats.ServerStats.FEATURE, dev.nitrate.core.stats.PlaybackStats.FEATURE)
+        c.refreshCompanionForTests()
+    }
+
+    /** Server stats' playback: how everything played, and why the server converted. */
+    @Test fun playbackStats() = shoot("phone-playback-stats", setup = { playbackStats(it) }, act = {
+        compose.onNodeWithText("Playback").performClick()
+    }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+
+    /** Server stats' playback further down: the apps and formats. */
+    @Test fun playbackStatsBelow() = shoot("phone-playback-stats-below", setup = { playbackStats(it) }, act = {
+        compose.onNodeWithText("Playback").performClick()
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("play/video")
+    }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+
     /** Library use further down: the genres and the shows people stopped watching. */
     @Test fun libraryUseBelow() = shoot("phone-library-use-below", setup = ::libraryUse, act = {
         compose.onNodeWithText("Library use").performClick()

@@ -869,7 +869,7 @@
     <string name="server_stats_no_titles">No film or show was watched by more than one person.</string>
     <string name="server_stats_note">Recorded by Nitrate Companion since %1$s, from every Jellyfin app: videos only, viewings of a minute or more, with pauses left out. Titles only one person watched are part of the totals but are not listed.</string>
     <string name="settings_screen_server_stats">Server stats</string>
-    <string name="settings_screen_server_stats_detail">Hours watched, busiest times, most watched titles and library use</string>
+    <string name="settings_screen_server_stats_detail">Hours watched, busiest times, most watched titles, library use and conversions</string>
     <!-- Server stats, Library use -->
     <string name="library_use_libraries">Libraries</string>
     <string name="library_use_libraries_detail">Films and shows anyone has watched. One episode is enough for a show.</string>
@@ -890,4 +890,28 @@
     <string name="library_use_key_not_yet">Not yet</string>
     <string name="library_use_reading">Counting what has been watched. A large library can take a minute…</string>
     <string name="library_use_none">There are no films or shows in the libraries your account can see.</string>
+    <!-- Server stats, Playback -->
+    <string name="playback_stats_reading">Adding up the plays…</string>
+    <string name="playback_stats_none_yet">Nothing has been recorded yet. Nitrate Companion records how each play is sent from the version that added this page.</string>
+    <string name="playback_stats_none">Nothing was played in this time.</string>
+    <string name="playback_stats_as_is">sent as they are</string>
+    <string name="playback_stats_at_once">most videos converted at once</string>
+    <string name="playback_stats_at_once_on">most videos converted at once, on %1$s</string>
+    <string name="playback_stats_all">How everything played</string>
+    <string name="playback_stats_all_detail">Converting video is the hardest work for the server. Repackaging and converting audio are light.</string>
+    <string name="playback_stats_reasons">Why files were not sent as they are</string>
+    <string name="playback_stats_reasons_detail">One play can have several reasons.</string>
+    <string name="playback_stats_no_reasons">Every file was sent as it is, or the server gave no reason.</string>
+    <string name="playback_stats_apps">Apps</string>
+    <string name="playback_stats_video">Video formats</string>
+    <string name="playback_stats_audio">Audio formats</string>
+    <string name="playback_stats_key_as_is">As it is</string>
+    <string name="playback_stats_key_light">Repackaged or audio converted</string>
+    <string name="playback_stats_key_heavy">Video converted</string>
+    <string name="playback_stats_key_converted">Converted</string>
+    <string name="playback_stats_note">Recorded by Nitrate Companion since %1$s, from every Jellyfin app: videos only, plays of a minute or more. Neither who watched, what they watched nor the name of the device is kept.</string>
+    <plurals name="playback_stats_played">
+        <item quantity="one">play</item>
+        <item quantity="other">plays</item>
+    </plurals>
 </resources>

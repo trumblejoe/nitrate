@@ -75,6 +75,9 @@ public class SittingClock
     /// <summary>Gets the time watched so far (not paused).</summary>
     public TimeSpan Watched { get; private set; }
 
+    /// <summary>Gets or sets the most the server had to do for it so far (null: not known).</summary>
+    public PlayNow? Play { get; set; }
+
     /// <summary>A report from the player at [now].</summary>
     public void Tick(DateTimeOffset now, bool paused)
     {
@@ -89,10 +92,10 @@ public class SittingClock
     }
 
     /// <summary>The clock as handed to the next logic.</summary>
-    public SittingState Save(string key) => new(key, Started, _last, _paused, (long)Watched.TotalMilliseconds);
+    public SittingState Save(string key) => new(key, Started, _last, _paused, (long)Watched.TotalMilliseconds, Play);
 
     /// <summary>A clock as the previous logic left it.</summary>
-    public static SittingClock Restore(SittingState s) => new(s.Started) { _last = s.Last, _paused = s.Paused, Watched = TimeSpan.FromMilliseconds(s.WatchedMs) };
+    public static SittingClock Restore(SittingState s) => new(s.Started) { _last = s.Last, _paused = s.Paused, Watched = TimeSpan.FromMilliseconds(s.WatchedMs), Play = s.Play };
 }
 
 /// <summary>One sitting: who watched what, when, and for how long (pauses not counted).</summary>
@@ -126,6 +129,17 @@ public class PeopleRecords
     /// <summary>Keeps a sitting.</summary>
     public void AddSitting(Guid user, Sitting sitting) =>
         _db.PutRecord("sitting", user.ToString("N"), sitting.StartedAt + "|" + sitting.ItemId.ToString("N"), JsonSerializer.Serialize(sitting), sitting.StartedAt);
+
+    /// <summary>Keeps how one play was sent, for the server's load: nobody's, so without an owner.</summary>
+    public void AddPlay(PlayRecord play) =>
+        _db.PutRecord("play", string.Empty, play.StartedAt + "|" + Guid.NewGuid().ToString("N"), JsonSerializer.Serialize(play), play.StartedAt);
+
+    /// <summary>The plays begun in [from, to) (ms).</summary>
+    public IReadOnlyList<PlayRecord> Plays(long from, long to) =>
+        _db.RecordsBetween("play", string.Empty, from, to).Select(r => DbDiaryStorage.Read<PlayRecord>(r.Value)).OfType<PlayRecord>().ToList();
+
+    /// <summary>When the first play kept began (ms), null with none.</summary>
+    public long? FirstPlay() => _db.FirstRecordAt("play");
 
     /// <summary>One person's sittings in [from, to) (ms).</summary>
     public IReadOnlyList<Sitting> Sittings(Guid user, long from, long to) =>

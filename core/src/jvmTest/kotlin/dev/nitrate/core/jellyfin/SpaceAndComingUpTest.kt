@@ -43,6 +43,12 @@ class SpaceAndComingUpTest {
                     "Before":{"WatchedMs":3600000,"Viewings":1,"People":1}}""",
                 HttpStatusCode.OK, json,
             )
+            path == "/Nitrate/ServerStats/Playback" -> respond(
+                """{"RecordedSince":1520121600000,"Plays":4,"AsIs":2,"Repackaged":0,"Sound":1,"Picture":1,"Hardware":1,"MostAtOnce":1,"MostAtOnceDay":20157,
+                    "Reasons":[{"Name":"AudioCodecNotSupported","Plays":2}],"Apps":[{"Name":"Nitrate","Range":null,"Uhd":false,"Plays":4,"AsIs":2,"Light":1,"Heavy":1}],
+                    "Video":[{"Name":"hevc","Range":"DOVI","Uhd":true,"Plays":4,"AsIs":2,"Light":1,"Heavy":1}],"Audio":[{"Name":"dts","Plays":4,"AsIs":2,"Light":0,"Heavy":2}]}""",
+                HttpStatusCode.OK, json,
+            )
             path == "/Nitrate/ServerStats/Library" -> respond(
                 """{"Libraries":[{"Id":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Films","Titles":4,"Recent":1,"Earlier":1,"Never":2,"Bytes":9000000000,"NeverBytes":5000000000}],
                     "Genres":[{"Id":null,"Name":"Western","Titles":5,"Recent":0,"Earlier":0,"Never":5,"Bytes":1,"NeverBytes":1}],
@@ -83,6 +89,15 @@ class SpaceAndComingUpTest {
         assertEquals(listOf("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", null), s.titles.map { it.id })
         assertEquals(168, s.hours.size)
         assertEquals("100% more than in the 7 days before", s.change(dev.nitrate.core.stats.StatsPeriod.WEEK)?.english())
+    }
+
+    @Test fun howThingsPlayedIsRead() = runBlocking {
+        val p = client().also { it.utcOffsetMs = { -5 * 3_600_000L } }.playbackStats(30)
+        val q = asked.last { it.url.encodedPath == "/Nitrate/ServerStats/Playback" }.url.parameters
+        assertEquals(listOf("30", "-300"), listOf(q["days"], q["offsetMinutes"]))
+        assertEquals("50% as they are, 0% repackaged, 25% with the audio converted, 25% with the video converted", p.said.english())
+        assertEquals(listOf("Nitrate", "4K HEVC, Dolby Vision", "DTS"), (p.apps + p.video + p.audio).map { it.label.english() })
+        assertEquals("The audio format is not supported", p.reasons.single().label.english())
     }
 
     @Test fun theLibrariesUseIsRead() = runBlocking {

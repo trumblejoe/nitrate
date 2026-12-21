@@ -42,7 +42,8 @@ namespace Nitrate.Companion.Insights
     /// <param name="Last">The last report.</param>
     /// <param name="Paused">Whether it was paused then.</param>
     /// <param name="WatchedMs">Watched so far.</param>
-    public record SittingState(string Key, DateTimeOffset Started, DateTimeOffset Last, bool Paused, long WatchedMs);
+    /// <param name="Play">How the server sends it (null from a logic that didn't say, or not known yet).</param>
+    public record SittingState(string Key, DateTimeOffset Started, DateTimeOffset Last, bool Paused, long WatchedMs, PlayNow? Play = null);
 }
 
 namespace Nitrate.Companion.Partners

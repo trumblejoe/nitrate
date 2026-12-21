@@ -409,6 +409,15 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString<LibraryUseDto>(text).toModel()
     }
 
+    /** How plays were sent and why the server converted (feature `playbackstats`, admins). */
+    suspend fun playbackStats(days: Int, offsetMs: Long): dev.nitrate.core.stats.PlaybackStats {
+        val text = client.http.get(client.url("Nitrate", "ServerStats", "Playback", query = mapOf("days" to days, "offsetMinutes" to offsetMs / 60_000))) {
+            with(client) { auth() }
+            timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+        }.bodyAsText()
+        return JellyfinJson.decodeFromString<PlaybackStatsDto>(text).toModel()
+    }
+
     /** Free up space (feature `space`, admins). */
     suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview {
         val text = client.http.get(
@@ -1062,6 +1071,29 @@ internal data class LibraryUseDto(
         additions.map { dev.nitrate.core.stats.AdditionsLine(itemKind(it.kind), it.titles, it.soon, it.later, it.notYet) },
         addedSince,
         stopped.map { dev.nitrate.core.stats.StoppedShow(normalizeId(it.id), it.name, it.started, it.stopped, it.after, it.episodes) },
+    )
+}
+
+@Serializable
+internal data class PlayLineDto(val name: String? = null, val range: String? = null, val uhd: Boolean = false, val plays: Int = 0, val asIs: Int = 0, val light: Int = 0, val heavy: Int = 0) {
+    fun toModel(kind: dev.nitrate.core.stats.PlayLineKind) = dev.nitrate.core.stats.PlayLine(kind, name, range, uhd, plays, asIs, light, heavy)
+}
+
+@Serializable
+internal data class PlayReasonDto(val name: String = "", val plays: Int = 0)
+
+@Serializable
+internal data class PlaybackStatsDto(
+    val recordedSince: Long? = null, val plays: Int = 0, val asIs: Int = 0, val repackaged: Int = 0, val sound: Int = 0, val picture: Int = 0, val hardware: Int = 0,
+    val mostAtOnce: Int = 0, val mostAtOnceDay: Long? = null, val reasons: List<PlayReasonDto> = emptyList(),
+    val apps: List<PlayLineDto> = emptyList(), val video: List<PlayLineDto> = emptyList(), val audio: List<PlayLineDto> = emptyList(),
+) {
+    fun toModel() = dev.nitrate.core.stats.PlaybackStats(
+        recordedSince, plays, asIs, repackaged, sound, picture, hardware, mostAtOnce, mostAtOnceDay,
+        reasons.map { dev.nitrate.core.stats.PlayReason(it.name, it.plays) },
+        apps.map { it.toModel(dev.nitrate.core.stats.PlayLineKind.APP) },
+        video.map { it.toModel(dev.nitrate.core.stats.PlayLineKind.VIDEO) },
+        audio.map { it.toModel(dev.nitrate.core.stats.PlayLineKind.AUDIO) },
     )
 }
 

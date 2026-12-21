@@ -58,6 +58,8 @@ import dev.nitrate.core.admin.SpaceOverview
 import dev.nitrate.core.model.AirDates
 import dev.nitrate.core.stats.GenreOrder
 import dev.nitrate.core.stats.LibraryUse
+import dev.nitrate.core.stats.PlayLine
+import dev.nitrate.core.stats.PlaybackStats
 import dev.nitrate.core.stats.ServerStats
 import dev.nitrate.core.stats.StatsOrder
 import dev.nitrate.core.stats.StatsPart
@@ -76,16 +78,18 @@ private const val DAY_MS = 86_400_000L
  * Settings → Tools → Server stats (admins, Companion feature `serverstats`): what the whole server
  * watched, as totals: never who, nor a title only one person watched. ◀ ▶ on the bars reads each
  * one's time; OK on a title opens its page. Its other part, Library use (feature `libraryuse`), is
- * how much of the libraries gets watched.
+ * how much of the libraries gets watched; its third, Playback (`playbackstats`), is what the server
+ * had to do to play everything.
  */
 @Composable
 fun ServerStatsScreen(container: AppContainer, onOpen: (String) -> Unit, onFreeSpace: () -> Unit) {
     val context = LocalContext.current
     val companion by container.companion.collectAsState()
     val available = companion?.features?.contains(ServerStats.FEATURE) == true
-    val hasUse = available && companion?.features?.contains(LibraryUse.FEATURE) == true
+    val parts = StatsPart.entries.filter { companion?.features?.contains(it.feature) == true }
     var chosenPart by rememberSaveable { mutableStateOf(StatsPart.VIEWING) }
-    val part = if (hasUse) chosenPart else StatsPart.VIEWING
+    val part = chosenPart.takeIf { it in parts } ?: StatsPart.VIEWING
+    var played by remember { mutableStateOf(container.lastPlaybackStats) }
     var genreOrder by rememberSaveable { mutableStateOf(GenreOrder.LEAST_WATCHED) }
     var use by remember { mutableStateOf(container.lastLibraryUse) }
     var period by rememberSaveable { mutableStateOf(container.lastServerStats?.first ?: StatsPeriod.MONTH) }
@@ -100,6 +104,13 @@ fun ServerStatsScreen(container: AppContainer, onOpen: (String) -> Unit, onFreeS
         if (part == StatsPart.LIBRARY) {
             runCatching { container.libraryUse() }
                 .onSuccess { use = it }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = context.getString(R.string.server_stats_failed, it.said() ?: it::class.simpleName.orEmpty()) }
+            return@LaunchedEffect
+        }
+        if (part == StatsPart.PLAYBACK) {
+            if (played?.first != period) played = null
+            runCatching { container.playbackStats(period) }
+                .onSuccess { played = period to it }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = context.getString(R.string.server_stats_failed, it.said() ?: it::class.simpleName.orEmpty()) }
             return@LaunchedEffect
         }
@@ -121,19 +132,22 @@ fun ServerStatsScreen(container: AppContainer, onOpen: (String) -> Unit, onFreeS
                     return@Column
                 }
                 Text(stringResource(R.string.server_stats_intro), color = quiet)
-                if (hasUse) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatsPart.entries.forEachIndexed { i, p ->
+                if (parts.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    parts.forEachIndexed { i, p ->
                         FilterChip(part == p, { chosenPart = p }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(p.label.text()) }
                     }
                 }
-                if (part == StatsPart.VIEWING) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (part != StatsPart.LIBRARY) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatsPeriod.entries.forEachIndexed { i, p ->
-                        FilterChip(period == p, { period = p }, modifier = if (i == 0 && !hasUse) Modifier.focusRequester(first) else Modifier) { Text(p.label.text()) }
+                        FilterChip(period == p, { period = p }, modifier = if (i == 0 && parts.size <= 1) Modifier.focusRequester(first) else Modifier) { Text(p.label.text()) }
                     }
                 }
-                if (error == null && (if (part == StatsPart.LIBRARY) use == null else shown == null)) {
-                    Text(stringResource(if (part == StatsPart.LIBRARY) R.string.library_use_reading else R.string.server_stats_reading), color = quiet)
+                val reading = when (part) {
+                    StatsPart.VIEWING -> R.string.server_stats_reading.takeIf { shown == null }
+                    StatsPart.LIBRARY -> R.string.library_use_reading.takeIf { use == null }
+                    StatsPart.PLAYBACK -> R.string.playback_stats_reading.takeIf { played == null }
                 }
+                if (error == null && reading != null) Text(stringResource(reading), color = quiet)
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = { tries++ }) { Text(stringResource(R.string.server_stats_try_again)) }
@@ -142,6 +156,10 @@ fun ServerStatsScreen(container: AppContainer, onOpen: (String) -> Unit, onFreeS
         }
         if (part == StatsPart.LIBRARY) {
             use?.let { libraryUse(it, genreOrder, { o -> genreOrder = o }, onOpen, onFreeSpace.takeIf { companion?.features?.contains(SpaceOverview.FEATURE) == true }) }
+            return@LazyColumn
+        }
+        if (part == StatsPart.PLAYBACK) {
+            played?.let { playbackStats(it.second) }
             return@LazyColumn
         }
         val (of, s) = shown?.takeIf { available } ?: return@LazyColumn
@@ -270,11 +288,64 @@ private fun LazyListScope.libraryUse(u: LibraryUse, order: GenreOrder, onOrder: 
     }
 }
 
+/** What the server had to do to play everything, why, and by which app and format. */
+private fun LazyListScope.playbackStats(p: PlaybackStats) {
+    if (p.plays == 0) {
+        item(key = "play/none") { Text(stringResource(if (p.recordedSinceMs == null) R.string.playback_stats_none_yet else R.string.playback_stats_none)) }
+        return
+    }
+    val ways = listOf(R.string.playback_stats_key_as_is, R.string.playback_stats_key_light, R.string.playback_stats_key_heavy)
+    item(key = "play/totals") {
+        Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Big("${p.plays}", pluralStringResource(R.plurals.playback_stats_played, p.plays), Modifier.weight(1f))
+            Big("${p.asIsPercent}%", stringResource(R.string.playback_stats_as_is), Modifier.weight(1f))
+            Big("${p.mostAtOnce}", p.mostAtOnceDay?.let { stringResource(R.string.playback_stats_at_once_on, AirDates.short(it * DAY_MS).text()) } ?: stringResource(R.string.playback_stats_at_once), Modifier.weight(1f))
+        }
+    }
+    item(key = "play/all") {
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        Stop {
+            Heading(stringResource(R.string.playback_stats_all))
+            Text(stringResource(R.string.playback_stats_all_detail), color = quiet)
+            UseKey(ways.map { stringResource(it) }, MaterialTheme.colorScheme.primary, quiet.copy(alpha = 0.25f), MaterialTheme.typography.labelMedium.copy(color = quiet))
+            UseBar(p.all, MaterialTheme.colorScheme.primary, quiet.copy(alpha = 0.25f))
+            Text(p.said.text(), color = quiet)
+            p.hardwareSaid?.let { Text(it.text(), color = quiet) }
+        }
+    }
+    item(key = "play/reasons") {
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        Stop(Modifier.widthIn(max = 860.dp)) {
+            Heading(stringResource(R.string.playback_stats_reasons))
+            Text(stringResource(if (p.reasons.isEmpty()) R.string.playback_stats_no_reasons else R.string.playback_stats_reasons_detail), color = quiet)
+            p.reasons.forEach { r ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(r.label.text(), modifier = Modifier.weight(1f))
+                    Text("${r.plays}", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+    fun lines(key: String, title: Int, names: List<Int>, of: List<PlayLine>) {
+        if (of.isEmpty()) return
+        item(key = "play/$key") { UseHead(stringResource(title), null, names) }
+        itemsIndexed(of, key = { i, _ -> "play/$key/$i" }) { _, l -> Use(l.label.text(), l.count.text(), l.said.text(), l) }
+    }
+    lines("apps", R.string.playback_stats_apps, ways, p.apps)
+    lines("video", R.string.playback_stats_video, ways, p.video)
+    lines("audio", R.string.playback_stats_audio, listOf(R.string.playback_stats_key_as_is, R.string.playback_stats_key_converted), p.audio)
+    p.recordedSinceMs?.let { since ->
+        item(key = "play/note") {
+            Stop { Text(stringResource(R.string.playback_stats_note, AirDates.full(since).text()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 820.dp)) }
+        }
+    }
+}
+
 @Composable
-private fun UseHead(title: String, detail: String, key: List<Int>) = Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun UseHead(title: String, detail: String?, key: List<Int>) = Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Heading(title)
-    Text(detail, color = quiet)
+    detail?.let { Text(it, color = quiet) }
     UseKey(key.map { stringResource(it) }, MaterialTheme.colorScheme.primary, quiet.copy(alpha = 0.25f), MaterialTheme.typography.labelMedium.copy(color = quiet))
 }
 
