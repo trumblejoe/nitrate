@@ -2454,6 +2454,28 @@ class TvScreenshotTest {
         override fun share(reading: dev.nitrate.core.writing.ReadingPresence?) = Unit
     }
 
+    private fun marksContext() = toolsContext().let { c ->
+        val ids = c.scenes.mapNotNull { it.id }
+        val story = c.story
+            .apply(dev.nitrate.core.writing.story.Marks.bookmark("bm1", "Jo's confession", ids[1], ""), "user-1", "joe", 1)
+            .apply(dev.nitrate.core.writing.story.Marks.bookmark("bm2", "Rewrite this ending", ids.last(), ""), "user-1", "joe", 2)
+            .apply(dev.nitrate.core.writing.story.Marks.reference("r1", "item-1", "Night Diner", 3_723_000, "The neon under the sign, for the opening", ids[0], "Sam"), "u2", "Sam", 3)
+        dev.nitrate.android.writing.StoryContext(c.text, c.scenes, story, c.selfId, c.selfName, c.people, changeStory = {}, applyText = {}, openInScript = {}, history = null, playReference = {})
+    }
+
+    /** Jump to on TV: the bookmarks, with nothing typed yet. */
+    @Test fun storyJump() = shoot("tv-story-jump") {
+        dev.nitrate.tv.plugins.writing.JumpTv(marksContext(), onGo = {}, onCancel = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
+    }
+
+    /** Saving the moment playing beside the script as a reference, and the script's references. */
+    @Test fun storyReferences() = shoot("tv-story-references") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(40.dp)) {
+            dev.nitrate.tv.plugins.writing.MomentTv(marksContext(), "item-1", "Night Diner", 3_723_000, marksContext().scenes[1].start, onDone = {})
+            dev.nitrate.tv.plugins.writing.ReferencesTv(marksContext(), modifier = Modifier.weight(1f))
+        }
+    }
+
     @Test fun storyMap() = shoot("tv-story-map") {
         dev.nitrate.tv.plugins.writing.StoryTvPanel(storyContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.MAP, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
     }

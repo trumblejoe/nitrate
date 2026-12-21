@@ -132,6 +132,7 @@ import dev.nitrate.core.writing.WritingSettings
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.*
 import dev.nitrate.mobile.ui.res.companion_required
 import dev.nitrate.mobile.ui.res.settings_pages_accent_colour
 import dev.nitrate.mobile.ui.res.settings_pages_advanced
@@ -663,6 +664,9 @@ internal fun LazyListScope.pluginSettings(actions: AppActions) {
                             }
                             Toggle(stringResource(Res.string.settings_pages_screenplay_typing_help), stringResource(Res.string.settings_pages_screenplay_typing_help_note), writing.typingHelp) { v ->
                                 scope.launch { store.update(WritingPlugin.id, WritingSettings()) { it.copy(typingHelp = v) } }
+                            }
+                            Toggle(stringResource(Res.string.settings_pages_screenplay_spell_check), stringResource(Res.string.settings_pages_screenplay_spell_check_note), writing.spellCheck) { v ->
+                                scope.launch { store.update(WritingPlugin.id, WritingSettings()) { it.copy(spellCheck = v) } }
                             }
                             Choice(
                                 stringResource(Res.string.settings_pages_screenplay_pdf_paper),

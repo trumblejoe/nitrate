@@ -40,6 +40,10 @@ object RecordTypes {
     const val REVISION = "revision"
     /** An idea card not yet in the script. */
     const val IDEA = "idea"
+    /** A named place in the script (story/Marks). */
+    const val BOOKMARK = "bookmark"
+    /** A moment of a library title saved to the script (story/Marks). */
+    const val REFERENCE = "reference"
 }
 
 enum class ListKind { CHARACTERS, LOCATIONS, CUSTOM }

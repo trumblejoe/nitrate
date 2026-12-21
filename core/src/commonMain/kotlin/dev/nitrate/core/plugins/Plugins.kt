@@ -92,6 +92,12 @@ interface PlaybackControls {
     val isPlaying: Boolean
     fun togglePlay()
     fun seekBy(deltaMs: Long)
+    /** What's playing, for saving a moment of it (a script's reference clips); null when not known. */
+    val item: dev.nitrate.core.model.MediaItem? get() = null
+    /** Where the playback is, in ms. */
+    val positionMs: Long get() = 0
+    /** Goes to [ms] in what's playing. */
+    fun seekTo(ms: Long) = seekBy(ms - positionMs)
 }
 
 /** Per-device plugin state: which plugins are on, and each plugin's own settings as JSON. */

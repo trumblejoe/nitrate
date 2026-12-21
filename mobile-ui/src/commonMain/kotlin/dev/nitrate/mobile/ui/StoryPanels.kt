@@ -88,6 +88,8 @@ import dev.nitrate.core.writing.story.Ref
 import dev.nitrate.core.writing.story.Scene
 import dev.nitrate.core.writing.story.SceneStatus
 import dev.nitrate.core.writing.story.Story
+import dev.nitrate.core.writing.story.references
+import dev.nitrate.core.writing.story.bookmarks
 import dev.nitrate.core.writing.story.StoryColors
 import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
@@ -95,6 +97,7 @@ import dev.nitrate.core.writing.story.StoryList
 import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.story_find_rename_everywhere
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.*
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.story_panels_a_scene
@@ -253,6 +256,8 @@ private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, on
     val comments = scene.id?.let { id -> ctx.story.comments("scene:$id").count { !it.resolved } } ?: 0
     var menu by remember { mutableStateOf(false) }
     val commentCount = pluralStringResource(Res.plurals.story_panels_comment_count, comments, comments)
+    val marks = scene.id?.let { id -> ctx.story.bookmarks().filter { it.sceneId == id } }.orEmpty()
+    val refs = scene.id?.let { id -> ctx.story.references().count { it.sceneId == id } } ?: 0
     Row(
         modifier.fillMaxWidth().padding(horizontal = 12.dp)
             .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium)
@@ -267,6 +272,8 @@ private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, on
                 meta?.assigneeName?.let { "→ $it" },
                 scene.characters.takeIf { it.isNotEmpty() }?.joinToString(),
                 commentCount.takeIf { comments > 0 },
+                marks.takeIf { it.isNotEmpty() }?.let { m -> stringResource(Res.string.bookmark_marked, m.joinToString { it.name }) },
+                pluralStringResource(Res.plurals.reference_scene_count, refs, refs).takeIf { refs > 0 },
             )
             if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -349,6 +356,11 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
                 s.location?.let { Text(stringResource(Res.string.story_panels_where, it), style = MaterialTheme.typography.bodySmall) }
                 TextButton(onClick = { onDismiss(); ctx.openInScript(s) }) { Text(stringResource(Res.string.story_panels_show_in_the_script)) }
             }
+            val refs = ctx.story.references().filter { it.sceneId == sceneId }
+            if (refs.isNotEmpty()) {
+                Text(stringResource(Res.string.reference_list), style = MaterialTheme.typography.labelLarge)
+                ReferenceRows(ctx, refs)
+            }
             HorizontalDivider()
             CommentThread(ctx, "scene:$sceneId")
             ctx.history?.let { h ->
@@ -369,12 +381,16 @@ fun ListsPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf<StoryEntry?>(null) }
     var newList by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf(false) }
-    val list = lists.firstOrNull { it.id == listId } ?: lists.firstOrNull()
+    // The script's reference clips sit beside its lists.
+    var showReferences by remember { mutableStateOf(false) }
+    val list = (lists.firstOrNull { it.id == listId } ?: lists.firstOrNull()).takeIf { !showReferences }
     Column(modifier) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            lists.forEach { l -> FilterChip(l.id == list?.id, { listId = l.id }, label = { Text(l.name) }) }
+            lists.forEach { l -> FilterChip(l.id == list?.id, { listId = l.id; showReferences = false }, label = { Text(l.name) }) }
+            FilterChip(showReferences, { showReferences = true }, label = { Text(stringResource(Res.string.reference_list)) })
             AssistChip(onClick = { newList = true }, label = { Text(stringResource(Res.string.story_panels_new_list_chip)) })
         }
+        if (showReferences) ReferencesList(ctx, Modifier.weight(1f))
         if (list != null) {
             val items = ctx.story.listItems(list, ctx.scenes)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

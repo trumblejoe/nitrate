@@ -584,6 +584,8 @@ class DesktopPlayerSession(
         override val isPlaying get() = !player.state.value.paused
         override fun togglePlay() = this@DesktopPlayerSession.togglePlay()
         override fun seekBy(deltaMs: Long) = this@DesktopPlayerSession.seekBy(deltaMs)
+        override val item get() = _item.value
+        override val positionMs get() = _positionMs.value
     }
 
     /** This playback as a report (Info's Send log and Copy, and the kept log): what was played and how, with mpv's readings. */

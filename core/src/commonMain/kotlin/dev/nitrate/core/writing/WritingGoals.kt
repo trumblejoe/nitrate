@@ -20,6 +20,10 @@ data class WritingDay(val day: String, val words: Int = 0, val lines: Int = 0) {
     operator fun plus(w: Written) = copy(words = words + w.words, lines = lines + w.lines)
 }
 
+/** The daily writing goal: [goal] [unit]s a day, 0 for none. Synced, so it's the same on every device. */
+@Serializable
+data class WritingGoal(val goal: Int = 0, val unit: GoalUnit = GoalUnit.WORDS)
+
 /** What one change wrote: words and page lines, either less than zero when text went. */
 data class Written(val words: Int, val lines: Int) {
     val isEmpty get() = words == 0 && lines == 0
@@ -89,6 +93,10 @@ object WritingGoals {
         while (day in met) { n++; day = previousDay(day) }
         return n
     }
+
+    /** Days counted on several devices, added together day by day, oldest first. */
+    fun combine(lists: List<List<WritingDay>>): List<WritingDay> =
+        lists.flatten().groupBy { it.day }.map { (day, ds) -> WritingDay(day, ds.sumOf { it.words }, ds.sumOf { it.lines }) }.sortedBy { it.day }
 
     /** The [count] days up to [today], oldest first, with what was written on each. */
     fun lastDays(days: List<WritingDay>, today: String, count: Int): List<WritingDay> {

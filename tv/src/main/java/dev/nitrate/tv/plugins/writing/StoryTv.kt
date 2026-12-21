@@ -75,6 +75,7 @@ import dev.nitrate.core.writing.story.RecordTypes
 import dev.nitrate.core.writing.story.Ref
 import dev.nitrate.core.writing.story.SceneStatus
 import dev.nitrate.core.writing.story.Story
+import dev.nitrate.core.writing.story.references
 import dev.nitrate.core.writing.story.StoryColors
 import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
@@ -249,6 +250,11 @@ private fun SceneDetail(ctx: StoryContext, sceneId: String, onDone: () -> Unit) 
             if (s.characters.isNotEmpty()) Text(stringResource(R.string.story_tv_speaking, s.characters.joinToString()), style = MaterialTheme.typography.bodyMedium)
             s.location?.let { Text(stringResource(R.string.story_tv_where, it), style = MaterialTheme.typography.bodyMedium) }
         }
+        val refs = ctx.story.references().filter { it.sceneId == sceneId }
+        if (refs.isNotEmpty()) {
+            Text(stringResource(R.string.marks_tv_references), style = MaterialTheme.typography.labelLarge)
+            refs.forEach { ReferenceRowTv(ctx, it) }
+        }
         CommentsTv(ctx, "scene:$sceneId")
         ctx.history?.let { HistoryTv(ctx, it, Story.sceneRecordId(sceneId), RecordTypes.SCENE, sceneId) }
     }
@@ -264,12 +270,15 @@ private fun ListsTv(ctx: StoryContext, onOpen: (StoryEntry) -> Unit) {
     var adding by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
     val first = remember { FocusRequester() }
-    val list = lists.firstOrNull { it.id == listId } ?: lists.firstOrNull()
+    // The script's reference clips sit beside its lists.
+    var showReferences by remember { mutableStateOf(false) }
+    val list = (lists.firstOrNull { it.id == listId } ?: lists.firstOrNull()).takeIf { !showReferences }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(lists, key = { it.id }) { l ->
-                FilterChip(l.id == list?.id, { listId = l.id }, modifier = if (l.id == list?.id) Modifier.focusRequester(first) else Modifier) { Text(l.name) }
+                FilterChip(l.id == list?.id, { listId = l.id; showReferences = false }, modifier = if (l.id == list?.id) Modifier.focusRequester(first) else Modifier) { Text(l.name) }
             }
+            item { FilterChip(showReferences, { showReferences = true }, modifier = if (showReferences) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.marks_tv_references)) } }
             item { OutlinedButton(onClick = { adding = "list"; name = "" }) { Text(stringResource(R.string.story_tv_add_list)) } }
             item { OutlinedButton(onClick = { adding = "entry"; name = "" }, enabled = list != null) { Text(stringResource(R.string.story_tv_add_entry, list?.name ?: stringResource(R.string.story_tv_entry))) } }
         }
@@ -287,6 +296,7 @@ private fun ListsTv(ctx: StoryContext, onOpen: (StoryEntry) -> Unit) {
                 OutlinedButton(onClick = { adding = null }) { Text(stringResource(R.string.story_tv_cancel)) }
             }
         }
+        if (showReferences) ReferencesTv(ctx, modifier = Modifier.weight(1f))
         if (list != null) LazyColumn(Modifier.weight(1f)) {
             items(ctx.story.listItems(list, ctx.scenes), key = { it.id }) { e ->
                 val scenes = ctx.story.scenesOf(e, list, ctx.scenes).size

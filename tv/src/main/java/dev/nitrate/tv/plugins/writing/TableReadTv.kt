@@ -40,7 +40,15 @@ private val TV_RATES = listOf(0.75f, 1f, 1.25f, 1.5f)
  * reading the others join; anyone can read parts themselves and press Done after each line.
  */
 @Composable
-internal fun TableReadTv(reader: TableReader, together: Boolean, modifier: Modifier = Modifier) {
+internal fun TableReadTv(
+    reader: TableReader,
+    together: Boolean,
+    modifier: Modifier = Modifier,
+    /** Keeps a note on a line (a comment on its scene); null where notes can't be kept. */
+    onNote: ((dev.nitrate.core.writing.TableRead.Line, String) -> Unit)? = null,
+    /** Lines that have a note. */
+    noted: Set<Int> = emptySet(),
+) {
     LaunchedEffect(reader) { reader.prepare() }
     val s by reader.state.collectAsState()
     val following = s.mode == TableReader.Mode.FOLLOWING
@@ -49,6 +57,9 @@ internal fun TableReadTv(reader: TableReader, together: Boolean, modifier: Modif
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     var castOpen by remember { mutableStateOf(false) }
+    // A note being written on the line that was being read when "Note this line" was pressed.
+    var noting by remember { mutableStateOf<dev.nitrate.core.writing.TableRead.Line?>(null) }
+    var note by remember { mutableStateOf("") }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (s.noSpeech) Text(stringResource(R.string.table_read_tv_no_voices), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (together) {
@@ -71,6 +82,7 @@ internal fun TableReadTv(reader: TableReader, together: Boolean, modifier: Modif
             if (s.yourLine) Button(onClick = reader::doneMyLine) { Text(stringResource(R.string.table_read_tv_done)) }
             FilterChip(s.narrator, { reader.setNarrator(!s.narrator) }, enabled = !following) { Text(stringResource(R.string.table_read_tv_narrator)) }
             FilterChip(castOpen, { castOpen = !castOpen }) { Text(stringResource(R.string.table_read_tv_cast)) }
+            if (onNote != null) OutlinedButton(onClick = { noting = s.lines.getOrNull(s.line); note = "" }, enabled = s.lines.isNotEmpty()) { Text(stringResource(R.string.table_read_tv_note)) }
             if (together) when (s.mode) {
                 TableReader.Mode.ALONE -> OutlinedButton(onClick = reader::lead) { Text(stringResource(R.string.table_read_tv_lead)) }
                 TableReader.Mode.LEADING -> OutlinedButton(onClick = reader::leave) { Text(stringResource(R.string.table_read_tv_stop_together)) }
@@ -95,6 +107,18 @@ internal fun TableReadTv(reader: TableReader, together: Boolean, modifier: Modif
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
+        }
+        noting?.let { line ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val noteFocus = remember { FocusRequester() }
+                LaunchedEffect(line) { runCatching { noteFocus.requestFocus() } }
+                dev.nitrate.tv.ui.components.TvTextField(
+                    note, { note = it }, stringResource(R.string.table_read_tv_note_hint, line.speaker ?: stringResource(R.string.table_read_tv_narrator)),
+                    modifier = Modifier.weight(1f).focusRequester(noteFocus),
+                )
+                Button(onClick = { onNote?.invoke(line, note.trim()); noting = null }, enabled = note.isNotBlank()) { Text(stringResource(R.string.table_read_tv_note_save)) }
+                OutlinedButton(onClick = { noting = null }) { Text(stringResource(R.string.table_read_tv_cancel)) }
+            }
         }
         if (castOpen) {
             // OK on a part gives it the next voice; "I read this" makes it this user's.
@@ -137,7 +161,10 @@ internal fun TableReadTv(reader: TableReader, together: Boolean, modifier: Modif
                     onClick = { reader.goTo(i) },
                     enabled = !following,
                     headlineContent = { Text(line.spoken, fontFamily = FontFamily.Monospace) },
-                    overlineContent = { Text(line.speaker ?: stringResource(R.string.table_read_tv_narrator)) },
+                    overlineContent = {
+                        val who = line.speaker ?: stringResource(R.string.table_read_tv_narrator)
+                        Text(if (i in noted) stringResource(R.string.table_read_tv_noted, who) else who)
+                    },
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }

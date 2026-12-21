@@ -8,7 +8,11 @@ import dev.nitrate.core.plugins.PlaybackControls
 import dev.nitrate.core.plugins.PluginStorage
 
 /** What a plugin's TV screens get to work with. */
-class PluginContext(val container: AppContainer) {
+class PluginContext(
+    val container: AppContainer,
+    /** Plays a title from a moment, through the guards (TV `PlaybackGate`). */
+    val playFrom: ((dev.nitrate.core.model.MediaItem, Long) -> Unit)? = null,
+) {
     val server get() = container.server
     val store: PluginStorage get() = container.plugins.host.store
 }

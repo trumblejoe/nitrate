@@ -53,7 +53,15 @@ private val RATES = listOf(0.75f, 1f, 1.25f, 1.5f)
  * lead a reading the others join, and anyone can read parts themselves.
  */
 @Composable
-fun TableReadPanel(reader: TableReader, together: Boolean, modifier: Modifier = Modifier) {
+fun TableReadPanel(
+    reader: TableReader,
+    together: Boolean,
+    modifier: Modifier = Modifier,
+    /** Notes the line being read (a comment on its scene); null where notes can't be kept. */
+    onNote: ((dev.nitrate.core.writing.TableRead.Line) -> Unit)? = null,
+    /** Lines that have a note. */
+    noted: Set<Int> = emptySet(),
+) {
     LaunchedEffect(reader) { reader.prepare() }
     val s by reader.state.collectAsState()
     val list = rememberLazyListState()
@@ -116,6 +124,7 @@ fun TableReadPanel(reader: TableReader, together: Boolean, modifier: Modifier = 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(s.narrator, { reader.setNarrator(!s.narrator) }, enabled = !following, label = { Text(stringResource(Res.string.table_read_narrator)) })
             FilterChip(castOpen, { castOpen = !castOpen }, label = { Text(stringResource(Res.string.table_read_cast)) })
+            if (onNote != null) OutlinedButton(onClick = { s.lines.getOrNull(s.line)?.let(onNote) }, enabled = s.lines.isNotEmpty()) { Text(stringResource(Res.string.table_note_button)) }
         }
         if (castOpen) {
             CastRow(stringResource(Res.string.table_read_narrator), s.voices.firstOrNull { it.id == s.narratorVoice }?.name, s.voices.map { it.id to it.name }, onVoice = { reader.setVoice(null, it) })
@@ -138,7 +147,8 @@ fun TableReadPanel(reader: TableReader, together: Boolean, modifier: Modifier = 
                         .clickable(enabled = !following) { reader.goTo(i) }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
-                    Text(line.speaker ?: stringResource(Res.string.table_read_narrator), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    val who = line.speaker ?: stringResource(Res.string.table_read_narrator)
+                    Text(if (i in noted) stringResource(Res.string.table_note_marked, who) else who, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     Text(line.spoken, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
                 }
             }

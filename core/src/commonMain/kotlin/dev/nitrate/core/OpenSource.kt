@@ -45,6 +45,11 @@ object OpenSource {
             note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
         ),
         OpenSourceComponent(
+            "SCOWL", "SCOWL licence (permissive, MIT-style)", "SCOWL.txt", "http://wordlist.aspell.net",
+            note = "The English word list for spell checking scripts: SCOWL 2020.12.07, size 60, American and British spellings " +
+                "with their names, contractions and abbreviations, possessives removed and the most common words first; checked on the device.",
+        ),
+        OpenSourceComponent(
             "Noto Serif", "SIL Open Font License 1.1", "OFL-notoserif.txt", "https://github.com/notofonts/latin-greek-cyrillic",
             note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
         ),

@@ -438,6 +438,41 @@ class ScreenshotTest {
         override fun share(reading: dev.nitrate.core.writing.ReadingPresence?) = Unit
     }
 
+    /** The sample script with two bookmarks and two reference clips. */
+    private fun marksContext() = toolsContext().let { c ->
+        val ids = c.scenes.mapNotNull { it.id }
+        val story = c.story
+            .apply(dev.nitrate.core.writing.story.Marks.bookmark("bm1", "Jo's confession", ids[1], ""), "user-1", "joe", 1)
+            .apply(dev.nitrate.core.writing.story.Marks.bookmark("bm2", "Rewrite this ending", ids.last(), ""), "user-1", "joe", 2)
+            .apply(dev.nitrate.core.writing.story.Marks.reference("r1", "item-1", "Night Diner", 3_723_000, "The neon under the sign, for the opening", ids[0], "Sam"), "u2", "Sam", 3)
+            .apply(dev.nitrate.core.writing.story.Marks.reference("r2", "item-2", "Harbour Lights", 905_000, "How long the silence holds", null, "joe"), "user-1", "joe", 4)
+        dev.nitrate.android.writing.StoryContext(c.text, c.scenes, story, c.selfId, c.selfName, c.people, changeStory = {}, applyText = {}, openInScript = {}, history = null, playReference = {})
+    }
+
+    /** Jump to (Ctrl+G) with nothing typed: the script's bookmarks. */
+    @Test fun storyJump() = shoot("phone-story-jump") { dev.nitrate.mobile.ui.JumpDialog(marksContext(), onGo = {}, onDismiss = {}) }
+
+    /** The script's reference clips, in the Lists tab. */
+    @Test fun storyReferences() = shoot("phone-story-references") { dev.nitrate.mobile.ui.ReferencesList(marksContext(), Modifier.fillMaxSize()) }
+
+    /** Focus view: the script alone, the line being written in the middle, the goal along the bottom. */
+    @Test fun storyFocusView() = shoot("phone-story-focus-view") {
+        val text = dev.nitrate.core.writing.story.Outline.stripMarkers(dev.nitrate.testing.SampleStory.revisedText)
+        val value = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length / 2))
+        dev.nitrate.mobile.ui.FocusEditor(
+            value, {}, androidx.compose.ui.text.input.VisualTransformation.None,
+            androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = Color.White), Color.White, Modifier,
+            goal = 500, progress = 0.6f, onLeave = {}, modifier = Modifier.fillMaxSize(),
+        )
+    }
+
+    /** A note being kept on the line a table read is on. */
+    @Test fun storyTableNote() = shoot("phone-story-table-note") {
+        val c = marksContext()
+        val line = dev.nitrate.core.writing.TableRead.lines(c.text).first { it.speaker != null }
+        dev.nitrate.mobile.ui.TableNoteDialog(c, line, onDismiss = {})
+    }
+
     @Test fun storyMap() = shoot("phone-story-map") { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) { dev.nitrate.mobile.ui.MapPanel(storyContext(), Modifier.weight(1f)) } }
 
     @Test fun libraryHealth() = shoot("phone-library-health", setup = { c -> c.checkLibraryHealth(null) }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }

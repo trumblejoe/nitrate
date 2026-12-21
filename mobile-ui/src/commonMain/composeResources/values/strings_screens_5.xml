@@ -87,7 +87,7 @@
         <item quantity="one">Goal met %1$d day in a row</item>
         <item quantity="other">Goal met %1$d days in a row</item>
     </plurals>
-    <string name="story_tools_goal_device">Counts what you type in every script on this device.</string>
+    <string name="story_tools_goal_device">Counts what you type in every script, on all your devices.</string>
     <string name="story_tools_goal_set">Set a goal</string>
     <string name="story_tools_goal_change">Change the goal</string>
     <string name="story_tools_goal_off">Turn off</string>
@@ -147,4 +147,53 @@
     <string name="table_read_read_by">Read by %1$s</string>
     <string name="table_read_default_voice">Default voice</string>
     <string name="table_read_i_read">I read this</string>
+    <string name="jump_title">Jump to</string>
+    <string name="jump_hint">Page (p12), scene number or words, line (l120)</string>
+    <string name="jump_no_bookmarks">No bookmarks yet. Press Ctrl+B, or Bookmark under the script, to mark a line.</string>
+    <string name="jump_nothing">Nothing matches.</string>
+    <string name="jump_bookmarks">Bookmarks</string>
+    <string name="jump_in_scene">Scene %1$s</string>
+    <string name="jump_remove_bookmark">Remove the bookmark %1$s</string>
+    <string name="jump_scene">Scene %1$s: %2$s</string>
+    <string name="jump_page">Page %1$s</string>
+    <string name="jump_line">Line %1$s</string>
+    <string name="bookmark_title">Bookmark this line</string>
+    <string name="bookmark_edit_title">Bookmark</string>
+    <string name="bookmark_name">Name</string>
+    <string name="bookmark_remove">Remove bookmark</string>
+    <string name="bookmark_save">Save</string>
+    <string name="bookmark_marked">Bookmarked: %1$s</string>
+    <string name="reference_title">Save this moment</string>
+    <string name="reference_moment">%1$s at %2$s</string>
+    <string name="reference_note">Note (optional)</string>
+    <string name="reference_no_scene">Not for a particular scene</string>
+    <string name="reference_change_scene">Change scene</string>
+    <string name="reference_save">Save</string>
+    <string name="reference_play">Play %1$s from this moment</string>
+    <string name="reference_remove">Remove the reference to %1$s</string>
+    <string name="reference_none">No reference clips yet. While watching beside the script, choose Save this moment.</string>
+    <string name="reference_list">References</string>
+    <plurals name="reference_count">
+        <item quantity="one">%1$d reference clip</item>
+        <item quantity="other">%1$d reference clips</item>
+    </plurals>
+    <plurals name="reference_scene_count">
+        <item quantity="one">%1$d reference</item>
+        <item quantity="other">%1$d references</item>
+    </plurals>
+    <string name="table_note_title">Note on this line</string>
+    <string name="table_note_hint">Note</string>
+    <string name="table_note_save">Save note</string>
+    <string name="table_note_button">Note this line</string>
+    <string name="table_note_marked">%1$s (noted)</string>
+    <string name="writing_screen_jump">Jump to…</string>
+    <string name="writing_screen_bookmark">Bookmark</string>
+    <string name="writing_screen_focus_view">Focus view</string>
+    <string name="writing_screen_leave_focus">Leave focus view</string>
+    <string name="writing_screen_save_moment">Save this moment</string>
+    <string name="focus_goal_progress">%1$d% of today’s goal</string>
+    <string name="spelling_add">Add “%1$s” to your words</string>
+    <string name="spelling_none">No suggestions</string>
+    <string name="settings_pages_screenplay_spell_check">Spell check</string>
+    <string name="settings_pages_screenplay_spell_check_note">Underlines misspelled words, with suggestions. Names in the script and your own words are known; nothing leaves the device.</string>
 </resources>

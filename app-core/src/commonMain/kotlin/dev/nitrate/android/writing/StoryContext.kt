@@ -30,6 +30,8 @@ class StoryContext(
     val openInScript: (Scene) -> Unit,
     /** Null for an unshared script (no history kept). */
     val history: StoryHistory?,
+    /** Plays a reference clip from its moment; null where nothing can play. */
+    val playReference: ((dev.nitrate.core.writing.story.Reference) -> Unit)? = null,
 )
 
 /** Renames character [from] to [to] across the script and in its list entry (core `FindReplace.renameCharacter`); null when nothing changed. */

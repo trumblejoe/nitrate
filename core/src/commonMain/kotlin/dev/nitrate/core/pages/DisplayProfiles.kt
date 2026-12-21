@@ -48,6 +48,11 @@ object DisplayProfiles {
     const val PLAYLIST_RECORD = "plrecord:"
     /** One entry per show or film with its own title-theme choices ("ttheme:<id>", core `themes/TitleThemeChoice`); belongs to the profile. */
     const val TITLE_THEME = "ttheme:"
+    /**
+     * Writing that follows the writer ("writing:goal", the daily goal; "writing:words", their own
+     * spelling words; "writing:days:<device id>", what each device counted, added together).
+     */
+    const val WRITING = "writing:"
     /** The old records' entries, removed wherever they're found. */
     const val OLD_PLAYLIST_RECORD = "plrec:"
 
@@ -57,7 +62,7 @@ object DisplayProfiles {
      * Stays the same on every device: custom pages (and their rows), per-series languages,
      * audiobook bookmarks, the profile list and shared settings. Everything else belongs to a profile.
      */
-    fun isShared(name: String) = name == PAGES || name == TRACKS || name == PROFILES || name == SHARED || name.startsWith(BOOKMARKS) || name.startsWith(TRIP) || name.startsWith(PACKER) || name.startsWith(PLAYLIST_RECORD) ||
+    fun isShared(name: String) = name == PAGES || name == TRACKS || name == PROFILES || name == SHARED || name.startsWith(BOOKMARKS) || name.startsWith(TRIP) || name.startsWith(PACKER) || name.startsWith(PLAYLIST_RECORD) || name.startsWith(WRITING) ||
         name.startsWith(LAYOUT + PageKeys.custom(""))
 
     /** Where [name] is stored for [profileId]. */

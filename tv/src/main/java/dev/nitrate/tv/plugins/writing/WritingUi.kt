@@ -37,8 +37,9 @@ object WritingUi : PlayerPanel, ScreenPlugin {
         val scope = rememberCoroutineScope()
         WritingEditor(
             context.container.writing, settings.backupToServer, playback, modifier, shared = context.container.sharedWriting, selfName = account?.name, typingHelp = settings.typingHelp,
-            goal = settings.goal, goalUnit = settings.goalUnit,
-            onSetGoal = { goal, unit -> scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(goal = goal, goalUnit = unit) } } },
+            writingSync = context.container.writingSync,
+            playFrom = context.playFrom,
+            findItem = { id -> runCatching { context.server.getItem(id) }.getOrNull() },
             settings = settings,
             speech = context.container.speech,
             userId = context.container.server.userId,
@@ -67,6 +68,13 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             headlineContent = { Text(stringResource(R.string.writing_ui_typing_help)) },
             supportingContent = { Text(stringResource(R.string.writing_ui_typing_help_note)) },
             trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = s.typingHelp, onCheckedChange = null) },
+        )
+        ListItem(
+            selected = false,
+            onClick = { scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(spellCheck = !it.spellCheck) } } },
+            headlineContent = { Text(stringResource(R.string.writing_ui_spell_check)) },
+            supportingContent = { Text(stringResource(R.string.writing_ui_spell_check_note)) },
+            trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = s.spellCheck, onCheckedChange = null) },
         )
         ListItem(
             selected = false,
