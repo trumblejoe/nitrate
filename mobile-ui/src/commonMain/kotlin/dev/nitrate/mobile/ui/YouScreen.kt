@@ -33,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.you_back
+import dev.nitrate.mobile.ui.res.you_coming_up
+import dev.nitrate.mobile.ui.res.you_coming_up_detail
 import dev.nitrate.mobile.ui.res.you_diary
 import dev.nitrate.mobile.ui.res.you_diary_detail
 import dev.nitrate.mobile.ui.res.you_downloads
@@ -90,6 +92,7 @@ fun YouScreen(actions: AppActions) {
                 }
             }
         }
+        item("coming") { Link(stringResource(Res.string.you_coming_up), stringResource(Res.string.you_coming_up_detail)) { actions.nav.navigate(ComingUpRoute) } }
         item("year") { Link(stringResource(Res.string.you_your_year), stringResource(Res.string.you_your_year_detail)) { actions.nav.navigate(StatsRoute) } }
         if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) item("diary") {
             Link(stringResource(Res.string.you_diary), stringResource(Res.string.you_diary_detail)) { actions.nav.navigate(DiaryRoute) }

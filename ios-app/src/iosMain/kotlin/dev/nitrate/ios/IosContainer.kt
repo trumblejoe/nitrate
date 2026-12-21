@@ -98,6 +98,8 @@ class IosPlatform(private val version: String) : AppPlatform {
 
     override fun onMobileData(): Boolean = expensive
 
+    override fun utcOffsetMs(): Long = dev.nitrate.mobile.platform.timeZoneOffsetMs()
+
     override fun timestamp(): String = NSDateFormatter().apply {
         dateFormat = "yyyy-MM-dd HH:mm:ss Z"
         locale = NSLocale("en_US_POSIX")

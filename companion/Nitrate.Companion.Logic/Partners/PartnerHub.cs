@@ -1241,6 +1241,23 @@ public partial class PartnerHub
             .ToList();
     }
 
+    /// <summary>
+    /// Every title a watch group has or an invite offers, and everything watched or part-watched in a
+    /// group, with when: what Free up space must keep, or count as watched. Says nothing of whose.
+    /// </summary>
+    public (IReadOnlySet<Guid> Titles, IReadOnlyList<(Guid ItemId, DateTimeOffset? At)> Watched, IReadOnlySet<Guid> Resuming) InUse()
+    {
+        lock (_lock)
+        {
+            return (
+                _state.Groups.SelectMany(g => g.Titles.Select(t => t.Id).Append(g.SeriesId))
+                    .Concat(_state.Requests.Where(r => !r.Declined).SelectMany(r => r.Titles.Select(t => t.Id).Append(r.SeriesId)))
+                    .Where(id => id != Guid.Empty).ToHashSet(),
+                _state.Groups.SelectMany(g => g.Watched).Select(w => (w.ItemId, w.At)).ToList(),
+                _state.Groups.SelectMany(g => g.Resume).Select(r => r.ItemId).ToHashSet());
+        }
+    }
+
     private bool SharesGroup(Guid a, Guid b) => _state.Groups.Any(g => g.Members.Contains(a) && g.Members.Contains(b));
 
     /// <summary>

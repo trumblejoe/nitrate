@@ -80,8 +80,9 @@ object DownloadSizing {
     fun estimate(bitrate: Int?, runtimeMs: Long?): Long? =
         if (bitrate == null || runtimeMs == null || runtimeMs <= 0) null else bitrate.toLong() * runtimeMs / 8_000
 
-    /** "1.4 GB", "820 MB". */
+    /** "8.2 TB", "1.4 GB", "820 MB". */
     fun formatBytes(bytes: Long): dev.nitrate.core.words.Words = when {
+        bytes >= 1_000_000_000_000L -> dev.nitrate.core.words.words("bytes_tb", formatTenths(bytes / 100_000_000_000.0))
         bytes >= 1_000_000_000 -> dev.nitrate.core.words.words("bytes_gb", formatTenths(bytes / 100_000_000.0))
         bytes >= 1_000_000 -> dev.nitrate.core.words.words("bytes_mb", (bytes + 500_000) / 1_000_000)
         else -> dev.nitrate.core.words.words("bytes_kb", (bytes + 500) / 1_000)

@@ -1,0 +1,106 @@
+package dev.nitrate.core.jellyfin
+
+import dev.nitrate.core.admin.SpaceAge
+import dev.nitrate.core.admin.SpaceAsk
+import dev.nitrate.core.admin.SpaceRefused
+import dev.nitrate.core.playback.PlaybackSettings
+import dev.nitrate.core.playback.PlaybackSettingsRepository
+import dev.nitrate.core.playback.caps
+import dev.nitrate.core.words.english
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/** Free up space (Companion feature `space`) and what's coming up, as asked of the server and read. */
+class SpaceAndComingUpTest {
+    private val asked = mutableListOf<HttpRequestData>()
+    private var refuse = false
+
+    private val engine = MockEngine { request ->
+        asked += request
+        val json = headersOf(HttpHeaders.ContentType, "application/json")
+        val path = request.url.encodedPath
+        when {
+            path == "/Nitrate/Space" -> respond(
+                """{"Bytes":9000000000,"Items":40,"FreeBytes":5500000000,"FreeItems":2,"Kept":3,"Titles":[
+                    {"Id":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Kind":"Series","Year":2018,"Bytes":4000000000,"Files":42,"AddedAt":1520121600000,"Watched":true,"WatchedAt":1520121600000,"Deletable":true},
+                    {"Id":"aaaaaaaabbbbccccddddeeeeeeeeeeee","Name":"Dune","Kind":"Movie","Bytes":1500000000,"Files":1,"AddedAt":1520121600000,"Watched":false,"Deletable":false}]}""",
+                HttpStatusCode.OK, json,
+            )
+            path.startsWith("/Nitrate/Space/") -> if (refuse) respond("""{"Code":"space_in_use","Args":[],"Message":"Kept","More":[]}""", HttpStatusCode.Conflict, json) else respond("{}", HttpStatusCode.OK, json)
+            path == "/Items" && request.url.parameters["includeItemTypes"] == "Episode" -> respond(
+                """{"Items":[
+                    {"Id":"11111111111111111111111111111111","Name":"One","Type":"Episode","SeriesId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","SeriesName":"Mine","PremiereDate":"2025-03-14T00:00:00Z","LocationType":"Virtual"},
+                    {"Id":"22222222222222222222222222222222","Name":"Two","Type":"Episode","SeriesId":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","SeriesName":"Other","PremiereDate":"2025-03-14T00:00:00Z","LocationType":"Virtual"}]}""",
+                HttpStatusCode.OK, json,
+            )
+            path == "/Items" -> respond(
+                """{"Items":[{"Id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Name":"Mine","Type":"Series","UserData":{"PlayedPercentage":12.5}},{"Id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Name":"Other","Type":"Series","UserData":{"Played":false}}]}""",
+                HttpStatusCode.OK, json,
+            )
+            else -> respond("", HttpStatusCode.NoContent)
+        }
+    }
+
+    private val settings = object : PlaybackSettingsRepository {
+        override val settings = MutableStateFlow(PlaybackSettings())
+        override suspend fun current() = settings.value
+        override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) { settings.value = transform(settings.value) }
+    }
+
+    private fun client() = JellyfinClient(
+        engine, ClientIdentity("Nitrate", "1.0", "dev1", "Test"),
+        MemorySessionStorage(listOf(StoredSession("http://jf.example:8096", "token", "user1", "sam"))), { caps() }, settings,
+    ).also { runBlocking { it.restoreSession() } }
+
+    @Test fun whatCouldGoIsRead() = runBlocking {
+        val o = client().spaceOverview(SpaceAsk("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", SpaceAge.NEVER, limit = 50))
+        val q = asked.last { it.url.encodedPath == "/Nitrate/Space" }.url.parameters
+        assertEquals(listOf("0f1e2d3c4b5a69788796a5b4c3d2e1f0", "365", "true", "50"), listOf("libraryId", "days", "never", "limit").map { q[it] })
+        assertEquals("2 titles, out of 40 films and shows taking 9.0 GB", o.summary.english())
+        assertEquals("Old Show (2018)", o.titles[0].title.english())
+        assertEquals("Show · 42 files · Last watched 4 Mar 2018 · Added 4 Mar 2018", o.titles[0].detail.english())
+        assertEquals("Film · Never watched · Added 4 Mar 2018", o.titles[1].detail.english())
+        val left = o.without(o.titles[0].id)
+        assertEquals(listOf(5_000_000_000L, 1_500_000_000L), listOf(left.bytes, left.freeBytes))
+        assertEquals(listOf("Dune"), left.titles.map { it.name })
+    }
+
+    @Test fun deletingSaysHowOldAndPassesOnARefusal() = runBlocking {
+        val client = client()
+        client.deleteForSpace("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", SpaceAge.TWO_YEARS)
+        val sent = asked.last { it.url.encodedPath.startsWith("/Nitrate/Space/") }
+        assertEquals(HttpMethod.Delete, sent.method)
+        assertEquals("/Nitrate/Space/0f1e2d3c4b5a69788796a5b4c3d2e1f0", sent.url.encodedPath)
+        assertEquals("730", sent.url.parameters["days"])
+        refuse = true
+        try {
+            client.deleteForSpace("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", SpaceAge.YEAR)
+            fail("refused")
+        } catch (e: SpaceRefused) {
+            assertTrue(e.words.english().startsWith("This title was not deleted"))
+        }
+    }
+
+    @Test fun comingUpAsksForWholeDaysAndOnlyTheseShows() = runBlocking {
+        val client = client()
+        val found = client.comingUp(7)
+        assertEquals(listOf(true, false), found.map { it.followed })
+        assertTrue(found.all { it.episode.isMissing })
+        val episodes = asked.last { it.url.parameters["includeItemTypes"] == "Episode" }.url.parameters
+        assertTrue(episodes["minPremiereDate"]!!.endsWith("T00:00:00Z"))
+        assertTrue(episodes["maxPremiereDate"]!!.endsWith("T23:59:59Z"))
+        val shows = asked.last { it.url.encodedPath == "/Items" }.url.parameters["ids"]!!
+        assertEquals(setOf("a".repeat(32), "b".repeat(32)), shows.split(",").toSet())
+    }
+}

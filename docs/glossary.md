@@ -90,7 +90,9 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Menu stops** | The places in the TV menu | | `MenuStops` |
 | **Easy mode** | Bigger text, fewer menus | | `easyMode` |
 | **Packing for a trip** | Downloads planned for days away | | `trips` |
-| **You** | The user's own page: Your year, Watch diary, Packing for a trip, Watch groups (phone: Downloads) | Your watching (for the page) | `YouScreen` |
+| **You** | The user's own page: Coming up, Your year, Watch diary, Packing for a trip, Watch groups (phone: Downloads) | Your watching (for the page) | `YouScreen` |
+| **Coming up** | The next four weeks: episodes airing and watch groups' plans | Calendar, Upcoming | `ComingUpScreen`, `ComingUp` |
+| **Free up space** | Large titles nobody has watched for a long time (admins) | Clean up, Storage | `FreeSpaceScreen`, `FreeSpace` |
 
 ## Audit, December 2026
 

@@ -30,6 +30,7 @@ import dev.nitrate.tv.R
 /** Where each line of the You page goes (null: not offered here). */
 class YouActions(
     val onYear: () -> Unit,
+    val onComingUp: () -> Unit,
     val onTrips: () -> Unit,
     /** The watch diary: only with the Companion's diary. */
     val onDiary: (() -> Unit)?,
@@ -39,7 +40,7 @@ class YouActions(
 
 /**
  * You (the profile corner's account panel → You): the user's own things to look at rather than
- * settings: Your year, the watch diary, packing for a trip and watch groups, under their name and
+ * settings: Coming up, Your year, the watch diary, packing for a trip and watch groups, under their name and
  * picture. The menu's Watch groups stop stays as well; Settings keeps only the settings.
  */
 @Composable
@@ -49,6 +50,7 @@ fun YouScreen(container: AppContainer, actions: YouActions) {
     val first = remember { FocusRequester() }
     val groups = partners?.groups.orEmpty().size
     val lines = buildList {
+        add(Triple(stringResource(R.string.you_coming_up), stringResource(R.string.you_coming_up_detail), actions.onComingUp))
         add(Triple(stringResource(R.string.you_your_year), stringResource(R.string.you_your_year_detail), actions.onYear))
         actions.onDiary?.let { add(Triple(stringResource(R.string.you_diary), stringResource(R.string.you_diary_detail), it)) }
         add(Triple(stringResource(R.string.you_trips), stringResource(R.string.you_trips_detail), actions.onTrips))

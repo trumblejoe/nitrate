@@ -44,6 +44,7 @@ import kotlinx.serialization.Serializable
 @Serializable object QueryAnalyzerRoute
 @Serializable object StatsRoute
 @Serializable object DiaryRoute
+@Serializable object ComingUpRoute
 @Serializable object TripsRoute
 @Serializable data class TripRoute(val tripId: String = "")
 @Serializable object ServerSettingsRoute
@@ -52,6 +53,7 @@ import kotlinx.serialization.Serializable
 @Serializable object LibraryHealthRoute
 @Serializable object PlaybackOverviewRoute
 @Serializable object ImagesOverviewRoute
+@Serializable object FreeSpaceRoute
 
 /** Settings → Tools → Skip marks ([dev.nitrate.core.companion.SkipMarks]), and one show or film's. */
 @Serializable object SkipMarksRoute

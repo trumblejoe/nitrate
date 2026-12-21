@@ -415,6 +415,7 @@ class DownloadManagerTest {
         assertTrue(small[DownloadQuality.LOW]!!.worthwhile)
         // Scope films count as 1080p by width.
         assertFalse(DownloadQuality.HIGH.largerThan(1920, 800))
+        assertEquals("8.2 TB", DownloadSizing.formatBytes(8_200_000_000_000).english())
         assertEquals("4.5 GB", DownloadSizing.formatBytes(4_500_000_000).english())
         assertEquals("820 MB", DownloadSizing.formatBytes(820_000_000).english())
         assertNull(DownloadSizing.estimate(null, 1))

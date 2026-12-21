@@ -284,6 +284,9 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
         dev.nitrate.core.rows.RowJob(dev.nitrate.core.partners.TogetherRow.TITLE, dev.nitrate.core.partners.TogetherRow.KEY) {
             watchingTogether().let { if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, it, WIDE_DEFAULT)) }
         },
+        dev.nitrate.core.rows.RowJob(dev.nitrate.core.comingup.ComingUp.TITLE, dev.nitrate.core.comingup.ComingUp.ROW_KEY) {
+            listOfNotNull(comingUpRow(dev.nitrate.core.comingup.ComingUp.ROW_KEY))
+        },
         dev.nitrate.core.rows.RowJob.showing(LATEST_JOB) { show ->
             coroutineScope {
                 // A library's "Latest in…" row the page hides is never asked for.

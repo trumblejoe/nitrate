@@ -2607,6 +2607,53 @@ class TvScreenshotTest {
         c.refreshCompanionForTests()
     }) { c -> dev.nitrate.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
 
+    /** Will's group meets every evening: its next Group Watch Session is in two days. */
+    private fun comingUpGroup(c: AppContainer) {
+        val fake = c.server as dev.nitrate.testing.FakeServer
+        fake.partnerInfo = fake.partnerInfo.copy(groups = listOf(
+            dev.nitrate.core.partners.WatchGroup(
+                "g1", "series-1", "The Night Reel", listOf(dev.nitrate.core.writing.UserRef("user-2", "Will")), 0,
+                schedule = dev.nitrate.core.partners.GroupSchedule(party = dev.nitrate.core.partners.PartyTime((0..6).toList(), 20)),
+                party = System.currentTimeMillis().let { now -> (now - now % 86_400_000L + 2 * 86_400_000L + 20 * 3_600_000L).let { dev.nitrate.core.partners.WatchParty("g1", it, it, partLabel = "S2:E4") } },
+            ),
+        ))
+    }
+
+    /** Coming up: today's episode, the groups' sessions, two episodes of one day in one line; All shows adds the rest; OK opens the show. */
+    @Test fun comingUp() {
+        var opened: String? = null
+        shoot("tv-coming-up", setup = { c -> comingUpGroup(c); c.refreshPartners() }, act = {
+            check(focusedHasText("Shows you follow")) { "the first chip takes focus; focused: ${focusedNodes()}" }
+            check(shows("Today") && shows("S4:E1 · Episode title 1")) { "today's episode" }
+            check(!shows("Harbour Lights")) { "only followed shows at first" }
+            press("right", "ok")
+            check(shows("Harbour Lights") && shows("Tomorrow")) { "every show" }
+            press("down", "ok")
+            check(opened == "series-1") { "OK opens the show, not $opened" }
+        }) { c -> dev.nitrate.tv.ui.home.ComingUpScreen(c, onOpenShow = { opened = it }, onOpenGroup = { _, _ -> }) }
+    }
+
+    /** Free up space: what could go, biggest first; Delete asks with Cancel focused, then the title leaves the list and focus is kept. */
+    @Test fun freeSpace() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("tv-free-space", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE
+            c.refreshCompanionForTests()
+        }, act = {
+            check(shows("The Night Reel (2015)") && shows("412.0 GB")) { "the biggest title" }
+            press("down", "down", "down", "right", "ok")
+            check(shows("Delete The Night Reel (2015)?")) { "asks first; focused: ${focusedNodes()}" }
+            check(focusedHasText("Cancel")) { "Cancel has focus; focused: ${focusedNodes()}" }
+            press("ok")
+            check(fake.deletedForSpace.isEmpty() && !shows("cannot be undone")) { "a second OK only closes it" }
+            press("ok", "right", "ok")
+            check(fake.deletedForSpace == listOf("series-1")) { "deleted: ${fake.deletedForSpace}; focused: ${focusedNodes()}" }
+            check(!shows("Show · 62 files")) { "gone from the list" }
+            check(focusedHasText("Silver Screen (2019)")) { "the next title has focus; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.settings.FreeSpaceScreen(c, onOpen = {}) }
+    }
+
     /** Skip marks: each library's intros, recaps and credits, then the shows missing most first. */
     @Test fun skipMarks() = shoot("tv-skip-marks", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf(dev.nitrate.core.companion.SkipMarks.FEATURE, dev.nitrate.core.companion.SkipMarks.LIBRARIES_FEATURE)
@@ -6584,10 +6631,10 @@ class TvScreenshotTest {
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf(dev.nitrate.core.diary.Diary.FEATURE)
         c.refreshCompanionForTests()
     }, act = {
-        check(focusedHasText("Your year")) { "Your year takes focus; focused: ${focusedNodes()}" }
-        check(shows("Watch diary") && shows("Packing for a trip") && shows("Watch groups")) { "the diary, trips and watch groups" }
+        check(focusedHasText("Coming up")) { "Coming up takes focus; focused: ${focusedNodes()}" }
+        check(shows("Your year") && shows("Watch diary") && shows("Packing for a trip") && shows("Watch groups")) { "the diary, trips and watch groups" }
     }) { c ->
-        dev.nitrate.tv.ui.home.YouScreen(c, dev.nitrate.tv.ui.home.YouActions(onYear = {}, onTrips = {}, onDiary = {}, onWatchGroups = {}))
+        dev.nitrate.tv.ui.home.YouScreen(c, dev.nitrate.tv.ui.home.YouActions(onYear = {}, onComingUp = {}, onTrips = {}, onDiary = {}, onWatchGroups = {}))
     }
 
     /** The account panel lists the other users here, each switched to in one press (what holding OK on Switch user does). */

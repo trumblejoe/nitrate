@@ -776,6 +776,8 @@
     <string name="you_back">Back</string>
     <string name="you_your_year">Your year</string>
     <string name="you_your_year_detail">What you watched this year, in numbers</string>
+    <string name="you_coming_up">Coming up</string>
+    <string name="you_coming_up_detail">New episodes and watch group plans for the next four weeks</string>
     <string name="you_diary">Watch diary</string>
     <string name="you_diary_detail">Everything you finished, with ratings and notes</string>
     <string name="you_trips">Packing for a trip</string>
@@ -801,4 +803,42 @@
     <string name="watch_groups_manage">Invites and privacy</string>
     <string name="watch_groups_heading_one">Group page</string>
     <string name="watch_groups_heading_many">Group pages</string>
+    <!-- Coming up (You): what airs in the next four weeks, and the watch groups' plans -->
+    <string name="coming_up_title">Coming up</string>
+    <string name="coming_up_yours">Shows you follow</string>
+    <string name="coming_up_every">All shows</string>
+    <string name="coming_up_reading">Reading what is coming up…</string>
+    <string name="coming_up_failed">The calendar could not be read: %1$s</string>
+    <string name="coming_up_try_again">Try again</string>
+    <string name="coming_up_empty_yours">Nothing is coming up in the next four weeks for the shows you follow: your favourites, shows you have started and your watch groups' titles.</string>
+    <string name="coming_up_empty_every">Nothing is coming up in the next four weeks.</string>
+    <string name="coming_up_note">Episodes appear here once your server has their air dates. For episodes that are not in the library yet, Jellyfin needs a metadata plugin that adds them, such as TheTVDB.</string>
+    <!-- Free up space (Settings, Tools; admins) -->
+    <string name="free_space_title">Free up space</string>
+    <string name="free_space_intro">Films and shows nobody on this server has watched for a long time, largest first. Favourites and anything in a playlist, a watch group or Continue Watching are left out. Nothing is deleted unless you choose it.</string>
+    <string name="free_space_all_libraries">All libraries</string>
+    <string name="free_space_not_watched_for">Not watched for</string>
+    <string name="free_space_reading">Reading your libraries…</string>
+    <string name="free_space_failed">The list could not be read: %1$s</string>
+    <string name="free_space_read_again">Read again</string>
+    <plurals name="free_space_kept">
+        <item quantity="one">%1$d older title is left out because someone is keeping it.</item>
+        <item quantity="other">%1$d older titles are left out because someone is keeping them.</item>
+    </plurals>
+    <string name="free_space_first_of">The largest %1$d are listed.</string>
+    <string name="free_space_nothing">Nothing here has gone unwatched for that long.</string>
+    <string name="free_space_delete">Delete</string>
+    <string name="free_space_delete_named">Delete %1$s</string>
+    <string name="free_space_cannot_delete">Your account may not delete from this library</string>
+    <string name="free_space_confirm_title">Delete %1$s?</string>
+    <plurals name="free_space_confirm_text">
+        <item quantity="one">Its file (%2$s) is deleted from the server permanently, for everyone. This cannot be undone.</item>
+        <item quantity="other">Its %1$d files (%2$s) are deleted from the server permanently, for everyone. This cannot be undone.</item>
+    </plurals>
+    <string name="free_space_deleting">Deleting %1$s…</string>
+    <string name="free_space_deleted">%1$s was deleted. It took %2$s.</string>
+    <string name="free_space_delete_failed">%1$s was not deleted. %2$s</string>
+    <string name="coming_up_back">Back</string>
+    <string name="settings_screen_free_space">Free up space</string>
+    <string name="settings_screen_free_space_detail">Large titles nobody has watched for a long time</string>
 </resources>

@@ -70,6 +70,9 @@ interface AppPlatform {
     /** Now, as "yyyy-MM-dd HH:mm:ss Z" in the device's time zone, for reports. */
     fun timestamp(): String
 
+    /** The device's time zone now, ms east of UTC. */
+    fun utcOffsetMs(): Long
+
     /**
      * The display's mode and the modes it offers, where Nitrate matches the refresh rate (TV);
      * null elsewhere (phones, iPad), so predictions say nothing about it.

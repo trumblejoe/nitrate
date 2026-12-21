@@ -173,6 +173,8 @@ class DesktopPlatform(
 
     override fun homeFolder(): String? = System.getProperty("user.home")
 
+    override fun utcOffsetMs(): Long = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
+
     override fun timestamp(): String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())
 
     private companion object {

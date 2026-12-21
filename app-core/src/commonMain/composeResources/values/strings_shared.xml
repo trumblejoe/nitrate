@@ -2068,6 +2068,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_query_analyzer">Tools › Query analyzer</string>
     <string name="splace_household">Tools › Household devices</string>
     <string name="splace_health">Tools › Library health</string>
+    <string name="splace_space">Tools › Free up space</string>
+    <string name="splace_coming_up">You › Coming up</string>
     <string name="splace_images">Tools › Library images overview</string>
     <string name="splace_skip_marks">Tools › Skip marks</string>
     <string name="splace_manage_server">Tools › Manage server</string>
@@ -2357,6 +2359,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_household_devices_find">admin devices reports</string>
     <string name="ssearch_library_health">Library health</string>
     <string name="ssearch_library_health_find">missing artwork duplicates metadata</string>
+    <string name="ssearch_free_up_space">Free up space</string>
+    <string name="ssearch_free_up_space_find">storage disk full delete remove unwatched never watched old large biggest size titles</string>
+    <string name="ssearch_coming_up">Coming up</string>
+    <string name="ssearch_coming_up_find">calendar schedule upcoming airing episodes air dates tomorrow</string>
     <string name="ssearch_library_images_overview">Library images overview</string>
     <string name="ssearch_library_images_overview_find">images pictures artwork posters backdrops logos missing small size space storage disk</string>
     <string name="ssearch_skip_marks">Skip marks</string>
@@ -4283,6 +4289,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- Versions of a title -->
     <string name="version_n">Version %1$d</string>
     <!-- Sizes, download quality and dates -->
+    <string name="bytes_tb">%1$s TB</string>
     <string name="bytes_gb">%1$s GB</string>
     <string name="bytes_mb">%1$d MB</string>
     <string name="bytes_kb">%1$d KB</string>
@@ -4724,6 +4731,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_trackfix_forced_no_audio">This title has no %1$s audio track, so a forced track would have nothing to go with. With its other audio, the full %1$s track is the one to use.</string>
     <string name="srv_trackfix_forced_subtitles_only_taken_blu">Forced subtitles can only be taken from a Blu-ray picture track (PGS).</string>
     <string name="srv_trackfix_lines_cannot_left_out_picture">Lines cannot be left out of a picture track's forced subtitles.</string>
+    <string name="srv_space_gone">This title is no longer in the library.</string>
+    <string name="srv_space_not_allowed">Your account is not allowed to delete from this library. The setting is in Jellyfin's Dashboard, under Users.</string>
+    <string name="srv_space_in_use">This title was not deleted: someone has watched it or is keeping it since the list was made.</string>
+    <string name="srv_space_files_refused">The server could not delete the files. Jellyfin may only be able to read that folder.</string>
     <string name="srv_trackfix_no_changes_were_asked">No changes were asked for.</string>
     <string name="srv_trackfix_no_full_text_subtitle_track">It has no full text subtitle track in that language.</string>
     <string name="srv_trackfix_no_permission_change">Jellyfin does not have permission to change this file.</string>
@@ -4904,4 +4915,40 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="style_on">On</string>
     <string name="style_off">Off</string>
     <string name="style_own_mix">Your own mix</string>
+    <!-- Coming up (core comingup/ComingUp): the calendar page and Home's row -->
+    <string name="coming_row_title">Coming up this week</string>
+    <string name="approw_coming_up_what">The next episodes to air of the shows you follow</string>
+    <string name="coming_today">Today</string>
+    <string name="coming_tomorrow">Tomorrow</string>
+    <string name="coming_episode">S%1$d:E%2$d</string>
+    <string name="coming_episode_run">S%1$d:E%2$d–E%3$d</string>
+    <plurals name="coming_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <string name="coming_here">In your library</string>
+    <string name="coming_session">Group Watch Session</string>
+    <string name="coming_not_going">You are not attending</string>
+    <string name="coming_opens">Next part of %1$s opens</string>
+    <string name="coming_group">Watch group with %1$s</string>
+    <!-- Free up space (core admin/FreeSpace) -->
+    <string name="space_age_half_year">6 months</string>
+    <string name="space_age_year">1 year</string>
+    <string name="space_age_two_years">2 years</string>
+    <string name="space_age_never">Never watched</string>
+    <string name="space_title_year">%1$s (%2$d)</string>
+    <string name="space_film">Film</string>
+    <string name="space_show">Show</string>
+    <plurals name="space_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="space_never_watched">Never watched</string>
+    <string name="space_last_watched">Last watched %1$s</string>
+    <string name="space_watched">Watched, date not known</string>
+    <string name="space_added">Added %1$s</string>
+    <plurals name="space_summary">
+        <item quantity="one">%1$d title, out of %2$d films and shows taking %3$s</item>
+        <item quantity="other">%1$d titles, out of %2$d films and shows taking %3$s</item>
+    </plurals>
 </resources>

@@ -74,6 +74,7 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable object MainRoute
 @Serializable object StatsRoute
 @Serializable object DiaryRoute
+@Serializable object ComingUpRoute
 @Serializable object YouRoute
 @Serializable data class LibraryRoute(val libraryId: String)
 /** [artKey] names the card it was opened from, so its artwork can morph into the page. */
@@ -120,6 +121,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Settings → Tools → What this device plays ([dev.nitrate.core.playback.DevicePlays]). */
 @Serializable object DevicePlaysRoute
 @Serializable object ImagesOverviewRoute
+@Serializable object FreeSpaceRoute
 
 /** Settings → Tools → Skip marks ([dev.nitrate.core.companion.SkipMarks]), and one show or film's. */
 @Serializable object SkipMarksRoute
@@ -563,6 +565,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 )
             }
             screen<ImagesOverviewRoute> { ImagesOverviewScreen(actions) }
+            screen<FreeSpaceRoute> { FreeSpaceScreen(actions) }
             screen<SkipMarksRoute> { SkipMarksScreen(actions) }
             screen<SkipDetailRoute> { entry -> SkipDetailScreen(actions, entry.toRoute<SkipDetailRoute>().itemId) }
             screen<QueryAnalyzerRoute> { QueryAnalyzerScreen(actions) }
@@ -595,6 +598,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<TripsRoute> { TripsScreen(actions) }
             screen<TripRoute> { entry -> TripScreen(actions, entry.toRoute<TripRoute>().tripId) }
             screen<DiaryRoute> { DiaryScreen(actions) }
+            screen<ComingUpRoute> { ComingUpScreen(actions) }
             screen<YouRoute> { YouScreen(actions) }
             screen<CustomPageRoute> { entry ->
                 val route = entry.toRoute<CustomPageRoute>()

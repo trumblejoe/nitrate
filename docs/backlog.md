@@ -3,6 +3,8 @@
 Open work only, one line each, newest at the bottom of its section. When something is done it is removed from here (git history and the feature docs record what was done). Search it rather than reading it whole.
 
 ## To try on real devices
+- Coming up: with a library whose metadata plugin adds unaired episodes (TheTVDB), whether the days are right in the owner's time zone, on the page and in Home's row; and moving through the days with a remote.
+- Free up space on the real server: how long the first list takes on a large library, and that a title in a watch group, a favourite and one part-watched by another user are left out (only a playlist's was tried on a live server).
 - Watch groups menu stop: on the Fire Stick, the stop appearing once groups load (and before Settings in a menu arranged earlier), the list of groups with the D-pad; on a phone, the Watching together heading's Group page(s) button.
 - Season and details pages in a look on a Fire TV and a phone: the masked artwork (offscreen layer) costs nothing noticeable while scrolling, the larger next episode in the strip, and whether the round Watched and Favourite read clearly from the sofa.
 - Watch group pages: on the Fire Stick, the conversation panel's message box and the side panel with the D-pad; on a phone, writing a message between episodes and seeing it on the other account's page (not in its playback).

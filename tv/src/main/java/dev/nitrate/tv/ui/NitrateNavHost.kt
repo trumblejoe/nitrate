@@ -499,6 +499,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<YouRoute> {
             dev.nitrate.tv.ui.home.YouScreen(container, dev.nitrate.tv.ui.home.YouActions(
                     onYear = { nav.navigate(StatsRoute) },
+                    onComingUp = { nav.navigate(ComingUpRoute) },
                     onTrips = { nav.navigate(TripsRoute) },
                     onDiary = if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) ({ nav.navigate(DiaryRoute) }) else null,
                     // As the menu's stop: one group opens its page, more (or none yet) the list.
@@ -513,6 +514,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<DiaryRoute> {
             val groups by container.partners.collectAsState()
             dev.nitrate.tv.ui.settings.DiaryScreen(container.server, groups)
+        }
+        composable<ComingUpRoute> {
+            dev.nitrate.tv.ui.home.ComingUpScreen(container, onOpenShow = { nav.navigate(DetailsRoute(it)) }, onOpenGroup = { group, title -> nav.navigate(GroupRoute(group, title)) })
         }
         composable<ServerSettingsRoute> { dev.nitrate.tv.ui.settings.ServerSettingsScreen(container) }
         composable<DisplayProfilesRoute> {
@@ -586,6 +590,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<ImagesOverviewRoute> {
             dev.nitrate.tv.ui.settings.ImagesOverviewScreen(container, onManage = { nav.navigate(ManageItemRoute(it, images = true)) }, onFixRun = { nav.navigate(ManageItemRoute(it, images = true, run = true)) })
         }
+        composable<FreeSpaceRoute> { dev.nitrate.tv.ui.settings.FreeSpaceScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
         composable<SkipMarksRoute> { dev.nitrate.tv.ui.settings.SkipMarksScreen(container, onOpen = { nav.navigate(SkipDetailRoute(it)) }) }
         composable<SkipDetailRoute> { e -> dev.nitrate.tv.ui.settings.SkipDetailScreen(container, e.toRoute<SkipDetailRoute>().itemId) }
         composable<PlaybackOverviewRoute> {

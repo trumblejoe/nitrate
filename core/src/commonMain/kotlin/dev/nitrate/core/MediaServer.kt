@@ -353,6 +353,9 @@ interface MediaServer {
     /** A show's next episode still to air (the earliest unaired one the server knows of), for its page's airing line. */
     suspend fun nextAiring(seriesId: String): MediaItem? = null
 
+    /** The episodes airing today and in the [days] - 1 days after it, as far as the server knows of them, and whether the user follows each show. */
+    suspend fun comingUp(days: Int): List<dev.nitrate.core.comingup.UpcomingEpisode> = emptyList()
+
     /**
      * Who is in each of a show's episodes (episode id → its people), for "Cast so far" with spoilers
      * hidden. One request, asked only then.
@@ -707,6 +710,15 @@ interface MediaServer {
 
     /** The Library images overview (Companion feature `imagesurvey`, admins): one library (or all) by core `admin/ImageGuide`. */
     suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview = unsupported()
+
+    /** Free up space (Companion feature `space`, admins): what nobody has watched for a long time and nobody is keeping, biggest first. */
+    suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview = unsupported()
+
+    /**
+     * Deletes a title of [spaceOverview] and its files for good, if it could still go by [age] (the
+     * server checks again); else [dev.nitrate.core.admin.SpaceRefused].
+     */
+    suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge): Unit = unsupported()
 
     /** Forgets one device's summary. */
     suspend fun forgetHouseholdDevice(userId: String, deviceId: String): Unit = unsupported()

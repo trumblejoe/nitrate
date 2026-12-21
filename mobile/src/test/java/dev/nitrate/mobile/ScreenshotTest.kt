@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performScrollTo
 import dev.nitrate.mobile.ui.LowerQualityPrompt
 import dev.nitrate.mobile.ui.RepackagePrompt
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -539,6 +540,50 @@ class ScreenshotTest {
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.ImageGuide.FEATURE
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.ImagesOverviewScreen(it) }
+
+    /** Will's group meets every evening: its next Group Watch Session is in two days. */
+    private fun comingUpGroup(c: AppContainer) {
+        val fake = c.server as dev.nitrate.testing.FakeServer
+        fake.partnerInfo = fake.partnerInfo.copy(groups = listOf(
+            dev.nitrate.core.partners.WatchGroup(
+                "g1", "series-1", "The Night Reel", listOf(dev.nitrate.core.writing.UserRef("user-2", "Will")), 0,
+                schedule = dev.nitrate.core.partners.GroupSchedule(party = dev.nitrate.core.partners.PartyTime((0..6).toList(), 20)),
+                party = System.currentTimeMillis().let { now -> (now - now % 86_400_000L + 2 * 86_400_000L + 20 * 3_600_000L).let { dev.nitrate.core.partners.WatchParty("g1", it, it, partLabel = "S2:E4") } },
+            ),
+        ))
+    }
+
+    /** Coming up: today's episode, the group's sessions, two episodes of one day in one line; then every show. */
+    @Test fun comingUp() {
+        shoot("phone-coming-up", setup = { c -> comingUpGroup(c); c.refreshPartners() }) { dev.nitrate.mobile.ui.ComingUpScreen(it) }
+        compose.onNodeWithText("S4:E1 · Episode title 1").assertExists()
+        compose.onAllNodesWithText("Harbour Lights").assertCountEquals(0)
+        compose.onNodeWithText("All shows").performClick()
+        compose.onNodeWithText("Harbour Lights").assertExists()
+    }
+
+    /** Free up space: what could go, biggest first. */
+    @Test fun freeSpace() = shoot("phone-free-space", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE
+        c.refreshCompanionForTests()
+    }) { dev.nitrate.mobile.ui.FreeSpaceScreen(it) }
+
+    /** Delete asks first; a refusal leaves the title listed and says why. */
+    @Test fun freeSpaceDelete() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("phone-free-space-confirm", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE
+            fake.spaceRefusal = dev.nitrate.core.words.Words.plain("Someone is keeping it.")
+            c.refreshCompanionForTests()
+        }, act = { compose.onAllNodesWithText("Delete").onFirst().performClick() }, wholeScreen = true) { dev.nitrate.mobile.ui.FreeSpaceScreen(it) }
+        compose.onNodeWithText("Delete The Night Reel (2015)?").assertExists()
+        check(fake.deletedForSpace.isEmpty())
+        compose.onAllNodesWithText("Delete").onLast().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("The Night Reel (2015) was not deleted. Someone is keeping it.").assertExists()
+        compose.onNodeWithText("The Night Reel (2015)").assertExists()
+    }
 
     /** Skip marks: each library's intros, recaps and credits, then the shows missing most first. */
     @Test fun skipMarks() = shoot("phone-skip-marks", setup = { c ->
@@ -2714,7 +2759,7 @@ class ScreenshotTest {
             (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf(dev.nitrate.core.diary.Diary.FEATURE)
             c.refreshCompanionForTests()
         }) { dev.nitrate.mobile.ui.YouScreen(it) }
-        listOf("Your year", "Watch diary", "Packing for a trip", "Watch groups", "Downloads").forEach { w ->
+        listOf("Coming up", "Your year", "Watch diary", "Packing for a trip", "Watch groups", "Downloads").forEach { w ->
             compose.onAllNodesWithText(w).onFirst().assertExists()
         }
     }

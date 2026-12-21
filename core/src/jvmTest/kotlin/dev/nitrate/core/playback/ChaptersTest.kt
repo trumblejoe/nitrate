@@ -34,6 +34,8 @@ class AirDatesTest {
     @Test fun status() {
         val ep = dev.nitrate.core.model.MediaItem("e", "E", dev.nitrate.core.model.ItemKind.EPISODE, isMissing = true, premiereDateMs = 1_763_683_200_000)
         kotlin.test.assertEquals("Airs Fri 21 Nov", dev.nitrate.core.model.AirDates.status(ep, 1_763_000_000_000)?.english())
+        // 9 pm that evening in New York: already the next day in UTC, and still to air.
+        kotlin.test.assertEquals("Airs Fri 21 Nov", dev.nitrate.core.model.AirDates.status(ep, 1_763_683_200_000 + 26 * 3_600_000)?.english())
         kotlin.test.assertEquals("Missing", dev.nitrate.core.model.AirDates.status(ep, 1_800_000_000_000)?.english())
         kotlin.test.assertEquals(null, dev.nitrate.core.model.AirDates.status(ep.copy(isMissing = false), 0))
         kotlin.test.assertEquals(false, ep.isPlayable)

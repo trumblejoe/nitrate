@@ -200,6 +200,9 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
 /** How long the apps wait for a track to be made (the Companion's own limit is 30 minutes). */
 internal const val MAKE_TRACK_WAIT_MS = 20 * 60_000L
 
+/** How long listing what could go, or deleting a show of many files, may take. */
+internal const val SPACE_WAIT_MS = 5 * 60_000L
+
 /** How long the skip marks reports may take on a large library (the Companion counts every episode as it's asked). */
 internal const val REPORT_WAIT_MS = 2 * 60_000L
 
@@ -386,6 +389,31 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             setBody(body)
         }.bodyAsText()
         return JellyfinJson.decodeFromString<ImageOverviewDto>(text).toModel()
+    }
+
+    /** Free up space (feature `space`, admins). */
+    suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview {
+        val text = client.http.get(
+            client.url("Nitrate", "Space", query = mapOf("libraryId" to ask.libraryId?.replace("-", ""), "days" to ask.age.days, "never" to ask.age.never, "limit" to ask.limit)),
+        ) {
+            with(client) { auth() }
+            timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+        }.bodyAsText()
+        return JellyfinJson.decodeFromString<SpaceOverviewDto>(text).toModel()
+    }
+
+    /** Deletes a title and its files; a 409 is the Companion's reason. */
+    suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge) {
+        try {
+            client.http.delete(client.url("Nitrate", "Space", itemId.replace("-", ""), query = mapOf("days" to age.days))) {
+                with(client) { auth() }
+                timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+            }
+        } catch (e: ClientRequestException) {
+            if (e.response.status != HttpStatusCode.Conflict) throw e
+            val why = runCatching { dev.nitrate.core.companion.CompanionSaid.said(e.response.bodyAsText()) }.getOrNull()
+            throw dev.nitrate.core.admin.SpaceRefused(why ?: dev.nitrate.core.words.words("server_refused_request", e.response.status.value))
+        }
     }
 
     suspend fun forgetHouseholdDevice(userId: String, deviceId: String) {
@@ -969,6 +997,17 @@ internal data class ImageOverviewDto(
             largest = largest.map { b -> dev.nitrate.core.admin.BigImageFile(normalizeId(b.id), dev.nitrate.core.admin.ImageGuide.title(b.name, itemKind(b.kind), b.seriesName, b.season, b.episode), itemKind(b.kind), type(b.type), b.type, b.index, b.bytes, b.width, b.height) },
         )
     }
+}
+
+@Serializable
+internal data class SpaceTitleDto(val id: String, val name: String = "", val kind: String = "", val year: Int? = null, val bytes: Long = 0, val files: Int = 0, val addedAt: Long? = null, val watched: Boolean = false, val watchedAt: Long? = null, val deletable: Boolean = false)
+
+@Serializable
+internal data class SpaceOverviewDto(val bytes: Long = 0, val items: Int = 0, val freeBytes: Long = 0, val freeItems: Int = 0, val kept: Int = 0, val titles: List<SpaceTitleDto> = emptyList()) {
+    fun toModel() = dev.nitrate.core.admin.SpaceOverview(
+        bytes, items, freeBytes, freeItems, kept,
+        titles.map { dev.nitrate.core.admin.SpaceTitle(normalizeId(it.id), it.name, itemKind(it.kind), it.year, it.bytes, it.files, it.addedAt?.takeIf { a -> a > 0 }, it.watched, it.watchedAt, it.deletable) },
+    )
 }
 
 @Serializable

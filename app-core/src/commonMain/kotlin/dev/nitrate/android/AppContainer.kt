@@ -4,6 +4,7 @@ import dev.nitrate.android.words.said
 import dev.nitrate.core.words.words
 import dev.nitrate.android.words.string
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.serializer
 import kotlinx.coroutines.launch
@@ -173,7 +174,7 @@ class AppContainer(
         capabilities = { capabilities },
         playbackSettings = playbackSettings,
         textCache = dataCache.text,
-    )
+    ).also { it.utcOffsetMs = platform::utcOffsetMs }
 
     val settingsSync = SettingsSync(server, displaySettings)
 
@@ -1842,6 +1843,30 @@ class AppContainer(
     /** The Library images overview for [ask] (kept as [lastImageOverview]). */
     suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview =
         server.imageOverview(ask).also { lastImageOverview = ask to it }
+
+    /** The Coming up page: what airs in the next weeks and what the user's watch groups have planned. */
+    suspend fun comingUp(): dev.nitrate.core.comingup.ComingUpPage = kotlinx.coroutines.coroutineScope {
+        val upcoming = async { server.comingUp(dev.nitrate.core.comingup.ComingUp.DAYS) }
+        val groups = partners.value?.groups.orEmpty()
+        // Through the usual lists, so a title locked on this device is never named here.
+        val ids = groups.flatMap { g -> g.titles.map { it.id } }.distinct()
+        val titles = (if (ids.isEmpty()) emptyList() else runCatching { server.cardsFor(ids) }.getOrDefault(emptyList())).associateBy { it.id }
+        dev.nitrate.core.comingup.ComingUpPage(upcoming.await(), dev.nitrate.core.comingup.ComingUp.shownGroups(groups, titles.keys), titles)
+    }
+
+    /** The last Free up space list, kept while the app runs (admins; Companion feature `space`). */
+    var lastSpace: Pair<dev.nitrate.core.admin.SpaceAsk, dev.nitrate.core.admin.SpaceOverview>? = null
+        private set
+
+    /** Free up space for [ask] (kept as [lastSpace]). */
+    suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview =
+        server.spaceOverview(ask).also { lastSpace = ask to it }
+
+    /** Deletes [title] and its files for good ([dev.nitrate.core.admin.SpaceRefused] when the server won't), and the list without it. */
+    suspend fun deleteForSpace(ask: dev.nitrate.core.admin.SpaceAsk, shown: dev.nitrate.core.admin.SpaceOverview, title: dev.nitrate.core.admin.SpaceTitle): dev.nitrate.core.admin.SpaceOverview {
+        server.deleteForSpace(title.id, ask.age)
+        return shown.without(title.id).also { lastSpace = ask to it }
+    }
 
     /** The last library health check, kept while the app runs: (library id or null for all, findings). */
     /** The letter [lastHealth] was checked for (null: every title). */

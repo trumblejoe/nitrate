@@ -62,7 +62,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Channels** | Menu stop (in More; Companion and plugin) | Library tab card; Settings → Plugins → "Channels" |
 | **Comic catalogs** | Menu stop "Comic catalogs" (in More); Settings → Your watching → "Comic catalogs" | Library tab card (when the server has catalogs, not in easy mode); Settings → Your watching → "Comic catalogs" |
 | **Downloads** | (TV has none) | Downloads tab; the offline screen. Per title: Details' Download and "Download season"; a show's "Download as you watch" (its smart download rule, also in Downloads → Smart downloads) |
-| **You** (Your year, Watch diary, Packing for a trip, Watch groups; the phone adds Downloads) | The account panel's first line, "You" | Home's avatar, top right |
+| **You** (Coming up, Your year, Watch diary, Packing for a trip, Watch groups; the phone adds Downloads) | The account panel's first line, "You" | Home's avatar, top right |
+| **Coming up** | You; Settings search; Home's row "Coming up" shows the next week | You; Settings search; Home's row "Coming up" shows the next week |
 | **Packing for a trip** | You | Downloads → "Plan a trip" / "All trips"; You |
 | **Your year** | You; Settings search | You; Settings search |
 | **Watch diary** | You (Companion); Settings search | You (Companion); Settings search |
@@ -85,7 +86,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Library playback overview** | Checkup → More checks | Checkup → More checks |
 | **Server speed check, Query analyzer** | Settings → Tools only | Settings → Tools only |
 | **Reports** (one "Send a report…" panel, saying what it sends) | Settings → Tools "Send a report…"; Tools "Nitrate closed unexpectedly" (after a crash) opens it; the player's More and How it plays "Send a report…" (this playback included) | The same: Tools, the crash line, the player's Info and the fixer; admins: Tools → Reports |
-| **Admin tools** (Household devices, Library health, Images, Skip marks, Manage server) | Settings → Tools (admins; Images and Skip marks need the Companion) | The same |
+| **Admin tools** (Household devices, Library health, Images, Free up space, Skip marks, Manage server) | Settings → Tools (admins; Images, Free up space and Skip marks need the Companion) | The same |
 | **Manage a title** | Details More "Manage"; collection "Manage"; Library health; Images overview | Details More "Manage"; Library health; Images overview; "Edit comic details" on a book; library "Select to edit" (bulk) |
 | **Updates, Plugins, Licences** | Settings → About; "Server update waiting" (admins) | Settings → About |
 | **Recap** | Before resuming, by itself only | Before resuming and in story-order playlists, by itself only |

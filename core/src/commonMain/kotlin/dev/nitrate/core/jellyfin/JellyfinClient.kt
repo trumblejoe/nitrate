@@ -143,6 +143,9 @@ class JellyfinClient(
     /** Every request made, for the query analyzer. */
     override val queryLog: dev.nitrate.core.diagnostics.QueryLog = dev.nitrate.core.diagnostics.QueryLog(),
 ) : MediaServer {
+    /** The device's time zone, ms east of UTC (set by the app): which day is today, for what's coming up. */
+    var utcOffsetMs: () -> Long = { 0L }
+
     /** Titles per row (`MediaServer.rowLimit`): every row request reads it as it's made. */
     @kotlin.concurrent.Volatile
     override var rowLimit: Int = dev.nitrate.core.rows.RowTitles.DEFAULT
@@ -1387,6 +1390,7 @@ class JellyfinClient(
             )
             rows.CONTINUE_READING -> row(continueReading(libraryId), words("row_continue_reading"), RowDisplay())
             rows.WATCHING_TOGETHER -> row(watchingTogether(), dev.nitrate.core.partners.TogetherRow.TITLE)
+            rows.COMING_UP -> comingUpRow("app/$key")
             else -> null
         }
     }
@@ -1528,6 +1532,33 @@ class JellyfinClient(
             "parentId" to seriesId, "recursive" to true, "includeItemTypes" to "Episode", "isUnaired" to true,
             "sortBy" to "PremiereDate", "sortOrder" to "Ascending", "limit" to 1, "enableImages" to false, "enableUserData" to false,
         )).firstOrNull()
+
+    @OptIn(ExperimentalTime::class)
+    override suspend fun comingUp(days: Int): List<dev.nitrate.core.comingup.UpcomingEpisode> {
+        val from = dev.nitrate.core.comingup.ComingUp.today(nowEpochMs(), utcOffsetMs()) * 86_400_000L
+        fun iso(ms: Long) = Instant.fromEpochMilliseconds(ms).toString()
+        // Whole days, so the same question all day (and its answer shared).
+        val episodes = items(
+            "Items",
+            query = mapOf(
+                "userId" to userId, "recursive" to true, "includeItemTypes" to "Episode",
+                "minPremiereDate" to iso(from), "maxPremiereDate" to iso(from + days * 86_400_000L - 1_000),
+                "sortBy" to "PremiereDate", "sortOrder" to "Ascending", "limit" to COMING_UP_LIMIT, "fields" to ROW_FIELDS,
+            ),
+        )
+        if (episodes.isEmpty()) return emptyList()
+        // Only these shows' own marks are asked for, never every show's.
+        val shows = episodes.mapNotNull { it.seriesId }.distinct().chunked(100).flatMap { ids ->
+            items("Items", query = mapOf("ids" to dashless(ids), "userId" to userId, "enableImages" to false))
+        }
+        val groupTitles = runCatching { featuresAndPartners().second }.getOrNull()?.groups.orEmpty().flatMap { g -> g.titles.map { it.id } }.toSet()
+        val followed = shows.filter { dev.nitrate.core.comingup.ComingUp.follows(it, groupTitles) }.map { it.id }.toSet()
+        return episodes.map { dev.nitrate.core.comingup.UpcomingEpisode(it, it.seriesId in followed) }
+    }
+
+    /** What's coming up this week in the shows the user follows, as Home's row and as a page's own. */
+    internal suspend fun comingUpRow(key: String): MediaRow? =
+        dev.nitrate.core.comingup.ComingUp.row(comingUp(dev.nitrate.core.comingup.ComingUp.ROW_DAYS), key, WIDE_DEFAULT, rowLimit)
 
     override suspend fun episodePeople(seriesId: String): Map<String, List<dev.nitrate.core.model.Person>> =
         get("Shows", seriesId, "Episodes", query = mapOf("fields" to "People", "enableImages" to false, "enableUserData" to false))
@@ -2301,6 +2332,14 @@ class JellyfinClient(
     override suspend fun forgetProblemReport(number: String) = companionApi.forgetProblemReport(number)
     override suspend fun receiverChoices(receiver: String) = companionApi.receiverChoices(receiver, identity.deviceId)
     override suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk) = companionApi.imageOverview(ask)
+
+    override suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk) = companionApi.spaceOverview(ask)
+
+    override suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge) {
+        companionApi.deleteForSpace(itemId, age)
+        // It could be in any list kept.
+        answers.clear()
+    }
     override suspend fun forgetHouseholdDevice(userId: String, deviceId: String) = companionApi.forgetHouseholdDevice(userId, deviceId)
     override suspend fun askCheckup(userId: String, deviceId: String) = companionApi.askCheckup(userId, deviceId)
     override suspend fun checkupAsked(): Long? = companionApi.checkupAsked(identity.deviceId)
@@ -3267,6 +3306,9 @@ class JellyfinClient(
 
         /** How long a state said here stops the server's push of the same one being said again. */
         const val SAID_KEPT_MS = 5_000L
+
+        /** The most episodes the calendar reads at once. */
+        const val COMING_UP_LIMIT = 500
 
         /** How long the rows reuse the latest read of the user's groups (`featuresAndPartners`). */
         const val TOGETHER_KEPT_MS = 30_000L

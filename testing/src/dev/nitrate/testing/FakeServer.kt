@@ -811,6 +811,33 @@ class FakeServer : MediaServer {
     }
     override suspend fun forgetProblemReport(number: String) { problemReportsKept.removeAll { it.summary.number == number } }
     override suspend fun forgetHouseholdDevice(userId: String, deviceId: String) = Unit
+    /** What airs from today (UTC): one of a followed show today, two in a run later, one of a show that isn't followed. */
+    override suspend fun comingUp(days: Int): List<dev.nitrate.core.comingup.UpcomingEpisode> {
+        val today = System.currentTimeMillis().let { it - it % 86_400_000L }
+        fun ep(n: Int, day: Int, show: MediaItem = series, name: String = "Episode title $n") = episode(4, n, false)
+            .copy(id = "${show.id}-up$n", name = name, seriesId = show.id, seriesName = show.name, premiereDateMs = today + day * 86_400_000L, isMissing = true)
+        return listOf(ep(1, 0) to true, ep(2, 5) to true, ep(3, 5) to true, ep(9, 1, series.copy(id = "series-9", name = "Harbour Lights")) to false)
+            .map { (e, f) -> dev.nitrate.core.comingup.UpcomingEpisode(e, f) }
+    }
+
+    /** Titles deleted by [deleteForSpace], and why it refuses (null: it doesn't). */
+    val deletedForSpace = mutableListOf<String>()
+    var spaceRefusal: dev.nitrate.core.words.Words? = null
+    override suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview {
+        fun title(id: String, name: String, kind: ItemKind, year: Int, gb: Int, files: Int, watched: Long?, deletable: Boolean = true) =
+            dev.nitrate.core.admin.SpaceTitle(id, name, kind, year, gb * 1_000_000_000L, files, 1_520_121_600_000, watched != null, watched, deletable)
+        val titles = listOf(
+            title("series-1", "The Night Reel", ItemKind.SERIES, 2015, 412, 62, 1_620_121_600_000),
+            title("m2", "Silver Screen", ItemKind.MOVIE, 2019, 71, 1, null),
+            title("m3", "Gate Weave", ItemKind.MOVIE, 2024, 38, 1, null, deletable = false),
+        ).filter { it.id !in deletedForSpace && (!ask.age.never || !it.watched) }
+        return dev.nitrate.core.admin.SpaceOverview(8_200_000_000_000, 412, titles.sumOf { it.bytes }, titles.size, 5, titles)
+    }
+    override suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge) {
+        spaceRefusal?.let { throw dev.nitrate.core.admin.SpaceRefused(it) }
+        deletedForSpace += itemId
+    }
+
     override suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview {
         val p = dev.nitrate.core.admin.ImageType.PRIMARY
         val b = dev.nitrate.core.admin.ImageType.BACKDROP

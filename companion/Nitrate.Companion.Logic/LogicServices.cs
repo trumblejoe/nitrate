@@ -224,6 +224,8 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Lines.LineIndexJob>();
         // Admin tools that change files: tags fixed in place, signs and foreign-lines tracks made beside videos.
         serviceCollection.AddSingleton<Nitrate.Companion.TrackFixes.TrackFixer>();
+        // Free up space: what nobody has watched for a long time, and deleting one of them.
+        serviceCollection.AddSingleton<Nitrate.Companion.Space.SpaceKeeper>();
         // Smart subtitle styling's picture reading: signs' places and writing low in the picture.
         serviceCollection.AddSingleton<Nitrate.Companion.TrackFixes.PictureLines>();
         serviceCollection.AddSingleton<Nitrate.Companion.Lines.SpokenLinesNight>();
