@@ -193,9 +193,13 @@ data class PlaybackSettings(
     val troubles: Map<String, TroubleTally> = emptyMap(),
     /** A receiver on the home network to ask what it's playing ([dev.nitrate.core.receiver.NetworkReceivers]); null: none. */
     val receiver: dev.nitrate.core.receiver.ReceiverLink? = null,
-    /** Each sound output's receiver or soundbar model, as the user chose or typed it ([SoundOutput.key] → "AVR-S540BT"; [ReceiverModels]). */
+    /** Each sound output's receiver or soundbar brand, as the user chose it ([SoundOutput.key] → "Denon"; [Equipment]); none: as found. */
+    val receiverBrands: Map<String, String> = emptyMap(),
+    /** Each sound output's receiver or soundbar model, typed or found on the network ([SoundOutput.key] → "AVR-S540BT"; [Equipment]). */
     val receiverModels: Map<String, String> = emptyMap(),
-    /** The TV this device shows on, as the user chose or typed it ("OLED C3"; [ReceiverModels]), empty when not said. */
+    /** The brand of the TV this device shows on, as the user chose it ([Equipment]); empty: as found. */
+    val tvBrand: String = "",
+    /** The TV's model, typed or found on the network ("OLED65C3PUA"; [Equipment]), empty when not said. */
     val tvModel: String = "",
     /**
      * The server deinterlaces every interlaced video for this device (it plays only progressive),

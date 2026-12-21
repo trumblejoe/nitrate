@@ -156,7 +156,7 @@ object Checkup {
      * here or only a starting point, and when), the receiver model said for it.
      */
     fun outputs(settings: PlaybackSettings, current: SoundOutput?): List<OutputStatus> {
-        val keys = (listOfNotNull(current?.key) + settings.speakerLayouts.keys + settings.receiverModels.keys +
+        val keys = (listOfNotNull(current?.key) + settings.speakerLayouts.keys + settings.receiverBrands.keys + settings.receiverModels.keys +
             settings.measuredSync.keys.map { it.substringBefore('#') }.filter { ':' in it && !it.startsWith("display:") }).distinct()
         return keys.map { key ->
             val sync = settings.measuredSync[AvSync.deviceKey(key, settings.tunneling)] ?: settings.measuredSync[key]
@@ -167,7 +167,7 @@ object Checkup {
                 speakers = settings.speakerLayouts[key],
                 syncedAtMs = sync?.atMs?.takeIf { it > 0 },
                 syncTimed = sync?.byPhone == true,
-                model = settings.receiverModels[key]?.takeIf { it.isNotBlank() },
+                model = dev.nitrate.core.playback.Equipment.receiverLabel(settings, key).ifBlank { null },
             )
         }.sortedByDescending { it.inUse }
     }
@@ -180,7 +180,7 @@ object Checkup {
             o.syncedAtMs != null -> words("checkup_out_sync_start")
             else -> words("checkup_out_sync_not_timed")
         },
-        o.model?.let { words("checkup_out_model", it) },
+        o.model?.let { Words.plain(it) },
         words("checkup_out_not_connected").takeUnless { o.inUse },
     ).joined()
 
@@ -568,8 +568,9 @@ object SettingsUndo {
             line(words("checkup_undo_dialogue_boost"), onOff(current.dialogueBoost), onOff(back.dialogueBoost))
             line(words("checkup_undo_fuller_dialogue"), onOff(current.fullerDialogue), onOff(back.fullerDialogue))
             line(words("checkup_undo_resync"), onOff(current.autoResync), onOff(back.autoResync))
-            line(words("checkup_undo_receiver_models"), list(current.receiverModels.values), list(back.receiverModels.values))
-            line(words("checkup_undo_tv_model"), current.tvModel.ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"), back.tvModel.ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"))
+            fun receivers(s: PlaybackSettings) = list((s.receiverBrands.keys + s.receiverModels.keys).map { dev.nitrate.core.playback.Equipment.receiverLabel(s, it).ifBlank { dev.nitrate.core.playback.Equipment.OTHER } })
+            line(words("checkup_undo_receiver_models"), receivers(current), receivers(back))
+            line(words("checkup_undo_tv_model"), dev.nitrate.core.playback.Equipment.tvLabel(current).ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"), dev.nitrate.core.playback.Equipment.tvLabel(back).ifBlank { null }?.let { Words.plain(it) } ?: words("backup_not_set"))
         }
         return listed.ifEmpty { listOf(Difference(words("backup_section_playback"), words("checkup_undo_other"), words("checkup_undo_changed"), words("checkup_undo_as_before"))) }
     }

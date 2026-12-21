@@ -8,17 +8,29 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WiringGuideTest {
-    @Test fun makersFromWhatsKnown() {
-        assertEquals(WiringGuide.ReceiverMaker.DENON, WiringGuide.receiverMaker("AVR-S540BT"))
-        assertEquals(WiringGuide.ReceiverMaker.DENON, WiringGuide.receiverMaker(null, "DENON-AVR"))
-        assertEquals(WiringGuide.ReceiverMaker.YAMAHA, WiringGuide.receiverMaker("RX-V6A"))
-        assertNull(WiringGuide.receiverMaker("Living room soundbar"))
-        assertEquals(WiringGuide.TvMaker.LG, WiringGuide.tvMaker("OLED C3"))
-        assertEquals(WiringGuide.TvMaker.LG, WiringGuide.tvMaker("LG TV SSCR2"))
-        assertEquals(WiringGuide.TvMaker.FIRE_TV_EDITION, WiringGuide.tvMaker("TOSHIBA-TV"))
-        assertEquals(WiringGuide.TvMaker.FIRE_TV_EDITION, WiringGuide.tvMaker("55LF621U19"))
+    @Test fun brandsNameTheirMenus() {
+        assertEquals(WiringGuide.ReceiverMaker.DENON, WiringGuide.receiverMaker("Marantz"))
+        assertEquals(WiringGuide.ReceiverMaker.ONKYO, WiringGuide.receiverMaker("Pioneer"))
+        assertNull(WiringGuide.receiverMaker(Equipment.OTHER))
+        assertEquals(WiringGuide.TvMaker.FIRE_TV_EDITION, WiringGuide.tvMaker("Toshiba"))
+        assertNull(WiringGuide.tvMaker("Philips"))
+        assertNull(WiringGuide.tvMaker(null))
         assertTrue("HDMI Input Mode → Mode 2 (2.0)" in WiringGuide.steps(Wiring.RECEIVER_THEN_TV, tv = WiringGuide.TvMaker.FIRE_TV_EDITION)[1].detail.english())
-        assertNull(WiringGuide.tvMaker(""))
+        // Every brand the guide has menus for can be chosen.
+        assertEquals(WiringGuide.ReceiverMaker.entries.toSet(), Equipment.RECEIVERS.mapNotNull(WiringGuide::receiverMaker).toSet())
+        assertEquals(WiringGuide.TvMaker.entries.toSet(), Equipment.TVS.mapNotNull(WiringGuide::tvMaker).toSet())
+    }
+
+    @Test fun asksAboutHdrThatMayBeSwitchedOff() {
+        assertNull(WiringGuide.missing(null), "a box that can't tell asks nothing")
+        assertNull(WiringGuide.missing(setOf("HDR10", "DOVI")))
+        assertEquals(WiringGuide.Missing.HDR, WiringGuide.missing(emptySet()))
+        assertEquals(WiringGuide.Missing.DOLBY_VISION, WiringGuide.missing(setOf("HDR10", "HLG")))
+        Wiring.entries.forEach { w ->
+            assertTrue(WiringGuide.steps(w).none { "support" in it.title.english() })
+            val asked = WiringGuide.steps(w, missing = WiringGuide.Missing.DOLBY_VISION).single { it.title.english() == "Does your TV support Dolby Vision?" }
+            assertEquals(w == Wiring.RECEIVER_THEN_TV, "the receiver supports it too" in asked.detail.english())
+        }
     }
 
     @Test fun throughTheReceiverNamesTheReceiversSetting() {

@@ -1364,71 +1364,91 @@ internal fun ScriptSyncSettings(actions: AppActions) {
 }
 
 /**
- * Sound → Receiver model: the receiver or soundbar on this sound output, chosen from Nitrate's
- * built-in list ([dev.nitrate.core.playback.ModelCatalog], the brands its HDMI name names first) or
- * typed, kept per output ([dev.nitrate.core.playback.ReceiverModels]).
+ * Sound → Receiver brand and Receiver model: the receiver or soundbar on this sound output
+ * ([dev.nitrate.core.playback.Equipment]). The brand is found where the HDMI name or the network
+ * says, else chosen; the model is optional, typed or found on the network. Kept per output.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ReceiverModelLine(
     playback: PlaybackSettings,
     output: dev.nitrate.core.playback.SoundOutput,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
-    models: (String) -> List<dev.nitrate.core.playback.ModelBrand> = { dev.nitrate.core.playback.ModelCatalog.brands(it) },
     found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
 ) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    val chosen = playback.receiverModels[output.key]
-    Choice(stringResource(Res.string.settings_pages_receiver_model), chosen ?: stringResource(Res.string.settings_pages_receiver_model_not_set), output.label.text()) { open = true }
-    if (open) NitrateSheet(onDismissRequest = { open = false }) {
-        val brands = androidx.compose.runtime.remember(output.name) { models(output.name) }
-        // Receivers and soundbars announced on the home network, with their full model numbers.
-        val nearby by androidx.compose.runtime.produceState<List<dev.nitrate.core.receiver.NetworkDevice>?>(null) {
-            value = found().filter { it.kind != dev.nitrate.core.receiver.DeviceKind.TV }
+    val equipment = dev.nitrate.core.playback.Equipment
+    var brandOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var modelOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val brand = playback.receiverBrands[output.key]
+    val detected = equipment.foundReceiver(playback, output)
+    val model = playback.receiverModels[output.key]
+    val other = stringResource(Res.string.settings_pages_receiver_brand_other)
+    fun name(b: String) = if (b == equipment.OTHER) other else b
+    Column {
+        Choice(
+            stringResource(Res.string.settings_pages_receiver_brand),
+            brand?.let { name(it) } ?: detected?.let { stringResource(Res.string.settings_pages_receiver_brand_found, it) } ?: stringResource(Res.string.settings_pages_receiver_model_not_set),
+            output.label.text(),
+        ) { brandOpen = true }
+        Choice(stringResource(Res.string.settings_pages_receiver_model), model ?: stringResource(Res.string.settings_pages_receiver_model_not_set), output.label.text()) { modelOpen = true }
+    }
+    if (brandOpen) NitrateSheet(onDismissRequest = { brandOpen = false }) {
+        fun choose(b: String?) {
+            update { equipment.withReceiverBrand(it, output.key, b) }
+            brandOpen = false
         }
+        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(Res.string.settings_pages_receiver_brand), style = MaterialTheme.typography.titleLarge)
+            ListItem(
+                headlineContent = { Text(detected?.let { stringResource(Res.string.settings_pages_receiver_brand_automatic_found, it) } ?: stringResource(Res.string.settings_pages_receiver_brand_automatic)) },
+                trailingContent = if (brand == null) { { Text("✓") } } else null,
+                modifier = Modifier.clickable { choose(null) },
+            )
+            NearbyReceivers(found) { d -> update { equipment.withReceiver(it, output.key, d) }; brandOpen = false }
+            (equipment.RECEIVERS + equipment.OTHER).forEach { b ->
+                ListItem(
+                    headlineContent = { Text(name(b)) },
+                    trailingContent = if (b == brand) { { Text("✓") } } else null,
+                    modifier = Modifier.clickable { choose(b) },
+                )
+            }
+        }
+    }
+    if (modelOpen) NitrateSheet(onDismissRequest = { modelOpen = false }) {
         var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-        fun choose(model: String) {
-            update { dev.nitrate.core.playback.ReceiverModels.withModel(it, output.key, model) }
-            open = false
+        fun choose(m: String) {
+            update { equipment.withReceiverModel(it, output.key, m) }
+            modelOpen = false
         }
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(Res.string.settings_pages_receiver_model), style = MaterialTheme.typography.titleLarge)
             androidx.compose.material3.OutlinedTextField(
                 query, { query = it }, singleLine = true,
-                label = { Text(stringResource(Res.string.settings_pages_receiver_model_search)) },
+                label = { Text(stringResource(Res.string.settings_pages_receiver_model_enter)) },
                 modifier = Modifier.fillMaxWidth(),
             )
-            val choices = dev.nitrate.core.playback.ReceiverModels.choices(brands, query)
-            val typed = dev.nitrate.core.playback.ReceiverModels.tidy(query)
-            if (typed.isNotEmpty() && !dev.nitrate.core.playback.ReceiverModels.listed(choices, typed)) {
-                ListItem(headlineContent = { Text(stringResource(Res.string.settings_pages_receiver_model_use, typed)) }, modifier = Modifier.clickable { choose(typed) })
-            }
-            if (typed.isEmpty()) {
-                if (nearby == null) Text(stringResource(Res.string.settings_pages_receiver_model_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                nearby.orEmpty().forEach { d ->
-                    val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, brands, d.brand)
-                    val value = series?.model ?: d.model
-                    ListItem(
-                        headlineContent = { Text(d.label) },
-                        supportingContent = { Text(stringResource(Res.string.settings_pages_receiver_model_on_network, d.name)) },
-                        trailingContent = if (dev.nitrate.core.playback.ReceiverModels.key(value) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key)) { { Text("✓") } } else null,
-                        modifier = Modifier.clickable { choose(value) },
-                    )
-                }
-            }
-            choices.forEach { ch ->
-                ListItem(
-                    headlineContent = { Text(ch.model) },
-                    supportingContent = { Text(ch.brand) },
-                    trailingContent = if (dev.nitrate.core.playback.ReceiverModels.key(ch.model) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key)) { { Text("✓") } } else null,
-                    modifier = Modifier.clickable { choose(ch.model) },
-                )
-            }
-            if (chosen != null) ListItem(headlineContent = { Text(stringResource(Res.string.settings_pages_receiver_model_none)) }, modifier = Modifier.clickable { choose("") })
+            val typed = equipment.tidy(query)
+            if (typed.isNotEmpty()) ListItem(headlineContent = { Text(stringResource(Res.string.settings_pages_receiver_model_use, typed)) }, modifier = Modifier.clickable { choose(typed) })
+            else NearbyReceivers(found) { d -> update { equipment.withReceiver(it, output.key, d) }; modelOpen = false }
+            if (model != null) ListItem(headlineContent = { Text(stringResource(Res.string.settings_pages_receiver_model_none)) }, modifier = Modifier.clickable { choose("") })
         }
     }
 }
 
+/** Receivers and soundbars announced on the home network, with their full model numbers. */
+@Composable
+private fun NearbyReceivers(found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice>, onChoose: (dev.nitrate.core.receiver.NetworkDevice) -> Unit) {
+    val nearby by androidx.compose.runtime.produceState<List<dev.nitrate.core.receiver.NetworkDevice>?>(null) {
+        value = found().filter { it.kind != dev.nitrate.core.receiver.DeviceKind.TV }
+    }
+    if (nearby == null) Text(stringResource(Res.string.settings_pages_receiver_model_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    nearby.orEmpty().forEach { d ->
+        ListItem(
+            headlineContent = { Text(d.label) },
+            supportingContent = { Text(stringResource(Res.string.settings_pages_receiver_model_on_network, d.name)) },
+            modifier = Modifier.clickable { onChoose(d) },
+        )
+    }
+}
 
 /**
  * This device's sound output, or on a computer (which knows none) the receiver, soundbar or TV it

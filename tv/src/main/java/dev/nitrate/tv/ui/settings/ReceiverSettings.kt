@@ -26,7 +26,10 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
+import dev.nitrate.core.playback.Equipment
 import dev.nitrate.core.playback.PlaybackSettings
+import dev.nitrate.core.receiver.DeviceKind
+import dev.nitrate.core.receiver.NetworkDevice
 import dev.nitrate.core.receiver.ReceiverLink
 import dev.nitrate.core.receiver.ReceiverReader
 import dev.nitrate.core.receiver.ReceiverSignal
@@ -81,7 +84,7 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
                         update { s ->
                             val key = output?.key
                             val linked = s.copy(receiver = r)
-                            if (key != null && r.model.isNotBlank() && key !in s.receiverModels) dev.nitrate.core.playback.ReceiverModels.withModel(linked, key, r.model) else linked
+                            if (key != null && r.model.isNotBlank() && key !in s.receiverModels) Equipment.withReceiverModel(linked, key, r.model) else linked
                         }
                         open = false
                     },
@@ -100,124 +103,161 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
 }
 
 /**
- * Picture & Sound → Receiver model: the receiver or soundbar on this sound output, chosen from
- * Nitrate's built-in list ([dev.nitrate.core.playback.ModelCatalog], the brands its HDMI name names
- * first) or typed, kept per output ([dev.nitrate.core.playback.ReceiverModels]).
+ * Picture & Sound → Receiver brand and Receiver model: the receiver or soundbar on this sound
+ * output ([Equipment]). The brand is found where the HDMI name or the network says, else chosen; the
+ * model is optional, typed or found on the network. Kept per output.
  */
 @Composable
 internal fun ReceiverModelRow(
     settings: PlaybackSettings,
     output: dev.nitrate.core.playback.SoundOutput,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
-    models: (String) -> List<dev.nitrate.core.playback.ModelBrand> = { dev.nitrate.core.playback.ModelCatalog.brands(it) },
-    found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
+    found: suspend () -> List<NetworkDevice> = { emptyList() },
 ) {
-    var open by remember { mutableStateOf(false) }
-    val chosen = settings.receiverModels[output.key]
-    ListItem(
-        selected = false,
-        onClick = { open = true },
-        headlineContent = { Text(stringResource(R.string.receiver_settings_receiver_model)) },
-        supportingContent = { Text(output.label.text()) },
-        trailingContent = { Text("${chosen ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
-    )
-    if (open) ModelPicker(
-        stringResource(R.string.receiver_settings_receiver_model), output.label.text(), chosen, { models(output.name) },
-        found = { found().filter { it.kind != dev.nitrate.core.receiver.DeviceKind.TV } }, onDismiss = { open = false },
-    ) { model ->
-        update { dev.nitrate.core.playback.ReceiverModels.withModel(it, output.key, model) }
+    val receivers: suspend () -> List<NetworkDevice> = { found().filter { it.kind != DeviceKind.TV } }
+    Column {
+        BrandRow(
+            stringResource(R.string.receiver_settings_receiver_brand), output.label.text(), Equipment.RECEIVERS,
+            settings.receiverBrands[output.key], Equipment.foundReceiver(settings, output), receivers,
+            onDevice = { d -> update { Equipment.withReceiver(it, output.key, d) } },
+        ) { brand -> update { Equipment.withReceiverBrand(it, output.key, brand) } }
+        ModelRow(
+            stringResource(R.string.receiver_settings_receiver_model), output.label.text(), settings.receiverModels[output.key], receivers,
+            onDevice = { d -> update { Equipment.withReceiver(it, output.key, d) } },
+        ) { model -> update { Equipment.withReceiverModel(it, output.key, model) } }
     }
 }
 
-/**
- * Picture & Sound → TV model: the TV this device shows on, from Nitrate's built-in list of TVs (the
- * brand its HDMI name names first, when the device is plugged straight into it) or typed. The wiring
- * guide names its maker.
- */
+/** Picture & Sound → TV brand and TV model: the TV this device shows on ([Equipment]); the wiring guide names its brand's menus. */
 @Composable
 internal fun TvModelRow(
     settings: PlaybackSettings,
     hdmiName: String,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
-    models: (String) -> List<dev.nitrate.core.playback.ModelBrand> = { dev.nitrate.core.playback.ModelCatalog.brands(it, tvs = true) },
-    found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
+    found: suspend () -> List<NetworkDevice> = { emptyList() },
 ) {
-    var open by remember { mutableStateOf(false) }
-    val chosen = settings.tvModel.ifBlank { null }
-    ListItem(
-        selected = false,
-        onClick = { open = true },
-        headlineContent = { Text(stringResource(R.string.receiver_settings_tv_model)) },
-        trailingContent = { Text("${chosen ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
-    )
-    if (open) ModelPicker(
-        stringResource(R.string.receiver_settings_tv_model), null, chosen, { models(hdmiName) },
-        found = { found().filter { it.kind == dev.nitrate.core.receiver.DeviceKind.TV } }, onDismiss = { open = false },
-    ) { model ->
-        update { it.copy(tvModel = dev.nitrate.core.playback.ReceiverModels.tidy(model)) }
+    val tvs: suspend () -> List<NetworkDevice> = { found().filter { it.kind == DeviceKind.TV } }
+    Column {
+        BrandRow(
+            stringResource(R.string.receiver_settings_tv_brand), null, Equipment.TVS,
+            settings.tvBrand.ifBlank { null }, Equipment.foundTv(settings, hdmiName), tvs,
+            onDevice = { d -> update { Equipment.withTv(it, d) } },
+        ) { brand -> update { Equipment.withTvBrand(it, brand) } }
+        ModelRow(
+            stringResource(R.string.receiver_settings_tv_model), null, settings.tvModel.ifBlank { null }, tvs,
+            onDevice = { d -> update { Equipment.withTv(it, d) } },
+        ) { model -> update { Equipment.withTvModel(it, model) } }
     }
 }
 
+/** A brand's name on screen: as stored, "Other" in words. */
+@Composable
+private fun brandName(brand: String): String = if (brand == Equipment.OTHER) stringResource(R.string.receiver_settings_brand_other) else brand
+
 /**
- * Choosing a model: what's found on the home network first (its full model number, matched to its
- * series in the list), a search (the remote's keyboard, or the phone's Type), the brands the HDMI
- * name names first, "Use …" for a model typed in, None to clear it.
+ * A brand's line and its choices: Automatic (what was found named), the devices on the home network
+ * (each fills in its brand and model), then the brands and Other. [onChoose] gets null for Automatic.
  */
 @Composable
-private fun ModelPicker(
+private fun BrandRow(
+    title: String,
+    subtitle: String?,
+    brands: List<String>,
+    chosen: String?,
+    detected: String?,
+    found: suspend () -> List<NetworkDevice>,
+    onDevice: (NetworkDevice) -> Unit,
+    onChoose: (String?) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    ListItem(
+        selected = false,
+        onClick = { open = true },
+        headlineContent = { Text(title) },
+        supportingContent = if (chosen == null && detected != null) { { Text(stringResource(R.string.receiver_settings_brand_found)) } } else subtitle?.let { { Text(it) } },
+        trailingContent = { Text("${(chosen ?: detected)?.let { brandName(it) } ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+    )
+    if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 640) {
+        val nearby by produceState<List<NetworkDevice>?>(null) { value = found() }
+        val first = remember { FocusRequester() }
+        fun choose(brand: String?) {
+            onChoose(brand)
+            open = false
+        }
+        val all = brands + Equipment.OTHER
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            subtitle?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ListItem(
+                selected = chosen == null,
+                onClick = { choose(null) },
+                headlineContent = { Text(detected?.let { stringResource(R.string.receiver_settings_brand_automatic_found, it) } ?: stringResource(R.string.receiver_settings_brand_automatic)) },
+                modifier = if (chosen !in all) Modifier.focusRequester(first) else Modifier,
+            )
+            NearbyDevices(nearby) { onDevice(it); open = false }
+            all.forEach { b ->
+                ListItem(
+                    selected = b == chosen,
+                    onClick = { choose(b) },
+                    headlineContent = { Text(brandName(b)) },
+                    modifier = if (b == chosen) Modifier.focusRequester(first) else Modifier,
+                )
+            }
+        }
+        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    }
+}
+
+/** A model's line: typed (the remote's keyboard, or the phone's Type), taken from a device on the home network, or None. */
+@Composable
+private fun ModelRow(
     title: String,
     subtitle: String?,
     chosen: String?,
-    models: () -> List<dev.nitrate.core.playback.ModelBrand>,
-    found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
-    onDismiss: () -> Unit,
+    found: suspend () -> List<NetworkDevice>,
+    onDevice: (NetworkDevice) -> Unit,
     onChoose: (String) -> Unit,
 ) {
-    dev.nitrate.tv.ui.lists.TvDialog(onDismiss = onDismiss, width = 640) {
-        val brands = remember { models() }
-        val nearby by produceState<List<dev.nitrate.core.receiver.NetworkDevice>?>(null) { value = found() }
+    var open by remember { mutableStateOf(false) }
+    ListItem(
+        selected = false,
+        onClick = { open = true },
+        headlineContent = { Text(title) },
+        supportingContent = subtitle?.let { { Text(it) } },
+        trailingContent = { Text("${chosen ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+    )
+    if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 640) {
+        val nearby by produceState<List<NetworkDevice>?>(null) { value = found() }
         var query by remember { mutableStateOf("") }
         val first = remember { FocusRequester() }
         fun choose(model: String) {
             onChoose(model)
-            onDismiss()
+            open = false
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
             subtitle?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            dev.nitrate.tv.ui.components.TvTextField(query, { query = it }, stringResource(R.string.receiver_settings_search_model), Modifier.fillMaxWidth().focusRequester(first))
-            val list = brands
-            val choices = dev.nitrate.core.playback.ReceiverModels.choices(list, query)
-            val typed = dev.nitrate.core.playback.ReceiverModels.tidy(query)
-            if (typed.isNotEmpty() && !dev.nitrate.core.playback.ReceiverModels.listed(choices, typed)) {
-                ListItem(selected = false, onClick = { choose(typed) }, headlineContent = { Text(stringResource(R.string.receiver_settings_use_typed, typed)) })
-            }
-            if (typed.isEmpty()) {
-                val here = nearby
-                if (here == null) Text(stringResource(R.string.receiver_settings_searching_network), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                here.orEmpty().forEach { d ->
-                    val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, list, d.brand)
-                    val value = series?.model ?: d.model
-                    ListItem(
-                        selected = dev.nitrate.core.playback.ReceiverModels.key(value) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key),
-                        onClick = { choose(value) },
-                        headlineContent = { Text(d.label + (series?.takeIf { dev.nitrate.core.playback.ReceiverModels.key(it.model) != dev.nitrate.core.playback.ReceiverModels.key(d.model) }?.let { " · ${it.model}" } ?: "")) },
-                        supportingContent = { Text(stringResource(R.string.receiver_settings_on_network, d.name)) },
-                    )
-                }
-            }
-            if (list.isEmpty() && typed.isEmpty()) Text(stringResource(R.string.receiver_settings_type_model), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            choices.forEach { c ->
-                ListItem(
-                    selected = dev.nitrate.core.playback.ReceiverModels.key(c.model) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key),
-                    onClick = { choose(c.model) },
-                    headlineContent = { Text(c.model) },
-                    supportingContent = { Text(c.brand) },
-                )
-            }
+            dev.nitrate.tv.ui.components.TvTextField(query, { query = it }, stringResource(R.string.receiver_settings_enter_model), Modifier.fillMaxWidth().focusRequester(first))
+            val typed = Equipment.tidy(query)
+            if (typed.isNotEmpty()) ListItem(selected = false, onClick = { choose(typed) }, headlineContent = { Text(stringResource(R.string.receiver_settings_use_typed, typed)) })
+            else NearbyDevices(nearby) { onDevice(it); open = false }
             if (chosen != null) ListItem(selected = false, onClick = { choose("") }, headlineContent = { Text(stringResource(R.string.receiver_settings_none)) })
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    }
+}
+
+/** What's announced on the home network, with its full model number; null: still searching. */
+@Composable
+private fun NearbyDevices(nearby: List<NetworkDevice>?, onChoose: (NetworkDevice) -> Unit) {
+    if (nearby == null) Text(stringResource(R.string.receiver_settings_searching_network), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    nearby.orEmpty().forEach { d ->
+        ListItem(
+            selected = false,
+            onClick = { onChoose(d) },
+            headlineContent = { Text(d.label) },
+            supportingContent = { Text(stringResource(R.string.receiver_settings_on_network, d.name)) },
+        )
     }
 }
 
@@ -280,16 +320,20 @@ internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, 
     val wiring = settings.wiringNow ?: dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV, dev.nitrate.core.playback.WiringSource.CHOSEN)
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss = onDismiss, width = 820) {
         val guide = dev.nitrate.core.playback.WiringGuide
+        val hdr = rememberDisplayHdr()
+        // Asked as it was on opening: the step stays put (and keeps focus) while the line on top changes.
+        val missing = remember { guide.missing(hdr) }
         val steps = guide.steps(
             wiring.wiring,
-            receiver = guide.receiverMaker(*settings.receiverModels.values.toTypedArray(), outputName, settings.receiver?.model, settings.receiver?.name, settings.receiver?.brand?.label),
-            tv = guide.tvMaker(settings.tvModel, settings.hdmi?.label, settings.wiringFound?.name),
+            receiver = guide.receiverMaker(Equipment.receiverBrand(settings, outputName)),
+            tv = guide.tvMaker(Equipment.tvBrand(settings, outputName)),
             earc = wiring.earc,
+            missing = missing,
         )
         val first = remember { FocusRequester() }
         Text(wiring.label.text(), style = MaterialTheme.typography.headlineSmall)
         // Live: what the screen says it takes, read again as the HDMI chain changes, so each step is seen to work.
-        val (reaches, said) = guide.now(rememberDisplayHdr())
+        val (reaches, said) = guide.now(hdr)
         Text(
             if (reaches == false) stringResource(R.string.receiver_settings_warning, said.text()) else said.text(),
             style = MaterialTheme.typography.titleMedium,

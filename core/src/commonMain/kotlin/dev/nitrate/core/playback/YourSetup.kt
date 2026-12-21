@@ -300,7 +300,7 @@ object YourSetup {
         val claims = output.claims.map { it.lowercase() }.toSet()
         val wiring = settings.wiringNow
         val lossless = listOfNotNull(AvSync.formatName("truehd").takeIf { "truehd" in claims || "mat" in claims }, AvSync.formatName("dtshd").takeIf { "dtshd" in claims })
-        val receiver = wiring?.wiring == Wiring.RECEIVER_THEN_TV || wiring?.wiring == Wiring.TV_THEN_RECEIVER || settings.receiver != null || output.key in settings.receiverModels
+        val receiver = wiring?.wiring == Wiring.RECEIVER_THEN_TV || wiring?.wiring == Wiring.TV_THEN_RECEIVER || settings.receiver != null || output.key in settings.receiverModels || output.key in settings.receiverBrands
         val takes = claims.map(AvSync::formatName).distinct()
         val evidence = listOfNotNull(
             if (takes.isEmpty()) words("setup_output_takes_none") else words("setup_output_takes", takes.joined(words("words_comma"))),

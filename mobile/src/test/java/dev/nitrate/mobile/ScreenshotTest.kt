@@ -3035,25 +3035,28 @@ class ScreenshotTest {
         compose.onNodeWithText("Warning: HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").assertDoesNotExist()
     }) { SettingsPageScreen(it, SettingsPage.SOUND) }
 
-    /** Receiver model: the brands the HDMI name names first, searched, or typed in. */
+    /** Receiver brand found from the HDMI name or chosen; the model typed in. */
     @Test fun receiverModelPicker() = shoot("phone-receiver-model", wholeScreen = true, act = {
+        compose.onNodeWithText("Denon · detected automatically").assertExists()
         compose.onNodeWithText("Receiver model").performClick()
         compose.waitForIdle()
         settle(300)
-        compose.onNodeWithText("AVR-S540BT").assertExists()
-        compose.onNodeWithText("Search or type the model").performTextInput("avr x5")
+        compose.onNodeWithText("Enter the model").performTextInput("avr-x3800h")
         compose.waitForIdle()
-        compose.onNodeWithText("Use \u201cavr x5\u201d").assertExists()
+        compose.onNodeWithText("Use \u201cavr-x3800h\u201d").performClick()
+        compose.waitForIdle()
+        settle(300)
+        compose.onNodeWithText("avr-x3800h").assertExists()
+        compose.onNodeWithText("Receiver brand").performClick()
+        compose.waitForIdle()
+        settle(300)
+        compose.onNodeWithText("Automatic · Denon").assertExists()
+        compose.onNodeWithText("Marantz").assertExists()
     }) { a ->
         val c = a.container
         val playback by c.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        dev.nitrate.mobile.ui.ReceiverModelLine(playback, dev.nitrate.core.playback.SoundOutput(dev.nitrate.core.playback.OutputKind.HDMI, "DENON-AVR", 8), { f -> scope.launch { c.playbackSettings.update(f) } }, models = {
-            listOf(
-                dev.nitrate.core.playback.ModelBrand("Denon", listOf("AVR-S540BT", "AVR-X3800H"), matches = true),
-                dev.nitrate.core.playback.ModelBrand("Sony", listOf("STR-DH590")),
-            )
-        })
+        dev.nitrate.mobile.ui.ReceiverModelLine(playback, dev.nitrate.core.playback.SoundOutput(dev.nitrate.core.playback.OutputKind.HDMI, "DENON-AVR", 8), { f -> scope.launch { c.playbackSettings.update(f) } })
     }
 
     @Test fun whileWatching() = shoot("phone-while-watching", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { SettingsPageScreen(it, SettingsPage.WATCHING) }

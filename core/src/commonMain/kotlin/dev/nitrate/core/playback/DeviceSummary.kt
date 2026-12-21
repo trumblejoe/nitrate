@@ -25,7 +25,7 @@ data class OutputFacts(
     val maxChannels: Int? = null,
     /** What it says it takes untouched ([SoundOutput.claims]). */
     val claims: List<String> = emptyList(),
-    /** Its model as the user chose or typed it ([PlaybackSettings.receiverModels]), empty when not said. */
+    /** Its brand and model as the user gave them ([Equipment.receiverLabel]), empty when not said. */
     val model: String = "",
     /** What the HDMI device's EDID says, where this box lets Nitrate read it. */
     val reported: EdidFacts? = null,
@@ -55,7 +55,7 @@ data class PictureFacts(
     /** Match frame rate's choice ("Seamless only", "Always", "Off"). */
     val frameRateMatch: Words = Words.NONE,
     val choices: PictureChoices = PictureChoices(),
-    /** The TV's model as the user chose or typed it ([PlaybackSettings.tvModel]). */
+    /** The TV's brand and model as the user gave them ([Equipment.tvLabel]). */
     val tv: String = "",
     /** The playback test's HDR to SDR finding: "HDR10"/"HLG" → whether this device's decoder turned it into SDR ([ToneMapping.proven]); only kinds it tried. */
     val toneMaps: Map<String, Boolean> = emptyMap(),
@@ -70,7 +70,7 @@ data class PictureFacts(
             }.orEmpty(),
             frameRateMatch = Words.of(settings.frameRateMatch.label),
             choices = PictureChoices.of(settings),
-            tv = settings.tvModel,
+            tv = Equipment.tvLabel(settings),
             toneMaps = ToneMapping.Transfer.entries.mapNotNull { t ->
                 ToneMapping.proven(settings.deviceCheck, t)?.let { (if (t == ToneMapping.Transfer.PQ) "HDR10" else "HLG") to it }
             }.toMap(),
@@ -232,7 +232,7 @@ data class DeviceSummary(
             },
             plays = plays,
             output = output?.let {
-                OutputFacts.of(it, settings.receiverModels[it.key].orEmpty(), reported,
+                OutputFacts.of(it, Equipment.receiverLabel(settings, it.key), reported,
                     settings.versions[dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]?.version?.takeIf { _ -> settings.receiver != null }.orEmpty(),
                     settings.wiringNow?.wiring)
             },

@@ -1,7 +1,5 @@
 package dev.nitrate.core.receiver
 
-import dev.nitrate.core.playback.ModelBrand
-import dev.nitrate.core.playback.ReceiverModels
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -28,20 +26,6 @@ class NetworkDevicesTest {
         assertNull(NetworkDevices.described(xml("Sonos, Inc.", "Sonos One", "S18"), "h"))
         assertNull(NetworkDevices.described(xml("Google Inc.", "Chromecast"), "h"))
         assertNull(NetworkDevices.described(xml("NETGEAR", "R7000"), "h"))
-    }
-
-    @Test fun aFullModelNumberFindsItsListedSeries() {
-        val brands = listOf(
-            ModelBrand("LG", listOf("OLED C3", "OLED C2", "OLED G3", "QNED80")),
-            ModelBrand("Samsung", listOf("Q80B", "Q80C", "S90C")),
-            ModelBrand("Sony", listOf("A80J", "X85J")),
-            ModelBrand("Denon", listOf("AVR-X3800H", "AVR-X3700H")),
-        )
-        assertEquals("OLED C3", ReceiverModels.seriesOf("OLED65C3PUA", brands, "LG")?.model)
-        assertEquals("Q80B", ReceiverModels.seriesOf("QN65Q80BAFXZA", brands, "Samsung")?.model)
-        assertEquals("A80J", ReceiverModels.seriesOf("XR-65A80J", brands, "Sony")?.model)
-        assertEquals("AVR-X3800H", ReceiverModels.seriesOf("AVR-X3800H", brands, "Denon")?.model)
-        assertNull(ReceiverModels.seriesOf("OLED77M4", brands, "LG"))
     }
 
     @Test fun receiversSayWhichInputPlays() {
