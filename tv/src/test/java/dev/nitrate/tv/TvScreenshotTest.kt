@@ -980,6 +980,49 @@ class TvScreenshotTest {
             }
         }
     }
+    /** ▼ and ▲ in a library's grid keep to the column: one row down or up, never the next row's first title. */
+    @Test fun browseGridDownKeepsTheColumn() = shoot("tv-browse-grid-column", setup = { c ->
+        c.displaySettings.savePrefs("user-1", rowsLibrary.copy(tvGridDetails = true))
+    }, act = {
+        settle(500)
+        channel()
+        settle(1500)
+        repeat(8) { if (!focusedHasText("Arclight")) press("left") }
+        fun focusedBox() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
+        val firstColumn = focusedBox().left
+        press("right", "right")
+        settle(500)
+        val start = focusedBox()
+        val startNames = focusedNodes()
+        press("down")
+        settle(800)
+        val below = focusedBox()
+        val belowNames = focusedNodes()
+        // The grid scrolls as focus goes down, so the column is the check: the same left edge, another title.
+        check(kotlin.math.abs(below.left - start.left) < 4f && belowNames != startNames) { "Down should go straight down the column: from $start to $below" }
+        press("down")
+        settle(800)
+        val further = focusedBox()
+        // The last row is shorter here (two titles): its last title, never the row's first.
+        check(further.left <= start.left + 4f && further.left > firstColumn + 4f && focusedNodes() != belowNames) {
+            "Down again: the next row's title in the same column (a shorter last row: its last), not its first: from $start to $further"
+        }
+        // Up keeps to that title's column, a row at a time.
+        repeat(2) {
+            val from = focusedBox()
+            val fromNames = focusedNodes()
+            press("up")
+            settle(800)
+            check(kotlin.math.abs(focusedBox().left - from.left) < 4f && focusedNodes() != fromNames) { "Up should go straight up the column: from $from to ${focusedBox()}" }
+        }
+    }) { c ->
+        WithMenu(c) {
+            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-movies"), overlay = false) { insets ->
+                dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}, insets = insets)
+            }
+        }
+    }
+
     @Test fun browseWithDetails() = browseLayoutShot("tv-browse-details", details = true)
     @Test fun browseWithoutDetails() = browseLayoutShot("tv-browse-no-details", details = false)
 

@@ -146,6 +146,7 @@ fun BrowseLibrary(
     val options = state.options
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
+    val steps = rememberGridSteps(grid, scope) { i -> state.items.getOrNull(i)?.id }
     // New sort, filters or view: a new list, from its top.
     val update: ((dev.nitrate.core.pages.BrowseOptions) -> dev.nitrate.core.pages.BrowseOptions) -> Unit = { change ->
         vm.update(change)
@@ -422,6 +423,9 @@ fun BrowseLibrary(
             // ▼ on the last line (everything loaded): stay put, not off sideways to the A–Z bar's last letters.
             e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && focusedIndex >= 0 && state.items.size >= state.total &&
                 focusedIndex / columns == (state.items.size - 1) / columns -> true
+            // ▲ ▼ among the titles: one row in the same column (GridSteps), never the next row's first.
+            (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.type == KeyEventType.KeyDown && focusedIndex >= 0 ->
+                steps.move(focusedIndex, if (e.key == Key.DirectionDown) 1 else -1, columns, state.items.size)
             else -> false
         }
     }) {
@@ -471,6 +475,7 @@ fun BrowseLibrary(
                 val focus = (if (i == jumpedTo) Modifier.focusRequester(jumpFocus) else Modifier)
                     .then(if (i == entryIndex) Modifier.focusRequester(gridEntry) else Modifier)
                     .then(if (i == 0) Modifier.focusRequester(firstTitle) else Modifier)
+                    .focusRequester(steps.at(i))
                     .onFocusChanged { if (it.hasFocus) { focusedIndex = i; lastFocused = i; chosen.intValue = i } else if (focusedIndex == i) focusedIndex = -1 }
                 // Selected titles carry a tick in their name while picking.
                 val ticked = if (selecting) (if (item.id in selected) "✓ " else "○ ") + item.name else null

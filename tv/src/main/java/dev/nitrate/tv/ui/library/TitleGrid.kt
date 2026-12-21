@@ -114,6 +114,7 @@ internal fun TitleGrid(
     var columns by remember { androidx.compose.runtime.mutableIntStateOf(chosenColumns ?: view.defaultColumns(music)) }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
+    val steps = rememberGridSteps(grid, scope) { i -> items?.getOrNull(i)?.id }
     var focusedIndex by remember { mutableStateOf(-1) }
     // Kept with the page: Back from a title's details page comes back to it (GridReturn).
     var lastFocused by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
@@ -158,6 +159,9 @@ internal fun TitleGrid(
                 }
                 // ▼ on the last line: stay put.
                 e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && focusedIndex >= 0 && focusedIndex / columns == (list.size - 1) / columns -> true
+                // ▲ ▼ among the titles: one row in the same column (GridSteps), never the next row's first.
+                (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && e.type == KeyEventType.KeyDown && focusedIndex >= 0 ->
+                    steps.move(focusedIndex, if (e.key == Key.DirectionDown) 1 else -1, columns, list.size)
                 else -> false
             }
         }) {
@@ -191,6 +195,7 @@ internal fun TitleGrid(
                         else -> items(list.size, key = { list[it].id }) { i ->
                             val item = list[i]
                             val focus = (if (i == entryIndex) Modifier.focusRequester(gridEntry) else Modifier)
+                                .focusRequester(steps.at(i))
                                 .onFocusChanged { if (it.hasFocus) { focusedIndex = i; lastFocused = i } else if (focusedIndex == i) focusedIndex = -1 }
                             if (view == BrowseView.LIST) ListCard(repository, item, focus) { onOpen(item) }
                             else {
