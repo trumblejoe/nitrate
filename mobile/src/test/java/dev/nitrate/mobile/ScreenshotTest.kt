@@ -2609,8 +2609,21 @@ class ScreenshotTest {
     /** Your watching lists Watch group invites and privacy when the server's Companion has them (not only through search). */
     @Test fun settingsListWatchGroups() {
         shoot("phone-settings-your-watching", setup = { c -> c.refreshCompanionForTests() }) { SettingsScreen(it, {}) }
-        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Watch diary"))
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Watch group invites and privacy"))
         compose.onAllNodesWithText("Watch group invites and privacy").onFirst().assertExists()
+        // Things to look at are on the You page, not in Settings.
+        check(compose.onAllNodesWithText("Your year").fetchSemanticsNodes().isEmpty()) { "Your year is on the You page" }
+    }
+
+    /** You (Home's avatar): Your year, the watch diary, trips, watch groups and downloads under the user's name. */
+    @Test fun youPage() {
+        shoot("phone-you", setup = { c ->
+            (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf(dev.nitrate.core.diary.Diary.FEATURE)
+            c.refreshCompanionForTests()
+        }) { dev.nitrate.mobile.ui.YouScreen(it) }
+        listOf("Your year", "Watch diary", "Packing for a trip", "Watch groups", "Downloads").forEach { w ->
+            compose.onAllNodesWithText(w).onFirst().assertExists()
+        }
     }
 
     /** Settings search: settings found by the words around them, with where each lives. */

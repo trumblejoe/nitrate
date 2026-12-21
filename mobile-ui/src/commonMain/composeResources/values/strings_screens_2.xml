@@ -183,9 +183,6 @@
     <string name="settings_screen_servers">Servers</string>
     <string name="settings_screen_device_backup">Device backup</string>
     <string name="settings_screen_set_up_again">Set up this device again</string>
-    <string name="settings_screen_your_year">Your year</string>
-    <string name="settings_screen_trip">Packing for a trip</string>
-    <string name="settings_screen_diary">Watch diary</string>
     <string name="settings_screen_watch_groups">Watch group invites and privacy</string>
     <string name="settings_screen_checkup">Checkup</string>
     <string name="settings_screen_checkup_detail">What to run, and when again</string>
@@ -593,7 +590,7 @@
 
     <!-- HomeScreen.kt: Home -->
     <string name="home_screen_home">Home</string>
-    <string name="home_screen_edit_home">Edit Home</string>
+    <string name="home_screen_edit_home">Edit rows</string>
     <string name="home_screen_search">Search</string>
     <string name="home_screen_show_cards">Show cards</string>
     <string name="home_screen_ink">Ink</string>
@@ -619,7 +616,7 @@
     <string name="stats_screen_month_nov">N</string>
     <string name="stats_screen_month_dec">D</string>
     <string name="stats_screen_your_year">Your %1$d</string>
-    <string name="stats_screen_your_watching">Your watching</string>
+    <string name="stats_screen_your_watching">Your year</string>
     <string name="stats_screen_history_failed">Could not read your history: %1$s</string>
     <string name="stats_screen_from_diary">From your watch diary since %1$s</string>
     <string name="stats_screen_from_history">From your server's watch history</string>

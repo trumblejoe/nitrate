@@ -92,7 +92,6 @@ import dev.nitrate.mobile.ui.res.settings_screen_checkup
 import dev.nitrate.mobile.ui.res.settings_screen_checkup_detail
 import dev.nitrate.mobile.ui.res.settings_screen_clear_search
 import dev.nitrate.mobile.ui.res.settings_screen_device_backup
-import dev.nitrate.mobile.ui.res.settings_screen_diary
 import dev.nitrate.mobile.ui.res.catalogs_title
 import dev.nitrate.mobile.ui.res.settings_screen_display
 import dev.nitrate.mobile.ui.res.settings_screen_display_detail
@@ -125,12 +124,10 @@ import dev.nitrate.mobile.ui.res.settings_screen_skip_marks_detail
 import dev.nitrate.mobile.ui.res.settings_screen_subtitles
 import dev.nitrate.mobile.ui.res.settings_screen_switch_account
 import dev.nitrate.mobile.ui.res.settings_screen_title
-import dev.nitrate.mobile.ui.res.settings_screen_trip
 import dev.nitrate.mobile.ui.res.settings_screen_updates
 import dev.nitrate.mobile.ui.res.settings_screen_watch_groups
 import dev.nitrate.mobile.ui.res.settings_screen_while_watching
 import dev.nitrate.mobile.ui.res.settings_screen_while_watching_detail
-import dev.nitrate.mobile.ui.res.settings_screen_your_year
 import dev.nitrate.mobile.ui.res.settings_page_title_sound
 import dev.nitrate.mobile.ui.res.settings_page_title_advanced
 import dev.nitrate.mobile.ui.res.settings_page_title_subtitles
@@ -241,11 +238,6 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
 
         group(groupWatching)
         item { Link(stringResource(Res.string.catalogs_title), "OPDS · CLU") { actions.nav.navigate(CatalogsRoute) } }
-        item { Link(stringResource(Res.string.settings_screen_your_year), null) { actions.nav.navigate(StatsRoute) } }
-        item { Link(stringResource(Res.string.settings_screen_trip), null) { actions.nav.navigate(TripsRoute) } }
-        if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) item {
-            Link(stringResource(Res.string.settings_screen_diary), null) { actions.nav.navigate(DiaryRoute) }
-        }
         item { if (partnersAvailable(actions)) Link(stringResource(Res.string.settings_screen_watch_groups), null) { actions.nav.navigate(WatchPartnersRoute) } }
 
         group(groupTools)

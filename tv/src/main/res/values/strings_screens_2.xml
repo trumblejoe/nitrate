@@ -285,7 +285,7 @@
     </plurals>
 
     <!-- Rows: customize rows dialog -->
-    <string name="row_settings_dialog_edit_page">Edit page</string>
+    <string name="row_settings_dialog_edit_page">Edit rows</string>
     <string name="row_settings_dialog_style">Style</string>
     <string name="row_settings_dialog_size">Size</string>
     <string name="row_settings_dialog_ink">Ink</string>
@@ -589,12 +589,7 @@
     <string name="menu_stops_leave_empty">Leave this spot empty</string>
 
     <!-- Settings: pages and their sections -->
-    <string name="page_setup_own_layout">Its own layout</string>
-    <string name="page_setup_default_layout">Uses the default layout</string>
-    <string name="page_setup_theme_line">Theme: %1$s</string>
-    <string name="page_setup_pages">Pages</string>
     <string name="page_setup_home">Home</string>
-    <string name="page_setup_more_from">More from… pages</string>
     <string name="page_setup_your_page">Your page</string>
     <string name="page_setup_playlist">Playlist</string>
     <string name="page_setup_delete_page">Delete this page</string>
@@ -609,7 +604,7 @@
     <string name="page_setup_remove_section">Remove this section</string>
     <string name="page_setup_show_section">Show this section</string>
     <string name="page_setup_hide_section">Hide this section</string>
-    <string name="page_setup_rows">Rows: order, hide, add</string>
+    <string name="page_setup_rows">Edit rows</string>
     <string name="page_setup_move_up">Move up</string>
     <string name="page_setup_move_down">Move down</string>
     <string name="page_setup_rename">Rename</string>
@@ -621,6 +616,7 @@
     <string name="page_setup_title_theme_off">Off</string>
     <string name="page_setup_background_title">%1$s: background</string>
     <string name="page_setup_layout">Layout</string>
+    <string name="page_setup_default_layout">Uses the default layout</string>
     <string name="page_setup_its_own">Its own</string>
 
     <!-- Settings: TV and receiver check -->
@@ -1032,8 +1028,7 @@
     <string name="pages_grid_details">Stationary title details</string>
     <string name="pages_main_menu">Main menu</string>
     <string name="pages_pages_cards">Pages and cards</string>
-    <string name="pages_pages">Pages</string>
-    <string name="pages_pages_detail">Home · libraries</string>
+    <string name="pages_customize_on_page">Each page is customized on the page itself: press Menu there and choose Customize this page.</string>
     <string name="pages_effects">Effects</string>
     <string name="pages_card_titles">Titles under cards</string>
     <string name="pages_theme">Theme</string>

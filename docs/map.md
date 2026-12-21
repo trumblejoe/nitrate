@@ -44,9 +44,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Person page** | Cast on details pages (cards and faces); Search → People; Details More → "More from <studio/year>". The player's Cast tab opens a person pop-up, whose "Open their page" leaves the player for it | Cast on details pages; Look's faces; Search → People; Details More → "More from …" |
 | **Playlist** | Its card; "Continue your playlists"; a menu stop after "Add to the menu"; a Home section after "Pin to Home" | Its card; "Continue your playlists"; Home's section list when pinned |
 | **Your pages / custom page** | Menu stop "Your pages" (in More); a stop of its own after "Add to the menu" (or via Menu stops); a Home section after "Pin to Home" | Library tab "Your pages"; pinned to Home's section list |
-| **Customize a page** | Menu stop "Customize this page"; hold OK on any card | Home's pencil "Edit Home"; a row's style label → Customize; library "Customize this page" and "Edit this page"; "Edit sections"; Library tab "Arrange" |
-| **Row editor** | Customize → "Edit rows"; a row's dialog → "Edit page"; Page setup → "Rows: order, hide, add" | "Edit Home"; Customize sheet; library "Edit this page" |
-| **Page setup** | Settings → Display → Pages | (Inside Customize and Display) |
+| **Customize a page** (on the page only; Display says so) | Menu stop "Customize this page"; hold OK on any card | A row's style label → Customize; library "Customize this page"; "Edit sections"; Library tab "Arrange" (the libraries' order) |
+| **Row editor** ("Edit rows" everywhere) | Customize → "Edit rows"; a row's dialog → "Edit rows"; a section's choices → "Edit rows" | Home's pencil and its "Edit rows" at the foot; Customize sheet; library "Edit rows" |
 | **Menu stops** | Settings → Display → Menu stops; Customize → Main menu | (No menu) |
 | **Movie night** | Menu stop "Movie night" | Library tab card "Movie night" or "Movie night with …"; the "asked" prompt |
 | **Browse more** | Movie night → Browse more | Movie night → Browse more |
@@ -60,9 +59,10 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Channels** | Menu stop (in More; Companion and plugin) | Library tab card; Settings → Plugins → "Open Channels" |
 | **Comic catalogs** | Menu stop "Comic catalogs" (in More); Settings → Your watching → "Comic catalogs" | Library tab card (when the server has catalogs, not in easy mode); Settings → Your watching → "Comic catalogs" |
 | **Downloads** | (TV has none) | Downloads tab; the offline screen. Per title: Details' Download and "Download season"; a show's "Download as you watch" (its smart download rule, also in Downloads → Smart downloads) |
-| **Packing for a trip** | Settings → Your watching | Downloads → "Plan a trip" / "Past trips"; Settings → Your watching |
-| **Your year** (page titled "Your watching" on TV) | Settings → Your watching only | Settings → Your watching only |
-| **Watch diary** | Settings → Your watching only (Companion) | Settings → Your watching only (Companion) |
+| **You** (Your year, Watch diary, Packing for a trip, Watch groups; the phone adds Downloads) | The account panel's first line, "You" | Home's avatar, top right |
+| **Packing for a trip** | You | Downloads → "Plan a trip" / "Past trips"; You |
+| **Your year** | You; Settings search | You; Settings search |
+| **Watch diary** | You (Companion); Settings search | You (Companion); Settings search |
 | **Remote** | (TV is the controlled device) | Remote tab ("Remote for…"); Settings search "Remote"; Details "Play on…"; player More "Play on another device…"; the "Playing on" and "Casting to" bars |
 | **Writing** | Settings → Your watching → Writing; the offline screen; the player's "Write" | Writing tab; the player's "Write beside the video"; the offline screen |
 | **Switch user** | Menu stop "Switch user"; the account panel (Switch user, and each other user in one press); Settings "Switch user"; hold OK on Switch user → quick switch (a shortcut) | Settings "Switch user"; startup "Who's watching?" |
@@ -91,20 +91,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 
 ### Problems to fix
 
-Numbers stay as first listed, so a problem keeps its number when others are done (done: 1–5, 7, 9–16, 18–20).
+Numbers stay as first listed, so a problem keeps its number when others are done (done: 1–16, 18–20).
 
-6. **Page customization in nine places on the phone, five on TV** (Edit Home, a row's Customize, library
-   "Customize this page" and "Edit this page", "Edit sections", "Arrange", Your pages, Display → What's
-   shown / Details pages, Title theme). The row editor alone is "Edit rows", "Edit page", "Customize rows",
-   "Rows: order, hide, add" and "Edit Home". TV's Display → Pages and Customize → This page edit the same
-   things with different words, and "Sections" has two editors (Page setup's own, and Customize's
-   `HomeSetupScreen`/`LibraryTabsScreen`). Fix: one name per action
-   ("Customize" for the page, "Edit rows" for the row editor), one sections editor. **Open:** whether Display
-   → Pages stays once Customize does everything from the page.
-8. **Your year, Watch diary and Packing for a trip live only in Settings** (both; the phone also has trips in
-   Downloads). They are things to look at, not settings. On TV, Your year's page is titled "Your watching",
-   the name of the Settings group it sits in. **Open:** a "You" page (Your year, diary, trips, watch groups,
-   downloads) reached from the profile corner on TV and from Home's avatar on the phone.
 17. **iPhone's player lacks parts of the others** (from `Player.ios.kt`, not run): no Chapters, Lyrics, Write,
     Find subtitles or Play on another device were found. Fix or record each in `docs/features/ios.md`.
 

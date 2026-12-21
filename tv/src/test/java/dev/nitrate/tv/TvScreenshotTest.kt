@@ -164,7 +164,7 @@ class TvScreenshotTest {
     @Composable
     private fun WithMenu(c: AppContainer, content: @Composable () -> Unit) {
         val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() }
-        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onSignOut = { signedOut = true }))
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onSignOut = { signedOut = true }, onYou = {}))
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c, content = content)
     }
 
@@ -1062,7 +1062,7 @@ class TvScreenshotTest {
         check(!focusedSays("Menu") && !focusedSays("account")) { "focus went to the menu's edge or the corner" }
     }
 
-    /** Settings → Display → Pages → a library: its tabs, shown or not, and adding your own. */
+    /** Customize → a library's sections: its tabs, shown or not, and adding your own. */
     /**
      * Settings → Device backup → Saved backups: Save a backup files it under this TV and its display
      * profile as "1_<date>", locked; opening it offers Restore… and Unlock; unlocked, Delete… asks
@@ -1124,18 +1124,6 @@ class TvScreenshotTest {
         check(!shows("Theme") && !shows("Layout")) { "theme and layout are beside it in This page, not repeated here" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "the first section takes focus" }
     }) { c -> dev.nitrate.tv.ui.pages.LibraryTabsScreen(c, "lib-movies") }
-
-    /** Settings → Display → Pages. */
-    /** Settings → Display → Pages: each page says how it's laid out and its theme, and opens its Customize panel at This page alone. */
-    @Test fun pageSetup() = shoot("tv-page-setup", act = {
-        settle(600)
-        check(shows("Uses the default layout")) { "each page says how it's laid out" }
-        check(focusedHasText("Home")) { "Home takes focus; focused: ${focusedNodes()}" }
-        press("ok")
-        settle(800)
-        check(shows("This page") && !shows("Main menu") && !shows("Everywhere")) { "the page's Customize panel, This page only" }
-        check(shows("Sections") && shows("Theme") && shows("How it is laid out")) { "its sections, theme and layout" }
-    }) { c -> dev.nitrate.tv.ui.pages.PageSetupScreen(c) }
 
     @Test fun homeSetup() = shoot("tv-home-setup", { c -> c.displaySettings.saveCustomPages("user-1", listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids"), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = false))) }) { c -> dev.nitrate.tv.ui.pages.HomeSetupScreen(c) }
 
@@ -6381,8 +6369,8 @@ class TvScreenshotTest {
         check(focusedSays("Search")) { "Search sits beside the avatar" }
         press("right", "ok")
         settle(500)
-        check(shows("Switch user") && shows("Settings") && shows("Sign out")) { "the account panel offers Switch user, Settings and Sign out" }
-        check(focusedHasText("Switch user")) { "the panel opens on its first choice; focused: ${focusedNodes()}" }
+        check(shows("You") && shows("Switch user") && shows("Settings") && shows("Sign out")) { "the account panel offers You, Switch user, Settings and Sign out" }
+        check(focusedHasText("You")) { "the panel opens on its first choice, You; focused: ${focusedNodes()}" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-profile-corner-panel.png")
         press("back")
         settle(500)
@@ -6391,6 +6379,17 @@ class TvScreenshotTest {
         press("down")
         check(!focusedSays("account")) { "Down goes back to the page" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "something on the page has focus" }
+    }
+
+    /** You (the account panel's first line): Your year first and focused, the diary, trips and watch groups below. */
+    @Test fun youPage() = shoot("tv-you", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf(dev.nitrate.core.diary.Diary.FEATURE)
+        c.refreshCompanionForTests()
+    }, act = {
+        check(focusedHasText("Your year")) { "Your year takes focus; focused: ${focusedNodes()}" }
+        check(shows("Watch diary") && shows("Packing for a trip") && shows("Watch groups")) { "the diary, trips and watch groups" }
+    }) { c ->
+        dev.nitrate.tv.ui.home.YouScreen(c, dev.nitrate.tv.ui.home.YouActions(onYear = {}, onTrips = {}, onDiary = {}, onWatchGroups = {}))
     }
 
     /** The account panel lists the other users here, each switched to in one press (what holding OK on Switch user does). */
@@ -6403,7 +6402,7 @@ class TvScreenshotTest {
             settle(500)
             check(shows("Sam") && shows("Kids")) { "the other users on this server are listed" }
             check(shows("Switch to this user on Cabin")) { "another server's user says which server" }
-            press("down")
+            press("down", "down")
             check(focusedHasText("Sam")) { "the next user is a press below Switch user; focused: ${focusedNodes()}" }
             press("ok")
             settle(300)

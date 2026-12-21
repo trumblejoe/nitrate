@@ -127,11 +127,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 )),
                 dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_your_watching), listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_comic_catalogs), "OPDS · CLU") { nav.navigate(CatalogsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_your_year)) { nav.navigate(StatsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_trips)) { nav.navigate(TripsRoute) },
-                ) + (if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_diary)) { nav.navigate(DiaryRoute) },
-                ) else emptyList()) + (if (partnersOn) listOf(
+                ) + (if (partnersOn) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_watch_groups)) { nav.navigate(WatchPartnersRoute) },
                 ) else emptyList()) +
                     enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> dev.nitrate.tv.ui.settings.SettingsLink(stringResource(p.screenLabel)) { nav.navigate(PluginScreenRoute(p.pluginId)) } }),
@@ -191,7 +187,6 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
         dev.nitrate.core.settings.SettingsPlace.DISPLAY_SHOWN -> nav.navigate(ShownSettingsRoute)
         dev.nitrate.core.settings.SettingsPlace.DISPLAY_DETAILS -> nav.navigate(DetailsSettingsRoute)
         dev.nitrate.core.settings.SettingsPlace.DISPLAY_EFFECTS -> nav.navigate(EffectsSettingsRoute)
-        dev.nitrate.core.settings.SettingsPlace.DISPLAY_PAGES -> nav.navigate(PageSetupRoute)
         dev.nitrate.core.settings.SettingsPlace.MENU_STOPS -> nav.navigate(MenuStopsRoute)
         dev.nitrate.core.settings.SettingsPlace.DISPLAY_PROFILE -> nav.navigate(DisplayProfilesRoute)
         dev.nitrate.core.settings.SettingsPlace.WATCHING -> nav.navigate(WhileWatchingRoute)

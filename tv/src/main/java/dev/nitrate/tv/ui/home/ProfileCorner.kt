@@ -74,6 +74,8 @@ class CornerActions(
     val onProfiles: (() -> Unit)?,
     val onQuickSwitch: (() -> Unit)?,
     val onSignOut: (() -> Unit)?,
+    /** The You page: Your year, the watch diary, trips and watch groups. */
+    val onYou: (() -> Unit)? = null,
 )
 
 @Composable
@@ -213,6 +215,16 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                     }
                 }
             }
+            // The user's own things to look at (not settings): first, under their name.
+            actions.onYou?.let { you ->
+                ListItem(
+                    selected = false,
+                    onClick = then(you),
+                    headlineContent = { Text(stringResource(R.string.profile_corner_you)) },
+                    supportingContent = { Text(stringResource(R.string.profile_corner_you_detail)) },
+                    modifier = Modifier.focusRequester(first),
+                )
+            }
             actions.onProfiles?.let { profiles ->
                 ListItem(
                     selected = false,
@@ -220,7 +232,7 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                     onLongClick = actions.onQuickSwitch?.let { then(it) },
                     headlineContent = { Text(stringResource(R.string.profile_corner_switch_user)) },
                     supportingContent = { Text(stringResource(R.string.profile_corner_switch_user_detail)) },
-                    modifier = Modifier.focusRequester(first),
+                    modifier = if (actions.onYou == null) Modifier.focusRequester(first) else Modifier,
                 )
             }
             // The other users here, each a press away (their PIN first, a child's profile the parent PIN): what
@@ -248,7 +260,7 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                     selected = false,
                     onClick = then(settings),
                     headlineContent = { Text(stringResource(R.string.profile_corner_settings)) },
-                    modifier = if (actions.onProfiles == null) Modifier.focusRequester(first) else Modifier,
+                    modifier = if (actions.onProfiles == null && actions.onYou == null) Modifier.focusRequester(first) else Modifier,
                 )
             }
             // The display profile this TV uses: only when there's one of the user's own to switch to.

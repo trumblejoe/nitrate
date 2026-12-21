@@ -2038,7 +2038,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_display_shown">Display › What's shown</string>
     <string name="splace_display_details">Display › Details pages</string>
     <string name="splace_display_effects">Display › Effects</string>
-    <string name="splace_display_pages">Display › Pages</string>
     <string name="splace_menu_stops">Display › Menu stops</string>
     <string name="splace_display_profile">Display profile</string>
     <string name="splace_watching">While watching</string>
@@ -2050,10 +2049,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_server_settings">Account › Server-side settings</string>
     <string name="splace_backup">Account › Device backup</string>
     <string name="splace_setup">Account › Set up this device again</string>
-    <string name="splace_stats">Your watching › Your year</string>
-    <string name="splace_diary">Your watching › Watch diary</string>
-    <string name="splace_trips">Your watching › Packing for a trip</string>
-    <string name="splace_partners">Your watching › Watch groups</string>
+    <string name="splace_stats">You › Your year</string>
+    <string name="splace_diary">You › Watch diary</string>
+    <string name="splace_trips">You › Packing for a trip</string>
+    <string name="splace_partners">Your watching › Watch group invites and privacy</string>
     <string name="splace_catalogs">Your watching › Comic catalogs</string>
     <string name="splace_remote">Your watching › Remote</string>
     <string name="splace_checkup">Tools › Checkup</string>

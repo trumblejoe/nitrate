@@ -228,7 +228,7 @@ private typealias PrefToggle = Triple<String, (DisplayPrefs) -> Boolean, (Displa
 /** Display settings, in this TV's display profile and synced for the user; [page] picks which. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPage.LOOK, onMenuStops: () -> Unit = {}, onShown: () -> Unit = {}, onDetails: () -> Unit = {}, onPages: () -> Unit = {}, onEffects: () -> Unit = {}, onPrerolls: () -> Unit = {}) {
+fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPage.LOOK, onMenuStops: () -> Unit = {}, onShown: () -> Unit = {}, onDetails: () -> Unit = {}, onEffects: () -> Unit = {}, onPrerolls: () -> Unit = {}) {
     val prefs = LocalDisplayPrefs.current
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
@@ -483,13 +483,11 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 Text(stringResource(R.string.pages_pages_cards), style = MaterialTheme.typography.titleMedium)
             }
         }
+        // A page is customized on the page itself (its theme, background, layout and rows): said here, for whoever looks for it.
         item {
-            ListItem(
-                selected = false,
-                onClick = onPages,
-                headlineContent = { Text(stringResource(R.string.pages_pages)) },
-                supportingContent = { Text(stringResource(R.string.pages_pages_detail)) },
-                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+            Text(
+                stringResource(R.string.pages_customize_on_page), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
         item {

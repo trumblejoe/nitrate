@@ -601,6 +601,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
             onProfiles = marked.entries[MenuStops.PROFILES]?.onClick,
             onQuickSwitch = marked.entries[MenuStops.PROFILES]?.onLongClick,
             onSignOut = marked.signOut,
+            onYou = marked.you,
         )
     }
     TvMenu(

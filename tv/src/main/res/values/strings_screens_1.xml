@@ -826,9 +826,6 @@
     <string name="settings_hub_sign_out">Sign out</string>
     <string name="settings_hub_your_watching">Your watching</string>
     <string name="settings_hub_comic_catalogs">Comic catalogs</string>
-    <string name="settings_hub_your_year">Your year</string>
-    <string name="settings_hub_trips">Packing for a trip</string>
-    <string name="settings_hub_diary">Watch diary</string>
     <string name="settings_hub_watch_groups">Watch group invites and privacy</string>
     <string name="settings_hub_tools">Tools</string>
     <string name="settings_hub_checkup">Checkup</string>

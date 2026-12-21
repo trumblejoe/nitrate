@@ -228,7 +228,7 @@
 
     <!-- Your year, your setup, display profiles -->
     <string name="stats_screen_title_year">Your %1$s</string>
-    <string name="stats_screen_title">Your watching</string>
+    <string name="stats_screen_title">Your year</string>
     <string name="stats_screen_calculating">Calculating…</string>
     <string name="stats_screen_read_failed">Could not read your history: %1$s</string>
     <string name="stats_screen_empty">No finished titles yet</string>

@@ -265,6 +265,21 @@
     <string name="group_page_not_found">This watch group is no longer available.</string>
     <string name="group_page_open_group">Group page</string>
     <string name="watch_groups_card">%1$s, with %2$s</string>
+    <string name="you_title">You</string>
+    <string name="you_your_year">Your year</string>
+    <string name="you_your_year_detail">What you watched this year, in numbers</string>
+    <string name="you_diary">Watch diary</string>
+    <string name="you_diary_detail">Everything you finished, with ratings and notes</string>
+    <string name="you_trips">Packing for a trip</string>
+    <string name="you_trips_detail">Titles to take with you on a trip</string>
+    <string name="you_watch_groups">Watch groups</string>
+    <string name="you_watch_groups_none">Watch something with someone</string>
+    <plurals name="you_watch_groups_count">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
+    <string name="profile_corner_you">You</string>
+    <string name="profile_corner_you_detail">Your year, watch diary, trips and watch groups</string>
     <string name="watch_groups_title">Watch groups</string>
     <string name="group_page_this_group">This group</string>
     <string name="watch_partners_no_invitations">No invitations are waiting.</string>

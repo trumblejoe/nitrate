@@ -123,6 +123,8 @@ class MenuActions(
     val onPlaylist: (String) -> Unit = {},
     /** Sign out (the profile corner's account panel; easy mode asks first). */
     val onSignOut: (() -> Unit)? = null,
+    /** The You page (the account panel's first line): Your year, the diary, trips and watch groups. */
+    val onYou: (() -> Unit)? = null,
     /** A section of a page that isn't open (stop id, section id): opens the page on it. */
     val onSection: (String, String) -> Unit = { _, _ -> },
     /** A title from the pop-up's preview row: its page. */
@@ -144,6 +146,8 @@ class MenuCatalog(
     val moreDefaults: List<String> = emptyList(),
     /** Signing out, from the profile corner's account panel (null: not offered, e.g. in tests). */
     val signOut: (() -> Unit)? = null,
+    /** The You page, from the account panel (null: not offered, e.g. in tests). */
+    val you: (() -> Unit)? = null,
     /** Opening a title's page, from the pop-up's preview row (null: the row only shows). */
     val openTitle: ((MediaItem) -> Unit)? = null,
     /** Playing a title from the pop-up's preview row with the remote's Play key (null: Play does nothing there). */
@@ -152,7 +156,7 @@ class MenuCatalog(
     val wantPreview: ((String) -> Unit)? = null,
 ) {
     /** The same stops with [id] underlined as the page you're on. */
-    fun current(id: String) = MenuCatalog(entries.mapValues { (k, e) -> e.copy(selected = k == id) }, defaults, nowPlaying, moreDefaults, signOut, openTitle, playTitle, wantPreview)
+    fun current(id: String) = MenuCatalog(entries.mapValues { (k, e) -> e.copy(selected = k == id) }, defaults, nowPlaying, moreDefaults, signOut, you, openTitle, playTitle, wantPreview)
 
     /** Stop ids that exist, groups included. */
     fun available(prefs: DisplayPrefs): Set<String> = entries.keys + prefs.tvMenuGroups.map { MenuStops.group(it.id) }
@@ -281,6 +285,7 @@ fun menuCatalog(
         nowPlaying = NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_now_playing), NavIcons.music, id = NOW_PLAYING_STOP, onClick = actions.onNowPlaying),
         moreDefaults = MenuStops.defaultMore(list.map { it.id }) { it in listsLike },
         signOut = actions.onSignOut,
+        you = actions.onYou,
         openTitle = actions.onTitle,
         playTitle = actions.onPlayTitle,
         wantPreview = actions.onPreviewWanted,
