@@ -45,6 +45,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Watching in the same room** | Everyone in the group here, on one screen | | `partners_choice_in_room` |
 | **Watching together** | Home's row of what the user watches with a group, and nothing else | | `home/up_next_together` |
 | **Movie night** | Choosing tonight's film or show together: who's here, deal three picks, vote | Tonight (as the feature's name) | `nights` |
+| **Keep pace** | A watch group's switch: spoilers hidden by the group's progress, and what the group hasn't watched waits for it | Together (as the switch's name) | `together` (stored) |
 | **Browse more** | The rest of a movie night's deal | Discover | `discover`, `DiscoverModel` |
 | **Invite** | Asking someone into a watch group or a Group Watch Session | Request | `invites` |
 | **Request** | Asking the group to watch now, move or skip a session | Ask, Invite | `GroupAsks`, `ScheduleAsks` |
@@ -108,7 +109,7 @@ What disagrees with the glossary today. String names are the entries in the stri
 4. **Title Case outside row names.** "Sound Timing Check" (`checkup_timing`, `splace_sound_timing`,
    `ssearch_sound_timing_check`, `guide_sound_timing_check`, `stiming_quoted_*`), "Default Layout"
    (`splace_display_layout`, `ssearch_default_layout`), "Full Showcase" (`rowstyle_full_showcase`). Sentence
-   case (and see Open 4 for the timing check's name).
+   case (and see Open 2 for the timing check's name).
 5. **Switch user and Switch account.** TV says "Switch user" (`menu_stop_profiles`, `settings_hub_switch_user`,
    `profile_corner_switch_user`), the phone "Switch account" (`settings_screen_switch_account`) for the same
    page. "Switch user" on both: it is Jellyfin's word and settings search already finds it by that name.
@@ -146,31 +147,29 @@ What disagrees with the glossary today. String names are the entries in the stri
 14. **Leaving a group worded two ways.** "Leave" (Watch groups' rows) and "Leave the group" (group page);
     "Invite someone" and "Invite". The longer forms on both.
 
+15. **"Together" means three things; the group's switch is Keep pace** (chosen December 2026). The switch
+    (`partners_how_on` "Together", `partners_how_off` "Together off", `partners_together_on/off`,
+    `partners_terms_together_*`, `partners_invite_terms_together_*`, `partners_schedule_note_together`,
+    `partners_setup_together`, `partners_schedule_together`) becomes **Keep pace** ("Keep pace on: spoilers are
+    hidden by the group's progress…"), freeing "together" for watching at the same time and Home's Watching
+    together row. Its stored name and the `partners/` code keep theirs.
+16. **The feature is Movie night everywhere** (chosen December 2026): the TV menu stop and page
+    (`menu_stop_tonight`, TV `movie_night_title`) and the phone's Library card (`movie_night_what_to_watch`) say
+    "Movie night"; "Tonight's three" and "Tonight's queue" stay inside it.
+
 ### Open (the owner's choice)
 
-1. **"Together" means three things.** (a) A watch group's switch (`partners_how_on` "Together", `partners_how_off`
-   "Together off", `partners_together_on/off`, `partners_terms_together_*`): spoilers hidden to the group's
-   progress, and what the group hasn't watched waits for them. (b) Watching at the same time, in a session or
-   the same room ("Watch together", "Time to watch together", "%1$s would like to watch together"). (c) Home's
-   Watching together row. The switch is the one that collides: renaming it frees "together" for (b) and (c).
-   Offered: **Keep pace** ("Keep pace on: spoilers hidden to the group's progress…"), or **Group pace**, or
-   **Spoiler guard**. Its stored name and `partners/` code keep theirs.
-2. **Movie night or Tonight.** The TV menu stop and the TV page are "Tonight" (`menu_stop_tonight`, TV
-   `movie_night_title`); the phone's Library card is "Tonight" (`movie_night_what_to_watch`) and its page
-   "Movie night" (phone `movie_night_title`); the notification says "started a movie night". "Tonight" is also
-   the day a Group Watch Session is on ("Tonight's Group Watch Session"). Offered: the feature is **Movie
-   night** everywhere (menu stop, card, page), keeping "Tonight's three" and "Tonight's queue" inside it.
-3. **Thread on screen.** "Replay an earlier thread" (`chat_pick_replay_earlier`, `chat_line_replaying_earlier`)
+1. **Thread on screen.** "Replay an earlier thread" (`chat_pick_replay_earlier`, `chat_line_replaying_earlier`)
    is the one place users meet "thread"; the group page says "Conversation". Offered: "Replay an earlier
    conversation".
-4. **Two timing checks with near-identical names.** "Sound Timing Check" (does audio passed through to the
+2. **Two timing checks with near-identical names.** "Sound Timing Check" (does audio passed through to the
    receiver keep time) and "Audio sync check" (with your phone: how far audio is ahead of or behind the
    picture, `checkup_sync`, `guide_audio_sync_check_your`). Offered: **Passthrough timing check** and **Audio
    sync check with your phone**.
-5. **Catalog or catalogue.** OPDS feeds say "catalog" in 14 strings (the OPDS specification's word); the
+3. **Catalog or catalogue.** OPDS feeds say "catalog" in 14 strings (the OPDS specification's word); the
    details look says "Catalogue". Offered: keep "catalog" for feeds as the field's term, and rename the look
    ("Index card" or "Listing") so the two never meet.
-6. **Picture & Sound.** The settings group keeps "Sound" while the rule says "audio" for tracks and formats.
+4. **Picture & Sound.** The settings group keeps "Sound" while the rule says "audio" for tracks and formats.
    Offered: keep it (it's about the output, not tracks), and say "Audio" for everything inside that is a
    track or format.
 

@@ -154,7 +154,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 
 ### Same feature, different names (one line each; the glossary holds the chosen word)
 
-- Movie night: TV "Tonight" (stop and page); phone "Tonight" (card), "Movie night" (page). Glossary Open 2.
+- Movie night: TV "Tonight" (stop and page); phone "Tonight" (card), "Movie night" (page). Movie night everywhere (glossary fix 16).
 - Switch user: TV "Switch user" (details "Users · PINs" and "Other users and servers"); phone "Switch account".
 - Servers: "Servers" in Settings, "Server addresses" on the offline screen. Both right (the page is the
   server's addresses); the Settings line can say "Servers and addresses".
