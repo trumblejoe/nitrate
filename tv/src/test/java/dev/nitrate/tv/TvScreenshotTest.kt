@@ -2571,6 +2571,20 @@ class TvScreenshotTest {
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(40.dp)) { dev.nitrate.tv.ui.details.MixPanel(dev.nitrate.testing.SampleMix.film) }
     }
 
+    /** A film's page with its Mix measured, in the Poster look (the page from the owner's photos). */
+    private fun mixPage(name: String, act: () -> Unit) = shoot(name, setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).mixReports = mapOf("m1" to dev.nitrate.testing.SampleMix.film)
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.POSTER.style))
+    }, act = act) { c ->
+        dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
+    }
+
+    /** Moving along the buttons keeps the page at its top: the title and facts whole, never scrolled part away. */
+    @Test fun detailsAlongTheButtons() = mixPage("tv-details-along-buttons") { press("right", "right") }
+
+    /** Down to the Mix panel: the page moves by the whole section, the panel whole below the screen's top, no buttons cut in half above it. */
+    @Test fun detailsDownToMix() = mixPage("tv-details-down-to-mix") { press("down", "down") }
+
     private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
 
     /** The player's subtitle list: each track's labels as pills (kind from what it holds), its own title underneath. */
