@@ -37,7 +37,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Trakt sync in the app, per person.
 - Android film-motion measurement through the camera's high-speed mode.
 - The TV asking a phone to check when Nitrate isn't open on it (a notification through the Companion).
-- Cohesion audit (December 2026): what remains is in `docs/map.md` "Problems to fix" (problem 17); each is removed there when done.
+- iPhone player's Chapters, Lyrics, Write, Find subtitles, Play on and Send a report (December 2026): compiled on Linux, not yet tried on a real iPhone.
 - TV sections as one switcher at the page's top corner ("Films / Recommended", ◀▶ to step, OK for a list) instead of in the menu (direction B of the sections redesign).
 - TV sections as menu stops of their own ("Films · All"), libraries made groups automatically (direction C of the sections redesign).
 - In-task tabs (phone Live TV, Manage item, Server admin, the writing story tabs, the page editor's row builder) looked at with the same eye as page sections.

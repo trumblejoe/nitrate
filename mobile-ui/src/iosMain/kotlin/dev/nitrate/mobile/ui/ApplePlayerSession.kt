@@ -45,6 +45,7 @@ import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.apple_player_session_bad_address
+import dev.nitrate.mobile.ui.res.player_ios_device_hardware
 import dev.nitrate.mobile.ui.res.apple_player_session_download_failed
 import dev.nitrate.mobile.ui.res.apple_player_session_download_file_missing
 import dev.nitrate.mobile.ui.res.apple_player_session_download_gone
@@ -573,6 +574,50 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     fun togglePlay() {
         if (usingMpv) mpv?.let { if (it.isPaused()) it.play() else it.pause() }
         else if (player.rate == 0f) player.play() else player.pause()
+    }
+
+    /** Jumps by [deltaMs] from here (the writing pane's playback keys). */
+    fun seekBy(deltaMs: Long) = seekTo((currentMs() + deltaMs).coerceAtLeast(0))
+
+    /** What the writing pane's playback keys drive (play/pause, jumps), as on the phone and the PC. */
+    val controls = object : dev.nitrate.core.plugins.PlaybackControls {
+        override val isPlaying get() = !paused()
+        override fun togglePlay() = this@ApplePlayerSession.togglePlay()
+        override fun seekBy(deltaMs: Long) = this@ApplePlayerSession.seekBy(deltaMs)
+    }
+
+    /**
+     * After More → Find subtitles had the server download one: the server's subtitle list read again
+     * and playing carries on from here with the new subtitle in [language] (or the first new one),
+     * the audio and version as they were (a new play session, as a track change makes).
+     */
+    fun reloadWithNewSubtitle(language: String?) {
+        val p = _plan.value ?: return
+        if (download != null) return
+        val before = p.source.streams.filter { it.kind == StreamKind.SUBTITLE }.map { it.index }.toSet()
+        val at = currentMs()
+        scope.launch {
+            val source = runCatching { server.mediaSource(p.itemId) }.getOrNull()
+            val added = source?.streams?.filter { it.kind == StreamKind.SUBTITLE && it.index !in before }
+                ?.let { list -> list.firstOrNull { it.language.equals(language, ignoreCase = true) } ?: list.firstOrNull() }
+            runCatching { play(p.itemId, at, p.audioIndex, added?.index ?: p.subtitleIndex) }
+                .onFailure { _error.value = getString(Res.string.apple_player_session_track_failed, it.said().toString()) }
+        }
+    }
+
+    /** This playback for a report (More → Send a report…): what was played and how, with mpv's readings when it plays. */
+    suspend fun report(): dev.nitrate.android.PlayerReport {
+        val m = mpv?.takeIf { usingMpv }
+        val decoding = m?.let { dev.nitrate.core.playback.MpvDecoding.read { name -> it.property(name) } }
+        val apple = dev.nitrate.core.playback.Decoders.APPLE_PLAYER.string()
+        return dev.nitrate.android.PlayerReport(
+            item = _item.value,
+            plan = _plan.value,
+            videoDecoder = if (m == null) apple else decoding?.let { dev.nitrate.core.playback.Decoders.mpvPicture(it, getString(Res.string.player_ios_device_hardware))?.string() },
+            audioDecoder = if (m == null) apple else decoding?.let { dev.nitrate.core.playback.Decoders.mpvSound(it)?.string() },
+            events = emptyList(),
+            error = _error.value?.let { dev.nitrate.core.words.Words.plain(it) },
+        )
     }
 
     /** Pauses (the sleep timer, "Pause too" in a Group Watch Session). */

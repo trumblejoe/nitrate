@@ -91,10 +91,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 
 ### Problems to fix
 
-Numbers stay as first listed, so a problem keeps its number when others are done (done: 1–16, 18–20).
-
-17. **iPhone's player lacks parts of the others** (from `Player.ios.kt`, not run): no Chapters, Lyrics, Write,
-    Find subtitles or Play on another device were found. Fix or record each in `docs/features/ios.md`.
+All twenty are done; numbers stayed as first listed while they were worked through.
 
 ### Same feature, different names (one line each; the glossary holds the chosen word)
 

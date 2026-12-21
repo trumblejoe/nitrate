@@ -676,6 +676,17 @@
     <string name="player_ios_audio">Audio</string>
     <string name="player_ios_subtitles">Subtitles</string>
     <string name="player_ios_more">More</string>
+    <string name="player_ios_chapters">Chapters</string>
+    <string name="player_ios_lyrics">Lyrics</string>
+    <string name="player_ios_hide_lyrics">Hide lyrics</string>
+    <string name="player_ios_write">Write beside the video</string>
+    <string name="player_ios_find_subtitles">Find subtitles</string>
+    <string name="player_ios_find_subtitles_more">Find subtitles…</string>
+    <string name="player_ios_find_subtitles_detail">Search the server's subtitle providers</string>
+    <string name="player_ios_play_on">Play on</string>
+    <string name="player_ios_play_on_more">Play on…</string>
+    <string name="player_ios_play_on_detail">Carry on watching on a TV or another device</string>
+    <string name="player_ios_send_report">Send a report…</string>
     <string name="player_ios_keeps_buffering">It keeps buffering</string>
     <string name="player_ios_play">Play</string>
     <string name="player_ios_pause">Pause</string>
