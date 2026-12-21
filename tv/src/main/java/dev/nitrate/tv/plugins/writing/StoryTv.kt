@@ -46,6 +46,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -73,10 +75,12 @@ import dev.nitrate.core.writing.story.RecordTypes
 import dev.nitrate.core.writing.story.Ref
 import dev.nitrate.core.writing.story.SceneStatus
 import dev.nitrate.core.writing.story.Story
+import dev.nitrate.core.writing.story.references
 import dev.nitrate.core.writing.story.StoryColors
 import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
 import dev.nitrate.tv.R
+import dev.nitrate.android.writing.renameCharacter
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -84,7 +88,7 @@ import java.util.Date
 import java.util.UUID
 
 /** Which story screen the TV editor shows beside (or instead of) the script. */
-internal enum class StoryTvTab { SCENES, LISTS, MAP, ACTIVITY }
+internal enum class StoryTvTab { SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY }
 
 private val timeFormat: DateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
 private fun whenText(ms: Long) = if (ms > 0) timeFormat.format(Date(ms)) else ""
@@ -96,6 +100,8 @@ private sealed interface Open {
     data class Scene(val id: String) : Open
     data class Entry(val id: String, val listId: String) : Open
     data class Version(val activity: Activity) : Open
+    data class Draft(val id: String) : Open
+    data class Idea(val idea: dev.nitrate.core.writing.story.Idea?) : Open
 }
 
 /**
@@ -104,16 +110,36 @@ private sealed interface Open {
  * from a scene, entry or version returns to its list.
  */
 @Composable
-internal fun StoryTvPanel(ctx: StoryContext, tab: StoryTvTab, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StoryTvPanel(
+    ctx: StoryContext,
+    tab: StoryTvTab,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    today: String = "",
+    goal: TvGoal? = null,
+    onExport: (String, dev.nitrate.core.writing.ExportFormat) -> Unit = { _, _ -> },
+) {
     var open by remember(tab) { mutableStateOf<Open>(Open.Nothing) }
+    var cards by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = open != Open.Nothing) { open = Open.Nothing }
     Box(modifier) {
         when (val o = open) {
             is Open.Scene -> SceneDetail(ctx, o.id) { open = Open.Nothing }
             is Open.Entry -> EntryDetail(ctx, o.id, o.listId) { open = Open.Nothing }
             is Open.Version -> VersionView(ctx, o.activity) { open = Open.Nothing }
+            is Open.Draft -> DraftTv(ctx, o.id, onExport) { open = Open.Nothing }
+            is Open.Idea -> IdeaTv(ctx, o.idea) { open = Open.Nothing }
             Open.Nothing -> when (tab) {
-                StoryTvTab.SCENES -> ScenesTv(ctx) { open = Open.Scene(it) }
+                StoryTvTab.SCENES -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!cards, { cards = false }) { Text(stringResource(R.string.story_tv_tools_view_list)) }
+                        FilterChip(cards, { cards = true }) { Text(stringResource(R.string.story_tv_tools_view_cards)) }
+                    }
+                    if (cards) CardsTv(ctx, onOpen = { open = Open.Scene(it) }, onIdea = { open = Open.Idea(it) })
+                    else ScenesTv(ctx) { open = Open.Scene(it) }
+                }
+                StoryTvTab.DRAFTS -> DraftsTv(ctx, today) { open = Open.Draft(it.id) }
+                StoryTvTab.REPORTS -> goal?.let { ReportsTv(ctx, it) }
                 StoryTvTab.LISTS -> ListsTv(ctx) { e -> open = Open.Entry(e.id, e.listId) }
                 StoryTvTab.MAP -> MapTv(ctx) { ref ->
                     open = if (ref.kind == Ref.Kind.SCENE) Open.Scene(ref.id)
@@ -130,6 +156,9 @@ internal fun StoryTvPanel(ctx: StoryContext, tab: StoryTvTab, onBack: () -> Unit
 @Composable
 private fun ScenesTv(ctx: StoryContext, onOpen: (String) -> Unit) {
     val first = remember { FocusRequester() }
+    val focusers = remember { mutableMapOf<String, FocusRequester>() }
+    var refocus by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(refocus, ctx.text) { refocus?.let { id -> runCatching { focusers[id]?.requestFocus() } }; refocus = null }
     var adding by remember { mutableStateOf(false) }
     var heading by remember { mutableStateOf("INT. ") }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -160,7 +189,15 @@ private fun ScenesTv(ctx: StoryContext, onOpen: (String) -> Unit) {
                     )
                     if (facts.isNotEmpty()) Text(facts.joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
-                modifier = if (scene.index == 0) Modifier.focusRequester(first) else Modifier,
+                modifier = (if (scene.index == 0) Modifier.focusRequester(first) else Modifier)
+                    .then(scene.id?.let { Modifier.focusRequester(focusers.getOrPut(it) { FocusRequester() }) } ?: Modifier)
+                    .onPreviewKeyEvent { e ->
+                        // Ctrl with Up or Down moves the scene (keyboards).
+                        if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || scene.id == null) return@onPreviewKeyEvent false
+                        val to = when (e.key) { Key.DirectionUp -> scene.index - 1; Key.DirectionDown -> scene.index + 1; else -> return@onPreviewKeyEvent false }
+                        if (to in ctx.scenes.indices) { Outline.move(ctx.text, scene.id!!, if (to > scene.index) to + 1 else to)?.let(ctx.applyText); refocus = scene.id }
+                        true
+                    },
             )
         }
     }
@@ -213,6 +250,11 @@ private fun SceneDetail(ctx: StoryContext, sceneId: String, onDone: () -> Unit) 
             if (s.characters.isNotEmpty()) Text(stringResource(R.string.story_tv_speaking, s.characters.joinToString()), style = MaterialTheme.typography.bodyMedium)
             s.location?.let { Text(stringResource(R.string.story_tv_where, it), style = MaterialTheme.typography.bodyMedium) }
         }
+        val refs = ctx.story.references().filter { it.sceneId == sceneId }
+        if (refs.isNotEmpty()) {
+            Text(stringResource(R.string.marks_tv_references), style = MaterialTheme.typography.labelLarge)
+            refs.forEach { ReferenceRowTv(ctx, it) }
+        }
         CommentsTv(ctx, "scene:$sceneId")
         ctx.history?.let { HistoryTv(ctx, it, Story.sceneRecordId(sceneId), RecordTypes.SCENE, sceneId) }
     }
@@ -228,12 +270,15 @@ private fun ListsTv(ctx: StoryContext, onOpen: (StoryEntry) -> Unit) {
     var adding by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
     val first = remember { FocusRequester() }
-    val list = lists.firstOrNull { it.id == listId } ?: lists.firstOrNull()
+    // The script's reference clips sit beside its lists.
+    var showReferences by remember { mutableStateOf(false) }
+    val list = (lists.firstOrNull { it.id == listId } ?: lists.firstOrNull()).takeIf { !showReferences }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(lists, key = { it.id }) { l ->
-                FilterChip(l.id == list?.id, { listId = l.id }, modifier = if (l.id == list?.id) Modifier.focusRequester(first) else Modifier) { Text(l.name) }
+                FilterChip(l.id == list?.id, { listId = l.id; showReferences = false }, modifier = if (l.id == list?.id) Modifier.focusRequester(first) else Modifier) { Text(l.name) }
             }
+            item { FilterChip(showReferences, { showReferences = true }, modifier = if (showReferences) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.marks_tv_references)) } }
             item { OutlinedButton(onClick = { adding = "list"; name = "" }) { Text(stringResource(R.string.story_tv_add_list)) } }
             item { OutlinedButton(onClick = { adding = "entry"; name = "" }, enabled = list != null) { Text(stringResource(R.string.story_tv_add_entry, list?.name ?: stringResource(R.string.story_tv_entry))) } }
         }
@@ -251,6 +296,7 @@ private fun ListsTv(ctx: StoryContext, onOpen: (StoryEntry) -> Unit) {
                 OutlinedButton(onClick = { adding = null }) { Text(stringResource(R.string.story_tv_cancel)) }
             }
         }
+        if (showReferences) ReferencesTv(ctx, modifier = Modifier.weight(1f))
         if (list != null) LazyColumn(Modifier.weight(1f)) {
             items(ctx.story.listItems(list, ctx.scenes), key = { it.id }) { e ->
                 val scenes = ctx.story.scenesOf(e, list, ctx.scenes).size
@@ -278,6 +324,8 @@ private fun EntryDetail(ctx: StoryContext, entryId: String, listId: String, onDo
     var linking by remember { mutableStateOf(false) }
     var label by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var newName by remember(entryId) { mutableStateOf(entry.name) }
     val first = remember { FocusRequester() }
     val ref = Ref.entry(entryId)
     val res = LocalContext.current.resources
@@ -289,10 +337,22 @@ private fun EntryDetail(ctx: StoryContext, entryId: String, listId: String, onDo
             OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.story_tv_back)) }
             Button(onClick = { ctx.changeStory(listOf(Story.setEntry(entryId, listId, name.trim(), notes))) }, enabled = name.isNotBlank() && (name != entry.name || notes != entry.notes)) { Text(stringResource(R.string.story_tv_save)) }
             OutlinedButton(onClick = { linking = !linking }) { Text(if (linking) stringResource(R.string.story_tv_cancel_link) else stringResource(R.string.story_tv_add_link)) }
+            // A character's name changes in the script too: every cue and mention.
+            if (list?.kind == ListKind.CHARACTERS) OutlinedButton(onClick = { renaming = !renaming }) { Text(stringResource(R.string.find_tv_rename_everywhere)) }
             entry.record?.let { r ->
                 OutlinedButton(onClick = { if (confirmDelete) { ctx.changeStory(listOf(Story.deleteRecord(r))); onDone() } else confirmDelete = true }) {
                     Text(if (confirmDelete) stringResource(R.string.story_tv_delete_confirm) else stringResource(R.string.story_tv_delete))
                 }
+            }
+        }
+        if (renaming) {
+            TvTextField(newName, { newName = it }, stringResource(R.string.find_tv_new_name))
+            val preview = remember(ctx.text, entry.name, newName) { dev.nitrate.core.writing.FindReplace.renameCharacter(ctx.text, entry.name, newName, ctx.story) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Button(onClick = { ctx.renameCharacter(entry.name, newName); renaming = false }, enabled = newName.isNotBlank() && newName.trim() != entry.name) {
+                    Text(stringResource(R.string.find_tv_rename))
+                }
+                Text(stringResource(R.string.find_tv_rename_preview, preview.cues, preview.mentions), style = MaterialTheme.typography.bodySmall)
             }
         }
         TvTextField(name, { name = it }, stringResource(R.string.story_tv_name))

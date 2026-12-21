@@ -50,9 +50,11 @@ object Fountain {
                 // Inside a dialogue block until the next blank line.
                 previous in DIALOGUE_BLOCK && line.startsWith("(") -> Element.PARENTHETICAL
                 previous in DIALOGUE_BLOCK -> Element.DIALOGUE
-                blank(i - 1) && SCENE.containsMatchIn(line) -> Element.SCENE_HEADING
+                // A heading has a blank line either side (a forced one, ".", needs neither).
+                blank(i - 1) && blank(i + 1) && SCENE.containsMatchIn(line) -> Element.SCENE_HEADING
                 blank(i - 1) && blank(i + 1) && isUpper(line) && line.endsWith("TO:") -> Element.TRANSITION
-                blank(i - 1) && !blank(i + 1) && isUpper(line.substringBefore('(')) -> Element.CHARACTER
+                // "INT. HOUSE" with text right under it is action, not a name with dialogue.
+                blank(i - 1) && !blank(i + 1) && isUpper(line.substringBefore('(')) && !SCENE.containsMatchIn(line) -> Element.CHARACTER
                 else -> Element.ACTION
             }
         }
@@ -75,17 +77,88 @@ object Fountain {
         val lines = text.split('\n')
         val elements = classify(text)
         var count = 0
-        for ((i, e) in elements.withIndex()) {
-            count += when (e) {
-                Element.TITLE_PAGE, Element.NOTE, Element.BONEYARD, Element.SECTION, Element.SYNOPSIS -> 0
-                Element.BLANK -> 1
-                else -> maxOf(1, (lines[i].trim().length + width(e) - 1) / width(e))
-            }
-        }
+        for ((i, e) in elements.withIndex()) count += printedLines(e, lines[i])
         return count / 55.0
     }
 
+    /** Lines one line of the script takes on the page, roughly (0 for what doesn't print). */
+    internal fun printedLines(e: Element, line: String): Int = when (e) {
+        Element.TITLE_PAGE, Element.NOTE, Element.BONEYARD, Element.SECTION, Element.SYNOPSIS -> 0
+        Element.BLANK -> 1
+        else -> maxOf(1, (dev.nitrate.core.writing.story.Outline.stripMarkers(line).trim().length + width(e) - 1) / width(e))
+    }
+
     fun wordCount(text: String) = dev.nitrate.core.writing.story.Outline.stripMarkers(text).split(Regex("\\s+")).count { w -> w.any { it.isLetterOrDigit() } }
+
+    /** A run of emphasis in a line: [start] to [end] (exclusive) with its marks, so editors can style it in place. */
+    data class Emphasis(val start: Int, val end: Int, val mark: String) {
+        val bold get() = mark == "**" || mark == "***"
+        val italic get() = mark == "*" || mark == "***"
+        val underline get() = mark == "_"
+    }
+
+    /** Fountain emphasis in one line (`*italic*`, `**bold**`, `***bold italic***`, `_underline_`), outer runs before the ones inside them. */
+    fun emphasis(line: String): List<Emphasis> {
+        val out = mutableListOf<Emphasis>()
+        fun scan(from: Int, to: Int) {
+            var k = from
+            while (k < to) {
+                val c = line[k]
+                if (c == '\\') {
+                    k += 2
+                    continue
+                }
+                if (c == '*' || c == '_') {
+                    val mark = markAt(line, k)
+                    val close = closeOf(line, k + mark.length, mark, to)
+                    if (close >= 0) {
+                        out += Emphasis(k, close + mark.length, mark)
+                        scan(k + mark.length, close)
+                        k = close + mark.length
+                        continue
+                    }
+                }
+                k++
+            }
+        }
+        scan(0, line.length)
+        return out
+    }
+
+    private fun runLength(s: String, at: Int, limit: Int): Int {
+        var n = 0
+        while (at + n < limit && s[at + n] == s[at]) n++
+        return n
+    }
+
+    /** The emphasis mark that starts at [at]: "_", or one to three stars. */
+    internal fun markAt(s: String, at: Int): String = if (s[at] == '_') "_" else "*".repeat(minOf(3, runLength(s, at, s.length)))
+
+    /**
+     * Where [mark], opened just before [from], closes before [limit], or -1: the mark has to touch
+     * text on both sides ("5 * 3 * 2" isn't emphasis), and runs opened inside it close first.
+     */
+    internal fun closeOf(s: String, from: Int, mark: String, limit: Int = s.length): Int {
+        if (from >= limit || s[from].isWhitespace()) return -1
+        var j = from
+        while (j < limit) {
+            val c = s[j]
+            when {
+                c == '\\' -> j += 2
+                c == mark[0] && j > from && !s[j - 1].isWhitespace() && runLength(s, j, limit) >= mark.length -> return j
+                c == '*' || c == '_' -> {
+                    val inner = markAt(s, j)
+                    val close = closeOf(s, j + inner.length, inner, limit)
+                    j = if (close >= 0) close + inner.length else j + runLength(s, j, limit)
+                }
+                else -> j++
+            }
+        }
+        return -1
+    }
+
+    /** A scene number written at the end of a heading ("INT. HOUSE - DAY #12A#"). */
+    internal val SCENE_NUMBER = Regex("""\s*#([^#\s]+)#\s*$""")
 
     /** Rewrites one line as [element], for the element shortcuts. */
     fun convertLine(line: String, element: Element): String {

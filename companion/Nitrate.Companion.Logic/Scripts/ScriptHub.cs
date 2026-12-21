@@ -16,11 +16,20 @@ public class ScriptHub
     /// <summary>Most people invited to one script.</summary>
     public const int MaxMembers = 20;
 
-    /// <summary>Changes kept per script for apps catching up.</summary>
+    /// <summary>Changes kept in memory per script; apps further behind catch up from the stored history.</summary>
     public const int KeptEdits = 2_000;
+
+    /// <summary>Most changes in one answer to an app catching up from the stored history; it asks again for the rest.</summary>
+    public const int CatchUpPage = 2_000;
+
+    /// <summary>How often (in versions) the script is kept whole, so an old version is replayed from near it rather than from the start.</summary>
+    public const int CheckpointEvery = 1_000;
 
     /// <summary>How long someone counts as here after they last said where their cursor is.</summary>
     public static readonly TimeSpan PresenceLifetime = TimeSpan.FromSeconds(45);
+
+    /// <summary>The longest reading-together state kept on someone's presence.</summary>
+    public const int MaxReadingLength = 4_000;
 
     private readonly IScriptStorage _storage;
     private readonly TimeProvider _time;
@@ -200,9 +209,10 @@ public class ScriptHub
                 {
                     text = TextOps.Apply(script.Text, ops!.Value);
                 }
-                catch (ArgumentException e)
+                catch (ArgumentException)
                 {
-                    throw new ScriptException(ScriptError.Invalid, Said.It("script_change_unreadable", "The change could not be applied: " + e.Message, e.Message));
+                    // The reason is for developers (it names offsets and lengths), never for the screen.
+                    throw new ScriptException(ScriptError.Invalid, Said.It("script_change_unreadable", "The change could not be applied."));
                 }
 
                 if (text.Length > MaxLength)
@@ -234,11 +244,16 @@ public class ScriptHub
 
             if (cursor is { } c)
             {
-                live.Presence[userId] = new Presence(userId, c, script.Version, now);
+                live.Presence[userId] = new Presence(userId, c, script.Version, now, live.Presence.GetValueOrDefault(userId)?.Reading);
             }
 
             _storage.Save(script);
             _storage.AppendLog(script.Id, edit);
+            if (script.Version % CheckpointEvery == 0)
+            {
+                _storage.SaveCheckpoint(script.Id, new ScriptCheckpoint(script.Version, script.Text, CloneRecords(script.Records)));
+            }
+
             live.Wake();
             return (EditOutcome.Accepted, script.Version);
         }
@@ -255,7 +270,11 @@ public class ScriptHub
         return _storage.ReadLog(id, fromVersion, Math.Clamp(limit, 1, 5_000));
     }
 
-    /// <summary>The text and story data as they were at <paramref name="version"/> (replayed from the full history).</summary>
+    /// <summary>
+    /// The text and story data as they were at <paramref name="version"/>: replayed from the
+    /// latest checkpoint before it (or the start), keeping the checkpoints it passes that weren't
+    /// kept yet (scripts from before checkpoints).
+    /// </summary>
     public (string Text, Dictionary<string, StoredRecord> Records) At(Guid id, Guid userId, long version)
     {
         StoredScript script;
@@ -269,8 +288,16 @@ public class ScriptHub
         }
 
         var text = script.InitialText;
-        var records = script.InitialRecords.ToDictionary(r => r.Key, r => r.Value.Clone());
+        var records = CloneRecords(script.InitialRecords);
         long from = 1;
+        if (_storage.ReadCheckpoint(id, version) is { } checkpoint)
+        {
+            text = checkpoint.Text;
+            records = CloneRecords(checkpoint.Records);
+            from = checkpoint.Version + 1;
+        }
+
+        var lastCheckpoint = from - 1;
         while (from <= version)
         {
             var page = _storage.ReadLog(id, from, 2_000);
@@ -289,6 +316,12 @@ public class ScriptHub
                 if (e.Records is { Count: > 0 })
                 {
                     ApplyRecords(records, e.Records, e.UserId, e.At);
+                }
+
+                if (e.Version % CheckpointEvery == 0 && e.Version > lastCheckpoint)
+                {
+                    _storage.SaveCheckpoint(id, new ScriptCheckpoint(e.Version, text, CloneRecords(records)));
+                    lastCheckpoint = e.Version;
                 }
             }
 
@@ -393,13 +426,16 @@ public class ScriptHub
         return close < 0 ? null : text[(marker + 8)..close];
     }
 
-    /// <summary>Says where <paramref name="userId"/>'s cursor is, for the others.</summary>
-    public void SetPresence(Guid id, Guid userId, int cursor, long version)
+    /// <summary>
+    /// Says where <paramref name="userId"/>'s cursor is, for the others, and what they share while
+    /// reading together (<paramref name="reading"/>; too long and it's dropped).
+    /// </summary>
+    public void SetPresence(Guid id, Guid userId, int cursor, long version, string? reading = null)
     {
         lock (_lock)
         {
             var live = Find(id, userId);
-            live.Presence[userId] = new Presence(userId, cursor, version, _time.GetUtcNow());
+            live.Presence[userId] = new Presence(userId, cursor, version, _time.GetUtcNow(), reading is { Length: <= MaxReadingLength } ? reading : null);
             live.Wake();
         }
     }
@@ -407,22 +443,41 @@ public class ScriptHub
     /// <summary>
     /// Changes after <paramref name="after"/>, waiting up to <paramref name="wait"/> when there are
     /// none. Anything else happening (a cursor moving, someone invited) also answers, once the
-    /// page's stamp is past <paramref name="seen"/>. Throws <see cref="ScriptError.Gone"/> when
-    /// the changes asked for are no longer kept.
+    /// page's stamp is past <paramref name="seen"/>. An app further behind than memory holds gets
+    /// the next changes from the stored history; <see cref="ScriptError.Gone"/> only when even
+    /// that lacks them.
     /// </summary>
     public async Task<EditsPage> WaitAsync(Guid id, Guid userId, long after, long? seen, TimeSpan wait, CancellationToken cancellationToken)
     {
         Task changed;
+        EditsPage? behind = null;
         lock (_lock)
         {
             var live = Find(id, userId);
             var page = PageOf(live, userId, after);
-            if (page.Edits.Count > 0 || wait <= TimeSpan.Zero || (seen is { } stamp && live.Stamp > stamp))
+            if (page is null)
+            {
+                // Further behind than memory holds: the rest comes from the stored history, read
+                // outside the lock. The app applies what it gets and asks again from there.
+                behind = new EditsPage(Array.Empty<StoredEdit>(), live.Script.Version, Others(live, userId), live.Stamp);
+            }
+            else if (page.Edits.Count > 0 || wait <= TimeSpan.Zero || (seen is { } stamp && live.Stamp > stamp))
             {
                 return page;
             }
 
             changed = live.Changed.Task;
+        }
+
+        if (behind is not null)
+        {
+            var stored = _storage.ReadLog(id, after + 1, CatchUpPage);
+            if (stored.Count == 0 || stored[0].Version != after + 1)
+            {
+                throw new ScriptException(ScriptError.Gone, Said.It("script_those_changes_no_longer_kept", "Those changes are no longer kept; load the script again."));
+            }
+
+            return behind with { Edits = stored };
         }
 
         try
@@ -436,7 +491,8 @@ public class ScriptHub
 
         lock (_lock)
         {
-            return PageOf(Find(id, userId), userId, after);
+            var live = Find(id, userId);
+            return PageOf(live, userId, after) ?? new EditsPage(Array.Empty<StoredEdit>(), live.Script.Version, Others(live, userId), live.Stamp);
         }
     }
 
@@ -452,7 +508,8 @@ public class ScriptHub
         }
     }
 
-    private EditsPage PageOf(Live live, Guid userId, long after)
+    /// <summary>Changes after <paramref name="after"/> from memory, or null when they start before what memory holds.</summary>
+    private EditsPage? PageOf(Live live, Guid userId, long after)
     {
         var script = live.Script;
         if (after > script.Version || after < 0)
@@ -463,14 +520,21 @@ public class ScriptHub
         var oldestKept = script.Edits.Count > 0 ? script.Edits[0].Version : script.Version + 1;
         if (after < script.Version && after + 1 < oldestKept)
         {
-            throw new ScriptException(ScriptError.Gone, Said.It("script_those_changes_no_longer_kept", "Those changes are no longer kept; load the script again."));
+            return null;
         }
 
-        var now = _time.GetUtcNow();
         var edits = script.Edits.Where(e => e.Version > after).ToList();
-        var presence = live.Presence.Values.Where(p => p.UserId != userId && now - p.SeenAt < PresenceLifetime).ToList();
-        return new EditsPage(edits, script.Version, presence, live.Stamp);
+        return new EditsPage(edits, script.Version, Others(live, userId), live.Stamp);
     }
+
+    private List<Presence> Others(Live live, Guid userId)
+    {
+        var now = _time.GetUtcNow();
+        return live.Presence.Values.Where(p => p.UserId != userId && now - p.SeenAt < PresenceLifetime).ToList();
+    }
+
+    private static Dictionary<string, StoredRecord> CloneRecords(Dictionary<string, StoredRecord> records) =>
+        records.ToDictionary(r => r.Key, r => r.Value.Clone());
 
     private Live Find(Guid id, Guid userId)
     {

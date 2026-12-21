@@ -2449,6 +2449,92 @@ class TvScreenshotTest {
         dev.nitrate.tv.plugins.writing.StoryTvPanel(storyContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.SCENES, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
     }
 
+    private fun toolsContext() = storyContext().let {
+        dev.nitrate.android.writing.StoryContext(
+            text = dev.nitrate.testing.SampleStory.revisedText, scenes = dev.nitrate.core.writing.story.Outline.scenes(dev.nitrate.testing.SampleStory.revisedText),
+            story = dev.nitrate.testing.SampleStory.toolsStory, selfId = it.selfId, selfName = it.selfName, people = it.people,
+            changeStory = {}, applyText = {}, openInScript = {}, history = null,
+        )
+    }
+
+    /** Scenes as index cards, with Move cards and an idea card. */
+    @Test fun storyCards() = shoot("tv-story-cards", act = {
+        compose.onNodeWithText("Cards").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }) {
+        dev.nitrate.tv.plugins.writing.StoryTvPanel(toolsContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.SCENES, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
+    }
+
+    @Test fun storyDrafts() = shoot("tv-story-drafts") {
+        dev.nitrate.tv.plugins.writing.StoryTvPanel(toolsContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.DRAFTS, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp), today = "2026-12-21")
+    }
+
+    @Test fun storyReports() = shoot("tv-story-reports") {
+        val days = listOf(dev.nitrate.core.writing.WritingDay("2026-12-20", words = 610), dev.nitrate.core.writing.WritingDay("2026-12-21", words = 240))
+        dev.nitrate.tv.plugins.writing.StoryTvPanel(
+            toolsContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.REPORTS, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp), today = "2026-12-21",
+            goal = dev.nitrate.tv.plugins.writing.TvGoal(500, dev.nitrate.core.writing.GoalUnit.WORDS, days, "2026-12-21") { _, _ -> },
+        )
+    }
+
+    /** Find and replace above the script, on the second match. */
+    @Test fun storyFind() = shoot("tv-story-find") {
+        val text = dev.nitrate.testing.SampleStory.revisedText
+        val state = androidx.compose.runtime.remember { dev.nitrate.tv.plugins.writing.TvFindState().apply { query = "the"; replacement = "a" } }
+        val second = dev.nitrate.core.writing.FindReplace.find(text, state.q)[1]
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(40.dp)) {
+            dev.nitrate.tv.plugins.writing.FindTv(state, text, androidx.compose.ui.text.TextRange(second.first, second.last + 1), onSelect = {}, onReplace = { _, _ -> }, onClose = {})
+        }
+    }
+
+    /** A table read: someone leading one to join, and this user's own line waiting for them. */
+    @Test fun storyTableRead() = shoot("tv-story-table-read") {
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val reader = androidx.compose.runtime.remember { dev.nitrate.android.writing.TableReader(TvScreenshotSpeech, scope, TvScreenshotReadingLink) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            val text = dev.nitrate.testing.SampleStory.revisedText
+            reader.setScript(text)
+            val lines = dev.nitrate.core.writing.TableRead.lines(text)
+            val mine = lines.indexOfFirst { it.speaker != null }
+            reader.takePart(lines[mine].speaker!!, true)
+            reader.goTo(mine)
+        }
+        dev.nitrate.tv.plugins.writing.TableReadTv(reader, together = true, modifier = Modifier.fillMaxSize().padding(40.dp))
+    }
+
+    private object TvScreenshotSpeech : dev.nitrate.android.writing.Speech {
+        override suspend fun voices() = listOf(dev.nitrate.android.writing.Voice("n", "Narrator voice", "en-US"), dev.nitrate.android.writing.Voice("a", "Voice A", "en-US"))
+        override suspend fun say(text: String, voice: String?, rate: Float) = true
+        override fun stop() = Unit
+    }
+
+    private object TvScreenshotReadingLink : dev.nitrate.android.writing.ReadingLink {
+        override val selfId = "me"
+        override val readers = kotlinx.coroutines.flow.MutableStateFlow(listOf(dev.nitrate.android.writing.Reader("u2", "Sam", dev.nitrate.core.writing.ReadingPresence(leads = true, line = 3))))
+        override fun share(reading: dev.nitrate.core.writing.ReadingPresence?) = Unit
+    }
+
+    private fun marksContext() = toolsContext().let { c ->
+        val ids = c.scenes.mapNotNull { it.id }
+        val story = c.story
+            .apply(dev.nitrate.core.writing.story.Marks.bookmark("bm1", "Jo's confession", ids[1], ""), "user-1", "joe", 1)
+            .apply(dev.nitrate.core.writing.story.Marks.bookmark("bm2", "Rewrite this ending", ids.last(), ""), "user-1", "joe", 2)
+            .apply(dev.nitrate.core.writing.story.Marks.reference("r1", "item-1", "Night Diner", 3_723_000, "The neon under the sign, for the opening", ids[0], "Sam"), "u2", "Sam", 3)
+        dev.nitrate.android.writing.StoryContext(c.text, c.scenes, story, c.selfId, c.selfName, c.people, changeStory = {}, applyText = {}, openInScript = {}, history = null, playReference = {})
+    }
+
+    /** Jump to on TV: the bookmarks, with nothing typed yet. */
+    @Test fun storyJump() = shoot("tv-story-jump") {
+        dev.nitrate.tv.plugins.writing.JumpTv(marksContext(), onGo = {}, onCancel = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
+    }
+
+    /** Saving the moment playing beside the script as a reference, and the script's references. */
+    @Test fun storyReferences() = shoot("tv-story-references") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(40.dp)) {
+            dev.nitrate.tv.plugins.writing.MomentTv(marksContext(), "item-1", "Night Diner", 3_723_000, marksContext().scenes[1].start, onDone = {})
+            dev.nitrate.tv.plugins.writing.ReferencesTv(marksContext(), modifier = Modifier.weight(1f))
+        }
+    }
+
     @Test fun storyMap() = shoot("tv-story-map") {
         dev.nitrate.tv.plugins.writing.StoryTvPanel(storyContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.MAP, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
     }

@@ -680,6 +680,8 @@
     <string name="writing_editor_failed">Failed: %1$s</string>
     <string name="writing_editor_could_not_open">Could not open: %1$s</string>
     <string name="writing_editor_new">New</string>
+    <string name="writing_editor_export_pdf">Export PDF</string>
+    <string name="writing_editor_export_fdx">Export .fdx (Final Draft)</string>
     <string name="writing_editor_export_fadein">Export .fadein</string>
     <string name="writing_editor_export_fountain">Export .fountain</string>
     <string name="writing_editor_import">Import</string>
@@ -706,10 +708,14 @@
     <string name="writing_editor_key_save">Save now (it also saves as you type)</string>
     <string name="writing_editor_key_new">New document</string>
     <string name="writing_editor_key_documents">Documents</string>
+    <string name="writing_editor_key_enter">End the line, with the blank lines the script needs</string>
+    <string name="writing_editor_key_tab">Take the first suggestion, or change the line\'s element</string>
+    <string name="writing_editor_key_shift_tab">Change the line\'s element the other way</string>
+    <string name="writing_editor_key_escape">Hide the suggestions</string>
     <string name="writing_editor_key_play_pause">Play / pause the video</string>
     <string name="writing_editor_key_seek">Back 10 s / forward 30 s</string>
     <string name="writing_editor_key_hide">Hide the writing pane</string>
-    <string name="writing_editor_help">Write in Fountain: plain text that screenwriting apps open as a formatted script. Export .fadein to open it directly in Fade In (desktop or mobile), or .fountain for other apps. Scene headings start with INT. or EXT., characters are in capitals above their dialogue.</string>
+    <string name="writing_editor_help">Write in Fountain: plain text that screenwriting apps open as a formatted script. Export a PDF to send or print it, .fdx to open it in Final Draft, .fadein to open it in Fade In, or .fountain for other apps. Scene headings start with INT. or EXT., characters are in capitals above their dialogue.</string>
     <string name="writing_editor_no_downloads">no Downloads folder</string>
     <string name="writing_editor_exported_downloads">Exported to Downloads/Nitrate/%1$s</string>
     <string name="writing_editor_no_shared_storage">no shared storage</string>

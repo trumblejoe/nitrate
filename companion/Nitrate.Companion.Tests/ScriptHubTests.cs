@@ -95,7 +95,25 @@ public class ScriptHubTests
     }
 
     [Fact]
-    public async Task AppsTooFarBehindAreToldToLoadAgain()
+    public async Task ReadingTogetherRidesOnPresenceAndIsNeverKept()
+    {
+        var s = Shared("Sam walks in.");
+        _hub.SetPresence(s.Id, Writer, 0, 0, "{\"leads\":true,\"line\":3}");
+        var page = await _hub.WaitAsync(s.Id, Owner, 0, null, TimeSpan.Zero, default);
+        Assert.Equal("{\"leads\":true,\"line\":3}", Assert.Single(page.Presence).Reading);
+
+        // A change sent with a cursor keeps what they're sharing.
+        _hub.Edit(s.Id, Writer, "e1", 0, Ops("[13, \" Jo looks up.\"]"), null, 4);
+        Assert.Equal("{\"leads\":true,\"line\":3}", Assert.Single((await _hub.WaitAsync(s.Id, Owner, 0, null, TimeSpan.Zero, default)).Presence).Reading);
+
+        // Too long is dropped; null stops it; it's never in the script's history.
+        _hub.SetPresence(s.Id, Writer, 0, 1, new string('x', ScriptHub.MaxReadingLength + 1));
+        Assert.Null(Assert.Single((await _hub.WaitAsync(s.Id, Owner, 0, null, TimeSpan.Zero, default)).Presence).Reading);
+        Assert.Equal(1, _hub.Get(s.Id, Owner).Version);
+    }
+
+    [Fact]
+    public async Task AppsFarBehindCatchUpFromTheStoredHistory()
     {
         var s = Shared("");
         for (var i = 0; i < ScriptHub.KeptEdits + 5; i++)
@@ -103,9 +121,59 @@ public class ScriptHubTests
             _hub.Edit(s.Id, Writer, $"e{i}", i, Ops(i == 0 ? """["x"]""" : $$"""[{{i}}, "x"]"""), null, null);
         }
 
+        // Older than memory holds: a page from the stored history, then the rest from memory.
+        var first = await _hub.WaitAsync(s.Id, Owner, 1, null, TimeSpan.FromSeconds(30), default);
+        Assert.Equal(ScriptHub.CatchUpPage, first.Edits.Count);
+        Assert.Equal(2, first.Edits[0].Version);
+        Assert.Equal(ScriptHub.KeptEdits + 5, first.Version);
+        var rest = await _hub.WaitAsync(s.Id, Owner, first.Edits[^1].Version, null, TimeSpan.Zero, default);
+        Assert.Equal(ScriptHub.KeptEdits + 5, rest.Edits[^1].Version);
+        Assert.Equal(5, (await _hub.WaitAsync(s.Id, Owner, ScriptHub.KeptEdits, null, TimeSpan.Zero, default)).Edits.Count);
+
+        // A change made long ago on version 1 is refused until rebased, then taken.
+        Assert.Equal(EditOutcome.Stale, _hub.Edit(s.Id, Owner, "late", 1, Ops($$"""["y", {{ScriptHub.KeptEdits + 5}}]"""), null, null).Outcome);
+
+        // Only a history that lacks them sends the app back to load again.
+        _storage.Logs.Clear();
         var e = await Assert.ThrowsAsync<ScriptException>(() => _hub.WaitAsync(s.Id, Owner, 1, null, TimeSpan.Zero, default));
         Assert.Equal(ScriptError.Gone, e.Error);
-        Assert.Equal(5, (await _hub.WaitAsync(s.Id, Owner, ScriptHub.KeptEdits, null, TimeSpan.Zero, default)).Edits.Count);
+    }
+
+    [Fact]
+    public void OldVersionsAreRebuiltFromTheNearestCheckpoint()
+    {
+        var s = _hub.Create(Owner, "", new List<RecordChange> { new("l1", "list", new() { ["name"] = "Props" }) });
+        var total = (ScriptHub.CheckpointEvery * 2) + 7;
+        for (var i = 0; i < total; i++)
+        {
+            _hub.Edit(s.Id, Owner, $"e{i}", i, Ops(i == 0 ? """["x"]""" : $$"""[{{i}}, "x"]"""), i == 1500 ? Set("l1", "list", ("name", "Things")) : null, null);
+        }
+
+        Assert.Equal(new long[] { ScriptHub.CheckpointEvery, ScriptHub.CheckpointEvery * 2 }, _storage.Checkpoints[s.Id].Keys);
+        Assert.Equal(new string('x', 1999), _hub.At(s.Id, Owner, 1999).Text);
+        Assert.Equal("Things", _hub.At(s.Id, Owner, 1999).Records["l1"].Fields["name"]);
+        Assert.Equal("Props", _hub.At(s.Id, Owner, 1000).Records["l1"].Fields["name"]);
+        Assert.Equal(_hub.Get(s.Id, Owner).Text, _hub.At(s.Id, Owner, total).Text);
+
+        // A rebuilt checkpoint must not change what a version reads, even from a damaged start.
+        _storage.Logs[s.Id].Clear();
+        Assert.Equal(new string('x', 2000), _hub.At(s.Id, Owner, 2000).Text);
+    }
+
+    [Fact]
+    public void ScriptsFromBeforeCheckpointsGetThemAsTheyAreRead()
+    {
+        var s = _hub.Create(Owner, "");
+        for (var i = 0; i < ScriptHub.CheckpointEvery + 3; i++)
+        {
+            _hub.Edit(s.Id, Owner, $"e{i}", i, Ops(i == 0 ? """["x"]""" : $$"""[{{i}}, "x"]"""), null, null);
+        }
+
+        _storage.Checkpoints.Clear();
+        Assert.Equal(new string('x', ScriptHub.CheckpointEvery + 2), _hub.At(s.Id, Owner, ScriptHub.CheckpointEvery + 2).Text);
+        Assert.Equal(new long[] { ScriptHub.CheckpointEvery }, _storage.Checkpoints[s.Id].Keys);
+        _hub.Delete(s.Id, Owner);
+        Assert.Empty(_storage.Checkpoints);
     }
 
     [Fact]
@@ -131,7 +199,7 @@ public class ScriptHubTests
     {
         Assert.Equal("Night Shift", TextOps.TitleOf("Title: Night Shift\nAuthor: Me"));
         Assert.Equal("INT. DINER - NIGHT", TextOps.TitleOf("\n\nINT. DINER - NIGHT\n"));
-        Assert.Equal("Untitled", TextOps.TitleOf("  \n"));
+        Assert.Equal(string.Empty, TextOps.TitleOf("  \n"));
     }
 
     private static List<RecordChange> Set(string id, string type, params (string Key, string? Value)[] fields) =>

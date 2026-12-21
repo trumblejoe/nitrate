@@ -156,6 +156,7 @@ class DesktopPlatform(
 
     // Theme songs aren't on the desktop yet.
     override fun themeMusic(server: MediaServer): ThemeMusic = ThemeMusic.None
+    override fun speech(): dev.nitrate.android.writing.Speech = DesktopSpeech()
 
     // Notifications in Windows' notification area while Nitrate runs, their switches in notifications.properties.
     override fun newEpisodes(server: MediaServer): NewEpisodeNotifier =

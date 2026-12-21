@@ -55,6 +55,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
@@ -80,15 +88,21 @@ import dev.nitrate.core.writing.story.Ref
 import dev.nitrate.core.writing.story.Scene
 import dev.nitrate.core.writing.story.SceneStatus
 import dev.nitrate.core.writing.story.Story
+import dev.nitrate.core.writing.story.references
+import dev.nitrate.core.writing.story.bookmarks
 import dev.nitrate.core.writing.story.StoryColors
 import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
 import dev.nitrate.core.writing.story.StoryList
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.story_find_rename_everywhere
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.*
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.story_panels_a_scene
+import dev.nitrate.mobile.ui.res.story_tools_view_cards
+import dev.nitrate.mobile.ui.res.story_tools_view_list
 import dev.nitrate.mobile.ui.res.story_panels_activity
 import dev.nitrate.mobile.ui.res.story_panels_activity_line_changes
 import dev.nitrate.mobile.ui.res.story_panels_add
@@ -192,23 +206,44 @@ private fun ChangedBy(record: dev.nitrate.core.writing.story.StoryRecord?) {
 
 // ---- Scenes ----
 
-/** Scene cards in script order: move, add, colour, assign; each opens its details. */
+/**
+ * The scenes in script order, as a list or as index cards (with idea cards): move, add, colour,
+ * assign; each opens its details. Ctrl and the arrow keys move the selected scene in either view.
+ */
 @Composable
 fun ScenesPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
     var details by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf<String?>(null) }
     var addingAt by remember { mutableStateOf(false) }
+    var cards by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val unmarked = ctx.scenes.count { it.id == null }
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(pluralStringResource(Res.plurals.story_panels_scene_count, ctx.scenes.size, ctx.scenes.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { adding = null; addingAt = true }) { Text(stringResource(Res.string.story_panels_add_scene)) }
-            }
-            if (unmarked > 0) Text(pluralStringResource(Res.plurals.story_panels_scenes_getting_ready, unmarked, unmarked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(pluralStringResource(Res.plurals.story_panels_scene_count, ctx.scenes.size, ctx.scenes.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            FilterChip(!cards, { cards = false }, label = { Text(stringResource(Res.string.story_tools_view_list)) })
+            FilterChip(cards, { cards = true }, label = { Text(stringResource(Res.string.story_tools_view_cards)) })
+            OutlinedButton(onClick = { adding = null; addingAt = true }) { Text(stringResource(Res.string.story_panels_add_scene)) }
         }
-        items(ctx.scenes, key = { it.id ?: "i${it.index}" }) { scene ->
-            SceneCard(ctx, scene, onDetails = { scene.id?.let { details = it } }, onAddAfter = { adding = scene.id; addingAt = true })
+        if (unmarked > 0) Text(pluralStringResource(Res.plurals.story_panels_scenes_getting_ready, unmarked, unmarked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
+        if (cards) SceneCards(ctx, onDetails = { details = it }, modifier = Modifier.weight(1f))
+        else {
+            val focusers = remember { mutableMapOf<String, androidx.compose.ui.focus.FocusRequester>() }
+            var refocus by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(refocus, ctx.text) { refocus?.let { id -> runCatching { focusers[id]?.requestFocus() } }; refocus = null }
+            LazyColumn(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(ctx.scenes, key = { it.id ?: "i${it.index}" }) { scene ->
+                    val id = scene.id
+                    val keys = Modifier
+                        .then(if (id != null) Modifier.focusRequester(focusers.getOrPut(id) { androidx.compose.ui.focus.FocusRequester() }) else Modifier)
+                        .onPreviewKeyEvent { e ->
+                            val key = if (e.type == KeyEventType.KeyDown && (e.isCtrlPressed || e.isMetaPressed)) e.key else return@onPreviewKeyEvent false
+                            if (key !in setOf(Key.DirectionUp, Key.DirectionDown, Key.MoveHome, Key.MoveEnd)) return@onPreviewKeyEvent false
+                            if (id != null && moveScene(ctx, scene, moveTarget(key, scene.index, 1, ctx.scenes.size))) refocus = id
+                            true
+                        }
+                    SceneCard(ctx, scene, onDetails = { scene.id?.let { details = it } }, onAddAfter = { adding = scene.id; addingAt = true }, modifier = keys)
+                }
+            }
         }
     }
     if (addingAt) AddSceneDialog(onAdd = { heading -> ctx.applyText(Outline.add(ctx.text, heading, adding)); addingAt = false }, onDismiss = { addingAt = false })
@@ -216,13 +251,15 @@ fun ScenesPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, onAddAfter: () -> Unit) {
+private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, onAddAfter: () -> Unit, modifier: Modifier = Modifier) {
     val meta = scene.id?.let { ctx.story.sceneMeta(it) }
     val comments = scene.id?.let { id -> ctx.story.comments("scene:$id").count { !it.resolved } } ?: 0
     var menu by remember { mutableStateOf(false) }
     val commentCount = pluralStringResource(Res.plurals.story_panels_comment_count, comments, comments)
+    val marks = scene.id?.let { id -> ctx.story.bookmarks().filter { it.sceneId == id } }.orEmpty()
+    val refs = scene.id?.let { id -> ctx.story.references().count { it.sceneId == id } } ?: 0
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+        modifier.fillMaxWidth().padding(horizontal = 12.dp)
             .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium)
             .clickable(onClick = onDetails),
     ) {
@@ -235,6 +272,8 @@ private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, on
                 meta?.assigneeName?.let { "→ $it" },
                 scene.characters.takeIf { it.isNotEmpty() }?.joinToString(),
                 commentCount.takeIf { comments > 0 },
+                marks.takeIf { it.isNotEmpty() }?.let { m -> stringResource(Res.string.bookmark_marked, m.joinToString { it.name }) },
+                pluralStringResource(Res.plurals.reference_scene_count, refs, refs).takeIf { refs > 0 },
             )
             if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -317,6 +356,11 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
                 s.location?.let { Text(stringResource(Res.string.story_panels_where, it), style = MaterialTheme.typography.bodySmall) }
                 TextButton(onClick = { onDismiss(); ctx.openInScript(s) }) { Text(stringResource(Res.string.story_panels_show_in_the_script)) }
             }
+            val refs = ctx.story.references().filter { it.sceneId == sceneId }
+            if (refs.isNotEmpty()) {
+                Text(stringResource(Res.string.reference_list), style = MaterialTheme.typography.labelLarge)
+                ReferenceRows(ctx, refs)
+            }
             HorizontalDivider()
             CommentThread(ctx, "scene:$sceneId")
             ctx.history?.let { h ->
@@ -337,12 +381,16 @@ fun ListsPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf<StoryEntry?>(null) }
     var newList by remember { mutableStateOf(false) }
     var newEntry by remember { mutableStateOf(false) }
-    val list = lists.firstOrNull { it.id == listId } ?: lists.firstOrNull()
+    // The script's reference clips sit beside its lists.
+    var showReferences by remember { mutableStateOf(false) }
+    val list = (lists.firstOrNull { it.id == listId } ?: lists.firstOrNull()).takeIf { !showReferences }
     Column(modifier) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            lists.forEach { l -> FilterChip(l.id == list?.id, { listId = l.id }, label = { Text(l.name) }) }
+            lists.forEach { l -> FilterChip(l.id == list?.id, { listId = l.id; showReferences = false }, label = { Text(l.name) }) }
+            FilterChip(showReferences, { showReferences = true }, label = { Text(stringResource(Res.string.reference_list)) })
             AssistChip(onClick = { newList = true }, label = { Text(stringResource(Res.string.story_panels_new_list_chip)) })
         }
+        if (showReferences) ReferencesList(ctx, Modifier.weight(1f))
         if (list != null) {
             val items = ctx.story.listItems(list, ctx.scenes)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -401,6 +449,8 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
     var notes by remember(entry.id) { mutableStateOf(live.notes) }
     var linking by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var renamed by remember { mutableStateOf<String?>(null) }
     val ref = Ref.entry(entry.id)
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -412,6 +462,9 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
             if (name != live.name || notes != live.notes) {
                 TextButton(onClick = { ctx.changeStory(listOf(Story.setEntry(entry.id, entry.listId, name.trim(), notes))) }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.story_panels_save)) }
             }
+            // A character's name changes in the script too: every cue and mention.
+            if (list?.kind == ListKind.CHARACTERS) TextButton(onClick = { renaming = true }) { Text(stringResource(Res.string.story_find_rename_everywhere)) }
+            renamed?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             val scenes = ctx.story.scenesOf(live, list, ctx.scenes)
             if (scenes.isNotEmpty()) {
                 Text(stringResource(Res.string.story_panels_in_script), style = MaterialTheme.typography.labelLarge)
@@ -444,6 +497,7 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
         }
     }
     if (linking) LinkDialog(ctx, ref, onDismiss = { linking = false })
+    if (renaming) RenameCharacterDialog(ctx, live.name, onMessage = { renamed = it }) { renaming = false }
 }
 
 @Composable

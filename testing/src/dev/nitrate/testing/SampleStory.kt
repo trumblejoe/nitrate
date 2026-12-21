@@ -60,4 +60,17 @@ object SampleStory {
         put(Story.comment("c1", "scene:s1aaaaaa", "Can Jo's line land harder?", "sam"), "user-2", 1_700_000_900_000)
         s
     }
+
+    /** The script after a round of changes: for revisions, drafts and reports. */
+    val revisedText = text.replace("You're late.", "You're late again.").replace("Already did.", "Already did. Twice.")
+
+    /** [story] with a First draft, the Blue revision counted from it, and an idea card. */
+    val toolsStory: Story by lazy {
+        var s = story
+        fun put(c: dev.nitrate.core.writing.story.RecordChange, who: String, at: Long) { s = s.apply(c, who, if (who == "user-1") "joe" else "sam", at) }
+        put(dev.nitrate.core.writing.story.Drafts.save("d-first", "First draft", text), "user-1", 1_700_001_000_000)
+        dev.nitrate.core.writing.story.Revisions.start(s, text, "d-blue", "2026-12-01").forEach { put(it, "user-1", 1_700_002_000_000) }
+        put(dev.nitrate.core.writing.story.Ideas.set("i-1", "Jo finds the old photo of the two of them behind the register."), "user-2", 1_700_003_000_000)
+        s
+    }
 }

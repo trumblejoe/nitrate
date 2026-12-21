@@ -265,8 +265,8 @@ internal fun lanAddress(): String? = kotlinx.cinterop.memScoped {
 
 /** The transfer page, served from this iPhone or iPad on the Wi-Fi while switched on (the same server every app uses). */
 @Composable
-actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore): ScriptTransfer? = remember(store) {
-    val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs()) { it.string() }
+actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore, settings: suspend () -> dev.nitrate.core.writing.WritingSettings): ScriptTransfer? = remember(store) {
+    val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs(settings)) { it.string() }
     val scope = kotlinx.coroutines.MainScope()
     object : ScriptTransfer {
         override val state = kotlinx.coroutines.flow.MutableStateFlow(TransferState()).also { out ->

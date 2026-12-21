@@ -31,6 +31,7 @@ public sealed class DbScriptStorage : IScriptStorage, IDisposable
         db.Execute("""
             CREATE TABLE IF NOT EXISTS scripts(id TEXT PRIMARY KEY, version INTEGER NOT NULL, json TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS script_edits(id TEXT NOT NULL, version INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY(id, version));
+            CREATE TABLE IF NOT EXISTS script_checkpoints(id TEXT NOT NULL, version INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY(id, version));
             """);
         Import(legacyDir);
         _flush = new Timer(_ => Flush(), null, _every, _every);
@@ -113,7 +114,33 @@ public sealed class DbScriptStorage : IScriptStorage, IDisposable
             .Select(r => Read(r.Value)).OfType<StoredEdit>().ToList();
 
     /// <inheritdoc />
-    public void DeleteLog(Guid id) => _db.Execute("DELETE FROM script_edits WHERE id = $id", ("$id", Key(id)));
+    public void DeleteLog(Guid id)
+    {
+        _db.Execute("DELETE FROM script_edits WHERE id = $id", ("$id", Key(id)));
+        _db.Execute("DELETE FROM script_checkpoints WHERE id = $id", ("$id", Key(id)));
+    }
+
+    /// <inheritdoc />
+    public void SaveCheckpoint(Guid id, ScriptCheckpoint checkpoint) =>
+        _db.Execute("INSERT OR REPLACE INTO script_checkpoints(id, version, json) VALUES ($id, $v, $j)", ("$id", Key(id)), ("$v", checkpoint.Version), ("$j", JsonSerializer.Serialize(checkpoint, Json)));
+
+    /// <inheritdoc />
+    public ScriptCheckpoint? ReadCheckpoint(Guid id, long version)
+    {
+        foreach (var (_, json) in _db.Rows("SELECT version, json FROM script_checkpoints WHERE id = $id AND version <= $v ORDER BY version DESC LIMIT 1", ("$id", Key(id)), ("$v", version)))
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<ScriptCheckpoint>(json, Json);
+            }
+            catch (JsonException)
+            {
+                // A damaged checkpoint: replay from the start instead.
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Writes every script waiting to be written whole.</summary>
     public void Flush()

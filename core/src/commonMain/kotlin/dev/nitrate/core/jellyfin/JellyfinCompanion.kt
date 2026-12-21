@@ -74,7 +74,7 @@ internal data class UserRefDto(val id: String, val name: String = "")
 @Serializable
 internal data class ScriptInfoDto(
     val id: String,
-    val title: String = "Untitled",
+    val title: String = "",
     val owner: UserRefDto,
     val members: List<UserRefDto> = emptyList(),
     val version: Long = 0,
@@ -129,13 +129,13 @@ internal data class EditOutDto(
 )
 
 @Serializable
-internal data class PresenceOutDto(val userId: String, val userName: String = "", val cursor: Int, val version: Long)
+internal data class PresenceOutDto(val userId: String, val userName: String = "", val cursor: Int, val version: Long, val reading: String? = null)
 
 @Serializable
 internal data class EditsOutDto(val edits: List<EditOutDto> = emptyList(), val version: Long, val presence: List<PresenceOutDto> = emptyList(), val stamp: Long = 0)
 
 @Serializable
-internal data class PresencePostDto(val cursor: Int, val version: Long)
+internal data class PresencePostDto(val cursor: Int, val version: Long, val reading: String? = null)
 
 @Serializable
 internal data class SsoInfoDto(val enabled: Boolean = false, val name: String = "")
@@ -691,13 +691,13 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return ScriptEditsPage(
             edits = dto.edits.map { it.toModel() },
             version = dto.version,
-            presence = dto.presence.map { ScriptPresence(normalizeId(it.userId), it.userName, it.cursor, it.version) },
+            presence = dto.presence.map { ScriptPresence(normalizeId(it.userId), it.userName, it.cursor, it.version, it.reading) },
             stamp = dto.stamp,
         )
     }
 
-    suspend fun sendScriptPresence(id: String, cursor: Int, version: Long) {
-        call { client.http.post(client.url("Nitrate", "Scripts", id, "Presence")) { json(PresencePostDto(cursor, version)) } }
+    suspend fun sendScriptPresence(id: String, cursor: Int, version: Long, reading: String? = null) {
+        call { client.http.post(client.url("Nitrate", "Scripts", id, "Presence")) { json(PresencePostDto(cursor, version, reading)) } }
     }
 
     private inline fun <reified T> io.ktor.client.request.HttpRequestBuilder.json(body: T) {

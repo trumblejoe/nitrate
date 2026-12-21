@@ -144,7 +144,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="plugin_channels_name">Channels</string>
     <string name="plugin_channels_description">TV channels from your library, with a guide the household shares. Requires the Nitrate Companion.</string>
     <string name="plugin_writing_name">Writing pane</string>
-    <string name="plugin_writing_description">A screenplay editor beside the video or on its own, for Fountain and Fade In files.</string>
+    <string name="plugin_writing_description">A screenplay editor beside the video or on its own, for Fountain, Final Draft and Fade In files.</string>
     <string name="plugin_previous_episode_name">Unwatched previous episode</string>
     <string name="plugin_previous_episode_description">Before an episode plays, checks whether earlier episodes are unwatched or missing.</string>
     <string name="words_newline">
@@ -3065,6 +3065,18 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="writing_place_shared">Shared with %1$s</string>
     <string name="writing_place_synced">Synced</string>
     <string name="writing_place_device">On this device</string>
+    <string name="writing_untitled">Untitled</string>
+    <string name="drafts_before_revision">Before the %1$s revision</string>
+    <string name="drafts_unnamed">Unnamed draft</string>
+    <string name="revision_color_blue">Blue</string>
+    <string name="revision_color_pink">Pink</string>
+    <string name="revision_color_yellow">Yellow</string>
+    <string name="revision_color_green">Green</string>
+    <string name="revision_color_goldenrod">Goldenrod</string>
+    <string name="revision_color_buff">Buff</string>
+    <string name="revision_color_salmon">Salmon</string>
+    <string name="revision_color_cherry">Cherry</string>
+    <string name="revision_color_double">Double %1$s</string>
     <string name="transfer_ports_busy">Could not start: ports %1$d–%2$d are in use.</string>
     <string name="transfer_bad_pins">Turned off after %1$d incorrect PINs.</string>
     <string name="transfer_idle">Turned off after 15 minutes without use.</string>
@@ -4649,7 +4661,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_request_not_valid">The request is not valid: %1$s</string>
     <string name="srv_script_change_no_effect">The change has no effect.</string>
     <string name="srv_script_change_requires_id">A change requires an id.</string>
-    <string name="srv_script_change_unreadable">The change could not be applied: %1$s</string>
+    <string name="srv_script_change_unreadable">The change could not be applied.</string>
     <string name="srv_script_no_such_shared_script">No such shared script.</string>
     <string name="srv_script_no_such_version">No such version.</string>
     <string name="srv_script_only_scripts_owner_change_who">Only the script's owner can change who it is shared with.</string>

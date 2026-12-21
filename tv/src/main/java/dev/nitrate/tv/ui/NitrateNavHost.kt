@@ -132,7 +132,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     // The TV screens of plugins that are switched on.
     val enabledIds by container.plugins.enabledIds.collectAsState(emptySet())
     val enabledPlugins = TV_PLUGIN_UI.filter { it.pluginId in enabledIds }
-    val pluginContext = remember(container) { PluginContext(container) }
+    val pluginContext = remember(container, gate) { PluginContext(container) { item, ms -> gate.play(item, startMs = ms) } }
     // Display choices belong to the signed-in user, known only after sign-in.
     val backEntry by nav.currentBackStackEntryAsState()
     val userId = remember(backEntry) { container.server.userId }

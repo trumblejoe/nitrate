@@ -963,6 +963,9 @@ class PlaybackSession(
         override val isPlaying get() = exo.isPlaying
         override fun togglePlay() = if (exo.isPlaying) player.pause() else player.play()
         override fun seekBy(deltaMs: Long) = player.seekTo((exo.currentPosition + deltaMs).coerceAtLeast(0))
+        override val item get() = _item.value
+        override val positionMs get() = exo.currentPosition
+        override fun seekTo(ms: Long) = player.seekTo(ms.coerceAtLeast(0))
     }
 
     /** What SyncPlay drives: loads start paused, and the group's commands act on [exo] directly. */

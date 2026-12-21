@@ -47,14 +47,14 @@ public record EditResult(bool Accepted, long Version);
 /// <summary>An accepted change, for the others (and the history).</summary>
 public record EditOut(long Version, string EditId, Guid UserId, string UserName, JsonElement? Ops, IReadOnlyList<RecordChange>? Records, DateTimeOffset At, string? SceneId);
 
-/// <summary>Someone else's cursor.</summary>
-public record PresenceOut(Guid UserId, string UserName, int Cursor, long Version);
+/// <summary>Someone else's cursor, and what they share while reading together.</summary>
+public record PresenceOut(Guid UserId, string UserName, int Cursor, long Version, string? Reading = null);
 
 /// <summary>Changes after a version, who's here, and the script's version and stamp now.</summary>
 public record EditsOut(IReadOnlyList<EditOut> Edits, long Version, IReadOnlyList<PresenceOut> Presence, long Stamp);
 
-/// <summary>A cursor position.</summary>
-public record PresencePost(int Cursor, long Version);
+/// <summary>A cursor position, and what the caller shares while reading together (null when not).</summary>
+public record PresencePost(int Cursor, long Version, string? Reading = null);
 
 /// <summary>
 /// Shared screenplays for the Nitrate apps: only the owner and the people they invite can open
@@ -185,7 +185,7 @@ public class ScriptsController : ControllerBase
             return new EditsOut(
                 page.Edits.Select(Out).ToList(),
                 page.Version,
-                page.Presence.Select(p => new PresenceOut(p.UserId, NameOf(p.UserId), p.Cursor, p.Version)).ToList(),
+                page.Presence.Select(p => new PresenceOut(p.UserId, NameOf(p.UserId), p.Cursor, p.Version, p.Reading)).ToList(),
                 page.Stamp);
         }
         catch (ScriptException e)
@@ -215,7 +215,7 @@ public class ScriptsController : ControllerBase
     [HttpPost("Scripts/{id}/Presence")]
     public ActionResult Presence([FromRoute] Guid id, [FromBody] PresencePost body) => Run(me =>
     {
-        _scripts.SetPresence(id, me, body.Cursor, body.Version);
+        _scripts.SetPresence(id, me, body.Cursor, body.Version, body.Reading);
         return true;
     }) is { Result: { } r } ? r : NoContent();
 

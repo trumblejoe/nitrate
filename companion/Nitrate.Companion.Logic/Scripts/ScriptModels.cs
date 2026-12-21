@@ -50,6 +50,10 @@ public class StoredScript
 /// <param name="At">When the server took it.</param>
 /// <param name="Records">Story data changes, or null.</param>
 /// <param name="SceneId">For a text change: the scene it was in (from the heading's marker).</param>
+/// <summary>A script's text and story data as they were at <see cref="Version"/>, so old versions needn't be replayed from the start.</summary>
+public record ScriptCheckpoint(long Version, string Text, Dictionary<string, StoredRecord> Records);
+
+/// <summary>One change to a script, as kept in its history.</summary>
 public record StoredEdit(long Version, string EditId, Guid UserId, JsonElement? Ops, DateTimeOffset At, List<RecordChange>? Records = null, string? SceneId = null)
 {
     /// <summary>Gets a value indicating whether it changed the text.</summary>
@@ -103,7 +107,8 @@ public record RecordChange(string Id, string Type, Dictionary<string, string?>? 
 /// <param name="Cursor">Their cursor, as a character offset into the text at <paramref name="Version"/>.</param>
 /// <param name="Version">The version the cursor is in.</param>
 /// <param name="SeenAt">When they last said so.</param>
-public record Presence(Guid UserId, int Cursor, long Version, DateTimeOffset SeenAt);
+/// <param name="Reading">What they share while reading the script together (the apps' own format), or null; never kept.</param>
+public record Presence(Guid UserId, int Cursor, long Version, DateTimeOffset SeenAt, string? Reading = null);
 
 /// <summary>What happened to a change.</summary>
 public enum EditOutcome

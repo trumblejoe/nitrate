@@ -66,8 +66,8 @@ class SharedScriptSessionTest {
                 return ScriptEditsPage(edits.filter { it.version > after }, version, presence.values.filter { it.userId != user }, changed.value)
             }
 
-            override suspend fun sendScriptPresence(id: String, cursor: Int, version: Long) {
-                presence[user] = ScriptPresence(user, user, cursor, version)
+            override suspend fun sendScriptPresence(id: String, cursor: Int, version: Long, reading: String?) {
+                presence[user] = ScriptPresence(user, user, cursor, version, reading)
                 changed.value++
             }
 

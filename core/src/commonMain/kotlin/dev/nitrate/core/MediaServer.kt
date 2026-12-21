@@ -890,7 +890,8 @@ interface MediaServer {
     suspend fun scriptAt(id: String, version: Long): dev.nitrate.core.writing.SharedScriptDoc = unsupported()
 
     /** Says where this user's cursor is in a shared script. */
-    suspend fun sendScriptPresence(id: String, cursor: Int, version: Long): Unit = unsupported()
+    /** Where this user's cursor is in shared script [id], and what they share while [reading] it together (core `ReadingPresence`, never kept). */
+    suspend fun sendScriptPresence(id: String, cursor: Int, version: Long, reading: String? = null): Unit = unsupported()
 
     /** The Nitrate Companion plugin on this server, or null when it isn't installed. */
     suspend fun companion(): dev.nitrate.core.companion.CompanionInfo? = null

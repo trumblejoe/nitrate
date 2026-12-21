@@ -271,8 +271,8 @@ internal fun lanAddress(): String? = runCatching {
 
 /** The transfer page, served from this PC (the same small server every app uses). */
 @Composable
-actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore): ScriptTransfer? = remember(store) {
-    val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs()) { it.string() }
+actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore, settings: suspend () -> dev.nitrate.core.writing.WritingSettings): ScriptTransfer? = remember(store) {
+    val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs(settings)) { it.string() }
     val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
     object : ScriptTransfer {
         override val state = kotlinx.coroutines.flow.MutableStateFlow(TransferState()).also { out ->

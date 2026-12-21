@@ -55,7 +55,7 @@ class ScriptSyncTest {
         override suspend fun sharedScripts() = plugin!!.scripts.values.map { it.first }
         override suspend fun createSharedScript(text: String, members: List<String>, records: List<RecordChange>): SharedScriptDoc {
             val p = plugin!!
-            val info = SharedScriptInfo("s${p.next++}", dev.nitrate.core.writing.Scripts.titleOf(text), UserRef(userId, userId), members.map { UserRef(it, it) }, 0, 0)
+            val info = SharedScriptInfo("s${p.next++}", dev.nitrate.core.writing.Scripts.titleOf(text).orEmpty(), UserRef(userId, userId), members.map { UserRef(it, it) }, 0, 0)
             p.scripts[info.id] = info to text
             return SharedScriptDoc(info, text, 0)
         }

@@ -38,6 +38,23 @@ public class DatabaseStoresTests
     }
 
     [Fact]
+    public void ScriptCheckpointsAreKeptAndForgottenWithTheScript()
+    {
+        using var db = new CompanionDb(":memory:");
+        var storage = new DbScriptStorage(db, every: TimeSpan.FromHours(1));
+        var id = Guid.NewGuid();
+        var records = new Dictionary<string, StoredRecord> { ["l1"] = new() { Type = "list", Fields = new() { ["name"] = "Props" } } };
+        storage.SaveCheckpoint(id, new ScriptCheckpoint(1000, "one", records));
+        storage.SaveCheckpoint(id, new ScriptCheckpoint(2000, "two", new()));
+        Assert.Null(storage.ReadCheckpoint(id, 999));
+        var c = storage.ReadCheckpoint(id, 1999)!;
+        Assert.Equal(("one", "Props"), (c.Text, c.Records["l1"].Fields["name"]));
+        Assert.Equal("two", storage.ReadCheckpoint(id, 5000)!.Text);
+        storage.DeleteLog(id);
+        Assert.Null(storage.ReadCheckpoint(id, 5000));
+    }
+
+    [Fact]
     public void OlderScriptFilesAreMovedIn()
     {
         var folder = Folder();

@@ -57,6 +57,8 @@
     <string name="settings_pages_include_specials">Include specials</string>
     <string name="settings_pages_spot_missing_episodes">Spot missing episodes</string>
     <string name="settings_pages_backup_screenplays">Back up screenplays to the server</string>
+    <string name="settings_pages_screenplay_typing_help">Screenplay typing help</string>
+    <string name="settings_pages_screenplay_typing_help_note">Suggestions while typing, and Enter and Tab as in screenplay software.</string>
     <string name="settings_pages_watch_groups">Watch group invites and privacy</string>
     <string name="settings_pages_open_channels">Channels</string>
     <string name="settings_pages_easy_mode">Easy mode</string>

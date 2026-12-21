@@ -5,6 +5,9 @@ import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.android.writing.asTransferDocs
+import dev.nitrate.android.writing.RevisionPrint
+import dev.nitrate.android.writing.ScriptExports
+import dev.nitrate.core.writing.story.revision
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.net.Uri
@@ -14,9 +17,15 @@ import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
@@ -35,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -44,6 +54,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -55,6 +66,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
@@ -70,7 +82,6 @@ import androidx.tv.material3.Text
 import dev.nitrate.android.writing.WritingStore
 import dev.nitrate.core.plugins.PlaybackControls
 import dev.nitrate.core.writing.Element
-import dev.nitrate.core.writing.FadeIn
 import dev.nitrate.core.writing.ExportFormat
 import dev.nitrate.core.writing.Fountain
 import dev.nitrate.core.writing.Scripts
@@ -84,7 +95,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private enum class Mode { EDIT, DOCUMENTS, HELP, SHARE, SCENES, LISTS, MAP, ACTIVITY }
+private enum class Mode { EDIT, DOCUMENTS, HELP, SHARE, SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY, TABLE_READ, JUMP, BOOKMARK, MOMENT }
 
 private val ELEMENT_KEYS = mapOf(
     Key.One to Element.SCENE_HEADING,
@@ -113,6 +124,18 @@ fun WritingEditor(
     shared: dev.nitrate.android.writing.SharedWriting? = null,
     /** This user's name, on their comments and changes. */
     selfName: String? = null,
+    /** Suggestions while typing, Enter leaving the blank lines, Tab changing the line (core `ScriptAssist`). */
+    typingHelp: Boolean = true,
+    /** The goal, days of writing and spelling words, synced across the writer's devices. */
+    writingSync: dev.nitrate.android.writing.WritingSync? = null,
+    /** Plays a title from a moment (a reference clip), through the guards; and finds a title by id. */
+    playFrom: ((dev.nitrate.core.model.MediaItem, Long) -> Unit)? = null,
+    findItem: (suspend (String) -> dev.nitrate.core.model.MediaItem?)? = null,
+    /** The writing settings, for how exports print (paper, scene numbers, CONT'D). */
+    settings: dev.nitrate.core.writing.WritingSettings = dev.nitrate.core.writing.WritingSettings(),
+    /** The device's voices for table reads (null: none), and this user's id for reading together. */
+    speech: dev.nitrate.android.writing.Speech? = null,
+    userId: String? = null,
 ) {
     val docs by store.docs.collectAsState()
     var docId by remember { mutableStateOf<String?>(null) }
@@ -124,6 +147,9 @@ fun WritingEditor(
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val editorFocus = remember { FocusRequester() }
+    // Find and replace above the script; the editor keeps what's looked for, for F3 and Enter on a match.
+    var finding by remember { mutableStateOf(false) }
+    val find = remember { TvFindState() }
     val context = LocalContext.current
 
     // Open the most recent document, after sending anything written offline and pulling in
@@ -155,6 +181,13 @@ fun WritingEditor(
     val sharedOn by (shared?.available ?: kotlinx.coroutines.flow.flowOf(false)).collectAsState(false)
     val linkedId = docs.firstOrNull { it.id == docId }?.sharedId
     val session = remember(docId, linkedId, sharedOn) { docId?.takeIf { linkedId != null && sharedOn }?.let { shared?.session(it, scope) } }
+    // The table read (and reading together, in a shared script): the voice starts only when it's opened.
+    val reader = remember(docId, session) {
+        dev.nitrate.android.writing.TableReader(speech, scope, session?.let { s -> userId?.let { dev.nitrate.android.writing.SessionReadingLink(s, it, scope) } })
+    }
+    DisposableEffect(reader) { onDispose { reader.close() } }
+    LaunchedEffect(reader, value.text) { reader.setScript(value.text) }
+    val readerState by reader.state.collectAsState()
     DisposableEffect(session) {
         session?.start()
         onDispose { session?.close() }
@@ -177,10 +210,40 @@ fun WritingEditor(
             status = context.getString(R.string.writing_editor_unshared)
         }
     }
-    /** Every change to the text goes through here, so a shared script hears of it. */
-    fun change(v: TextFieldValue) {
-        value = v
-        session?.edit(v.text, v.selection.start)
+    /**
+     * Every change to the text goes through here, so a shared script hears of it. With typing
+     * help, Enter alone leaves the blank lines a screenplay needs (core `ScriptAssist`).
+     */
+    // What the writer types counts towards the daily goal (not others' changes, moves or restores).
+    var typedToday by remember { mutableStateOf(dev.nitrate.core.writing.Written.NONE) }
+    fun change(v: TextFieldValue, typed: Boolean = false) {
+        val old = value
+        val smart = if (typingHelp && v.selection.collapsed) {
+            dev.nitrate.core.writing.ScriptAssist.enterTyped(old.text, old.selection.start, !old.selection.collapsed, v.text, v.selection.start)
+        } else null
+        val next = smart?.let { TextFieldValue(it.text, TextRange(it.caret)) } ?: v
+        if (typed && next.text != old.text) typedToday += dev.nitrate.core.writing.WritingGoals.measure(old.text, next.text)
+        value = next
+        session?.edit(next.text, next.selection.start)
+    }
+
+    fun applyTyped(edit: dev.nitrate.core.writing.TypedEdit) = change(TextFieldValue(edit.text, TextRange(edit.caret)), typed = true)
+
+    fun today() = System.currentTimeMillis().let { dev.nitrate.core.writing.WritingGoals.dayOf(it + java.util.TimeZone.getDefault().getOffset(it)) }
+    val goalSetting by remember(userId, writingSync) { writingSync?.goal(userId) ?: kotlinx.coroutines.flow.flowOf(dev.nitrate.core.writing.WritingGoal()) }.collectAsState(dev.nitrate.core.writing.WritingGoal())
+    val goal = goalSetting.goal
+    val goalUnit = goalSetting.unit
+    val writtenAll by store.written.collectAsState()
+    val allDays by remember(userId, writingSync) { writingSync?.days(userId) ?: kotlinx.coroutines.flow.flowOf(store.writtenDays()) }.collectAsState(store.writtenDays(writtenAll))
+    val todayWritten = (allDays.lastOrNull { it.day == today() } ?: dev.nitrate.core.writing.WritingDay(today())) + typedToday
+    val latestTyped by androidx.compose.runtime.rememberUpdatedState(typedToday)
+    DisposableEffect(Unit) { onDispose { latestTyped.takeIf { !it.isEmpty }?.let { store.addWrittenLater(today(), it) } } }
+
+    // Suggestions for the line being typed; Escape puts them away until the text changes.
+    var dismissedAt by remember(docId) { mutableStateOf<String?>(null) }
+    val completion = remember(value.text, value.selection, typingHelp, dismissedAt) {
+        if (!typingHelp || !value.selection.collapsed || dismissedAt == value.text) null
+        else dev.nitrate.core.writing.ScriptAssist.complete(value.text, value.selection.start)
     }
 
     fun applyOp(op: dev.nitrate.core.writing.TextOperation) {
@@ -206,7 +269,35 @@ fun WritingEditor(
         changeStory = { scriptStory?.change(it) }, applyText = ::applyOp,
         openInScript = { scene -> mode = Mode.EDIT; value = value.copy(selection = TextRange(scene.start)); runCatching { editorFocus.requestFocus() } },
         history = history,
+        playReference = if (playback != null || (playFrom != null && findItem != null)) { r: dev.nitrate.core.writing.story.Reference ->
+            // Beside the same title: go to the moment; else play it from there.
+            if (playback?.item?.id == r.itemId) playback.seekTo(r.positionMs)
+            else if (playFrom != null && findItem != null) scope.launch { findItem(r.itemId)?.let { playFrom(it, r.positionMs) } }
+        } else null,
     )
+    // Spelling: checked a moment after typing stops, on the device; the script's names and the writer's own words are known.
+    val dictionary by produceState<dev.nitrate.core.writing.SpellCheck?>(null, settings.spellCheck, writingSync) {
+        this.value = if (settings.spellCheck) writingSync?.dictionary() else null
+    }
+    val ownWords by remember(userId, writingSync) { writingSync?.words(userId) ?: kotlinx.coroutines.flow.flowOf(emptySet()) }.collectAsState(emptySet())
+    val known = remember(story, scenes, ownWords) { dev.nitrate.core.writing.SpellCheck.learned(story, scenes) + ownWords }
+    val scriptText = value.text
+    val spelling by produceState(Pair("", emptyList<IntRange>()), dictionary, scriptText, known) {
+        val d = dictionary
+        if (d == null) { this.value = "" to emptyList(); return@produceState }
+        delay(350)
+        this.value = scriptText to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { d.misspelled(scriptText, known) }
+    }
+    val misspelled = spelling.second.takeIf { spelling.first == value.text }.orEmpty()
+    val misspeltHere = misspelled.firstOrNull { value.selection.collapsed && value.selection.start in it.first..(it.last + 1) }
+    val spellingOptions = remember(misspeltHere, spelling) {
+        misspeltHere?.let { r -> dictionary?.suggestions(value.text.substring(r.first, r.last + 1), known) }.orEmpty()
+    }
+    // Focus view: only the script, the line being written kept in the middle.
+    var focusView by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = focusView) { focusView = false }
+    /** A moment playing beside the script, being saved as a reference: (item, title, position). */
+    var moment by remember { mutableStateOf<Triple<String, String, Long>?>(null) }
     var whoWrote by remember(docId) { mutableStateOf(false) }
     var authorship by remember(docId) { mutableStateOf<Pair<String, dev.nitrate.core.writing.story.Attribution>?>(null) }
     LaunchedEffect(whoWrote, docId) {
@@ -227,6 +318,7 @@ fun WritingEditor(
         val id = docId ?: return@LaunchedEffect
         if (!loaded || value.text == savedText) return@LaunchedEffect
         delay(AUTOSAVE_MS)
+        typedToday.takeIf { !it.isEmpty }?.let { w -> typedToday = dev.nitrate.core.writing.Written.NONE; store.addWritten(today(), w) }
         store.save(id, value.text)
         savedText = value.text
         status = context.getString(R.string.writing_editor_saved)
@@ -244,17 +336,20 @@ fun WritingEditor(
         }
     }
 
-    fun writeTo(uri: Uri?, bytes: () -> ByteArray) {
-        if (uri == null) return
-        runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes()) } }
+    // The file being exported, made before the file picker opens (through core's exports, so
+    // Nitrate's hidden scene ids never reach it), and written where the picker says.
+    var exporting by remember { mutableStateOf<ByteArray?>(null) }
+    fun writeTo(uri: Uri?) {
+        val bytes = exporting
+        exporting = null
+        if (uri == null || bytes == null) return
+        runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
             .onSuccess { status = context.getString(R.string.writing_editor_exported) }.onFailure { status = context.getString(R.string.writing_editor_export_failed, it.message.toString()) }
     }
-    val exportFountain = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        writeTo(uri) { value.text.toByteArray() }
-    }
-    val exportFadeIn = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        writeTo(uri) { FadeIn.export(value.text) }
-    }
+    val exportFountain = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FOUNTAIN.mime), ::writeTo)
+    val exportFadeIn = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FADE_IN.mime), ::writeTo)
+    val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PDF.mime), ::writeTo)
+    val exportFinalDraft = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FINAL_DRAFT.mime), ::writeTo)
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -263,49 +358,51 @@ fun WritingEditor(
             }
         }
     }
-    fun exportNow(format: ExportFormat) {
-        val name = Scripts.fileName(value.text, format)
-        try {
-            when (format) {
-                ExportFormat.FOUNTAIN -> exportFountain.launch(name)
-                ExportFormat.FADE_IN -> exportFadeIn.launch(name)
+    /** Exports [draft] (as it is, no revision marks) or else the script, its revision marked as [print] says. */
+    fun exportNow(format: ExportFormat, draft: String? = null, print: RevisionPrint = RevisionPrint.MARKED) {
+        val text = draft ?: value.text
+        val name = Scripts.fileName(text, format)
+        scope.launch {
+            val bytes = ScriptExports.bytes(format, text, settings, if (draft != null) null else story, if (draft != null) RevisionPrint.CLEAN else print)
+            exporting = bytes
+            try {
+                when (format) {
+                    ExportFormat.FOUNTAIN -> exportFountain.launch(name)
+                    ExportFormat.FADE_IN -> exportFadeIn.launch(name)
+                    ExportFormat.PDF -> exportPdf.launch(name)
+                    ExportFormat.FINAL_DRAFT -> exportFinalDraft.launch(name)
+                }
+            } catch (_: ActivityNotFoundException) {
+                // Many TVs have no file picker: fall back to the shared Downloads folder.
+                exporting = null
+                status = exportToDownloads(context, name, format.mime, bytes)
             }
-        } catch (_: ActivityNotFoundException) {
-            // Many TVs have no file picker: fall back to the shared Downloads folder.
-            status = exportToDownloads(context, name, format.mime, format.bytes(value.text))
         }
     }
     fun importNow() {
         try {
-            import.launch(arrayOf("text/*", "application/octet-stream"))
+            import.launch(arrayOf("text/*", "application/octet-stream", "application/zip", "application/xml"))
         } catch (_: ActivityNotFoundException) {
             status = context.getString(R.string.writing_editor_no_file_picker)
         }
     }
 
-    fun convertCurrentLine(element: Element) {
-        val text = value.text
-        val caret = value.selection.start
-        val start = text.lastIndexOf('\n', (caret - 1).coerceAtLeast(0)).let { if (it < 0 || caret == 0) 0 else it + 1 }
-        val end = text.indexOf('\n', caret).let { if (it < 0) text.length else it }
-        val converted = Fountain.convertLine(text.substring(start, end), element)
-        change(TextFieldValue(text.replaceRange(start, end, converted), TextRange(start + converted.length)))
-    }
+    fun convertCurrentLine(element: Element) = applyTyped(dev.nitrate.core.writing.ScriptAssist.convert(value.text, value.selection.start, element))
 
     // Computer transfer: off unless switched on here, and always off once the editor closes.
-    val transfer = remember(store) { TransferServer(store.asTransferDocs()) { it.string() } }
+    val latestSettings by rememberUpdatedState(settings)
+    val transfer = remember(store) { TransferServer(store.asTransferDocs { latestSettings }) { it.string() } }
     DisposableEffect(transfer) { onDispose { transfer.stop() } }
     val transferState by transfer.state.collectAsState()
 
     val colors = MaterialTheme.colorScheme
-    val highlight = remember(colors, others, writers) {
-        FountainHighlight(colors.primary, colors.secondary, colors.onSurfaceVariant, others.map { it.cursor }, colors.primary.copy(alpha = 0.55f), writers)
+    val highlight = remember(colors, others, writers, misspelled) {
+        FountainHighlight(colors.primary, colors.secondary, colors.onSurfaceVariant, others.map { it.cursor }, colors.primary.copy(alpha = 0.55f), writers, misspelled, colors.error)
     }
 
     Column(modifier.background(colors.surface).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(Scripts.titleOf(value.text), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+        if (!focusView) Column(Modifier.fillMaxWidth()) {
+                Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                 val sharedNote = when {
                     session == null -> ""
                     sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> stringResource(R.string.writing_editor_note_offline)
@@ -313,15 +410,21 @@ fun WritingEditor(
                     sessionPending -> stringResource(R.string.writing_editor_note_sending)
                     else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel.text() }.orEmpty()
                 }
+                val goalNote = if (goal > 0) stringResource(R.string.writing_editor_note_status, tvGoalProgress(todayWritten, goal, goalUnit)) else ""
                 Text(
-                    stringResource(R.string.writing_editor_counts, Fountain.wordCount(value.text), Fountain.estimatePages(value.text), sharedNote, if (status.isNotEmpty()) stringResource(R.string.writing_editor_note_status, status) else ""),
+                    stringResource(R.string.writing_editor_counts, Fountain.wordCount(value.text), Fountain.estimatePages(value.text), goalNote + sharedNote, if (status.isNotEmpty()) stringResource(R.string.writing_editor_note_status, status) else ""),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
                 )
-            }
+        }
+        // The editor's buttons, scrolled sideways as focus moves along them.
+        if (!focusView) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = { mode = if (mode == Mode.DOCUMENTS) Mode.EDIT else Mode.DOCUMENTS }) { Text(stringResource(R.string.writing_editor_documents)) }
             // The script's story: one press each, and again (or Back) for the script.
-            listOf(Mode.SCENES to stringResource(R.string.writing_editor_scenes), Mode.LISTS to stringResource(R.string.writing_editor_lists), Mode.MAP to stringResource(R.string.writing_editor_map)).forEach { (m, label) ->
+            listOf(
+                Mode.SCENES to stringResource(R.string.writing_editor_scenes), Mode.LISTS to stringResource(R.string.writing_editor_lists), Mode.MAP to stringResource(R.string.writing_editor_map),
+                Mode.DRAFTS to stringResource(R.string.writing_editor_drafts), Mode.REPORTS to stringResource(R.string.writing_editor_reports),
+            ).forEach { (m, label) ->
                 OutlinedButton(onClick = { mode = if (mode == m) Mode.EDIT else m }) { Text(if (mode == m) stringResource(R.string.writing_editor_script) else label) }
             }
             if (history != null) {
@@ -329,23 +432,68 @@ fun WritingEditor(
                 OutlinedButton(onClick = { whoWrote = !whoWrote }) { Text(if (whoWrote) stringResource(R.string.writing_editor_who_wrote_on) else stringResource(R.string.writing_editor_who_wrote)) }
             }
             if (sharedOn) OutlinedButton(onClick = { mode = if (mode == Mode.SHARE) Mode.EDIT else Mode.SHARE }) { Text(if (linkedId != null) stringResource(R.string.writing_editor_sharing) else stringResource(R.string.writing_editor_share)) }
+            OutlinedButton(onClick = { mode = Mode.EDIT; finding = !finding }) { Text(stringResource(R.string.writing_editor_find)) }
+            OutlinedButton(onClick = { mode = if (mode == Mode.JUMP) Mode.EDIT else Mode.JUMP }) { Text(stringResource(R.string.writing_editor_jump)) }
+            OutlinedButton(onClick = { mode = if (mode == Mode.BOOKMARK) Mode.EDIT else Mode.BOOKMARK }) { Text(stringResource(R.string.writing_editor_bookmark)) }
+            OutlinedButton(onClick = { mode = Mode.EDIT; finding = false; focusView = true; runCatching { editorFocus.requestFocus() } }) { Text(stringResource(R.string.writing_editor_focus_view)) }
+            // Beside a video: save the moment playing as a reference for the script.
+            playback?.item?.let { playing ->
+                OutlinedButton(onClick = { moment = Triple(playing.id, playing.spokenTitle, playback.positionMs); mode = Mode.MOMENT }) { Text(stringResource(R.string.writing_editor_save_moment)) }
+            }
+            OutlinedButton(onClick = { mode = if (mode == Mode.TABLE_READ) Mode.EDIT else Mode.TABLE_READ }) {
+                Text(
+                    when {
+                        mode == Mode.TABLE_READ -> stringResource(R.string.writing_editor_script)
+                        readerState.offers.isNotEmpty() -> stringResource(R.string.writing_editor_table_read_offer, readerState.offers.first().name)
+                        else -> stringResource(R.string.writing_editor_table_read)
+                    },
+                )
+            }
             OutlinedButton(onClick = { mode = if (mode == Mode.HELP) Mode.EDIT else Mode.HELP }) { Text(stringResource(R.string.writing_editor_keys)) }
         }
 
         when (mode) {
-            Mode.EDIT -> BasicTextField(
-                value = value,
-                onValueChange = { change(it) },
-                visualTransformation = highlight,
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 17.sp, lineHeight = 24.sp, color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .background(colors.background.copy(alpha = 0.6f), MaterialTheme.shapes.medium)
-                    .padding(16.dp)
+            Mode.EDIT -> Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              fun showMatch(r: IntRange) {
+                  value = value.copy(selection = TextRange(r.first, r.last + 1))
+                  runCatching { editorFocus.requestFocus() }
+              }
+              if (finding) FindTv(
+                  find, value.text, value.selection,
+                  onSelect = ::showMatch,
+                  onReplace = { t, caret -> change(TextFieldValue(t, TextRange(caret))) },
+                  onClose = { finding = false; runCatching { editorFocus.requestFocus() } },
+              )
+              val editorKeys = Modifier
                     .focusRequester(editorFocus)
                     .onPreviewKeyEvent { event ->
+                        // While finding: F3 (Shift+F3 back) goes on, Enter on a found match goes to the next.
+                        if (finding && event.type == KeyEventType.KeyDown && !event.isCtrlPressed &&
+                            (event.key == Key.F3 || (event.key == Key.Enter && find.onMatch(value.text, value.selection)))
+                        ) {
+                            find.step(value.text, value.selection, event.isShiftPressed)?.let(::showMatch)
+                            return@onPreviewKeyEvent true
+                        }
+                        if (event.type == KeyEventType.KeyDown && !event.isCtrlPressed) {
+                            when {
+                                event.key == Key.F11 -> { focusView = !focusView; return@onPreviewKeyEvent true }
+                                event.key == Key.Escape && focusView && completion == null -> { focusView = false; return@onPreviewKeyEvent true }
+                            }
+                        }
+                        if (event.type == KeyEventType.KeyDown && typingHelp && !event.isCtrlPressed) {
+                            when (event.key) {
+                                // Tab takes the first suggestion, else changes what the line is (Shift+Tab the other way).
+                                Key.Tab -> {
+                                    val c = completion
+                                    if (c != null && !event.isShiftPressed) { applyTyped(c.apply(value.text, c.options.first())); return@onPreviewKeyEvent true }
+                                    val cycled = dev.nitrate.core.writing.ScriptAssist.cycle(value.text, value.selection.start, event.isShiftPressed)
+                                    if (cycled != null) { applyTyped(cycled); return@onPreviewKeyEvent true }
+                                    return@onPreviewKeyEvent false
+                                }
+                                Key.Escape -> if (completion != null) { dismissedAt = value.text; return@onPreviewKeyEvent true }
+                                else -> Unit
+                            }
+                        }
                         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
                         ELEMENT_KEYS[event.key]?.let { convertCurrentLine(it); return@onPreviewKeyEvent true }
                         when (event.key) {
@@ -353,13 +501,61 @@ fun WritingEditor(
                             Key.N -> { scope.launch { open(store.create()) }; true }
                             Key.O -> { mode = Mode.DOCUMENTS; true }
                             Key.Slash -> { mode = Mode.HELP; true }
+                            Key.F, Key.H -> { finding = true; true }
+                            Key.G -> { focusView = false; mode = Mode.JUMP; true }
+                            Key.B -> { focusView = false; mode = Mode.BOOKMARK; true }
                             Key.K -> { playback?.togglePlay(); playback != null }
                             Key.J -> { playback?.seekBy(-10_000); playback != null }
                             Key.L -> { playback?.seekBy(30_000); playback != null }
                             else -> false
                         }
-                    },
-            )
+                    }
+              val textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 17.sp, lineHeight = 24.sp, color = colors.onSurface)
+              if (focusView) FocusEditorTv(
+                  value, { change(it, typed = true) }, highlight, textStyle, colors.primary, editorKeys,
+                  progress = if (goal > 0) (todayWritten.amount(goalUnit) / goal).toFloat() else null,
+                  onLeave = { focusView = false; runCatching { editorFocus.requestFocus() } },
+                  modifier = Modifier.weight(1f),
+              ) else BasicTextField(
+                value = value,
+                onValueChange = { change(it, typed = true) },
+                visualTransformation = highlight,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(colors.primary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(colors.background.copy(alpha = 0.6f), MaterialTheme.shapes.medium)
+                    .padding(16.dp)
+                    .then(editorKeys),
+              )
+              // A misspelt word at the cursor: its corrections, or adding it to the writer's words.
+              if (completion == null && misspeltHere != null) {
+                  val word = value.text.substring(misspeltHere.first, misspeltHere.last + 1)
+                  Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                      spellingOptions.take(4).forEach { option ->
+                          OutlinedButton(onClick = {
+                              change(TextFieldValue(value.text.replaceRange(misspeltHere.first, misspeltHere.last + 1, option), TextRange(misspeltHere.first + option.length)), typed = true)
+                              runCatching { editorFocus.requestFocus() }
+                          }) { Text(option, maxLines = 1) }
+                      }
+                      if (spellingOptions.isEmpty()) Text(stringResource(R.string.writing_editor_spelling_none), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                      OutlinedButton(onClick = { scope.launch { writingSync?.addWord(userId, word) }; runCatching { editorFocus.requestFocus() } }) {
+                          Text(stringResource(R.string.writing_editor_spelling_add, word), maxLines = 1)
+                      }
+                  }
+              }
+              // Suggestions under the script: Tab takes the first, or Down from the last line reaches them.
+              completion?.let { c ->
+                  Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                      c.options.take(4).forEach { option ->
+                          OutlinedButton(onClick = { applyTyped(c.apply(value.text, option)); runCatching { editorFocus.requestFocus() } }) {
+                              Text(option.removeSuffix(" - ").trim(), maxLines = 1)
+                          }
+                      }
+                  }
+              }
+            }
             Mode.DOCUMENTS -> Documents(
                 docs = docs,
                 current = docId,
@@ -379,7 +575,8 @@ fun WritingEditor(
                     }
                 },
                 moveTargets = { runCatching { shared?.syncOptions() }.getOrNull().orEmpty().filter { it.account.key != shared?.accountKey } },
-                onExport = ::exportNow,
+                onExport = { format, print -> exportNow(format, print = print) },
+                revising = story.revision() != null,
                 onImport = ::importNow,
                 transfer = transferState,
                 onTransfer = { on -> if (on) transfer.start(lanAddress(context)) else transfer.stop() },
@@ -390,12 +587,37 @@ fun WritingEditor(
                     }
                 }) else null,
             )
-            Mode.HELP -> Help(playback != null, Modifier.weight(1f))
-            Mode.SCENES, Mode.LISTS, Mode.MAP, Mode.ACTIVITY -> StoryTvPanel(
+            Mode.HELP -> Help(playback != null, typingHelp, Modifier.weight(1f))
+            Mode.TABLE_READ -> TableReadTv(
+                reader, together = session != null && userId != null, modifier = Modifier.weight(1f),
+                onNote = if (scenes.any { it.id != null }) { line, note ->
+                    val scene = scenes.lastOrNull { it.start <= line.start && it.id != null }
+                    val quote = dev.nitrate.core.writing.story.Marks.lineAt(value.text, line.start, scenes)?.second
+                    if (scene != null) scriptStory?.change(listOf(dev.nitrate.core.writing.story.Story.comment("c-" + java.util.UUID.randomUUID().toString().take(12), "scene:${scene.id}", note, storyCtx.selfName, quote = quote?.takeIf { it.isNotEmpty() })))
+                } else null,
+                noted = remember(readerState.lines, story, value.text) {
+                    val quotes = story.comments().mapNotNull { c -> c.quote?.takeIf { !c.resolved && c.parentId == null } }.toSet()
+                    readerState.lines.indices.filter { i -> dev.nitrate.core.writing.story.Marks.lineAt(value.text, readerState.lines[i].start, scenes)?.second in quotes }.toSet()
+                },
+            )
+            Mode.JUMP -> JumpTv(storyCtx, onGo = { at -> mode = Mode.EDIT; value = value.copy(selection = TextRange(at)); runCatching { editorFocus.requestFocus() } }, onCancel = { mode = Mode.EDIT; runCatching { editorFocus.requestFocus() } }, modifier = Modifier.weight(1f))
+            Mode.BOOKMARK -> BookmarkTv(storyCtx, value.selection.start, onDone = { mode = Mode.EDIT; runCatching { editorFocus.requestFocus() } }, modifier = Modifier.weight(1f))
+            Mode.MOMENT -> moment?.let { (item, title, at) ->
+                MomentTv(storyCtx, item, title, at, value.selection.start, onDone = { moment = null; mode = Mode.EDIT; runCatching { editorFocus.requestFocus() } }, modifier = Modifier.weight(1f))
+            }
+            Mode.SCENES, Mode.LISTS, Mode.MAP, Mode.DRAFTS, Mode.REPORTS, Mode.ACTIVITY -> StoryTvPanel(
                 storyCtx,
-                when (mode) { Mode.SCENES -> StoryTvTab.SCENES; Mode.LISTS -> StoryTvTab.LISTS; Mode.MAP -> StoryTvTab.MAP; else -> StoryTvTab.ACTIVITY },
+                when (mode) {
+                    Mode.SCENES -> StoryTvTab.SCENES; Mode.LISTS -> StoryTvTab.LISTS; Mode.MAP -> StoryTvTab.MAP
+                    Mode.DRAFTS -> StoryTvTab.DRAFTS; Mode.REPORTS -> StoryTvTab.REPORTS; else -> StoryTvTab.ACTIVITY
+                },
                 onBack = { mode = Mode.EDIT },
                 modifier = Modifier.weight(1f),
+                today = today(),
+                goal = TvGoal(goal, goalUnit, allDays.filter { it.day != today() } + todayWritten, today()) { amount, unit ->
+                    scope.launch { writingSync?.setGoal(userId, dev.nitrate.core.writing.WritingGoal(amount, unit)) }
+                },
+                onExport = { text, format -> exportNow(format, text) },
             )
             Mode.SHARE -> if (shared != null && docId != null) SharePanel(
                 shared, docId!!, onMessage = { status = it }, onDone = { mode = Mode.EDIT; runCatching { editorFocus.requestFocus() } },
@@ -405,6 +627,7 @@ fun WritingEditor(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Documents(
     docs: List<WritingDoc>,
@@ -415,7 +638,9 @@ private fun Documents(
     /** Moves a script to another account's server, or (null) keeps it on this TV only. */
     onMove: (String, String?) -> Unit = { _, _ -> },
     moveTargets: suspend () -> List<dev.nitrate.android.writing.SharedWriting.SyncOption> = { emptyList() },
-    onExport: (ExportFormat) -> Unit,
+    onExport: (ExportFormat, RevisionPrint) -> Unit,
+    /** A revision is being marked: offer its revised pages, and a PDF without the marks. */
+    revising: Boolean = false,
     onImport: () -> Unit,
     transfer: TransferServer.State,
     onTransfer: (Boolean) -> Unit,
@@ -426,10 +651,17 @@ private fun Documents(
     var reallyDelete by remember { mutableStateOf(false) }
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Wraps when the editor shares the screen with a video.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onNew) { Text(stringResource(R.string.writing_editor_new)) }
-            OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN) }) { Text(stringResource(R.string.writing_editor_export_fadein)) }
-            OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN) }) { Text(stringResource(R.string.writing_editor_export_fountain)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.PDF, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_pdf)) }
+            if (revising) {
+                OutlinedButton(onClick = { onExport(ExportFormat.PDF, RevisionPrint.REVISED_PAGES) }) { Text(stringResource(R.string.writing_editor_export_pdf_revised_pages)) }
+                OutlinedButton(onClick = { onExport(ExportFormat.PDF, RevisionPrint.CLEAN) }) { Text(stringResource(R.string.writing_editor_export_pdf_clean)) }
+            }
+            OutlinedButton(onClick = { onExport(ExportFormat.FINAL_DRAFT, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fdx)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fadein)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN, RevisionPrint.MARKED) }) { Text(stringResource(R.string.writing_editor_export_fountain)) }
             OutlinedButton(onClick = onImport) { Text(stringResource(R.string.writing_editor_import)) }
         }
         ListItem(
@@ -458,20 +690,20 @@ private fun Documents(
                         selected = doc.id == current,
                         onClick = { onOpen(doc.id) },
                         onLongClick = { confirmDelete = doc.id },
-                        headlineContent = { Text(doc.title) },
+                        headlineContent = { Text(doc.shownTitle.text()) },
                         supportingContent = { Text(stringResource(R.string.writing_editor_place_when, doc.placeLabel.text(), format.format(Date(doc.modifiedMs)))) },
                         modifier = Modifier.weight(1f),
                     )
                     // The visible way to what holding OK on a document does.
                     OutlinedButton(onClick = { confirmDelete = if (confirming) null else doc.id; reallyDelete = false }) {
-                        val optionsFor = stringResource(R.string.writing_editor_options_for, doc.title)
+                        val optionsFor = stringResource(R.string.writing_editor_options_for, doc.shownTitle.text())
                         Text(stringResource(R.string.writing_editor_options), Modifier.semantics { contentDescription = optionsFor })
                     }
                 }
                 if (confirming) ListItem(
                     selected = false,
                     onClick = { if (reallyDelete) { onDelete(doc.id); confirmDelete = null; reallyDelete = false } else reallyDelete = true },
-                    headlineContent = { Text(if (reallyDelete) stringResource(R.string.writing_editor_delete_confirm, doc.title) else stringResource(R.string.writing_editor_delete)) },
+                    headlineContent = { Text(if (reallyDelete) stringResource(R.string.writing_editor_delete_confirm, doc.shownTitle.text()) else stringResource(R.string.writing_editor_delete)) },
                     modifier = Modifier.padding(start = 24.dp),
                 )
                 // Options open: where else it can go (someone else's script stays theirs).
@@ -500,7 +732,7 @@ private fun Documents(
 }
 
 @Composable
-private fun Help(withVideo: Boolean, modifier: Modifier) {
+private fun Help(withVideo: Boolean, typingHelp: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     val rows = buildList {
         add("Ctrl+1" to context.getString(R.string.writing_editor_key_scene_heading))
@@ -512,6 +744,18 @@ private fun Help(withVideo: Boolean, modifier: Modifier) {
         add("Ctrl+S" to context.getString(R.string.writing_editor_key_save))
         add("Ctrl+N" to context.getString(R.string.writing_editor_key_new))
         add("Ctrl+O" to context.getString(R.string.writing_editor_key_documents))
+        add("Ctrl+F" to context.getString(R.string.writing_editor_key_find))
+        add("F3" to context.getString(R.string.writing_editor_key_find_next))
+        add("Ctrl+G" to context.getString(R.string.writing_editor_key_jump))
+        add("Ctrl+B" to context.getString(R.string.writing_editor_key_bookmark))
+        add("F11" to context.getString(R.string.writing_editor_key_focus))
+        add("Ctrl+\u2190\u2191\u2192\u2193" to context.getString(R.string.writing_editor_key_move_card))
+        if (typingHelp) {
+            add("Enter" to context.getString(R.string.writing_editor_key_enter)) // English on purpose: the key's name as printed on keyboards
+            add("Tab" to context.getString(R.string.writing_editor_key_tab)) // English on purpose: the key's name as printed on keyboards
+            add("Shift+Tab" to context.getString(R.string.writing_editor_key_shift_tab)) // English on purpose: the key's name as printed on keyboards
+            add("Esc" to context.getString(R.string.writing_editor_key_escape)) // English on purpose: the key's name as printed on keyboards
+        }
         if (withVideo) {
             add("Ctrl+K" to context.getString(R.string.writing_editor_key_play_pause))
             add("Ctrl+J / Ctrl+L" to context.getString(R.string.writing_editor_key_seek))
@@ -545,6 +789,9 @@ private class FountainHighlight(
     private val cursorColor: Color = muted,
     /** Who wrote what ("who wrote this"), or null. */
     private val writers: dev.nitrate.core.writing.story.Attribution? = null,
+    /** Misspelt words (ranges of the text with its markers), underlined. */
+    private val misspelled: List<IntRange> = emptyList(),
+    private val misspeltColor: Color = muted,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         // Scene ids are hidden: the editor shows the script without them.
@@ -574,7 +821,25 @@ private class FountainHighlight(
                     else -> null
                 }
                 if (style != null && line.isNotEmpty()) addStyle(style, offset, offset + line.length)
+                if (elements.getOrNull(i) != Element.NOTE && elements.getOrNull(i) != Element.BONEYARD) {
+                    for (e in Fountain.emphasis(line)) {
+                        addStyle(
+                            SpanStyle(
+                                fontWeight = if (e.bold) FontWeight.Bold else null,
+                                fontStyle = if (e.italic) FontStyle.Italic else null,
+                                textDecoration = if (e.underline) TextDecoration.Underline else null,
+                            ),
+                            offset + e.start, offset + e.end,
+                        )
+                    }
+                }
                 offset += line.length + 1
+            }
+            for (r in misspelled) {
+                if (r.last >= text.text.length) continue
+                val a = hidden.toShown(r.first)
+                val b = hidden.toShown(r.last + 1)
+                if (a < b) addStyle(SpanStyle(textDecoration = TextDecoration.Underline, background = misspeltColor.copy(alpha = 0.16f)), a, b)
             }
             // Others' cursors: the character they're at is marked (the one before, at the end of a line).
             for (original in cursors) {
@@ -608,3 +873,55 @@ private fun exportToDownloads(context: android.content.Context, name: String, mi
     }
 }.getOrElse { context.getString(R.string.writing_editor_export_failed, it.message.toString()) }
 
+
+/**
+ * The script alone (focus view) on TV: centred at a comfortable width, the line being written kept
+ * in the middle of the screen, today's progress towards the goal as a thin line along the bottom,
+ * and Leave focus view (Back, Escape or F11 too).
+ */
+@Composable
+private fun FocusEditorTv(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    transformation: VisualTransformation,
+    textStyle: TextStyle,
+    cursor: Color,
+    keys: Modifier,
+    progress: Float?,
+    onLeave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scroll = rememberScrollState()
+    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val half = maxHeight / 2
+        LaunchedEffect(value.selection, value.text, layout) {
+            val l = layout ?: return@LaunchedEffect
+            val shown = transformation.filter(AnnotatedString(value.text)).offsetMapping.originalToTransformed(value.selection.start)
+            val rect = runCatching { l.getCursorRect(shown.coerceIn(0, l.layoutInput.text.length)) }.getOrNull() ?: return@LaunchedEffect
+            // The text starts half a screen down, so scrolling by the line's own place puts it in the middle.
+            scroll.animateScrollTo(rect.center.y.toInt().coerceIn(0, scroll.maxValue))
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                visualTransformation = transformation,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(cursor),
+                onTextLayout = { layout = it },
+                modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = half).then(keys),
+            )
+        }
+        OutlinedButton(onClick = onLeave, modifier = Modifier.align(Alignment.TopEnd)) { Text(stringResource(R.string.writing_editor_leave_focus)) }
+        if (progress != null) {
+            val description = stringResource(R.string.writing_editor_focus_goal, (progress.coerceIn(0f, 1f) * 100).toInt())
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).semantics { contentDescription = description }
+                    .background(Color.Transparent),
+            ) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(3.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)))
+            }
+        }
+    }
+}

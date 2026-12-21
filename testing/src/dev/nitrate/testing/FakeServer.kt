@@ -1171,7 +1171,7 @@ class FakeServer : MediaServer {
     override suspend fun sharedScript(id: String) = dev.nitrate.core.writing.SharedScriptDoc(sharedInfo, sharedText, 3)
     override suspend fun sendScriptEdit(id: String, editId: String, baseVersion: Long, op: dev.nitrate.core.writing.TextOperation, cursor: Int?) =
         dev.nitrate.core.writing.ScriptEditResult(true, baseVersion + 1)
-    override suspend fun sendScriptPresence(id: String, cursor: Int, version: Long) = Unit
+    override suspend fun sendScriptPresence(id: String, cursor: Int, version: Long, reading: String?) = Unit
 
     /** Sam is in the script, at the start of "You're late."; later requests wait (as the long poll would). */
     override suspend fun scriptEdits(id: String, after: Long, seen: Long?, waitMs: Int): dev.nitrate.core.writing.ScriptEditsPage {

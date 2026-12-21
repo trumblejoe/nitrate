@@ -230,6 +230,8 @@
     <string name="writing_screen_new_script">New script</string>
     <string name="writing_screen_sharing">Sharing…</string>
     <string name="writing_screen_share_with_people">Share with people…</string>
+    <string name="writing_screen_export_pdf">Export PDF</string>
+    <string name="writing_screen_export_fdx">Export .fdx (Final Draft)</string>
     <string name="writing_screen_export_fadein">Export .fadein (Fade In)</string>
     <string name="writing_screen_export_fountain">Export .fountain</string>
     <string name="writing_screen_import">Import .fadein or .fountain</string>

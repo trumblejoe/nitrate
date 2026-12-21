@@ -34,6 +34,16 @@ object RecordTypes {
     const val LINK = "link"
     const val COMMENT = "comment"
     const val SCENE = "scene"
+    /** A named copy of the whole script (story/Drafts). */
+    const val DRAFT = "draft"
+    /** Which revision is being marked, and since which draft (one record, [Revisions.RECORD_ID]). */
+    const val REVISION = "revision"
+    /** An idea card not yet in the script. */
+    const val IDEA = "idea"
+    /** A named place in the script (story/Marks). */
+    const val BOOKMARK = "bookmark"
+    /** A moment of a library title saved to the script (story/Marks). */
+    const val REFERENCE = "reference"
 }
 
 enum class ListKind { CHARACTERS, LOCATIONS, CUSTOM }

@@ -36,7 +36,7 @@ actual fun rememberFilePickers(onOpened: (ByteArray) -> Unit, onResult: (String)
             pendingBytes = bytes
             if (mime.startsWith("text/")) saveText.launch(name) else saveBinary.launch(name)
         },
-        open = { open.launch(arrayOf("text/*", "application/octet-stream", "application/zip")) },
+        open = { open.launch(arrayOf("text/*", "application/octet-stream", "application/zip", "application/xml")) },
     )
 }
 

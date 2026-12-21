@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import dev.nitrate.android.words.said
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -173,7 +174,7 @@ fun SharedWithYou(shared: SharedWriting, linked: Set<String>, onOpen: (SharedScr
         Text(stringResource(Res.string.shared_writing_shared_with_you), style = MaterialTheme.typography.labelLarge, color = accentColor())
         list.forEach { s ->
             Column(Modifier.fillMaxWidth().clickable { onOpen(s) }.padding(vertical = 8.dp)) {
-                Text(s.title, style = MaterialTheme.typography.bodyLarge)
+                Text(s.shownTitle.text(), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(Res.string.shared_writing_from_owner, s.owner.name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

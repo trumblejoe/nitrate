@@ -185,6 +185,8 @@ class AppContainer(
     }
 
     /** Shared screenplays (Companion plugin): links scripts here to shared ones, per account. */
+    /** The writing goal, spelling words and days of writing, synced to the writer's other devices. */
+    val writingSync by lazy { dev.nitrate.android.writing.WritingSync(displaySettings, writing, platform.identity.deviceId) }
     val sharedWriting by lazy { dev.nitrate.android.writing.SharedWriting(writing, server, companion) { account.value?.name } }
 
     /** Where downloads are saved (removed with the app). */
@@ -490,6 +492,7 @@ class AppContainer(
     suspend fun refreshCompanionForTests() = refreshCompanion()
 
     private var scriptSyncJob: kotlinx.coroutines.Job? = null
+    private var writingSyncJob: kotlinx.coroutines.Job? = null
 
     /**
      * Keeps this profile's scripts in step with its server (Companion plugin): after sign-in, a
@@ -1189,6 +1192,8 @@ class AppContainer(
 
     /** Theme music behind details pages (each app's details screens ask for it; players stop it). */
     val themeMusic: dev.nitrate.android.playback.ThemeMusic by lazy { platform.themeMusic(server) }
+    /** Text-to-speech for screenplay table reads (null where the device has none), started on first use. */
+    val speech: dev.nitrate.android.writing.Speech? by lazy { platform.speech() }
 
     /** Per-show audio and subtitle languages, for the signed-in user. */
     val trackMemory by lazy { displaySettings.trackMemory { server.userId } }
@@ -2140,6 +2145,8 @@ class AppContainer(
     /** After signing in or switching account: settings, account details and the live connection. */
     suspend fun onSignedIn() {
         settingsSync.pull()
+        writingSyncJob?.cancel()
+        writingSyncJob = writingSync.start(networkScope) { server.userId }
         // The first-run setup decides before the backup offer settles a device with no other backups.
         setup.onSignedIn(accountSettledBefore = server.currentAccountKey?.let { backups.isSettled(it) } ?: true)
         backups.onSignedIn()
@@ -2302,6 +2309,8 @@ class AppContainer(
         countAsksState.value = emptyList()
         if (deviceKind != dev.nitrate.core.pages.DeviceKind.TV) runCatching { newEpisodes.scheduleParties(emptyList(), nowMs()) }
         writing.account = null
+        sharedWriting.forgetHistories()
+        writingSyncJob?.cancel()
         scriptSyncJob?.cancel()
         themeMusic.stop()
     }

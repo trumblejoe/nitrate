@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -180,6 +181,45 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         logFile(id).writeText(log.drop(drop).joinToString("") { json.encodeToString(it) + "\n" })
     }
 
+    // ---- Daily writing (goals): what each account typed on this device, day by day ----
+
+    private val writtenFile = File(dir, "written.json")
+
+    @Serializable
+    private data class WrittenDays(val accounts: Map<String, List<dev.nitrate.core.writing.WritingDay>> = emptyMap())
+
+    private val _written = MutableStateFlow(runCatching { json.decodeFromString<WrittenDays>(writtenFile.readText()) }.getOrDefault(WrittenDays()).accounts)
+
+    /** Every account's days of writing on this device (see [writtenDays]). */
+    val written: StateFlow<Map<String, List<dev.nitrate.core.writing.WritingDay>>> = _written
+
+    /** The signed-in account's days of writing on this device, oldest first. */
+    fun writtenDays(all: Map<String, List<dev.nitrate.core.writing.WritingDay>> = _written.value): List<dev.nitrate.core.writing.WritingDay> =
+        account?.let { all[it] }.orEmpty()
+
+    private val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /** [addWritten] from somewhere that can't wait (an editor closing). */
+    fun addWrittenLater(day: String, w: dev.nitrate.core.writing.Written) {
+        io.launch { addWritten(day, w) }
+    }
+
+    /** Adds what the signed-in account wrote on [day] ("2026-12-21"); a year of days is kept. */
+    suspend fun addWritten(day: String, w: dev.nitrate.core.writing.Written) = withContext(Dispatchers.IO) {
+        val a = account ?: return@withContext
+        if (w.isEmpty) return@withContext
+        synchronized(lock) {
+            val days = _written.value[a].orEmpty()
+            val today = (days.lastOrNull { it.day == day } ?: dev.nitrate.core.writing.WritingDay(day)) + w
+            val next = (days.filter { it.day != day } + today).sortedBy { it.day }.takeLast(MAX_WRITTEN_DAYS)
+            val all = _written.value + (a to next)
+            _written.value = all
+            val temp = File(dir, "written.json.tmp")
+            temp.writeText(json.encodeToString(WrittenDays(all)))
+            temp.renameTo(writtenFile)
+        }
+    }
+
     // Backups that haven't reached the server yet (offline, server down). Survive restarts.
     private val pendingFile = File(dir, "pending-backup.json")
 
@@ -205,7 +245,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
             .filter { f -> owned[f.nameWithoutExtension] == current }
             .map { f ->
                 val link = links[f.nameWithoutExtension]
-                WritingDoc(f.nameWithoutExtension, Scripts.titleOf(f.readText()), f.lastModified(), link?.sharedId, link?.members.orEmpty(), link?.ownerName)
+                WritingDoc(f.nameWithoutExtension, Scripts.titleOf(f.readText()).orEmpty(), f.lastModified(), link?.sharedId, link?.members.orEmpty(), link?.ownerName)
             }
             .sortedByDescending { it.modifiedMs }
     }
@@ -335,6 +375,8 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         const val PREFS_ID = "nitrate-writing"
         /** Changes kept in a device's history of one script before the oldest are folded in. */
         const val MAX_LOCAL_EDITS = 20_000
+        /** Days of writing kept for goals and streaks. */
+        const val MAX_WRITTEN_DAYS = 366
 
     }
 }
