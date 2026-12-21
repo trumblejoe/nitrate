@@ -963,7 +963,7 @@ class AppContainer(
     /**
      * The last playback's log (the device, the server's decision, the player's events, kept as it
      * plays and when it closes), so a playback that went wrong can be reported after leaving it.
-     * Kept on the device only; sent only when asked ([sendLastPlaybackLog]).
+     * Kept on the device only; sent only in a report the user sends ([problemReport]).
      */
     fun keepPlaybackLog(player: PlayerReport) {
         val itemId = player.item?.id ?: return
@@ -981,26 +981,16 @@ class AppContainer(
         text.substringAfter('\n').takeIf { text.substringBefore('\n') == itemId }
     }.getOrNull()
 
-    /** Saves [lastPlaybackLog] of [itemId] in the server's logs (Jellyfin Dashboard → Logs): the file's name. */
-    suspend fun sendLastPlaybackLog(itemId: String): Result<String> = runCatching {
-        server.sendClientLog("The last playback's log\n\n" + (lastPlaybackLog(itemId) ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("report_no_log_kept"))))
-    }
-
     /** What went wrong when the app last closed on an error (written on the device only, Android's `CrashNote`), if it did. */
     fun lastCrash(): String? = runCatching {
         dev.nitrate.android.files.File("${platform.filesDir}/last-crash.txt").takeIf { it.exists() }?.readText()
     }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    /** [lastCrash] saved in the user's own server's logs (Jellyfin Dashboard → Logs), for a bug report: the file's name. */
-    suspend fun sendLastCrash(): Result<String> = runCatching {
-        server.sendClientLog("Nitrate closed unexpectedly\n\n" + (lastCrash() ?: throw dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("report_nothing_to_send"))))
-    }
-
     /**
      * A problem report for the household's admin, gathered from what this device keeps: the
      * person's words ([note]), what [extra] the caller knows (the desktop's "closed while playing"
      * note), the last crash, this device's own logs and details ([AppPlatform.reportParts]), its
-     * playback report and its last playback's log. [crash]: sent because the app closed on its own
+     * playback report and its last playback's log, and [playing] when asked for from the player. [crash]: sent because the app closed on its own
      * ([crashAtMs] when it did). Read off the main thread; nothing leaves the device until
      * [sendProblemReport].
      */
@@ -1010,12 +1000,15 @@ class AppContainer(
         crashAtMs: Long? = null,
         crashedAt: String? = null,
         extra: List<dev.nitrate.core.diagnostics.ReportPart> = emptyList(),
+        /** The playback on screen as the report was asked for from the player (null: asked from elsewhere). */
+        playing: PlayerReport? = null,
     ): dev.nitrate.core.diagnostics.ProblemReport {
         // Taken here, on the caller's (main) thread, where the screens are measured.
         val screens = screenDrawing.lines()
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val parts = buildList {
                 addAll(extra)
+                playing?.let { p -> runCatching { playbackReport(p, screens) }.getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("This playback", it, keepEnd = false)) } }
                 lastCrash()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Nitrate closed unexpectedly", it, keepEnd = false)) }
                 addAll(runCatching { platform.reportParts() }.getOrElse { listOf(dev.nitrate.core.diagnostics.ReportPart("This device", "Could not read: ${it.message}")) })
                 runCatching { playbackReport(null, screens) }.getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Playback report", it, keepEnd = false)) }
@@ -1292,16 +1285,6 @@ class AppContainer(
             screenFrames = screens,
             display = runCatching { displayNow() }.getOrNull(),
         ).render { it.string() }
-
-    /**
-     * Sends a playback report to the signed-in Jellyfin server as a client log, and returns the
-     * file name it's saved as there (Dashboard → Logs).
-     */
-    suspend fun sendPlaybackReport(player: PlayerReport? = null): Result<String> {
-        // Taken here, on the caller's (main) thread, where the screens are measured.
-        val screens = screenDrawing.lines()
-        return runCatching { server.sendClientLog(playbackReport(player, screens)) }
-    }
 
     // ---- Ways of watching: which audio and subtitles each title starts with ----
 

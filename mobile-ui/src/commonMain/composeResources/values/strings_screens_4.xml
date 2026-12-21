@@ -76,6 +76,11 @@
     <string name="downloads_action_downloaded">Downloaded</string>
     <string name="downloads_action_downloading">Downloading</string>
     <string name="downloads_smart_title">Keep %1$s</string>
+    <string name="downloads_as_you_watch">Download as you watch</string>
+    <plurals name="downloads_as_you_watch_on">
+        <item quantity="one">Downloading as you watch: the next episode</item>
+        <item quantity="other">Downloading as you watch: the next %1$d episodes</item>
+    </plurals>
     <string name="downloads_smart_episodes">Episodes to keep</string>
     <string name="downloads_smart_quality">Quality</string>
     <string name="downloads_smart_keep_watched">Keep watched ones</string>
@@ -589,10 +594,6 @@
     <string name="playback_fix_nothing_here">Nothing on this device can change that.</string>
     <string name="playback_fix_for_admin">For your server's admin: %1$s</string>
     <string name="playback_fix_choose_in_player">Choose this in the player.</string>
-    <string name="playback_fix_sending">Sending…</string>
-    <string name="playback_fix_sent">Saved on your server as %1$s (Jellyfin Dashboard → Logs)</string>
-    <string name="playback_fix_send_failed">Could not send it: %1$s</string>
-    <string name="playback_fix_send_log">Send the log from the last attempt</string>
     <string name="playback_fix_media_info">Media info</string>
 
     <!-- Remote: Group Watch Session -->
@@ -729,10 +730,6 @@
     <string name="player_desktop_info_path">Path: from the file to the screen</string>
     <string name="player_desktop_info_stuttering">Stuttering? Convert</string>
     <string name="player_desktop_info_why_converting">Why is it converting? Fix it</string>
-    <string name="player_desktop_sending">Sending…</string>
-    <string name="player_desktop_sent">Saved on your server as %1$s (Jellyfin Dashboard → Logs)</string>
-    <string name="player_desktop_send_failed">Could not send: %1$s</string>
-    <string name="player_desktop_send_log">Send log</string>
     <string name="player_desktop_copied_log">Copied the playback log</string>
     <string name="player_desktop_copy">Copy</string>
     <string name="layouts_next_up">Next episode</string>
@@ -773,10 +770,15 @@
     <string name="group_page_message_choices">React or reply</string>
     <string name="group_page_reaction_yours">Includes yours</string>
     <string name="group_page_not_found">This watch group is no longer available.</string>
-    <string name="group_page_open_group">Open the group page</string>
     <string name="viewing_group_page">Group page</string>
     <string name="watch_groups_card">%1$s, with %2$s</string>
-    <string name="watch_groups_manage">Manage watch groups</string>
+    <string name="watch_groups_title">Watch groups</string>
+    <string name="watch_partners_no_invitations">No invitations are waiting.</string>
+    <plurals name="watch_groups_invitations_waiting">
+        <item quantity="one">%1$d invitation is waiting.</item>
+        <item quantity="other">%1$d invitations are waiting.</item>
+    </plurals>
+    <string name="watch_groups_manage">Invites and privacy</string>
     <string name="watch_groups_heading_one">Group page</string>
     <string name="watch_groups_heading_many">Group pages</string>
 </resources>

@@ -186,7 +186,7 @@
     <string name="settings_screen_your_year">Your year</string>
     <string name="settings_screen_trip">Packing for a trip</string>
     <string name="settings_screen_diary">Watch diary</string>
-    <string name="settings_screen_watch_groups">Watch groups</string>
+    <string name="settings_screen_watch_groups">Watch group invites and privacy</string>
     <string name="settings_screen_checkup">Checkup</string>
     <string name="settings_screen_checkup_detail">What to run, and when again</string>
     <string name="settings_screen_device_plays">What this device plays</string>
@@ -830,7 +830,7 @@
     <string name="desktop_player_more_hardware_decoding">Hardware decoding</string>
     <string name="desktop_player_more_media_overlay">Media overlay</string>
     <string name="desktop_player_more_media_info">Media info</string>
-    <string name="desktop_player_more_send_report">Send report</string>
+    <string name="desktop_player_more_send_report">Send a report…</string>
     <string name="desktop_player_more_back">Back</string>
     <string name="desktop_player_more_reset">Reset</string>
 

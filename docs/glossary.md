@@ -82,7 +82,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Audio sync check with your phone** | The phone timing how far audio is ahead of or behind the picture | | `checkup_sync` |
 | **TV & receiver check** | Clips that ask what the TV and receiver show | | `TvCheck` |
 | **Check with your phone** | The phone watching and listening to the TV | | `PhoneCheck` |
-| **Report** | What a device sends to the server's admin (Send a report) | Device report, Log (on screen) | core `ProblemReport` |
+| **Report** | What a device sends to the server's admin: "Send a report…" everywhere, one panel that says what it sends | Device report, Log (on screen) | core `ProblemReport` |
 | **Customize** | Changing how one page looks, from the page | | `CustomizePanel` |
 | **Menu stops** | The places in the TV menu | | `MenuStops` |
 | **Easy mode** | Bigger text, fewer menus | | `easyMode` |
@@ -98,14 +98,10 @@ What disagrees with the glossary today. String names are the entries in the stri
 Done in December 2026: Favourites, Jellyfin's row names, Next Up / Up next / Next episode, sentence case,
 Switch user, Watched for Seen, Individual, SyncPlay's name, Remote and Play on…, Playback info in the phone
 and Windows players, Programmes, Leave the group and Invite someone, Keep pace, Movie night, the Passthrough
-timing check, Catalog, and conversation for thread. The TV player's compact Info button keeps its name
+timing check, Catalog, conversation for thread, and one "Send a report…" for every report. The TV player's compact Info button keeps its name
 (`docs/features/tv-ui.md`, "Player controls and focus").
 
-1. **Reports worded four ways.** "Send device report" (TV `settings_hub_device_report`, phone
-    `settings_rows_send_report_row`), "Send a report to your server" (`problem_reports_send_title`,
-    `send_report_panel_title`), "Send report" (`desktop_player_more_send_report`, `playing_marker_send_report`),
-    "Send log" (`player_screen_send_log`, `player_desktop_send_log`). One "Send a report…", opening one panel
-    that says what goes (see `docs/map.md`, problem 9).
+Nothing is left in this list.
 
 ### Enforcing it
 

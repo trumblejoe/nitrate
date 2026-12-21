@@ -3,7 +3,6 @@ package dev.nitrate.tv.ui
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.fillMaxWidth
-import dev.nitrate.android.sendPlaybackReport
 import dev.nitrate.android.playbackReport
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.unit.dp
@@ -93,8 +92,6 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 nav.navigate(next) { popUpTo(0) { inclusive = true } }
             }
         } }
-        var reportMessage by remember { mutableStateOf<String?>(null) }
-        val context = LocalContext.current
         // The Checkup's count, from what's kept here (no server question for it).
         val checkupDue by androidx.compose.runtime.produceState<Int?>(null) {
             value = runCatching { dev.nitrate.core.setup.Checkup.dueCount(dev.nitrate.core.setup.Checkup.items(container.checkupFacts(tv = true, askClips = false))) }.getOrNull()
@@ -142,15 +139,8 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_checkup), checkupDue?.let { if (it == 0) stringResource(R.string.settings_hub_checkup_up_to_date) else stringResource(R.string.settings_hub_checkup_to_run, it) } ?: stringResource(R.string.settings_hub_checkup_detail)) { nav.navigate(CheckupRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_speed_check), stringResource(R.string.settings_hub_speed_check_detail)) { nav.navigate(SpeedCheckRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_query_analyzer)) { nav.navigate(QueryAnalyzerRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_device_report), stringResource(R.string.settings_hub_device_report_detail)) {
-                        reportMessage = context.getString(R.string.settings_hub_sending)
-                        scope.launch {
-                            reportMessage = container.sendPlaybackReport().fold(
-                                { name -> context.getString(R.string.settings_hub_report_saved, name) },
-                                { e -> context.getString(R.string.settings_hub_report_failed, (e.said() ?: e::class.simpleName).toString()) },
-                            )
-                        }
-                    },
+                    // Every report goes through one panel, which says what it sends (a crash line opens it too).
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.send_report_open), stringResource(R.string.settings_hub_report_detail)) { reporting = true; reportingCrash = false },
                 ) + (if (crashKept) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_crash), stringResource(R.string.settings_hub_crash_detail)) { reporting = true; reportingCrash = true },
                 ) else emptyList()) + (if (account?.isAdmin == true) listOf(
@@ -167,10 +157,8 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_updates), "Nitrate ${container.updater.versionName}") { nav.navigate(UpdatesRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_plugins)) { nav.navigate(PluginsRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_licences)) { nav.navigate(LicensesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_crash_detail), stringResource(R.string.settings_hub_report_detail)) { reporting = true; reportingCrash = false },
                 )),
             ),
-            message = reportMessage,
             admin = account?.isAdmin == true,
             onFound = { place -> nav.openSettingsPlace(place, container) },
         )

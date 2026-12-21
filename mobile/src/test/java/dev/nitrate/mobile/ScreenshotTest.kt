@@ -679,7 +679,7 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.GroupScreen(it, "g2") }
 
-    /** The user's watch groups (Home's Watching together heading): each group's poster, titles, people and line, Manage watch groups below. */
+    /** The user's watch groups (Home's Watching together heading): each group's poster, titles, people and line, Watch something with someone and Invites and privacy below. */
     @Test fun watchGroups() = shoot("phone-watch-groups", setup = { c -> c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WatchGroupsScreen(it) }
 
     /** The group's whole conversation: headings where it was said, the user's own on the right, further on locked, the message box. */
@@ -1131,6 +1131,9 @@ class ScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Season 3")).onFirst().assertExists()
         scrollTo("episode-strip")
         compose.onAllNodesWithText("Next episode", substring = true).onFirst().assertExists()
+        // The show's own download rule sits with the season's downloads.
+        scrollTo("download-as-you-watch")
+        compose.onAllNodesWithText("Download as you watch").onFirst().assertExists()
     }
     /** The look's touches under the buttons: the cast as faces and the chapters on a strip of film. */
     @Test fun detailsLookTouches() = lookShot(
@@ -2603,11 +2606,11 @@ class ScreenshotTest {
 
     @Test fun settingsFolded() = shoot("phone-settings") { SettingsScreen(it, {}) }
 
-    /** Your watching lists Watch groups when the server's Companion has them (not only through search). */
+    /** Your watching lists Watch group invites and privacy when the server's Companion has them (not only through search). */
     @Test fun settingsListWatchGroups() {
         shoot("phone-settings-your-watching", setup = { c -> c.refreshCompanionForTests() }) { SettingsScreen(it, {}) }
         compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Watch diary"))
-        compose.onAllNodesWithText("Watch groups").onFirst().assertExists()
+        compose.onAllNodesWithText("Watch group invites and privacy").onFirst().assertExists()
     }
 
     /** Settings search: settings found by the words around them, with where each lives. */

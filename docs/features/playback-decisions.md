@@ -145,7 +145,7 @@ Checks only find and offer. They never change a setting by themselves (CLAUDE.md
 
 ## Reading a playback report
 
-Settings → Send playback report (or Send log in the player) saves it on the server under Dashboard → Logs. Read these sections in this order:
+"Send a report…" from the player (or its fixer) puts it in a problem report as "This playback", saved on the server (the Companion's Reports, else Dashboard → Logs). Read these sections in this order:
 
 1. **Server decision**: the method, the reasons, and the URL's encoder options (Stage 4).
 2. **File streams**: what the file really is (codec, profile, bit depth, level, reference frames).

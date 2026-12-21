@@ -412,16 +412,17 @@ fun InviteDetails(summary: dev.nitrate.core.partners.InviteSummary, note: Words?
 
 /** Settings → Watch partners: privacy, requests, partners and their shows. */
 @OptIn(ExperimentalLayoutApi::class)
+/**
+ * Invites and privacy (Settings → Your watching, and the Watch groups page): whether others can find
+ * the user, invitations waiting for an answer, and the user's own invitations still waiting. Each
+ * group's own buttons (schedule, invite, leave) are on its group page.
+ */
 @Composable
-fun WatchPartnersScreen(container: AppContainer, onOpenGroup: (groupId: String) -> Unit = {}, onOpenShow: (id: String, groupId: String?) -> Unit) {
+fun WatchPartnersScreen(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val info by container.partners.collectAsState()
     var privacy by remember { mutableStateOf<dev.nitrate.core.partners.Privacy?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var leaving by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
-    var inviting by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
-    var starting by remember { mutableStateOf(false) }
-    var changingSchedule by remember { mutableStateOf<dev.nitrate.core.partners.WatchGroup?>(null) }
     var answeringInvite by remember { mutableStateOf<dev.nitrate.core.partners.IncomingRequest?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -455,45 +456,21 @@ fun WatchPartnersScreen(container: AppContainer, onOpenGroup: (groupId: String) 
             }
         }
         val incoming = info?.incoming.orEmpty()
-        if (incoming.isNotEmpty()) {
-            item { Text(stringResource(R.string.watch_partners_invitations), style = MaterialTheme.typography.titleLarge) }
-            incoming.forEach { r ->
-                item(key = "in-${r.id}") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f, fill = false).then(Modifier.widthIn(max = 560.dp))) {
-                            Text(stringResource(R.string.watch_partners_from_titles, r.fromName, r.titleNames.text()))
-                            Text(r.schedule?.takeIf { it.kept }?.let { stringResource(R.string.watch_partners_would_see_schedule, WatchPartners.names(r.willSee).text(), it.label.text()) } ?: stringResource(R.string.watch_partners_would_see, WatchPartners.names(r.willSee).text()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            val note by androidx.compose.runtime.produceState<Words?>(null, r.id) { value = WatchPartners.unopenableNote(WatchPartners.unopenable(container.server, r.titles)) }
-                            note?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
-                        }
-                        // Answered in the invite's own prompt, which shows what accepting agrees to (the schedule too).
-                        Button(onClick = { answeringInvite = r }) { Text(stringResource(R.string.watch_partners_answer)) }
-                    }
-                }
-            }
+        item { Text(stringResource(R.string.watch_partners_invitations), style = MaterialTheme.typography.titleLarge) }
+        if (incoming.isEmpty()) item {
+            Text(if (info == null) stringResource(R.string.watch_partners_loading) else stringResource(R.string.watch_partners_no_invitations), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        item { Text(stringResource(R.string.watch_partners_your_groups), style = MaterialTheme.typography.titleLarge) }
-        item { OutlinedButton(onClick = { starting = true }) { Text(stringResource(R.string.watch_partners_watch_something)) } }
-        val groups = info?.groups.orEmpty()
-        if (groups.isEmpty()) item { Text(if (info == null) stringResource(R.string.watch_partners_loading) else stringResource(R.string.watch_partners_none_yet), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        groups.forEach { g ->
-            item(key = "g-${g.id}") {
+        incoming.forEach { r ->
+            item(key = "in-${r.id}") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // The words take what the buttons leave (the buttons keep their whole width).
-                    Column(Modifier.weight(1f)) {
-                        Text(g.titleNames.text(), style = MaterialTheme.typography.titleMedium)
-                        Text(groupLine(g), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        // Someone in the group can't open one of its titles here (library access, parental rating).
-                        g.titles.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
-                        g.pending?.let { p -> Text(stringResource(R.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        g.party?.let { p -> Text(p.line(System.currentTimeMillis()).text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column(Modifier.weight(1f, fill = false).then(Modifier.widthIn(max = 560.dp))) {
+                        Text(stringResource(R.string.watch_partners_from_titles, r.fromName, r.titleNames.text()))
+                        Text(r.schedule?.takeIf { it.kept }?.let { stringResource(R.string.watch_partners_would_see_schedule, WatchPartners.names(r.willSee).text(), it.label.text()) } ?: stringResource(R.string.watch_partners_would_see, WatchPartners.names(r.willSee).text()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val note by androidx.compose.runtime.produceState<Words?>(null, r.id) { value = WatchPartners.unopenableNote(WatchPartners.unopenable(container.server, r.titles)) }
+                        note?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
                     }
-                    OutlinedButton(onClick = { onOpenGroup(g.id) }) { Text(stringResource(R.string.group_page_open_group)) }
-                    if (g.party != null) OutlinedButton(onClick = { container.parties.open(g) }) { Text(stringResource(R.string.watch_partners_group_watch_session)) }
-                    OutlinedButton(onClick = { changingSchedule = g }) { Text(stringResource(R.string.watch_partners_schedule)) }
-                    OutlinedButton(onClick = { onOpenShow(g.seriesId, g.id) }) { Text(stringResource(R.string.watch_partners_open)) }
-                    OutlinedButton(onClick = { inviting = g }) { Text(stringResource(R.string.watch_partners_invite_someone)) }
-                    OutlinedButton(onClick = { leaving = g }) { Text(stringResource(R.string.watch_partners_leave)) }
+                    // Answered in the invite's own prompt, which shows what accepting agrees to (the schedule too).
+                    Button(onClick = { answeringInvite = r }) { Text(stringResource(R.string.watch_partners_answer)) }
                 }
             }
         }
@@ -511,23 +488,22 @@ fun WatchPartnersScreen(container: AppContainer, onOpenGroup: (groupId: String) 
         }
     }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
-    leaving?.let { g ->
-        val focus = remember { FocusRequester() }
-        TvDialog({ leaving = null }) {
-            Text(stringResource(R.string.watch_partners_leave_title, g.titleNames.text(), g.label.text()), style = MaterialTheme.typography.headlineSmall)
-            Text(if (g.others.size == 1) stringResource(R.string.watch_partners_leave_pair) else stringResource(R.string.watch_partners_leave_group))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { leaving = null }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_partners_stay)) }
-                Button(onClick = { leaving = null; act { container.server.leaveGroup(g.id) } }) { Text(stringResource(R.string.watch_partners_leave)) }
-            }
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+/** Leaving a group, asked first: Stay focused, Leave beside it. */
+@Composable
+fun LeaveGroupDialog(container: AppContainer, g: dev.nitrate.core.partners.WatchGroup, onDismiss: () -> Unit, onLeft: () -> Unit = onDismiss) {
+    val scope = rememberCoroutineScope()
+    val stay = remember { FocusRequester() }
+    TvDialog(onDismiss) {
+        Text(stringResource(R.string.watch_partners_leave_title, g.titleNames.text(), g.label.text()), style = MaterialTheme.typography.headlineSmall)
+        Text(if (g.others.size == 1) stringResource(R.string.watch_partners_leave_pair) else stringResource(R.string.watch_partners_leave_group))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(stay)) { Text(stringResource(R.string.watch_partners_stay)) }
+            Button(onClick = { scope.launch { container.runTogether(dev.nitrate.core.partners.TogetherChoice.Leave(g)); onLeft() } }) { Text(stringResource(R.string.watch_partners_leave)) }
         }
+        LaunchedEffect(Unit) { delay(50); runCatching { stay.requestFocus() } }
     }
-    inviting?.let { g ->
-        WatchWithDialog(container, MediaItem(g.seriesId, g.seriesName, dev.nitrate.core.model.ItemKind.SERIES), g.id) { inviting = null }
-    }
-    if (starting) StartTogetherDialog(container) { starting = false }
-    changingSchedule?.let { g -> ScheduleChangeDialog(container, g) { changingSchedule = null } }
 }
 
 /**
@@ -682,18 +658,7 @@ fun TogetherChoicesDialog(
         if (onCustomize != null) OutlinedButton(onClick = { onDismiss(); onCustomize() }, modifier = if (choices.isEmpty()) Modifier.focusRequester(focus) else Modifier) { Text(stringResource(R.string.watch_partners_customize_row)) }
     }
     LaunchedEffect(choices.size, leaving, inviting) { delay(60); runCatching { focus.requestFocus() } }
-    leaving?.let { g ->
-        val stay = remember { FocusRequester() }
-        TvDialog({ leaving = null }) {
-            Text(stringResource(R.string.watch_partners_leave_title, g.titleNames.text(), g.label.text()), style = MaterialTheme.typography.headlineSmall)
-            Text(if (g.others.size == 1) stringResource(R.string.watch_partners_leave_pair) else stringResource(R.string.watch_partners_leave_group))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { leaving = null }, modifier = Modifier.focusRequester(stay)) { Text(stringResource(R.string.watch_partners_stay)) }
-                Button(onClick = { scope.launch { container.runTogether(dev.nitrate.core.partners.TogetherChoice.Leave(g)); leaving = null; onDismiss() } }) { Text(stringResource(R.string.watch_partners_leave)) }
-            }
-            LaunchedEffect(Unit) { delay(50); runCatching { stay.requestFocus() } }
-        }
-    }
+    leaving?.let { g -> LeaveGroupDialog(container, g, onDismiss = { leaving = null }, onLeft = { leaving = null; onDismiss() }) }
     inviting?.let { groupId ->
         val name = info?.groups?.firstOrNull { it.id == groupId }?.seriesName ?: item.seriesName ?: item.name
         WatchWithDialog(container, MediaItem(info?.groups?.firstOrNull { it.id == groupId }?.seriesId ?: series ?: item.id, name, dev.nitrate.core.model.ItemKind.SERIES), groupId) { inviting = null; onDismiss() }

@@ -87,6 +87,7 @@
     <string name="send_report_panel_ok">OK</string>
     <string name="send_report_panel_try_again">Try again</string>
     <string name="send_report_panel_title">Send a report to your server</string>
+    <string name="send_report_open">Send a report…</string>
     <string name="send_report_panel_intro">Logs and this TV\'s details, for your server\'s admin. Sign-in details and passwords are removed.</string>
     <string name="send_report_panel_note">What happened? (optional)</string>
     <string name="send_report_panel_sending">Sending…</string>

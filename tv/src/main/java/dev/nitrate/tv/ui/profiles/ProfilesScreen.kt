@@ -278,9 +278,11 @@ fun PinPad(
 /**
  * Switches profile from the menu (a long press on "Switch user"): the other profiles here, a PIN
  * for locked ones, then that profile's Home. The full "Who's watching?" screen is still a press away.
+ * With [chosen] (a user picked in the account panel), straight to that one: its PIN, or its Home;
+ * the list shows only if switching fails, to say why.
  */
 @Composable
-fun QuickSwitchDialog(container: AppContainer, onOpened: () -> Unit, onSignInAgain: (SavedAccount) -> Unit, onDismiss: () -> Unit) {
+fun QuickSwitchDialog(container: AppContainer, onOpened: () -> Unit, onSignInAgain: (SavedAccount) -> Unit, onDismiss: () -> Unit, chosen: SavedAccount? = null) {
     val scope = rememberCoroutineScope()
     val accounts by produceState<List<SavedAccount>?>(null) { value = container.server.savedAccounts() }
     val locked by container.profiles.locked.collectAsState(emptySet())
@@ -298,12 +300,20 @@ fun QuickSwitchDialog(container: AppContainer, onOpened: () -> Unit, onSignInAga
             }
         }
     }
+    // The panel's choice: locked ones ask for their PIN, the rest open at once.
+    var going by remember(chosen) { mutableStateOf(chosen != null) }
+    LaunchedEffect(chosen) {
+        val account = chosen ?: return@LaunchedEffect
+        if (account.key in container.profiles.locked.first()) { unlocking = account; going = false } else open(account)
+    }
+    LaunchedEffect(message) { if (message != null) going = false }
     val others = accounts?.filter { it.key != container.server.currentAccountKey }
     val manyServers = accounts.orEmpty().map { it.serverUrl }.distinct().size > 1
     unlocking?.let { account ->
-        PinPad(stringResource(R.string.profiles_enter_pin, account.userName), check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null }, tryAgainAt = container.profiles.tryAgainAt)
+        PinPad(stringResource(R.string.profiles_enter_pin, account.userName), check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null; if (chosen != null) onDismiss() }, tryAgainAt = container.profiles.tryAgainAt)
         return
     }
+    if (going) return
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 520) {
         Text(stringResource(R.string.profiles_switch_to), style = MaterialTheme.typography.headlineSmall)
         when {

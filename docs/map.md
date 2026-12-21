@@ -50,21 +50,22 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Menu stops** | Settings → Display → Menu stops; Customize → Main menu | (No menu) |
 | **Movie night** | Menu stop "Movie night" | Library tab card "Movie night" or "Movie night with …"; the "asked" prompt |
 | **Browse more** | Movie night → Browse more | Movie night → Browse more |
-| **Watch groups list** | Menu stop "Watch groups" (two or more groups) | Home's Watching together heading → "Group pages" (two or more) |
-| **Group page** | Menu stop (one group); the list; the Viewing pill → "Group page"; hold OK on a Watching together card → "Open the group page"; Settings' Watch groups → "Group page" | Heading → "Group page" (one group); the list; the Viewing chip; long-press a Watching together card; Watch groups rows |
-| **Watch group settings** (invites, privacy, each group's buttons; page titled "Watch groups") | Settings → Your watching → Watch groups; "Manage watch groups" on the list and on each group's page | Settings → Your watching → Watch groups; Settings → Plugins → Watch groups; "Manage watch groups"; the invite notification |
+| **Watch groups list** (with "Watch something with someone" and "Invites and privacy") | Menu stop "Watch groups" (two or more groups) | Home's Watching together heading → "Group pages" (two or more) |
+| **Group page** | Menu stop (one group); the list; the Viewing pill → "Group page"; hold OK on a Watching together card → "Open the group page" | Heading → "Group page" (one group); the list; the Viewing chip; long-press a Watching together card |
+| **A group's buttons** (Schedule, Invite someone, Leave the group, Group Watch Session) | Its group page only (and the long-press choices, a shortcut) | Its group page only (and the long-press choices, a shortcut) |
+| **Invites and privacy** (keep private, invitations to answer, the user's own waiting) | Settings → Your watching → "Watch group invites and privacy"; "Invites and privacy" on the list and on each group's page | Settings → Your watching → "Watch group invites and privacy"; Settings → Plugins; "Invites and privacy" on the list and on each group's page; the invite notification |
 | **Together choices** (mark, catch up, ask, in the room) | Hold OK on a Watching together card; Details More "Watch group…" | Long-press or right-click a Watching together card; Details More "Watch group…"; group page "Watch together" |
-| **Group Watch Session** | The group page; prompts; notifications | "Group Watch Session" on the Watch groups rows and the group page; long-press choices; prompts; notifications |
+| **Group Watch Session** | The group page; prompts; notifications | "Group Watch Session" on the group page; long-press choices; prompts; notifications |
 | **Conversation** | Group page → "Open the whole conversation"; the player's Chat | Group page → "Open the whole conversation" (Home → Group pages → group → it); the player's Chat; Details "Chat" pill; More "Group notes" |
 | **Channels** | Menu stop (in More; Companion and plugin) | Library tab card; Settings → Plugins → "Open Channels" |
 | **Comic catalogs** | Menu stop "Comic catalogs" (in More); Settings → Your watching → "Comic catalogs" | Library tab card (when the server has catalogs, not in easy mode); Settings → Your watching → "Comic catalogs" |
-| **Downloads** | (TV has none) | Downloads tab; the offline screen. Per title: Details' Download and "Download season" |
+| **Downloads** | (TV has none) | Downloads tab; the offline screen. Per title: Details' Download and "Download season"; a show's "Download as you watch" (its smart download rule, also in Downloads → Smart downloads) |
 | **Packing for a trip** | Settings → Your watching | Downloads → "Plan a trip" / "Past trips"; Settings → Your watching |
 | **Your year** (page titled "Your watching" on TV) | Settings → Your watching only | Settings → Your watching only |
 | **Watch diary** | Settings → Your watching only (Companion) | Settings → Your watching only (Companion) |
 | **Remote** | (TV is the controlled device) | Remote tab ("Remote for…"); Settings search "Remote"; Details "Play on…"; player More "Play on another device…"; the "Playing on" and "Casting to" bars |
 | **Writing** | Settings → Your watching → Writing; the offline screen; the player's "Write" | Writing tab; the player's "Write beside the video"; the offline screen |
-| **Switch user** | Menu stop "Switch user"; the account panel; Settings "Switch user"; hold OK on Switch user → quick switch | Settings "Switch user"; startup "Who's watching?" |
+| **Switch user** | Menu stop "Switch user"; the account panel (Switch user, and each other user in one press); Settings "Switch user"; hold OK on Switch user → quick switch (a shortcut) | Settings "Switch user"; startup "Who's watching?" |
 | **Servers** | Settings "Servers"; offline screen "Server addresses" | Settings "Servers"; offline screen "Server addresses" |
 | **Picture & Sound** | Settings; Checkup's "Speakers" and audio output lines | Settings; Checkup's "Speakers" |
 | **Advanced playback** | Picture & Sound → "Advanced"; What this device plays → a format | The same two |
@@ -80,7 +81,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **How it plays** (fixer) | Details More; the player's "Out of sync? Fix it" / "Stuttering? Convert" / "Why is it converting?" | Details More; the player's Playback info → fix buttons |
 | **Library playback overview** | Checkup → More checks | Checkup → More checks |
 | **Server speed check, Query analyzer** | Settings → Tools only | Settings → Tools only |
-| **Reports** | Tools "Send device report"; About "Send a report to your server"; Tools "Nitrate closed unexpectedly" (after a crash); player "Send log" | The same, plus Windows' player "Send report"; admins: Tools → Reports |
+| **Reports** (one "Send a report…" panel, saying what it sends) | Settings → Tools "Send a report…"; Tools "Nitrate closed unexpectedly" (after a crash) opens it; the player's More and How it plays "Send a report…" (this playback included) | The same: Tools, the crash line, the player's Info and the fixer; admins: Tools → Reports |
 | **Admin tools** (Household devices, Library health, Images, Skip marks, Manage server) | Settings → Tools (admins; Images and Skip marks need the Companion) | The same |
 | **Manage a title** | Details More "Manage"; collection "Manage"; Library health; Images overview | Details More "Manage"; Library health; Images overview; "Edit comic details" on a book; library "Select to edit" (bulk) |
 | **Updates, Plugins, Licences** | Settings → About; "Server update waiting" (admins) | Settings → About |
@@ -90,14 +91,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 
 ### Problems to fix
 
-Numbers stay as first listed, so a problem keeps its number when others are done (done: 2–5, 7, 10–14, 16, 19, 20).
+Numbers stay as first listed, so a problem keeps its number when others are done (done: 1–5, 7, 9–16, 18–20).
 
-1. **Two pages called "Watch groups"** (both apps). The menu stop or Home heading opens the groups and their
-   pages; Settings → Your watching → Watch groups opens invites, privacy and each group's buttons, and both
-   are titled "Watch groups" (`watch_partners_screen_title`). Each group's Schedule, Invite, Leave and Group
-   Watch Session buttons sit on both, worded differently, and a third time in the long-press choices. Fix:
-   one Watch groups page (the list), each group's buttons only on its group page, and the settings part
-   renamed for what it holds ("Invites and privacy"), reached from the list and from Settings.
 6. **Page customization in nine places on the phone, five on TV** (Edit Home, a row's Customize, library
    "Customize this page" and "Edit this page", "Edit sections", "Arrange", Your pages, Display → What's
    shown / Details pages, Title theme). The row editor alone is "Edit rows", "Edit page", "Customize rows",
@@ -110,17 +105,8 @@ Numbers stay as first listed, so a problem keeps its number when others are done
    Downloads). They are things to look at, not settings. On TV, Your year's page is titled "Your watching",
    the name of the Settings group it sits in. **Open:** a "You" page (Your year, diary, trips, watch groups,
    downloads) reached from the profile corner on TV and from Home's avatar on the phone.
-9. **Reports in four places** (both): "Send device report" (sends at once), "Send a report to your server"
-   (a panel), the crash line, and the player's "Send log" (Windows "Send report"). Fix: one "Send a report…"
-   panel everywhere, which says what it sends; the crash line opens it.
-15. **Smart downloads only in the Downloads tab** (phone). "Shows you are watching" rules can't be set from the
-    show's own page, which only has Download and Download season. Fix: "Download as you watch" in the show's
-    download choices.
 17. **iPhone's player lacks parts of the others** (from `Player.ios.kt`, not run): no Chapters, Lyrics, Write,
     Find subtitles or Play on another device were found. Fix or record each in `docs/features/ios.md`.
-18. **Quick switch is a hidden gesture** (TV: hold OK on Switch user). The visible route opens the full Switch
-    user page, which does the same job in more steps, so it's within the rule, but the account panel's
-    list of users could switch in one press as its display profiles already do.
 
 ### Same feature, different names (one line each; the glossary holds the chosen word)
 

@@ -116,6 +116,8 @@
     <string name="profile_corner_sign_out">Sign out</string>
     <string name="profile_corner_switch_user">Switch user</string>
     <string name="profile_corner_switch_user_detail">Other users and servers</string>
+    <string name="profile_corner_switch_to">Switch to this user</string>
+    <string name="profile_corner_switch_to_on">Switch to this user on %1$s</string>
     <string name="profile_corner_settings">Settings</string>
     <string name="profile_corner_display_profile">Display profile</string>
     <string name="profile_corner_profile_used">Used on this TV</string>
@@ -890,7 +892,7 @@
     <string name="watch_partners_now_most_agree">Now: %1$s · most of the group agrees first</string>
     <string name="watch_partners_ask_group">Ask the group</string>
     <string name="watch_partners_groups_schedule">The group\'s schedule</string>
-    <string name="watch_partners_title">Watch groups</string>
+    <string name="watch_partners_title">Invites and privacy</string>
     <string name="watch_partners_keep_private">Keep me private</string>
     <string name="watch_partners_private_by_admin">Set by your server\'s admin</string>
     <string name="watch_partners_private_note">Not listed · cannot be found by name</string>
@@ -898,14 +900,12 @@
     <string name="watch_partners_would_see">Would see you: %1$s</string>
     <string name="watch_partners_would_see_schedule">Would see you: %1$s · %2$s</string>
     <string name="watch_partners_answer">Answer</string>
-    <string name="watch_partners_your_groups">Your groups</string>
     <string name="watch_partners_watch_something">Watch something with someone</string>
     <string name="watch_partners_loading">Loading…</string>
     <string name="watch_partners_none_yet">None yet.</string>
     <string name="watch_partners_asks">%1$s asks: %2$s</string>
     <string name="watch_partners_group_watch_session">Group Watch Session</string>
     <string name="watch_partners_schedule">Schedule</string>
-    <string name="watch_partners_open">Open</string>
     <string name="watch_partners_invite_someone">Invite someone</string>
     <string name="watch_partners_leave">Leave the group</string>
     <string name="watch_partners_waiting">Waiting for an answer (up to 14 days)</string>
@@ -967,10 +967,6 @@
     <string name="player_screen_fix_sync">Out of sync? Fix it</string>
     <string name="player_screen_stuttering">Stuttering? Convert</string>
     <string name="player_screen_why_converting">Why is it converting?</string>
-    <string name="player_screen_send_log">Send log</string>
-    <string name="player_screen_sending_log">Sending the playback log…</string>
-    <string name="player_screen_log_saved">Playback log saved on your server as %1$s (Jellyfin Dashboard → Logs).</string>
-    <string name="player_screen_log_failed">Could not send the log: %1$s</string>
     <string name="player_screen_keeps_buffering">Playback keeps buffering</string>
     <string name="player_screen_test_play_left">Test play · %1$d s left</string>
     <string name="player_screen_test_play_starting">Test play · starting…</string>

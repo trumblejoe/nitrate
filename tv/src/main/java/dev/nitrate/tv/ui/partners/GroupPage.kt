@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -91,14 +93,17 @@ import kotlinx.coroutines.launch
  * latest, what's new, what's further on counted, a message box writing between parts, and the
  * whole conversation in a side panel). Easy mode leaves out the conversation.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun GroupScreen(
     container: AppContainer,
     groupId: String,
     titleId: String?,
     onPlay: (MediaItem) -> Unit,
-    /** Manage watch groups (invites, privacy), as the list of groups offers it: with one group the menu opens this page instead. */
+    /** Invites and privacy, as the list of groups offers it: with one group the menu opens this page instead. */
     onManage: (() -> Unit)? = null,
+    /** After leaving the group from its page (the page has nothing left to show). */
+    onLeft: () -> Unit = {},
     onOpenTitle: (id: String, groupId: String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -122,6 +127,9 @@ fun GroupScreen(
     var replying by remember { mutableStateOf<TimelineNote?>(null) }
     var choosing by remember { mutableStateOf<ConversationLine.Message?>(null) }
     var problem by remember { mutableStateOf<dev.nitrate.core.words.Words?>(null) }
+    var scheduling by remember { mutableStateOf(false) }
+    var inviting by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
         state.title?.let { container.server.imageUrl(it, ImageKind.BACKDROP, 1920) }?.let {
@@ -151,8 +159,17 @@ fun GroupScreen(
                         }
                     }
                 }
-                if (onManage != null) item("manage") {
-                    OutlinedButton(onClick = onManage) { Text(stringResource(R.string.watch_groups_manage)) }
+                // The group's own buttons: here only (the list of groups and Invites and privacy don't repeat them).
+                item("group") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(R.string.group_page_this_group), style = MaterialTheme.typography.titleMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = { scheduling = true }) { Text(stringResource(R.string.watch_partners_schedule)) }
+                            OutlinedButton(onClick = { inviting = true }) { Text(stringResource(R.string.watch_partners_invite_someone)) }
+                            OutlinedButton(onClick = { leaving = true }) { Text(stringResource(R.string.watch_partners_leave)) }
+                            if (onManage != null) OutlinedButton(onClick = onManage) { Text(stringResource(R.string.watch_groups_manage)) }
+                        }
+                    }
                 }
             }
             if (!easy && state.chatOn) ConversationPanel(
@@ -164,6 +181,9 @@ fun GroupScreen(
         }
     }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    if (scheduling) ScheduleChangeDialog(container, group) { scheduling = false }
+    if (inviting) WatchWithDialog(container, MediaItem(group.seriesId, group.seriesName, ItemKind.SERIES), group.id) { inviting = false }
+    if (leaving) LeaveGroupDialog(container, group, onDismiss = { leaving = false }, onLeft = { leaving = false; onLeft() })
     if (whole) TvPanel({ whole = false }, width = 640) {
         WholeConversation(state.shown, onSeen = { page.markRead() }, onChoose = if (page.reactionsOn || page.repliesOn) ({ choosing = it }) else null)
     }
@@ -196,6 +216,9 @@ private fun Hero(
         Text(state.title?.name ?: group.titles.firstOrNull()?.name.orEmpty(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(groupLine(group, withNames = false), color = MaterialTheme.colorScheme.onSurfaceVariant)
         group.party?.let { p -> Text(p.line(System.currentTimeMillis()).text(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        group.pending?.let { p -> Text(stringResource(R.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // Someone in the group can't open one of its titles here (library access, parental rating).
+        group.titles.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val next = state.next
             val titleId = state.titleId
@@ -469,18 +492,19 @@ private fun WholeConversation(shown: ShownConversation?, onSeen: () -> Unit, onC
 
 /**
  * The menu's Watch groups stop (with more than one group; one group opens its page straight away):
- * each group as its first title's poster with who's in it, OK opening the group's page, and
- * Manage watch groups (Settings → Watch groups: invitations, schedules, inviting, leaving).
+ * each group as its first title's poster with who's in it, OK opening the group's page (where its
+ * own buttons are), Watch something with someone, and Invites and privacy (with how many invitations wait).
  */
 @Composable
 fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) -> Unit, onManage: () -> Unit) {
     val info by container.partners.collectAsState()
     LaunchedEffect(Unit) { container.refreshPartners() }
     val groups = info?.groups.orEmpty()
+    var starting by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     // The cards' row runs to the screen's edges (its padding inside it), so a focused card grows without being clipped.
     Column(Modifier.fillMaxSize().padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.watch_partners_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 58.dp))
+        Text(stringResource(R.string.watch_groups_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 58.dp))
         if (groups.isEmpty()) Text(
             if (info == null) stringResource(R.string.watch_partners_loading) else stringResource(R.string.watch_partners_none_yet),
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 58.dp),
@@ -508,9 +532,15 @@ fun WatchGroupsScreen(container: AppContainer, onOpenGroup: (groupId: String) ->
                 }
             }
         }
-        OutlinedButton(onClick = onManage, modifier = Modifier.padding(horizontal = 58.dp).then(if (groups.isEmpty()) Modifier.focusRequester(first) else Modifier)) {
-            Text(stringResource(R.string.watch_groups_manage))
+        Row(Modifier.padding(horizontal = 58.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { starting = true }, modifier = if (groups.isEmpty()) Modifier.focusRequester(first) else Modifier) {
+                Text(stringResource(R.string.watch_partners_watch_something))
+            }
+            OutlinedButton(onClick = onManage) { Text(stringResource(R.string.watch_groups_manage)) }
+            val waiting = info?.incoming.orEmpty().size
+            if (waiting > 0) Text(pluralStringResource(R.plurals.watch_groups_invitations_waiting, waiting, waiting), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     LaunchedEffect(groups.isEmpty()) { delay(80); runCatching { first.requestFocus() } }
+    if (starting) StartTogetherDialog(container) { starting = false }
 }

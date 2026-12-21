@@ -64,6 +64,9 @@ internal data class CornerAccount(val name: String, val imageUrl: String?) {
     val initial get() = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
 }
 
+/** Switching to another user in one press from the account panel (null: the panel lists none, e.g. in tests). */
+val LocalSwitchTo = androidx.compose.runtime.staticCompositionLocalOf<((dev.nitrate.core.model.SavedAccount) -> Unit)?> { null }
+
 /** What the corner and its account panel do (from the menu's catalog; null = not offered). */
 class CornerActions(
     val onSearch: (() -> Unit)?,
@@ -219,6 +222,26 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                     supportingContent = { Text(stringResource(R.string.profile_corner_switch_user_detail)) },
                     modifier = Modifier.focusRequester(first),
                 )
+            }
+            // The other users here, each a press away (their PIN first, a child's profile the parent PIN): what
+            // holding OK on Switch user does, without the hidden gesture.
+            val switchTo = LocalSwitchTo.current
+            if (container != null && switchTo != null && actions.onProfiles != null) {
+                val others by produceState(emptyList<dev.nitrate.core.model.SavedAccount>(), container.server.currentAccountKey) {
+                    value = runCatching { container.server.savedAccounts() }.getOrDefault(emptyList()).filter { it.key != container.server.currentAccountKey }
+                }
+                others.forEach { other ->
+                    ListItem(
+                        selected = false,
+                        onClick = then { switchTo(other) },
+                        leadingContent = { Avatar(CornerAccount(other.userName, other.imageUrl), 36.dp) },
+                        headlineContent = { Text(other.userName) },
+                        // Another server's user says which server.
+                        supportingContent = {
+                            Text(if (other.serverUrl == container.server.serverUrl) stringResource(R.string.profile_corner_switch_to) else stringResource(R.string.profile_corner_switch_to_on, other.serverName))
+                        },
+                    )
+                }
             }
             actions.onSettings?.let { settings ->
                 ListItem(

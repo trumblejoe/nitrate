@@ -181,17 +181,21 @@ class DesktopPlayerTest {
         waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("More"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Clearer dialogue")).fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(onAllNodes(hasText("Send report")).fetchSemanticsNodes().isNotEmpty(), "More offers a report")
+        assertTrue(onAllNodes(hasText("Send a report…")).fetchSemanticsNodes().isNotEmpty(), "More offers a report")
         onAllNodes(hasText("Clearer dialogue"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { kotlinx.coroutines.runBlocking { dev.nitrate.core.playback.SoundMode.of(c.playbackSettings.current()) } == dev.nitrate.core.playback.SoundMode.CLEARER_DIALOGUE }
         onAllNodes(hasText("Close"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Playback info")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Playback info"))[0].performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Send log")).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasText("Send log"))[0].performClick()
+        // Info's report is the one report dialog, with this playback in it.
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Send a report…")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Send a report…"))[0].performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Send") and androidx.compose.ui.test.isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Send") and androidx.compose.ui.test.isEnabled())[0].performClick()
         waitUntil(timeoutMillis = 10_000) { fake.clientLogs.isNotEmpty() }
-        assertTrue("playback report" in fake.clientLogs.single(), fake.clientLogs.single().take(200))
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Saved on your server", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("This playback" in fake.clientLogs.single(), fake.clientLogs.single().take(200))
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("OK")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("OK"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Path: from the file to the screen")).fetchSemanticsNodes().isNotEmpty() }
         session.release()
     }

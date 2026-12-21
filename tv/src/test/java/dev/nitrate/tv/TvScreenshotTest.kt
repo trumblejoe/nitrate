@@ -5128,20 +5128,30 @@ class TvScreenshotTest {
 
     @Test fun serverSettings() = shoot("tv-server-settings") { c -> dev.nitrate.tv.ui.settings.ServerSettingsScreen(c) }
 
-    @Test fun watchPartners() = shoot("tv-watch-partners", setup = { c -> c.refreshCompanionForTests() }) { c ->
-        dev.nitrate.tv.ui.partners.WatchPartnersScreen(c) { _, _ -> }
-    }
+    /** Invites and privacy: Keep private, the invitations waiting with Answer, the user's own waiting with Cancel; no group's buttons. */
+    @Test fun watchPartners() = shoot("tv-watch-partners", setup = { c -> c.refreshCompanionForTests() }, act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Answer")).fetchSemanticsNodes().isNotEmpty()) { "an invitation to answer" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Leave the group")).fetchSemanticsNodes().isEmpty()) { "a group's buttons are on its own page" }
+    }) { c -> dev.nitrate.tv.ui.partners.WatchPartnersScreen(c) }
 
-    /** A watch group's page: the title, Play for the group's next episode (focused), where everyone is, the titles, and the conversation beside them. */
+    /** A watch group's page: the title, Play for the group's next episode (focused), where everyone is, the titles, the group's own buttons, and the conversation beside them. */
     @Test fun groupPage() = shoot("tv-group-page", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")
         c.refreshCompanionForTests()
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("group")
+        settle(200)
+        listOf("Schedule", "Invite someone", "Leave the group").forEach { w -> check(compose.onAllNodes(androidx.compose.ui.test.hasText(w) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty()) { "the group's $w button" } }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("hero")
+        settle(200)
     }) { c ->
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
     }
 
-    /** The menu's Watch groups stop with several groups: each group's poster and who's in it (the first focused), Manage watch groups below. */
-    @Test fun watchGroups() = shoot("tv-watch-groups", setup = { c -> c.refreshCompanionForTests() }) { c ->
+    /** The menu's Watch groups stop with several groups: each group's poster and who's in it (the first focused), Watch something with someone and Invites and privacy below. */
+    @Test fun watchGroups() = shoot("tv-watch-groups", setup = { c -> c.refreshCompanionForTests() }, act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch groups")).fetchSemanticsNodes().isNotEmpty()) { "the list is titled Watch groups" }
+    }) { c ->
         dev.nitrate.tv.ui.partners.WatchGroupsScreen(c, onOpenGroup = {}, onManage = {})
     }
 
@@ -6381,6 +6391,28 @@ class TvScreenshotTest {
         press("down")
         check(!focusedSays("account")) { "Down goes back to the page" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "something on the page has focus" }
+    }
+
+    /** The account panel lists the other users here, each switched to in one press (what holding OK on Switch user does). */
+    @Test fun profileCornerUsers() {
+        var chosen: String? = null
+        shoot("tv-profile-corner-users", { c -> c.displaySettings.savePrefs("user-1", rowsHome.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT)) }, act = {
+            press("down", "up")
+            repeat(3) { if (!focusedSays("account")) press("up") }
+            press("ok")
+            settle(500)
+            check(shows("Sam") && shows("Kids")) { "the other users on this server are listed" }
+            check(shows("Switch to this user on Cabin")) { "another server's user says which server" }
+            press("down")
+            check(focusedHasText("Sam")) { "the next user is a press below Switch user; focused: ${focusedNodes()}" }
+            press("ok")
+            settle(300)
+            check(chosen == "home|sam") { "OK switches to that user: $chosen" }
+        }) { c ->
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalSwitchTo provides { a -> chosen = a.key }) {
+                WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
+            }
+        }
     }
 
     /**

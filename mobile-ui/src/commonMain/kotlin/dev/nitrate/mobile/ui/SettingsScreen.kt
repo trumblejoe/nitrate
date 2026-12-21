@@ -255,7 +255,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { SpeedCheckRow(actions) }
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
         item { Link(stringResource(Res.string.settings_screen_query_analyzer), stringResource(Res.string.settings_screen_query_analyzer_detail)) { actions.nav.navigate(QueryAnalyzerRoute) } }
-        item { DeviceReportRow(actions) }
+        item { SendReportRow(c) }
         item { LastCrashRow(actions) }
         if (account?.isAdmin == true) {
             item { Link(stringResource(Res.string.settings_screen_household_devices), null) { actions.nav.navigate(HouseholdDevicesRoute) } }
@@ -275,7 +275,6 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link(stringResource(Res.string.settings_screen_plugins), null) { open(SettingsPage.PLUGINS) } }
         item { Link(stringResource(Res.string.settings_screen_licences), null) { actions.nav.navigate(LicensesRoute) } }
         // Where the app keeps its own log (the desktop): for a bug report after a crash.
-        item { SendReportRow(c) }
         c.platform.appLog()?.let { log -> item { AppLogRows(log) } }
     }
 }

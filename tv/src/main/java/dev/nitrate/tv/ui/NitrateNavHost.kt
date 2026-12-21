@@ -2,7 +2,6 @@ package dev.nitrate.tv.ui
 
 import dev.nitrate.android.words.string
 import androidx.compose.foundation.layout.fillMaxWidth
-import dev.nitrate.android.sendPlaybackReport
 import dev.nitrate.android.playbackReport
 import dev.nitrate.tv.R
 import kotlinx.coroutines.flow.map
@@ -166,6 +165,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     val fromHome: androidx.navigation.NavOptionsBuilder.() -> Unit = { popUpTo(HomeRoute); launchSingleTop = true }
     // A long press on "Switch user" in the menu: switch from right there.
     var quickSwitch by remember { mutableStateOf(false) }
+    // A user chosen in the account panel: switched to in one press (their PIN first if they have one).
+    var switchTo by remember { mutableStateOf<dev.nitrate.core.model.SavedAccount?>(null) }
     // The household's channels: the server's Companion plugin has them and the Channels plugin is on.
     val companion by container.companion.collectAsState()
     val channelsOn = companion?.features?.contains(dev.nitrate.core.channels.ChannelsPlugin.FEATURE) == true &&
@@ -288,7 +289,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     }
     ProvideDisplayPrefs(container, userId) {
     NitrateTheme {
-    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides menuCatalog, dev.nitrate.tv.ui.home.LocalStartSection provides startSection) {
+    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides menuCatalog, dev.nitrate.tv.ui.home.LocalStartSection provides startSection, dev.nitrate.tv.ui.home.LocalSwitchTo provides { a -> switchTo = a }) {
     NavHost(
         navController = nav,
         startDestination = startRoute,
@@ -417,15 +418,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             }
         }
         composable<PrerollSettingsRoute> { dev.nitrate.tv.ui.preroll.PrerollSettingsScreen(container) }
-        composable<WatchPartnersRoute> {
-            // A group's title opens in that group: its marks, and plays counting for it.
-            dev.nitrate.tv.ui.partners.WatchPartnersScreen(container, onOpenGroup = { nav.navigate(GroupRoute(it)) }) { id, group ->
-                scope.launch {
-                    val title = runCatching { container.server.getItem(id) }.getOrNull()
-                    if (title == null) nav.navigate(DetailsRoute(id, group = group)) else nav.openItem(title, group)
-                }
-            }
-        }
+        composable<WatchPartnersRoute> { dev.nitrate.tv.ui.partners.WatchPartnersScreen(container) }
         composable<WatchGroupsRoute> {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.WATCH_GROUPS, overlay = false) {
                 dev.nitrate.tv.ui.partners.WatchGroupsScreen(container, onOpenGroup = { id -> nav.navigate(GroupRoute(id)) }, onManage = { nav.navigate(WatchPartnersRoute) })
@@ -434,7 +427,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<GroupRoute> { entry ->
             val route = entry.toRoute<GroupRoute>()
             // Plays from the group's page count for the group, as from its card.
-            dev.nitrate.tv.ui.partners.GroupScreen(container, route.groupId, route.titleId, onPlay = { item -> gate.play(item) }, onManage = { nav.navigate(WatchPartnersRoute) }, onOpenTitle = { id, group ->
+            dev.nitrate.tv.ui.partners.GroupScreen(container, route.groupId, route.titleId, onPlay = { item -> gate.play(item) }, onManage = { nav.navigate(WatchPartnersRoute) }, onLeft = { nav.popBackStack() }, onOpenTitle = { id, group ->
                 scope.launch {
                     val title = runCatching { container.server.getItem(id) }.getOrNull()
                     if (title == null) nav.navigate(DetailsRoute(id, group = group)) else nav.openItem(title, group)
@@ -756,7 +749,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 // Every playback (queues too) says whether it's a playlist sitting; only outside queues does the playlist give Up Next.
                 playlistNext = if (route.clipEndMs < 0 && !route.test) { item -> container.playlists.contextOf(item) } else null,
                 stillWatchingRewind = container::stillWatchingRewind,
-                sendLog = { session -> container.sendPlaybackReport(session) },
+                reports = container,
                 capabilities = container.capabilities,
                 chat = container.chat,
                 groupChat = if (route.clipEndMs < 0 && !route.test) {
@@ -785,12 +778,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         }
     }
     }
-    if (quickSwitch) dev.nitrate.tv.ui.family.ParentOnlyOnChild(container, onRefused = { quickSwitch = false }) {
+    if (quickSwitch || switchTo != null) dev.nitrate.tv.ui.family.ParentOnlyOnChild(container, onRefused = { quickSwitch = false; switchTo = null }) {
         dev.nitrate.tv.ui.profiles.QuickSwitchDialog(
             container,
             onOpened = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } },
             onSignInAgain = { a -> nav.navigate(LoginRoute(a.serverUrl, a.serverName)) },
-            onDismiss = { quickSwitch = false },
+            onDismiss = { quickSwitch = false; switchTo = null },
+            chosen = switchTo,
         )
     }
     PlaybackGateDialog(gate)

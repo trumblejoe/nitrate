@@ -1018,7 +1018,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="audiopath_decoded_here_chosen_picture">%1$s decoded here, as chosen in Picture &amp; Sound.</string>
     <string name="audiopath_playing_audio_another_speed">Playing at %1$s×: audio at another speed has to be decoded.</string>
     <string name="audiopath_android_reports_output_will">Android reports that this output will not accept %1$s untouched: check the device's own surround setting (Fire TV: Display &amp; Sounds → Audio → Surround Sound, Best Available or Dolby Digital Plus) and that the TV or receiver supports it (over ARC some TVs pass only Dolby Digital).</string>
-    <string name="audiopath_output_accepts_untouched_but">The output accepts %1$s untouched, but the player decoded it; Send log would show why.</string>
+    <string name="audiopath_output_accepts_untouched_but">The output accepts %1$s untouched, but the player decoded it; a report would show why.</string>
     <!-- Decoders, whole sentences (playback/Decoders) -->
     <string name="decoders_named">%1$s (%2$s)</string>
     <string name="decoders_for">%1$s for %2$s</string>
@@ -4383,8 +4383,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="party_needs_newer_companion">Group Watch Sessions require a newer Nitrate Companion on the server.</string>
     <string name="party_pick_group">Pick a watch group to watch with.</string>
     <string name="party_other_title_running">Your group already has a Group Watch Session in progress for another title. Join it from the group's card, or end it first.</string>
-    <string name="report_no_log_kept">No log was kept for this title.</string>
-    <string name="report_nothing_to_send">There is nothing to send.</string>
     <string name="trackfix_not_made_by_nitrate">This is not a track Nitrate made.</string>
     <string name="not_signed_in">You are not signed in.</string>
     <string name="stiming_no_file">there was no file to play</string>

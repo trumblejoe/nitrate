@@ -210,7 +210,7 @@ class DesktopCrashTest {
         setContent { NitrateTheme { LastRunNotice(c) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Nitrate closed while playing")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasText("Nothing has been changed", substring = true)).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(onAllNodes(hasText("Send report")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodes(hasText("Send a report…")).fetchSemanticsNodes().isNotEmpty())
         assertTrue(onAllNodes(hasText("Open log folder")).fetchSemanticsNodes().isNotEmpty())
         save("desktop-last-run-notice")
         val silent = dev.nitrate.testing.A11y.silent(this)

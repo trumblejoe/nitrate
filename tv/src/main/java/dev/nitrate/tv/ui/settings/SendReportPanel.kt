@@ -31,10 +31,11 @@ import dev.nitrate.tv.R
  * The TV's "Send a report to your server": gathered on the TV as the panel opens, an optional
  * "What happened?" (the keyboard opens only on OK), "See what's sent" with every line, then Send:
  * to the admins' Reports list or the server's logs, with a short number to quote. [crash]: offered
- * because Nitrate closed unexpectedly.
+ * because Nitrate closed unexpectedly. [playing]: asked for from the player, with that playback in it.
+ * The one way to send anything to the server from the TV: Settings, the crash line, the player, the fixer.
  */
 @Composable
-fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boolean = false) {
+fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boolean = false, playing: dev.nitrate.android.PlayerReport? = null) {
     var report by remember { mutableStateOf<ProblemReport?>(null) }
     var note by remember { mutableStateOf("") }
     var showing by remember { mutableStateOf(false) }
@@ -42,7 +43,7 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
     var sent by remember { mutableStateOf<Result<SentReport>?>(null) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { report = container.problemReport(note = "", crash = crash) }
+    LaunchedEffect(Unit) { report = container.problemReport(note = "", crash = crash, playing = playing) }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { if (!sending) onDismiss() }, width = 720) {
         val done = sent
         if (done != null) {

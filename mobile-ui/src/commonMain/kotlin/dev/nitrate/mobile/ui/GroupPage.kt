@@ -113,9 +113,13 @@ import dev.nitrate.mobile.ui.res.watch_partners_leave_others
 import dev.nitrate.mobile.ui.res.watch_partners_leave_title
 import dev.nitrate.mobile.ui.res.watch_partners_loading
 import dev.nitrate.mobile.ui.res.watch_partners_no_groups
-import dev.nitrate.mobile.ui.res.watch_partners_screen_title
 import dev.nitrate.mobile.ui.res.watch_groups_card
 import dev.nitrate.mobile.ui.res.watch_groups_manage
+import dev.nitrate.mobile.ui.res.watch_groups_title
+import dev.nitrate.mobile.ui.res.watch_groups_invitations_waiting
+import dev.nitrate.mobile.ui.res.watch_partners_start
+import dev.nitrate.mobile.ui.res.watch_partners_asks
+import org.jetbrains.compose.resources.pluralStringResource
 import dev.nitrate.mobile.ui.res.watch_partners_stay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -202,8 +206,11 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                         }
                     }
                 }
-                if (!easy) TextButton(onClick = { leaving = true }, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text(stringResource(Res.string.group_page_leave), color = MaterialTheme.colorScheme.error)
+                Row(Modifier.padding(horizontal = 4.dp)) {
+                    if (!easy) TextButton(onClick = { leaving = true }) {
+                        Text(stringResource(Res.string.group_page_leave), color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { actions.nav.navigate(WatchPartnersRoute) }) { Text(stringResource(Res.string.watch_groups_manage)) }
                 }
             }
         }
@@ -247,6 +254,9 @@ private fun GroupHero(actions: AppActions, group: WatchGroup, state: GroupPageSt
             Text(state.title?.name ?: group.titles.firstOrNull()?.name.orEmpty(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(groupLine(group, withNames = false), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             group.party?.let { p -> Text(p.line(dev.nitrate.android.nowMs()).text(), style = MaterialTheme.typography.bodyMedium, color = accentColor()) }
+            group.pending?.let { p -> Text(stringResource(Res.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            // Someone in the group can't open one of its titles here (library access, parental rating).
+            group.titles.mapNotNull { it.reachNote }.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
         }
     }
 }
@@ -549,16 +559,17 @@ fun openWatchGroups(actions: AppActions) {
 
 /**
  * The user's watch groups, from Home's Watching together heading: each group's first title's poster,
- * its titles and its line, a tap opening the group's page; Manage watch groups below (Settings →
- * Watch groups: invitations, schedules, inviting, leaving).
+ * its titles and its line, a tap opening the group's page (where its own buttons are); Watch something
+ * with someone and Invites and privacy below, with how many invitations wait.
  */
 @Composable
 fun WatchGroupsScreen(actions: AppActions) {
     val info by actions.container.partners.collectAsState()
     LaunchedEffect(Unit) { actions.container.refreshPartners() }
     val groups = info?.groups.orEmpty()
+    var starting by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item("title") { Text(stringResource(Res.string.watch_partners_screen_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        item("title") { Text(stringResource(Res.string.watch_groups_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
         if (groups.isEmpty()) item("none") {
             Text(if (info == null) stringResource(Res.string.watch_partners_loading) else stringResource(Res.string.watch_partners_no_groups), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -582,6 +593,17 @@ fun WatchGroupsScreen(actions: AppActions) {
                 }
             }
         }
-        item("manage") { TextButton(onClick = { actions.nav.navigate(WatchPartnersRoute) }) { Text(stringResource(Res.string.watch_groups_manage)) } }
+        item("start") { TextButton(onClick = { starting = true }) { Text(stringResource(Res.string.watch_partners_start)) } }
+        item("manage") {
+            Column {
+                TextButton(onClick = { actions.nav.navigate(WatchPartnersRoute) }) { Text(stringResource(Res.string.watch_groups_manage)) }
+                val waiting = info?.incoming.orEmpty().size
+                if (waiting > 0) Text(
+                    pluralStringResource(Res.plurals.watch_groups_invitations_waiting, waiting, waiting),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
+        }
     }
+    if (starting) StartTogetherDialog(actions) { starting = false }
 }

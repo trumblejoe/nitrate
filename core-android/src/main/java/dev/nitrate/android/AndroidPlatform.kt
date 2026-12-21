@@ -175,5 +175,3 @@ fun PlaybackSession.report() = PlayerReport(item.value, plan.value, videoDecoder
 /** A playback report with [session]'s item, server decision and player events. */
 suspend fun AppContainer.playbackReport(session: PlaybackSession?): String = playbackReport(session?.report())
 
-/** Sends a playback report with [session]'s details to the server's logs. */
-suspend fun AppContainer.sendPlaybackReport(session: PlaybackSession?): Result<String> = sendPlaybackReport(session?.report())

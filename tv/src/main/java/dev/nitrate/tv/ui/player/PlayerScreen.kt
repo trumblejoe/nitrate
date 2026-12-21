@@ -94,6 +94,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import dev.nitrate.android.playback.PlaybackSession
+import dev.nitrate.android.report
 import dev.nitrate.android.playback.runTestPlay
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.audioChoices
@@ -165,8 +166,8 @@ fun PlayerScreen(
     subtitleIndex: Int? = null,
     /** SyncPlay, kept for compatibility (older apps' groups): follows this device's group when it's in one. */
     syncPlay: dev.nitrate.core.syncplay.SyncPlayController? = null,
-    /** Sends a playback report for this session to the server; returns the saved file's name. */
-    sendLog: (suspend (PlaybackSession) -> Result<String>)? = null,
+    /** "Send a report…" (the report panel, with this playback in it); null: not offered. */
+    reports: dev.nitrate.android.AppContainer? = null,
     /** What this TV reports, for "Why converting?" (left out: no fixer). */
     capabilities: dev.nitrate.core.playback.DeviceCapabilities? = null,
     /** Watch-together chat (Companion plugin), live while this TV is in a SyncPlay group. */
@@ -302,9 +303,8 @@ fun PlayerScreen(
     val skipOffer by session.skipOffer.collectAsState()
     val stutterOffer by session.stutterOffer.collectAsState()
     // The result of "Send log", shown like a notice for a while.
-    var logMessage by remember { mutableStateOf<String?>(null) }
-    val logScope = rememberCoroutineScope()
-    LaunchedEffect(logMessage) { if (logMessage != null) { kotlinx.coroutines.delay(12_000); logMessage = null } }
+    // "Send a report…": this playback as it was when pressed, in the report panel.
+    var reportOf by remember { mutableStateOf<dev.nitrate.android.PlayerReport?>(null) }
     // Live chat is there while this TV is in a Group Watch Session and the server has the Companion plugin
     // (or, kept for older apps, a SyncPlay group).
     val syncGroup = syncPlay?.group?.collectAsState()?.value
@@ -852,16 +852,8 @@ fun PlayerScreen(
                                 dev.nitrate.core.playback.PlaybackDoctor.softwarePicture(p, capabilities))
                         },
                 ) + (if (easy) emptyList() else panels.map { PlayerAction(stringResource(it.panelLabel)) { togglePanel(it) } }) +
-                    listOfNotNull(sendLog?.takeIf { !easy }?.let { send ->
-                        PlayerAction(stringResource(R.string.player_screen_send_log)) {
-                            logMessage = context.getString(R.string.player_screen_sending_log)
-                            logScope.launch {
-                                logMessage = send(session).fold(
-                                    { name -> context.getString(R.string.player_screen_log_saved, name) },
-                                    { e -> context.getString(R.string.player_screen_log_failed, (e.said() ?: e::class.simpleName).toString()) },
-                                )
-                            }
-                        }
+                    listOfNotNull(reports?.takeIf { !easy }?.let {
+                        PlayerAction(stringResource(R.string.send_report_open)) { reportOf = session.report() }
                     }),
                 // Down opens More (not in easy mode, which has no More).
                 onDown = { if (!easy && ready) panel = Panel.MORE },
@@ -1116,7 +1108,7 @@ fun PlayerScreen(
             LivePlaybackInfoPanel(session, capabilities, p, videoDecoder, audioDecoder, Modifier.align(Alignment.Center).padding(horizontal = 32.dp, vertical = 24.dp))
         }
 
-        (logMessage ?: notice?.text())?.let {
+        notice?.text()?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1154,11 +1146,14 @@ fun PlayerScreen(
             error = null,
             onFix = { fix -> session.applyFix(fix); panel = Panel.NONE },
             onDismiss = { panel = Panel.NONE },
+            report = reports,
+            playing = { session.report() },
         )
     }
     // The button went (the title stopped being shared, or the session ended) while its panel was open.
     LaunchedEffect(groupLabel == null) { if (groupLabel == null && panel == Panel.GROUP) panel = Panel.NONE }
     LaunchedEffect(chatLabel == null) { if (chatLabel == null && panel == Panel.CHAT) panel = Panel.NONE }
+    reportOf?.let { r -> reports?.let { c -> dev.nitrate.tv.ui.settings.SendReportPanel(c, onDismiss = { reportOf = null }, playing = r) } }
     person?.let { who ->
         // Focus stays on their photo in the cast strip; the controls stay up a while longer.
         PersonDialog(repository, who, item, onDismiss = { person = null; touch() }, onOpenPage = onOpenPerson?.let { open -> { person = null; open(who) } })
