@@ -8,6 +8,9 @@ data class WritingSettings(
     val backupToServer: Boolean = true,
     /** Suggestions while typing, Enter leaving the blank lines a screenplay needs, Tab changing the line (core `ScriptAssist`). */
     val typingHelp: Boolean = true,
+    /** A daily writing goal ([goalUnit]s a day; 0 for none), counted on each device (core `WritingGoals`). */
+    val goal: Int = 0,
+    val goalUnit: GoalUnit = GoalUnit.WORDS,
 )
 
 /** A Fountain screenplay editor for a keyboard; each app provides the editor screens. */

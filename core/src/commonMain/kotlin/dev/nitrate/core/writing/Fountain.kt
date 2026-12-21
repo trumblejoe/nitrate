@@ -77,14 +77,15 @@ object Fountain {
         val lines = text.split('\n')
         val elements = classify(text)
         var count = 0
-        for ((i, e) in elements.withIndex()) {
-            count += when (e) {
-                Element.TITLE_PAGE, Element.NOTE, Element.BONEYARD, Element.SECTION, Element.SYNOPSIS -> 0
-                Element.BLANK -> 1
-                else -> maxOf(1, (lines[i].trim().length + width(e) - 1) / width(e))
-            }
-        }
+        for ((i, e) in elements.withIndex()) count += printedLines(e, lines[i])
         return count / 55.0
+    }
+
+    /** Lines one line of the script takes on the page, roughly (0 for what doesn't print). */
+    internal fun printedLines(e: Element, line: String): Int = when (e) {
+        Element.TITLE_PAGE, Element.NOTE, Element.BONEYARD, Element.SECTION, Element.SYNOPSIS -> 0
+        Element.BLANK -> 1
+        else -> maxOf(1, (dev.nitrate.core.writing.story.Outline.stripMarkers(line).trim().length + width(e) - 1) / width(e))
     }
 
     fun wordCount(text: String) = dev.nitrate.core.writing.story.Outline.stripMarkers(text).split(Regex("\\s+")).count { w -> w.any { it.isLetterOrDigit() } }

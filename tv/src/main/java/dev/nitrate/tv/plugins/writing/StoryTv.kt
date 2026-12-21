@@ -46,6 +46,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -84,7 +86,7 @@ import java.util.Date
 import java.util.UUID
 
 /** Which story screen the TV editor shows beside (or instead of) the script. */
-internal enum class StoryTvTab { SCENES, LISTS, MAP, ACTIVITY }
+internal enum class StoryTvTab { SCENES, LISTS, MAP, DRAFTS, REPORTS, ACTIVITY }
 
 private val timeFormat: DateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
 private fun whenText(ms: Long) = if (ms > 0) timeFormat.format(Date(ms)) else ""
@@ -96,6 +98,8 @@ private sealed interface Open {
     data class Scene(val id: String) : Open
     data class Entry(val id: String, val listId: String) : Open
     data class Version(val activity: Activity) : Open
+    data class Draft(val id: String) : Open
+    data class Idea(val idea: dev.nitrate.core.writing.story.Idea?) : Open
 }
 
 /**
@@ -104,16 +108,36 @@ private sealed interface Open {
  * from a scene, entry or version returns to its list.
  */
 @Composable
-internal fun StoryTvPanel(ctx: StoryContext, tab: StoryTvTab, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StoryTvPanel(
+    ctx: StoryContext,
+    tab: StoryTvTab,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    today: String = "",
+    goal: TvGoal? = null,
+    onExport: (String, dev.nitrate.core.writing.ExportFormat) -> Unit = { _, _ -> },
+) {
     var open by remember(tab) { mutableStateOf<Open>(Open.Nothing) }
+    var cards by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = open != Open.Nothing) { open = Open.Nothing }
     Box(modifier) {
         when (val o = open) {
             is Open.Scene -> SceneDetail(ctx, o.id) { open = Open.Nothing }
             is Open.Entry -> EntryDetail(ctx, o.id, o.listId) { open = Open.Nothing }
             is Open.Version -> VersionView(ctx, o.activity) { open = Open.Nothing }
+            is Open.Draft -> DraftTv(ctx, o.id, onExport) { open = Open.Nothing }
+            is Open.Idea -> IdeaTv(ctx, o.idea) { open = Open.Nothing }
             Open.Nothing -> when (tab) {
-                StoryTvTab.SCENES -> ScenesTv(ctx) { open = Open.Scene(it) }
+                StoryTvTab.SCENES -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!cards, { cards = false }) { Text(stringResource(R.string.story_tv_tools_view_list)) }
+                        FilterChip(cards, { cards = true }) { Text(stringResource(R.string.story_tv_tools_view_cards)) }
+                    }
+                    if (cards) CardsTv(ctx, onOpen = { open = Open.Scene(it) }, onIdea = { open = Open.Idea(it) })
+                    else ScenesTv(ctx) { open = Open.Scene(it) }
+                }
+                StoryTvTab.DRAFTS -> DraftsTv(ctx, today) { open = Open.Draft(it.id) }
+                StoryTvTab.REPORTS -> goal?.let { ReportsTv(ctx, it) }
                 StoryTvTab.LISTS -> ListsTv(ctx) { e -> open = Open.Entry(e.id, e.listId) }
                 StoryTvTab.MAP -> MapTv(ctx) { ref ->
                     open = if (ref.kind == Ref.Kind.SCENE) Open.Scene(ref.id)
@@ -130,6 +154,9 @@ internal fun StoryTvPanel(ctx: StoryContext, tab: StoryTvTab, onBack: () -> Unit
 @Composable
 private fun ScenesTv(ctx: StoryContext, onOpen: (String) -> Unit) {
     val first = remember { FocusRequester() }
+    val focusers = remember { mutableMapOf<String, FocusRequester>() }
+    var refocus by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(refocus, ctx.text) { refocus?.let { id -> runCatching { focusers[id]?.requestFocus() } }; refocus = null }
     var adding by remember { mutableStateOf(false) }
     var heading by remember { mutableStateOf("INT. ") }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -160,7 +187,15 @@ private fun ScenesTv(ctx: StoryContext, onOpen: (String) -> Unit) {
                     )
                     if (facts.isNotEmpty()) Text(facts.joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
-                modifier = if (scene.index == 0) Modifier.focusRequester(first) else Modifier,
+                modifier = (if (scene.index == 0) Modifier.focusRequester(first) else Modifier)
+                    .then(scene.id?.let { Modifier.focusRequester(focusers.getOrPut(it) { FocusRequester() }) } ?: Modifier)
+                    .onPreviewKeyEvent { e ->
+                        // Ctrl with Up or Down moves the scene (keyboards).
+                        if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || scene.id == null) return@onPreviewKeyEvent false
+                        val to = when (e.key) { Key.DirectionUp -> scene.index - 1; Key.DirectionDown -> scene.index + 1; else -> return@onPreviewKeyEvent false }
+                        if (to in ctx.scenes.indices) { Outline.move(ctx.text, scene.id!!, if (to > scene.index) to + 1 else to)?.let(ctx.applyText); refocus = scene.id }
+                        true
+                    },
             )
         }
     }

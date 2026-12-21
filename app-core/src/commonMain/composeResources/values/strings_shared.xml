@@ -3067,6 +3067,17 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="writing_place_synced">Synced</string>
     <string name="writing_place_device">On this device</string>
     <string name="writing_untitled">Untitled</string>
+    <string name="drafts_before_revision">Before the %1$s revision</string>
+    <string name="drafts_unnamed">Unnamed draft</string>
+    <string name="revision_color_blue">Blue</string>
+    <string name="revision_color_pink">Pink</string>
+    <string name="revision_color_yellow">Yellow</string>
+    <string name="revision_color_green">Green</string>
+    <string name="revision_color_goldenrod">Goldenrod</string>
+    <string name="revision_color_buff">Buff</string>
+    <string name="revision_color_salmon">Salmon</string>
+    <string name="revision_color_cherry">Cherry</string>
+    <string name="revision_color_double">Double %1$s</string>
     <string name="transfer_ports_busy">Could not start: ports %1$d–%2$d are in use.</string>
     <string name="transfer_bad_pins">Turned off after %1$d incorrect PINs.</string>
     <string name="transfer_idle">Turned off after 15 minutes without use.</string>

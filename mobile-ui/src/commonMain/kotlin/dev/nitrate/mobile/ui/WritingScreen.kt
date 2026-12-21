@@ -90,6 +90,7 @@ import dev.nitrate.core.writing.Fountain
 import dev.nitrate.core.writing.Scripts
 import dev.nitrate.core.writing.WritingPlugin
 import dev.nitrate.core.writing.WritingSettings
+import dev.nitrate.core.plugins.update
 import dev.nitrate.mobile.platform.rememberFilePickers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -144,6 +145,8 @@ import dev.nitrate.mobile.ui.res.writing_screen_shared_offline
 import dev.nitrate.mobile.ui.res.writing_screen_sharing
 import dev.nitrate.mobile.ui.res.writing_screen_someone
 import dev.nitrate.mobile.ui.res.writing_screen_tab_activity
+import dev.nitrate.mobile.ui.res.writing_screen_tab_drafts
+import dev.nitrate.mobile.ui.res.writing_screen_tab_reports
 import dev.nitrate.mobile.ui.res.writing_screen_tab_lists
 import dev.nitrate.mobile.ui.res.writing_screen_tab_map
 import dev.nitrate.mobile.ui.res.writing_screen_tab_scenes
@@ -244,17 +247,20 @@ fun WritingScreen(
      * Every change to the text goes through here, so a shared script hears of it. With typing
      * help, Enter alone leaves the blank lines a screenplay needs (core `ScriptAssist`).
      */
-    fun change(v: TextFieldValue) {
+    // What the writer types counts towards the daily goal (not others' changes, moves or restores).
+    val typedToday = remember { WrittenSoFar() }
+    fun change(v: TextFieldValue, typed: Boolean = false) {
         val old = value
         val smart = if (settings.typingHelp && v.selection.collapsed) {
             dev.nitrate.core.writing.ScriptAssist.enterTyped(old.text, old.selection.start, !old.selection.collapsed, v.text, v.selection.start)
         } else null
         val next = smart?.let { TextFieldValue(it.text, TextRange(it.caret)) } ?: v
+        if (typed && next.text != old.text) typedToday.add(dev.nitrate.core.writing.WritingGoals.measure(old.text, next.text))
         value = next
         session?.edit(next.text, next.selection.start)
     }
 
-    fun applyTyped(edit: dev.nitrate.core.writing.TypedEdit) = change(TextFieldValue(edit.text, TextRange(edit.caret)))
+    fun applyTyped(edit: dev.nitrate.core.writing.TypedEdit) = change(TextFieldValue(edit.text, TextRange(edit.caret)), typed = true)
 
     // Suggestions for the line being typed (names, places, times of day, transitions); Escape
     // puts them away until the text changes.
@@ -287,15 +293,8 @@ fun WritingScreen(
         this.value = me + (docId?.takeIf { linkedId != null }?.let { id -> runCatching { shared.info(id) }.getOrNull() }
             ?.let { i -> (listOf(i.owner) + i.members).filter { it.id != actions.server.userId } }.orEmpty())
     }
-    val history = remember(docId, linkedId) {
-        docId?.takeIf { linkedId != null }?.let { id ->
-            object : dev.nitrate.android.writing.StoryHistory {
-                override suspend fun log() = shared.log(id)
-                override suspend fun textAt(version: Long) = shared.at(id, version)?.text.orEmpty()
-                override suspend fun recordAt(version: Long, id2: String) = shared.at(id, version)?.records?.firstOrNull { it.id == id2 }
-            }
-        }
-    }
+    // The server's history for a synced script, else the one kept on this device.
+    val history = remember(docId, linkedId) { docId?.let { shared.history(it) } }
     fun showScene(scene: dev.nitrate.core.writing.story.Scene) {
         tab = StoryTab.SCRIPT
         value = value.copy(selection = TextRange(scene.start))
@@ -352,11 +351,18 @@ fun WritingScreen(
         }
         open(store.docs.value.firstOrNull()?.id ?: store.create())
     }
+    // Today's writing, counted on this device per account.
+    val writtenAll by store.written.collectAsState()
+    fun today() = dev.nitrate.android.nowMs().let { dev.nitrate.core.writing.WritingGoals.dayOf(it + dev.nitrate.mobile.platform.timeZoneOffsetMsAt(it)) }
+    val todayWritten = (store.writtenDays(writtenAll).lastOrNull { it.day == today() } ?: dev.nitrate.core.writing.WritingDay(today())) + typedToday.pending
+    DisposableEffect(Unit) { onDispose { typedToday.take().takeIf { !it.isEmpty }?.let { w -> store.addWrittenLater(today(), w) } } }
+
     // Autosave shortly after typing stops; back up a little later.
     LaunchedEffect(value.text, docId) {
         val id = docId ?: return@LaunchedEffect
         if (value.text == saved) return@LaunchedEffect
         delay(800)
+        typedToday.take().takeIf { !it.isEmpty }?.let { store.addWritten(today(), it) }
         store.save(id, value.text)
         saved = value.text
         status = getString(Res.string.writing_screen_saved)
@@ -391,8 +397,9 @@ fun WritingScreen(
                     sessionPending -> " · " + stringResource(Res.string.writing_screen_sending)
                     else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel.text() }.orEmpty()
                 }
+                val goalNote = if (settings.goal > 0) " · " + goalProgress(todayWritten, settings.goal, settings.goalUnit) else ""
                 Text(
-                    stringResource(Res.string.writing_screen_words_pages, Fountain.wordCount(value.text), dev.nitrate.mobile.platform.formatDecimal(Fountain.estimatePages(value.text).toDouble(), 1)) + "$sharedNote${if (status.isNotEmpty()) " · $status" else ""}",
+                    stringResource(Res.string.writing_screen_words_pages, Fountain.wordCount(value.text), dev.nitrate.mobile.platform.formatDecimal(Fountain.estimatePages(value.text).toDouble(), 1)) + "$goalNote$sharedNote${if (status.isNotEmpty()) " · $status" else ""}",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
@@ -406,7 +413,7 @@ fun WritingScreen(
                 if (sharedOn) DropdownMenuItem(text = { Text(if (linkedId != null) stringResource(Res.string.writing_screen_sharing) else stringResource(Res.string.writing_screen_share_with_people)) }, onClick = { menu = false; sharing = true })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf)) }, onClick = {
                     menu = false
-                    pickers.save(Scripts.fileName(value.text, ExportFormat.PDF), ExportFormat.PDF.mime, ExportFormat.PDF.bytes(value.text))
+                    pickers.save(Scripts.fileName(value.text, ExportFormat.PDF), ExportFormat.PDF.mime, ExportFormat.PDF.bytes(value.text, dev.nitrate.core.writing.story.Revisions.forPdf(story, value.text)))
                 })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fdx)) }, onClick = {
                     menu = false
@@ -475,6 +482,15 @@ fun WritingScreen(
             ListsPanel(storyCtx, Modifier.weight(1f))
         } else if (tab == StoryTab.MAP) {
             MapPanel(storyCtx, Modifier.weight(1f))
+        } else if (tab == StoryTab.DRAFTS) {
+            DraftsPanel(storyCtx, today(), onExport = { text, format ->
+                pickers.save(Scripts.fileName(text, format), format.mime, format.bytes(text))
+            }, modifier = Modifier.weight(1f))
+        } else if (tab == StoryTab.REPORTS) {
+            val pluginStore = actions.container.plugins.host.store
+            ReportsPanel(storyCtx, GoalView(settings.goal, settings.goalUnit, store.writtenDays(writtenAll).filter { it.day != today() } + todayWritten, today()) { goal, unit ->
+                scope.launch { pluginStore.update(WritingPlugin.id, WritingSettings()) { it.copy(goal = goal, goalUnit = unit) } }
+            }, Modifier.weight(1f))
         } else if (tab == StoryTab.ACTIVITY) {
             ActivityPanel(storyCtx, Modifier.weight(1f))
         } else {
@@ -498,7 +514,7 @@ fun WritingScreen(
             }
             BasicTextField(
                 value = value,
-                onValueChange = { change(it) },
+                onValueChange = { change(it, typed = true) },
                 visualTransformation = highlight,
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, lineHeight = 22.sp, color = colors.onSurface),
                 cursorBrush = SolidColor(colors.primary),
@@ -616,7 +632,18 @@ private fun ScriptActionsMenu(
 }
 
 /** The editor's tabs: the script itself, then its story. */
-private enum class StoryTab(val label: StringResource) { SCRIPT(Res.string.writing_screen_tab_script), SCENES(Res.string.writing_screen_tab_scenes), LISTS(Res.string.writing_screen_tab_lists), MAP(Res.string.writing_screen_tab_map), ACTIVITY(Res.string.writing_screen_tab_activity) }
+private enum class StoryTab(val label: StringResource) {
+    SCRIPT(Res.string.writing_screen_tab_script), SCENES(Res.string.writing_screen_tab_scenes), LISTS(Res.string.writing_screen_tab_lists), MAP(Res.string.writing_screen_tab_map),
+    DRAFTS(Res.string.writing_screen_tab_drafts), REPORTS(Res.string.writing_screen_tab_reports), ACTIVITY(Res.string.writing_screen_tab_activity),
+}
+
+/** What the writer has typed since it was last added to the day's count. */
+private class WrittenSoFar {
+    var pending by mutableStateOf(dev.nitrate.core.writing.Written.NONE)
+        private set
+    fun add(w: dev.nitrate.core.writing.Written) { pending += w }
+    fun take(): dev.nitrate.core.writing.Written = pending.also { pending = dev.nitrate.core.writing.Written.NONE }
+}
 
 /** A comment on the line at the cursor, kept on its scene with the line quoted. */
 @Composable

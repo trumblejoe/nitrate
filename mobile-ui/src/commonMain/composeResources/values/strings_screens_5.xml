@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Writing: index cards, ideas, drafts and revisions, reports and goals (StoryTools.kt) -->
+    <string name="writing_screen_tab_drafts">Drafts</string>
+    <string name="writing_screen_tab_reports">Reports</string>
+    <string name="story_tools_view_list">List</string>
+    <string name="story_tools_view_cards">Cards</string>
+    <string name="story_tools_cards_hint">Hold a card and drag it to move the scene. With a keyboard, Ctrl and the arrow keys move the selected card.</string>
+    <string name="story_tools_move_earlier">Move earlier</string>
+    <string name="story_tools_move_later">Move later</string>
+    <string name="story_tools_revised">Changed in the %1$s revision</string>
+    <string name="story_tools_ideas">Ideas</string>
+    <string name="story_tools_add_idea">Add an idea</string>
+    <string name="story_tools_no_ideas">Ideas are cards for moments not yet in the script. Turn one into a scene when it is ready.</string>
+    <string name="story_tools_new_idea">New idea</string>
+    <string name="story_tools_idea">Idea</string>
+    <string name="story_tools_idea_text">What happens</string>
+    <string name="story_tools_make_scene">Make it a scene</string>
+    <string name="story_tools_add_to_script">Add to the end of the script</string>
+    <string name="story_tools_save">Save</string>
+    <string name="story_tools_delete">Delete</string>
+    <string name="story_tools_delete_confirm">Delete permanently</string>
+    <string name="story_tools_delete_ask">Select Delete again to delete this draft.</string>
+    <string name="story_tools_revisions">Revisions</string>
+    <string name="story_tools_revisions_off">Changed lines are not being marked.</string>
+    <string name="story_tools_revision_on">%1$s revision, started %2$s</string>
+    <string name="story_tools_revision_changes">Lines changed: %1$d. Scenes changed: %2$d.</string>
+    <string name="story_tools_revisions_note">Starting a revision keeps the script as it stands as a draft. Lines changed after that are marked with an asterisk in the PDF, which shows the revision at the top of every page.</string>
+    <string name="story_tools_start_revision">Start the %1$s revision</string>
+    <string name="story_tools_stop_revisions">Stop marking revisions</string>
+    <string name="story_tools_stop_revisions_confirm">Stop marking</string>
+    <string name="story_tools_drafts">Drafts</string>
+    <string name="story_tools_save_draft">Save a draft</string>
+    <string name="story_tools_no_drafts">No drafts saved. Save one to keep the script as it stands under a name, such as First draft.</string>
+    <string name="story_tools_draft_name">Name</string>
+    <string name="story_tools_draft_saved">Saved %1$s · %2$s pages</string>
+    <string name="story_tools_draft_saved_by">Saved %1$s by %2$s · %3$s pages</string>
+    <string name="story_tools_draft_actions">Draft actions</string>
+    <string name="story_tools_view">View</string>
+    <string name="story_tools_compare">Compare with the script now</string>
+    <string name="story_tools_rename">Rename</string>
+    <string name="story_tools_restore">Restore this draft</string>
+    <string name="story_tools_restore_confirm">Replace the script with this draft</string>
+    <string name="story_tools_restore_ask">Select Restore again to replace the script with this draft. The script as it is now stays in the history.</string>
+    <string name="story_tools_this_draft">This draft</string>
+    <string name="story_tools_changes_since">Changes since</string>
+    <plurals name="story_tools_lines_changed">
+        <item quantity="one">%1$d line in the script now is new or changed.</item>
+        <item quantity="other">%1$d lines in the script now are new or changed.</item>
+    </plurals>
+    <string name="story_tools_report_script">Script</string>
+    <string name="story_tools_report_totals">Pages: %1$d · Scenes: %2$d · Words: %3$d · Speaking characters: %4$d</string>
+    <plurals name="story_tools_report_minutes">
+        <item quantity="one">About %1$d minute on screen, at a page a minute.</item>
+        <item quantity="other">About %1$d minutes on screen, at a page a minute.</item>
+    </plurals>
+    <string name="story_tools_report_characters">Characters</string>
+    <string name="story_tools_report_character_line">Speeches: %1$d · Words: %2$d · Scenes: %3$d · Pages %4$d–%5$d</string>
+    <string name="story_tools_report_character_line_one">Speeches: %1$d · Words: %2$d · Scenes: %3$d · Page %4$d</string>
+    <string name="story_tools_report_gap">Longest stretch without a speech: %1$d pages</string>
+    <string name="story_tools_report_settings">Settings and times</string>
+    <string name="story_tools_report_int_ext">Interior: %1$d · Exterior: %2$d · Both: %3$d · Other: %4$d</string>
+    <string name="story_tools_report_locations">Locations</string>
+    <plurals name="story_tools_report_location_line">
+        <item quantity="one">%1$d scene · length %2$s</item>
+        <item quantity="other">%1$d scenes · length %2$s</item>
+    </plurals>
+    <string name="story_tools_report_acts">Acts</string>
+    <string name="story_tools_report_act_line">From page %1$d · length %2$s</string>
+    <string name="story_tools_report_scenes">Scene lengths</string>
+    <string name="story_tools_report_scene_line">Page %1$d · %2$s</string>
+    <string name="story_tools_goal_title">Daily writing goal</string>
+    <plurals name="story_tools_goal_words_of">
+        <item quantity="one">%1$d of %2$d word today</item>
+        <item quantity="other">%1$d of %2$d words today</item>
+    </plurals>
+    <plurals name="story_tools_goal_words_today">
+        <item quantity="one">%1$d word written today</item>
+        <item quantity="other">%1$d words written today</item>
+    </plurals>
+    <plurals name="story_tools_goal_pages_of">
+        <item quantity="one">%1$s of %2$d page today</item>
+        <item quantity="other">%1$s of %2$d pages today</item>
+    </plurals>
+    <string name="story_tools_goal_pages_today">%1$s pages written today</string>
+    <plurals name="story_tools_goal_streak">
+        <item quantity="one">Goal met %1$d day in a row</item>
+        <item quantity="other">Goal met %1$d days in a row</item>
+    </plurals>
+    <string name="story_tools_goal_device">Counts what you type in every script on this device.</string>
+    <string name="story_tools_goal_set">Set a goal</string>
+    <string name="story_tools_goal_change">Change the goal</string>
+    <string name="story_tools_goal_off">Turn off</string>
+    <string name="story_tools_goal_amount">Each day</string>
+    <string name="story_tools_goal_words">Words</string>
+    <string name="story_tools_goal_pages">Pages</string>
+</resources>

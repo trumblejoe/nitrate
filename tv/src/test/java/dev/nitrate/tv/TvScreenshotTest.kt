@@ -2390,6 +2390,33 @@ class TvScreenshotTest {
         dev.nitrate.tv.plugins.writing.StoryTvPanel(storyContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.SCENES, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
     }
 
+    private fun toolsContext() = storyContext().let {
+        dev.nitrate.android.writing.StoryContext(
+            text = dev.nitrate.testing.SampleStory.revisedText, scenes = dev.nitrate.core.writing.story.Outline.scenes(dev.nitrate.testing.SampleStory.revisedText),
+            story = dev.nitrate.testing.SampleStory.toolsStory, selfId = it.selfId, selfName = it.selfName, people = it.people,
+            changeStory = {}, applyText = {}, openInScript = {}, history = null,
+        )
+    }
+
+    /** Scenes as index cards, with Move cards and an idea card. */
+    @Test fun storyCards() = shoot("tv-story-cards", act = {
+        compose.onNodeWithText("Cards").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }) {
+        dev.nitrate.tv.plugins.writing.StoryTvPanel(toolsContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.SCENES, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
+    }
+
+    @Test fun storyDrafts() = shoot("tv-story-drafts") {
+        dev.nitrate.tv.plugins.writing.StoryTvPanel(toolsContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.DRAFTS, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp), today = "2026-12-21")
+    }
+
+    @Test fun storyReports() = shoot("tv-story-reports") {
+        val days = listOf(dev.nitrate.core.writing.WritingDay("2026-12-20", words = 610), dev.nitrate.core.writing.WritingDay("2026-12-21", words = 240))
+        dev.nitrate.tv.plugins.writing.StoryTvPanel(
+            toolsContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.REPORTS, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp), today = "2026-12-21",
+            goal = dev.nitrate.tv.plugins.writing.TvGoal(500, dev.nitrate.core.writing.GoalUnit.WORDS, days, "2026-12-21") { _, _ -> },
+        )
+    }
+
     @Test fun storyMap() = shoot("tv-story-map") {
         dev.nitrate.tv.plugins.writing.StoryTvPanel(storyContext(), dev.nitrate.tv.plugins.writing.StoryTvTab.MAP, onBack = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
     }

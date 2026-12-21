@@ -34,7 +34,12 @@ object WritingUi : PlayerPanel, ScreenPlugin {
     private fun Editor(context: PluginContext, playback: PlaybackControls?, modifier: Modifier) {
         val settings by context.store.settings(pluginId, WritingSettings()).collectAsState(WritingSettings())
         val account by context.container.account.collectAsState()
-        WritingEditor(context.container.writing, settings.backupToServer, playback, modifier, shared = context.container.sharedWriting, selfName = account?.name, typingHelp = settings.typingHelp)
+        val scope = rememberCoroutineScope()
+        WritingEditor(
+            context.container.writing, settings.backupToServer, playback, modifier, shared = context.container.sharedWriting, selfName = account?.name, typingHelp = settings.typingHelp,
+            goal = settings.goal, goalUnit = settings.goalUnit,
+            onSetGoal = { goal, unit -> scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(goal = goal, goalUnit = unit) } } },
+        )
     }
 
     @Composable

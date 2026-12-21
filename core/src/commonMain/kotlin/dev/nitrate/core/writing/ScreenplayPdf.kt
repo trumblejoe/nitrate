@@ -37,6 +37,8 @@ object ScreenplayPdf {
     private const val LEFT = 1.5 * INCH
     private const val RIGHT = 7.5 * INCH
     private const val ACTION_CHARS = 60
+    /** Where revision asterisks go: in the right margin, after a scene number's room. */
+    private const val REVISION_MARK_X = 8.0 * INCH
 
     /** A run of text in one style. */
     internal data class Run(val text: String, val bold: Boolean = false, val italic: Boolean = false, val underline: Boolean = false)
@@ -48,8 +50,11 @@ object ScreenplayPdf {
 
     internal enum class Role { PLAIN, NAME, PARENTHETICAL, SPEECH }
 
-    /** One line of a page: nothing (blank), or the pieces on it (two columns for dual dialogue). */
-    internal data class Row(val pieces: List<Piece>, val role: Role = Role.PLAIN) {
+    /**
+     * One line of a page: nothing (blank), or the pieces on it (two columns for dual dialogue).
+     * [lines] are the script lines it prints (0-based, as in the Fountain text).
+     */
+    internal data class Row(val pieces: List<Piece>, val role: Role = Role.PLAIN, val lines: List<Int> = emptyList()) {
         val text get() = pieces.joinToString("    ") { it.text }
     }
 
@@ -57,10 +62,29 @@ object ScreenplayPdf {
 
     internal data class Layout(val titlePage: List<Row>?, val pages: List<List<Row>>)
 
-    /** The script as a PDF file. */
-    fun export(fountain: String): ByteArray {
+    /**
+     * A revision to mark: [label] at the top of every page ("Blue Revision (12/21/26)") and an
+     * asterisk in the right margin beside every printed line from [changedLines] (0-based lines of
+     * the Fountain text).
+     */
+    data class Revision(val label: String, val changedLines: Set<Int>)
+
+    /** The script as a PDF file, with [revision]'s marks when one is given. */
+    fun export(fountain: String, revision: Revision? = null): ByteArray {
         val layout = layout(fountain)
-        return write(layout, Scripts.titleOf(fountain).orEmpty())
+        return write(layout, Scripts.titleOf(fountain).orEmpty(), revision)
+    }
+
+    /**
+     * The page (1 for the first page after the title page) each line of [fountain] prints on, or 0
+     * for lines that don't print (the title page, notes, blank lines).
+     */
+    fun pagesOf(fountain: String): IntArray = pagesOf(layout(fountain), fountain.count { it == '\n' } + 1)
+
+    internal fun pagesOf(layout: Layout, lineCount: Int): IntArray {
+        val out = IntArray(lineCount)
+        for ((p, rows) in layout.pages.withIndex()) for (row in rows) for (l in row.lines) if (l in out.indices && out[l] == 0) out[l] = p + 1
+        return out
     }
 
     // ---- Reading the script into blocks --------------------------------------------------------
@@ -68,7 +92,7 @@ object ScreenplayPdf {
     private enum class Kind { BLANK, PAGE_BREAK, FIXED, ACTION, DIALOGUE }
 
     /** A speech: the name line and what follows it, kept as source so dual dialogue can re-lay it narrower. */
-    private data class Speech(val name: String, val lines: List<Pair<Element, String>>)
+    private data class Speech(val name: String, val lines: List<Pair<Element, String>>, val nameLine: Int = -1, val lineNumbers: List<Int> = emptyList())
 
     private class Block(
         val kind: Kind,
@@ -136,7 +160,7 @@ object ScreenplayPdf {
                             pieces.add(0, Piece(1.25 * INCH - number.length * CHAR_W, listOf(Run(number))))
                             pieces += Piece(7.6 * INCH, listOf(Run(number)))
                         }
-                        Row(pieces)
+                        Row(pieces, lines = listOf(i))
                     }
                     out += Block(Kind.FIXED, rows, keepWithNext = true)
                     i++
@@ -145,7 +169,7 @@ object ScreenplayPdf {
                     afterLeftOut = false
                     val rows = mutableListOf<Row>()
                     while (i < lines.size && elements[i] in setOf(Element.ACTION, Element.CENTERED, Element.LYRIC)) {
-                        rows += prose(elements[i], clean(lines[i]))
+                        rows += prose(elements[i], clean(lines[i])).map { if (it.pieces.isEmpty()) it else it.copy(lines = listOf(i)) }
                         i++
                     }
                     out += Block(Kind.ACTION, rows)
@@ -154,7 +178,8 @@ object ScreenplayPdf {
                     afterLeftOut = false
                     var t = line.trim()
                     if (t.startsWith(">")) t = t.substring(1).trimStart()
-                    out += Block(Kind.FIXED, wrap(emphasis(t), ACTION_CHARS).map { Row(listOf(Piece(RIGHT - it.size * CHAR_W, runs(it)))) })
+                    val at = i
+                    out += Block(Kind.FIXED, wrap(emphasis(t), ACTION_CHARS).map { Row(listOf(Piece(RIGHT - it.size * CHAR_W, runs(it))), lines = listOf(at)) })
                     i++
                 }
                 Element.CHARACTER -> {
@@ -163,13 +188,16 @@ object ScreenplayPdf {
                     if (name.startsWith("@")) name = name.substring(1).trimStart()
                     val dual = name.endsWith("^")
                     if (dual) name = name.dropLast(1).trimEnd()
+                    val nameLine = i
                     i++
                     val speech = mutableListOf<Pair<Element, String>>()
+                    val numbers = mutableListOf<Int>()
                     while (i < lines.size && elements[i] in setOf(Element.PARENTHETICAL, Element.DIALOGUE)) {
                         speech += elements[i] to clean(lines[i]).trim()
+                        numbers += i
                         i++
                     }
-                    val s = Speech(name, speech)
+                    val s = Speech(name, speech, nameLine, numbers)
                     // The second speaker of dual dialogue joins the speech before it, side by side.
                     val previousIndex = out.indexOfLast { it.kind != Kind.BLANK }
                     val previous = out.getOrNull(previousIndex)
@@ -178,7 +206,7 @@ object ScreenplayPdf {
                         val left = speechRows(previous.speech, DUAL_LEFT)
                         val right = speechRows(s, DUAL_RIGHT)
                         val rows = (0 until maxOf(left.size, right.size)).map { n ->
-                            Row((left.getOrNull(n)?.pieces ?: emptyList()) + (right.getOrNull(n)?.pieces ?: emptyList()), Role.SPEECH)
+                            Row((left.getOrNull(n)?.pieces ?: emptyList()) + (right.getOrNull(n)?.pieces ?: emptyList()), Role.SPEECH, (left.getOrNull(n)?.lines.orEmpty() + right.getOrNull(n)?.lines.orEmpty()))
                         }
                         out += Block(Kind.FIXED, rows)
                     } else {
@@ -188,7 +216,8 @@ object ScreenplayPdf {
                 // Parentheticals and dialogue are read with their name above; one alone prints as action.
                 Element.PARENTHETICAL, Element.DIALOGUE -> {
                     afterLeftOut = false
-                    out += Block(Kind.ACTION, prose(Element.ACTION, line))
+                    val at = i
+                    out += Block(Kind.ACTION, prose(Element.ACTION, line).map { if (it.pieces.isEmpty()) it else it.copy(lines = listOf(at)) })
                     i++
                 }
             }
@@ -216,16 +245,18 @@ object ScreenplayPdf {
     }
 
     private fun speechRows(s: Speech, g: Geometry): List<Row> {
-        val rows = mutableListOf(Row(listOf(Piece(g.nameX, runs(emphasis(s.name)))), Role.NAME))
-        for ((e, line) in s.lines) {
+        val rows = mutableListOf(Row(listOf(Piece(g.nameX, runs(emphasis(s.name)))), Role.NAME, listOfNotNull(s.nameLine.takeIf { it >= 0 })))
+        for ((k, pair) in s.lines.withIndex()) {
+            val (e, line) = pair
+            val source = listOfNotNull(s.lineNumbers.getOrNull(k))
             if (e == Element.PARENTHETICAL) {
                 // Wrapped parentheticals line up after the opening bracket.
                 wrap(emphasis(line), g.parenChars).forEachIndexed { n, chars ->
                     val x = if (n == 0) g.parenX else g.parenX + CHAR_W
-                    rows += Row(listOf(Piece(x, runs(chars))), Role.PARENTHETICAL)
+                    rows += Row(listOf(Piece(x, runs(chars))), Role.PARENTHETICAL, source)
                 }
             } else {
-                wrap(emphasis(line), g.speechChars).forEach { rows += Row(listOf(Piece(g.speechX, runs(it))), Role.SPEECH) }
+                wrap(emphasis(line), g.speechChars).forEach { rows += Row(listOf(Piece(g.speechX, runs(it))), Role.SPEECH, source) }
             }
         }
         return rows
@@ -449,7 +480,7 @@ object ScreenplayPdf {
 
     // ---- The PDF file --------------------------------------------------------------------------
 
-    private fun write(layout: Layout, title: String): ByteArray {
+    private fun write(layout: Layout, title: String, revision: Revision? = null): ByteArray {
         val all = listOfNotNull(layout.titlePage) + layout.pages
         val firstBody = if (layout.titlePage != null) 1 else 0
         val out = StringBuilder()
@@ -471,11 +502,20 @@ object ScreenplayPdf {
             for ((line, row) in rows.withIndex()) {
                 val baseline = PAGE_H - TOP - line * LINE_H - 9
                 for (piece in row.pieces) drawPiece(content, piece, baseline)
+                // A changed line: an asterisk in the right margin, past the scene numbers.
+                if (revision != null && n >= firstBody && row.pieces.isNotEmpty() && row.lines.any { it in revision.changedLines }) {
+                    drawPiece(content, Piece(REVISION_MARK_X, listOf(Run("*"))), baseline)
+                }
             }
             val number = n - firstBody + 1
-            if (n >= firstBody && number > 1) {
-                val label = "$number."
-                drawPiece(content, Piece(RIGHT - label.length * CHAR_W, listOf(Run(label))), PAGE_H - 0.5 * INCH - 9)
+            val header = PAGE_H - 0.5 * INCH - 9
+            val label = if (n >= firstBody && number > 1) "$number." else ""
+            if (label.isNotEmpty()) drawPiece(content, Piece(RIGHT - label.length * CHAR_W, listOf(Run(label))), header)
+            if (revision != null && n >= firstBody) {
+                // The revision at the top of every page, to the left of the page number.
+                val text = revision.label
+                val end = RIGHT - (if (label.isEmpty()) 0.0 else (label.length + 3) * CHAR_W)
+                drawPiece(content, Piece(end - text.length * CHAR_W, listOf(Run(text))), header)
             }
             obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(PAGE_W)} ${num(PAGE_H)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents ${pageIds[n] + 1} 0 R >>")
             obj("<< /Length ${content.length} >>\nstream\n$content\nendstream")

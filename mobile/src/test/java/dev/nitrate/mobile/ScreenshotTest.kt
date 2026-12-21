@@ -380,6 +380,29 @@ class ScreenshotTest {
 
     @Test fun storyScenes() = shoot("phone-story-scenes") { dev.nitrate.mobile.ui.ScenesPanel(storyContext()) }
     @Test fun storyLists() = shoot("phone-story-lists") { dev.nitrate.mobile.ui.ListsPanel(storyContext()) }
+    private fun toolsContext() = storyContext().let {
+        dev.nitrate.android.writing.StoryContext(
+            text = dev.nitrate.testing.SampleStory.revisedText, scenes = dev.nitrate.core.writing.story.Outline.scenes(dev.nitrate.testing.SampleStory.revisedText),
+            story = dev.nitrate.testing.SampleStory.toolsStory, selfId = it.selfId, selfName = it.selfName, people = it.people,
+            changeStory = {}, applyText = {}, openInScript = {}, history = null,
+        )
+    }
+
+    /** Scenes as index cards (two changed in the Blue revision) with an idea card after them. */
+    @Test fun storyCards() = shoot("phone-story-cards") { dev.nitrate.mobile.ui.SceneCards(toolsContext(), onDetails = {}, modifier = Modifier.fillMaxSize()) }
+
+    /** The Blue revision being marked, and the drafts: First draft and the one the revision counts from. */
+    @Test fun storyDrafts() = shoot("phone-story-drafts") { dev.nitrate.mobile.ui.DraftsPanel(toolsContext(), "2026-12-21", onExport = { _, _ -> }, modifier = Modifier.fillMaxSize()) }
+
+    /** The daily goal (part met, a three-day streak) and the script's report. */
+    @Test fun storyReports() = shoot("phone-story-reports") {
+        val days = listOf(
+            dev.nitrate.core.writing.WritingDay("2026-12-18", words = 700), dev.nitrate.core.writing.WritingDay("2026-12-19", words = 520),
+            dev.nitrate.core.writing.WritingDay("2026-12-20", words = 610), dev.nitrate.core.writing.WritingDay("2026-12-21", words = 240),
+        )
+        dev.nitrate.mobile.ui.ReportsPanel(toolsContext(), dev.nitrate.mobile.ui.GoalView(500, dev.nitrate.core.writing.GoalUnit.WORDS, days, "2026-12-21") { _, _ -> }, Modifier.fillMaxSize())
+    }
+
     @Test fun storyMap() = shoot("phone-story-map") { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) { dev.nitrate.mobile.ui.MapPanel(storyContext(), Modifier.weight(1f)) } }
 
     @Test fun libraryHealth() = shoot("phone-library-health", setup = { c -> c.checkLibraryHealth(null) }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
