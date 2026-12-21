@@ -609,6 +609,7 @@ internal fun PillAction(icon: ImageVector, label: String, active: Boolean = fals
         contentPadding = PaddingValues(start = 11.dp, end = 14.dp),
         // Filled with dark glass, never see-through: the name stays clear over busy, bright artwork.
         colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
+        border = dev.nitrate.tv.ui.theme.glassEdge(),
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp).align(Alignment.CenterVertically),
             tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current)
@@ -625,7 +626,7 @@ internal fun RoundAction(icon: ImageVector, label: String, active: Boolean = fal
         modifier = Modifier.size(44.dp).then(if (at != null) Modifier.onGloballyPositioned { at(it.boundsInWindow()) } else Modifier),
         colors = androidx.tv.material3.OutlinedIconButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
         shape = dev.nitrate.tv.ui.theme.themedIconShape(),
-        border = dev.nitrate.tv.ui.theme.themedIconOutline(),
+        border = dev.nitrate.tv.ui.theme.glassEdge(icon = true),
     ) { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp), tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
 }
 

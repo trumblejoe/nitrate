@@ -2564,6 +2564,24 @@ class ScreenshotTest {
         c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER))
     }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
 
+    /** Display's Style line on Marquee with one change since (the season page), Undo beside it, then Back to Marquee. */
+    @Test fun styleChanges() {
+        shoot("phone-style-changes", setup = { c ->
+            val marquee = dev.nitrate.core.pages.Styles.pick(DisplayPrefs(), dev.nitrate.core.pages.AppStyle.MARQUEE)
+            // The TV's own menu changed too: not counted on the phone.
+            c.displaySettings.savePrefs("user-1", marquee.copy(seasonLayout = dev.nitrate.core.pages.SeasonLayout.GRID, tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP))
+        }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
+        compose.onNodeWithText("Marquee, with 1 change").assertExists()
+        compose.onNodeWithText("Season page layout: Poster and grid").assertExists()
+        compose.onNodeWithText("Back to Marquee").assertExists()
+    }
+
+    /** Choosing a style: each of the ten with its preview, name and what it's like. */
+    @Test fun styleSheet() {
+        shoot("phone-style-sheet", wholeScreen = true, act = { compose.onNodeWithText("Style").performClick(); compose.waitForIdle() }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }
+        compose.onNodeWithText("Choose a style").assertExists()
+    }
+
     @Test fun displaySettings() = shoot("phone-display-settings", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(accent = AccentMode.TEAL, hideSpoilers = true, criticRating = false))
     }) { SettingsPageScreen(it, SettingsPage.DISPLAY) }

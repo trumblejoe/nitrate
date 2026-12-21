@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -63,7 +64,13 @@ class BrowseViewModel(
             }
         }
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Library all")) {
-            (userId?.let { store.view(it, key, startWith) } ?: flowOf(startWith)).distinctUntilChanged().collect { options ->
+            // Until anything is saved here, the library opens in the style's view (`DisplayPrefs.libraryView`).
+            (userId?.let { user ->
+                kotlinx.coroutines.flow.combine(
+                    store.prefs(user).map { it.libraryView }.distinctUntilChanged(),
+                    store.view<BrowseOptions?>(user, key, null),
+                ) { first, saved -> saved ?: startWith.copy(view = first) }
+            } ?: flowOf(startWith)).distinctUntilChanged().collect { options ->
                 if (options != _state.value.options || _state.value.total < 0) restart(options)
             }
         }

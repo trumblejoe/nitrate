@@ -1,0 +1,246 @@
+package dev.nitrate.core.pages
+
+import dev.nitrate.core.details.DetailsLook
+import dev.nitrate.core.details.DetailsStyle
+import dev.nitrate.core.details.DetailsTitleStyle
+import dev.nitrate.core.details.DetailsTop
+import dev.nitrate.core.details.DetailsTouch
+import dev.nitrate.core.details.ResumeStyle
+import dev.nitrate.core.look.AppTheme
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import kotlinx.serialization.Serializable
+
+/**
+ * A complete look (`docs/features/styles.md`): one choice that sets the theme and every layout that goes
+ * with it, so the pages look the way the theme was designed. One per theme, named after it (each app words
+ * the name as it words the theme). Picking one sets only [StyleSetting]s; what pages show, spoilers, chat,
+ * effects and Easy mode are never touched, and pages with a layout of their own ([DisplayPrefs.pageLooks])
+ * keep it, listed among the changes. [GLASS] is exactly the settings' defaults.
+ */
+@Serializable
+enum class AppStyle(val theme: AppTheme, val detail: Words) {
+    GLASS(AppTheme.GLASS, words("style_glass_detail")),
+    MARQUEE(AppTheme.MARQUEE, words("style_marquee_detail")),
+    EDITORIAL(AppTheme.EDITORIAL, words("style_editorial_detail")),
+    PAPER(AppTheme.PAPER, words("style_paper_detail")),
+    SIGNAL(AppTheme.SIGNAL, words("style_signal_detail")),
+    DRENCH(AppTheme.DRENCH, words("style_drench_detail")),
+    VELVET(AppTheme.VELVET, words("style_velvet_detail")),
+    ARCHIVE(AppTheme.ARCHIVE, words("style_archive_detail")),
+    POSTER_BOARD(AppTheme.POSTER_BOARD, words("style_poster_board_detail")),
+    SOFT(AppTheme.SOFT, words("style_soft_detail"));
+
+    /** The style's own settings, on top of [prefs] (everything a style leaves alone stays as it is). */
+    fun settle(prefs: DisplayPrefs): DisplayPrefs = StyleSetting.entries.fold(prefs) { p, s -> s.write(p, settings) }
+
+    /** Every [StyleSetting] as this style has it (on the defaults, so [GLASS] is exactly them). */
+    val settings: DisplayPrefs by lazy {
+        val d = DisplayPrefs()
+        when (this) {
+            GLASS -> d
+            MARQUEE -> d.copy(
+                tvCaptionCorner = CaptionCorner.BOTTOM_LEFT, cardTitles = CardTitles.ALWAYS,
+                detailsStyle = DetailsLook.CREDITS.style, showLayout = ShowLayout.CINEMATIC, seasonLayout = SeasonLayout.LIST,
+            )
+            EDITORIAL -> d.copy(
+                tvArrangement = PageArrangement.STACKED, tvCaptionCorner = CaptionCorner.TOP_LEFT, tvCaptionSize = CaptionSize.COMPACT,
+                tvCardCorners = CardCorners.SQUARE, tvCardSpacing = CardSpacing.ROOMY, cardTitles = CardTitles.ALWAYS, tvMenu = TvMenuStyle.TOP,
+                // Its own mix: no Drench, the theme being black and white.
+                detailsStyle = DetailsStyle(DetailsTop.ARTWORK, DetailsTitleStyle.TITLE_CARD, ResumeStyle.BUTTON, setOf(DetailsTouch.RINGS, DetailsTouch.FACES)),
+                showLayout = ShowLayout.MAGAZINE, seasonLayout = SeasonLayout.GRID,
+            )
+            PAPER -> d.copy(
+                tvArrangement = PageArrangement.ROWS, tvCaptionCorner = CaptionCorner.TOP_LEFT,
+                tvCardSpacing = CardSpacing.ROOMY, cardTitles = CardTitles.ALWAYS, tvMenu = TvMenuStyle.LEFT,
+                // Drenched poster without the drench.
+                detailsStyle = DetailsStyle(DetailsTop.POSTER, DetailsTitleStyle.SERIF, ResumeStyle.BUTTON, setOf(DetailsTouch.RINGS, DetailsTouch.FACES)),
+                showLayout = ShowLayout.POSTER,
+            )
+            SIGNAL -> d.copy(
+                tvArrangement = PageArrangement.ROWS, tvCaptionCorner = CaptionCorner.BOTTOM_LEFT, tvCaptionSize = CaptionSize.COMPACT,
+                tvMenu = TvMenuStyle.RADIAL, detailsStyle = DetailsLook.FULL_FRAME.style,
+                showLayout = ShowLayout.CINEMATIC, seasonLayout = SeasonLayout.TIMELINE, libraryView = BrowseView.ARTWORK,
+            ).withProgress(ProgressStyle.CIRCLE)
+            DRENCH -> d.copy(
+                tvCaptionCorner = CaptionCorner.BOTTOM_CENTRE, cardTitles = CardTitles.NEVER,
+                showLayout = ShowLayout.POSTER, seasonLayout = SeasonLayout.TIMELINE, libraryView = BrowseView.ARTWORK,
+            )
+            VELVET -> d.copy(
+                tvCaptionCorner = CaptionCorner.BOTTOM_CENTRE, tvCardSpacing = CardSpacing.ROOMY,
+                detailsStyle = DetailsLook.CREDITS.style, showLayout = ShowLayout.CINEMATIC, seasonLayout = SeasonLayout.LIST,
+            )
+            ARCHIVE -> d.copy(
+                tvArrangement = PageArrangement.STACKED, tvCaptionCorner = CaptionCorner.TOP_LEFT, tvCaptionSize = CaptionSize.COMPACT,
+                tvCardCorners = CardCorners.SQUARE, tvCardSpacing = CardSpacing.TIGHT, cardTitles = CardTitles.ALWAYS,
+                tvMenu = TvMenuStyle.LEFT, tvRailStays = true,
+                detailsStyle = DetailsLook.CLASSIC.style, detailsLayout = DetailsLayout.CATALOGUE, libraryView = BrowseView.LIST,
+            )
+            POSTER_BOARD -> d.copy(
+                tvArrangement = PageArrangement.ROWS, tvCaptionCorner = CaptionCorner.TOP_LEFT, tvCaptionSize = CaptionSize.MINIMAL,
+                tvCardCorners = CardCorners.SQUARE, tvCardSpacing = CardSpacing.ROOMY, cardTitles = CardTitles.NEVER, tvMenu = TvMenuStyle.TOP,
+                detailsStyle = DetailsStyle(DetailsTop.POSTER, DetailsTitleStyle.BILLING, ResumeStyle.BUTTON, setOf(DetailsTouch.RINGS, DetailsTouch.FACES)),
+                showLayout = ShowLayout.POSTER, seasonLayout = SeasonLayout.GRID,
+            )
+            SOFT -> d.copy(
+                tvCaptionCorner = CaptionCorner.BOTTOM_LEFT, tvCardSpacing = CardSpacing.ROOMY, cardTitles = CardTitles.ALWAYS,
+                seasonLayout = SeasonLayout.TIMELINE,
+            )
+        }.copy(appTheme = theme)
+    }
+
+    companion object {
+        /** The style Easy mode suggests (once: [StyleSuggestion]). */
+        val EASY = SOFT
+    }
+}
+
+/**
+ * One setting a style sets: its name (a change line says "Home: Stacked rows"), whether only the TV has it,
+ * how it's read ([read], compared to find what was changed) and how a style's value is written back.
+ * [value] words what's chosen; null for the theme, which each app names as it names the themes.
+ */
+enum class StyleSetting(val label: Words, val tvOnly: Boolean = false) {
+    THEME(words("style_set_theme")),
+    ACCENT(words("style_set_accent")),
+    HOME(words("style_set_home"), tvOnly = true),
+    CAPTION_CORNER(words("style_set_caption_corner"), tvOnly = true),
+    CAPTION_SIZE(words("style_set_caption_size"), tvOnly = true),
+    ROW_PLACE(words("style_set_row_place"), tvOnly = true),
+    ROW_EXTENT(words("style_set_row_extent"), tvOnly = true),
+    CARD_CORNERS(words("style_set_card_corners"), tvOnly = true),
+    CARD_SPACING(words("style_set_card_spacing"), tvOnly = true),
+    CARD_TITLES(words("style_set_card_titles")),
+    PROGRESS(words("style_set_progress"), tvOnly = true),
+    FOCUS(words("style_set_focus"), tvOnly = true),
+    MENU(words("style_set_menu"), tvOnly = true),
+    RAIL_STAYS(words("style_set_rail_stays"), tvOnly = true),
+    DETAILS_LOOK(words("style_set_details_look")),
+    DETAILS_LAYOUT(words("style_set_details_layout")),
+    SHOW_LAYOUT(words("style_set_show_layout")),
+    SEASON_LAYOUT(words("style_set_season_layout")),
+    LIBRARY_VIEW(words("style_set_library_view"));
+
+    fun read(p: DisplayPrefs): Any = when (this) {
+        THEME -> p.appTheme
+        ACCENT -> p.accent
+        HOME -> p.tvArrangement
+        CAPTION_CORNER -> p.tvCaptionCorner
+        CAPTION_SIZE -> p.tvCaptionSize
+        ROW_PLACE -> p.tvRowPlace
+        ROW_EXTENT -> p.tvRowExtent
+        CARD_CORNERS -> p.tvCardCorners
+        CARD_SPACING -> p.tvCardSpacing
+        CARD_TITLES -> p.cardTitles
+        PROGRESS -> p.progress
+        FOCUS -> p.tvFocusStyle
+        MENU -> p.tvMenu
+        RAIL_STAYS -> p.tvRailStays
+        // Any Classic is Classic: its parts are only kept for when a look is picked again.
+        DETAILS_LOOK -> if (p.detailsStyle.classic) DetailsLook.CLASSIC.style else p.detailsStyle
+        DETAILS_LAYOUT -> p.detailsLayout
+        SHOW_LAYOUT -> p.showLayout
+        SEASON_LAYOUT -> p.seasonLayout
+        LIBRARY_VIEW -> p.libraryView
+    }
+
+    /** [p] with this setting as [from] has it (untouched where it already is: nothing stored that wasn't chosen). */
+    fun write(p: DisplayPrefs, from: DisplayPrefs): DisplayPrefs = if (read(p) == read(from)) p else when (this) {
+        THEME -> p.copy(appTheme = from.appTheme)
+        ACCENT -> p.copy(accent = from.accent)
+        HOME -> p.copy(tvArrangement = from.tvArrangement)
+        CAPTION_CORNER -> p.copy(tvCaptionCorner = from.tvCaptionCorner)
+        CAPTION_SIZE -> p.copy(tvCaptionSize = from.tvCaptionSize)
+        ROW_PLACE -> p.copy(tvRowPlace = from.tvRowPlace)
+        ROW_EXTENT -> p.copy(tvRowExtent = from.tvRowExtent)
+        CARD_CORNERS -> p.copy(tvCardCorners = from.tvCardCorners)
+        CARD_SPACING -> p.copy(tvCardSpacing = from.tvCardSpacing)
+        CARD_TITLES -> p.copy(cardTitles = from.cardTitles)
+        PROGRESS -> p.withProgress(from.progress)
+        FOCUS -> p.copy(tvFocusStyle = from.tvFocusStyle)
+        MENU -> p.copy(tvMenu = from.tvMenu)
+        RAIL_STAYS -> p.copy(tvRailStays = from.tvRailStays)
+        DETAILS_LOOK -> p.copy(detailsStyle = from.detailsStyle)
+        DETAILS_LAYOUT -> p.copy(detailsLayout = from.detailsLayout)
+        SHOW_LAYOUT -> p.copy(showLayout = from.showLayout)
+        SEASON_LAYOUT -> p.copy(seasonLayout = from.seasonLayout)
+        LIBRARY_VIEW -> p.copy(libraryView = from.libraryView)
+    }
+
+    /** What [p] has chosen, in words (null: the theme, named by each app). */
+    fun value(p: DisplayPrefs): Words? = when (this) {
+        THEME -> null
+        ACCENT -> p.accent.label
+        HOME -> p.tvArrangement.label
+        CAPTION_CORNER -> p.tvCaptionCorner.label
+        CAPTION_SIZE -> p.tvCaptionSize.label
+        ROW_PLACE -> p.tvRowPlace.label
+        ROW_EXTENT -> p.tvRowExtent.label
+        CARD_CORNERS -> p.tvCardCorners.label
+        CARD_SPACING -> p.tvCardSpacing.label
+        CARD_TITLES -> p.cardTitles.label
+        PROGRESS -> p.progress.label
+        FOCUS -> p.tvFocusStyle.label
+        MENU -> p.tvMenu.label
+        RAIL_STAYS -> if (p.tvRailStays) words("style_on") else words("style_off")
+        DETAILS_LOOK -> DetailsLook.matching(p.detailsStyle)?.label ?: words("style_own_mix")
+        DETAILS_LAYOUT -> p.detailsLayout.label
+        SHOW_LAYOUT -> p.showLayout.label
+        SEASON_LAYOUT -> p.seasonLayout.label
+        LIBRARY_VIEW -> p.libraryView.label
+    }
+
+    /** Whether this app has the setting at all (phones, tablets, iPhone and Windows leave out the TV's own). */
+    fun on(tv: Boolean): Boolean = tv || !tvOnly
+}
+
+/** Something changed since the style was picked: a setting, or a page with a layout of its own ([pageKey]). */
+sealed interface StyleChange {
+    data class Setting(val setting: StyleSetting) : StyleChange
+    data class Page(val pageKey: String) : StyleChange
+}
+
+/** Where the user stands: their style and what they've changed since, or [style] null for "Your own". */
+data class StyleState(val style: AppStyle?, val changes: List<StyleChange>)
+
+object Styles {
+    /** [prefs] with [style] picked: its settings, and pages with a layout of their own kept (listed as changes). */
+    fun pick(prefs: DisplayPrefs, style: AppStyle): DisplayPrefs = style.settle(prefs).copy(style = style)
+
+    /** The user's style and what differs from it on this app ([tv]: the TV's own settings count too). */
+    fun state(prefs: DisplayPrefs, tv: Boolean): StyleState {
+        val style = prefs.style ?: return StyleState(null, emptyList())
+        val settings = StyleSetting.entries.filter { it.on(tv) && it.read(prefs) != it.read(style.settings) }.map { StyleChange.Setting(it) }
+        val pages = if (tv) prefs.pageLooks.filterValues { !it.isEmpty }.keys.sorted().map { StyleChange.Page(it) } else emptyList()
+        return StyleState(style, settings + pages)
+    }
+
+    /** [change] put back as the style has it. */
+    fun undo(prefs: DisplayPrefs, change: StyleChange): DisplayPrefs {
+        val style = prefs.style ?: return prefs
+        return when (change) {
+            is StyleChange.Setting -> change.setting.write(prefs, style.settings)
+            is StyleChange.Page -> prefs.copy(pageLooks = prefs.pageLooks - change.pageKey)
+        }
+    }
+
+    /** Back to the style as it comes: every change undone, pages with their own layout included. */
+    fun reset(prefs: DisplayPrefs): DisplayPrefs {
+        val style = prefs.style ?: return prefs
+        return style.settle(prefs).copy(pageLooks = emptyMap())
+    }
+}
+
+/**
+ * Easy mode suggests the [AppStyle.EASY] style, once: when it's turned on, on a style other than that one,
+ * and never asked before. Answering either way (or turning Easy mode off) never asks again; it never
+ * switches by itself.
+ */
+object StyleSuggestion {
+    fun due(before: DisplayPrefs, after: DisplayPrefs): Boolean =
+        !before.easyMode && after.easyMode && after.style != AppStyle.EASY && !after.easyStyleAsked
+
+    /** [prefs] once answered: [take] picks the suggested style. */
+    fun answer(prefs: DisplayPrefs, take: Boolean): DisplayPrefs =
+        (if (take) Styles.pick(prefs, AppStyle.EASY) else prefs).copy(easyStyleAsked = true)
+}

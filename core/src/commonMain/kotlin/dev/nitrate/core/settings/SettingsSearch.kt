@@ -125,6 +125,7 @@ object SettingsSearch {
         SettingEntry(words("ssearch_server_burns_it_in"), SettingsPlace.SUBTITLES, words("ssearch_server_burns_it_in_find")),
         // Display
         SettingEntry(words("ssearch_display"), SettingsPlace.DISPLAY, words("ssearch_display_find")),
+        SettingEntry(words("ssearch_style"), SettingsPlace.DISPLAY, words("ssearch_style_find")),
         SettingEntry(words("ssearch_easy_mode"), SettingsPlace.DISPLAY, words("ssearch_easy_mode_find")),
         SettingEntry(words("ssearch_true_black"), SettingsPlace.DISPLAY, words("ssearch_true_black_find")),
         SettingEntry(words("ssearch_screensaver"), SettingsPlace.DISPLAY, words("ssearch_screensaver_find"), T),

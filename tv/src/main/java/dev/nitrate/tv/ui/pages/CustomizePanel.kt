@@ -302,7 +302,7 @@ fun CustomizePanel(
     }
 }
 
-private fun pageName(context: android.content.Context, owner: String, name: String?): String = when {
+internal fun pageName(context: android.content.Context, owner: String, name: String?): String = when {
     owner == PageKeys.HOME -> context.getString(R.string.customize_panel_page_home)
     owner == PageKeys.MORE_FROM -> context.getString(R.string.customize_panel_page_more_from)
     else -> name ?: context.getString(R.string.customize_panel_this_page)

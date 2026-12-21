@@ -327,6 +327,7 @@ internal fun HiddenDescription(onReveal: () -> Unit) {
     OutlinedButton(
         onClick = onReveal, contentPadding = PaddingValues(start = 14.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
         colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f)),
+        border = dev.nitrate.tv.ui.theme.glassEdge(),
     ) {
         androidx.tv.material3.Icon(HiddenIcon, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))

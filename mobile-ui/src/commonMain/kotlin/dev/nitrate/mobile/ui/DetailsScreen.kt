@@ -506,6 +506,23 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             )
             val tab = tabs.firstOrNull { it.ordinal == shownTab } ?: tabs.firstOrNull()
             fun shows(t: ShowTab) = !tabbed || tab == t
+            fun castRow() {
+                if (people.isEmpty() || !shows(ShowTab.CAST)) return
+                // Faces: the leading cast as round pictures (a look's touch).
+                if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) item(key = "cast") {
+                    LookFaces(actions, people, if (castSoFar != null) stringResource(Res.string.details_screen_cast_so_far) else if (item.kind == ItemKind.EPISODE) stringResource(Res.string.details_screen_in_this_episode) else stringResource(Res.string.details_screen_cast_and_crew))
+                } else item(key = "cast") {
+                    Column(Modifier.padding(top = if (tabbed) 12.dp else 28.dp)) {
+                        if (!tabbed) SectionHeader(if (castSoFar != null) stringResource(Res.string.details_screen_cast_so_far) else if (item.kind == ItemKind.EPISODE) stringResource(Res.string.details_screen_in_this_episode) else stringResource(Res.string.details_screen_cast_and_crew))
+                        LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            itemsIndexed(people, key = { i, it -> "$i:${it.id}" }) { _, person ->
+                                PersonBubble(person, actions) { actions.nav.navigate(PersonRoute(person.id, person.name)) }
+                            }
+                        }
+                    }
+                }
+            }
+            val filmCastFirst = item.kind == ItemKind.MOVIE
             if (tabs.isNotEmpty()) item(key = "tabs") {
                 val labels = tabs.map {
                     when (it) {
@@ -629,6 +646,9 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     else -> items(listed, key = { "ep-${it.id}" }) { episode -> EpisodeCard(actions, episode, episode.id in downloaded, thisOne = episode.id == item.id, marker = marker) }
                 }
             }
+            // A film's cast comes first under its buttons (who's in it is what people look for first); a show's
+            // comes after its seasons, an episode's after the season.
+            if (filmCastFirst) castRow()
             // A film's collection (its saga), in release order, this one marked.
             if (state.collection.isNotEmpty()) {
                 item(key = "collection") {
@@ -659,21 +679,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     else ChaptersRow(actions, item)
                 }
             }
-            if (people.isNotEmpty() && shows(ShowTab.CAST)) {
-                // Faces: the leading cast as round pictures (a look's touch).
-                if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) item(key = "cast") {
-                    LookFaces(actions, people, if (castSoFar != null) stringResource(Res.string.details_screen_cast_so_far) else if (item.kind == ItemKind.EPISODE) stringResource(Res.string.details_screen_in_this_episode) else stringResource(Res.string.details_screen_cast_and_crew))
-                } else item(key = "cast") {
-                    Column(Modifier.padding(top = if (tabbed) 12.dp else 28.dp)) {
-                        if (!tabbed) SectionHeader(if (castSoFar != null) stringResource(Res.string.details_screen_cast_so_far) else if (item.kind == ItemKind.EPISODE) stringResource(Res.string.details_screen_in_this_episode) else stringResource(Res.string.details_screen_cast_and_crew))
-                        LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            itemsIndexed(people, key = { i, it -> "$i:${it.id}" }) { _, person ->
-                                PersonBubble(person, actions) { actions.nav.navigate(PersonRoute(person.id, person.name)) }
-                            }
-                        }
-                    }
-                }
-            }
+            if (!filmCastFirst) castRow()
             if (item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST) {
                 item(key = "music-actions") {
                     val scope = androidx.compose.runtime.rememberCoroutineScope()
