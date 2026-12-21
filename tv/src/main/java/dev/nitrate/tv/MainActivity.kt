@@ -10,11 +10,9 @@ import dev.nitrate.tv.channels.TvLinks
 import dev.nitrate.tv.ui.NitrateNavHost
 import dev.nitrate.tv.ui.TvRequest
 import dev.nitrate.tv.ui.theme.NitrateTheme
-import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
-    /** Something the home screen, voice search or the remote asked for; the UI takes it once signed in. */
-    private val requests = MutableStateFlow<TvRequest?>(null)
+    private val requests get() = (application as NitrateApp).requests
 
     // Theme music never plays while Nitrate is out of view.
     override fun onStart() {

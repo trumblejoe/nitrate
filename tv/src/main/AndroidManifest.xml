@@ -15,7 +15,7 @@
         android:allowBackup="true"
         android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"
-        android:label="${appLabel}"
+        android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Nitrate">
@@ -46,5 +46,12 @@
             </intent-filter>
             <meta-data android:name="android.app.searchable" android:resource="@xml/searchable" />
         </activity>
+
+        <!-- The device checks' way in (docs/features/device-tests.md): the DUMP permission leaves it to a developer connection (ADB). -->
+        <provider
+            android:name=".DeviceCheckDoor"
+            android:authorities="${applicationId}.devicecheck"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

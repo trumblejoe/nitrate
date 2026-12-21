@@ -9,13 +9,13 @@ import androidx.test.uiautomator.UiObject2
 import java.io.File
 
 /** Someone is using the TV: the checks stop at once and leave it to them. */
-class TvInUse(app: String) : Exception("Another app came to the front ($app)")
+class TvInUse(other: String) : Exception("Another app came to the front ($other)")
 
 /** Nitrate isn't running any more. */
 class AppGone : Exception("Nitrate closed")
 
-/** Nitrate's test build worked from outside, as a person with the remote would. */
-class Remote(private val device: UiDevice, private val folder: File) {
+/** Nitrate ([app], its id) worked from outside, as a person with the remote would. */
+class Remote(private val app: String, private val device: UiDevice, private val folder: File) {
     private var pictures = 0
 
     init {
@@ -26,15 +26,15 @@ class Remote(private val device: UiDevice, private val folder: File) {
 
     fun shell(command: String): String = device.executeShellCommand(command)
 
-    fun pid(): String = shell("pidof $APP").trim()
+    fun pid(): String = shell("pidof $app").trim()
 
     fun open(link: String? = null) {
-        shell("am start -W -n $APP/dev.nitrate.tv.MainActivity" + if (link == null) " -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER" else " -a android.intent.action.VIEW -d $link")
-        waitFor(10_000) { openActivity() == APP }
+        shell("am start -W -n $app/dev.nitrate.tv.MainActivity" + if (link == null) " -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER" else " -a android.intent.action.VIEW -d $link")
+        waitFor(10_000) { openActivity() == app }
     }
 
     fun searchFor(word: String) {
-        shell("am start -W -n $APP/dev.nitrate.tv.MainActivity -a android.intent.action.SEARCH --es query $word")
+        shell("am start -W -n $app/dev.nitrate.tv.MainActivity -a android.intent.action.SEARCH --es query $word")
     }
 
     /** Presses a key, first making sure it's Nitrate that gets it. */
@@ -56,7 +56,7 @@ class Remote(private val device: UiDevice, private val folder: File) {
         if (pid().isEmpty()) throw AppGone()
         // A moment's system message isn't someone using the TV.
         // (The on-screen keyboard can be the last window heard of long after it closed, so the open activity decides.)
-        if (waitFor(4_000) { device.currentPackageName == APP || openActivity().let { it == null || it == APP || it in SYSTEM } }) return
+        if (waitFor(4_000) { device.currentPackageName == app || openActivity().let { it == null || it == app || it in SYSTEM } }) return
         throw TvInUse(openActivity() ?: "unknown")
     }
 
@@ -64,13 +64,13 @@ class Remote(private val device: UiDevice, private val folder: File) {
     private fun openActivity(): String? =
         Regex("ResumedActivity[:=].*? ([A-Za-z0-9_.]+)/").find(shell("dumpsys activity activities"))?.groupValues?.get(1)
 
-    fun shows(words: String): Boolean = device.hasObject(By.pkg(APP).textContains(words)) || device.hasObject(By.pkg(APP).descContains(words))
+    fun shows(words: String): Boolean = device.hasObject(By.pkg(app).textContains(words)) || device.hasObject(By.pkg(app).descContains(words))
 
     /** What has focus, in its own words ("" when it has none), or null when nothing does. */
     fun focus(ms: Long = 2_500): String? {
         var found: String? = null
         waitFor(ms) {
-            found = try { device.findObjects(By.pkg(APP).focused(true)).lastOrNull()?.let(::wordsOf) } catch (_: StaleObjectException) { null }
+            found = try { device.findObjects(By.pkg(app).focused(true)).lastOrNull()?.let(::wordsOf) } catch (_: StaleObjectException) { null }
             found != null
         }
         return found
@@ -78,10 +78,10 @@ class Remote(private val device: UiDevice, private val folder: File) {
 
     /** The field showing [hint], typed into: OK opens it, then the letters come as from a keyboard. */
     fun type(hint: String, text: String) {
-        val field = waitForObject(15_000) { device.findObject(By.pkg(APP).text(hint)) } ?: error("No field \"$hint\" on screen")
+        val field = waitForObject(15_000) { device.findObject(By.pkg(app).text(hint)) } ?: error("No field \"$hint\" on screen")
         field.click()
         Thread.sleep(800)
-        if (device.findObject(By.pkg(APP).focused(true).clazz("android.widget.EditText")) == null) device.pressDPadCenter()
+        if (device.findObject(By.pkg(app).focused(true).clazz("android.widget.EditText")) == null) device.pressDPadCenter()
         Thread.sleep(1_200)
         shell("input text $text")
         Thread.sleep(500)
@@ -90,7 +90,7 @@ class Remote(private val device: UiDevice, private val folder: File) {
     }
 
     fun tap(words: String): Boolean {
-        val o = device.findObject(By.pkg(APP).text(words)) ?: return false
+        val o = device.findObject(By.pkg(app).text(words)) ?: return false
         return try { o.click(); true } catch (_: StaleObjectException) { false }
     }
 
@@ -119,7 +119,6 @@ class Remote(private val device: UiDevice, private val folder: File) {
         ?: o.children.asSequence().map(::wordsOf).filter { it.isNotEmpty() }.take(3).joinToString(" ")
 
     companion object {
-        const val APP = "dev.nitrate.tv.check"
         private val SYSTEM = setOf("android", "com.android.systemui")
     }
 }

@@ -1,10 +1,10 @@
-# The checks on a real TV (docs/features/device-tests.md). Each night, when main has changed, this
-# builds Nitrate's TV app as its own app (dev.nitrate.tv.check, signed with the public dev key) and the
-# checks that drive it, and puts both on the fixed "device-tests" release, where the owner's PC finds
-# them (tools/device-tests/nitrate-device-tests.ps1). GitHub never reaches the PC or the TV: a runner of
-# one's own on a public repository could be made to run anyone's code.
-# A change to the checks themselves is first tried on any branch: the PC's script on Windows, and a whole
-# run against tools/live-server.sh's Jellyfin on an emulator.
+# The checks that drive the TV app with the remote's keys (docs/features/device-tests.md). Each night, when
+# main has changed, a whole run on an emulator against tools/live-server.sh's Jellyfin (pages, focus,
+# search, crashes); a change to the checks themselves is tried on any branch, the PC's script on Windows
+# too. What passes on main goes onto the fixed "device-tests" release, from where the owner's PC runs the
+# same checks on the real Fire TV when asked to (what an emulator can't say: decoders, HDR, speed).
+# GitHub never reaches the PC or the TV: a runner of one's own on a public repository could be made to run
+# anyone's code.
 name: Device tests
 on:
   schedule:
@@ -13,6 +13,7 @@ on:
   push:
     paths:
       - 'devicecheck/**'
+      - 'tv/src/main/java/dev/nitrate/tv/DeviceCheckDoor.kt'
       - 'tools/device-tests/**'
       - '.github/workflows/device-tests.yml'
 permissions:
@@ -54,7 +55,7 @@ jobs:
             if [ "$last" = "$GITHUB_SHA" ]; then go=false; echo "::notice::Nothing new since the last test build."; fi
           fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
-      # No key given: signed with the public dev key.
+      # No key given: signed with the public dev key (this build of Nitrate is only for the emulator).
       - uses: ./.github/actions/android-release-setup
         if: steps.new.outputs.go == 'true'
         with:
@@ -62,17 +63,15 @@ jobs:
       - name: Build
         if: steps.new.outputs.go == 'true'
         run: |
-          version="$(git describe --tags --abbrev=0 --match 'v*' | sed 's/^v//; s/-beta$//')-check.$GITHUB_RUN_NUMBER"
-          export NITRATE_APP_ID_SUFFIX=.check NITRATE_VERSION_NAME="$version"
-          ./gradlew :tv:assembleRelease :devicecheck:assembleDebug --console=plain
+          # A version above every release's, so no update is offered over the checks.
+          NITRATE_VERSION_CODE=9999999 ./gradlew :tv:assembleRelease --console=plain
+          ./gradlew :devicecheck:assembleDebug --console=plain
           mkdir dist
-          cp tv/build/outputs/apk/release/tv-release.apk dist/device-check-app.apk
+          cp tv/build/outputs/apk/release/tv-release.apk dist/nitrate.apk
           cp devicecheck/build/outputs/apk/debug/devicecheck-debug.apk dist/device-check-tests.apk
           cp tools/device-tests/nitrate-device-tests.ps1 dist/
-          cd dist
-          sum() { sha256sum "$1" | cut -d' ' -f1; }
-          jq -n --arg commit "$GITHUB_SHA" --arg version "$version" --arg app "$(sum device-check-app.apk)" --arg tests "$(sum device-check-tests.apk)" \
-            '{commit: $commit, version: $version, files: {"device-check-app.apk": $app, "device-check-tests.apk": $tests}}' | tee build.json
+          jq -n --arg commit "$GITHUB_SHA" --arg tests "$(sha256sum dist/device-check-tests.apk | cut -d' ' -f1)" \
+            '{commit: $commit, files: {"device-check-tests.apk": $tests}}' | tee dist/build.json
       - uses: actions/upload-artifact@v4
         if: steps.new.outputs.go == 'true'
         with:
@@ -80,10 +79,10 @@ jobs:
           path: dist
           retention-days: 7
 
-  # The whole thing as the PC runs it, with an emulator for the TV.
-  rehearsal:
+  # A whole run as the PC does it, with an emulator for the TV.
+  emulator:
     needs: build
-    if: github.event_name != 'schedule'
+    if: needs.build.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -96,7 +95,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Jellyfin 12.4 with the test library
         env:
-          LIVE_SECONDS: "240"
+          LIVE_SECONDS: "600"
         run: tools/live-server.sh "$RUNNER_TEMP/jellyfin"
       - name: Emulator acceleration
         run: |
@@ -115,11 +114,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rehearsal
+          name: emulator-results
           path: rehearsal
 
   publish:
-    needs: [script, build, rehearsal]
+    needs: [script, build, emulator]
     if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' && needs.build.outputs.go == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -136,7 +135,7 @@ jobs:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           gh release view device-tests >/dev/null 2>&1 || GH_TOKEN="$RELEASE_TOKEN" gh release create device-tests --prerelease --latest=false --target "$GITHUB_SHA" \
-            --title "Device tests" --notes "The newest test build of the TV app and the checks that drive it on a real TV, for tools/device-tests. Not for installing by hand."
-          # build.json last: it names the others by checksum, so a PC never takes a half-changed set.
-          gh release upload device-tests dist/*.apk dist/*.ps1 --clobber
+            --title "Device tests" --notes "The checks that drive Nitrate on a real TV, and the Windows script that runs them (docs/features/device-tests.md). Not for installing by hand."
+          # build.json last: it names the checks by checksum, so a PC never takes a half-changed set.
+          gh release upload device-tests dist/device-check-tests.apk dist/nitrate-device-tests.ps1 --clobber
           gh release upload device-tests dist/build.json --clobber

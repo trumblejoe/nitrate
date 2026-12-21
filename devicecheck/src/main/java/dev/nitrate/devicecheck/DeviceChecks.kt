@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import org.json.JSONObject
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,42 +15,48 @@ import java.io.File
 
 /**
  * The checks on a real TV (docs/features/device-tests.md), one after another as one test: they share
- * one signed-in app, and each writes its finding as it ends. Arguments: `server`, `user`, `password`
- * (the test account), `seconds` (how long each title plays).
+ * one open app, signed in as whoever uses it, and each writes its finding as it ends. Arguments: `app`
+ * (Nitrate's id on this TV); for the emulator's fresh install also `server`, `user` and `password`.
  */
 @RunWith(AndroidJUnit4::class)
 class DeviceChecks {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val args = InstrumentationRegistry.getArguments()
+    private val app = arg("app")
     private val folder = File(instrumentation.context.getExternalFilesDir(null), "run").apply { deleteRecursively(); mkdirs() }
-    private val remote = Remote(UiDevice.getInstance(instrumentation), folder)
-    private val server = Jellyfin(arg("server"), arg("user"), arg("password"))
-    private val seconds = args.getString("seconds")?.toInt() ?: 40
+    private val remote = Remote(app, UiDevice.getInstance(instrumentation), folder)
+    private val door = Door(app, remote::shell)
+    private val playerLog = File(folder, "player.log")
     private lateinit var report: Report
 
     private fun arg(name: String) = args.getString(name) ?: error("The checks need the argument $name")
 
     @Test fun run() {
-        val nitrate = Regex("versionName=(\\S+)").find(remote.shell("dumpsys package ${Remote.APP}"))?.groupValues?.get(1) ?: "not installed"
+        val nitrate = Regex("versionName=(\\S+)").find(remote.shell("dumpsys package $app"))?.groupValues?.get(1) ?: "not installed"
         report = Report(folder, mapOf(
             "Nitrate" to nitrate, "Device" to "${Build.MANUFACTURER} ${Build.MODEL}", "Android" to "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})",
         ))
         var finished = false
         try {
-            server.signIn()
             // Without these two there's nothing further to check.
-            val started = check("Opens") { opens() } && check("Signs in and reaches Home") { signsIn() }
+            val started = check("Opens") { opens() } && check("Reaches Home") { reachesHome() }
             if (started) {
+                val titles = door.ask("titles")
+                fun title(what: String) = titles.optJSONObject(what)?.let { it.getString("id") to it.getString("name") }
                 check("Home with the remote") { walk("Home", DOWN * 5 + RIGHT * 6 + UP * 5) }
-                server.first("Movie")?.let { (id, name) -> check("Film page") { page(id, name) } }
-                server.first("Series")?.let { (id, name) -> check("Show page") { page(id, name) } }
-                server.first("Season")?.let { (id, name) -> check("Season page") { page(id, name) } }
-                server.libraries().filter { it.second in setOf("movies", "tvshows", "music") }.distinctBy { it.second }.forEach { (name, _) ->
-                    check("Library: $name") { fromMenu(name); walk(name, DOWN * 4 + RIGHT * 4 + UP * 4) }
+                title("film")?.let { (id, name) -> check("Film page") { page(id, name) } }
+                title("show")?.let { (id, name) -> check("Show page") { page(id, name) } }
+                title("season")?.let { (id, name) -> check("Season page") { page(id, "$name season") } }
+                titles.optJSONArray("libraries").objects().distinctBy { it.getString("kind") }.filter { it.getString("kind") in setOf("MOVIES", "TV_SHOWS", "MUSIC") }.forEach { l ->
+                    val name = l.getString("name")
+                    check("Library: $name") { fromMenu(name) ?: walk(name, DOWN * 4 + RIGHT * 4 + UP * 4) }
                 }
-                check("Settings") { fromMenu(ScreenWords.settings); walk("Settings", DOWN * 8 + UP * 8) }
-                server.first("Movie")?.let { (_, name) -> check("Search") { search(name) } }
-                plays()
+                check("Settings") { fromMenu(ScreenWords.settings) ?: walk("Settings", DOWN * 8 + UP * 8) }
+                title("film")?.let { (_, name) -> check("Search") { search(name) } }
+                titles.optJSONArray("plays").objects().forEach { p -> check("Plays: ${p.getString("kind")}") { play(p) } }
+                titles.optJSONArray("without").strings().takeIf { it.isNotEmpty() }?.let {
+                    report.add(Finding("Kinds of file not tried", Outcome.SKIPPED, "The library has none (looking through its first few thousand titles): ${it.joinToString()}"))
+                }
             }
             finished = true
         } catch (e: TvInUse) {
@@ -58,8 +65,6 @@ class DeviceChecks {
             report.add(Finding("The run", Outcome.FAILED, e.message ?: e.toString()))
             finished = true
         } finally {
-            runCatching { server.signOut() }
-            File(folder, "player.log").writeText(remote.shell("logcat -d -v time -s ${PlayerLog.TAG}:I").lines().joinToString("\n") { PlayerLog.clean(it) })
             report.write(finished)
             say(report.summary)
         }
@@ -97,30 +102,33 @@ class DeviceChecks {
     /** Nitrate's crashes and "not responding"s in the device's log, one line each. */
     private fun crashes(): List<String> {
         val crash = remote.shell("logcat -d -b crash -v raw").lines()
-        val java = crash.indices.filter { crash[it].startsWith("Process: ${Remote.APP},") }.map { crash.getOrNull(it + 1).orEmpty().ifEmpty { "no reason given" } }
-        val native = crash.filter { it.startsWith("pid: ") && ">>> ${Remote.APP} <<<" in it }.map { "in native code ($it)" }
-        val anr = remote.shell("logcat -d -v raw -s ActivityManager:E").lines().filter { it.startsWith("ANR in ${Remote.APP}") }.map { "it stopped responding" }
+        val java = crash.indices.filter { crash[it].startsWith("Process: $app,") }.map { crash.getOrNull(it + 1).orEmpty().ifEmpty { "no reason given" } }
+        val native = crash.filter { it.startsWith("pid: ") && ">>> $app <<<" in it }.map { "in native code ($it)" }
+        val anr = remote.shell("logcat -d -v raw -s ActivityManager:E").lines().filter { it.startsWith("ANR in $app") }.map { "it stopped responding" }
         return java + native + anr
     }
 
     private fun opens(): Finding {
-        remote.shell("am force-stop ${Remote.APP}")
+        remote.shell("am force-stop $app")
         val from = System.currentTimeMillis()
         remote.open()
         if (!remote.waitFor(20_000) { remote.focus(0) != null || remote.shows(ScreenWords.connect) }) error("Nothing could be focused 20 seconds after it opened")
         return Finding("", Outcome.PASSED, "", mapOf("Ready after" to "${(System.currentTimeMillis() - from) / 1000.0} s"))
     }
 
-    private fun signsIn(): Finding {
+    private fun reachesHome(): Finding {
         val fresh = remote.waitFor(4_000) { remote.shows(ScreenWords.connect) }
+        // On the owner's TV Nitrate is signed in already; only the emulator's fresh install signs in here.
+        if (fresh && args.getString("server") == null) error("Nitrate isn't signed in on this TV. Sign in there, then start the checks again")
         if (fresh) {
             remote.type(ScreenWords.address, arg("server"))
             if (!remote.waitFor(30_000) { remote.shows(ScreenWords.username) }) error("The sign-in page didn't appear for ${arg("server")}")
             remote.type(ScreenWords.username, arg("user"))
             remote.type(ScreenWords.password, arg("password"))
-        }
+        } else if (remote.shows(ScreenWords.whosWatching)) error("Nitrate asks who's watching. Choose on the TV, or turn that question off, then start the checks again")
         atHome()
-        return Finding("", Outcome.PASSED, if (fresh) "Signed in afresh" else "Still signed in", pictures = listOf(remote.picture("home")))
+        if (!door.ask("about").getBoolean("signedIn")) error("Nitrate opened without anyone signed in")
+        return Finding("", Outcome.PASSED, if (fresh) "Signed in afresh" else "", pictures = listOf(remote.picture("home")))
     }
 
     /** Waits for Home, past the first-run setup. */
@@ -136,14 +144,17 @@ class DeviceChecks {
     }
 
     private fun page(id: String, name: String): Finding {
-        remote.open("nitrate://item/${Jellyfin.dashed(id)}")
+        remote.open("nitrate://item/$id")
         // A page may show the title as its logo, so its name isn't waited for: focus landing is.
         Thread.sleep(3_000)
         return walk(name, DOWN * 7 + UP * 7).also { remote.back() }
     }
 
-    /** Opens a page from the menu: down its list, then up it, then in More. */
-    private fun fromMenu(label: String) {
+    /**
+     * Opens a page from the menu: up its list, down it, then in More; null once it's open. Menus can be
+     * arranged in many ways, so not finding it on the owner's TV is something to look at, not a failure.
+     */
+    private fun fromMenu(label: String): Finding? {
         remote.menu()
         // The menu may open on a page's section, beside its line.
         remote.left()
@@ -155,15 +166,22 @@ class DeviceChecks {
         if (!along(remote::up, 14) && !along(remote::down, 22)) {
             // Focus is at the foot of the list, where More is.
             val inMore = remote.focus()?.startsWith(ScreenWords.more) == true && run { remote.ok(); along(remote::right, 3) || along(remote::down, 3) || along(remote::left, 3) }
-            if (!inMore) error("$label couldn't be reached in the menu with the arrows (focus ended on \"${remote.focus()}\")")
+            if (!inMore) {
+                val picture = remote.picture("menu for $label")
+                val at = remote.focus()
+                remote.back()
+                val expected = args.getString("server") != null // A fresh install has the menu as it comes.
+                return Finding("", if (expected) Outcome.FAILED else Outcome.WARNING, "It couldn't be found in the menu with the arrows (focus ended on \"$at\")", pictures = listOf(picture))
+            }
         }
         remote.ok()
         Thread.sleep(3_000)
+        return null
     }
 
     /** Presses [keys] on the page showing; after every one something must have focus. */
     private fun walk(page: String, keys: List<Int>): Finding {
-        remote.shell("dumpsys gfxinfo ${Remote.APP} reset")
+        remote.shell("dumpsys gfxinfo $app reset")
         if (remote.focus(20_000) == null) error("Nothing on the page took focus within 20 seconds")
         val picture = remote.picture(page)
         val nameless = mutableListOf<Int>()
@@ -172,7 +190,7 @@ class DeviceChecks {
             val focus = remote.focus() ?: error("Focus was lost after ${NAMES[key]}, press ${i + 1} of ${keys.size}")
             if (focus.isBlank()) nameless += i + 1
         }
-        val frames = remote.shell("dumpsys gfxinfo ${Remote.APP}")
+        val frames = remote.shell("dumpsys gfxinfo $app")
         fun figure(name: String) = Regex("(?m)^\\s*${Regex.escape(name)}: (.+)$").find(frames)?.groupValues?.get(1)?.trim()
         val worst = figure("99th percentile")
         val facts = listOf("Slow frames" to figure("Janky frames"), "Slowest 1 in 100 frames" to worst).mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
@@ -196,72 +214,46 @@ class DeviceChecks {
         return Finding("", Outcome.PASSED, "", pictures = listOf(picture))
     }
 
-    private fun plays() {
-        val picks = server.picks()
-        picks.forEachIndexed { i, pick -> check("Plays: ${pick.format}") { play(pick, controls = i == 0) } }
-        val missing = Titles.formatNames - picks.map { it.format }.toSet()
-        if (missing.isNotEmpty()) report.add(Finding("Formats not tried", Outcome.SKIPPED, "No title the test account can see has: ${missing.joinToString()}"))
-    }
-
-    /** Plays [pick] from a quarter in (past logos, where pictures move), and reads what the player and the server say. */
-    private fun play(pick: Pick, controls: Boolean): Finding {
-        val from = if (pick.runtimeMs > 10 * 60_000) pick.runtimeMs / 4 else 0L
-        val id = Jellyfin.dashed(pick.id)
-        server.startAt(pick.id, from)
-        val before = playerLog().lines().count { it.trim().startsWith("Load $id ") }
-        fun log() = playerLog().takeIf { t -> t.lines().count { it.trim().startsWith("Load $id ") } > before }?.let { PlayerLog.of(it, id) }
-        try {
-            remote.open("nitrate://play/$id")
-            val began = remote.waitFor(60_000) { log()?.ready == true }
-            if (!began) error("It didn't start within a minute (${pick.file}). ${log()?.errors.orEmpty().lastOrNull().orEmpty()}")
-            var seen: Pair<Long, String>? = null
-            val first = remote.waitFor(20_000) { seen = server.playing(pick.id); seen != null }.let { seen }
-            val halfway = System.currentTimeMillis() + seconds * 500L
-            while (System.currentTimeMillis() < halfway) { remote.stillOurs(); Thread.sleep(2_000) }
-            val picture = remote.picture("playing ${pick.format}")
-            if (controls) controls()
-            while (System.currentTimeMillis() < halfway + seconds * 500L) { remote.stillOurs(); Thread.sleep(2_000) }
-            val last = server.playing(pick.id)
-            val log = log() ?: error("The player's log was lost")
-            val facts = linkedMapOf("Title" to pick.name, "File" to pick.file)
-            log.videoDecoder?.let { facts["Picture decoder"] = it }
-            log.audioDecoder?.let { facts["Sound decoder"] = it }
-            log.soundOut?.let { facts["Sound out"] = it }
-            last?.second?.let { facts["How"] = it }
-            facts["Dropped frames"] = "${log.dropped} in about $seconds s"
-            if (log.errors.isNotEmpty()) facts["Errors on the way"] = log.errors.joinToString(" / ")
-            val moved = if (first != null && last != null) last.first - first.first else null
-            val (outcome, detail) = when {
-                // The server hears where a play is every ten seconds or so.
-                moved != null && moved < seconds * 1000L / 3 -> Outcome.FAILED to "It stood still: ${moved / 1000} s played in about $seconds s"
-                last == null -> Outcome.FAILED to "It had stopped before the end of the check"
-                log.convertedAfterFailure -> Outcome.WARNING to "It failed here and played only once the server converted it"
-                log.offeredForStutter -> Outcome.WARNING to "It stuttered: ${log.dropped} frames dropped"
-                log.dropped > seconds -> Outcome.WARNING to "${log.dropped} frames dropped in about $seconds s"
-                else -> Outcome.PASSED to ""
-            }
-            return Finding("", outcome, detail, facts, listOf(picture))
-        } finally {
-            // Out of the player: Back closes the controls first, then the player.
-            repeat(4) { if (remote.pid().isNotEmpty() && runCatching { server.playing(pick.id) != null }.getOrDefault(false)) { runCatching { remote.back() }; Thread.sleep(1_500) } }
-            runCatching { server.startAt(pick.id, 0) }
+    /**
+     * A test play of one title (the playback overview's: half a minute from a few minutes in, with a jump
+     * ahead, never reported to the server), then what Nitrate found: played as predicted, or what differed.
+     */
+    private fun play(title: JSONObject): Finding {
+        val id = title.getString("id")
+        door.ask("play", id)
+        val from = System.currentTimeMillis()
+        var log = emptyList<String>()
+        var result: JSONObject? = null
+        var picture: String? = null
+        while (result == null && System.currentTimeMillis() - from < PLAY_LIMIT_MS) {
+            Thread.sleep(2_000)
+            remote.stillOurs()
+            val now = door.ask("played", id)
+            now.optJSONArray("log").strings().takeIf { it.isNotEmpty() }?.let { log = it }
+            // Well after the first pictures, before the jump ahead settles.
+            if (picture == null && log.any { "State ready" in it } && System.currentTimeMillis() - from > 15_000) picture = remote.picture("playing ${title.getString("kind")}")
+            result = now.optJSONObject("result")
         }
-    }
-
-    /** OK brings the player's controls with focus on them, the arrows move along them, Back puts them away. */
-    private fun controls() {
-        remote.ok()
-        if (remote.focus(4_000) == null) error("OK brought no player controls with focus")
-        listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP).forEach {
-            remote.press(it)
-            if (remote.focus() == null) error("Focus was lost among the player's controls after ${NAMES[it]}")
+        playerLog.appendText("\n== ${title.getString("kind")}: ${title.getString("name")}\n" + log.joinToString("\n", transform = ::clean) + "\n" + result?.optString("trail").orEmpty().let(::clean))
+        // The player closes itself after a test play; Back where it hasn't.
+        if (!remote.waitFor(4_000) { !door.ask("played", id).getBoolean("open") }) {
+            repeat(3) { if (door.ask("played", id).getBoolean("open")) { remote.back(); Thread.sleep(1_000) } }
         }
-        // OK may have paused it, by the button in focus: playing on is what's being checked.
-        remote.press(KeyEvent.KEYCODE_BACK)
-        remote.press(KeyEvent.KEYCODE_MEDIA_PLAY)
+        fun last(what: String) = log.lastOrNull { what in it }?.substringAfter(what)?.let(::clean)
+        val facts = linkedMapOf("Title" to title.getString("name"), "File" to title.getString("file"))
+        last("Video decoder: ")?.let { facts["Picture decoder"] = it }
+        last("Audio decoder: ")?.let { facts["Sound decoder"] = it }
+        last("Audio out: ")?.let { facts["Sound out"] = it }
+        val r = result ?: return Finding("", Outcome.FAILED, "The test play never ended", facts, listOfNotNull(picture))
+        facts["Dropped frames"] = "${r.getInt("dropped")} in ${r.getLong("playedMs") / 1000} s"
+        r.optJSONArray("differences").strings().forEachIndexed { i, d -> facts["Not as predicted ${i + 1}"] = d }
+        val outcome = when {
+            r.getBoolean("failed") -> Outcome.FAILED
+            r.getBoolean("ok") -> Outcome.PASSED
+            else -> Outcome.WARNING
+        }
+        return Finding("", outcome, if (outcome == Outcome.PASSED) "" else r.getString("summary"), facts, listOfNotNull(picture))
     }
-
-    private fun playerLog() = remote.shell("logcat -d -v raw -s ${PlayerLog.TAG}:I")
 
     /** Progress, for whoever watches the run (`am instrument` prints it) and the device's log. */
     private fun say(what: String) {
@@ -281,5 +273,8 @@ class DeviceChecks {
 
         /** Android's own line for a frozen frame. */
         const val FROZEN_MS = 700
+
+        /** A test play gives up by itself after a little over two and a half minutes. */
+        const val PLAY_LIMIT_MS = 200_000L
     }
 }

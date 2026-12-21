@@ -3,7 +3,7 @@ package dev.nitrate.devicecheck
 /**
  * The words the checks look for on Nitrate's screens, by the name of their entry in the TV app's
  * strings files. ScreenWordsTest fails when one is reworded there, so a changed screen is noticed in
- * Build and not on the TV at night. (Read from here because the shrunk app has no resource names.)
+ * Build and not on the TV. (Read from here because the shrunk app has no resource names.)
  */
 object ScreenWords {
     val entries = mapOf(
@@ -12,6 +12,7 @@ object ScreenWords {
         "login_screen_title" to "Sign in",
         "login_screen_username" to "Username",
         "login_screen_password" to "Password",
+        "profiles_whos_watching" to "Who's watching?",
         "first_run_getting_ready" to "Getting ready…",
         "first_run_skip_rest" to "Skip the rest",
         "menu_stop_settings" to "Settings",
@@ -23,6 +24,7 @@ object ScreenWords {
     val signIn = entries.getValue("login_screen_title")
     val username = entries.getValue("login_screen_username")
     val password = entries.getValue("login_screen_password")
+    val whosWatching = entries.getValue("profiles_whos_watching")
     val gettingReady = entries.getValue("first_run_getting_ready")
     val skipRest = entries.getValue("first_run_skip_rest")
     val settings = entries.getValue("menu_stop_settings")

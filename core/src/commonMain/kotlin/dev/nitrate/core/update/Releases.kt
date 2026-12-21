@@ -35,16 +35,13 @@ enum class UpdateChannel {
     STABLE,
     BETA,
 
-    /** Local debug builds and the device-check build: never updated from releases. */
+    /** Local debug builds: never updated from releases. */
     NONE;
 
     companion object {
-        /** The end of the app id of the build the device checks install beside the real one (docs/features/device-tests.md). */
-        const val CHECK_SUFFIX = ".check"
-
-        /** The channel a build came from: its version name says (`0.1.153-beta`; the older `0.0.0-dev.147`); debug and device-check builds none. */
+        /** The channel a build came from: its version name says (`0.1.153-beta`; the older `0.0.0-dev.147`); debug builds none. */
         fun builtFor(appId: String, versionName: String): UpdateChannel = when {
-            appId.endsWith(".debug") || appId.endsWith(CHECK_SUFFIX) || versionName.isBlank() -> NONE
+            appId.endsWith(".debug") || versionName.isBlank() -> NONE
             versionName.contains("-beta") || versionName.contains("-dev.") || versionName.contains("-test.") -> BETA
             else -> STABLE
         }

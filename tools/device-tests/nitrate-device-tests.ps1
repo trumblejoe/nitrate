@@ -1,36 +1,32 @@
 <#
-Runs Nitrate's checks on a Fire TV or Android TV on the home network (docs/features/device-tests.md).
-On its own (every night from a scheduled task) it looks for a new test build, and when there is one and
-nobody is using the TV, installs it beside the real Nitrate, runs the checks and keeps the results.
+Runs Nitrate's checks on a Fire TV or Android TV on the home network (docs/features/device-tests.md),
+in the Nitrate already installed and signed in there. Started by hand, with the TV and receiver on.
+The first time it asks for the TV's address; after that it just runs.
 
-  -Setup      Asks for the TV and the test account, connects, and adds the scheduled task.
-  -Now        Runs the checks at once, whether or not this build has been checked.
-  -Uninstall  Removes the scheduled task, the test apps from the TV and this folder's settings.
+  -Setup      Asks for the TV again (another TV, or a new address).
+  -Uninstall  Takes the checks off the TV and forgets the settings. Nitrate itself stays.
 
 Works in Windows PowerShell 5.1 (every Windows PC has it) and PowerShell 7. Plain ASCII on purpose:
 5.1 reads a file without a byte order mark in the PC's old code page.
 #>
 param(
     [switch]$Setup,
-    [switch]$Now,
     [switch]$Uninstall,
-    # Where the test build comes from: the repository's "device-tests" release, or a folder.
+    # Where the checks come from: the repository's "device-tests" release, or a folder.
     [string]$Source = 'https://github.com/trumblejoe/nitrate/releases/download/device-tests',
     [string]$Folder = '',
     [string]$Adb = '',
-    # Seconds each title plays.
-    [int]$Seconds = 40,
+    # More arguments for the checks, as "-e name value" (the emulator's sign-in, rehearse.ps1).
+    [string]$More = '',
     # Only defines the functions, for test.ps1.
     [switch]$Load
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if (-not $Folder) { $Folder = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Nitrate device tests' }
-$script:AppId = 'dev.nitrate.tv.check'
 $script:CheckId = 'dev.nitrate.devicecheck'
-$script:TaskName = 'Nitrate device tests'
-# What goes through the TV's own command line and its keyboard, unquoted.
-$script:Plain = '^[A-Za-z0-9._@:/-]+$'
+# What goes through the command line, unquoted.
+$script:Plain = '^[A-Za-z0-9._:-]+$'
 
 function Write-Line([string]$Text) {
     Write-Host $Text
@@ -69,7 +65,7 @@ function Get-File([string]$Name, [string]$To) {
     else { Copy-Item -LiteralPath (Join-Path $Source $Name) -Destination $To -Force }
 }
 
-# The published test build: its commit, version, and each file with its SHA-256.
+# The published checks: its commit, version, and each file with its SHA-256.
 function Get-Build {
     $file = Join-Path $Folder 'build.json'
     Get-File 'build.json' $file
@@ -84,7 +80,7 @@ function Get-BuildFile($Build, [string]$Name) {
     Get-File $Name $file
     if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $want) {
         Remove-Item -LiteralPath $file -Force
-        throw "$Name doesn't match its checksum (the build may be changing right now); it will be tried again"
+        throw "$Name doesn't match its checksum (they may be changing right now); please try again in a few minutes"
     }
     $file
 }
@@ -96,7 +92,7 @@ function Read-Json([string]$Name) {
 
 function Save-Json([string]$Name, $Value) { $Value | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $Folder $Name) -Encoding UTF8 }
 
-# Secrets are kept so that only this Windows account on this PC can read them (DPAPI).
+# The GitHub token, when there is one, is kept so that only this Windows account on this PC can read it (DPAPI).
 function Protect-Text([securestring]$Text) { ConvertFrom-SecureString $Text }
 function Unprotect-Text([string]$Text) { (New-Object System.Net.NetworkCredential('', (ConvertTo-SecureString $Text))).Password }
 
@@ -112,23 +108,20 @@ function Connect-Tv([string]$Address, [string]$Serial) {
     'ready'
 }
 
-# Asleep, showing its screensaver, or on its home screen untouched for ten minutes: nobody is using it.
-function Get-TvUse {
-    $power = Get-Shell 'dumpsys power'
-    if ($power -notmatch 'mWakefulness=(\w+)') { return 'busy' }
-    if ($Matches[1] -ne 'Awake') { return 'asleep' }
-    $home1 = (Get-Shell 'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME') -split '\s+' | Where-Object { $_ -match '/' } | Select-Object -Last 1
-    $front = Get-Shell 'dumpsys activity activities'
-    if ($front -match 'ResumedActivity[:=].*? ([A-Za-z0-9_.]+)/') { $front = $Matches[1] } else { return 'busy' }
-    if (-not $home1 -or $front -ne ($home1 -split '/')[0]) { return 'busy' }
-    if ($power -match 'mLastUserActivityTime=\d+ \((\d+) ms ago\)' -and [long]$Matches[1] -lt 600000) { return 'busy' }
-    'idle'
+# Nitrate's id on the TV: a build signed with the release key or the dev key; the newer when both are there.
+function Find-Nitrate {
+    $newest = $null; $when = ''
+    foreach ($id in 'dev.nitrate.tv', 'dev.nitrate.tv.dev') {
+        if ((Get-Shell "dumpsys package $id") -match 'lastUpdateTime=(\S+ \S+)' -and $Matches[1] -gt $when) { $newest = $id; $when = $Matches[1] }
+    }
+    if (-not $newest) { throw 'Nitrate isn''t installed on that TV' }
+    $newest
 }
 
 function Install-App([string]$File, [string]$Id) {
     $said = Invoke-Adb "install -r -g `"$File`"" 300
     if ($said.Text -match 'INSTALL_FAILED_(UPDATE_INCOMPATIBLE|VERSION_DOWNGRADE)') {
-        # Only ever the two test apps, whose data is only the test account's.
+        # Only ever the checks' own app, which keeps nothing but the last results.
         [void](Invoke-Adb "uninstall $Id" 60)
         $said = Invoke-Adb "install -g `"$File`"" 300
     }
@@ -136,21 +129,21 @@ function Install-App([string]$File, [string]$Id) {
 }
 
 # Runs the checks on the connected TV; gives the results folder.
-function Invoke-Checks($Config, $Build, [bool]$WasAsleep) {
-    Install-App (Get-BuildFile $Build 'device-check-app.apk') $script:AppId
+function Invoke-Checks($Build) {
+    $app = Find-Nitrate
     Install-App (Get-BuildFile $Build 'device-check-tests.apk') $script:CheckId
-    if ($WasAsleep) { [void](Get-Shell 'input keyevent KEYCODE_WAKEUP'); Start-Sleep -Seconds 5 }
+    $asleep = (Get-Shell 'dumpsys power') -match 'mWakefulness=(?!Awake)\w+'
+    if ($asleep) { [void](Get-Shell 'input keyevent KEYCODE_WAKEUP'); Start-Sleep -Seconds 5 }
 
-    $results = Join-Path (Join-Path $Folder 'results') ('{0:yyyy-MM-dd HHmmss} {1}' -f (Get-Date), $Build.version)
+    $results = Join-Path (Join-Path $Folder 'results') ('{0:yyyy-MM-dd HHmmss}' -f (Get-Date))
     # Never into an earlier run's folder: its report would be taken for this one's.
     while (Test-Path -LiteralPath $results) { $results += '+' }
     New-Item -ItemType Directory -Force -Path $results | Out-Null
     # The same folder on every run, so an old report is never taken for this one's.
     $there = "/sdcard/Android/data/$($script:CheckId)/files/run"
     [void](Get-Shell "rm -rf $there")
-    $password = Unprotect-Text $Config.password
-    Write-Line 'Running the checks (about half an hour)...'
-    $run = Invoke-Adb "shell am instrument -w -r -e class dev.nitrate.devicecheck.DeviceChecks -e server $($Config.server) -e user $($Config.user) -e password $password -e seconds $Seconds $($script:CheckId)/androidx.test.runner.AndroidJUnitRunner" 5400
+    Write-Line 'Running the checks (about a quarter of an hour). Please leave the remote alone; opening another app stops them.'
+    $run = Invoke-Adb "shell am instrument -w -r -e class dev.nitrate.devicecheck.DeviceChecks -e app $app $More $($script:CheckId)/androidx.test.runner.AndroidJUnitRunner" 3600
     [void](Invoke-Adb "pull $there/. `"$results`"" 300)
     $file = Join-Path $results 'report.json'
     $report = $null
@@ -158,12 +151,11 @@ function Invoke-Checks($Config, $Build, [bool]$WasAsleep) {
     $inUse = $report -and @($report.findings | Where-Object { $_.check -eq 'The run' -and $_.outcome -eq 'SKIPPED' }).Count -gt 0
     if (-not $inUse) {
         [void](Get-Shell "am force-stop $($script:CheckId)")
-        [void](Get-Shell "am force-stop $($script:AppId)")
         # The TV as it was: asleep again, or on its home screen.
-        [void](Get-Shell $(if ($WasAsleep) { 'input keyevent KEYCODE_SLEEP' } else { 'input keyevent KEYCODE_HOME' }))
+        [void](Get-Shell $(if ($asleep) { 'input keyevent KEYCODE_SLEEP' } else { 'input keyevent KEYCODE_HOME' }))
     }
     if (-not $report) {
-        $run.Text.Replace($password, '...') | Set-Content -LiteralPath (Join-Path $results 'output.txt') -Encoding UTF8
+        $run.Text | Set-Content -LiteralPath (Join-Path $results 'output.txt') -Encoding UTF8
         throw "The checks left no report; what they said is in $results"
     }
     [pscustomobject]@{ Folder = $results; Report = $report; InUse = $inUse }
@@ -186,28 +178,23 @@ function Send-Results($Config, [string]$Results) {
 
 function Start-Run {
     $config = Read-Json 'config.json'
-    if (-not $config) { throw 'Not set up yet: run this with -Setup first' }
     $build = Get-Build
     $state = Read-Json 'state.json'
-    if (-not $Now -and $state -and $state.commit -eq $build.commit) { return }
     switch (Connect-Tv $config.tv $config.serial) {
-        'unreachable' { Write-Line "The TV at $($config.tv) can't be reached; trying again later"; return }
-        'unauthorized' { Write-Line 'The TV no longer allows this PC: accept the question on the TV, or run -Setup again'; return }
-        'another' { Write-Line "A different device answers at $($config.tv) now: run -Setup again with the TV's address"; return }
+        'unreachable' { throw "The TV at $($config.tv) can't be reached. Is it on, with ADB debugging on? For a new address, run this with -Setup" }
+        'unauthorized' { throw 'The TV hasn''t allowed this PC: accept the question on the TV, then run this again' }
+        'another' { throw "A different device answers at $($config.tv) now: run this with -Setup and the TV's address" }
     }
-    $use = Get-TvUse
-    if ($use -eq 'busy' -and -not $Now) { Write-Line 'The TV is in use; trying again later'; return }
-    Write-Line "Checking Nitrate $($build.version) ($($build.commit.Substring(0, 7)))"
-    $run = Invoke-Checks $config $build ($use -eq 'asleep')
-    if ($run.InUse) { Write-Line 'Someone started using the TV, so the checks stopped; trying again later'; return }
+    $run = Invoke-Checks $build
+    if ($run.InUse) { Write-Line 'Another app was opened on the TV, so the checks stopped. Run this again when the TV is free.'; return }
 
+    Write-Line "Nitrate $($run.Report.about.Nitrate) on $($run.Report.about.Device)"
     $failed = @($run.Report.findings | Where-Object { $_.outcome -eq 'FAILED' } | ForEach-Object { $_.check })
     $before = @(); if ($state) { $before = @($state.failed) }
     $new = @($failed | Where-Object { $before -notcontains $_ })
     foreach ($f in $run.Report.findings) { if ($f.outcome -ne 'PASSED') { Write-Line "  $($f.outcome): $($f.check). $($f.detail)" } }
     Write-Line ("{0} checks, {1} failed{2}" -f @($run.Report.findings).Count, $failed.Count, $(if ($new.Count) { " (new: $($new -join '; '))" } else { '' }))
-    # Told apart from a run that never got going: only a run that reached its end counts as checked.
-    if ($run.Report.finished) { Save-Json 'state.json' @{ commit = $build.commit; failed = $failed } }
+    Save-Json 'state.json' @{ failed = $failed }
 
     $zip = Join-Path $Folder 'Latest results.zip'
     if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
@@ -232,10 +219,8 @@ function Read-Plain([string]$Question, [string]$Default = '') {
 }
 
 function Start-Setup {
-    New-Item -ItemType Directory -Force -Path $Folder | Out-Null
     $old = Read-Json 'config.json'
-    if (-not $old) { $old = [pscustomobject]@{ tv = ''; server = ''; user = ''; hour = 3 } }
-
+    if (-not $old) { $old = [pscustomobject]@{ tv = '' } }
     Write-Host "`nOn the TV: Settings > My Fire TV > Developer options > ADB debugging: On."
     Write-Host '(No Developer options? My Fire TV > About, and press OK on the Fire TV''s name seven times.)'
     Write-Host 'The address is under My Fire TV > About > Network.'
@@ -248,28 +233,8 @@ function Start-Setup {
         if ($answer -eq 'ready') { break }
         Write-Host $(if ($answer -eq 'unauthorized') { 'The TV hasn''t allowed this PC yet.' } else { "Nothing answered at $tv. Check the address, and that ADB debugging is on." })
     }
-    $serial = Get-Shell 'getprop ro.serialno'
     Write-Host "Connected to $(Get-Shell 'getprop ro.product.model')."
-
-    Write-Host "`nThe Jellyfin account the checks use: one made for them (Dashboard > Users > +), never your own."
-    while ($true) {
-        $server = Read-Plain 'The server''s address as the TV reaches it, such as 192.168.1.20:8096' $old.server
-        $user = Read-Plain 'The test account''s name' $old.user
-        $password = Read-Host 'Its password' -AsSecureString
-        $plainPassword = (New-Object System.Net.NetworkCredential('', $password)).Password
-        if ($plainPassword -notmatch $script:Plain) { Write-Host 'The password needs to be letters, numbers and . _ @ : / - only, with at least one.'; continue }
-        try {
-            $at = $(if ($server -match '://') { $server } else { "http://$server" }).TrimEnd('/')
-            $me = Invoke-RestMethod -Method Post -Uri "$at/Users/AuthenticateByName" -ContentType 'application/json' -Headers @{ Authorization = 'MediaBrowser Client="Nitrate device checks", Device="Setup", DeviceId="nitrate-device-checks-setup", Version="1"' } -Body (@{ Username = $user; Pw = $plainPassword } | ConvertTo-Json)
-            if ($me.User.Policy.IsAdministrator) { Write-Host 'That account is an administrator. Please use an ordinary one, so a test can never change the server.'; continue }
-            break
-        } catch { Write-Host "Couldn't sign in: $($_.Exception.Message)" }
-    }
-
-    Write-Host "`nThe checks take about half an hour, wake the TV and play sound, so pick an hour nobody minds."
-    Write-Host 'If waking the Fire TV turns your television on, or you want your receiver included, an hour in the day may suit better.'
-    $hour = -1
-    while ($hour -lt 0 -or $hour -gt 23) { $typed = Read-Answer 'Start at which hour (0-23)' "$($old.hour)"; if ($typed -match '^\d{1,2}$') { $hour = [int]$typed } }
+    [void](Find-Nitrate)
 
     Write-Host "`nResults stay on this PC. They can also go to a PRIVATE GitHub repository, where Claude can read them."
     $repo = Read-Answer 'Private repository, as owner/name (Enter to skip)'
@@ -278,30 +243,20 @@ function Start-Setup {
         Write-Host 'A fine-grained token for that one repository, with Contents: Read and write (github.com/settings/personal-access-tokens).'
         $token = Protect-Text (Read-Host 'Token' -AsSecureString)
     }
-    Save-Json 'config.json' @{ tv = $tv; serial = $serial; server = $server; user = $user; password = (Protect-Text $password); hour = $hour; repo = $repo; token = $token }
-
+    Save-Json 'config.json' @{ tv = $tv; serial = (Get-Shell 'getprop ro.serialno'); repo = $repo; token = $token }
     $here = Join-Path $Folder 'nitrate-device-tests.ps1'
     if ($PSCommandPath -ne $here) { Copy-Item -LiteralPath $PSCommandPath -Destination $here -Force }
-    # Each hour from the chosen one for six hours, until the new build has been checked (the TV may be in
-    # use, or away); and when the PC was off at that hour, once it's back on.
-    $trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.AddHours($hour))
-    $trigger.Repetition = (New-ScheduledTaskTrigger -Once -At ([datetime]::Today) -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Hours 6)).Repetition
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$here`""
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RunOnlyIfNetworkAvailable
-    Register-ScheduledTask -TaskName $script:TaskName -Trigger $trigger -Action $action -Settings $settings -Description 'Checks new builds of Nitrate on the TV.' -Force | Out-Null
-
-    Write-Host "`nDone. New builds are checked from $($hour):00. To run the checks now:"
-    Write-Host "  powershell -ExecutionPolicy Bypass -File `"$here`" -Now"
+    Write-Host "`nSet up. From now on, this line runs the checks:"
+    Write-Host "  powershell -ExecutionPolicy Bypass -File `"$here`"`n"
 }
 
 function Start-Uninstall {
-    Unregister-ScheduledTask -TaskName $script:TaskName -Confirm:$false -ErrorAction SilentlyContinue
     $config = Read-Json 'config.json'
     if ($config -and (Connect-Tv $config.tv $config.serial) -eq 'ready') {
-        [void](Invoke-Adb "uninstall $($script:AppId)"); [void](Invoke-Adb "uninstall $($script:CheckId)")
-        Write-Host 'The test apps are off the TV. You can turn ADB debugging off there too.'
-    } else { Write-Host 'The TV couldn''t be reached: remove "Nitrate Check" and "Nitrate device checks" there yourself.' }
-    foreach ($name in 'config.json', 'state.json', 'build.json', 'device-check-app.apk', 'device-check-tests.apk') { Remove-Item -LiteralPath (Join-Path $Folder $name) -Force -ErrorAction SilentlyContinue }
+        [void](Invoke-Adb "uninstall $($script:CheckId)")
+        Write-Host 'The checks are off the TV. You can turn ADB debugging off there too.'
+    } else { Write-Host 'The TV couldn''t be reached: remove "Nitrate device checks" there yourself.' }
+    foreach ($name in 'config.json', 'state.json', 'build.json', 'device-check-tests.apk') { Remove-Item -LiteralPath (Join-Path $Folder $name) -Force -ErrorAction SilentlyContinue }
     Write-Host "Removed. Past results are still in $Folder."
 }
 
@@ -322,14 +277,18 @@ function Find-Adb {
 if ($Load) { return }
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 New-Item -ItemType Directory -Force -Path $Folder | Out-Null
-# One at a time: the nightly run and one started by hand would press the same remote.
+# One at a time: two would press the same remote.
 $only = New-Object System.Threading.Mutex($false, 'NitrateDeviceTests')
 $mine = $false
 try { $mine = $only.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
 if (-not $mine) { Write-Host 'The checks are running already.'; exit 0 }
 try {
     $script:AdbPath = Find-Adb
-    if ($Setup) { Start-Setup } elseif ($Uninstall) { Start-Uninstall } else { Start-Run }
+    if ($Uninstall) { Start-Uninstall }
+    else {
+        if ($Setup -or -not (Read-Json 'config.json')) { Start-Setup }
+        Start-Run
+    }
 } catch {
     Write-Line "Stopped: $($_.Exception.Message)"
     exit 1

@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
-    <!-- Plain HTTP too: many Jellyfin servers on a home network have no certificate. -->
     <application
         android:allowBackup="false"
-        android:label="@string/device_check_name"
-        android:usesCleartextTraffic="true" />
+        android:label="@string/device_check_name" />
 
     <!-- Its own target, so Nitrate itself is driven from outside and may crash without ending the checks. -->
     <instrumentation

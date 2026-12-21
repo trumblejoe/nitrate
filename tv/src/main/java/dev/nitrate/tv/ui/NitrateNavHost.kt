@@ -890,6 +890,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         when (request) {
             is TvRequest.Search -> nav.navigate(SearchRoute(request.query, request.voice))
             is TvRequest.Open -> nav.navigate(DetailsRoute(request.itemId))
+            is TvRequest.TestPlay -> nav.navigate(PlayerRoute(request.itemId, test = true))
             is TvRequest.Play -> runCatching { container.server.getItem(request.itemId) }.getOrNull()?.let { gate.play(it) }
         }
     }

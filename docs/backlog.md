@@ -35,7 +35,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Table reads: voices chosen per character aren't kept between openings; keeping them per script on each device, and a reading's speed per voice.
 - iPhone player's Chapters, Lyrics, Write, Find subtitles, Play on and Send a report (December 2026): compiled on Linux, not yet tried on a real iPhone.
 
-- Device tests: the first night on the real Fire TV (whether its keyboard, system pop-ups or launcher confuse the checks, how long a run takes, whether waking it turns the television on).
+- Device tests: the first run on the real Fire TV (whether system pop-ups or the launcher confuse the checks, how long a run takes, whether waking it turns the television on).
 
 ## Ideas offered, not yet chosen
 - Device tests: the Windows app on the same PC (a long play, media keys, the installer), then the phone app over the same connection.

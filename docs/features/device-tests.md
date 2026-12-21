@@ -1,43 +1,48 @@
-# Device tests: the checks on a real TV
+# Device tests: checks that drive the TV app
 
-Ordinary tests use a pretend server and no real decoder, remote or television. These run on the owner's Fire TV, started by the Windows PC on the same network.
+Ordinary tests use a pretend server and no real decoder, remote or television. These work the whole TV app with the remote's keys, in two places:
 
-## How a night goes
+- **On an emulator, every night main has changed** (`.github/workflows/device-tests.yml`, 05:23 UTC): a fresh install signed in to `tools/live-server.sh`'s Jellyfin. It finds crashes, lost focus, pages that don't open and searches that find nothing. Nothing is needed from anyone.
+- **On the owner's Fire TV, only when they start it** from the Windows PC on the same network: what an emulator can't say (the real decoders, HDR, sound through the receiver, dropped frames, speed). It uses the Nitrate already installed and signed in there: no other app, account or password.
 
-1. `.github/workflows/device-tests.yml` builds main when it changed (05:23 UTC) and puts four files on the fixed `device-tests` release: the TV app under its own id (`dev.nitrate.tv.check`, "Nitrate Check", signed with the public dev key), the checks (`:devicecheck`), the PC's script, and `build.json` (commit, version, SHA-256 of both apps; uploaded last).
-2. The PC's scheduled task ("Nitrate device tests") runs `tools/device-tests/nitrate-device-tests.ps1` at the chosen hour, then hourly for six hours until the new build is checked; a start missed because the PC was off is made up once it's on. A build already checked leaves the TV alone.
-3. It goes ahead only on the TV set up (by serial number, since an address can pass to another device) and only when nobody is using it: asleep, on its screensaver, or on its home screen untouched for ten minutes. During the run, another app coming to the front stops it and leaves the TV as it is; the build is tried again later.
-4. It installs both apps, runs the checks as the test account, copies the results to the PC and puts the TV back to sleep or on its home screen.
+GitHub never reaches the PC. A self-hosted runner isn't used on purpose: the repository is public, so a pull request could run its author's code on the PC.
 
-GitHub never reaches the PC. A self-hosted runner isn't used on purpose: the repository is public, so a pull request could run its author's code on the PC, and jobs waiting for a runner are dropped after a day.
+## Running it on the real TV
 
-## Setting it up
-
-On the TV: Settings → My Fire TV → Developer options → ADB debugging. On the server: an ordinary account for the checks (no administrator, letters and numbers in the name and password), able to see the libraries. Then on the PC, in PowerShell:
+On the TV, once: Settings → My Fire TV → Developer options → ADB debugging. Then on the PC, in PowerShell, with the television and receiver on:
 
 ```powershell
 irm https://github.com/trumblejoe/nitrate/releases/download/device-tests/nitrate-device-tests.ps1 -OutFile $env:TEMP\nitrate-device-tests.ps1
-powershell -ExecutionPolicy Bypass -File $env:TEMP\nitrate-device-tests.ps1 -Setup
+powershell -ExecutionPolicy Bypass -File $env:TEMP\nitrate-device-tests.ps1
 ```
 
-`-Now` runs the checks at once (whether or not the TV looks in use), `-Uninstall` removes everything. The script never updates itself; run the two lines again for a newer one. The checks update by themselves with each build, and run only on the TV.
+The first run asks for the TV's address (and, if wanted, a private GitHub repository for the results), keeps a copy of itself, and says the one line that runs the checks from then on. A run takes about a quarter of an hour. Opening another app on the TV stops it. `-Setup` asks for the TV again; `-Uninstall` takes the checks off the TV and forgets the settings.
 
-Settings, the log and the last 30 results are in `%LOCALAPPDATA%\Nitrate device tests`; `Latest results.zip` there is what to send. The password (and the token, when results go to GitHub) can be read only by that Windows account. Results name titles in the library, so the script sends them only to a repository that is private, and refuses a public one.
+What it does (`tools/device-tests/nitrate-device-tests.ps1`): connects to the TV set up (by serial number, since an address can pass to another device), finds Nitrate's id there (`dev.nitrate.tv` or, signed with the dev key, `dev.nitrate.tv.dev`; the newer when both), installs only the checks' own small app (`dev.nitrate.devicecheck`, from the fixed `device-tests` release, its SHA-256 checked against `build.json`), wakes the TV if it was asleep, runs, copies the results, and puts the TV back to sleep or on its home screen. It says what failed that didn't fail the time before.
+
+The settings, the log and the last 30 results are in `%LOCALAPPDATA%\Nitrate device tests`; `Latest results.zip` there is what to send. Results name titles in the library, so the script sends them only to a repository that is private, and refuses a public one.
+
+## Nitrate's side: the door
+
+The TV app has a small content provider, `DeviceCheckDoor` (`content://<app id>.devicecheck/…`), that gives the checks titles to open and play, starts a test play and says how it went. It asks for `android.permission.DUMP`, which the ADB shell has and ordinary apps can't get, and never gives out the sign-in. A Nitrate from before the door can't be checked: the run says to update it.
+
+- `about`: the version, and whether anyone is signed in.
+- `titles`: a film, a show and a season, the libraries, and one title for each kind of file (core `CheckTitles`).
+- `play?id=`: the playback overview's test play (half a minute, with a jump ahead). It is never reported to the server, so watched marks, resume points and watch groups stay as they are.
+- `played?id=`: the player's log, and the result.
 
 ## What is checked
 
 `DeviceChecks`, one finding each (passed, look at this, failed, skipped), with pictures:
 
-- Nitrate opens, signs in (through the real sign-in page the first time) and reaches Home.
-- Home, a film, a show and a season page, one library of each kind (from the menu, with the arrows) and Settings: after every press something must have focus; something focused with no name is a warning. Slow frames are noted, and a frame of 0.7 s or more is a warning.
+- Nitrate opens and reaches Home (on the emulator, through the real sign-in page and setup).
+- Home, a film, a show and a season page, one library of each kind (from the menu, with the arrows) and Settings: after every press something must have focus; something focused with no name is a warning. Slow frames are noted, and a frame of 0.7 s or more is a warning. A page not found in the menu is a warning on the owner's TV, where the menu may be arranged differently, and a failure on the emulator.
 - Search finds the first film.
-- One title for each format the library has (`Titles`: H.264 4:2:2, 10-bit H.264, VC-1, Dolby Vision, HDR10, AV1, DTS, TrueHD, Dolby Digital Plus, ASS subtitles, plain H.264), from a quarter in, 40 seconds each: it must start within a minute and the server must hear it move on. Stutter, many dropped frames, or playing only after a conversion are warnings. The report gives the decoders, the sound output and dropped frames. The first title also tries the player's controls.
+- A test play of one title for each kind of file the library has (H.264 4:2:2, 10-bit H.264, VC-1, Dolby Vision, HDR10, AV1, DTS, TrueHD, Dolby Digital Plus, ASS subtitles, plain H.264). Not playing is a failure; playing differently from Nitrate's prediction is a warning. The report gives the decoders, the sound output and dropped frames.
 - A crash or "not responding" at any point fails the check it happened in.
 
-With the television or receiver off, the Fire TV sees no HDR and no surround output, so those plays say less than with them on.
-
-What the player says is its own playback log, which the test build alone also writes to the device's log (`PlaybackSession.log`, tag `NitratePlayer`); tokens are taken out before it's kept. The test build never updates itself (`UpdateChannel.CHECK_SUFFIX`).
+With the television or receiver off, the Fire TV sees no HDR and no surround output, so those plays say less. The player's controls aren't checked here: pressing them would disturb a test play.
 
 ## Changing the checks
 
-Add a `check("…")` in `DeviceChecks`; words looked for on screen go in `ScreenWords`. Pushing a change to `devicecheck/` or `tools/device-tests/` to any branch tests the script in Windows PowerShell 5.1 and 7 (`test.ps1`) and rehearses a whole run on an emulator (`rehearse.ps1`; results in the `rehearsal` artifact). The script is plain ASCII and must work in 5.1.
+Add a `check("…")` in `DeviceChecks`; words looked for on screen go in `ScreenWords` (a unit test compares them with the TV's strings). Pushing a change to `devicecheck/`, the door or `tools/device-tests/` to any branch tests the script in Windows PowerShell 5.1 and 7 (`test.ps1`) and does a whole run on the emulator (`rehearse.ps1`; results in the `emulator-results` artifact). The `device-tests` release changes only from main, once the emulator's run has passed. The script is plain ASCII and must work in 5.1.
