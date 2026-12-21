@@ -19,8 +19,8 @@ public class SpaceTests
     private static SpaceItem Series(long secondAdded = Old) =>
         new(Show, "The Night Reel", "Series", 2021, new[] { new SpaceFile(Ep1, Season, 40, Old), new SpaceFile(Ep2, Season, 60, secondAdded) }, true);
 
-    private static SpaceOverview Run(IReadOnlyList<SpaceItem> items, SpaceWatch[]? watches = null, Guid[]? held = null, bool never = false, int limit = 10) =>
-        SpaceSurvey.Run(items, watches ?? Array.Empty<SpaceWatch>(), (held ?? Array.Empty<Guid>()).ToHashSet(), Cutoff, never, limit);
+    private static SpaceOverview Run(IReadOnlyList<SpaceItem> items, SpaceWatch[]? watches = null, Guid[]? held = null, bool never = false, bool watchedOnce = false, int limit = 10) =>
+        SpaceSurvey.Run(items, watches ?? Array.Empty<SpaceWatch>(), (held ?? Array.Empty<Guid>()).ToHashSet(), Cutoff, never, watchedOnce, limit);
 
     [Fact]
     public void BiggestFirstWithTheTotals()
@@ -69,6 +69,18 @@ public class SpaceTests
         Assert.Equal((true, (long?)null), (t.Watched, t.WatchedAt));
         Assert.Empty(Run(new[] { Movie() }, watched, never: true).Titles);
         Assert.Single(Run(new[] { Movie() }, never: true).Titles);
+    }
+
+    [Fact]
+    public void WatchedAtLeastOnceLeavesOutWhatNobodyEverWatched()
+    {
+        // One episode is enough for a show; the totals follow, and what's kept counts only what matches.
+        var o = Run(new[] { Series(), Movie() }, new[] { new SpaceWatch(Ep1, Old) }, watchedOnce: true);
+        Assert.Equal(Show, o.Titles.Single().Id);
+        Assert.Equal((100, 1), (o.FreeBytes, o.FreeItems));
+        Assert.Equal(0, Run(new[] { Movie() }, held: new[] { Film }, watchedOnce: true).Kept);
+        Assert.Single(Run(new[] { Movie() }, new[] { new SpaceWatch(Film, null) }, watchedOnce: true).Titles);
+        Assert.Empty(Run(new[] { Movie() }, new[] { new SpaceWatch(Film, Recent) }, watchedOnce: true).Titles);
     }
 
     [Fact]

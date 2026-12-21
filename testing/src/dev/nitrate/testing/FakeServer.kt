@@ -830,7 +830,7 @@ class FakeServer : MediaServer {
             title("series-1", "The Night Reel", ItemKind.SERIES, 2015, 412, 62, 1_620_121_600_000),
             title("m2", "Silver Screen", ItemKind.MOVIE, 2019, 71, 1, null),
             title("m3", "Gate Weave", ItemKind.MOVIE, 2024, 38, 1, null, deletable = false),
-        ).filter { it.id !in deletedForSpace && (!ask.age.never || !it.watched) }
+        ).filter { it.id !in deletedForSpace && (!ask.age.never || !it.watched) && (!ask.watched || it.watched) }
         return dev.nitrate.core.admin.SpaceOverview(8_200_000_000_000, 412, titles.sumOf { it.bytes }, titles.size, 5, titles)
     }
     override suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge) {

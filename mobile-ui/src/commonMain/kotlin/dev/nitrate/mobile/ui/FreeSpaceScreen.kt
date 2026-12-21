@@ -60,9 +60,11 @@ import dev.nitrate.mobile.ui.res.free_space_intro
 import dev.nitrate.mobile.ui.res.free_space_kept
 import dev.nitrate.mobile.ui.res.free_space_not_watched_for
 import dev.nitrate.mobile.ui.res.free_space_nothing
+import dev.nitrate.mobile.ui.res.free_space_nothing_watched
 import dev.nitrate.mobile.ui.res.free_space_read_again
 import dev.nitrate.mobile.ui.res.free_space_reading
 import dev.nitrate.mobile.ui.res.free_space_title
+import dev.nitrate.mobile.ui.res.free_space_watched_once
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -131,8 +133,9 @@ fun FreeSpaceScreen(actions: AppActions) {
                 }
                 Text(stringResource(Res.string.free_space_not_watched_for), style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SpaceAge.entries.forEach { a -> FilterChip(ask.age == a, { ask = ask.copy(age = a) }, enabled = !deleting, label = { Text(a.label.text()) }) }
+                    SpaceAge.entries.forEach { a -> FilterChip(ask.age == a, { ask = ask.aged(a) }, enabled = !deleting, label = { Text(a.label.text()) }) }
                 }
+                FilterChip(ask.watched, { ask = ask.toggleWatched() }, enabled = !deleting, label = { Text(stringResource(Res.string.free_space_watched_once)) })
                 if (shown == null && error == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(Modifier.padding(4.dp))
                     Text(stringResource(Res.string.free_space_reading), style = MaterialTheme.typography.bodySmall)
@@ -154,7 +157,7 @@ fun FreeSpaceScreen(actions: AppActions) {
                 news?.let { Text(it, color = accentColor()) }
             }
         }
-        if (o.titles.isEmpty()) item("none") { Text(stringResource(Res.string.free_space_nothing), Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp)) }
+        if (o.titles.isEmpty()) item("none") { Text(stringResource(if (ask.watched) Res.string.free_space_nothing_watched else Res.string.free_space_nothing), Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp)) }
         items(o.titles, key = { it.id }) { t ->
             Row(
                 Modifier.fillMaxWidth().pressable({ actions.nav.navigate(DetailsRoute(t.id)) }).padding(horizontal = ScreenPadding, vertical = 8.dp),

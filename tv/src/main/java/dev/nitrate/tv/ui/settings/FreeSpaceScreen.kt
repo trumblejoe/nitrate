@@ -116,13 +116,14 @@ fun FreeSpaceScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     return@Column
                 }
                 Text(stringResource(R.string.free_space_intro), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 820.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.offset(x = (-8).dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = Modifier.offset(x = (-8).dp)) {
                     item { FilterChip(ask.libraryId == null, { ask = ask.copy(libraryId = null) }, modifier = Modifier.focusRequester(first), enabled = !deleting) { Text(stringResource(R.string.free_space_all_libraries)) } }
                     items(libraries, key = { it.id }) { l -> FilterChip(ask.libraryId == l.id, { ask = ask.copy(libraryId = l.id) }, enabled = !deleting) { Text(l.name) } }
                 }
                 Text(stringResource(R.string.free_space_not_watched_for), style = MaterialTheme.typography.titleSmall)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.offset(x = (-8).dp)) {
-                    items(SpaceAge.entries) { a -> FilterChip(ask.age == a, { ask = ask.copy(age = a) }, enabled = !deleting) { Text(a.label.text()) } }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(start = 8.dp, end = 20.dp), modifier = Modifier.offset(x = (-8).dp)) {
+                    items(SpaceAge.entries) { a -> FilterChip(ask.age == a, { ask = ask.aged(a) }, enabled = !deleting) { Text(a.label.text()) } }
+                    item { FilterChip(ask.watched, { ask = ask.toggleWatched() }, enabled = !deleting, modifier = Modifier.padding(start = 16.dp)) { Text(stringResource(R.string.free_space_watched_once)) } }
                 }
                 if (shown == null && error == null) Text(stringResource(R.string.free_space_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 error?.let {
@@ -144,7 +145,7 @@ fun FreeSpaceScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 OutlinedButton(onClick = { tries++ }, enabled = !deleting) { Text(stringResource(R.string.free_space_read_again)) }
             }
         }
-        if (o.titles.isEmpty()) item(key = "none") { Text(stringResource(R.string.free_space_nothing)) }
+        if (o.titles.isEmpty()) item(key = "none") { Text(stringResource(if (ask.watched) R.string.free_space_nothing_watched else R.string.free_space_nothing)) }
         items(o.titles, key = { it.id }) { t ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 ListItem(
@@ -163,7 +164,10 @@ fun FreeSpaceScreen(container: AppContainer, onOpen: (String) -> Unit) {
             }
         }
     }
-    LaunchedEffect(available) { runCatching { first.requestFocus() } }
+    LaunchedEffect(available) {
+        // The list places its first line a frame or more later: asked again until it takes.
+        repeat(20) { kotlinx.coroutines.android.awaitFrame(); if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(50) }
+    }
 
     confirming?.let { t ->
         val cancel = remember { FocusRequester() }

@@ -66,10 +66,10 @@ public class SpaceKeeper
     }
 
     /// <summary>What could go from one library (or all) for [user]: nothing of it watched or added since [beforeMs].</summary>
-    public SpaceOverview Overview(User user, Guid? libraryId, long beforeMs, bool neverOnly, int limit)
+    public SpaceOverview Overview(User user, Guid? libraryId, long beforeMs, bool neverOnly, bool watchedOnly, int limit)
     {
         var (watches, held) = InUse();
-        return SpaceSurvey.Run(Items(user, libraryId), watches, held, beforeMs, neverOnly, limit);
+        return SpaceSurvey.Run(Items(user, libraryId), watches, held, beforeMs, neverOnly, watchedOnly, limit);
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public class SpaceKeeper
 
         var (watches, held) = InUse();
         var of = Items(user, null).Where(i => i.Id == itemId).ToList();
-        if (SpaceSurvey.Run(of, watches, held, beforeMs, false, 1).Titles.FirstOrDefault() is not { } title)
+        if (SpaceSurvey.Run(of, watches, held, beforeMs, false, false, 1).Titles.FirstOrDefault() is not { } title)
         {
             throw new SpaceException(Said.It("space_in_use", "This title was not deleted: someone has watched it or is keeping it since the list was made."));
         }

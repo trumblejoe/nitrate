@@ -16,8 +16,14 @@ enum class SpaceAge(val days: Int, val label: Words, val never: Boolean = false)
     NEVER(365, words("space_age_never"), never = true),
 }
 
-/** What Free up space is asked for: a library (null: every one) and how long unwatched. */
-data class SpaceAsk(val libraryId: String? = null, val age: SpaceAge = SpaceAge.YEAR, val limit: Int = 200)
+/** What Free up space is asked for: a library (null: every one), how long unwatched, and [watched]: only what someone watched at least once. */
+data class SpaceAsk(val libraryId: String? = null, val age: SpaceAge = SpaceAge.YEAR, val limit: Int = 200, val watched: Boolean = false) {
+    /** Another age; Never watched turns [watched] off, since nothing could be both. */
+    fun aged(to: SpaceAge): SpaceAsk = copy(age = to, watched = watched && !to.never)
+
+    /** [watched] on or off; on, it leaves Never watched for a year. */
+    fun toggleWatched(): SpaceAsk = copy(watched = !watched, age = if (!watched && age.never) SpaceAge.YEAR else age)
+}
 
 /**
  * A film or a whole show nobody has watched for that long, and nobody is keeping; [bytes] is what

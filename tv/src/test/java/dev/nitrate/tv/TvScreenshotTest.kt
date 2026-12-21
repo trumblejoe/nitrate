@@ -2642,7 +2642,8 @@ class TvScreenshotTest {
             c.refreshCompanionForTests()
         }, act = {
             check(shows("The Night Reel (2015)") && shows("412.0 GB")) { "the biggest title" }
-            press("down", "down", "down", "right", "ok")
+            check(focusedHasText("All libraries")) { "the first filter takes focus; focused: ${focusedNodes()}" }
+            press("down", "down", "right", "ok")
             check(shows("Delete The Night Reel (2015)?")) { "asks first; focused: ${focusedNodes()}" }
             check(focusedHasText("Cancel")) { "Cancel has focus; focused: ${focusedNodes()}" }
             press("ok")
@@ -2653,6 +2654,21 @@ class TvScreenshotTest {
             check(focusedHasText("Silver Screen (2019)")) { "the next title has focus; focused: ${focusedNodes()}" }
         }) { c -> dev.nitrate.tv.ui.settings.FreeSpaceScreen(c, onOpen = {}) }
     }
+
+    /** Watched at least once: what nobody ever watched goes; pressed again it comes back. */
+    @Test fun freeSpaceWatchedOnce() = shoot("tv-free-space-watched", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE
+        c.refreshCompanionForTests()
+    }, act = {
+        press("down")
+        repeat(5) { if (!focusedHasText("Watched at least once")) press("right") }
+        check(focusedHasText("Watched at least once")) { "the filter is reached; focused: ${focusedNodes()}" }
+        press("ok")
+        check(shows("The Night Reel (2015)") && !shows("Silver Screen")) { "only what was watched" }
+        press("ok")
+        check(shows("Silver Screen")) { "everything again" }
+        press("ok")
+    }) { c -> dev.nitrate.tv.ui.settings.FreeSpaceScreen(c, onOpen = {}) }
 
     /** Skip marks: each library's intros, recaps and credits, then the shows missing most first. */
     @Test fun skipMarks() = shoot("tv-skip-marks", setup = { c ->

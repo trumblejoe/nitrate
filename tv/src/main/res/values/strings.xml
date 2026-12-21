@@ -319,6 +319,8 @@
     </plurals>
     <string name="free_space_first_of">The largest %1$d are listed.</string>
     <string name="free_space_nothing">Nothing here has gone unwatched for that long.</string>
+    <string name="free_space_watched_once">Watched at least once</string>
+    <string name="free_space_nothing_watched">Nothing here was watched at least once and then left unwatched for that long.</string>
     <string name="free_space_delete">Delete</string>
     <string name="free_space_delete_named">Delete %1$s</string>
     <string name="free_space_cannot_delete">Your account may not delete from this library</string>

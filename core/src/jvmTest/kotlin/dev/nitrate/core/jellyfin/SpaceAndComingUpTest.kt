@@ -76,6 +76,17 @@ class SpaceAndComingUpTest {
         assertEquals(listOf("Dune"), left.titles.map { it.name })
     }
 
+    @Test fun watchedAtLeastOnceIsAskedForAndNeverTogetherWithNever() = runBlocking {
+        val on = SpaceAsk(age = SpaceAge.NEVER).toggleWatched()
+        assertEquals(SpaceAsk(age = SpaceAge.YEAR, watched = true), on)
+        assertEquals(SpaceAsk(age = SpaceAge.TWO_YEARS, watched = true), on.aged(SpaceAge.TWO_YEARS))
+        assertEquals(SpaceAsk(age = SpaceAge.NEVER), on.aged(SpaceAge.NEVER))
+        assertEquals(SpaceAsk(), on.toggleWatched())
+        client().spaceOverview(on)
+        val q = asked.last { it.url.encodedPath == "/Nitrate/Space" }.url.parameters
+        assertEquals(listOf("true", "false"), listOf(q["watched"], q["never"]))
+    }
+
     @Test fun deletingSaysHowOldAndPassesOnARefusal() = runBlocking {
         val client = client()
         client.deleteForSpace("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", SpaceAge.TWO_YEARS)

@@ -394,7 +394,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     /** Free up space (feature `space`, admins). */
     suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview {
         val text = client.http.get(
-            client.url("Nitrate", "Space", query = mapOf("libraryId" to ask.libraryId?.replace("-", ""), "days" to ask.age.days, "never" to ask.age.never, "limit" to ask.limit)),
+            client.url("Nitrate", "Space", query = mapOf("libraryId" to ask.libraryId?.replace("-", ""), "days" to ask.age.days, "never" to ask.age.never, "watched" to ask.watched, "limit" to ask.limit)),
         ) {
             with(client) { auth() }
             timeout { requestTimeoutMillis = SPACE_WAIT_MS }

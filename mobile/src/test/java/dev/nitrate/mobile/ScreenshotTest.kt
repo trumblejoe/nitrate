@@ -568,6 +568,18 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.FreeSpaceScreen(it) }
 
+    /** Watched at least once: what nobody ever watched goes; pressed again it comes back. */
+    @Test fun freeSpaceWatchedOnce() {
+        shoot("phone-free-space-watched", setup = { c ->
+            (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE
+            c.refreshCompanionForTests()
+        }, act = { compose.onNodeWithText("Watched at least once").performClick() }) { dev.nitrate.mobile.ui.FreeSpaceScreen(it) }
+        compose.onNodeWithText("The Night Reel (2015)").assertExists()
+        compose.onAllNodesWithText("Silver Screen (2019)").assertCountEquals(0)
+        compose.onNodeWithText("Watched at least once").performClick()
+        compose.onNodeWithText("Silver Screen (2019)").assertExists()
+    }
+
     /** Delete asks first; a refusal leaves the title listed and says why. */
     @Test fun freeSpaceDelete() {
         lateinit var fake: dev.nitrate.testing.FakeServer

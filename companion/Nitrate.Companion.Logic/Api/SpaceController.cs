@@ -35,13 +35,13 @@ public class SpaceController : ControllerBase
         _time = time;
     }
 
-    /// <summary>What could go: not watched by anyone, nor added, for <paramref name="days"/> days (<paramref name="never"/>: never watched at all).</summary>
+    /// <summary>What could go: not watched by anyone, nor added, for <paramref name="days"/> days (<paramref name="never"/>: never watched at all; <paramref name="watched"/>: watched at least once, before that).</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<SpaceOverview>> Overview([FromQuery] Guid? libraryId = null, [FromQuery] int days = 365, [FromQuery] bool never = false, [FromQuery] int limit = 200, CancellationToken cancellationToken = default) =>
+    public async Task<ActionResult<SpaceOverview>> Overview([FromQuery] Guid? libraryId = null, [FromQuery] int days = 365, [FromQuery] bool never = false, [FromQuery] bool watched = false, [FromQuery] int limit = 200, CancellationToken cancellationToken = default) =>
         Admin() is { } user
-            ? Ok(await Task.Run(() => _space.Overview(user, libraryId, Before(days), never, limit), cancellationToken).ConfigureAwait(false))
+            ? Ok(await Task.Run(() => _space.Overview(user, libraryId, Before(days), never, watched, limit), cancellationToken).ConfigureAwait(false))
             : StatusCode(StatusCodes.Status403Forbidden);
 
     /// <summary>Deletes a title and its files, if it could still go by the same <paramref name="days"/>.</summary>

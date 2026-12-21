@@ -57,9 +57,9 @@ public static class SpaceSurvey
     /// <summary>
     /// What of [items] could go: not watched by anyone ([watches]) nor added since [beforeMs], and
     /// nothing of it in [held] (film, episode, season and show ids). [neverOnly]: only what nobody
-    /// has ever watched.
+    /// has ever watched; [watchedOnly]: only what someone once watched (any of it).
     /// </summary>
-    public static SpaceOverview Run(IReadOnlyList<SpaceItem> items, IEnumerable<SpaceWatch> watches, IReadOnlySet<Guid> held, long beforeMs, bool neverOnly, int limit)
+    public static SpaceOverview Run(IReadOnlyList<SpaceItem> items, IEnumerable<SpaceWatch> watches, IReadOnlySet<Guid> held, long beforeMs, bool neverOnly, bool watchedOnly, int limit)
     {
         var last = new Dictionary<Guid, long?>();
         foreach (var w in watches)
@@ -81,7 +81,7 @@ public static class SpaceSurvey
             var seen = ids.Where(last.ContainsKey).Select(id => last[id]).ToList();
             var added = item.Files.Max(f => f.AddedMs);
             var at = seen.Max();
-            if (added >= beforeMs || at >= beforeMs || (neverOnly && seen.Count > 0))
+            if (added >= beforeMs || at >= beforeMs || (neverOnly && seen.Count > 0) || (watchedOnly && seen.Count == 0))
             {
                 continue;
             }
