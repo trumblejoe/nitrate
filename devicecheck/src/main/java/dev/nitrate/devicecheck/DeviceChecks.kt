@@ -83,6 +83,7 @@ class DeviceChecks {
             throw e
         } catch (e: Exception) {
             val picture = runCatching { remote.picture("failed $name") }.getOrNull()
+            runCatching { remote.screen((picture ?: "failed").removeSuffix(".png") + ".xml") }
             Finding(name, Outcome.FAILED, e.message ?: e.toString(), pictures = listOfNotNull(picture))
         }
         // A crash is the finding, whatever the check itself made of it.
@@ -122,13 +123,20 @@ class DeviceChecks {
         if (fresh && args.getString("server") == null) error("Nitrate isn't signed in on this TV. Sign in there, then start the checks again")
         if (fresh) {
             remote.type(ScreenWords.address, arg("server"))
+            submitted(ScreenWords.connectButton, ScreenWords.connect)
             if (!remote.waitFor(30_000) { remote.shows(ScreenWords.username) }) error("The sign-in page didn't appear for ${arg("server")}")
             remote.type(ScreenWords.username, arg("user"))
             remote.type(ScreenWords.password, arg("password"))
+            submitted(ScreenWords.signIn, ScreenWords.password)
         } else if (remote.shows(ScreenWords.whosWatching)) error("Nitrate asks who's watching. Choose on the TV, or turn that question off, then start the checks again")
         atHome()
         if (!door.ask("about").getBoolean("signedIn")) error("Nitrate opened without anyone signed in")
         return Finding("", Outcome.PASSED, if (fresh) "Signed in afresh" else "", pictures = listOf(remote.picture("home")))
+    }
+
+    /** The keyboard's Enter sends a page off by itself; where [page] is still there after it, its [button] is pressed. */
+    private fun submitted(button: String, page: String) {
+        if (!remote.waitFor(8_000) { !remote.shows(page) }) remote.choose(button)
     }
 
     /** Waits for Home, past the first-run setup. */
@@ -136,7 +144,7 @@ class DeviceChecks {
         val before = listOf(ScreenWords.connect, ScreenWords.username, ScreenWords.gettingReady)
         // The setup opens a moment after signing in, over Home, and once more if its first tap was missed.
         val settled = remote.waitFor(60_000) {
-            if (remote.shows(ScreenWords.skipRest)) { remote.tap(ScreenWords.skipRest); Thread.sleep(1_500) }
+            if (remote.shows(ScreenWords.skipRest)) { remote.choose(ScreenWords.skipRest); Thread.sleep(1_500) }
             val here = { before.none(remote::shows) && !remote.shows(ScreenWords.skipRest) && remote.focus(0) != null }
             here() && run { Thread.sleep(4_000); here() }
         }

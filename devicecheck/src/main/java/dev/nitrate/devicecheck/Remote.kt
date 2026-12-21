@@ -76,23 +76,39 @@ class Remote(private val app: String, private val device: UiDevice, private val 
         return found
     }
 
-    /** The field showing [hint], typed into: OK opens it, then the letters come as from a keyboard. */
-    fun type(hint: String, text: String) {
-        val field = waitForObject(15_000) { device.findObject(By.pkg(app).text(hint)) } ?: error("No field \"$hint\" on screen")
-        field.click()
-        Thread.sleep(800)
-        if (device.findObject(By.pkg(app).focused(true).clazz("android.widget.EditText")) == null) device.pressDPadCenter()
-        Thread.sleep(1_200)
-        shell("input text $text")
-        Thread.sleep(500)
-        device.pressEnter()
-        Thread.sleep(800)
+    /**
+     * Moves focus with the arrows to what says [words]: down the page, along its last row, then back up.
+     * (Never a tap: the TV's buttons answer only the remote.)
+     */
+    fun reach(words: String): Boolean {
+        fun there() = focus(800)?.trim() == words
+        if (there()) return true
+        for ((step, times) in listOf(::down to 12, ::right to 5, ::left to 6, ::up to 14)) {
+            repeat(times) { step(); if (there()) return true }
+        }
+        return false
     }
 
-    fun tap(words: String): Boolean {
-        val o = device.findObject(By.pkg(app).text(words)) ?: return false
-        return try { o.click(); true } catch (_: StaleObjectException) { false }
+    fun choose(words: String): Boolean = reach(words).also { if (it) ok() }
+
+    /** The field showing [hint], typed into: OK opens it, then the letters come as from a keyboard, and its Enter. */
+    fun type(hint: String, text: String) {
+        if (!waitFor(15_000) { shows(hint) }) error("No field \"$hint\" on screen")
+        fun open() = device.hasObject(By.pkg(app).focused(true).clazz("android.widget.EditText"))
+        // A page still settling can move focus away as OK is pressed.
+        val opened = (1..3).any { reach(hint) && run { ok(); waitFor(4_000, ::open) } }
+        if (!opened) error("The field \"$hint\" didn't open for typing (focus is on \"${focus()}\")")
+        Thread.sleep(1_000) // The on-screen keyboard coming up.
+        shell("input text $text")
+        Thread.sleep(700)
+        device.pressEnter()
+        Thread.sleep(800)
+        // Where Enter went to the on-screen keyboard instead, Back puts it away.
+        if (open()) back()
     }
+
+    /** What's on screen, as a file: for working out why a check failed. */
+    fun screen(name: String) = device.dumpWindowHierarchy(File(folder, name))
 
     fun picture(name: String): String {
         val file = "%02d-%s.png".format(++pictures, name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-'))
@@ -107,12 +123,6 @@ class Remote(private val app: String, private val device: UiDevice, private val 
             if (System.currentTimeMillis() > until) return false
             Thread.sleep(200)
         }
-    }
-
-    private fun waitForObject(ms: Long, find: () -> UiObject2?): UiObject2? {
-        var o: UiObject2? = null
-        waitFor(ms) { o = find(); o != null }
-        return o
     }
 
     private fun wordsOf(o: UiObject2): String = listOfNotNull(o.contentDescription, o.text).firstOrNull { it.isNotBlank() }

@@ -9,6 +9,7 @@ object ScreenWords {
     val entries = mapOf(
         "connect_screen_title" to "Connect to your Jellyfin server",
         "connect_screen_address_placeholder" to "e.g. 192.168.1.20:8096 or jellyfin.example.com",
+        "connect_screen_connect" to "Connect",
         "login_screen_title" to "Sign in",
         "login_screen_username" to "Username",
         "login_screen_password" to "Password",
@@ -21,6 +22,7 @@ object ScreenWords {
 
     val connect = entries.getValue("connect_screen_title")
     val address = entries.getValue("connect_screen_address_placeholder")
+    val connectButton = entries.getValue("connect_screen_connect")
     val signIn = entries.getValue("login_screen_title")
     val username = entries.getValue("login_screen_username")
     val password = entries.getValue("login_screen_password")
