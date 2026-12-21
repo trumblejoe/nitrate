@@ -8,7 +8,6 @@ import dev.nitrate.mobile.platform.CastDevice
 import dev.nitrate.mobile.platform.DesktopCast
 import java.io.DataInputStream
 import java.io.File
-import java.util.Collections
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +21,7 @@ import kotlin.test.assertTrue
 class DesktopCastTest {
     /** A Chromecast's side of the protocol: answers LAUNCH with Jellyfin's receiver running, keeps what the app is sent. */
     private class PretendChromecast {
-        val heard: MutableList<CastFrame> = Collections.synchronizedList(mutableListOf())
+        val heard: MutableList<CastFrame> = java.util.concurrent.CopyOnWriteArrayList()
         private val server: javax.net.ssl.SSLServerSocket
         val port: Int
         @Volatile private var out: java.io.OutputStream? = null
