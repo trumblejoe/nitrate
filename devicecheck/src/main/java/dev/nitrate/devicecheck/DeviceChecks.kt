@@ -6,7 +6,6 @@ import android.util.Log
 import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
 import org.json.JSONObject
 import org.junit.Assert.fail
 import org.junit.Test
@@ -24,7 +23,7 @@ class DeviceChecks {
     private val args = InstrumentationRegistry.getArguments()
     private val app = arg("app")
     private val folder = File(instrumentation.context.getExternalFilesDir(null), "run").apply { deleteRecursively(); mkdirs() }
-    private val remote = Remote(app, UiDevice.getInstance(instrumentation), folder)
+    private val remote = Remote(app, instrumentation, folder)
     private val door = Door(app, remote::shell)
     private val playerLog = File(folder, "player.log")
     private lateinit var report: Report

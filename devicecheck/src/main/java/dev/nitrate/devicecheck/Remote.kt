@@ -1,5 +1,8 @@
 package dev.nitrate.devicecheck
 
+import android.app.Instrumentation
+import android.os.Build
+import android.util.Log
 import android.view.KeyEvent
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
@@ -15,7 +18,8 @@ class TvInUse(other: String) : Exception("Another app came to the front ($other)
 class AppGone : Exception("Nitrate closed")
 
 /** Nitrate ([app], its id) worked from outside, as a person with the remote would. */
-class Remote(private val app: String, private val device: UiDevice, private val folder: File) {
+class Remote(private val app: String, private val instrumentation: Instrumentation, private val folder: File) {
+    private val device = UiDevice.getInstance(instrumentation)
     private var pictures = 0
 
     init {
@@ -40,6 +44,7 @@ class Remote(private val app: String, private val device: UiDevice, private val 
     /** Presses a key, first making sure it's Nitrate that gets it. */
     fun press(key: Int, wait: Long = 350) {
         stillOurs()
+        Log.i("NitrateChecks", "Press: ${KeyEvent.keyCodeToString(key)}")
         device.pressKeyCode(key)
         Thread.sleep(wait)
     }
@@ -64,16 +69,28 @@ class Remote(private val app: String, private val device: UiDevice, private val 
     private fun openActivity(): String? =
         Regex("ResumedActivity[:=].*? ([A-Za-z0-9_.]+)/").find(shell("dumpsys activity activities"))?.groupValues?.get(1)
 
-    fun shows(words: String): Boolean = device.hasObject(By.pkg(app).textContains(words)) || device.hasObject(By.pkg(app).descContains(words))
+    fun shows(words: String): Boolean {
+        fresh()
+        return device.hasObject(By.pkg(app).textContains(words)) || device.hasObject(By.pkg(app).descContains(words))
+    }
 
     /** What has focus, in its own words ("" when it has none), or null when nothing does. */
     fun focus(ms: Long = 2_500): String? {
         var found: String? = null
         waitFor(ms) {
+            fresh()
             found = try { device.findObjects(By.pkg(app).focused(true)).lastOrNull()?.let(::wordsOf) } catch (_: StaleObjectException) { null }
             found != null
         }
+        Log.i("NitrateChecks", "Focus: ${found?.let { "\"$it\"" } ?: "nowhere"}")
         return found
+    }
+
+    /** Android answers from a saved copy of the screen that can be a key press behind: this has it look again. */
+    private fun fresh() {
+        val automation = instrumentation.uiAutomation
+        // Before Android 14, setting the service's own details again is what empties the copy.
+        if (Build.VERSION.SDK_INT >= 34) automation.clearCache() else automation.serviceInfo = automation.serviceInfo
     }
 
     /**
@@ -81,7 +98,9 @@ class Remote(private val app: String, private val device: UiDevice, private val 
      * (Never a tap: the TV's buttons answer only the remote.)
      */
     fun reach(words: String): Boolean {
-        fun there() = focus(800)?.trim() == words
+        fun here() = focus(800)?.trim() == words
+        // Twice, so a focus still moving is never taken for one that has arrived.
+        fun there() = here() && run { Thread.sleep(300); here() }
         if (there()) return true
         for ((step, times) in listOf(::down to 12, ::right to 5, ::left to 6, ::up to 14)) {
             repeat(times) { step(); if (there()) return true }
