@@ -1436,7 +1436,7 @@ class TvScreenshotTest {
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
     /** Past the small row's end, ▶ turns to the next page (the last five titles), the first place chosen. */
-    @Test fun libraryCompositionNextPage() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, name = "composition-page-2")
+    @Test fun libraryCompositionNextPage() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 3, name = "composition-page-2")
     /** Composition's pattern has its own button beside the view's: it opens the patterns, and the one picked is saved for this list. */
     @Test fun compositionPatternButton() {
         lateinit var container: AppContainer
@@ -1471,7 +1471,7 @@ class TvScreenshotTest {
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
     /** A paged Composition, on its second page: ▲ from the top places goes up to the bar's buttons, not back a page. */
-    @Test fun compositionUpFromTopGoesToBar() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, then = listOf("up"), name = "composition-up-to-bar", check = {
+    @Test fun compositionUpFromTopGoesToBar() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 3, then = listOf("up"), name = "composition-up-to-bar", check = {
         check(focusedHasText("Sort & filter") || focusedHasText("Composition") || focusedHasText("Hierarchical")) { "▲ from the top of a later page reaches the bar; focused: ${focusedNodes()}" }
     })
 

@@ -208,6 +208,7 @@ fun SectionSwitcher(
         onStep(next.id)
         return true
     }
+    val reachMenu = LocalMenuEdge.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     // ▼ where nothing below takes focus by itself (full art): the switcher steps aside and the page takes it.
     // Also where focus lands here without being sent (handed back as the list closes after a choice).
@@ -255,6 +256,8 @@ fun SectionSwitcher(
             .onPreviewKeyEvent { e ->
                 if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key) {
+                    // ▲ goes on to the menu (or the account corner), never sideways to the bar's buttons, which sit a little higher.
+                    androidx.compose.ui.input.key.Key.DirectionUp -> { reachMenu(e.key); true }
                     androidx.compose.ui.input.key.Key.DirectionLeft -> step(-1)
                     androidx.compose.ui.input.key.Key.DirectionRight -> step(1)
                     androidx.compose.ui.input.key.Key.DirectionDown -> {

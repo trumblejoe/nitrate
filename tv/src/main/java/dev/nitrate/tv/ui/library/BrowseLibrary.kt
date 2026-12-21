@@ -367,14 +367,7 @@ fun BrowseLibrary(
             if (letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(end = 10.dp))
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (lettersOnTop) JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo)
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().focusRequester(viewFocus).onFocusChanged { viewFocused = it.hasFocus }
-                // ▲ the view has no use for: to the bar's buttons, as from the grids' first row, never
-                // whichever stop of the jump bar beside the view happens to be nearest.
-                .onKeyEvent { e ->
-                    if (e.key != Key.DirectionUp || e.type != KeyEventType.KeyDown || lettersOnTop) return@onKeyEvent false
-                    if (e.nativeKeyEvent.repeatCount == 0) toBar()
-                    true
-                }) {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().focusRequester(viewFocus).onFocusChanged { viewFocused = it.hasFocus }) {
             when {
                 state.error != null && state.items.isEmpty() -> Column { Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error); Button(onClick = vm::retry) { Text(stringResource(R.string.browse_library_try_again)) } }
                 state.loading -> dev.nitrate.tv.ui.components.GridPlaceholder()

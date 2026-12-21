@@ -62,7 +62,18 @@ object PageKeys {
     /** Whether the list of keys is showing (F1, ?, or Settings → Keyboard shortcuts). */
     val listShowing = kotlinx.coroutines.flow.MutableStateFlow(false)
 
-    fun handle(event: KeyEvent): Boolean = handler?.invoke(event) ?: false
+    /**
+     * How many text fields are taking typed words now (the PC's window counts them). A field doesn't
+     * say it took a letter's key press, only the letter typed, so the press comes here too.
+     */
+    var typing = 0
+
+    fun handle(event: KeyEvent): Boolean = if (typing > 0 && isTyped(event)) false else handler?.invoke(event) ?: false
+
+    /** The page's keys that are also typed into a text field: P, M, / (and ?) and Backspace. */
+    private fun isTyped(e: KeyEvent): Boolean =
+        !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed &&
+            (e.key == Key.P || e.key == Key.M || e.key == Key.Slash || e.key == Key.Backspace)
 
     /** P, or the keyboard's Play key: play what has focus (a card), or the page's title. */
     internal fun isPlay(e: KeyEvent): Boolean =

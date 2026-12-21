@@ -244,7 +244,11 @@ fun DesktopContent(
     Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { e -> if (e.button == PointerButton.Back) onMouseBack() }
         .onKeyEvent { dev.nitrate.mobile.ui.PageKeys.handle(it) }) {
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalForcedDark provides dark) {
-            MobileApp(container, openItem)
+            // While a text field takes typed words, letters are its own, never the page's keys.
+            androidx.compose.ui.platform.InterceptPlatformTextInput({ request, next ->
+                dev.nitrate.mobile.ui.PageKeys.typing++
+                try { next.startInputMethod(request) } finally { dev.nitrate.mobile.ui.PageKeys.typing-- }
+            }) { MobileApp(container, openItem) }
             // The last run died while playing: said once, with a report to send.
             dev.nitrate.mobile.ui.LastRunNotice(container)
             // Started safely after failed starts: said once, with a report to send.
