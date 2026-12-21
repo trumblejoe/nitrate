@@ -159,7 +159,7 @@ public static class LogicServices
         // Watched/Unwatched answered at once and saved to Jellyfin a moment later (kept in the database meanwhile).
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Watched.WatchedQueue(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
-            new Nitrate.Companion.Watched.JellyfinWatchMarker(sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<ILibraryManager>()),
+            new Nitrate.Companion.Watched.JellyfinWatchMarker(sp.GetRequiredService<IUserManager>(), sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IUserDataManager>()),
             sp.GetRequiredService<IUserDataManager>(),
             sp.GetRequiredService<TimeProvider>(),
             logs.CreateLogger("Nitrate.Companion.Watched")));

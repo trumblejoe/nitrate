@@ -4,6 +4,7 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Nitrate.Companion.Partners;
 using Nitrate.Companion.Storage;
 
 namespace Nitrate.Companion.Watched;
@@ -16,6 +17,15 @@ public interface IWatchMarker
 
     /// <summary>Marks it; false when the person or the title is gone (nothing to do). Throws when the save failed.</summary>
     bool Mark(Guid user, Guid itemId, bool played);
+
+    /// <summary>[user]'s own state for a single title; null for a show, season or other folder, or when the person or the title is gone.</summary>
+    OwnState? State(Guid user, Guid itemId);
+
+    /// <summary>
+    /// Puts [state] back as [user]'s own for a single title (an undone press); false when the person or the
+    /// title is gone. Throws when the save failed.
+    /// </summary>
+    bool Put(Guid user, Guid itemId, OwnState state);
 }
 
 /// <summary>Jellyfin's own Watched/Unwatched: the title looked up as the person (their libraries and parental limits), then marked.</summary>
@@ -23,12 +33,14 @@ public class JellyfinWatchMarker : IWatchMarker
 {
     private readonly IUserManager _users;
     private readonly ILibraryManager _library;
+    private readonly IUserDataManager _userData;
 
     /// <summary>Initializes a new instance of the <see cref="JellyfinWatchMarker"/> class.</summary>
-    public JellyfinWatchMarker(IUserManager users, ILibraryManager library)
+    public JellyfinWatchMarker(IUserManager users, ILibraryManager library, IUserDataManager userData)
     {
         _users = users;
         _library = library;
+        _userData = userData;
     }
 
     /// <inheritdoc />
@@ -53,6 +65,40 @@ public class JellyfinWatchMarker : IWatchMarker
 
         return true;
     }
+
+    /// <inheritdoc />
+    public OwnState? State(Guid user, Guid itemId) =>
+        _users.GetUserById(user) is { } person && _library.GetItemById<BaseItem>(itemId, person) is { } item and not Folder
+            && _userData.GetUserData(person, item) is { } data
+            ? Read(data)
+            : null;
+
+    /// <inheritdoc />
+    public bool Put(Guid user, Guid itemId, OwnState state)
+    {
+        if (_users.GetUserById(user) is not { } person || _library.GetItemById<BaseItem>(itemId, person) is not { } item || _userData.GetUserData(person, item) is not { } data)
+        {
+            return false;
+        }
+
+        var now = Read(data);
+        if (now == state)
+        {
+            return true;
+        }
+
+        // Watched changing is a toggle to every listener (Trakt and the like hear it as one); only the resume point is an update.
+        var reason = now.Played != state.Played ? UserDataSaveReason.TogglePlayed : UserDataSaveReason.UpdateUserData;
+        GroupPlays.Apply(data, state);
+        _userData.SaveUserData(person, item, data, reason, CancellationToken.None);
+        return true;
+    }
+
+    private static OwnState Read(UserItemData data) => new(
+        data.Played,
+        data.PlaybackPositionTicks / TimeSpan.TicksPerMillisecond,
+        data.PlayCount,
+        data.LastPlayedDate is { } d ? new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Utc)).ToUnixTimeMilliseconds() : null);
 }
 
 /// <summary>A Watched/Unwatched press waiting to be saved.</summary>
@@ -60,7 +106,21 @@ public class JellyfinWatchMarker : IWatchMarker
 /// <param name="At">When it was pressed, epoch ms.</param>
 /// <param name="Tries">Saves that failed so far.</param>
 /// <param name="NextTry">When to try again, epoch ms.</param>
-public record PendingMark(bool Played, long At, int Tries = 0, long NextTry = 0);
+/// <param name="Restore">
+/// An undo (the opposite of a press made moments before, back to how the title was): this state is put
+/// back instead of Jellyfin's mark, so the pair never counts as a watch nor clears the title's history.
+/// </param>
+public record PendingMark(bool Played, long At, int Tries = 0, long NextTry = 0, OwnState? Restore = null)
+{
+    /// <summary>[before] as this press leaves it.</summary>
+    public OwnState Over(OwnState before, long nowMs) => Restore ?? before.Marked(Played, nowMs);
+}
+
+/// <summary>A press remembered for <see cref="WatchedQueue.UndoWindow"/>, with the title's state from before it, so the opposite press can undo it.</summary>
+/// <param name="Played">Watched (true) or Unwatched.</param>
+/// <param name="At">When it was pressed, epoch ms.</param>
+/// <param name="Before">The person's own state for the title before the press.</param>
+public record RecentPress(bool Played, long At, OwnState Before);
 
 /// <summary>
 /// Watched and Unwatched answered at once, saved to Jellyfin a moment later. A press is kept in the
@@ -69,6 +129,13 @@ public record PendingMark(bool Played, long At, int Tries = 0, long NextTry = 0)
 /// fails. A newer press for the same title replaces one still waiting, and one still waiting gives way
 /// when the title's watch state changes some other way meanwhile (another app, a playback): the newest
 /// change wins, as it would have with Jellyfin alone.
+/// <para>
+/// A press that reverses one made moments before (<see cref="UndoWindow"/>) back to how the title was is
+/// an undo, not a second change: Watched and then Unwatched, typically to take a title off Continue
+/// Watching, leaves it as it was without its resume point, with its play count and last-played date
+/// kept, so it never counts as a watch; Unwatched pressed by mistake and then Watched puts the title's
+/// history back. Shows, seasons and other folders are marked as Jellyfin marks them (the last press wins).
+/// </para>
 /// </summary>
 public class WatchedQueue : IHostedService
 {
@@ -78,7 +145,11 @@ public class WatchedQueue : IHostedService
     /// <summary>The most titles one request may mark.</summary>
     public const int MaxPerRequest = 500;
 
+    /// <summary>How long a press can be undone by the opposite press (anything else changing the title's watch state meanwhile ends it).</summary>
+    public static readonly TimeSpan UndoWindow = TimeSpan.FromMinutes(10);
+
     private const string Kind = "watchq";
+    private const string UndoKind = "watchundo";
 
     [ThreadStatic]
     private static bool _saving;
@@ -119,14 +190,47 @@ public class WatchedQueue : IHostedService
                 continue;
             }
 
+            // Read outside the lock (it reads the library); a press still waiting hasn't changed it yet.
+            var state = _marker.State(user, id);
             lock (_lock)
             {
-                _db.PutRecord(Kind, user.ToString("N"), id.ToString("N"), JsonSerializer.Serialize(new PendingMark(played, now)), now);
+                _db.PutRecord(Kind, user.ToString("N"), id.ToString("N"), JsonSerializer.Serialize(Pressed(user, id, played, state, now)), now);
             }
         }
 
         _wake.Release();
         return missing;
+    }
+
+    /// <summary>
+    /// The press to keep for [user]'s [played] on [itemId] ([state]: the title's own state in Jellyfin now,
+    /// null for a folder), remembering it to be undone, or undoing the one before it. Called in the lock.
+    /// </summary>
+    private PendingMark Pressed(Guid user, Guid itemId, bool played, OwnState? state, long now)
+    {
+        var owner = user.ToString("N");
+        var key = itemId.ToString("N");
+        var recent = Recent(user, itemId, now);
+        if (state is not null && recent is not null && recent.Played != played && recent.Before.Played == played)
+        {
+            // Back to how it was: an undo. As it was, without the resume point (taking it off Continue Watching).
+            _db.DeleteRecord(UndoKind, owner, key);
+            return new PendingMark(played, now, Restore: recent.Before with { PositionMs = 0 });
+        }
+
+        if (state is null)
+        {
+            _db.DeleteRecord(UndoKind, owner, key);
+        }
+        else if (recent is null || recent.Played != played)
+        {
+            // The state this press starts from: a press still waiting is laid over what Jellyfin has. The
+            // same press again keeps the first one's state from before.
+            var before = Current(user, itemId) is { } waiting ? waiting.Over(state, now) : state;
+            _db.PutRecord(UndoKind, owner, key, JsonSerializer.Serialize(new RecentPress(played, now, before)), now);
+        }
+
+        return new PendingMark(played, now);
     }
 
     /// <summary>What [user] has waiting, by title.</summary>
@@ -151,6 +255,7 @@ public class WatchedQueue : IHostedService
         var now = _time.GetUtcNow().ToUnixTimeMilliseconds();
         lock (_lock)
         {
+            _db.DeleteOlder(UndoKind, now - (long)UndoWindow.TotalMilliseconds);
             due = _db.Records(Kind, null)
                 .Select(r => (Parts: r.Key.Split('|'), Mark: Read(r.Value)))
                 .Where(r => r.Parts.Length == 2 && r.Mark is not null && r.Mark.NextTry <= now)
@@ -167,7 +272,7 @@ public class WatchedQueue : IHostedService
             {
                 _saving = true;
                 // Saved, or nothing to save (the person or the title is gone): either way it's done.
-                _marker.Mark(user, item, mark.Played);
+                Save(user, item, mark);
                 done = true;
             }
             catch (Exception e)
@@ -234,7 +339,7 @@ public class WatchedQueue : IHostedService
         try
         {
             _saving = true;
-            _marker.Mark(user, itemId, mark.Played);
+            Save(user, itemId, mark);
         }
         finally
         {
@@ -256,18 +361,25 @@ public class WatchedQueue : IHostedService
     /// A title's watch state was saved for [reason]: when it wasn't this queue saving it and it set the
     /// watched mark itself (Watched/Unwatched in another app, a playback that finished, a state put back),
     /// a press still waiting for it gives way (the newer change wins). A playback starting or moving on
-    /// doesn't: the press is still saved, as it would have been before it with Jellyfin alone.
+    /// doesn't: the press is still saved, as it would have been before it with Jellyfin alone. Any change
+    /// but a rating ends the chance to undo the last press (the state from before it is out of date).
     /// </summary>
     public void SavedElsewhere(Guid user, Guid itemId, long at, UserDataSaveReason reason)
     {
-        if (_saving || reason is not (UserDataSaveReason.TogglePlayed or UserDataSaveReason.UpdateUserData or UserDataSaveReason.PlaybackFinished))
+        if (_saving || reason == UserDataSaveReason.UpdateUserRating)
         {
             return;
         }
 
         lock (_lock)
         {
-            if (Current(user, itemId) is { } waiting && waiting.At <= at)
+            if (Recent(user, itemId, at) is { } recent && recent.At <= at)
+            {
+                _db.DeleteRecord(UndoKind, user.ToString("N"), itemId.ToString("N"));
+            }
+
+            if (reason is (UserDataSaveReason.TogglePlayed or UserDataSaveReason.UpdateUserData or UserDataSaveReason.PlaybackFinished)
+                && Current(user, itemId) is { } waiting && waiting.At <= at)
             {
                 _db.DeleteRecord(Kind, user.ToString("N"), itemId.ToString("N"));
             }
@@ -344,14 +456,36 @@ public class WatchedQueue : IHostedService
         }
     }
 
-    private PendingMark? Current(Guid user, Guid item) =>
-        _db.Record(Kind, user.ToString("N"), item.ToString("N")) is { } json ? Read(json) : null;
+    private void Save(Guid user, Guid item, PendingMark mark)
+    {
+        if (mark.Restore is { } state)
+        {
+            _marker.Put(user, item, state);
+        }
+        else
+        {
+            _marker.Mark(user, item, mark.Played);
+        }
+    }
 
-    private static PendingMark? Read(string json)
+    private PendingMark? Current(Guid user, Guid item) =>
+        _db.Record(Kind, user.ToString("N"), item.ToString("N")) is { } json ? Read<PendingMark>(json) : null;
+
+    /// <summary>[user]'s last press on [item], while it can still be undone at [now].</summary>
+    private RecentPress? Recent(Guid user, Guid item, long now) =>
+        _db.Record(UndoKind, user.ToString("N"), item.ToString("N")) is { } json && Read<RecentPress>(json) is { } r
+            && now - r.At < UndoWindow.TotalMilliseconds
+            ? r
+            : null;
+
+    private static PendingMark? Read(string json) => Read<PendingMark>(json);
+
+    private static T? Read<T>(string json)
+        where T : class
     {
         try
         {
-            return JsonSerializer.Deserialize<PendingMark>(json);
+            return JsonSerializer.Deserialize<T>(json);
         }
         catch (JsonException)
         {
