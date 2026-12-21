@@ -105,10 +105,11 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 5. **Diagnostics in four overlapping hubs** (both). Checkup, Your setup (TV, under Picture & Sound), What this
    device plays and the guide each list some of the same checks, and Tools holds 10–16 items mixing everyday
    checks with admin tools. Chosen (December 2026): **every check lives in Checkup only**. Checkup shows what's
-   due, then every check (Playback test, Audio channel test, TV & receiver check, Passthrough timing check, Audio
-   sync check with your phone, Server speed check, Library playback overview, Query analyzer), then "What this
-   device plays", Your setup and the guide. Their lines leave Settings → Tools and Picture & Sound; Tools keeps
-   the admins' server tools and reports. Settings search still finds each check by name, opening it from
+   due, then every check of this device and how things play (Playback test, Audio channel test, TV & receiver
+   check, Passthrough timing check, Audio sync check with your phone, Library playback overview), then "What
+   this device plays", Your setup and the guide. Their lines leave Settings → Tools and Picture & Sound. Tools
+   keeps Server speed check and Query analyzer (they test the server, not the device), the admins' server
+   tools and reports. Settings search still finds each check by name, opening it from
    Checkup, and the guide's cards open the checks (problem 4).
 6. **Page customization in nine places on the phone, five on TV** (Edit Home, a row's Customize, library
    "Customize this page" and "Edit this page", "Edit sections", "Arrange", Your pages, Display → What's

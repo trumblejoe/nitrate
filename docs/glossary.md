@@ -12,7 +12,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 ## House style
 
 - **British spelling**: colour, centre, favourite, licence, travelling, programme, grey. Names from elsewhere
-  keep their own spelling (Labor Day, a product's name).
+  keep their own spelling (Labor Day, a product's name), and so does "catalog", OPDS's word.
 - **Sentence case** for everything (buttons, headings, settings, checks), except the names of Jellyfin's own
   rows, which keep Jellyfin's Title Case wherever they name that row: Continue Watching, Next Up, Recently
   Added, Recently Released, Latest, Favourites.
@@ -143,9 +143,8 @@ What disagrees with the glossary today. String names are the entries in the stri
     `overview_device_check`, `predict_device_check`), but Tools has no such item: it is part of the Playback
     test (settings search finds it there, `ssearch_playback_test_find`). Say "the Playback test's device check
     (Settings → Tools → Playback test)", or make it a Checkup part of its own name.
-13. **Strays from British spelling.** "Programs" (`srv_channel_programs_start_5_10_15`, a Companion refusal:
-    change the Companion's English with it), "Catalogue" (`dp_details_catalogue`, a details look) beside
-    "catalog" for OPDS feeds (see Open 5).
+13. **A stray from British spelling.** "Programs" (`srv_channel_programs_start_5_10_15`, a Companion refusal:
+    change the Companion's English with it).
 14. **Leaving a group worded two ways.** "Leave" (Watch groups' rows) and "Leave the group" (group page);
     "Invite someone" and "Invite". The longer forms on both.
 
@@ -165,17 +164,17 @@ What disagrees with the glossary today. String names are the entries in the stri
     becomes **Passthrough timing check**; the phone's check (`checkup_sync`, `guide_audio_sync_check_your`) is
     **Audio sync check with your phone**.
 
+18. **Catalog, spelled the American way everywhere** (chosen December 2026): the OPDS word, kept as the field's
+    term (the one exception to British spelling). The details look "Catalogue" (`dp_details_catalogue`)
+    becomes "Catalog".
+19. **Picture & Sound keeps its name** (chosen December 2026): it's about the output, not tracks; everything
+    inside it that is a track or format says "Audio".
+
 ### Open (the owner's choice)
 
 1. **Thread on screen.** "Replay an earlier thread" (`chat_pick_replay_earlier`, `chat_line_replaying_earlier`)
    is the one place users meet "thread"; the group page says "Conversation". Offered: "Replay an earlier
    conversation".
-2. **Catalog or catalogue.** OPDS feeds say "catalog" in 14 strings (the OPDS specification's word); the
-   details look says "Catalogue". Offered: keep "catalog" for feeds as the field's term, and rename the look
-   ("Index card" or "Listing") so the two never meet.
-3. **Picture & Sound.** The settings group keeps "Sound" while the rule says "audio" for tracks and formats.
-   Offered: keep it (it's about the output, not tracks), and say "Audio" for everything inside that is a
-   track or format.
 
 ### Enforcing it
 

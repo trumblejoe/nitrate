@@ -37,7 +37,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Trakt sync in the app, per person.
 - Android film-motion measurement through the camera's high-speed mode.
 - The TV asking a phone to check when Nitrate isn't open on it (a notification through the Companion).
-- Cohesion audit (December 2026): the words that disagree, in `docs/glossary.md` "Audit" (17 fixes, 3 open choices), and the ways in that disagree, in `docs/map.md` "Audit" (20 problems; diagnostics move into Checkup); each is removed there when done.
+- Cohesion audit (December 2026): the words that disagree, in `docs/glossary.md` "Audit" (19 fixes, 1 open choice), and the ways in that disagree, in `docs/map.md` "Audit" (20 problems; diagnostics move into Checkup); each is removed there when done.
 - TV sections as one switcher at the page's top corner ("Films / Recommended", ◀▶ to step, OK for a list) instead of in the menu (direction B of the sections redesign).
 - TV sections as menu stops of their own ("Films · All"), libraries made groups automatically (direction C of the sections redesign).
 - In-task tabs (phone Live TV, Manage item, Server admin, the writing story tabs, the page editor's row builder) looked at with the same eye as page sections.
