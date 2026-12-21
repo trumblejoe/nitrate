@@ -1,0 +1,30 @@
+package dev.nitrate.devicecheck
+
+/**
+ * The words the checks look for on Nitrate's screens, by the name of their entry in the TV app's
+ * strings files. ScreenWordsTest fails when one is reworded there, so a changed screen is noticed in
+ * Build and not on the TV at night. (Read from here because the shrunk app has no resource names.)
+ */
+object ScreenWords {
+    val entries = mapOf(
+        "connect_screen_title" to "Connect to your Jellyfin server",
+        "connect_screen_address_placeholder" to "e.g. 192.168.1.20:8096 or jellyfin.example.com",
+        "login_screen_title" to "Sign in",
+        "login_screen_username" to "Username",
+        "login_screen_password" to "Password",
+        "first_run_getting_ready" to "Getting ready…",
+        "first_run_skip_rest" to "Skip the rest",
+        "menu_stop_settings" to "Settings",
+        "menu_popup_more" to "More",
+    )
+
+    val connect = entries.getValue("connect_screen_title")
+    val address = entries.getValue("connect_screen_address_placeholder")
+    val signIn = entries.getValue("login_screen_title")
+    val username = entries.getValue("login_screen_username")
+    val password = entries.getValue("login_screen_password")
+    val gettingReady = entries.getValue("first_run_getting_ready")
+    val skipRest = entries.getValue("first_run_skip_rest")
+    val settings = entries.getValue("menu_stop_settings")
+    val more = entries.getValue("menu_popup_more")
+}

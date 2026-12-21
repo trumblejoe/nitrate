@@ -27,8 +27,9 @@ START=3000
 END=30000
 title=The booth
 EOF
+# LIVE_SECONDS: longer files, for the device checks' rehearsal, which plays one for a while.
 video() {
-  ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=30:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=30 \
+  ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=${LIVE_SECONDS:-30}:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=${LIVE_SECONDS:-30} \
     -i "$chapters" -map 0 -map 1 -map_metadata 2 -map_chapters 2 -c:v libx264 -preset ultrafast -c:a aac -metadata:s:a:0 language=eng "$1"
 }
 # Two sound tracks (English, Spanish) for the track-choice test.

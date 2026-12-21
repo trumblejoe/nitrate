@@ -41,6 +41,7 @@ class ReleasesTest {
         assertEquals(UpdateChannel.BETA, UpdateChannel.builtFor("dev.nitrate.app.dev", "0.1.153-beta"))
         assertEquals(UpdateChannel.STABLE, UpdateChannel.builtFor("dev.nitrate.app.dev", "0.1.152"))
         assertEquals(UpdateChannel.NONE, UpdateChannel.builtFor("dev.nitrate.tv.debug", "0.1.0"))
+        assertEquals(UpdateChannel.NONE, UpdateChannel.builtFor("dev.nitrate.tv.check", "0.1.236"))
         val sums = "abc123  nitrate-mobile-0.0.0-dev.12.apk\nDEF456 *nitrate-tv-0.0.0-dev.12.apk\n"
         assertEquals("abc123", Releases.checksum(sums, "nitrate-mobile-0.0.0-dev.12.apk"))
         assertEquals("def456", Releases.checksum(sums, "nitrate-tv-0.0.0-dev.12.apk"))

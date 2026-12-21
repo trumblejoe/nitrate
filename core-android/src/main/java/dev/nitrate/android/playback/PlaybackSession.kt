@@ -680,7 +680,11 @@ class PlaybackSession(
     /** A log line with shared text in it, read in the app's language ([Words.string]) before it's added: never a [Words]' code. */
     private fun logSaid(line: suspend () -> String) { appScope.launch { log(line()) } }
 
+    /** The device-check build only (docs/features/device-tests.md): the log goes to the device's own too, for the checks to read. */
+    private val toDeviceLog = context.packageName.endsWith(dev.nitrate.core.update.UpdateChannel.CHECK_SUFFIX)
+
     private fun log(message: String) = synchronized(events) {
+        if (toDeviceLog) android.util.Log.i("NitratePlayer", message)
         if (events.size >= MAX_EVENTS) events.removeFirst()
         events.addLast("${clock.format(java.util.Date())}  $message")
     }

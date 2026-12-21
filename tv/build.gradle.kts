@@ -18,6 +18,8 @@ android {
         // CI sets these for releases (see .github/workflows/release.yml).
         versionCode = System.getenv("NITRATE_VERSION_CODE")?.toInt() ?: 1
         versionName = System.getenv("NITRATE_VERSION_NAME") ?: "0.1.0"
+        // The device checks' build sits beside the real one on the TV, so it's named apart.
+        manifestPlaceholders["appLabel"] = if (System.getenv("NITRATE_APP_ID_SUFFIX") == ".check") "Nitrate Check" else "@string/app_name"
     }
 
     signingConfigs {
