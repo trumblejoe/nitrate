@@ -107,7 +107,7 @@ public class PlaylistsController : ControllerBase
         }
 
         // A Watched/Unwatched still waiting is saved first, and is what's put back afterwards.
-        var before = _watched.SaveNow(me, body.ItemId) is { } pressed ? body.Before.Marked(pressed.Played, _time.GetUtcNow().ToUnixTimeMilliseconds()) : body.Before;
+        var before = _watched.SaveNow(me, body.ItemId) is { } pressed ? pressed.Over(body.Before, _time.GetUtcNow().ToUnixTimeMilliseconds()) : body.Before;
         _sittings.Playing(me, body.ItemId, playlist, before);
         return NoContent();
     }
