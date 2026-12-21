@@ -10,8 +10,9 @@ $serial = (& $adbPath -s emulator-5554 shell getprop ro.serialno).Trim()
 Save-Json 'config.json' @{ tv = 'emulator-5554'; serial = $serial; repo = ''; token = '' }
 & $adbPath -s emulator-5554 install -r -g dist/nitrate.apk
 if ($LASTEXITCODE -ne 0) { exit 1 }
-# The emulator reaches the runner's Jellyfin at 10.0.2.2.
-& pwsh -NoProfile -File $script -Source (Join-Path (Get-Location) 'dist') -Folder $folder -Adb $adbPath -More '-e server 10.0.2.2:8096 -e user nitrate -e password nitrate-live'
+# The emulator reaches the runner's Jellyfin at 10.0.2.2. (Called here, not as another pwsh, whose command
+# line would take the "-e" for a parameter.)
+& $script -Source (Join-Path (Get-Location) 'dist') -Folder $folder -Adb $adbPath -More '-e server 10.0.2.2:8096 -e user nitrate -e password nitrate-live'
 $ended = $LASTEXITCODE
 & $adbPath -s emulator-5554 logcat -d -v time | Set-Content (Join-Path $folder 'logcat.txt')
 $report = Get-ChildItem (Join-Path $folder 'results') -Recurse -Filter report.json | Select-Object -First 1
