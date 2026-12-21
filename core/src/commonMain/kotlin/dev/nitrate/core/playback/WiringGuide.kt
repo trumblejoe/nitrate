@@ -9,40 +9,53 @@ data class GuideStep(val title: Words, val detail: Words)
 
 /**
  * How to set up each [Wiring] so 4K HDR reaches the TV and the best sound reaches the receiver:
- * the receiver's and TV's own settings (named for their maker where it's known from the models
- * chosen, the networked receiver or the HDMI names), the cable, and the box reading the chain again.
+ * the receiver's and TV's own settings (named for their maker where the brand is known,
+ * [Equipment]), the cable, and the box reading the chain again.
  * Steps only: nothing here changes a setting.
  */
 object WiringGuide {
     enum class ReceiverMaker { DENON, YAMAHA, SONY, ONKYO }
     enum class TvMaker { LG, SAMSUNG, SONY, HISENSE, TCL, FIRE_TV_EDITION }
 
-    /** The receiver's maker from what's known of it ("DENON-AVR", "AVR-S540BT", "Yamaha RX-V6A"). */
-    fun receiverMaker(vararg known: String?): ReceiverMaker? {
-        val t = known.filterNotNull().joinToString(" ").uppercase()
-        return when {
-            listOf("DENON", "MARANTZ", "AVR-S", "AVR-X", "AVC-X", "SR5", "SR6", "SR7", "NR1").any { it in t } -> ReceiverMaker.DENON
-            listOf("YAMAHA", "RX-V", "RX-A", "TSR-").any { it in t } -> ReceiverMaker.YAMAHA
-            listOf("ONKYO", "PIONEER", "INTEGRA", "TX-NR", "TX-RZ", "VSX-", "DRX-").any { it in t } -> ReceiverMaker.ONKYO
-            listOf("SONY", "STR-").any { it in t } -> ReceiverMaker.SONY
-            else -> null
-        }
+    /** Which menus a receiver's brand ([Equipment]) has; null: the general wording. */
+    fun receiverMaker(brand: String?): ReceiverMaker? = when (brand) {
+        "Denon", "Marantz" -> ReceiverMaker.DENON
+        "Yamaha" -> ReceiverMaker.YAMAHA
+        "Onkyo", "Pioneer", "Integra" -> ReceiverMaker.ONKYO
+        "Sony" -> ReceiverMaker.SONY
+        else -> null
     }
 
-    /** The TV's maker from what's known of it (the TV model chosen, its HDMI name). */
-    fun tvMaker(vararg known: String?): TvMaker? {
-        val t = known.filterNotNull().joinToString(" ").uppercase()
-        return when {
-            listOf("LG ", "LG ", "OLED", "NANO", "QNED").any { it in t } || t.startsWith("LG") -> TvMaker.LG
-            listOf("SAMSUNG", "QLED").any { it in t } -> TvMaker.SAMSUNG
-            listOf("SONY", "BRAVIA").any { it in t } -> TvMaker.SONY
-            // Toshiba and Insignia's Fire TV sets ("55LF621U19", "NS-55DF710NA19"): each input has an HDMI Input Mode.
-            listOf("TOSHIBA", "INSIGNIA", "LF621", "LF711", "LF421", "NS-").any { it in t } -> TvMaker.FIRE_TV_EDITION
-            listOf("HISENSE", "VIDAA").any { it in t } -> TvMaker.HISENSE
-            listOf("TCL").any { it in t } -> TvMaker.TCL
-            else -> null
-        }
+    /** Which menus a TV's brand ([Equipment]) has; null: the general wording. */
+    fun tvMaker(brand: String?): TvMaker? = when (brand) {
+        "LG" -> TvMaker.LG
+        "Samsung" -> TvMaker.SAMSUNG
+        "Sony" -> TvMaker.SONY
+        // Toshiba and Insignia's Fire TV sets: each input has an HDMI Input Mode.
+        "Toshiba", "Insignia" -> TvMaker.FIRE_TV_EDITION
+        "Hisense" -> TvMaker.HISENSE
+        "TCL" -> TvMaker.TCL
+        else -> null
     }
+
+    /** HDR the box isn't offered, which the TV may have switched off for the input: asked about, as only its packaging or manual can say. */
+    enum class Missing { HDR, DOLBY_VISION }
+
+    /** What to ask about, from what the screen tells the box it takes ([hdr]); null when nothing is missing or the box can't tell. */
+    fun missing(hdr: Set<String>?): Missing? = when {
+        hdr == null || "DOVI" in hdr -> null
+        hdr.isEmpty() -> Missing.HDR
+        else -> Missing.DOLBY_VISION
+    }
+
+    /** "Does your TV support Dolby Vision?": how to tell a feature switched off from one the TV hasn't got. */
+    private fun question(missing: Missing, throughReceiver: Boolean) = GuideStep(
+        if (missing == Missing.HDR) words("wguide_ask_hdr") else words("wguide_ask_dolby_vision"),
+        listOf(
+            if (missing == Missing.HDR) words("wguide_ask_hdr_detail") else words("wguide_ask_dolby_vision_detail"),
+            if (throughReceiver) words("wguide_ask_fix_receiver") else words("wguide_ask_fix"),
+        ).joined(),
+    )
 
     /** The receiver passing 4K HDR on to the TV. */
     private fun receiverHdr(r: ReceiverMaker?) = GuideStep(
@@ -84,24 +97,26 @@ object WiringGuide {
         else -> true to words("wguide_now_hdr", hdr.sorted().joinToString(", "))
     }
 
-    /** The steps for [wiring]. [earc]: whether sound back over the TV is eARC (null: not known). */
-    fun steps(wiring: Wiring, receiver: ReceiverMaker? = null, tv: TvMaker? = null, earc: Boolean? = null): List<GuideStep> = when (wiring) {
-        Wiring.TV -> listOf(
+    /** The steps for [wiring]. [earc]: whether sound back over the TV is eARC (null: not known). [missing]: HDR to ask about ([WiringGuide.missing]). */
+    fun steps(wiring: Wiring, receiver: ReceiverMaker? = null, tv: TvMaker? = null, earc: Boolean? = null, missing: Missing? = null): List<GuideStep> = when (wiring) {
+        Wiring.TV -> listOfNotNull(
             tvInput(tv, false),
             CABLE.copy(detail = listOf(CABLE.detail, words("wguide_cable_box_tv")).joined()),
             RESTART,
+            missing?.let { question(it, throughReceiver = wiring == Wiring.RECEIVER_THEN_TV) },
         )
-        Wiring.RECEIVER_THEN_TV -> listOf(
+        Wiring.RECEIVER_THEN_TV -> listOfNotNull(
             receiverHdr(receiver),
             tvInput(tv, true),
             CABLE.copy(detail = listOf(CABLE.detail, words("wguide_cable_receiver_tv")).joined()),
             RESTART,
+            missing?.let { question(it, throughReceiver = wiring == Wiring.RECEIVER_THEN_TV) },
             GuideStep(
                 words("wguide_still_no_hdr"),
                 words("wguide_still_no_hdr_detail"),
             ),
         )
-        Wiring.TV_THEN_RECEIVER -> listOf(
+        Wiring.TV_THEN_RECEIVER -> listOfNotNull(
             GuideStep(words("wguide_arc_port"), words("wguide_arc_port_detail")),
             GuideStep(
                 words("wguide_arc_on"),
@@ -124,6 +139,7 @@ object WiringGuide {
             else GuideStep(words("wguide_plain_arc"), words("wguide_plain_arc_detail")),
             tvInput(tv, false),
             RESTART,
+            missing?.let { question(it, throughReceiver = wiring == Wiring.RECEIVER_THEN_TV) },
         )
     }
 }

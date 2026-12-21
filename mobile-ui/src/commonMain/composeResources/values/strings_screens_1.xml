@@ -192,9 +192,14 @@
     <string name="settings_pages_sync_scripts_with">Sync scripts with</string>
     <string name="settings_pages_primary_server">Primary server</string>
     <string name="settings_pages_another_server">Another server</string>
+    <string name="settings_pages_receiver_brand">Receiver brand</string>
+    <string name="settings_pages_receiver_brand_found">%1$s · detected automatically</string>
+    <string name="settings_pages_receiver_brand_automatic">Automatic</string>
+    <string name="settings_pages_receiver_brand_automatic_found">Automatic · %1$s</string>
+    <string name="settings_pages_receiver_brand_other">Other</string>
     <string name="settings_pages_receiver_model">Receiver model</string>
     <string name="settings_pages_receiver_model_not_set">Not set</string>
-    <string name="settings_pages_receiver_model_search">Search or type the model</string>
+    <string name="settings_pages_receiver_model_enter">Enter the model</string>
     <string name="settings_pages_receiver_model_use">Use “%1$s”</string>
     <string name="settings_pages_receiver_model_searching">Searching your network…</string>
     <string name="settings_pages_receiver_model_on_network">On your network · %1$s</string>

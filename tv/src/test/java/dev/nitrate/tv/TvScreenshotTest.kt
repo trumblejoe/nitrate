@@ -1012,8 +1012,8 @@ class TvScreenshotTest {
 
     /**
      * The All section laid out as [layout] (Fixed: details held at the top; Scrolling: posters fill
-     * the page): it opens on the first title, Up reaches Sort in the bar, Up again the section
-     * switcher, and Up from there opens the menu on All; then a title with a picture is focused for the shot.
+     * the page): it opens on the first title, Up reaches Sort in the bar; from there Up opens the
+     * menu on All, and Left goes to the section switcher, whose Up opens the menu too; then a title with a picture is focused for the shot.
      */
     private fun browseLayoutShot(name: String, details: Boolean) = shoot(name, setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary.copy(tvGridDetails = details))
@@ -1030,7 +1030,16 @@ class TvScreenshotTest {
         check(focusedHasText("Sort")) { "Up from the first row should reach Sort; focused: ${focusedNodes()}" }
         press("up")
         settle(500)
-        check(focusedHasDescription("Movies, All") && !menuOpen()) { "Up from the bar should reach the section switcher; focused: ${focusedNodes()}" }
+        check(focusedHasText("All") && menuOpen()) { "Up from the bar should open the menu on All; focused: ${focusedNodes()}" }
+        press("back")
+        settle(500)
+        repeat(8) { if (!focusedHasText("Arclight")) press("left") }
+        press("up")
+        settle(500)
+        check(focusedHasText("Sort")) { "Up from the first row should reach Sort again; focused: ${focusedNodes()}" }
+        press("left")
+        settle(500)
+        check(focusedHasDescription("Movies, All") && !menuOpen()) { "Left from Sort should reach the section switcher; focused: ${focusedNodes()}" }
         press("up")
         settle(500)
         check(focusedHasText("All") && menuOpen()) { "Up from the switcher should open the menu on All; focused: ${focusedNodes()}" }
@@ -4349,35 +4358,48 @@ class TvScreenshotTest {
         )
     }
 
-    /** Receiver model: the brands the HDMI name names first, a search, and "Use" for a model typed in. */
+    /** Receiver brand: found from the HDMI name, or chosen from a short list; the model typed or left out. */
     @Test fun receiverModelPicker() = shoot("tv-receiver-model", act = {
-        check(focusedHasText("Receiver model")) { "the line takes focus first; focused: ${focusedNodes()}" }
+        check(focusedHasText("Receiver brand")) { "the brand takes focus first; focused: ${focusedNodes()}" }
+        check(focusedHasText("Denon")) { "found from DENON-AVR; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)
-        check(focusedHasText("Search or type the model")) { "the picker opens on its search; focused: ${focusedNodes()}" }
+        check(focusedHasText("Automatic · Denon")) { "opens on what's in use; focused: ${focusedNodes()}" }
         press("down")
-        check(focusedHasText("AVR-S540BT")) { "Denon first for DENON-AVR; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("Marantz")) { "the brands follow; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)
         // The choice is saved on the store's own thread: wait for the line to show it.
-        repeat(40) { if (!focusedHasText("AVR-S540BT")) { Thread.sleep(25); settle(100) } }
-        check(focusedHasText("AVR-S540BT")) { "chosen, the line shows it; focused: ${focusedNodes()}" }
+        repeat(40) { if (!focusedHasText("Marantz")) { Thread.sleep(25); settle(100) } }
+        check(focusedHasText("Marantz")) { "chosen, the line shows it; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("Receiver model")) { "the model is below; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)
+        check(focusedHasText("Enter the model")) { "opens on its field; focused: ${focusedNodes()}" }
+        // Android closes the dialog on Back: sent to its window, not to the page in it.
+        compose.runOnUiThread { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        settle(300)
+        check(!shows("Enter the model")) { "Back closes the dialog" }
+        check(focusedHasText("Receiver model")) { "focus is back on its line; focused: ${focusedNodes()}" }
+        press("up")
+        press("ok")
+        settle(300)
+        check(focusedHasText("Marantz")) { "opens on the brand chosen; focused: ${focusedNodes()}" }
     }) { c ->
         val settings by c.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val output = dev.nitrate.core.playback.SoundOutput(dev.nitrate.core.playback.OutputKind.HDMI, "DENON-AVR", 8)
         val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
         androidx.compose.foundation.layout.Column(Modifier.padding(48.dp).focusRequester(first).focusGroup()) {
-            dev.nitrate.tv.ui.settings.ReceiverModelRow(settings, output, { f -> scope.launch { c.playbackSettings.update(f) } }, models = {
-                listOf(
-                    dev.nitrate.core.playback.ModelBrand("Denon", listOf("AVR-S540BT", "AVR-X3800H"), matches = true),
-                    dev.nitrate.core.playback.ModelBrand("Sony", listOf("STR-DH590")),
-                )
-            })
+            dev.nitrate.tv.ui.settings.ReceiverModelRow(settings, output, { f -> scope.launch { c.playbackSettings.update(f) } })
         }
-        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            // Two lines to choose between: laid out first.
+            androidx.compose.runtime.withFrameNanos {}
+            runCatching { first.requestFocus() }
+        }
     }
 
     /** How to set it up: through a Denon receiver, its own 4K setting named, each step reached with the D-pad. */
@@ -4489,17 +4511,20 @@ class TvScreenshotTest {
         check(focusedNodes().isNotBlank()) { "focus lands on the first verdict" }
     }) { c -> dev.nitrate.tv.ui.settings.YourSetupScreen(c) }
 
-    /** TV model: the TV announced on the home network first, its full model number matched to its series. */
+    /** TV brand: the TV announced on the home network offered, filling in its brand and full model number. */
     @Test fun tvModelFromNetwork() = shoot("tv-tv-model-network", act = {
-        check(focusedHasText("TV model")) { "the line takes focus first; focused: ${focusedNodes()}" }
+        check(focusedHasText("TV brand")) { "the line takes focus first; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)
-        check(focusedHasText("Search or type the model")) { "the picker opens on its search; focused: ${focusedNodes()}" }
+        check(focusedHasText("Automatic · LG")) { "found from the HDMI name; focused: ${focusedNodes()}" }
         press("down")
-        check(focusedHasText("LG OLED65C3PUA · OLED C3")) { "the TV on the network first, with its series; focused: ${focusedNodes()}" }
+        check(focusedHasText("LG OLED65C3PUA")) { "the TV on the network next, never the receiver; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)
-        check(focusedHasText("OLED C3")) { "chosen, the line shows its series; focused: ${focusedNodes()}" }
+        press("down")
+        repeat(40) { if (!focusedHasText("OLED65C3PUA")) { Thread.sleep(25); settle(100) } }
+        check(focusedHasText("TV model") && focusedHasText("OLED65C3PUA")) { "its model is filled in too; focused: ${focusedNodes()}" }
+        press("up")
         press("ok")
         settle(300)
     }) { c ->
@@ -4509,7 +4534,6 @@ class TvScreenshotTest {
         androidx.compose.foundation.layout.Column(Modifier.padding(48.dp).focusRequester(first).focusGroup()) {
             dev.nitrate.tv.ui.settings.TvModelRow(
                 settings, "LG TV SSCR2", { f -> scope.launch { c.playbackSettings.update(f) } },
-                { listOf(dev.nitrate.core.playback.ModelBrand("LG", listOf("OLED C2", "OLED C3", "OLED G3"), matches = true)) },
                 found = {
                     listOf(
                         dev.nitrate.core.receiver.NetworkDevice(dev.nitrate.core.receiver.DeviceKind.TV, "LG", "OLED65C3PUA", "[LG] webOS TV OLED65C3PUA", "192.168.1.20"),
@@ -4518,7 +4542,11 @@ class TvScreenshotTest {
                 },
             )
         }
-        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            // Two lines to choose between: laid out first.
+            androidx.compose.runtime.withFrameNanos {}
+            runCatching { first.requestFocus() }
+        }
     }
 
     /** Travelling: the quality away from home (Auto by default) and lowering it by itself, reached with the D-pad. */

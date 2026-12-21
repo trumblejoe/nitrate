@@ -1510,8 +1510,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="checkup_undo_dialogue_boost">Dialogue boost</string>
     <string name="checkup_undo_fuller_dialogue">Fuller dialogue</string>
     <string name="checkup_undo_resync">Sync drifting audio</string>
-    <string name="checkup_undo_receiver_models">Receiver models</string>
-    <string name="checkup_undo_tv_model">TV model</string>
+    <string name="checkup_undo_receiver_models">Receiver or soundbar</string>
+    <string name="checkup_undo_tv_model">TV brand and model</string>
     <string name="checkup_undo_other">Other settings</string>
     <!-- Screen sheet: what the TV tells the box -->
     <string name="sheet_group_other_end">At the other end</string>
@@ -1619,7 +1619,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="checkup_out_sync_timed">Audio sync timed %1$s</string>
     <string name="checkup_out_sync_start">Audio sync: starting point</string>
     <string name="checkup_out_sync_not_timed">Audio sync not timed</string>
-    <string name="checkup_out_model">Model %1$s</string>
     <string name="checkup_out_not_connected">Not connected</string>
     <string name="checkup_run_due">Run what's due</string>
     <string name="checkup_a_check">a check</string>
@@ -1791,6 +1790,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="wguide_now_hdr">Right now: the TV takes %1$s · HDR reaches it</string>
     <string name="wguide_still_no_hdr">Still no HDR?</string>
     <string name="wguide_still_no_hdr_detail">What the TV tells the box: Keep this reading, plug the box straight into the TV, and compare. HDR there but not through the receiver means the receiver or its cable stops it. Then Box → TV → receiver keeps HDR, with sound back over ARC or eARC</string>
+    <string name="wguide_ask_hdr">Does your TV support HDR?</string>
+    <string name="wguide_ask_hdr_detail">This box is not being offered any HDR. Look for HDR10, HLG or Dolby Vision on the TV's packaging or in its manual</string>
+    <string name="wguide_ask_dolby_vision">Does your TV support Dolby Vision?</string>
+    <string name="wguide_ask_dolby_vision_detail">This box is not being offered Dolby Vision. Look for it on the TV's packaging or in its manual, and in this box's own specifications</string>
+    <string name="wguide_ask_fix">If it is listed, check the TV's input setting above, or try another HDMI port on the TV · if not, there is nothing to change</string>
+    <string name="wguide_ask_fix_receiver">If it is listed, check the receiver's and the TV's settings above, and that the receiver supports it too · if not, there is nothing to change</string>
     <string name="wguide_arc_port">The receiver on the TV's ARC port</string>
     <string name="wguide_arc_port_detail">The TV's HDMI marked ARC or eARC, to the receiver's HDMI OUT (ARC) · the box in any other HDMI port</string>
     <string name="wguide_arc_on">ARC on at both ends</string>
@@ -2090,16 +2095,16 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_keep_audio_in_sync_find">line up drift drifting out of sync resync re-sync passthrough receiver dts lip</string>
     <string name="ssearch_dts">DTS</string>
     <string name="ssearch_dts_find">dts-hd dts:x core passthrough receiver decode drift out of sync master audio</string>
-    <string name="ssearch_receiver_model">Receiver model</string>
-    <string name="ssearch_receiver_model_find">receiver soundbar avr amplifier model denon marantz yamaha sony sonos samsung lg</string>
+    <string name="ssearch_receiver_model">Receiver brand and model</string>
+    <string name="ssearch_receiver_model_find">brand maker receiver soundbar avr amplifier model denon marantz yamaha sony sonos samsung lg</string>
     <string name="ssearch_your_setup">Your setup</string>
     <string name="ssearch_your_setup_find">setup summary picture hdr sound verdict working nothing to fix 4k lossless receiver tv straight in test</string>
     <string name="ssearch_what_the_tv_tells">What the TV tells the box</string>
     <string name="ssearch_what_the_tv_tells_find">edid hdmi report sheet hdr10 display capabilities compare receiver tv straight</string>
     <string name="ssearch_connected">Connected</string>
     <string name="ssearch_connected_find">wiring hdmi arc earc how it's connected plugged into receiver tv soundbar passthrough chain</string>
-    <string name="ssearch_tv_model">TV model</string>
-    <string name="ssearch_tv_model_find">television tv model lg samsung sony tcl hisense oled qled panel display</string>
+    <string name="ssearch_tv_model">TV brand and model</string>
+    <string name="ssearch_tv_model_find">brand maker television tv model lg samsung sony tcl hisense oled qled panel display</string>
     <string name="ssearch_receiver_on_the_network">Receiver on the network</string>
     <string name="ssearch_receiver_on_the_network_find">denon marantz yamaha onkyo pioneer integra avr amplifier what it plays signal format network</string>
     <string name="ssearch_match_frame_rate">Match frame rate</string>

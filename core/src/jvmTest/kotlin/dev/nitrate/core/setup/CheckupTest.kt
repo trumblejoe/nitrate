@@ -232,7 +232,7 @@ class CheckupTest {
         assertEquals(listOf("BLUETOOTH:Buds", denon.key, "HDMI:SONOS"), outputs.map { it.key })
         assertTrue(outputs.first().inUse && outputs.first().stereoOnly)
         assertEquals("Speakers 5.1 · Audio sync timed 100 · Not connected", Checkup.outputDetail(outputs[1]) { it.toString() })
-        assertEquals("Speakers not set · Audio sync not timed · Model Beam · Not connected", Checkup.outputDetail(outputs[2]) { it.toString() })
+        assertEquals("Speakers not set · Audio sync not timed · Beam · Not connected", Checkup.outputDetail(outputs[2]) { it.toString() })
         assertEquals("SONOS (HDMI)", outputs[2].label)
     }
 

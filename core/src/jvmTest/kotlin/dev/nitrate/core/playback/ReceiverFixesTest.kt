@@ -17,21 +17,6 @@ class ReceiverFixesTest {
     }
 
     @Test
-    fun modelsChosenOrTyped() {
-        assertEquals("AVRS540BT", ReceiverModels.key(" avr-s540bt "))
-        val brands = listOf(ModelBrand("Sony", listOf("STR-DH590")), ModelBrand("Denon", listOf("AVR-S540BT", "AVR-X3800H"), matches = true))
-        // The brand the HDMI name names first; a search by letters and digits only.
-        assertEquals("AVR-S540BT", ReceiverModels.choices(brands, "").first().model)
-        assertEquals(listOf("AVR-S540BT"), ReceiverModels.choices(brands, "s540").map { it.model })
-        assertEquals(listOf("STR-DH590"), ReceiverModels.choices(brands, "sony").map { it.model })
-        assertTrue(ReceiverModels.listed(ReceiverModels.choices(brands, "avr s540bt"), "avr s540bt"))
-        // Kept per output, tidied; blank removes it.
-        val s = ReceiverModels.withModel(PlaybackSettings(), "HDMI:DENON-AVR", "  AVR   S540BT ")
-        assertEquals(mapOf("HDMI:DENON-AVR" to "AVR S540BT"), s.receiverModels)
-        assertTrue(ReceiverModels.withModel(s, "HDMI:DENON-AVR", " ").receiverModels.isEmpty())
-    }
-
-    @Test
     fun pictureFactsForTheSummary() {
         assertEquals("23.976", PictureFacts.rateLabel(23.976f))
         assertEquals("24", PictureFacts.rateLabel(24f))
