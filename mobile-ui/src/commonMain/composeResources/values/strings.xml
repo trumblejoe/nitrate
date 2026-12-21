@@ -239,4 +239,22 @@
     <string name="details_mix_dialogue">Dialogue</string>
     <string name="details_mix_others">Music and effects</string>
     <string name="details_mix_usual">The title's usual</string>
+    <string name="style_title">Style</string>
+    <string name="style_detail">A complete look: the theme and every layout that goes with it.</string>
+    <string name="style_your_own">Your own</string>
+    <string name="style_changes_heading">Changed since you picked %1$s</string>
+    <string name="style_change_line">%1$s: %2$s</string>
+    <string name="style_undo">Undo</string>
+    <string name="style_back_to">Back to %1$s</string>
+    <string name="style_pick_heading">Choose a style</string>
+    <string name="style_pick_hint">Tap a style to use it. The TV's own layouts are set on the TV.</string>
+    <string name="style_in_use">In use</string>
+    <string name="style_easy_title">Use the %1$s style?</string>
+    <string name="style_easy_detail">%1$s is made for Easy mode: large pictures, titles always shown and nothing that hides itself. Everything else stays as it is.</string>
+    <string name="style_easy_use">Use %1$s</string>
+    <string name="style_easy_not_now">Not now</string>
+    <plurals name="style_with_changes">
+        <item quantity="one">%1$s, with %2$d change</item>
+        <item quantity="other">%1$s, with %2$d changes</item>
+    </plurals>
 </resources>

@@ -266,4 +266,8 @@
     <string name="group_page_open_group">Group page</string>
     <string name="watch_groups_card">%1$s, with %2$s</string>
     <string name="watch_groups_manage">Manage watch groups</string>
+    <plurals name="style_with_changes">
+        <item quantity="one">%1$s, with %2$d change</item>
+        <item quantity="other">%1$s, with %2$d changes</item>
+    </plurals>
 </resources>

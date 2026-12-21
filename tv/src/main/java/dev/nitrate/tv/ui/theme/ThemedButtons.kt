@@ -75,6 +75,25 @@ fun themedIconShape(): ButtonShape = androidx.tv.material3.OutlinedIconButtonDef
 @Composable
 fun themedIconOutline(): ButtonBorder = themedOutline(icon = true)
 
+/**
+ * The edge of a dark-glass button standing on artwork (a details page's bar): a faint hairline at rest, so the
+ * row reads as one set of buttons rather than a string of coloured rings, and the theme's own edge once focused.
+ * Themes whose buttons are always outlined (Poster board) keep their line.
+ */
+@Composable
+fun glassEdge(icon: Boolean = false): ButtonBorder {
+    val tokens = LocalThemeTokens.current
+    if (dev.nitrate.showviews.look.cardMark(tokens).restFrameWidth > 0.dp) return themedOutline(icon)
+    val shape = pillShape()
+    val rest = Border(BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f)), shape = shape)
+    val focused = Border(BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface), shape = shape)
+    if (icon) return androidx.tv.material3.OutlinedIconButtonDefaults.border(
+        border = rest, focusedBorder = focused, pressedBorder = focused,
+        disabledBorder = rest, focusedDisabledBorder = rest,
+    )
+    return OutlinedButtonDefaults.border(border = rest, focusedBorder = focused, pressedBorder = focused, disabledBorder = rest, focusedDisabledBorder = rest)
+}
+
 /** An outlined button's edge, drawn in the theme's pill (the library's own default is always round). */
 @Composable
 private fun themedOutline(icon: Boolean = false): ButtonBorder {

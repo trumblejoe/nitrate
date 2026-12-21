@@ -2456,7 +2456,7 @@ class TvScreenshotTest {
     )
 
     /** Moments, down in its filmstrip: the chapter Resume starts in marked, those before it dimmed. */
-    @Test fun detailsLookFilmstrip() = lookShot("tv-details-look-filmstrip", dev.nitrate.core.details.DetailsLook.MOMENTS.style, act = { press("down", "down", "down") })
+    @Test fun detailsLookFilmstrip() = lookShot("tv-details-look-filmstrip", dev.nitrate.core.details.DetailsLook.MOMENTS.style, act = { press("down", "down") })
 
     /**
      * A details look's Audio button: its tracks open beside it (an `AnchoredPanel` under the button, the page
@@ -2569,6 +2569,27 @@ class TvScreenshotTest {
         (c.server as dev.nitrate.testing.FakeServer).mixReports = mapOf("m1" to dev.nitrate.testing.SampleMix.film)
     }) { _ ->
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(40.dp)) { dev.nitrate.tv.ui.details.MixPanel(dev.nitrate.testing.SampleMix.film) }
+    }
+
+    /** A film's page with its Mix measured, in the Poster look (the page from the owner's photos). */
+    private fun mixPage(name: String, act: () -> Unit) = shoot(name, setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).mixReports = mapOf("m1" to dev.nitrate.testing.SampleMix.film)
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.POSTER.style))
+    }, act = act) { c ->
+        dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
+    }
+
+    /** Moving along the buttons keeps the page at its top: the title and facts whole, never scrolled part away. */
+    @Test fun detailsAlongTheButtons() = mixPage("tv-details-along-buttons") { press("right", "right") }
+
+    /** Down to the Mix panel: the page moves by the whole section, the panel whole below the screen's top, no buttons cut in half above it. */
+    @Test fun detailsDownToMix() = mixPage("tv-details-down-to-mix") { press("down", "down", "down") }
+    /** A film's cast comes straight under its buttons: one press down from Play lands on Cast & crew, before chapters, Mix and the collection. */
+    @Test fun detailsFilmCastFirst() = shoot("tv-details-film-cast-first", setup = { c -> (c.server as dev.nitrate.testing.FakeServer).mixReports = mapOf("m1" to dev.nitrate.testing.SampleMix.film) }, act = {
+        press("down")
+        compose.onNode(androidx.compose.ui.test.hasText("Cast & crew")).assertExists()
+    }) { c ->
+        dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
     }
 
     private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
@@ -3922,6 +3943,55 @@ class TvScreenshotTest {
     @Test fun displaySettings() = shoot("tv-display-settings", { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(criticRating = false, hideSpoilers = true)) }) { c ->
         DisplaySettingsScreen(c)
     }
+
+    // ---- Styles (docs/features/styles.md) ----
+
+    /** Display's Style line on Paper with two changes since (the menu, a page of its own), each with Undo, then Back to Paper. */
+    @Test fun styleChanges() = shoot("tv-style-changes", { c ->
+        val paper = dev.nitrate.core.pages.Styles.pick(DisplayPrefs(), dev.nitrate.core.pages.AppStyle.PAPER)
+        c.displaySettings.savePrefs("user-1", paper.copy(
+            tvMenu = dev.nitrate.core.pages.TvMenuStyle.RADIAL,
+            pageLooks = mapOf(PageKeys.HOME to dev.nitrate.core.pages.PageLook(arrangement = dev.nitrate.core.pages.PageArrangement.STACKED)),
+        ))
+    }, act = {
+        check(focusedHasText("Paper, with 2 changes")) { "the page opens on the style, saying how many changes; focused: ${focusedNodes()}" }
+        check(shows("Menu: Dial")) { "the changed menu is listed with what it is now" }
+        check(shows("Home has its own layout")) { "a page with its own layout is listed" }
+        check(shows("Back to Paper")) { "Back to the style is offered" }
+        press("down")
+        press("ok")
+        settle(400)
+        check(!shows("Menu: Dial")) { "Undo puts the menu back as Paper has it" }
+    }) { c -> DisplaySettingsScreen(c) }
+
+    /** On Archive, a library with no view of its own opens as Archive has it: a list. */
+    @Test fun styleLibraryView() = shoot("tv-style-library-list", { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.Styles.pick(DisplayPrefs(), dev.nitrate.core.pages.AppStyle.ARCHIVE))
+    }) { c ->
+        val movies by androidx.compose.runtime.produceState<dev.nitrate.core.model.MediaItem?>(null) { value = c.server.views().first { it.id == "lib-movies" } }
+        movies?.let { dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, it, header = {}, onOpen = {}, onPlay = {}) }
+    }
+
+    /** Choosing a style: the ten down the left, the focused one previewed on the right with what it's like. */
+    @Test fun stylePicker() = shoot("tv-style-picker", act = {
+        press("ok")
+        settle(400)
+        check(shows("Choose a style")) { "OK on Style opens the picker" }
+        press("down", "down")
+        check(focusedHasText("Editorial")) { "▼ steps through the styles; focused: ${focusedNodes()}" }
+        check(shows("A film magazine.")) { "the focused style is described beside its preview" }
+    }) { c -> DisplaySettingsScreen(c) }
+
+    /** Turning Easy mode on suggests Soft, once, with its preview; it never switches by itself. */
+    @Test fun easyModeSuggestsSoft() = shoot("tv-style-easy-suggestion", { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.Styles.pick(DisplayPrefs(), dev.nitrate.core.pages.AppStyle.GLASS))
+    }, act = {
+        press("down")
+        press("ok")
+        settle(400)
+        check(shows("Use the Soft style?")) { "Easy mode turned on suggests Soft" }
+        check(focusedHasText("Use Soft")) { "Use Soft takes focus; focused: ${focusedNodes()}" }
+    }) { c -> DisplaySettingsScreen(c) }
 
     /** Display → Menu with the overlay: no "Opens with" line (the overlay opens as the dial does: Menu, or Up past the top). */
     @Test fun menuOpensWithSetting() = shoot("tv-display-opens-with", act = {

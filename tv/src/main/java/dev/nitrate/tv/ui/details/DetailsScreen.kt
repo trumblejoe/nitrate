@@ -248,6 +248,7 @@ fun DetailsScreen(
         LaunchedEffect(areaFocused) {
             if (areaFocused) list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "episode-area" }?.index?.let { runCatching { list.animateScrollToItem(it) } }
         }
+        val filmCastFirst = item.kind == dev.nitrate.core.model.ItemKind.MOVIE
         val people = (soFar ?: item.people).filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast && !episodeHidden }.orEmpty()
         val peopleTitle = if (soFar != null) stringResource(R.string.details_screen_cast_so_far) else if (item.kind == dev.nitrate.core.model.ItemKind.EPISODE) stringResource(R.string.details_screen_in_this_episode) else stringResource(R.string.details_screen_cast_crew)
         val seasonPlayable = state.episodes.filter { !it.isMissing }
@@ -258,10 +259,12 @@ fun DetailsScreen(
             value = if (mixWanted) runCatching { repository.mixReport(item.id) }.getOrNull() else null
         }.value
         val currentSeason = state.nextUp?.seasonId ?: (seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull())?.seasonId
-        // TVs scroll focus to a fixed "pivot"; while focus is among List with preview's or Timeline's
-        // episodes (brought whole to the top as focus arrives), the page holds still.
+        // The page moves by whole sections (SectionScroll), never to the TV's fixed "pivot", which left the
+        // buttons half off the top and a panel cut off at the bottom; while focus is among List with preview's
+        // or Timeline's episodes (brought whole to the top as focus arrives), the page holds still.
         val pageScroll = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
-        val holdStill = remember(pageScroll) { HoldInSight(pageScroll) }
+        val sectionTop = with(androidx.compose.ui.platform.LocalDensity.current) { SectionTop.toPx() }
+        val holdStill = remember(pageScroll, list, sectionTop) { SectionScroll(pageScroll, list, sectionTop) }
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides holdStill) {
         LazyColumn(
             modifier = Modifier.graphicsLayer { alpha = 1f - idle.amount.value },
@@ -269,7 +272,13 @@ fun DetailsScreen(
             contentPadding = PaddingValues(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
-            item(key = "header") {
+            fun castSection() {
+                if (people.isEmpty() || tabbed) return
+                // Cast as faces: a row of faces in the cast's place, under the bar (docs/design.md: read above, act below).
+                if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) section("cast", pageScroll) { Faces(people, repository, padded = true, title = peopleTitle) }
+                else section("cast", pageScroll) { CastRow(people, repository, peopleTitle) }
+            }
+            section("header", pageScroll) {
                 Box(Modifier.onFocusChanged { headerFocused = it.hasFocus }) {
                     val header: @Composable (Float?, androidx.compose.ui.unit.Dp) -> Unit = { fraction, start ->
                         Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat, removeMadeTrack = removeMadeTrack,
@@ -301,7 +310,7 @@ fun DetailsScreen(
 
             // A show's page: its seasons, as cards (or, in Cinematic and Poster and tabs, its parts under tabs).
             if (showPage && tabbed) {
-                item(key = "tabs") {
+                section("tabs", pageScroll) {
                     ShowTabs(
                         item, state, repository, people, peopleTitle,
                         first = if (showLayout == dev.nitrate.core.pages.ShowLayout.POSTER) ShowTab.SEASONS else ShowTab.EPISODES,
@@ -309,7 +318,7 @@ fun DetailsScreen(
                     )
                 }
             } else if (showPage && state.seasons.isNotEmpty()) {
-                item(key = "seasons") { SeasonsRow(item, state.seasons, repository, onOpen, current = currentSeason) }
+                section("seasons", pageScroll) { SeasonsRow(item, state.seasons, repository, onOpen, current = currentSeason) }
             }
             if (seasonPage) {
                 // The specials that aired in this season among its episodes, where they aired (when wanted).
@@ -320,26 +329,26 @@ fun DetailsScreen(
                 val target = seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull()
                 val upNext = target?.takeIf { t -> seasonPlayable.any { it.user.played } || t.user.positionMs > 0 }
                 // Timeline has its own bar of seasons; the others the chips.
-                if (state.seasons.size > 1 && seasonLayout != dev.nitrate.core.pages.SeasonLayout.TIMELINE) item(key = "seasons") { SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason) }
+                if (state.seasons.size > 1 && seasonLayout != dev.nitrate.core.pages.SeasonLayout.TIMELINE) section("seasons", pageScroll) { SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason) }
                 when (seasonLayout) {
-                    dev.nitrate.core.pages.SeasonLayout.LIST -> item(key = "episode-area") {
+                    dev.nitrate.core.pages.SeasonLayout.LIST -> section("episode-area", pageScroll) {
                         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides pageScroll) {
                             SeasonListPreview(listed, upNext ?: target, repository, onOpen, onPlay,
                                 Modifier.height(470.dp).padding(top = 24.dp, bottom = 12.dp).onFocusChanged { areaFocused = it.hasFocus; holdStill.holding = it.hasFocus })
                         }
                     }
-                    dev.nitrate.core.pages.SeasonLayout.TIMELINE -> item(key = "episode-area") {
+                    dev.nitrate.core.pages.SeasonLayout.TIMELINE -> section("episode-area", pageScroll) {
                         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides pageScroll) {
                             Box(Modifier.padding(top = 24.dp).onFocusChanged { areaFocused = it.hasFocus; holdStill.holding = it.hasFocus }) {
                                 SeasonTimeline(state, listed, upNext ?: target, repository, vm::selectSeason, onOpen, onPlay)
                             }
                         }
                     }
-                    dev.nitrate.core.pages.SeasonLayout.GRID -> item(key = "episode-grid") {
+                    dev.nitrate.core.pages.SeasonLayout.GRID -> section("episode-grid", pageScroll) {
                         SeasonGrid(item, season, listed, upNext, repository, onOpen, onPlay,
                             scrolledPast = { list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "episode-grid" }?.offset?.let { -it } ?: 0 })
                     }
-                    else -> item(key = "episode-list") {
+                    else -> section("episode-list", pageScroll) {
                     val upNextFocus = remember { FocusRequester() }
                     Column(
                         Modifier.focusProperties {
@@ -363,22 +372,25 @@ fun DetailsScreen(
                     }
                 }
             }
+            // A film's cast comes straight under its buttons, before chapters, Mix and the collection: who's in
+            // it is what people look for first (a show's comes after its seasons, an episode's after the season).
+            if (filmCastFirst) castSection()
             // A film's or episode's chapters (Display → Details pages → Chapters).
             if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.nitrate.core.details.DetailsPart.CHAPTERS)) {
-                item(key = "chapters") { if (look?.has(dev.nitrate.core.details.DetailsTouch.FILMSTRIP) == true) Filmstrip(item, repository, onPlayFrom) else ChaptersRow(item, repository, onPlayFrom) }
+                section("chapters", pageScroll) { if (look?.has(dev.nitrate.core.details.DetailsTouch.FILMSTRIP) == true) Filmstrip(item, repository, onPlayFrom) else ChaptersRow(item, repository, onPlayFrom) }
             }
             // How the dialogue sits in the mix (Display → Details pages → Mix), once the Companion has measured it.
             if (mix != null && prefs.shows(dev.nitrate.core.details.DetailsPart.MIX)) {
-                item(key = "mix") { MixPanel(mix, Modifier.padding(horizontal = PagePadding, vertical = 12.dp)) }
+                section("mix", pageScroll) { MixPanel(mix, Modifier.padding(horizontal = PagePadding, vertical = 12.dp)) }
             }
             // An episode's page: the rest of its season (and the show's other seasons).
             if (item.kind == ItemKind.EPISODE && state.seasons.isNotEmpty()) {
-                item(key = "seasons") {
+                section("seasons", pageScroll) {
                     // One season: its name heads the row (a single chip to choose from chose nothing).
                     if (state.seasons.size > 1) SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason)
                     else state.seasons.first().let { only -> RowTitle(only.name.ifBlank { stringResource(R.string.details_rows_season_number, only.indexNumber.toString()) }) }
                 }
-                item(key = "episodes") {
+                section("episodes", pageScroll) {
                     Column {
                         // Coming down into the row lands on this episode (then the one last focused there).
                         val here = remember { FocusRequester() }
@@ -426,7 +438,7 @@ fun DetailsScreen(
 
             // A film's collection (its saga), in release order, this one marked.
             if (state.collection.isNotEmpty()) {
-                item(key = "collection") {
+                section("collection", pageScroll) {
                     Column {
                         RowTitle(stringResource(R.string.details_screen_the_collection))
                         val here = remember { FocusRequester() }
@@ -453,11 +465,7 @@ fun DetailsScreen(
                     }
                 }
             }
-            if (people.isNotEmpty() && !tabbed) {
-                // Cast as faces: a row of faces in the cast's place, under the bar (docs/design.md: read above, act below).
-                if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) item(key = "cast") { Faces(people, repository, padded = true, title = peopleTitle) }
-                else item(key = "cast") { CastRow(people, repository, peopleTitle) }
-            }
+            if (!filmCastFirst) castSection()
 
             if (state.tracks.isNotEmpty()) {
                 items(state.tracks.size, key = { "track-" + state.tracks[it].id }) { i ->
@@ -474,7 +482,7 @@ fun DetailsScreen(
                 }
             }
             if (state.albums.isNotEmpty()) {
-                item(key = "albums") {
+                section("albums", pageScroll) {
                     Column {
                         RowTitle(stringResource(R.string.details_screen_albums))
                         LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -486,7 +494,7 @@ fun DetailsScreen(
                 }
             }
             if (state.issues.isNotEmpty()) {
-                item(key = "issues") {
+                section("issues", pageScroll) {
                     Column {
                         RowTitle(stringResource(R.string.details_screen_in_this_series))
                         val start = state.issues.indexOfFirst { it.id == state.item?.id }.coerceAtLeast(0)
@@ -510,7 +518,7 @@ fun DetailsScreen(
                 }
             }
             if (state.contents.isNotEmpty()) {
-                item(key = "contents") {
+                section("contents", pageScroll) {
                     var removing by remember { mutableStateOf<MediaItem?>(null) }
                     Column {
                         RowTitle(if (canCollect) stringResource(R.string.details_screen_in_collection_removable) else stringResource(R.string.details_screen_in_collection))
@@ -541,10 +549,10 @@ fun DetailsScreen(
                 }
             }
             if (state.extras.isNotEmpty() && !tabbed) {
-                item(key = "extras") { ExtrasRow(state.extras, repository, onPlay, stringResource(R.string.details_screen_extras)) }
+                section("extras", pageScroll) { ExtrasRow(state.extras, repository, onPlay, stringResource(R.string.details_screen_extras)) }
             }
             if (state.similar.isNotEmpty() && prefs.similar && !tabbed) {
-                item(key = "similar") { SimilarRow(state.similar, repository, onOpen, stringResource(R.string.details_screen_more_like_this)) }
+                section("similar", pageScroll) { SimilarRow(state.similar, repository, onOpen, stringResource(R.string.details_screen_more_like_this)) }
             }
         }
         }
@@ -553,15 +561,46 @@ fun DetailsScreen(
 }
 
 /**
- * The page's scrolling, except that while [holding] (focus among List with preview's or Timeline's
- * episodes, set the moment focus arrives or leaves, before anything asks to be brought into sight)
- * the page holds still: the episodes scroll only within their own list.
+ * One of the page's sections. The page's own scrolling ([SectionScroll]) is for the page alone: inside a
+ * section (a row of cast, chapters) the TV's usual scrolling ([usual]) applies again.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.section(
+    key: String,
+    usual: androidx.compose.foundation.gestures.BringIntoViewSpec,
+    content: @Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Unit,
+) = item(key = key) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides usual) { content() }
+}
+
+/** Where a section the page scrolls to sits: the gap between sections, so nothing of the one above shows. */
+private val SectionTop = 32.dp
+
+/**
+ * How the page follows focus: by whole sections. Focus in the header (Play and the buttons beside it, moving
+ * along them included) keeps the page at its top; focus in a section below brings that section's top to
+ * [sectionTop] px from the screen's top, the whole of it in view where it fits. Where the focused part
+ * wouldn't be in view that way (deep in a section taller than the screen), the TV's usual scrolling
+ * ([usual]). While [holding] (focus among List with preview's or Timeline's episodes, set the moment focus
+ * arrives or leaves, before anything asks to be brought into sight) the page holds still: the episodes
+ * scroll only within their own list.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private class HoldInSight(private val usual: androidx.compose.foundation.gestures.BringIntoViewSpec) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+private class SectionScroll(
+    private val usual: androidx.compose.foundation.gestures.BringIntoViewSpec,
+    private val list: androidx.compose.foundation.lazy.LazyListState,
+    private val sectionTop: Float,
+) : androidx.compose.foundation.gestures.BringIntoViewSpec {
     var holding = false
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-        if (holding) 0f else usual.calculateScrollDistance(offset, size, containerSize)
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        if (holding) return 0f
+        // The section the focused part is in (by its middle: a focused button grows a little past its section).
+        val middle = offset + size / 2f
+        val section = list.layoutInfo.visibleItemsInfo.firstOrNull { middle >= it.offset && middle < it.offset + it.size }
+            ?: return usual.calculateScrollDistance(offset, size, containerSize)
+        val distance = if (section.index == 0) section.offset.toFloat() else section.offset - sectionTop
+        val top = offset - distance
+        return if (top >= 0f && top + size <= containerSize) distance else usual.calculateScrollDistance(offset, size, containerSize)
+    }
 }
 
 /** How long the words and buttons of a page that rests on its artwork (Artwork first) stay with nothing pressed. */

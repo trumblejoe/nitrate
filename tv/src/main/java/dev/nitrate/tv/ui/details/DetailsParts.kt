@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Card
+import dev.nitrate.tv.ui.lists.glassPanel
 import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.compose.foundation.layout.widthIn
@@ -258,10 +259,21 @@ internal fun MixPanel(report: dev.nitrate.core.playback.MixReport, modifier: Mod
     val dialogue = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.border.copy(alpha = 0.5f)
     val spoken = facts.spoken(report).text()
+    // Dark glass in the title's colour, like every panel (docs/design.md), never the theme's own surface,
+    // which on a bright theme turned the panel into a slab of its colour. Full width, so focus frames it
+    // in the theme's focus colour rather than growing it past the page's edges.
+    val tokens = dev.nitrate.tv.ui.theme.LocalThemeTokens.current
+    val corners = RoundedCornerShape(tokens.cornerLarge.dp)
+    val clear = androidx.compose.ui.graphics.Color.Transparent
     Card(
         onClick = { bodyShown.value = !bodyShown.value },
-        modifier = modifier.fillMaxWidth(),
-        colors = androidx.tv.material3.CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
+        modifier = modifier.fillMaxWidth().then(Modifier.glassPanel()),
+        shape = androidx.tv.material3.CardDefaults.shape(corners),
+        colors = androidx.tv.material3.CardDefaults.colors(containerColor = clear, focusedContainerColor = clear, pressedContainerColor = clear),
+        scale = androidx.tv.material3.CardDefaults.scale(focusedScale = 1f),
+        border = androidx.tv.material3.CardDefaults.border(
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, androidx.compose.ui.graphics.Color(tokens.focus)), shape = corners),
+        ),
     ) {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.details_mix_title), style = MaterialTheme.typography.labelLarge, color = dialogue)
