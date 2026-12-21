@@ -75,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import org.junit.Rule
 import org.junit.Test
 import dev.nitrate.core.pages.applyEverywhere
@@ -2355,6 +2356,43 @@ class TvScreenshotTest {
     @Test fun shareScript() = shoot("tv-share-script", setup = { c -> c.writing.account = c.server.currentAccountKey; c.refreshCompanionForTests() }) { c ->
         val id = androidx.compose.runtime.produceState<String?>(null) { value = c.writing.create("Title: Night Shift\n\nINT. DINER - NIGHT") }.value
         if (id != null) dev.nitrate.tv.plugins.writing.SharePanel(c.sharedWriting, id, onMessage = {}, onDone = {}, modifier = Modifier.fillMaxSize().padding(40.dp))
+    }
+
+    private val playingControls = object : dev.nitrate.core.plugins.PlaybackControls {
+        override val isPlaying = true
+        override fun togglePlay() {}
+        override fun seekBy(deltaMs: Long) {}
+        override val item get() = dev.nitrate.core.model.MediaItem(id = "m1", name = "Night Shift", kind = dev.nitrate.core.model.ItemKind.MOVIE)
+        override val positionMs = 61_000L
+    }
+
+    /** The script beside the video, as the player opens it (Ctrl+E, or Write in More). */
+    @Test fun writingBesideVideo() = shoot("tv-writing-beside-video", settleMs = 2_000) { c ->
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
+            dev.nitrate.tv.plugins.writing.WritingUi.Panel(
+                dev.nitrate.tv.plugins.core.PluginContext(c), playingControls,
+                Modifier.fillMaxWidth(0.42f).fillMaxHeight(),
+            )
+        }
+    }
+
+    /** Write in the player's controls opens the script beside the video (a Fire TV crashed doing this). */
+    @Test fun playerOpensWriting() = shoot("tv-player-writing", act = {
+        settle(1_000)
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Write")).onFirst()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(2_000)
+        check(shows("Documents")) { "the writing panel is open" }
+    }) { c ->
+        dev.nitrate.tv.ui.player.PlayerScreen(
+            c.server, c.playbackSettings, "s1e2", fromStart = true, onExit = {},
+            panels = listOf(dev.nitrate.tv.plugins.writing.WritingUi), pluginContext = dev.nitrate.tv.plugins.core.PluginContext(c),
+        )
+    }
+
+    @Test fun writingPage() = shoot("tv-writing-page", settleMs = 2_000) { c ->
+        dev.nitrate.tv.plugins.writing.WritingUi.Screen(dev.nitrate.tv.plugins.core.PluginContext(c))
     }
 
     private fun storyContext() = dev.nitrate.android.writing.StoryContext(

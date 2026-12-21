@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.BorderStroke
@@ -134,7 +135,10 @@ internal fun PlayerControls(
             // Down from the buttons opens the More panel (episodes, chapters, cast, extras, settings).
             Modifier.onPreviewKeyEvent { e ->
                 if (e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown) { onDown(); true } else false
-            }.onGloballyPositioned { onButtonsPlaced(it.boundsInRoot()) },
+            }.onGloballyPositioned { onButtonsPlaced(it.boundsInRoot()) }
+                // More buttons than fit (a panel beside the video takes 42% of the width): they keep
+                // their size and the row scrolls to the focused one, rather than squeezing the last ones.
+                .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
