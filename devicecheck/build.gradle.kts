@@ -1,7 +1,7 @@
-// The checks that run on a real Android TV or Fire TV (docs/features/device-tests.md): a small app
-// that is its own instrumentation, so it drives the test build of Nitrate (dev.nitrate.tv.check)
-// from outside with the remote's keys, whatever key or shrinking that build has. Built and published
-// by .github/workflows/device-tests.yml; installed and started by tools/device-tests/.
+// The checks that work Nitrate on an emulator or a real TV (docs/features/device-tests.md): a small app
+// that is its own instrumentation, so it drives the installed Nitrate from outside with the remote's
+// keys, whatever key or shrinking that build has. Built and published by
+// .github/workflows/device-tests.yml; installed and started by tools/device-tests/.
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -41,6 +41,7 @@ android {
 
 dependencies {
     implementation(libs.androidx.test.junit)
+    implementation(libs.androidx.test.runner)
     implementation(libs.androidx.uiautomator)
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")
