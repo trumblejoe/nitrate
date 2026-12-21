@@ -123,6 +123,7 @@ class DesktopWindowTest {
             return focused()
         }
         assertEquals("Home", press("MoveDown"), "the first arrow focuses the first thing on the page")
+        assertEquals("Search", press("MoveDown"))
         assertEquals("Remote", press("MoveDown"))
         val card = press("MoveRight")
         assertTrue(card.startsWith("Nitrate"), "right from the rail reaches the first card ($card)")
@@ -180,6 +181,7 @@ class DesktopWindowTest {
         server.serverEvents.tryEmit(dev.nitrate.core.events.ServerEvent.General("MoveDown", emptyMap()))
         waitForIdle()
         assertEquals("Home", focused(), "the first arrow focuses the first thing on the page")
+        assertEquals("Search", press(K.DirectionDown))
         assertEquals("Remote", press(K.DirectionDown))
         assertTrue(press(K.DirectionRight).startsWith("Nitrate"), "right from the rail reaches the first card")
         assertTrue(press(K.DirectionRight).startsWith("The Night Reel"), "along the row")

@@ -856,7 +856,7 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.GroupSetupPages(actions, start) {}
     }.also {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD.en())).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Every Thursday, 7:00\u202FPM, together, locked", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the summary says locked" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Every Thursday, 7:00\u202FPM, keep pace, locked", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the summary says locked" }
     }
 
     /** A group whose schedule doesn't allow playing ahead: "Opens Thursday 7pm", why, and only OK (no Watch individually). */

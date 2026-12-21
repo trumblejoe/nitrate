@@ -1012,8 +1012,8 @@ class TvScreenshotTest {
 
     /**
      * The All section laid out as [layout] (Fixed: details held at the top; Scrolling: posters fill
-     * the page): it opens on the first title, Up reaches Sort in the bar, Up again opens the menu on
-     * All (nothing on the page above the bar); then a title with a picture is focused for the shot.
+     * the page): it opens on the first title, Up reaches Sort in the bar, Up again the section
+     * switcher, and Up from there opens the menu on All; then a title with a picture is focused for the shot.
      */
     private fun browseLayoutShot(name: String, details: Boolean) = shoot(name, setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary.copy(tvGridDetails = details))
@@ -1030,7 +1030,10 @@ class TvScreenshotTest {
         check(focusedHasText("Sort")) { "Up from the first row should reach Sort; focused: ${focusedNodes()}" }
         press("up")
         settle(500)
-        check(focusedHasText("All") && menuOpen()) { "Up from the bar should open the menu on All; focused: ${focusedNodes()}" }
+        check(focusedHasDescription("Movies, All") && !menuOpen()) { "Up from the bar should reach the section switcher; focused: ${focusedNodes()}" }
+        press("up")
+        settle(500)
+        check(focusedHasText("All") && menuOpen()) { "Up from the switcher should open the menu on All; focused: ${focusedNodes()}" }
         press("back")
         settle(500)
         repeat(8) { if (!focusedHasText("Arclight")) press("left") }
@@ -5362,7 +5365,7 @@ class TvScreenshotTest {
     /** Someone's schedule change: the question with Yes focused, No and Later beside it. */
     @Test fun scheduleAsk() = shoot("tv-schedule-ask", act = {
         compose.onNode(androidx.compose.ui.test.hasText("Yes") and androidx.compose.ui.test.hasClickAction()).assertIsFocusedOrHasFocusedChild()
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Sam asks to change the schedule of The Night Reel and Nitrate to Every Thursday, 7:00\u202FPM, together. Agree?")).fetchSemanticsNodes().isNotEmpty()) { "the question" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Sam asks to change the schedule of The Night Reel and Nitrate to Every Thursday, 7:00\u202FPM, keep pace. Agree?")).fetchSemanticsNodes().isNotEmpty()) { "the question" }
     }) { c ->
         dev.nitrate.tv.ui.partners.ScheduleAskDialog((c.server as dev.nitrate.testing.FakeServer).sampleSchedulePrompt(), onLater = {}, onAnswer = {})
     }

@@ -44,7 +44,7 @@ class GroupSetupTest {
         assertEquals(s, s.next())
         assertEquals(GroupSetup.Step.SESSION, s.back()!!.step)
         s = s.copy(schedule = s.schedule.copy(together = true))
-        assertEquals("The Bear and Severance · Binge, together", s.summary)
+        assertEquals("The Bear and Severance · Binge, keep pace", s.summary)
         assertEquals(GroupSchedule.TOGETHER_ON, s.schedule.togetherNote)
     }
 

@@ -51,17 +51,17 @@ class ScheduleNewsTest {
         val n = ScheduleNews.decode(ask)!!
         val p = assertNotNull(SchedulePrompt.of(n))
         assertTrue(p.asks)
-        assertEquals("sam asks to change the schedule of The Bear and Severance to Every Thursday, 7:00 PM, together, Group Watch Session Fridays at 9:00 PM. Agree?", p.text?.english())
+        assertEquals("sam asks to change the schedule of The Bear and Severance to Every Thursday, 7:00 PM, keep pace, Group Watch Session Fridays at 9:00 PM. Agree?", p.text?.english())
         // Never the asker's own.
         assertNull(SchedulePrompt.of(n.copy(fromMe = true)))
 
         val passed = SchedulePrompt.of(n.copy(kind = ScheduleNews.DONE, outcome = ScheduleNews.PASSED, current = n.proposed))!!
         assertFalse(passed.asks)
-        assertEquals("The schedule of The Bear and Severance changed to Every Thursday, 7:00 PM, together, Group Watch Session Fridays at 9:00 PM.", passed.text?.english())
+        assertEquals("The schedule of The Bear and Severance changed to Every Thursday, 7:00 PM, keep pace, Group Watch Session Fridays at 9:00 PM.", passed.text?.english())
         val failed = SchedulePrompt.of(n.copy(kind = ScheduleNews.DONE, outcome = ScheduleNews.FAILED))!!
         assertEquals("Not enough of the group agreed to sam's change. The schedule of The Bear and Severance stays Binge.", failed.text?.english())
         val lapsed = SchedulePrompt.of(n.copy(kind = ScheduleNews.DONE, outcome = ScheduleNews.LAPSED, current = GroupSchedule(GroupSchedule.DAYS2, hour = 20)))!!
-        assertEquals("The change to Every Thursday, 7:00 PM, together, Group Watch Session Fridays at 9:00 PM lapsed after 7 days. The schedule of The Bear and Severance stays Every 2 days, 8:00 PM.", lapsed.text?.english())
+        assertEquals("The change to Every Thursday, 7:00 PM, keep pace, Group Watch Session Fridays at 9:00 PM lapsed after 7 days. The schedule of The Bear and Severance stays Every 2 days, 8:00 PM.", lapsed.text?.english())
     }
 
     @Test
