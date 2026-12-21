@@ -20,10 +20,8 @@ import kotlin.math.round
  * two lines either side, and a speech split across pages says "(MORE)" and starts again under the
  * name with "(CONT'D)".
  *
- * Uses the PDF standard Courier fonts when the text is all WinAnsi (Latin letters, accents and
- * typographic punctuation). Text with other letters (Greek, Cyrillic, more of Latin) embeds the
- * font given in [Options.font] (the apps give Noto Sans Mono, which has Courier's widths), only the
- * glyphs used; letters that font hasn't got print as "?".
+ * Uses the PDF standard Courier fonts with WinAnsi: English, accented Latin letters and
+ * typographic punctuation (curly quotes, dashes, ellipses); other letters print as "?".
  *
  * [Options] chooses A4 paper (57 lines a page) instead of US Letter, numbers every scene, adds
  * "(CONT'D)" when a character speaks again after action in the same scene, and marks a revision.
@@ -42,8 +40,7 @@ object ScreenplayPdf {
      * How a PDF is printed: [paper]; [sceneNumbers] numbers every scene in both margins (a
      * heading's own `#12A#` wins); [continueds] adds "(CONT'D)" after a name that speaks again
      * after action in the same scene; [revision] marks a revision's changes, on every page or,
-     * with [revisedPagesOnly], on only the pages with changes; [font] is a TrueType font with
-     * Courier's widths, embedded when the text needs letters outside WinAnsi.
+     * with [revisedPagesOnly], on only the pages with changes.
      */
     data class Options(
         val paper: Paper = Paper.LETTER,
@@ -51,12 +48,7 @@ object ScreenplayPdf {
         val continueds: Boolean = false,
         val revision: Revision? = null,
         val revisedPagesOnly: Boolean = false,
-        val font: ByteArray? = null,
-    ) {
-        override fun equals(other: Any?) = other is Options && paper == other.paper && sceneNumbers == other.sceneNumbers &&
-            continueds == other.continueds && revision == other.revision && revisedPagesOnly == other.revisedPagesOnly && font === other.font
-        override fun hashCode() = listOf(paper, sceneNumbers, continueds, revision, revisedPagesOnly).hashCode()
-    }
+    )
 
     private const val INCH = 72.0
     private const val CHAR_W = 7.2
@@ -92,16 +84,6 @@ object ScreenplayPdf {
 
     internal data class Layout(val titlePage: List<Row>?, val pages: List<List<Row>>)
 
-    /** Whether [fountain] has letters the standard Courier fonts can't print (so a font is embedded when one is given). */
-    fun needsFont(fountain: String): Boolean {
-        var i = 0
-        while (i < fountain.length) {
-            val c = fountain[i++]
-            if (c.code >= 0x80 && c.code !in 0xA0..0xFF && c !in WIN_ANSI_HIGH) return true
-        }
-        return false
-    }
-
     /**
      * A revision to mark: [label] at the top of every page ("Blue Revision (12/21/26)") and an
      * asterisk in the right margin beside every printed line from [changedLines] (0-based lines of
@@ -118,8 +100,7 @@ object ScreenplayPdf {
             pages = pages.filter { (_, rows) -> rows.any { row -> row.pieces.isNotEmpty() && row.lines.any { it in revision.changedLines } } }
         }
         val all = (if (layout.titlePage != null && !(revision != null && options.revisedPagesOnly)) listOf(0 to layout.titlePage) else emptyList()) + pages
-        val font = options.font?.takeIf { needsFont(fountain) }?.let { runCatching { TrueType(it) }.getOrNull() }
-        return write(all, Scripts.titleOf(fountain).orEmpty(), options.paper, revision, font)
+        return write(all, Scripts.titleOf(fountain).orEmpty(), options.paper, revision)
     }
 
     /**
@@ -545,16 +526,8 @@ object ScreenplayPdf {
 
     // ---- The PDF file --------------------------------------------------------------------------
 
-    /** The embedded font while writing: the glyph each code point printed uses. */
-    private class Embedded(val font: TrueType) {
-        val used = linkedMapOf<Int, Int>()
-        private val question = font.glyph('?'.code)
-        fun glyph(cp: Int): Int = used.getOrPut(cp) { font.glyph(cp).takeIf { it != 0 } ?: question }
-    }
-
     /** Writes [pages] (page number to rows; 0 is the title page). */
-    private fun write(pages: List<Pair<Int, List<Row>>>, title: String, paper: Paper, revision: Revision?, font: TrueType?): ByteArray {
-        val embedded = font?.let(::Embedded)
+    private fun write(pages: List<Pair<Int, List<Row>>>, title: String, paper: Paper, revision: Revision?): ByteArray {
         val out = StringBuilder()
         val offsets = mutableListOf<Int>()
         fun obj(body: String) {
@@ -563,39 +536,37 @@ object ScreenplayPdf {
         }
         out.append("%PDF-1.4\n")
         val pageIds = pages.indices.map { 8 + it * 2 }
-        val fontId = 8 + pages.size * 2
         obj("<< /Type /Catalog /Pages 2 0 R >>")
         obj("<< /Type /Pages /Kids [${pageIds.joinToString(" ") { "$it 0 R" }}] /Count ${pages.size} >>")
         for (name in listOf("Courier", "Courier-Bold", "Courier-Oblique", "Courier-BoldOblique")) {
             obj("<< /Type /Font /Subtype /Type1 /BaseFont /$name /Encoding /WinAnsiEncoding >>")
         }
         obj("<< /Title ${utf16(title)} /Creator (Nitrate) >>")
-        val fonts = if (embedded != null) "/F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 $fontId 0 R" else "/F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R"
+        val fonts = "/F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R"
         val markX = revisionMarkX(paper)
         for ((n, page) in pages.withIndex()) {
             val (number, rows) = page
             val content = StringBuilder()
             for ((line, row) in rows.withIndex()) {
                 val baseline = paper.height - TOP - line * LINE_H - 9
-                for (piece in row.pieces) drawPiece(content, piece, baseline, embedded)
+                for (piece in row.pieces) drawPiece(content, piece, baseline)
                 // A changed line: an asterisk in the right margin, past the scene numbers.
                 if (revision != null && number > 0 && row.pieces.isNotEmpty() && row.lines.any { it in revision.changedLines }) {
-                    drawPiece(content, Piece(markX, listOf(Run("*"))), baseline, embedded)
+                    drawPiece(content, Piece(markX, listOf(Run("*"))), baseline)
                 }
             }
             val header = paper.height - 0.5 * INCH - 9
             val label = if (number > 1) "$number." else ""
-            if (label.isNotEmpty()) drawPiece(content, Piece(RIGHT - label.length * CHAR_W, listOf(Run(label))), header, embedded)
+            if (label.isNotEmpty()) drawPiece(content, Piece(RIGHT - label.length * CHAR_W, listOf(Run(label))), header)
             if (revision != null && number > 0) {
                 // The revision at the top of every page, to the left of the page number.
                 val text = revision.label
                 val end = RIGHT - (if (label.isEmpty()) 0.0 else (label.length + 3) * CHAR_W)
-                drawPiece(content, Piece(end - text.length * CHAR_W, listOf(Run(text))), header, embedded)
+                drawPiece(content, Piece(end - text.length * CHAR_W, listOf(Run(text))), header)
             }
             obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(paper.width)} ${num(paper.height)}] /Resources << /Font << $fonts >> >> /Contents ${pageIds[n] + 1} 0 R >>")
             obj("<< /Length ${content.length} >>\nstream\n$content\nendstream")
         }
-        if (embedded != null) writeFont(embedded, ::obj, fontId)
         val xref = out.length
         out.append("xref\n0 ").append(offsets.size + 1).append("\n0000000000 65535 f \n")
         for (o in offsets) out.append(o.toString().padStart(10, '0')).append(" 00000 n \n")
@@ -604,85 +575,19 @@ object ScreenplayPdf {
         return out.toString().encodeToByteArray()
     }
 
-    /**
-     * The embedded font as five objects from [id]: a Type 0 font over a TrueType CID font whose
-     * character ids are glyph ids, its descriptor, the subset font file (hex, so the file stays
-     * ASCII) and the map back to Unicode, so text can be copied and searched.
-     */
-    private fun writeFont(e: Embedded, obj: (String) -> Unit, id: Int) {
-        val f = e.font
-        val scale = 1000.0 / f.unitsPerEm
-        fun em(v: Int) = num(v * scale)
-        val name = "NTRATE+NotoSansMono" // English on purpose: the PDF's font name
-        obj("<< /Type /Font /Subtype /Type0 /BaseFont /$name /Encoding /Identity-H /DescendantFonts [${id + 1} 0 R] /ToUnicode ${id + 4} 0 R >>")
-        obj("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /$name /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${id + 2} 0 R /DW 600 /CIDToGIDMap /Identity >>")
-        obj(
-            "<< /Type /FontDescriptor /FontName /$name /Flags 33 /FontBBox [${f.bbox.joinToString(" ") { em(it) }}] /ItalicAngle 0 " +
-                "/Ascent ${em(f.ascent)} /Descent ${em(f.descent)} /CapHeight ${em(f.capHeight)} /StemV 80 /FontFile2 ${id + 3} 0 R >>",
-        )
-        val file = f.subset(e.used.values.toSet())
-        val hex = StringBuilder(file.size * 2 + file.size / 32 + 2)
-        for ((k, b) in file.withIndex()) {
-            val v = b.toInt() and 0xff
-            hex.append(HEX[v shr 4]).append(HEX[v and 15])
-            if (k % 64 == 63) hex.append('\n')
-        }
-        hex.append('>')
-        obj("<< /Length ${hex.length} /Length1 ${file.size} /Filter /ASCIIHexDecode >>\nstream\n$hex\nendstream")
-        val cmap = StringBuilder()
-        cmap.append("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n")
-        cmap.append("/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n")
-        cmap.append("1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n")
-        val pairs = e.used.entries.filter { it.value != 0 }.distinctBy { it.value }
-        for (chunk in pairs.chunked(100)) {
-            cmap.append(chunk.size).append(" beginbfchar\n")
-            for ((cp, g) in chunk) cmap.append('<').append(hex4(g)).append("> <").append(utf16Hex(cp)).append(">\n")
-            cmap.append("endbfchar\n")
-        }
-        cmap.append("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend")
-        obj("<< /Length ${cmap.length} >>\nstream\n$cmap\nendstream")
-    }
-
-    private const val HEX = "0123456789ABCDEF"
-    private fun hex4(v: Int) = buildString { for (shift in intArrayOf(12, 8, 4, 0)) append(HEX[(v shr shift) and 15]) }
-    private fun utf16Hex(cp: Int): String =
-        if (cp < 0x10000) hex4(cp) else (cp - 0x10000).let { hex4(0xD800 + (it shr 10)) + hex4(0xDC00 + (it and 0x3FF)) }
-
-    private fun drawPiece(content: StringBuilder, piece: Piece, baseline: Double, embedded: Embedded?) {
+    private fun drawPiece(content: StringBuilder, piece: Piece, baseline: Double) {
         var x = piece.x
         for (run in piece.runs) {
             if (run.text.isEmpty()) continue
             val width = run.text.length * CHAR_W
-            if (embedded != null) {
-                // One font for everything: bold drawn with an outline, italic slanted.
-                content.append("BT /F5 ").append(FONT_SIZE).append(" Tf ")
-                if (run.bold) content.append("2 Tr 0.5 w ")
-                if (run.italic) content.append("1 0 0.2 1 ") else content.append("1 0 0 1 ")
-                content.append(num(x)).append(' ').append(num(baseline)).append(" Tm <")
-                var i = 0
-                val t = run.text
-                while (i < t.length) {
-                    val c = t[i]
-                    val cp = if (c.isHighSurrogate() && i + 1 < t.length && t[i + 1].isLowSurrogate()) {
-                        i++
-                        0x10000 + ((c.code - 0xD800) shl 10) + (t[i].code - 0xDC00)
-                    } else c.code
-                    i++
-                    content.append(hex4(embedded.glyph(cp)))
-                }
-                content.append("> Tj ")
-                if (run.bold) content.append("0 Tr ")
-                content.append("ET\n")
-            } else {
-                val font = when {
-                    run.bold && run.italic -> "F4"
-                    run.bold -> "F2"
-                    run.italic -> "F3"
-                    else -> "F1"
-                }
-                content.append("BT /").append(font).append(' ').append(FONT_SIZE).append(" Tf ")
-                    .append(num(x)).append(' ').append(num(baseline)).append(" Td ").append(pdfText(run.text)).append(" Tj ET\n")
+            val font = when {
+                run.bold && run.italic -> "F4"
+                run.bold -> "F2"
+                run.italic -> "F3"
+                else -> "F1"
             }
+            content.append("BT /").append(font).append(' ').append(FONT_SIZE).append(" Tf ")
+                .append(num(x)).append(' ').append(num(baseline)).append(" Td ").append(pdfText(run.text)).append(" Tj ET\n")
             if (run.underline) {
                 content.append("0.6 w ").append(num(x)).append(' ').append(num(baseline - 2)).append(" m ")
                     .append(num(x + width)).append(' ').append(num(baseline - 2)).append(" l S\n")

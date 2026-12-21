@@ -160,8 +160,6 @@ class ScreenplayPdfTest {
         assertTrue(ExportFormat.PDF.bytes("It\u2019s \u201Cfine\u201D.").decodeToString().contains("(It\\222s \\223fine\\224.) Tj"))
     }
 
-    private val font by lazy { java.io.File("../app-core/src/commonMain/composeResources/files/fonts/NotoSansMono-Regular.ttf").readBytes() }
-
     @Test
     fun `A4 pages hold 57 lines and are A4 sized`() {
         val script = (1..140).joinToString("\n\n") { "Line $it." }
@@ -208,34 +206,5 @@ class ScreenplayPdfTest {
         val page = ScreenplayPdf.pagesOf(text)[changed]
         assertTrue(pdf.contains("($page.) Tj"))
         assertTrue(pdf.contains("(Blue Revision) Tj"))
-    }
-
-    @Test
-    fun `other alphabets embed the font, subset, with a map back to Unicode`() {
-        val text = "INT. КВАРТИРА - ДЕНЬ\n\nΑλέξης enters. Łukasz waves.\n\n日本"
-        assertTrue(ScreenplayPdf.needsFont(text))
-        assertFalse(ScreenplayPdf.needsFont("Caf\u00e9 \u201Cfine\u201D \u2014 ok"))
-        val bytes = ScreenplayPdf.export(text, ScreenplayPdf.Options(font = font))
-        val pdf = bytes.decodeToString()
-        assertTrue(bytes.all { it >= 0 })
-        assertTrue(pdf.contains("/Subtype /Type0") && pdf.contains("/CIDFontType2") && pdf.contains("/FontFile2") && pdf.contains("/ToUnicode"))
-        assertTrue(bytes.size < font.size) // only the glyphs used
-        // Cyrillic К (U+041A) maps back from its glyph.
-        val tt = TrueType(font)
-        val k = tt.glyph(0x041A)
-        assertTrue(k != 0)
-        assertTrue(pdf.contains("<${k.toString(16).uppercase().padStart(4, '0')}> <041A>"))
-        // Without a font (or with text Courier can print) nothing is embedded.
-        assertFalse(ScreenplayPdf.export(text).decodeToString().contains("/Type0"))
-        assertFalse(ScreenplayPdf.export("Plain.", ScreenplayPdf.Options(font = font)).decodeToString().contains("/Type0"))
-    }
-
-    @Test
-    fun `the subset font is a readable TrueType file`() {
-        val tt = TrueType(font)
-        val glyphs = "Αλέξης".map { tt.glyph(it.code) }.toSet()
-        val subset = TrueType(tt.subset(glyphs))
-        assertEquals(tt.glyphCount, subset.glyphCount)
-        assertEquals(1000, subset.unitsPerEm)
     }
 }

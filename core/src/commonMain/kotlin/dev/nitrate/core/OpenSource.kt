@@ -45,10 +45,6 @@ object OpenSource {
             note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
         ),
         OpenSourceComponent(
-            "Noto Sans Mono", "SIL Open Font License 1.1", "OFL-notosansmono.txt", "https://github.com/notofonts/latin-greek-cyrillic",
-            note = "Typeface embedded in screenplay PDFs that use letters outside Courier's (only the glyphs used), unchanged.",
-        ),
-        OpenSourceComponent(
             "Noto Serif", "SIL Open Font License 1.1", "OFL-notoserif.txt", "https://github.com/notofonts/latin-greek-cyrillic",
             note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
         ),
