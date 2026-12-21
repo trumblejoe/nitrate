@@ -230,11 +230,16 @@ import dev.nitrate.mobile.ui.res.settings_pages_quality_mobile
 import dev.nitrate.mobile.ui.res.settings_pages_recap_detail
 import dev.nitrate.mobile.ui.res.settings_pages_recap_playlists
 import dev.nitrate.mobile.ui.res.settings_pages_recap_shows
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_brand
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_brand_automatic
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_brand_automatic_found
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_brand_found
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_brand_other
 import dev.nitrate.mobile.ui.res.settings_pages_receiver_model
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_enter
 import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_none
 import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_not_set
 import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_on_network
-import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_search
 import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_searching
 import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_use
 import dev.nitrate.mobile.ui.res.settings_pages_remote_device
@@ -1368,6 +1373,7 @@ internal fun ScriptSyncSettings(actions: AppActions) {
  * ([dev.nitrate.core.playback.Equipment]). The brand is found where the HDMI name or the network
  * says, else chosen; the model is optional, typed or found on the network. Kept per output.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ReceiverModelLine(
     playback: PlaybackSettings,

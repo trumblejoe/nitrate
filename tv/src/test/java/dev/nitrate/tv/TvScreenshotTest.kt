@@ -4320,7 +4320,11 @@ class TvScreenshotTest {
         androidx.compose.foundation.layout.Column(Modifier.padding(48.dp).focusRequester(first).focusGroup()) {
             dev.nitrate.tv.ui.settings.ReceiverModelRow(settings, output, { f -> scope.launch { c.playbackSettings.update(f) } })
         }
-        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            // Two lines to choose between: laid out first.
+            androidx.compose.runtime.withFrameNanos {}
+            runCatching { first.requestFocus() }
+        }
     }
 
     /** How to set it up: through a Denon receiver, its own 4K setting named, each step reached with the D-pad. */
@@ -4463,7 +4467,11 @@ class TvScreenshotTest {
                 },
             )
         }
-        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            // Two lines to choose between: laid out first.
+            androidx.compose.runtime.withFrameNanos {}
+            runCatching { first.requestFocus() }
+        }
     }
 
     /** Travelling: the quality away from home (Auto by default) and lowering it by itself, reached with the D-pad. */
