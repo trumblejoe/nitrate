@@ -1,6 +1,7 @@
 using System.Net.Mime;
 using Jellyfin.Data;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
 using Jellyfin.Database.Implementations.Enums;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Nitrate.Companion.Insights;
+using Nitrate.Companion.Space;
 
 namespace Nitrate.Companion.Api;
 
@@ -28,14 +30,16 @@ public class ServerStatsController : ControllerBase
     private readonly PeopleRecords _records;
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
+    private readonly SpaceKeeper _space;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of the <see cref="ServerStatsController"/> class.</summary>
-    public ServerStatsController(PeopleRecords records, ILibraryManager library, IUserManager users, TimeProvider time)
+    public ServerStatsController(PeopleRecords records, ILibraryManager library, IUserManager users, SpaceKeeper space, TimeProvider time)
     {
         _records = records;
         _library = library;
         _users = users;
+        _space = space;
         _time = time;
     }
 
@@ -44,9 +48,25 @@ public class ServerStatsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ServerStats>> Get([FromQuery] int days = 30, [FromQuery] int offsetMinutes = 0, CancellationToken cancellationToken = default) =>
-        IsAdmin()
+        Admin() is not null
             ? Ok(await Task.Run(() => Build(Math.Clamp(days, 0, 3_660), Math.Clamp(offsetMinutes, -14 * 60, 14 * 60) * 60_000L), cancellationToken).ConfigureAwait(false))
             : StatusCode(StatusCodes.Status403Forbidden);
+
+    /// <summary>How much of each library and genre gets watched, what became of new titles, and the shows people stopped watching (feature <c>libraryuse</c>).</summary>
+    [HttpGet("Library")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<LibraryUse>> Library(CancellationToken cancellationToken = default) =>
+        Admin() is { } user
+            ? Ok(await Task.Run(() => BuildUse(user), cancellationToken).ConfigureAwait(false))
+            : StatusCode(StatusCodes.Status403Forbidden);
+
+    private LibraryUse BuildUse(User user)
+    {
+        var now = _time.GetUtcNow().ToUnixTimeMilliseconds();
+        var (libraries, watches) = _space.Everything(user);
+        return LibraryUseBuilder.Build(libraries, watches, _records.EveryonesSittings(0, now + 1), _records.FirstSitting(), now);
+    }
 
     private ServerStats Build(int days, long offsetMs)
     {
@@ -64,7 +84,7 @@ public class ServerStatsController : ControllerBase
             .DistinctBy(e => e.Id)
             .ToDictionary(e => e.Id, e => e.SeriesId);
 
-    private bool IsAdmin() =>
-        Guid.TryParse(User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value, out var id)
-        && _users.GetUserById(id) is { } user && user.HasPermission(PermissionKind.IsAdministrator);
+    private User? Admin() =>
+        Guid.TryParse(base.User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value, out var id)
+        && _users.GetUserById(id) is { } user && user.HasPermission(PermissionKind.IsAdministrator) ? user : null;
 }

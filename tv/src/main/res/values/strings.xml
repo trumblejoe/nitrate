@@ -360,5 +360,25 @@
     <string name="server_stats_no_titles">No film or show was watched by more than one person.</string>
     <string name="server_stats_note">Recorded by Nitrate Companion since %1$s, from every Jellyfin app: videos only, viewings of a minute or more, with pauses left out. Titles only one person watched are part of the totals but are not listed.</string>
     <string name="settings_hub_server_stats">Server stats</string>
-    <string name="settings_hub_server_stats_detail">Hours watched, busiest times and most watched titles</string>
+    <string name="settings_hub_server_stats_detail">Hours watched, busiest times, most watched titles and library use</string>
+    <!-- Server stats, Library use -->
+    <string name="library_use_libraries">Libraries</string>
+    <string name="library_use_libraries_detail">Films and shows anyone has watched. One episode is enough for a show.</string>
+    <string name="library_use_free_space">Free up space</string>
+    <string name="library_use_additions">New additions</string>
+    <string name="library_use_additions_detail">Titles added since %1$s that have been here for at least a month.</string>
+    <string name="library_use_no_additions">There are no new titles to report yet. Each one is counted once it has been in the library for a month.</string>
+    <string name="library_use_genres">Genres</string>
+    <string name="library_use_genres_detail">Genres with at least five titles.</string>
+    <string name="library_use_stopped">Shows people stopped watching</string>
+    <string name="library_use_stopped_detail">Not continued for three months, with at least three more episodes available. A show is listed only when at least two people stopped.</string>
+    <string name="library_use_no_stopped">No show has been left unfinished by more than one person.</string>
+    <string name="library_use_key_recent">Past year</string>
+    <string name="library_use_key_earlier">Before that</string>
+    <string name="library_use_key_never">Never</string>
+    <string name="library_use_key_soon">Within a month</string>
+    <string name="library_use_key_later">Later</string>
+    <string name="library_use_key_not_yet">Not yet</string>
+    <string name="library_use_reading">Counting what has been watched. A large library can take a minute…</string>
+    <string name="library_use_none">There are no films or shows in the libraries your account can see.</string>
 </resources>

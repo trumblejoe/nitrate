@@ -1862,6 +1862,13 @@ class AppContainer(
     suspend fun serverStats(period: dev.nitrate.core.stats.StatsPeriod): dev.nitrate.core.stats.ServerStats =
         server.serverStats(period.days).also { lastServerStats = period to it }
 
+    /** The last Library use (Server stats' other part), kept while the app runs (admins; Companion feature `libraryuse`). */
+    var lastLibraryUse: dev.nitrate.core.stats.LibraryUse? = null
+        private set
+
+    /** How much of the libraries gets watched (kept as [lastLibraryUse]). */
+    suspend fun libraryUse(): dev.nitrate.core.stats.LibraryUse = server.libraryUse().also { lastLibraryUse = it }
+
     /** The last Free up space list, kept while the app runs (admins; Companion feature `space`). */
     var lastSpace: Pair<dev.nitrate.core.admin.SpaceAsk, dev.nitrate.core.admin.SpaceOverview>? = null
         private set

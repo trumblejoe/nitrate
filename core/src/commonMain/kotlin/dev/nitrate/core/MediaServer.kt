@@ -714,6 +714,9 @@ interface MediaServer {
     /** What the whole server watched in the last [days] days (0: all of the record), as totals (Companion feature `serverstats`, admins). */
     suspend fun serverStats(days: Int): dev.nitrate.core.stats.ServerStats = unsupported()
 
+    /** How much of the libraries gets watched, as totals (Companion feature `libraryuse`, admins). */
+    suspend fun libraryUse(): dev.nitrate.core.stats.LibraryUse = unsupported()
+
     /** Free up space (Companion feature `space`, admins): what nobody has watched for a long time and nobody is keeping, biggest first. */
     suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview = unsupported()
 

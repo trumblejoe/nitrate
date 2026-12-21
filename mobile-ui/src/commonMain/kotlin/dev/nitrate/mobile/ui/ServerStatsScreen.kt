@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -35,10 +37,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
+import dev.nitrate.core.admin.SpaceOverview
 import dev.nitrate.core.model.AirDates
+import dev.nitrate.core.stats.GenreOrder
+import dev.nitrate.core.stats.LibraryUse
 import dev.nitrate.core.stats.ServerStats
 import dev.nitrate.core.stats.StatsOrder
+import dev.nitrate.core.stats.StatsPart
 import dev.nitrate.core.stats.StatsPeriod
+import dev.nitrate.core.stats.UseSplit
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.companion_required
 import dev.nitrate.mobile.ui.res.server_stats_title
@@ -59,9 +66,31 @@ import dev.nitrate.mobile.ui.res.server_stats_when_detail
 import dev.nitrate.mobile.ui.res.server_stats_most_watched
 import dev.nitrate.mobile.ui.res.server_stats_no_titles
 import dev.nitrate.mobile.ui.res.server_stats_note
+import dev.nitrate.mobile.ui.res.library_use_libraries
+import dev.nitrate.mobile.ui.res.library_use_libraries_detail
+import dev.nitrate.mobile.ui.res.library_use_free_space
+import dev.nitrate.mobile.ui.res.library_use_additions
+import dev.nitrate.mobile.ui.res.library_use_additions_detail
+import dev.nitrate.mobile.ui.res.library_use_no_additions
+import dev.nitrate.mobile.ui.res.library_use_genres
+import dev.nitrate.mobile.ui.res.library_use_genres_detail
+import dev.nitrate.mobile.ui.res.library_use_stopped
+import dev.nitrate.mobile.ui.res.library_use_stopped_detail
+import dev.nitrate.mobile.ui.res.library_use_no_stopped
+import dev.nitrate.mobile.ui.res.library_use_key_recent
+import dev.nitrate.mobile.ui.res.library_use_key_earlier
+import dev.nitrate.mobile.ui.res.library_use_key_never
+import dev.nitrate.mobile.ui.res.library_use_key_soon
+import dev.nitrate.mobile.ui.res.library_use_key_later
+import dev.nitrate.mobile.ui.res.library_use_key_not_yet
+import dev.nitrate.mobile.ui.res.library_use_reading
+import dev.nitrate.mobile.ui.res.library_use_none
 import dev.nitrate.showviews.TimeBars
+import dev.nitrate.showviews.UseBar
+import dev.nitrate.showviews.UseKey
 import dev.nitrate.showviews.WeekGrid
 import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -71,21 +100,33 @@ private const val DAY_MS = 86_400_000L
 /**
  * Settings → Tools → Server stats (admins, Companion feature `serverstats`): what the whole server
  * watched, as totals: never who, nor a title only one person watched. A tap on a bar reads its
- * time; a title opens its page.
+ * time; a title opens its page. Its other part, Library use (feature `libraryuse`), is how much of
+ * the libraries gets watched.
  */
 @Composable
 fun ServerStatsScreen(actions: AppActions) {
     val container = actions.container
     val companion by container.companion.collectAsState()
     val available = companion?.features?.contains(ServerStats.FEATURE) == true
+    val hasUse = available && companion?.features?.contains(LibraryUse.FEATURE) == true
+    var chosenPart by rememberSaveable { mutableStateOf(StatsPart.VIEWING) }
+    val part = if (hasUse) chosenPart else StatsPart.VIEWING
+    var genreOrder by rememberSaveable { mutableStateOf(GenreOrder.LEAST_WATCHED) }
+    var use by remember { mutableStateOf(container.lastLibraryUse) }
     var period by rememberSaveable { mutableStateOf(container.lastServerStats?.first ?: StatsPeriod.MONTH) }
     var order by rememberSaveable { mutableStateOf(StatsOrder.TIME) }
     var shown by remember { mutableStateOf(container.lastServerStats) }
     var error by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    LaunchedEffect(available, period, tries) {
+    LaunchedEffect(available, part, period, tries) {
         if (!available) return@LaunchedEffect
         error = null
+        if (part == StatsPart.LIBRARY) {
+            runCatching { container.libraryUse() }
+                .onSuccess { use = it }
+                .onFailure { if (it is CancellationException) throw it; error = getString(Res.string.server_stats_failed, it.said() ?: it::class.simpleName.orEmpty()) }
+            return@LaunchedEffect
+        }
         // What was read last stays while the same period is read again.
         if (shown?.first != period) shown = null
         runCatching { container.serverStats(period) }
@@ -103,15 +144,29 @@ fun ServerStatsScreen(actions: AppActions) {
                     return@Part
                 }
                 Text(stringResource(Res.string.server_stats_intro), style = MaterialTheme.typography.bodySmall, color = quiet)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (hasUse) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatsPart.entries.forEach { p -> FilterChip(part == p, { chosenPart = p }, label = { Text(p.label.text()) }) }
+                }
+                if (part == StatsPart.VIEWING) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatsPeriod.entries.forEach { p -> FilterChip(period == p, { period = p }, label = { Text(p.label.text()) }) }
                 }
-                if (shown == null && error == null) Text(stringResource(Res.string.server_stats_reading), color = quiet)
+                if (error == null && (if (part == StatsPart.LIBRARY) use == null else shown == null)) {
+                    Text(stringResource(if (part == StatsPart.LIBRARY) Res.string.library_use_reading else Res.string.server_stats_reading), color = quiet)
+                }
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = { tries++ }) { Text(stringResource(Res.string.server_stats_try_again)) }
                 }
             }
+        }
+        if (part == StatsPart.LIBRARY) {
+            use?.let {
+                libraryUse(
+                    it, genreOrder, { o -> genreOrder = o }, onOpen = { id -> actions.nav.navigate(DetailsRoute(id)) },
+                    onFreeSpace = { actions.nav.navigate(FreeSpaceRoute) }.takeIf { companion?.features?.contains(SpaceOverview.FEATURE) == true },
+                )
+            }
+            return@LazyColumn
         }
         val (of, s) = shown?.takeIf { available } ?: return@LazyColumn
         if (s.viewings == 0) {
@@ -174,6 +229,75 @@ fun ServerStatsScreen(actions: AppActions) {
         s.recordedSinceMs?.let { since ->
             item("note") { Part { Text(stringResource(Res.string.server_stats_note, AirDates.full(since).text()), style = MaterialTheme.typography.bodySmall, color = quiet) } }
         }
+    }
+}
+
+/** How much of each library gets watched, what became of new titles, the genres, and the shows people stopped watching. */
+private fun LazyListScope.libraryUse(u: LibraryUse, order: GenreOrder, onOrder: (GenreOrder) -> Unit, onOpen: (String) -> Unit, onFreeSpace: (() -> Unit)?) {
+    if (u.libraries.isEmpty()) {
+        item("use/none") { Part { Text(stringResource(Res.string.library_use_none)) } }
+        return
+    }
+    val watched = listOf(Res.string.library_use_key_recent, Res.string.library_use_key_earlier, Res.string.library_use_key_never)
+    item("use/libraries") {
+        Part {
+            UseHead(stringResource(Res.string.library_use_libraries), stringResource(Res.string.library_use_libraries_detail), watched)
+            u.libraries.forEach { Use(it.name, it.size.text(), it.said.text(), it) }
+            onFreeSpace?.let { OutlinedButton(onClick = it) { Text(stringResource(Res.string.library_use_free_space)) } }
+        }
+    }
+    item("use/additions") {
+        Part {
+            val since = u.addedSinceMs
+            if (u.additions.isEmpty() || since == null) UseHead(stringResource(Res.string.library_use_additions), stringResource(Res.string.library_use_no_additions), emptyList())
+            else {
+                UseHead(
+                    stringResource(Res.string.library_use_additions), stringResource(Res.string.library_use_additions_detail, AirDates.full(since).text()),
+                    listOf(Res.string.library_use_key_soon, Res.string.library_use_key_later, Res.string.library_use_key_not_yet),
+                )
+                u.additions.forEach { Use(it.name.text(), null, it.said.text(), it) }
+            }
+        }
+    }
+    if (u.genres.isNotEmpty()) item("use/genres") {
+        Part {
+            UseHead(stringResource(Res.string.library_use_genres), stringResource(Res.string.library_use_genres_detail), watched)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GenreOrder.entries.forEach { o -> FilterChip(order == o, { onOrder(o) }, label = { Text(o.label.text()) }) }
+            }
+            u.genres(order).forEach { Use(it.name, it.size.text(), it.said.text(), it) }
+        }
+    }
+    item("use/stopped") {
+        Part { UseHead(stringResource(Res.string.library_use_stopped), stringResource(if (u.stopped.isEmpty()) Res.string.library_use_no_stopped else Res.string.library_use_stopped_detail), emptyList()) }
+    }
+    items(u.stopped, key = { "use/stopped/${it.id}" }) { t ->
+        Column(Modifier.fillMaxWidth().pressable({ onOpen(t.id) }).padding(horizontal = ScreenPadding, vertical = 8.dp)) {
+            Text(t.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(t.detail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun UseHead(title: String, detail: String, key: List<StringResource>) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Heading(title)
+    Text(detail, style = MaterialTheme.typography.bodySmall, color = quiet)
+    if (key.isNotEmpty()) UseKey(key.map { stringResource(it) }, accentColor(), quiet.copy(alpha = 0.25f), MaterialTheme.typography.labelSmall.copy(color = quiet))
+}
+
+/** One library, genre or kind of new title: its name, its bar and the shares in words. */
+@Composable
+private fun Use(name: String, size: String?, said: String, split: UseSplit) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            size?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = quiet) }
+        }
+        UseBar(split, accentColor(), quiet.copy(alpha = 0.25f), height = 10.dp)
+        Text(said, style = MaterialTheme.typography.bodySmall, color = quiet)
     }
 }
 

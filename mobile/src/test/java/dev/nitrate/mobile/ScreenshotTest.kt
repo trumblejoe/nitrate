@@ -586,6 +586,23 @@ class ScreenshotTest {
         bar.assert(androidx.compose.ui.test.isSelected())
     }
 
+    private suspend fun libraryUse(c: dev.nitrate.android.AppContainer) {
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += setOf(dev.nitrate.core.stats.ServerStats.FEATURE, dev.nitrate.core.stats.LibraryUse.FEATURE, dev.nitrate.core.admin.SpaceOverview.FEATURE)
+        c.refreshCompanionForTests()
+    }
+
+    /** Library use, Server stats' other part: how much of each library gets watched, and new additions. */
+    @Test fun libraryUse() = shoot("phone-library-use", setup = ::libraryUse, act = {
+        compose.onNodeWithText("Library use").performClick()
+    }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+
+    /** Library use further down: the genres and the shows people stopped watching. */
+    @Test fun libraryUseBelow() = shoot("phone-library-use-below", setup = ::libraryUse, act = {
+        compose.onNodeWithText("Library use").performClick()
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("use/genres")
+    }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+
     /** Server stats further down: the week by the hour, and the most watched. */
     @Test fun serverStatsBelow() = shoot("phone-server-stats-below", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE

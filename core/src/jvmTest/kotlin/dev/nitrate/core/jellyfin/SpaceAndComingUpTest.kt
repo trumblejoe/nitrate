@@ -43,6 +43,13 @@ class SpaceAndComingUpTest {
                     "Before":{"WatchedMs":3600000,"Viewings":1,"People":1}}""",
                 HttpStatusCode.OK, json,
             )
+            path == "/Nitrate/ServerStats/Library" -> respond(
+                """{"Libraries":[{"Id":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Films","Titles":4,"Recent":1,"Earlier":1,"Never":2,"Bytes":9000000000,"NeverBytes":5000000000}],
+                    "Genres":[{"Id":null,"Name":"Western","Titles":5,"Recent":0,"Earlier":0,"Never":5,"Bytes":1,"NeverBytes":1}],
+                    "Additions":[{"Kind":"Series","Titles":2,"Soon":1,"Later":0,"NotYet":1}],"AddedSince":1520121600000,
+                    "Stopped":[{"Id":"aaaaaaaabbbbccccddddeeeeeeeeeeee","Name":"Long","Started":3,"Stopped":2,"After":4,"Episodes":62}]}""",
+                HttpStatusCode.OK, json,
+            )
             path.startsWith("/Nitrate/Space/") -> if (refuse) respond("""{"Code":"space_in_use","Args":[],"Message":"Kept","More":[]}""", HttpStatusCode.Conflict, json) else respond("{}", HttpStatusCode.OK, json)
             path == "/Items" && request.url.parameters["includeItemTypes"] == "Episode" -> respond(
                 """{"Items":[
@@ -76,6 +83,15 @@ class SpaceAndComingUpTest {
         assertEquals(listOf("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", null), s.titles.map { it.id })
         assertEquals(168, s.hours.size)
         assertEquals("100% more than in the 7 days before", s.change(dev.nitrate.core.stats.StatsPeriod.WEEK)?.english())
+    }
+
+    @Test fun theLibrariesUseIsRead() = runBlocking {
+        val u = client().libraryUse()
+        assertEquals("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", u.libraries.single().id)
+        assertEquals("25% watched in the past year, 25% before that, 50% never (5.0 GB)", u.libraries.single().said.english())
+        assertEquals("2 shows added", u.additions.single().name.english())
+        assertEquals("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", u.stopped.single().id)
+        assertEquals(1_520_121_600_000, u.addedSinceMs)
     }
 
     @Test fun whatCouldGoIsRead() = runBlocking {

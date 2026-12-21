@@ -94,6 +94,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Coming up** | The next four weeks: episodes airing and watch groups' plans | Calendar, Upcoming | `ComingUpScreen`, `ComingUp` |
 | **Free up space** | Large titles nobody has watched for a long time (admins) | Clean up, Storage | `FreeSpaceScreen`, `FreeSpace` |
 | **Server stats** | What the whole server watches, as totals with nobody named (admins) | Analytics, Statistics | `ServerStatsScreen`, `ServerStats` |
+| **Library use** | The part of Server stats on how much of each library and genre gets watched (admins) | Utilisation, Library stats | `LibraryUse` |
 
 ## Audit, December 2026
 

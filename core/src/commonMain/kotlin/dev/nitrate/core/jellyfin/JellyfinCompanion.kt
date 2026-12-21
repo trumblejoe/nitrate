@@ -400,6 +400,15 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString<ServerStatsDto>(text).toModel()
     }
 
+    /** How much of the libraries gets watched (feature `libraryuse`, admins). */
+    suspend fun libraryUse(): dev.nitrate.core.stats.LibraryUse {
+        val text = client.http.get(client.url("Nitrate", "ServerStats", "Library")) {
+            with(client) { auth() }
+            timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+        }.bodyAsText()
+        return JellyfinJson.decodeFromString<LibraryUseDto>(text).toModel()
+    }
+
     /** Free up space (feature `space`, admins). */
     suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview {
         val text = client.http.get(
@@ -1029,6 +1038,30 @@ internal data class ServerStatsDto(
         List(7 * 24) { hours.getOrElse(it) { 0 } },
         titles.map { dev.nitrate.core.stats.StatsTitle(it.id?.let(::normalizeId), it.name, itemKind(it.kind), it.watchedMs, it.people) },
         before?.let { dev.nitrate.core.stats.StatsBefore(it.watchedMs, it.viewings, it.people) },
+    )
+}
+
+@Serializable
+internal data class UseLineDto(val id: String? = null, val name: String = "", val titles: Int = 0, val recent: Int = 0, val earlier: Int = 0, val never: Int = 0, val bytes: Long = 0, val neverBytes: Long = 0) {
+    fun toModel() = dev.nitrate.core.stats.UseLine(id?.let(::normalizeId), name, titles, recent, earlier, never, bytes, neverBytes)
+}
+
+@Serializable
+internal data class AdditionsLineDto(val kind: String = "", val titles: Int = 0, val soon: Int = 0, val later: Int = 0, val notYet: Int = 0)
+
+@Serializable
+internal data class StoppedShowDto(val id: String, val name: String = "", val started: Int = 0, val stopped: Int = 0, val after: Int = 0, val episodes: Int = 0)
+
+@Serializable
+internal data class LibraryUseDto(
+    val libraries: List<UseLineDto> = emptyList(), val genres: List<UseLineDto> = emptyList(), val additions: List<AdditionsLineDto> = emptyList(),
+    val addedSince: Long? = null, val stopped: List<StoppedShowDto> = emptyList(),
+) {
+    fun toModel() = dev.nitrate.core.stats.LibraryUse(
+        libraries.map { it.toModel() }, genres.filter { it.titles > 0 }.map { it.toModel() },
+        additions.map { dev.nitrate.core.stats.AdditionsLine(itemKind(it.kind), it.titles, it.soon, it.later, it.notYet) },
+        addedSince,
+        stopped.map { dev.nitrate.core.stats.StoppedShow(normalizeId(it.id), it.name, it.started, it.stopped, it.after, it.episodes) },
     )
 }
 

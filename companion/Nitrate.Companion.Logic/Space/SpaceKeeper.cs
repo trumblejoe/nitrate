@@ -8,9 +8,11 @@ using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Playlists;
 using MediaBrowser.Controller.Session;
+using MediaBrowser.Model.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nitrate.Companion.Diary;
+using Nitrate.Companion.Insights;
 using Nitrate.Companion.Partners;
 using Nitrate.Companion.Playlists;
 
@@ -30,8 +32,8 @@ public class SpaceException : SaidException
 /// <summary>
 /// Free up space on a real server (<see cref="SpaceSurvey"/> has the rules): the library's films and
 /// shows with their sizes from the database, everything anyone has watched (Jellyfin's own record of
-/// every account, the diaries, and the groups' and playlists' own records, which Jellyfin doesn't
-/// have), and what's being kept. No media file is opened or looked at, so no disk is woken.
+/// every account, the diaries, the viewings the Companion saw, and the groups' and playlists' own
+/// records, which Jellyfin doesn't have), and what's being kept. No media file is opened or looked at, so no disk is woken.
 /// </summary>
 public class SpaceKeeper
 {
@@ -42,6 +44,7 @@ public class SpaceKeeper
     private readonly DiaryHub _diary;
     private readonly PartnerHub _partners;
     private readonly PlaylistRecordBook _playlists;
+    private readonly PeopleRecords _records;
     private readonly ILogger<SpaceKeeper> _log;
 
     /// <summary>Initializes a new instance of the <see cref="SpaceKeeper"/> class.</summary>
@@ -53,6 +56,7 @@ public class SpaceKeeper
         DiaryHub diary,
         PartnerHub partners,
         PlaylistRecordBook playlists,
+        PeopleRecords records,
         ILogger<SpaceKeeper> log)
     {
         _library = library;
@@ -62,6 +66,7 @@ public class SpaceKeeper
         _diary = diary;
         _partners = partners;
         _playlists = playlists;
+        _records = records;
         _log = log;
     }
 
@@ -109,8 +114,27 @@ public class SpaceKeeper
         return title;
     }
 
-    /// <summary>Every film, and every show with its episodes, that has files here.</summary>
-    private List<SpaceItem> Items(User user, Guid? libraryId)
+    /// <summary>
+    /// Every library's films and shows as [user] sees them, and everything anyone watched, with who:
+    /// for counting (<see cref="Nitrate.Companion.Insights.LibraryUseBuilder"/>), never to be sent.
+    /// </summary>
+    public (IReadOnlyList<(Guid Id, string Name, IReadOnlyList<SpaceItem> Items)> Libraries, IReadOnlyList<SpaceWatch> Watches) Everything(User user)
+    {
+        var libraries = new List<(Guid Id, string Name, IReadOnlyList<SpaceItem> Items)>();
+        foreach (var folder in _library.GetVirtualFolders())
+        {
+            if (Guid.TryParse(folder.ItemId, out var id)
+                && folder.CollectionType is null or CollectionTypeOptions.movies or CollectionTypeOptions.tvshows or CollectionTypeOptions.mixed)
+            {
+                libraries.Add((id, folder.Name ?? string.Empty, Items(user, id, merged: true)));
+            }
+        }
+
+        return (libraries, InUse().Watches);
+    }
+
+    /// <summary>Every film, and every show with its episodes, that has files here; [merged]: films merged by hand from several titles too.</summary>
+    private List<SpaceItem> Items(User user, Guid? libraryId, bool merged = false)
     {
         List<BaseItem> Of(params BaseItemKind[] kinds) => _library.GetItemList(new InternalItemsQuery(user)
         {
@@ -129,11 +153,11 @@ public class SpaceKeeper
         List<SpaceFile> Files(Video v) => several.Contains(v.Id) ? WithVersions(v) : new List<SpaceFile> { FileOf(v) };
 
         // Versions merged by hand are several titles in one: deleting one leaves the others, so they're never offered.
-        var films = movies.Where(m => !several.Contains(m.Id) || !_library.GetLinkedAlternateVersions(m).Any())
-            .Select(m => new SpaceItem(m.Id, m.Name ?? string.Empty, "Movie", m.ProductionYear, Files(m), m.CanDelete(user)));
+        var films = movies.Where(m => merged || !several.Contains(m.Id) || !_library.GetLinkedAlternateVersions(m).Any())
+            .Select(m => new SpaceItem(m.Id, m.Name ?? string.Empty, "Movie", m.ProductionYear, Files(m), m.CanDelete(user), m.Genres));
         var episodes = parts.ToLookup(e => e.SeriesId);
         var shows = Of(BaseItemKind.Series).Where(s => episodes.Contains(s.Id))
-            .Select(s => new SpaceItem(s.Id, s.Name ?? string.Empty, "Series", s.ProductionYear, episodes[s.Id].SelectMany(Files).ToList(), s.CanDelete(user)));
+            .Select(s => new SpaceItem(s.Id, s.Name ?? string.Empty, "Series", s.ProductionYear, episodes[s.Id].SelectMany(Files).ToList(), s.CanDelete(user), s.Genres));
         return films.Concat(shows).ToList();
     }
 
@@ -144,7 +168,7 @@ public class SpaceKeeper
             .Select(FileOf)
             .ToList();
 
-    private static SpaceFile FileOf(Video f) => new(f.Id, (f as Episode)?.SeasonId, f.Size, Ms(f.DateCreated));
+    private static SpaceFile FileOf(Video f) => new(f.Id, (f as Episode)?.SeasonId, f.Size, Ms(f.DateCreated), (f as Episode)?.ParentIndexNumber, (f as Episode)?.IndexNumber);
 
     private (List<SpaceWatch> Watches, HashSet<Guid> Held) InUse()
     {
@@ -159,7 +183,7 @@ public class SpaceKeeper
             {
                 if (d.Played || d.LastPlayedDate is not null || d.PlayCount > 0)
                 {
-                    watches.Add(new SpaceWatch(d.ItemId, d.LastPlayedDate is { } at ? Ms(at) : null));
+                    watches.Add(new SpaceWatch(d.ItemId, d.LastPlayedDate is { } at ? Ms(at) : null, d.UserId));
                 }
 
                 if (d.IsFavorite || d.PlaybackPositionTicks > 0)
@@ -173,16 +197,20 @@ public class SpaceKeeper
         // the groups' and playlists' own records have it.
         foreach (var user in _users.GetUsers())
         {
-            watches.AddRange(_diary.List(user.Id, null, null).Select(e => new SpaceWatch(e.ItemId, e.WatchedAt)));
+            watches.AddRange(_diary.List(user.Id, null, null).Select(e => new SpaceWatch(e.ItemId, e.WatchedAt, user.Id)));
             foreach (var record in _playlists.All(user.Id))
             {
-                watches.AddRange(record.Watched.Select(id => new SpaceWatch(id, null)));
+                watches.AddRange(record.Watched.Select(id => new SpaceWatch(id, null, user.Id)));
                 held.UnionWith(record.Resume.Keys);
             }
         }
 
+        // Every viewing the Companion saw: marking a title unwatched clears Jellyfin's record of it, and
+        // one left part-way for a group is in no record above.
+        watches.AddRange(_records.EveryonesSittings(0, long.MaxValue).Select(s => new SpaceWatch(s.Sitting.ItemId, s.Sitting.EndedAt, Guid.TryParse(s.Who, out var who) ? who : null)));
+
         var groups = _partners.InUse();
-        watches.AddRange(groups.Watched.Select(w => new SpaceWatch(w.ItemId, w.At?.ToUnixTimeMilliseconds())));
+        watches.AddRange(groups.Watched.Select(w => new SpaceWatch(w.ItemId, w.At?.ToUnixTimeMilliseconds(), w.Member)));
         held.UnionWith(groups.Resuming);
         held.UnionWith(groups.Titles);
 

@@ -2335,6 +2335,8 @@ class JellyfinClient(
 
     override suspend fun serverStats(days: Int) = companionApi.serverStats(days, utcOffsetMs())
 
+    override suspend fun libraryUse() = companionApi.libraryUse()
+
     override suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk) = companionApi.spaceOverview(ask)
 
     override suspend fun deleteForSpace(itemId: String, age: dev.nitrate.core.admin.SpaceAge) {

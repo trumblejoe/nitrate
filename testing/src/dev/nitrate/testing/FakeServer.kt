@@ -840,6 +840,19 @@ class FakeServer : MediaServer {
         )
     }
 
+    override suspend fun libraryUse(): dev.nitrate.core.stats.LibraryUse {
+        val gb = 1_000_000_000L
+        fun line(id: String?, name: String, titles: Int, recent: Int, earlier: Int, size: Long) =
+            dev.nitrate.core.stats.UseLine(id, name, titles, recent, earlier, titles - recent - earlier, titles * size * gb, (titles - recent - earlier) * size * gb)
+        return dev.nitrate.core.stats.LibraryUse(
+            listOf(line("lib-1", "Films", 412, 124, 113, 9), line("lib-2", "Shows", 86, 41, 27, 48)),
+            listOf(line(null, "Drama", 210, 98, 60, 8), line(null, "Comedy", 140, 77, 34, 6), line(null, "Western", 38, 0, 6, 7), line(null, "Documentary", 52, 5, 9, 5)),
+            listOf(dev.nitrate.core.stats.AdditionsLine(ItemKind.MOVIE, 48, 19, 7, 22), dev.nitrate.core.stats.AdditionsLine(ItemKind.SERIES, 9, 6, 1, 2)),
+            1_520_121_600_000,
+            listOf(dev.nitrate.core.stats.StoppedShow("series-1", "The Night Reel", 4, 3, 5, 62), dev.nitrate.core.stats.StoppedShow("series-2", "Gate Weave", 2, 2, 11, 24)),
+        )
+    }
+
     /** Titles deleted by [deleteForSpace], and why it refuses (null: it doesn't). */
     val deletedForSpace = mutableListOf<String>()
     var spaceRefusal: dev.nitrate.core.words.Words? = null

@@ -5,7 +5,9 @@ namespace Nitrate.Companion.Space;
 /// <param name="SeasonId">The season, for an episode.</param>
 /// <param name="Bytes">Its size, as the server's database has it (null: not known; no file is ever looked at).</param>
 /// <param name="AddedMs">When it was added, epoch ms.</param>
-public record SpaceFile(Guid Id, Guid? SeasonId, long? Bytes, long AddedMs);
+/// <param name="Season">The season's number, for an episode (0: specials).</param>
+/// <param name="Number">The episode's number in it.</param>
+public record SpaceFile(Guid Id, Guid? SeasonId, long? Bytes, long AddedMs, int? Season = null, int? Number = null);
 
 /// <summary>A film or a whole show, with its files.</summary>
 /// <param name="Id">The film or show.</param>
@@ -14,12 +16,14 @@ public record SpaceFile(Guid Id, Guid? SeasonId, long? Bytes, long AddedMs);
 /// <param name="Year">Its year.</param>
 /// <param name="Files">Its files.</param>
 /// <param name="Deletable">Whether the asking admin's account may delete it (Jellyfin's own permission).</param>
-public record SpaceItem(Guid Id, string Name, string Kind, int? Year, IReadOnlyList<SpaceFile> Files, bool Deletable);
+/// <param name="Genres">Its genres.</param>
+public record SpaceItem(Guid Id, string Name, string Kind, int? Year, IReadOnlyList<SpaceFile> Files, bool Deletable, IReadOnlyList<string>? Genres = null);
 
 /// <summary>A sign that someone watched an item, from any account and any record.</summary>
 /// <param name="ItemId">The film, episode, season or show.</param>
 /// <param name="AtMs">When, epoch ms (null: watched, but nobody knows when).</param>
-public record SpaceWatch(Guid ItemId, long? AtMs);
+/// <param name="Who">Which account, to count people by (never sent to anyone).</param>
+public record SpaceWatch(Guid ItemId, long? AtMs, Guid? Who = null);
 
 /// <summary>A title that could go. Never says who watched it.</summary>
 /// <param name="Id">The film or show.</param>
@@ -104,7 +108,8 @@ public static class SpaceSurvey
             free.OrderByDescending(t => t.Bytes).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase).Take(Math.Clamp(limit, 1, MaxTitles)).ToList());
     }
 
-    private static HashSet<Guid> Ids(SpaceItem item)
+    /// <summary>A title's own id and its episodes' and seasons'.</summary>
+    internal static HashSet<Guid> Ids(SpaceItem item)
     {
         var ids = item.Files.Select(f => f.Id).Concat(item.Files.Where(f => f.SeasonId is not null).Select(f => f.SeasonId!.Value)).ToHashSet();
         ids.Add(item.Id);

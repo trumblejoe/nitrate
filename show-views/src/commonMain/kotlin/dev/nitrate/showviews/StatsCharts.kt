@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nitrate.android.words.text
 import dev.nitrate.core.stats.StatBar
+import dev.nitrate.core.stats.UseSplit
 import dev.nitrate.core.words.Clock
 import dev.nitrate.core.words.Weekday
 import dev.nitrate.core.words.Words
@@ -88,6 +90,31 @@ fun WeekGrid(values: List<Long>, color: Color, empty: Color, label: TextStyle, m
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Box(Modifier.width(names))
             for (hour in 0..18 step 6) Box(Modifier.weight(1f)) { BasicText(Words.of(Clock(hour, 0)).text(), style = label, maxLines = 1, softWrap = false) }
+        }
+    }
+}
+
+/** The three strengths of one colour [UseBar] and [UseKey] draw with: the most used whole, some half, none the empty track. */
+private fun useColors(color: Color, empty: Color) = listOf(color, color.copy(alpha = color.alpha * 0.45f), empty)
+
+/** A library, a genre or the new titles split in three ([UseSplit]) along one bar. The page says the shares in words beside it, so screen readers pass over it. */
+@Composable
+fun UseBar(split: UseSplit, color: Color, empty: Color, modifier: Modifier = Modifier, height: Dp = 12.dp) {
+    val parts = listOf(split.most, split.some, split.none).zip(useColors(color, empty)).filter { it.first > 0 }
+    Row(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(4.dp)).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        parts.forEach { (n, c) -> Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(c)) }
+    }
+}
+
+/** What [UseBar]'s three strengths stand for ([names], strongest first). */
+@Composable
+fun UseKey(names: List<String>, color: Color, empty: Color, label: TextStyle, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        names.zip(useColors(color, empty)).forEach { (name, c) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(c))
+                BasicText(name, style = label, maxLines = 1)
+            }
         }
     }
 }

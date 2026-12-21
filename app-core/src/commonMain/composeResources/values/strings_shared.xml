@@ -2366,7 +2366,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_library_health">Library health</string>
     <string name="ssearch_library_health_find">missing artwork duplicates metadata</string>
     <string name="ssearch_server_stats">Server stats</string>
-    <string name="ssearch_server_stats_find">analytics statistics usage hours watched busiest popular activity household totals</string>
+    <string name="ssearch_server_stats_find">analytics statistics usage hours watched busiest popular activity household totals library use unwatched never watched genres new additions stopped watching abandoned shows</string>
     <string name="ssearch_free_up_space">Free up space</string>
     <string name="ssearch_free_up_space_find">storage disk full delete remove unwatched never watched old large biggest size titles</string>
     <string name="ssearch_coming_up">Coming up</string>
@@ -4979,4 +4979,24 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="server_stats_more">%1$d% more than in the %2$d days before</string>
     <string name="server_stats_less">%1$d% less than in the %2$d days before</string>
     <string name="server_stats_same">The same as in the %1$d days before</string>
+    <string name="server_stats_part_viewing">Viewing</string>
+    <string name="server_stats_part_library">Library use</string>
+    <string name="library_use_least_watched">Least watched</string>
+    <string name="library_use_most_titles">Most titles</string>
+    <plurals name="library_use_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="library_use_line">%1$d% watched in the past year, %2$d% before that, %3$d% never (%4$s)</string>
+    <string name="library_use_line_all">%1$d% watched in the past year, %2$d% before that</string>
+    <plurals name="library_use_films_added">
+        <item quantity="one">%1$d film added</item>
+        <item quantity="other">%1$d films added</item>
+    </plurals>
+    <plurals name="library_use_shows_added">
+        <item quantity="one">%1$d show added</item>
+        <item quantity="other">%1$d shows added</item>
+    </plurals>
+    <string name="library_use_additions_line">%1$d% watched within a month, %2$d% later, %3$d% not yet</string>
+    <string name="library_use_stopped_line">%1$d of %2$d people stopped, after about %3$d of %4$d episodes</string>
 </resources>

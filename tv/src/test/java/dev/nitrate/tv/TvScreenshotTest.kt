@@ -2672,7 +2672,7 @@ class TvScreenshotTest {
             c.refreshCompanionForTests()
         }, act = {
             check(focusedHasText("7 days")) { "the first period takes focus; focused: ${focusedNodes()}" }
-        }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = { opened = it }) }
+        }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = { opened = it }, onFreeSpace = {}) }
         fun said() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().single().config[androidx.compose.ui.semantics.SemanticsProperties.Text].map { it.text }
         press("down")
         check(focusedHasText("Time watched")) { "the bars; focused: ${focusedNodes()}" }
@@ -2687,11 +2687,42 @@ class TvScreenshotTest {
         check(opened == "m2") { "the most people's title is first and opens: $opened" }
     }
 
+    private suspend fun libraryUse(c: dev.nitrate.android.AppContainer) {
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += setOf(dev.nitrate.core.stats.ServerStats.FEATURE, dev.nitrate.core.stats.LibraryUse.FEATURE, dev.nitrate.core.admin.SpaceOverview.FEATURE)
+        c.refreshCompanionForTests()
+    }
+
+    /** Library use: its chip keeps focus as the page changes; every line can be read; Free up space and a show open. */
+    @Test fun libraryUse() {
+        var opened: String? = null
+        var space = 0
+        shoot("tv-library-use", setup = ::libraryUse, act = {
+            check(focusedHasText("Viewing")) { "the first part takes focus; focused: ${focusedNodes()}" }
+            press("right", "ok")
+            check(focusedHasText("Library use")) { "the part chosen keeps focus; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = { opened = it }, onFreeSpace = { space++ }) }
+        press("down")
+        check(focusedHasText("Films")) { "the first library; focused: ${focusedNodes()}" }
+        press("down", "down", "ok")
+        check(space == 1) { "Free up space opens; focused: ${focusedNodes()}" }
+        press("down", "down", "down")
+        check(focusedHasText("Least watched")) { "the genres' order; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("Western")) { "the least watched genre; focused: ${focusedNodes()}" }
+        press("down", "down", "down", "down", "ok")
+        check(opened == "series-1") { "a show opens: $opened; focused: ${focusedNodes()}" }
+    }
+
+    /** Library use further down: new additions, genres and the shows people stopped watching. */
+    @Test fun libraryUseBelow() = shoot("tv-library-use-below", setup = ::libraryUse, act = {
+        press("right", "ok", *Array(11) { "down" })
+    }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}, onFreeSpace = {}) }
+
     /** Server stats further down: the week by the hour and the most watched. */
     @Test fun serverStatsBelow() = shoot("tv-server-stats-below", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE
         c.refreshCompanionForTests()
-    }, act = { press("down", "down", "down", "down") }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}) }
+    }, act = { press("down", "down", "down", "down") }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}, onFreeSpace = {}) }
 
     /** Watched at least once: what nobody ever watched goes; pressed again it comes back. */
     @Test fun freeSpaceWatchedOnce() = shoot("tv-free-space-watched", setup = { c ->
