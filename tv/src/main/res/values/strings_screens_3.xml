@@ -90,7 +90,7 @@
     <string name="library_screen_no_music_playlists">No music playlists yet.</string>
     <string name="library_screen_no_titles">No titles yet.</string>
     <string name="library_screen_no_collections">No collections on this server yet.</string>
-    <string name="servers_screen_title">Servers</string>
+    <string name="servers_screen_title">Server addresses</string>
     <string name="servers_screen_add">Add a server</string>
     <string name="servers_screen_primary_badge">PRIMARY</string>
     <string name="servers_screen_local_address">Local address</string>
@@ -115,7 +115,7 @@
     <string name="profile_corner_cancel">Cancel</string>
     <string name="profile_corner_sign_out">Sign out</string>
     <string name="profile_corner_switch_user">Switch user</string>
-    <string name="profile_corner_switch_user_detail">Other users and servers</string>
+    <string name="profile_corner_switch_user_detail">Other users, servers and PINs</string>
     <string name="profile_corner_switch_to">Switch to this user</string>
     <string name="profile_corner_switch_to_on">Switch to this user on %1$s</string>
     <string name="profile_corner_settings">Settings</string>

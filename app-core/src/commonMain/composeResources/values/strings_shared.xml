@@ -2045,7 +2045,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_notifications">Notifications</string>
     <string name="splace_profiles">Account › Switch user</string>
     <string name="splace_family">Account › Family</string>
-    <string name="splace_servers">Account › Servers</string>
+    <string name="splace_servers">Account › Server addresses</string>
     <string name="splace_server_settings">Account › Server-side settings</string>
     <string name="splace_backup">Account › Device backup</string>
     <string name="splace_setup">Account › Set up this device again</string>
@@ -2313,7 +2313,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_locked_titles_find">parental lock age rating mature grown-up adult kids children child pg-13 rated hide</string>
     <string name="ssearch_parent_pin">Parent PIN</string>
     <string name="ssearch_parent_pin_find">parental pin family kids children unlock grown-up</string>
-    <string name="ssearch_servers">Servers</string>
+    <string name="ssearch_servers">Server addresses</string>
     <string name="ssearch_servers_find">address url vpn local remote primary connection</string>
     <string name="ssearch_server_side_settings">Server-side settings</string>
     <string name="ssearch_server_side_settings_find">languages audio language subtitle language permissions jellyfin account</string>

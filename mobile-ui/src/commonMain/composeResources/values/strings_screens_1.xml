@@ -58,7 +58,7 @@
     <string name="settings_pages_spot_missing_episodes">Spot missing episodes</string>
     <string name="settings_pages_backup_screenplays">Back up screenplays to the server</string>
     <string name="settings_pages_watch_groups">Watch group invites and privacy</string>
-    <string name="settings_pages_open_channels">Open Channels</string>
+    <string name="settings_pages_open_channels">Channels</string>
     <string name="settings_pages_easy_mode">Easy mode</string>
     <string name="settings_pages_easy_mode_detail">Bigger text, fewer buttons</string>
     <string name="settings_pages_theme">Theme</string>
@@ -642,6 +642,12 @@
     <string name="lists_name">Name</string>
     <string name="lists_add_to_selection">Add to selection</string>
     <string name="lists_title">Add “%1$s” to…</string>
+    <string name="lists_tab_playlists">Playlists</string>
+    <string name="lists_tab_collections">Collections</string>
+    <string name="lists_tab_playlists_count">Playlists (%1$d)</string>
+    <string name="lists_tab_collections_count">Collections (%1$d)</string>
+    <string name="lists_tab_playlists_picked">Playlists (%1$d) · %2$d chosen</string>
+    <string name="lists_tab_collections_picked">Collections (%1$d) · %2$d chosen</string>
     <string name="lists_new_row">＋ New %1$s</string>
     <string name="lists_loading">Loading…</string>
     <string name="lists_none">No lists yet</string>

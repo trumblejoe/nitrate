@@ -56,17 +56,17 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Together choices** (mark, catch up, ask, in the room) | Hold OK on a Watching together card; Details More "Watch group…" | Long-press or right-click a Watching together card; Details More "Watch group…"; group page "Watch together" |
 | **Group Watch Session** | The group page; prompts; notifications | "Group Watch Session" on the group page; long-press choices; prompts; notifications |
 | **Conversation** | Group page → "Open the whole conversation"; the player's Chat | Group page → "Open the whole conversation" (Home → Group pages → group → it); the player's Chat; Details "Chat" pill; More "Group notes" |
-| **Channels** | Menu stop (in More; Companion and plugin) | Library tab card; Settings → Plugins → "Open Channels" |
+| **Channels** | Menu stop (in More; Companion and plugin) | Library tab card; Settings → Plugins → "Channels" |
 | **Comic catalogs** | Menu stop "Comic catalogs" (in More); Settings → Your watching → "Comic catalogs" | Library tab card (when the server has catalogs, not in easy mode); Settings → Your watching → "Comic catalogs" |
 | **Downloads** | (TV has none) | Downloads tab; the offline screen. Per title: Details' Download and "Download season"; a show's "Download as you watch" (its smart download rule, also in Downloads → Smart downloads) |
 | **You** (Your year, Watch diary, Packing for a trip, Watch groups; the phone adds Downloads) | The account panel's first line, "You" | Home's avatar, top right |
-| **Packing for a trip** | You | Downloads → "Plan a trip" / "Past trips"; You |
+| **Packing for a trip** | You | Downloads → "Plan a trip" / "All trips"; You |
 | **Your year** | You; Settings search | You; Settings search |
 | **Watch diary** | You (Companion); Settings search | You (Companion); Settings search |
 | **Remote** | (TV is the controlled device) | Remote tab ("Remote for…"); Settings search "Remote"; Details "Play on…"; player More "Play on another device…"; the "Playing on" and "Casting to" bars |
 | **Writing** | Settings → Your watching → Writing; the offline screen; the player's "Write" | Writing tab; the player's "Write beside the video"; the offline screen |
 | **Switch user** | Menu stop "Switch user"; the account panel (Switch user, and each other user in one press); Settings "Switch user"; hold OK on Switch user → quick switch (a shortcut) | Settings "Switch user"; startup "Who's watching?" |
-| **Servers** | Settings "Servers"; offline screen "Server addresses" | Settings "Servers"; offline screen "Server addresses" |
+| **Server addresses** | Settings "Server addresses"; offline screen "Server addresses" | Settings "Server addresses"; offline screen "Server addresses" |
 | **Picture & Sound** | Settings; Checkup's "Speakers" and audio output lines | Settings; Checkup's "Speakers" |
 | **Advanced playback** | Picture & Sound → "Advanced"; What this device plays → a format | The same two |
 | **Speakers** | The start-up prompt; Picture & Sound; the player's More → Speakers; Checkup "Speakers" | The prompt; Picture & Sound; Checkup |
@@ -93,11 +93,6 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 
 All twenty are done; numbers stayed as first listed while they were worked through.
 
-### Same feature, different names (one line each; the glossary holds the chosen word)
+### Same feature, different names
 
-- Switch user: the line's details differ on TV ("Users · PINs" and "Other users and servers").
-- Servers: "Servers" in Settings, "Server addresses" on the offline screen. Both right (the page is the
-  server's addresses); the Settings line can say "Servers and addresses".
-- What's shown: "What's shown" (Display) and "What is shown: ratings, year, runtime…" (Customize).
-- Channels: "Channels" and "Open Channels".
-- Trips: "Packing for a trip", "Plan a trip", "Past trips" (the last opens the list of every trip).
+None left: each name now reads the same everywhere (the glossary holds the chosen word).

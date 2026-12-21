@@ -29,7 +29,7 @@
     <string name="downloads_trip_this_device">this %1$s</string>
     <string name="downloads_trip_device">device</string>
     <string name="downloads_trip_plan">Plan a trip</string>
-    <string name="downloads_trip_past">Past trips</string>
+    <string name="downloads_trip_past">All trips</string>
     <string name="downloads_empty">Nothing downloaded yet</string>
     <string name="downloads_remove_delete_title">Delete download?</string>
     <string name="downloads_remove_cancel_title">Cancel download?</string>

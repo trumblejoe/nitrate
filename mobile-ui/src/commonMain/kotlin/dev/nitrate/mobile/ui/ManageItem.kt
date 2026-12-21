@@ -50,7 +50,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -337,9 +336,7 @@ fun ManageItemScreen(actions: AppActions, itemId: String, images: Boolean = fals
                     )
                 }
             }
-            PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = ScreenPadding) {
-                ManageTab.entries.forEach { t -> NitrateTab(tab == t, onClick = { tab = t }, text = { Text(stringResource(t.label)) }) }
-            }
+            TaskTabs(ManageTab.entries.map { stringResource(it.label) }, tab.ordinal, onSelect = { tab = ManageTab.entries[it] })
             if (fixRun.isNotEmpty()) Row(
                 Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp).background(accentColor().copy(alpha = 0.14f), MaterialTheme.shapes.small).padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

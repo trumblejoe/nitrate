@@ -180,7 +180,7 @@
     <string name="settings_screen_switch_account">Switch user</string>
     <string name="settings_screen_family">Family</string>
     <string name="settings_screen_family_detail">Parent PIN · locked titles</string>
-    <string name="settings_screen_servers">Servers</string>
+    <string name="settings_screen_servers">Server addresses</string>
     <string name="settings_screen_device_backup">Device backup</string>
     <string name="settings_screen_set_up_again">Set up this device again</string>
     <string name="settings_screen_watch_groups">Watch group invites and privacy</string>
@@ -455,7 +455,7 @@
     <string name="customize_sheet_pattern">Pattern</string>
     <string name="customize_sheet_lines_join">Lines join</string>
     <string name="customize_sheet_full_list">Full list</string>
-    <string name="customize_sheet_what_is_shown">What is shown: ratings, year, runtime, end time, plots, logos…</string>
+    <string name="customize_sheet_what_is_shown">What's shown</string>
     <string name="customize_sheet_rename_row">Rename row</string>
     <string name="customize_sheet_save">Save</string>
     <string name="customize_sheet_this_row">This row</string>
@@ -681,7 +681,7 @@
     <string name="servers_saved_no_response">Saved, but no address is responding right now</string>
 
     <!-- Servers.kt: labels -->
-    <string name="servers_title">Servers</string>
+    <string name="servers_title">Server addresses</string>
     <string name="servers_add">Add a server</string>
     <string name="servers_primary">PRIMARY</string>
     <string name="servers_local">Local address</string>

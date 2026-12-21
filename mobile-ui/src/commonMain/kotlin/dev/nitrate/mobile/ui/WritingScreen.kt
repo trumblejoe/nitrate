@@ -47,7 +47,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Tab
 import androidx.compose.material3.FilterChip
@@ -405,11 +404,8 @@ fun WritingScreen(
         }
 
         if (!showDocs) {
-            ScrollableTabRow(selectedTabIndex = StoryTab.entries.indexOf(tab), edgePadding = 8.dp, divider = {}) {
-                StoryTab.entries.filter { it != StoryTab.ACTIVITY || history != null }.forEach { t ->
-                    NitrateTab(selected = tab == t, onClick = { tab = t }, text = { Text(stringResource(t.label)) })
-                }
-            }
+            val storyTabs = StoryTab.entries.filter { it != StoryTab.ACTIVITY || history != null }
+            TaskTabs(storyTabs.map { stringResource(it.label) }, storyTabs.indexOf(tab).coerceAtLeast(0), onSelect = { tab = storyTabs[it] }, edge = 8.dp)
         }
         if (showDocs) {
             LazyColumn(Modifier.weight(1f)) {

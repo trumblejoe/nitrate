@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,9 +79,7 @@ fun LiveTvScreen(actions: AppActions) {
     var chosen by remember { mutableStateOf<TvProgram?>(null) }
     val channels = state.channels
     Column(Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = tab) {
-            listOf(stringResource(Res.string.live_tv_tab_on_now), stringResource(Res.string.live_tv_tab_guide), stringResource(Res.string.live_tv_tab_recordings)).forEachIndexed { i, t -> NitrateTab(tab == i, onClick = { tab = i }, text = { Text(t) }) }
-        }
+        TaskTabs(listOf(stringResource(Res.string.live_tv_tab_on_now), stringResource(Res.string.live_tv_tab_guide), stringResource(Res.string.live_tv_tab_recordings)), tab, onSelect = { tab = it })
         state.message?.let {
             Text(it, color = accentColor(), modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp))
         }

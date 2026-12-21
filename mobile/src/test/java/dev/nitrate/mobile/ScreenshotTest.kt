@@ -1839,7 +1839,7 @@ class ScreenshotTest {
         check(compose.onAllNodesWithText("Pattern", substring = true).fetchSemanticsNodes().isEmpty()) { "a view's pattern is its list's own, on This page" }
         check(compose.onAllNodesWithText("Full list").fetchSemanticsNodes().isEmpty()) { "Full list is this list's own" }
         compose.onNodeWithText("Your display profile", substring = true).assertExists()
-        compose.onNodeWithText("What is shown", substring = true).assertExists()
+        compose.onNodeWithText("What's shown").assertExists()
     }
 
     /** Artwork picked in Customize: the All tab shows wide artwork at once, saved under the library's own key. */

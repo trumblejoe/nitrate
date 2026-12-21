@@ -3915,7 +3915,7 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.SettingsHubScreen(
             listOf(
                 dev.nitrate.tv.ui.settings.SettingsSection(null, links("Picture & Sound" to "Sound · speakers · frame rate · formats", "Subtitles" to "Size · colour · background", "Display" to "Home · menu · colours · screensaver", "While watching" to "Recaps · credits · spoilers · theme music")),
-                dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", links("Switch user" to "Users · PINs", "Sign out" to "http://jellyfin.local:8096")),
+                dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", links("Switch user" to "Other users, servers and PINs", "Sign out" to "http://jellyfin.local:8096")),
                 dev.nitrate.tv.ui.settings.SettingsSection("About", links("Updates" to "Nitrate 0.0.0-dev.18")),
             ),
         )

@@ -33,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -208,9 +207,7 @@ fun ServerAdminScreen(actions: AppActions) {
                     Text(actions.server.serverUrl.orEmpty().substringAfter("://"), maxLines = 1, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), edgePadding = ScreenPadding) {
-                tabs.forEach { t -> NitrateTab(tab == t, onClick = { tab = t }, text = { Text(stringResource(t.label)) }) }
-            }
+            TaskTabs(tabs.map { stringResource(it.label) }, tabs.indexOf(tab).coerceAtLeast(0), onSelect = { tab = tabs[it] })
             when (tab) {
                 AdminTab.OVERVIEW -> Overview(actions, ::notify) { tab = it }
                 AdminTab.TASKS -> TasksPane(actions, ::notify)

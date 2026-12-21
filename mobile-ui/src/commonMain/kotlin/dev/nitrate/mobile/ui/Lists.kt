@@ -58,6 +58,12 @@ import dev.nitrate.mobile.ui.res.lists_review
 import dev.nitrate.mobile.ui.res.lists_review_count
 import dev.nitrate.mobile.ui.res.lists_review_title
 import dev.nitrate.mobile.ui.res.lists_title
+import dev.nitrate.mobile.ui.res.lists_tab_playlists
+import dev.nitrate.mobile.ui.res.lists_tab_collections
+import dev.nitrate.mobile.ui.res.lists_tab_playlists_count
+import dev.nitrate.mobile.ui.res.lists_tab_collections_count
+import dev.nitrate.mobile.ui.res.lists_tab_playlists_picked
+import dev.nitrate.mobile.ui.res.lists_tab_collections_picked
 import dev.nitrate.mobile.ui.res.lists_will_be_added
 import org.jetbrains.compose.resources.stringResource
 
@@ -154,17 +160,19 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (canCollect) {
-                    androidx.compose.material3.SecondaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
-                        ListKind.entries.forEach { kind ->
+                    TaskTabs(
+                        ListKind.entries.map { kind ->
                             val count = choices?.let { if (kind == ListKind.PLAYLIST) it.playlists.size else it.collections.size }
                             val picked = selected.count { it.kind == kind }
-                            NitrateTab(
-                                selected = tab == kind,
-                                onClick = { tab = kind },
-                                text = { Text(kind.plural + (count?.let { " ($it)" } ?: "") + if (picked > 0) " · $picked ✓" else "") },
-                            )
-                        }
-                    }
+                            val playlists = kind == ListKind.PLAYLIST
+                            when {
+                                count == null -> stringResource(if (playlists) Res.string.lists_tab_playlists else Res.string.lists_tab_collections)
+                                picked == 0 -> stringResource(if (playlists) Res.string.lists_tab_playlists_count else Res.string.lists_tab_collections_count, count)
+                                else -> stringResource(if (playlists) Res.string.lists_tab_playlists_picked else Res.string.lists_tab_collections_picked, count, picked)
+                            }
+                        },
+                        tab.ordinal, onSelect = { tab = ListKind.entries[it] }, edge = 0.dp,
+                    )
                 }
                 val existing = choices?.let { if (tab == ListKind.PLAYLIST) it.playlists else it.collections }
                 FadingLazyColumn(Modifier.heightIn(max = 380.dp)) {

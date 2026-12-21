@@ -813,10 +813,10 @@
     <string name="settings_hub_while_watching_detail">Recaps · credits · spoilers · theme music</string>
     <string name="settings_hub_account_servers">Account &amp; servers</string>
     <string name="settings_hub_switch_user">Switch user</string>
-    <string name="settings_hub_switch_user_detail">Users · PINs</string>
+    <string name="settings_hub_switch_user_detail">Other users, servers and PINs</string>
     <string name="settings_hub_family">Family</string>
     <string name="settings_hub_family_detail">Parent PIN · locked titles</string>
-    <string name="settings_hub_servers">Servers</string>
+    <string name="settings_hub_servers">Server addresses</string>
     <string name="settings_hub_servers_detail">Local · VPN · remote</string>
     <string name="settings_hub_server_settings">Server-side settings</string>
     <string name="settings_hub_server_settings_detail">Languages · subtitles · permissions</string>
