@@ -2157,6 +2157,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_server_burns_it_in_find">subtitles burn burned PGS VobSub DVD Blu-ray SRT WebVTT ASS not drawn missing</string>
     <string name="ssearch_display">Display</string>
     <string name="ssearch_display_find">look appearance</string>
+    <string name="ssearch_style">Style</string>
+    <string name="ssearch_style_find">look appearance layout preset glass marquee editorial paper signal drench velvet archive poster board soft</string>
     <string name="ssearch_easy_mode">Easy mode</string>
     <string name="ssearch_easy_mode_find">simple bigger text accessibility elderly</string>
     <string name="ssearch_true_black">True black</string>
@@ -4860,4 +4862,37 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">%1$d chosen</item>
         <item quantity="other">%1$d chosen</item>
     </plurals>
+    <!-- Styles (core pages/Styles) -->
+    <string name="style_glass_detail">Frosted glass over the artwork. Home one title at a time, films on their drenched poster.</string>
+    <string name="style_marquee_detail">A cinema lobby. Films open like a trailer in a letterbox with the billing underneath; shows open on their artwork.</string>
+    <string name="style_editorial_detail">A film magazine. Every row on one page, square cards with room around them, shows set like a magazine spread.</string>
+    <string name="style_paper_detail">A printed programme. One row at a time with plenty of space, the poster beside the title.</string>
+    <string name="style_signal_detail">Modern and bold. Large artwork everywhere, progress as circles and the Dial menu.</string>
+    <string name="style_drench_detail">The title's own colours. Pages drenched in them, and cards without titles so the colour leads.</string>
+    <string name="style_velvet_detail">An old picture palace. The letterbox opening, centred captions and roomy cards.</string>
+    <string name="style_archive_detail">A catalogue for people who care about files. Dense rows, technical details on every film, the menu always in view and libraries as lists.</string>
+    <string name="style_poster_board_detail">Pasted-up posters. Large square posters with space around them and titles in condensed capitals.</string>
+    <string name="style_soft_detail">Gentle, for families and Easy mode. Large pictures, titles always shown and nothing that hides itself.</string>
+    <string name="style_set_theme">Theme</string>
+    <string name="style_set_accent">Accent colour</string>
+    <string name="style_set_home">Home arrangement</string>
+    <string name="style_set_caption_corner">Caption position</string>
+    <string name="style_set_caption_size">Caption size</string>
+    <string name="style_set_row_place">Row position</string>
+    <string name="style_set_row_extent">Row length</string>
+    <string name="style_set_card_corners">Card corners</string>
+    <string name="style_set_card_spacing">Card spacing</string>
+    <string name="style_set_card_titles">Card titles</string>
+    <string name="style_set_progress">Progress</string>
+    <string name="style_set_focus">Focus</string>
+    <string name="style_set_menu">Menu</string>
+    <string name="style_set_rail_stays">Keep the rail in view</string>
+    <string name="style_set_details_look">Details page look</string>
+    <string name="style_set_details_layout">Details page layout</string>
+    <string name="style_set_show_layout">Show page layout</string>
+    <string name="style_set_season_layout">Season page layout</string>
+    <string name="style_set_library_view">Library view</string>
+    <string name="style_on">On</string>
+    <string name="style_off">Off</string>
+    <string name="style_own_mix">Your own mix</string>
 </resources>

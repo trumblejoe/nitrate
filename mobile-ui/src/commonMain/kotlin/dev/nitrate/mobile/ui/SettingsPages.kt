@@ -693,11 +693,16 @@ internal fun PluginNote(text: String) = ListItem(headlineContent = { Text(text, 
 
 /** How things look: easy mode, accent, black level, card titles. */
 internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
+    // The style first: one choice for the whole look, what's changed since listed under it.
+    styleSettings(prefs, update)
     item(key = "easy") {
+        // Turning Easy mode on suggests its style, once.
+        var suggest by remember { mutableStateOf(false) }
         Toggle(
             stringResource(Res.string.settings_pages_easy_mode), stringResource(Res.string.settings_pages_easy_mode_detail),
             prefs.easyMode,
-        ) { v -> update { it.withEasyMode(v) } }
+        ) { v -> if (easyStyleDue(prefs, v)) suggest = true; update { it.withEasyMode(v) } }
+        if (suggest) EasyStyleSuggestion { take -> suggest = false; update { dev.nitrate.core.pages.StyleSuggestion.answer(it, take) } }
     }
     item(key = "theme") {
         ListItem(

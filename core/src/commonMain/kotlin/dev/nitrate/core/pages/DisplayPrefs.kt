@@ -80,6 +80,12 @@ data class DisplayPrefs(
     val recapPlaylists: Set<String> = emptySet(),
     /** The look of every screen (core `look/AppTheme`): colours, fonts, corners and the focus frame. */
     val appTheme: dev.nitrate.core.look.AppTheme = dev.nitrate.core.look.AppTheme.DEFAULT,
+    /** The style picked (core `pages/Styles`), what's changed since read against it; null: the user's own (nothing picked yet). */
+    val style: AppStyle? = null,
+    /** Easy mode has suggested its style once ([StyleSuggestion]): never again. */
+    val easyStyleAsked: Boolean = false,
+    /** The view a library opens in until one is chosen there (a style sets it: Posters, Artwork or List). */
+    val libraryView: BrowseView = BrowseView.GRID,
     /** The accent: the theme's own, taken from each title's artwork, or one fixed colour. */
     val accent: AccentMode = AccentMode.THEME,
     /** Pure black backgrounds (OLED). */

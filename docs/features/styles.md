@@ -1,6 +1,4 @@
-# Styles (draft for review)
-
-Not built yet. This is the list of styles to agree before any code changes.
+# Styles
 
 ## The idea
 
@@ -9,12 +7,30 @@ with it, so the pages look the way the theme was designed. Today a theme sets on
 corners (core `look/AppTheme`); about a dozen separate layout settings decide the rest, and they win over the
 theme. A style sets them together.
 
-- Picking a style shows it first: a sample Home and a sample film page in that style, then Use this style.
-- Any setting a style sets can still be changed afterwards. Settings → Display then reads "Glass, with 3
-  changes"; the changes are listed, each with its own Undo, and "Back to Glass" undoes them all.
+- Settings → Display opens on Style (both apps). Picking one shows it first: a small Home and a small film
+  page drawn in it (show-views `look/StylePreview`, pictures only), with its name and what it's like. On TV the
+  picker takes the screen (the ten down the left, the focused one previewed on the right; OK uses it, Back
+  leaves unchanged); on the phone, tablet, iPhone and Windows the ten are a sheet, a tap uses one.
+- Any setting a style sets can still be changed afterwards. The Style line then reads "Glass, with 3
+  changes"; the changes are listed under it ("Changed since you picked Glass": each setting with what it is
+  now, each with its own Undo), and "Back to Glass" undoes them all. The phone counts only the settings it has
+  (the TV's own layouts are set on the TV).
+- Pages with a layout of their own (TV Customize, `DisplayPrefs.pageLooks`) keep it when a style is picked,
+  and are listed among the changes ("Home has its own layout", with Undo); Back to the style clears them too.
+- A library's first view is set by the style only where no view has been chosen in that library
+  (`DisplayPrefs.libraryView`, read by `BrowseViewModel` until the library has saved options of its own).
+- Turning Easy mode on suggests Soft once, with its preview (Use Soft / Not now); it never switches by itself,
+  and isn't asked again either way (`DisplayPrefs.easyStyleAsked`).
 - Settings a style doesn't set (below) are never touched by picking one.
 - Everyone's settings stay as they are on the update: they read "Your own" until a style is picked.
-- Styles are per display profile and sync, like the settings they set.
+- Styles are per display profile and sync, like the settings they set. Found by settings search ("Style",
+  "look", a style's name).
+
+Code: core `pages/Styles` (`AppStyle`: each style's settings on the defaults; `StyleSetting`: what a style
+sets, read, written back and worded; `Styles.pick`/`state`/`undo`/`reset`; `StyleSuggestion`), held to this
+page by `StylesTest` (Glass is exactly the defaults, every style differs, pages kept, undo, suggestion). TV
+`ui/pages/StyleSettings.kt`, phone mobile-ui `StyleSettings.kt`; screenshot tests TV `styleChanges`,
+`stylePicker`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`, `styleSheet`.
 
 ## What a style sets
 
@@ -90,14 +106,9 @@ exactly today's defaults: nobody who never changed anything sees a difference.
 - **Poster board**: pasted-up posters. Posters large, square and spaced out, titles in condensed capitals.
 - **Soft**: gentle, for families and Easy mode. Big pictures, titles always shown, nothing that hides itself.
 
-## Questions for the owner
+## Decided
 
-1. **Pages you've customised.** "Customize this page" can give one page its own arrangement, captions and
-   cards. When a style is picked, should those stay (and count as changes), or should the style clear them?
-   Recommendation: keep them, and list them under the changes, so nothing set by hand is lost by surprise.
-2. **The library's first view.** Should a style set it, or should that stay a choice made in each library?
-   Recommendation: set it only for libraries where no view has been chosen yet.
-3. **The pairings.** Any style above that should look different (for example Soft with Full frame instead
-   of Drenched poster, or Signal without the Dial menu)?
-4. **Easy mode.** Turning Easy mode on could suggest Soft. Recommendation: suggest it once, never switch to it
-   by itself.
+1. Pages customised by hand keep their own layout when a style is picked, listed as changes.
+2. A style sets a library's first view, only where none has been chosen there.
+3. The pairings above, as drafted.
+4. Easy mode suggests Soft, once; it never switches by itself.

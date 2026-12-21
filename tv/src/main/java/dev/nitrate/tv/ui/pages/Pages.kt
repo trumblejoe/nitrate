@@ -264,6 +264,14 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         Text(title, style = MaterialTheme.typography.titleLarge)
         scope?.let { dev.nitrate.tv.ui.settings.ScopeTag(it, profileName) }
     }
+    // Choosing a style takes the screen (its preview needs the room); Back returns here unchanged.
+    var pickingStyle by remember { mutableStateOf(false) }
+    var suggestEasyStyle by remember { mutableStateOf(false) }
+    if (pickingStyle) {
+        StylePicker(prefs.style, onPick = { s -> update { dev.nitrate.core.pages.Styles.pick(it, s) } }, onClose = { pickingStyle = false })
+        return
+    }
+    if (suggestEasyStyle) EasyStyleSuggestion { take -> suggestEasyStyle = false; update { dev.nitrate.core.pages.StyleSuggestion.answer(it, take) } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(PagePadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when (page) {
             DisplayPage.LOOK -> {
@@ -273,8 +281,13 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         dev.nitrate.tv.ui.settings.ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profileName)
                     }
                 }
+                // The style first: one choice for the whole look, what's changed since listed under it.
+                item(key = "style") { StyleLine(prefs, Modifier.focusRequester(first)) { pickingStyle = true } }
+                styleChanges(prefs, container, ::update)
                 item {
-                    Toggle(stringResource(R.string.pages_easy_mode), stringResource(R.string.pages_easy_mode_detail), prefs.easyMode, Modifier.focusRequester(first)) {
+                    Toggle(stringResource(R.string.pages_easy_mode), stringResource(R.string.pages_easy_mode_detail), prefs.easyMode) {
+                        val after = prefs.withEasyMode(!prefs.easyMode)
+                        if (dev.nitrate.core.pages.StyleSuggestion.due(prefs, after)) suggestEasyStyle = true
                         update { it.withEasyMode(!it.easyMode) }
                     }
                 }
@@ -779,7 +792,13 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    // The page opens on its first line (the Style line on Display), asked again until the list has laid it out.
+    LaunchedEffect(page) {
+        repeat(30) {
+            if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            androidx.compose.runtime.withFrameNanos { }
+        }
+    }
 }
 
 /** "Still watching?" is a playback setting: this TV only. */

@@ -1,0 +1,97 @@
+package dev.nitrate.core.pages
+
+import dev.nitrate.core.details.DetailsLook
+import dev.nitrate.core.look.AppTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class StylesTest {
+    @Test fun `Glass is exactly the defaults, so nobody who never changed anything sees a difference`() {
+        assertEquals(DisplayPrefs(), AppStyle.GLASS.settings)
+        val picked = Styles.pick(DisplayPrefs(), AppStyle.GLASS)
+        assertEquals(DisplayPrefs(style = AppStyle.GLASS), picked)
+        assertTrue(Styles.state(picked, tv = true).changes.isEmpty())
+    }
+
+    @Test fun `every style is its own theme and differs from the others`() {
+        AppStyle.entries.forEach { assertEquals(it.theme, it.settings.appTheme) }
+        assertEquals(AppTheme.entries.toSet(), AppStyle.entries.map { it.theme }.toSet())
+        val looks = AppStyle.entries.map { s -> StyleSetting.entries.map { it.read(s.settings) } }
+        assertEquals(looks.size, looks.toSet().size)
+    }
+
+    @Test fun `a style sets its settings and leaves the rest alone`() {
+        val mine = DisplayPrefs(genres = false, hideSpoilers = true, chatOn = false, easyMode = true, cast = false)
+        val picked = Styles.pick(mine, AppStyle.ARCHIVE)
+        assertEquals(PageArrangement.STACKED, picked.tvArrangement)
+        assertEquals(DetailsLayout.CATALOGUE, picked.detailsLayout)
+        assertTrue(picked.detailsStyle.classic)
+        assertEquals(BrowseView.LIST, picked.libraryView)
+        assertTrue(picked.tvRailStays)
+        assertEquals(AppTheme.ARCHIVE, picked.appTheme)
+        assertFalse(picked.genres); assertTrue(picked.hideSpoilers); assertFalse(picked.chatOn); assertTrue(picked.easyMode); assertFalse(picked.cast)
+    }
+
+    @Test fun `pages with their own layout are kept and listed as changes, and Back to the style clears them`() {
+        val own = PageLook(arrangement = PageArrangement.STACKED)
+        val picked = Styles.pick(DisplayPrefs(pageLooks = mapOf("home" to own)), AppStyle.MARQUEE)
+        assertEquals(own, picked.pageLooks["home"])
+        assertEquals(listOf<StyleChange>(StyleChange.Page("home")), Styles.state(picked, tv = true).changes)
+        // The phone has no per-page layouts of the TV's kind.
+        assertTrue(Styles.state(picked, tv = false).changes.isEmpty())
+        val back = Styles.reset(picked)
+        assertTrue(back.pageLooks.isEmpty())
+        assertTrue(Styles.state(back, tv = true).changes.isEmpty())
+    }
+
+    @Test fun `a change shows against the style, one undo puts it back, and the TV's own settings count only on TV`() {
+        val picked = Styles.pick(DisplayPrefs(), AppStyle.PAPER)
+        val changed = picked.copy(tvMenu = TvMenuStyle.RADIAL, seasonLayout = SeasonLayout.GRID)
+        assertEquals(
+            listOf<StyleChange>(StyleChange.Setting(StyleSetting.MENU), StyleChange.Setting(StyleSetting.SEASON_LAYOUT)),
+            Styles.state(changed, tv = true).changes,
+        )
+        assertEquals(listOf<StyleChange>(StyleChange.Setting(StyleSetting.SEASON_LAYOUT)), Styles.state(changed, tv = false).changes)
+        val undone = Styles.undo(changed, StyleChange.Setting(StyleSetting.MENU))
+        assertEquals(TvMenuStyle.LEFT, undone.tvMenu)
+        assertEquals(SeasonLayout.GRID, undone.seasonLayout)
+        assertEquals(AppStyle.PAPER, undone.style)
+    }
+
+    @Test fun `any Classic details page is Classic, whatever parts it keeps for later`() {
+        val picked = Styles.pick(DisplayPrefs(), AppStyle.ARCHIVE)
+        val classicOther = picked.copy(detailsStyle = DetailsLook.CLASSIC.style.copy(touches = setOf(dev.nitrate.core.details.DetailsTouch.MOTION)))
+        assertTrue(Styles.state(classicOther, tv = true).changes.isEmpty())
+    }
+
+    @Test fun `nothing picked is the user's own, with nothing to compare`() {
+        val state = Styles.state(DisplayPrefs(tvMenu = TvMenuStyle.TOP), tv = true)
+        assertNull(state.style)
+        assertTrue(state.changes.isEmpty())
+    }
+
+    @Test fun `Easy mode suggests Soft once, and never switches by itself`() {
+        val glass = Styles.pick(DisplayPrefs(), AppStyle.GLASS)
+        val easy = glass.withEasyMode(true)
+        assertTrue(StyleSuggestion.due(glass, easy))
+        assertEquals(AppStyle.GLASS, easy.style)
+        val declined = StyleSuggestion.answer(easy, take = false)
+        assertEquals(AppStyle.GLASS, declined.style)
+        assertFalse(StyleSuggestion.due(declined.withEasyMode(false), declined.withEasyMode(false).withEasyMode(true)))
+        val taken = StyleSuggestion.answer(easy, take = true)
+        assertEquals(AppStyle.SOFT, taken.style)
+        assertEquals(AppTheme.SOFT, taken.appTheme)
+        // Already on Soft: nothing to suggest.
+        val soft = Styles.pick(DisplayPrefs(), AppStyle.SOFT)
+        assertFalse(StyleSuggestion.due(soft, soft.withEasyMode(true)))
+    }
+
+    @Test fun `styles round-trip through the stored settings`() {
+        val picked = Styles.pick(DisplayPrefs(), AppStyle.SIGNAL)
+        val json = kotlinx.serialization.json.Json { encodeDefaults = false; ignoreUnknownKeys = true }
+        assertEquals(picked, json.decodeFromString(DisplayPrefs.serializer(), json.encodeToString(DisplayPrefs.serializer(), picked)))
+    }
+}
