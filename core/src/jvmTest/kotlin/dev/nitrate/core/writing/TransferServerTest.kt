@@ -15,7 +15,7 @@ import java.net.URL
 
 private class FakeDocs : TransferDocs {
     val texts = linkedMapOf("a1" to "Title: First\n\nINT. ROOM - DAY\n", "b2" to "Second draft\n")
-    override fun list() = texts.map { (id, text) -> WritingDoc(id, Scripts.titleOf(text), 1_700_000_000_000) }
+    override fun list() = texts.map { (id, text) -> WritingDoc(id, Scripts.titleOf(text).orEmpty(), 1_700_000_000_000) }
     override suspend fun read(id: String) = texts[id]
     override suspend fun create(text: String) = "new${texts.size}".also { texts[it] = text }
 }
@@ -75,6 +75,9 @@ class TransferServerTest {
         val fadein = call("GET", "/api/docs/a1.fadein")
         assertEquals('P'.code.toByte(), fadein.body[0])
         assertTrue(FadeIn.import(fadein.body).contains("INT. ROOM - DAY"))
+        val pdf = call("GET", "/api/docs/a1.pdf")
+        assertEquals("application/pdf", pdf.contentType)
+        assertTrue(pdf.body.decodeToString().startsWith("%PDF-"))
         assertEquals(404, call("GET", "/api/docs/zz.fountain").status)
         assertEquals(404, call("GET", "/api/docs/../secret.fountain").status)
     }

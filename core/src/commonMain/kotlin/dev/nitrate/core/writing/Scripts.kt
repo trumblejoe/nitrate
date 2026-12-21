@@ -14,6 +14,9 @@ data class WritingDoc(
     val sharedWith: List<String> = emptyList(),
     val ownerName: String? = null,
 ) {
+    /** The title for screens: the script's own, else "Untitled". */
+    val shownTitle: Words get() = Scripts.shown(title)
+
     /** Others write in it too (shared by or with this user). */
     val isShared get() = sharedId != null && (sharedWith.isNotEmpty() || ownerName != null)
 
@@ -27,16 +30,21 @@ data class WritingDoc(
 }
 
 object Scripts {
-    /** The Title: from the title page, else the first line with text. */
-    fun titleOf(text: String): String {
+    /** The Title: from the title page, else the first line with text; null for an empty script. */
+    fun titleOf(text: String): String? {
         val lines = text.lineSequence().map { it.trim() }
         return lines.firstOrNull { it.startsWith("Title:", ignoreCase = true) }?.substringAfter(':')?.trim()?.takeIf { it.isNotEmpty() }
             ?: lines.firstOrNull { it.isNotEmpty() }?.take(60)
-            ?: "Untitled"
     }
 
+    /** A script's title for screens: its own, else "Untitled". */
+    fun shownTitle(text: String): Words = shown(titleOf(text))
+
+    /** [title] for screens, or "Untitled" when there's none. */
+    fun shown(title: String?): Words = title?.takeIf { it.isNotBlank() }?.let { Words.plain(it) } ?: words("writing_untitled")
+
     fun fileName(text: String, format: ExportFormat): String =
-        titleOf(text).replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { "Untitled" } + "." + format.extension
+        titleOf(text).orEmpty().replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { "Untitled" } + "." + format.extension // English on purpose: a file name, never shown as a sentence
 
     /** Fountain text from an imported file: `.fadein` ZIPs and OSF XML are converted, anything else is read as text. */
     fun importText(bytes: ByteArray): String {
@@ -49,11 +57,13 @@ object Scripts {
 enum class ExportFormat(val extension: String, val mime: String) {
     FOUNTAIN("fountain", "text/plain"),
     FADE_IN("fadein", "application/octet-stream"),
+    PDF("pdf", "application/pdf"),
     ;
 
     fun bytes(text: String): ByteArray = when (this) {
         // Scene ids are Nitrate's own bookkeeping: never in a file for other apps.
         FOUNTAIN -> dev.nitrate.core.writing.story.Outline.stripMarkers(text).encodeToByteArray()
         FADE_IN -> FadeIn.export(dev.nitrate.core.writing.story.Outline.stripMarkers(text))
+        PDF -> ScreenplayPdf.export(text)
     }
 }

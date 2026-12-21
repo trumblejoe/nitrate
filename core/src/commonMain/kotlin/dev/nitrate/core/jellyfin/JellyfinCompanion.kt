@@ -74,7 +74,7 @@ internal data class UserRefDto(val id: String, val name: String = "")
 @Serializable
 internal data class ScriptInfoDto(
     val id: String,
-    val title: String = "Untitled",
+    val title: String = "",
     val owner: UserRefDto,
     val members: List<UserRefDto> = emptyList(),
     val version: Long = 0,

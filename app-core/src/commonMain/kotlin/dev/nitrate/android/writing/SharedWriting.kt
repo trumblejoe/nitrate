@@ -222,20 +222,31 @@ class SharedWriting(
 
     // ---- History (shared scripts) ----
 
+    // A history only grows, so what was fetched is kept (this account's, in memory) and only
+    // newer changes are asked for next time.
+    private val logCache = mutableMapOf<String, List<dev.nitrate.core.writing.ScriptEdit>>()
+    private val logLock = kotlinx.coroutines.sync.Mutex()
+
     /** Every change made to a shared script, oldest first. */
     suspend fun log(localId: String): List<dev.nitrate.core.writing.ScriptEdit> {
         val link = store.link(localId) ?: return emptyList()
-        val all = mutableListOf<dev.nitrate.core.writing.ScriptEdit>()
-        var from = 1L
-        while (true) {
-            val page = server.scriptLog(link.sharedId, from)
-            if (page.isEmpty()) break
-            all += page
-            from = page.last().version + 1
-            if (page.size < 2_000) break
+        return logLock.withLock {
+            val all = logCache[link.sharedId].orEmpty().toMutableList()
+            var from = (all.lastOrNull()?.version ?: 0L) + 1
+            while (true) {
+                val page = server.scriptLog(link.sharedId, from)
+                if (page.isEmpty()) break
+                all += page
+                from = page.last().version + 1
+                if (page.size < 2_000) break
+            }
+            logCache[link.sharedId] = all
+            all
         }
-        return all
     }
+
+    /** Forgets the histories fetched for the account that's leaving. */
+    suspend fun forgetHistories() = logLock.withLock { logCache.clear() }
 
     /** A shared script as it was at [version]. */
     suspend fun at(localId: String, version: Long): dev.nitrate.core.writing.SharedScriptDoc? =

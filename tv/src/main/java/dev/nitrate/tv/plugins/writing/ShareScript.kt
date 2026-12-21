@@ -1,5 +1,6 @@
 package dev.nitrate.tv.plugins.writing
 
+import dev.nitrate.android.words.text
 import dev.nitrate.android.words.said
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -139,7 +140,7 @@ internal fun SharedWithYouItems(shared: SharedWriting, linked: Set<String>, onOp
         ListItem(
             selected = false,
             onClick = { onOpen(s) },
-            headlineContent = { Text(s.title) },
+            headlineContent = { Text(s.shownTitle.text()) },
             supportingContent = { Text(stringResource(R.string.share_script_from, s.owner.name)) },
         )
     }

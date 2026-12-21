@@ -17,6 +17,9 @@ data class SharedScriptInfo(
     val updatedAtMs: Long,
 ) {
     fun isOwner(userId: String?) = owner.id == userId
+
+    /** The title for screens: the script's own, else "Untitled". */
+    val shownTitle: dev.nitrate.core.words.Words get() = Scripts.shown(title)
 }
 
 /** A shared script's text and story data at a version. */

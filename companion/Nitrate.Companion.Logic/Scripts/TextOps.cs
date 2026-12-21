@@ -64,7 +64,7 @@ public static class TextOps
         return output.ToString();
     }
 
-    /// <summary>The script's title: from its title page, else its first line with text (as the apps show it).</summary>
+    /// <summary>The script's title: from its title page, else its first line with text; empty when it has none (the apps word that).</summary>
     public static string TitleOf(string text)
     {
         var lines = text.Split('\n').Select(l => l.Trim()).ToList();
@@ -75,6 +75,6 @@ public static class TextOps
         }
 
         var first = lines.FirstOrDefault(l => l.Length > 0);
-        return first is null ? "Untitled" : first[..Math.Min(60, first.Length)];
+        return first is null ? string.Empty : first[..Math.Min(60, first.Length)];
     }
 }

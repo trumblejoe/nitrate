@@ -72,6 +72,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
@@ -106,6 +107,7 @@ import dev.nitrate.mobile.ui.res.writing_screen_element_paren
 import dev.nitrate.mobile.ui.res.writing_screen_element_scene
 import dev.nitrate.mobile.ui.res.writing_screen_element_transition
 import dev.nitrate.mobile.ui.res.writing_screen_export_fadein
+import dev.nitrate.mobile.ui.res.writing_screen_export_pdf
 import dev.nitrate.mobile.ui.res.writing_screen_export_fountain
 import dev.nitrate.mobile.ui.res.writing_screen_failed
 import dev.nitrate.mobile.ui.res.writing_screen_import
@@ -367,7 +369,7 @@ fun WritingScreen(
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (pane) 4.dp else 0.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack) { Icon(if (pane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, if (pane) stringResource(Res.string.writing_screen_close_writing) else stringResource(Res.string.writing_screen_back)) }
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                Text(Scripts.titleOf(value.text), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sharedNote = when {
                     session == null -> ""
                     sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> " · " + stringResource(Res.string.writing_screen_shared_offline)
@@ -388,6 +390,10 @@ fun WritingScreen(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_new_script)) }, onClick = { menu = false; scope.launch { open(store.create()) } })
                 if (sharedOn) DropdownMenuItem(text = { Text(if (linkedId != null) stringResource(Res.string.writing_screen_sharing) else stringResource(Res.string.writing_screen_share_with_people)) }, onClick = { menu = false; sharing = true })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_pdf)) }, onClick = {
+                    menu = false
+                    pickers.save(Scripts.fileName(value.text, ExportFormat.PDF), ExportFormat.PDF.mime, ExportFormat.PDF.bytes(value.text))
+                })
                 DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fadein)) }, onClick = {
                     menu = false
                     pickers.save(Scripts.fileName(value.text, ExportFormat.FADE_IN), ExportFormat.FADE_IN.mime, ExportFormat.FADE_IN.bytes(value.text))
@@ -423,7 +429,7 @@ fun WritingScreen(
                     var actions by remember { mutableStateOf(false) }
                     ListItem(
                         modifier = Modifier.clickable { open(doc.id) },
-                        headlineContent = { Text(doc.title) },
+                        headlineContent = { Text(doc.shownTitle.text()) },
                         supportingContent = {
                             Text(stringResource(Res.string.writing_screen_place_when, doc.placeLabel.text(), dev.nitrate.mobile.platform.formatDateTime(doc.modifiedMs)))
                         },
@@ -669,6 +675,18 @@ private class FountainHighlight(
                     else -> null
                 }
                 if (style != null && line.isNotEmpty()) addStyle(style, offset, offset + line.length)
+                if (elements.getOrNull(i) != Element.NOTE && elements.getOrNull(i) != Element.BONEYARD) {
+                    for (e in Fountain.emphasis(line)) {
+                        addStyle(
+                            SpanStyle(
+                                fontWeight = if (e.bold) FontWeight.Bold else null,
+                                fontStyle = if (e.italic) FontStyle.Italic else null,
+                                textDecoration = if (e.underline) TextDecoration.Underline else null,
+                            ),
+                            offset + e.start, offset + e.end,
+                        )
+                    }
+                }
                 offset += line.length + 1
             }
             // Others' cursors: the character they're at is marked (the one before, at the end of a line).

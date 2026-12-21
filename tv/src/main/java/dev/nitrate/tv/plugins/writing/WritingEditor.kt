@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
@@ -70,7 +72,6 @@ import androidx.tv.material3.Text
 import dev.nitrate.android.writing.WritingStore
 import dev.nitrate.core.plugins.PlaybackControls
 import dev.nitrate.core.writing.Element
-import dev.nitrate.core.writing.FadeIn
 import dev.nitrate.core.writing.ExportFormat
 import dev.nitrate.core.writing.Fountain
 import dev.nitrate.core.writing.Scripts
@@ -249,11 +250,15 @@ fun WritingEditor(
         runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes()) } }
             .onSuccess { status = context.getString(R.string.writing_editor_exported) }.onFailure { status = context.getString(R.string.writing_editor_export_failed, it.message.toString()) }
     }
-    val exportFountain = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        writeTo(uri) { value.text.toByteArray() }
+    // Through ExportFormat, so Nitrate's hidden scene ids never reach the file.
+    val exportFountain = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FOUNTAIN.mime)) { uri ->
+        writeTo(uri) { ExportFormat.FOUNTAIN.bytes(value.text) }
     }
-    val exportFadeIn = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        writeTo(uri) { FadeIn.export(value.text) }
+    val exportFadeIn = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.FADE_IN.mime)) { uri ->
+        writeTo(uri) { ExportFormat.FADE_IN.bytes(value.text) }
+    }
+    val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.PDF.mime)) { uri ->
+        writeTo(uri) { ExportFormat.PDF.bytes(value.text) }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -269,6 +274,7 @@ fun WritingEditor(
             when (format) {
                 ExportFormat.FOUNTAIN -> exportFountain.launch(name)
                 ExportFormat.FADE_IN -> exportFadeIn.launch(name)
+                ExportFormat.PDF -> exportPdf.launch(name)
             }
         } catch (_: ActivityNotFoundException) {
             // Many TVs have no file picker: fall back to the shared Downloads folder.
@@ -305,7 +311,7 @@ fun WritingEditor(
     Column(modifier.background(colors.surface).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(Scripts.titleOf(value.text), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                Text(Scripts.shownTitle(value.text).text(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                 val sharedNote = when {
                     session == null -> ""
                     sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> stringResource(R.string.writing_editor_note_offline)
@@ -405,6 +411,7 @@ fun WritingEditor(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Documents(
     docs: List<WritingDoc>,
@@ -426,8 +433,10 @@ private fun Documents(
     var reallyDelete by remember { mutableStateOf(false) }
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Wraps when the editor shares the screen with a video.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onNew) { Text(stringResource(R.string.writing_editor_new)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.PDF) }) { Text(stringResource(R.string.writing_editor_export_pdf)) }
             OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN) }) { Text(stringResource(R.string.writing_editor_export_fadein)) }
             OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN) }) { Text(stringResource(R.string.writing_editor_export_fountain)) }
             OutlinedButton(onClick = onImport) { Text(stringResource(R.string.writing_editor_import)) }
@@ -458,20 +467,20 @@ private fun Documents(
                         selected = doc.id == current,
                         onClick = { onOpen(doc.id) },
                         onLongClick = { confirmDelete = doc.id },
-                        headlineContent = { Text(doc.title) },
+                        headlineContent = { Text(doc.shownTitle.text()) },
                         supportingContent = { Text(stringResource(R.string.writing_editor_place_when, doc.placeLabel.text(), format.format(Date(doc.modifiedMs)))) },
                         modifier = Modifier.weight(1f),
                     )
                     // The visible way to what holding OK on a document does.
                     OutlinedButton(onClick = { confirmDelete = if (confirming) null else doc.id; reallyDelete = false }) {
-                        val optionsFor = stringResource(R.string.writing_editor_options_for, doc.title)
+                        val optionsFor = stringResource(R.string.writing_editor_options_for, doc.shownTitle.text())
                         Text(stringResource(R.string.writing_editor_options), Modifier.semantics { contentDescription = optionsFor })
                     }
                 }
                 if (confirming) ListItem(
                     selected = false,
                     onClick = { if (reallyDelete) { onDelete(doc.id); confirmDelete = null; reallyDelete = false } else reallyDelete = true },
-                    headlineContent = { Text(if (reallyDelete) stringResource(R.string.writing_editor_delete_confirm, doc.title) else stringResource(R.string.writing_editor_delete)) },
+                    headlineContent = { Text(if (reallyDelete) stringResource(R.string.writing_editor_delete_confirm, doc.shownTitle.text()) else stringResource(R.string.writing_editor_delete)) },
                     modifier = Modifier.padding(start = 24.dp),
                 )
                 // Options open: where else it can go (someone else's script stays theirs).
@@ -574,6 +583,18 @@ private class FountainHighlight(
                     else -> null
                 }
                 if (style != null && line.isNotEmpty()) addStyle(style, offset, offset + line.length)
+                if (elements.getOrNull(i) != Element.NOTE && elements.getOrNull(i) != Element.BONEYARD) {
+                    for (e in Fountain.emphasis(line)) {
+                        addStyle(
+                            SpanStyle(
+                                fontWeight = if (e.bold) FontWeight.Bold else null,
+                                fontStyle = if (e.italic) FontStyle.Italic else null,
+                                textDecoration = if (e.underline) TextDecoration.Underline else null,
+                            ),
+                            offset + e.start, offset + e.end,
+                        )
+                    }
+                }
                 offset += line.length + 1
             }
             // Others' cursors: the character they're at is marked (the one before, at the end of a line).

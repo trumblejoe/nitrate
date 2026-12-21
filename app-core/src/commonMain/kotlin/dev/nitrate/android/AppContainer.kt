@@ -2319,6 +2319,7 @@ class AppContainer(
         countAsksState.value = emptyList()
         if (deviceKind != dev.nitrate.core.pages.DeviceKind.TV) runCatching { newEpisodes.scheduleParties(emptyList(), nowMs()) }
         writing.account = null
+        sharedWriting.forgetHistories()
         scriptSyncJob?.cancel()
         themeMusic.stop()
     }

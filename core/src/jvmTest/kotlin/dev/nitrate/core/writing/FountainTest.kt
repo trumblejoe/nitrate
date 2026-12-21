@@ -82,4 +82,36 @@ class FountainTest {
         assertEquals(0.0, Fountain.estimatePages("[[note]]"), 0.01)
         assertTrue(Fountain.wordCount("INT. HOUSE - DAY\n\nShe waits.") == 5)
     }
+
+    @Test
+    fun `a scene heading needs a blank line after it unless forced`() {
+        assertEquals(listOf(SCENE_HEADING, BLANK, ACTION), Fountain.classify("INT. HOUSE - DAY\n\nQuiet."))
+        assertEquals(listOf(ACTION, ACTION), Fountain.classify("INT. HOUSE - DAY\nQuiet."))
+        assertEquals(listOf(SCENE_HEADING, ACTION), Fountain.classify(".INSIDE THE CAR\nQuiet."))
+        assertEquals(listOf(SCENE_HEADING), Fountain.classify("EXT. STREET #12A#"))
+    }
+
+    @Test
+    fun `emphasis is found in place`() {
+        val line = "a *it* **bold** ***both*** _under_ \\*not\\* 5 * 3"
+        val found = Fountain.emphasis(line).map { line.substring(it.start, it.end) to listOf(it.bold, it.italic, it.underline) }
+        assertEquals(
+            listOf(
+                "*it*" to listOf(false, true, false),
+                "**bold**" to listOf(true, false, false),
+                "***both***" to listOf(true, true, false),
+                "_under_" to listOf(false, false, true),
+            ),
+            found,
+        )
+        val nested = Fountain.emphasis("*a **b** c*")
+        assertEquals(listOf("*" to 0, "**" to 3), nested.map { it.mark to it.start })
+    }
+
+    @Test
+    fun `an empty script has no title and reads as Untitled in file names`() {
+        assertEquals(null, Scripts.titleOf("  \n"))
+        assertEquals("Untitled.pdf", Scripts.fileName("", ExportFormat.PDF))
+        assertEquals("Night Shift.fountain", Scripts.fileName("Title: Night Shift", ExportFormat.FOUNTAIN))
+    }
 }

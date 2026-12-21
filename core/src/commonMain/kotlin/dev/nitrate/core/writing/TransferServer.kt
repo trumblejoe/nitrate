@@ -167,15 +167,18 @@ class TransferHandler(
             return HttpResponse.text(403, say(words("transfer_http_bad_pin")))
         }
 
-        val download = Regex("^/api/docs/([A-Za-z0-9-]+)\\.(fountain|fadein)$").find(req.path)
+        val download = Regex("^/api/docs/([A-Za-z0-9-]+)\\.(fountain|fadein|pdf)$").find(req.path)
         return when {
-            req.method == "GET" && req.path == "/api/docs" -> HttpResponse.json(
-                docs.list().joinToString(",", "[", "]") { """{"id":"${it.id}","title":${jsonString(it.title)},"modified":${it.modifiedMs}}""" },
-            )
+            req.method == "GET" && req.path == "/api/docs" -> {
+                val untitled = say(Scripts.shown(null))
+                HttpResponse.json(
+                    docs.list().joinToString(",", "[", "]") { """{"id":"${it.id}","title":${jsonString(it.title.ifBlank { untitled })},"modified":${it.modifiedMs}}""" },
+                )
+            }
             req.method == "GET" && download != null -> {
                 val (id, ext) = download.destructured
                 val text = docs.read(id) ?: return HttpResponse.text(404, say(words("transfer_http_no_script")))
-                val format = if (ext == "fadein") ExportFormat.FADE_IN else ExportFormat.FOUNTAIN
+                val format = ExportFormat.entries.first { it.extension == ext }
                 HttpResponse(
                     200, format.mime, format.bytes(text),
                     mapOf("Content-Disposition" to "attachment; filename=\"${Scripts.fileName(text, format)}\""),
@@ -185,7 +188,7 @@ class TransferHandler(
                 if (req.body.isEmpty()) return HttpResponse.text(400, say(words("transfer_http_empty")))
                 val text = runCatching { Scripts.importText(req.body) }.getOrElse { return HttpResponse.text(400, say(words("transfer_http_unreadable", it.message.orEmpty()))) }
                 val id = docs.create(text)
-                HttpResponse.json("""{"id":"$id","title":${jsonString(Scripts.titleOf(text))}}""")
+                HttpResponse.json("""{"id":"$id","title":${jsonString(say(Scripts.shownTitle(text)))}}""")
             }
             else -> HttpResponse.text(404, say(words("transfer_http_not_found")))
         }
@@ -279,7 +282,7 @@ async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{'X-N
 async function load(){const docs=await (await api('/api/docs')).json();byId('login').hidden=true;byId('app').hidden=false;
 const list=byId('list');list.textContent='';if(!docs.length){list.innerHTML='<li><span>'+{{js:empty}}+'</span></li>';}
 for(const d of docs){const li=document.createElement('li');const s=document.createElement('span');s.textContent=d.title+' — '+new Date(d.modified).toLocaleString();li.append(s);
-for(const ext of ['fadein','fountain']){const a=document.createElement('a');a.href='/api/docs/'+d.id+'.'+ext+'?pin='+encodeURIComponent(pin);a.textContent='.'+ext;li.append(a);}list.append(li);}}
+for(const ext of ['pdf','fadein','fountain']){const a=document.createElement('a');a.href='/api/docs/'+d.id+'.'+ext+'?pin='+encodeURIComponent(pin);a.textContent='.'+ext;li.append(a);}list.append(li);}}
 async function upload(files){for(const f of files){try{const r=await api('/api/upload',{method:'POST',body:f});const j=await r.json();byId('msg').textContent={{js:sent}}.replace('{title}',j.title);}catch(e){byId('msg').textContent=f.name+': '+e.message;}}load();}
 byId('login').onsubmit=e=>{e.preventDefault();pin=byId('pin').value.trim();sessionStorage.setItem('pin',pin);load().catch(e=>byId('msg').textContent=e.message);};
 byId('file').onchange=e=>upload(e.target.files);

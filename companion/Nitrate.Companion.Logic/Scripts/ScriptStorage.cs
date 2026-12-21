@@ -20,8 +20,14 @@ public interface IScriptStorage
     /// <summary>Changes from <paramref name="fromVersion"/> on, oldest first, at most <paramref name="limit"/>.</summary>
     IReadOnlyList<StoredEdit> ReadLog(Guid id, long fromVersion, int limit);
 
-    /// <summary>Forgets a script's history.</summary>
+    /// <summary>Forgets a script's history (its checkpoints too).</summary>
     void DeleteLog(Guid id);
+
+    /// <summary>Keeps the script as it was at a version (written again for the same version, it replaces it).</summary>
+    void SaveCheckpoint(Guid id, ScriptCheckpoint checkpoint);
+
+    /// <summary>The latest checkpoint at or before <paramref name="version"/>, or null.</summary>
+    ScriptCheckpoint? ReadCheckpoint(Guid id, long version);
 }
 
 /// <summary>One JSON file per script, in the plugin's data folder.</summary>
@@ -117,7 +123,45 @@ public class FileScriptStorage : IScriptStorage
     }
 
     /// <inheritdoc />
-    public void DeleteLog(Guid id) => File.Delete(LogOf(id));
+    public void DeleteLog(Guid id)
+    {
+        File.Delete(LogOf(id));
+        File.Delete(CheckpointsOf(id));
+    }
+
+    /// <inheritdoc />
+    public void SaveCheckpoint(Guid id, ScriptCheckpoint checkpoint) =>
+        File.AppendAllText(CheckpointsOf(id), JsonSerializer.Serialize(checkpoint, Json) + "\n");
+
+    /// <inheritdoc />
+    public ScriptCheckpoint? ReadCheckpoint(Guid id, long version)
+    {
+        var path = CheckpointsOf(id);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        ScriptCheckpoint? best = null;
+        foreach (var line in File.ReadLines(path))
+        {
+            try
+            {
+                if (line.Length > 0 && JsonSerializer.Deserialize<ScriptCheckpoint>(line, Json) is { } c && c.Version <= version && c.Version > (best?.Version ?? -1))
+                {
+                    best = c;
+                }
+            }
+            catch (JsonException)
+            {
+                // A line cut short is skipped.
+            }
+        }
+
+        return best;
+    }
+
+    private string CheckpointsOf(Guid id) => Path.Combine(_dir, id.ToString("N") + ".checkpoints");
 
     private string PathOf(Guid id) => Path.Combine(_dir, id.ToString("N") + ".json");
 
@@ -159,5 +203,29 @@ public class MemoryScriptStorage : IScriptStorage
             .Select(l => JsonSerializer.Deserialize<StoredEdit>(l)!).Where(e => e.Version >= fromVersion).Take(limit).ToList();
 
     /// <inheritdoc />
-    public void DeleteLog(Guid id) => Logs.Remove(id);
+    public void DeleteLog(Guid id)
+    {
+        Logs.Remove(id);
+        Checkpoints.Remove(id);
+    }
+
+    /// <summary>Gets each script's checkpoints, by version, as JSON.</summary>
+    public Dictionary<Guid, SortedDictionary<long, string>> Checkpoints { get; } = new();
+
+    /// <inheritdoc />
+    public void SaveCheckpoint(Guid id, ScriptCheckpoint checkpoint)
+    {
+        if (!Checkpoints.TryGetValue(id, out var all))
+        {
+            Checkpoints[id] = all = new SortedDictionary<long, string>();
+        }
+
+        all[checkpoint.Version] = JsonSerializer.Serialize(checkpoint);
+    }
+
+    /// <inheritdoc />
+    public ScriptCheckpoint? ReadCheckpoint(Guid id, long version) =>
+        Checkpoints.TryGetValue(id, out var all) && all.Where(kv => kv.Key <= version).Select(kv => kv.Value).LastOrDefault() is { } json
+            ? JsonSerializer.Deserialize<ScriptCheckpoint>(json)
+            : null;
 }

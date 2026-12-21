@@ -50,6 +50,10 @@ public class StoredScript
 /// <param name="At">When the server took it.</param>
 /// <param name="Records">Story data changes, or null.</param>
 /// <param name="SceneId">For a text change: the scene it was in (from the heading's marker).</param>
+/// <summary>A script's text and story data as they were at <see cref="Version"/>, so old versions needn't be replayed from the start.</summary>
+public record ScriptCheckpoint(long Version, string Text, Dictionary<string, StoredRecord> Records);
+
+/// <summary>One change to a script, as kept in its history.</summary>
 public record StoredEdit(long Version, string EditId, Guid UserId, JsonElement? Ops, DateTimeOffset At, List<RecordChange>? Records = null, string? SceneId = null)
 {
     /// <summary>Gets a value indicating whether it changed the text.</summary>

@@ -205,7 +205,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
             .filter { f -> owned[f.nameWithoutExtension] == current }
             .map { f ->
                 val link = links[f.nameWithoutExtension]
-                WritingDoc(f.nameWithoutExtension, Scripts.titleOf(f.readText()), f.lastModified(), link?.sharedId, link?.members.orEmpty(), link?.ownerName)
+                WritingDoc(f.nameWithoutExtension, Scripts.titleOf(f.readText()).orEmpty(), f.lastModified(), link?.sharedId, link?.members.orEmpty(), link?.ownerName)
             }
             .sortedByDescending { it.modifiedMs }
     }
