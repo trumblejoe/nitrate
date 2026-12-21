@@ -2,8 +2,6 @@
 
 Open work only, one line each, newest at the bottom of its section. When something is done it is removed from here (git history and the feature docs record what was done). Search it rather than reading it whole.
 
-- The desktop test `DesktopWindowTest.theKeyboardFindsItsWayAround` never finishes locally (it runs at full CPU for over 7 minutes, with or without the latest changes); find what it waits on.
-
 ## To try on real devices
 - Watch groups menu stop: on the Fire Stick, the stop appearing once groups load (and before Settings in a menu arranged earlier), the list of groups with the D-pad; on a phone, the Watching together heading's Group page(s) button.
 - Season and details pages in a look on a Fire TV and a phone: the masked artwork (offscreen layer) costs nothing noticeable while scrolling, the larger next episode in the strip, and whether the round Watched and Favourite read clearly from the sofa.

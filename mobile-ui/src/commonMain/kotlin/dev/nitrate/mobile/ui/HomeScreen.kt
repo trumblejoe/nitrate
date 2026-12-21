@@ -71,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -248,12 +249,18 @@ private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, actions: AppAction
     val prefs = LocalDisplayPrefs.current
     val items = spoilerSafe(titles.map { it.first })
     val pager = androidx.compose.foundation.pager.rememberPagerState { items.size }
+    // Words read here, not inside a page: a page is built while the pager measures, where waiting for a string's
+    // first load on the desktop could hold the window's thread for good.
+    val resume = stringResource(Res.string.home_screen_resume)
+    val play = stringResource(Res.string.home_screen_play)
     // Its right edge melts into the page's colour rather than ending on a line beside the rows.
     Box(modifier.fadeEnd()) { AlwaysDark { Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }) { page ->
             val item = items[page]
             val sharedKey = "hero-${item.id}"
-            Box(Modifier.fillMaxSize().cardPress(actions, item) { actions.open(item, sharedKey) }) {
+            // Touch and the mouse only: arrows (keyboard, the phone remote) pass it by for the rows, which hold the same
+            // titles first; a focused page pulled the pager along without end.
+            Box(Modifier.fillMaxSize().focusProperties { canFocus = false }.cardPress(actions, item) { actions.open(item, sharedKey) }) {
                 AsyncImage(
                     server.fullShowcaseImage(item, portrait = true), contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().sharedArtwork(sharedKey).spoilerBlur(item),
@@ -275,8 +282,9 @@ private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, actions: AppAction
                     }
                     item.episodeLabel?.let { Text(it, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     PillButton(
-                        if (item.user.positionMs > 0) stringResource(Res.string.home_screen_resume) else stringResource(Res.string.home_screen_play),
-                        Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) }, modifier = Modifier.padding(top = 4.dp),
+                        if (item.user.positionMs > 0) resume else play,
+                        Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) },
+                        modifier = Modifier.padding(top = 4.dp).focusProperties { canFocus = false },
                     )
                 }
             }
