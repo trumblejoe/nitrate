@@ -131,6 +131,8 @@ class CompanionShortcutsTest {
         assertEquals(null, client().titleLines("5".repeat(32), "eng"))
         features = """["stills","titlelines"]"""
         val url = client().stillUrl("5".repeat(32), 61_000, 1280)!!
+        // An older Companion keeps none, and isn't asked.
+        assertEquals(emptyList<Long>(), client().keptStills("5".repeat(32)))
         assertTrue(url, url.contains("/Nitrate/Stills/${"5".repeat(32)}?") && "at=61000" in url && "width=1280" in url)
     }
 }

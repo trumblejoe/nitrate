@@ -1,5 +1,6 @@
 package dev.nitrate.core.recap
 
+import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.Chapter
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -12,6 +13,7 @@ import dev.nitrate.core.model.UserState
 import dev.nitrate.core.pages.DisplayPrefs
 import dev.nitrate.core.playback.Cue
 import dev.nitrate.core.words.english
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,6 +23,7 @@ import org.junit.Test
 class CatchUpTest {
     private val day = 24 * 60 * 60_000L
     private val minute = 60_000L
+    private val unused = java.lang.reflect.Proxy.newProxyInstance(MediaServer::class.java.classLoader, arrayOf(MediaServer::class.java)) { _, m, _ -> error(m.name) } as MediaServer
     private val now = 1_000 * day
 
     private fun ep(s: Int, e: Int, playedDaysAgo: Int? = null, positionMs: Long = 0, show: String = "show", played: Boolean = playedDaysAgo != null) = MediaItem(
@@ -165,5 +168,30 @@ class CatchUpTest {
         assertEquals("3 months ago", CatchUps.since(now - 95 * day, now).english())
         val e = ep(1, 2, 42)
         assertEquals("S1 E2 · Episode 2 · Watched 6 weeks ago · 57:02", CatchUps.facts(CatchUpTitle(e), CatchUpMoment(57 * minute + 2_000), now).english())
+    }
+
+    @Test fun keptPicturesAreUsedUpToWhereTheUserGot() = kotlinx.coroutines.runBlocking {
+        val film = film("f1", playedDaysAgo = 40).copy(runtimeMs = 100 * 60_000L)
+        val at = (1..20).map { it * 4 * 60_000L }
+        var asked = 0
+        val server = object : MediaServer by unused {
+            override suspend fun getItem(itemId: String) = film
+            override suspend fun mediaSegments(itemId: String) = emptyList<MediaSegment>()
+            override suspend fun mediaSource(itemId: String) = MediaSource("f1", null, null, emptyList())
+            override suspend fun titleLines(itemId: String, language: String?) = listOf(Cue(at[2] + 1_000, at[2] + 3_000, "We go at dawn."))
+            override suspend fun keptStills(itemId: String) = at
+            override suspend fun trickplay(itemId: String, mediaSourceId: String?) = null.also { asked++ }
+        }
+        val whole = CatchUps.reel(server, CatchUpTitle(film)).first()
+        assertTrue(whole.kept)
+        assertEquals(at, whole.moments.map { it.atMs })
+        assertEquals("We go at dawn.", whole.moments[2].line)
+        // Left at 40 minutes, someone else having gone on: never a picture past it.
+        val part = CatchUps.reel(server, CatchUpTitle(film, untilMs = 40 * 60_000L)).first()
+        assertEquals(at.take(9), part.moments.map { it.atMs })
+        assertEquals(0, asked)
+        // Too few by then: its own pictures instead.
+        val little = CatchUps.reel(server, CatchUpTitle(film, untilMs = 10 * 60_000L)).first()
+        assertTrue(!little.kept && little.moments.size == CatchUps.MOMENTS)
     }
 }

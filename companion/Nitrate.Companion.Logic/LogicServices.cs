@@ -183,6 +183,13 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Tracks.TrackFactsStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         // Theme songs kept beside the database, so details pages' music never wakes a media disk.
         serviceCollection.AddSingleton<Nitrate.Companion.Themes.ThemeKeeper>();
+        // Catch up's pictures, kept beside the database from what each person last watched, so opening it wakes no media disk.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Stills.StillStore(
+            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "stills"),
+            sp.GetRequiredService<TimeProvider>()));
+        serviceCollection.AddSingleton<Nitrate.Companion.Stills.StillKeeper>();
+        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Stills.StillKeeper>());
         // A newly added title read soon after it arrives instead of that night: everything the nightly tasks would find in it.
         serviceCollection.AddSingleton<Nitrate.Companion.Scanning.TogetherReader>();
         serviceCollection.AddSingleton<Nitrate.Companion.Tracks.NewTitleWork>();

@@ -38,7 +38,21 @@ public static class StillReader
     }
 
     /// <summary>The picture, or null when it can't be read.</summary>
-    public static async Task<byte[]?> ReadAsync(string ffmpeg, string path, long atMs, int width, bool toneMap, CancellationToken cancellationToken)
+    public static Task<byte[]?> ReadAsync(string ffmpeg, string path, long atMs, int width, bool toneMap, CancellationToken cancellationToken) =>
+        RunAsync(ffmpeg, Arguments(path, atMs, width, toneMap), null, cancellationToken);
+
+    /// <summary>[picture] (a JPEG) made [width] wide; null when it can't be.</summary>
+    public static Task<byte[]?> ShrinkAsync(string ffmpeg, byte[] picture, int width, CancellationToken cancellationToken) => RunAsync(
+        ffmpeg,
+        new[]
+        {
+            "-hide_banner", "-nostats", "-loglevel", "error", "-f", "mjpeg", "-i", "pipe:0", "-frames:v", "1",
+            "-vf", FormattableString.Invariant($"scale=w='min({width},iw)':h=-2"), "-c:v", "mjpeg", "-q:v", "4", "-f", "image2pipe", "-",
+        },
+        picture,
+        cancellationToken);
+
+    private static async Task<byte[]?> RunAsync(string ffmpeg, IReadOnlyList<string> arguments, byte[]? input, CancellationToken cancellationToken)
     {
         using var limited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limited.CancelAfter(Limit);
@@ -56,12 +70,13 @@ public static class StillReader
         {
             var info = new ProcessStartInfo(ffmpeg)
             {
+                RedirectStandardInput = input != null,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
-            foreach (var arg in Arguments(path, atMs, width, toneMap))
+            foreach (var arg in arguments)
             {
                 info.ArgumentList.Add(arg);
             }
@@ -83,6 +98,19 @@ public static class StillReader
                 }
             });
             var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
+            if (input != null)
+            {
+                try
+                {
+                    await process.StandardInput.BaseStream.WriteAsync(input, token).ConfigureAwait(false);
+                    process.StandardInput.Close();
+                }
+                catch (IOException)
+                {
+                    // It stopped reading: its exit code says why.
+                }
+            }
+
             using var picture = new MemoryStream();
             await process.StandardOutput.BaseStream.CopyToAsync(picture, token).ConfigureAwait(false);
             await process.WaitForExitAsync(token).ConfigureAwait(false);

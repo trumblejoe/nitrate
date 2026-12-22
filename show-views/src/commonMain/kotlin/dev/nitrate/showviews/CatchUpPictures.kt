@@ -89,7 +89,8 @@ fun rememberCatchUp(server: MediaServer, catchUp: CatchUp): CatchUpState {
  * One picture of [reel] at [moment]: the server's small preview at once, and for the [large] one, a sharp
  * picture from the video itself over it where the Companion takes them (asked for once the picture has
  * been in front for a moment, so flipping past asks for nothing). With no previews made for the title,
- * the small ones come from the Companion too; with neither, the title's own artwork.
+ * the small ones come from the Companion too; with neither, the title's own artwork. Pictures the Companion
+ * keeps ([CatchUpReel.kept]) come at once in both sizes.
  */
 @Composable
 fun CatchUpPicture(server: MediaServer, reel: CatchUpReel, moment: CatchUpMoment, modifier: Modifier = Modifier, large: Boolean = false, contentScale: ContentScale = ContentScale.Crop) {
@@ -101,8 +102,12 @@ fun CatchUpPicture(server: MediaServer, reel: CatchUpReel, moment: CatchUpMoment
     val still by produceState<String?>(null, item.id, moment.atMs, large, info == null) {
         value = null
         if (!large && info != null) return@produceState
-        if (large) delay(SETTLED_MS)
+        if (large && !reel.kept) delay(SETTLED_MS)
         value = runCatching { server.stillUrl(item.id, moment.atMs, if (large) LARGE_WIDTH else SMALL_WIDTH) }.getOrNull()
+    }
+    // A kept picture's small size, already there for the strip, until the large one is.
+    val first by produceState<String?>(null, item.id, moment.atMs, large, reel.kept) {
+        value = if (large && reel.kept) runCatching { server.stillUrl(item.id, moment.atMs, SMALL_WIDTH) }.getOrNull() else null
     }
     Box(modifier) {
         val tile = info?.tileFor(moment.atMs)
@@ -135,6 +140,12 @@ fun CatchUpPicture(server: MediaServer, reel: CatchUpReel, moment: CatchUpMoment
             (server.imageUrl(item, ImageKind.PRIMARY, if (large) LARGE_WIDTH else SMALL_WIDTH) ?: server.backdropUrl(item))?.let {
                 AsyncImage(it, contentDescription = null, contentScale = contentScale, modifier = Modifier.fillMaxSize())
             }
+        }
+        first?.let { url ->
+            Image(
+                rememberAsyncImagePainter(remember(url) { request(url).build() }, contentScale = contentScale),
+                contentDescription = null, contentScale = contentScale, modifier = Modifier.fillMaxSize(),
+            )
         }
         still?.let { url ->
             Image(

@@ -601,7 +601,7 @@ class AppContainer(
                 val ask = CatchUpAsk(item, playlist, checked = true)
                 val found = catchUp(ask)?.takeIf { due(it.lastWatchedMs) } ?: return@runCatching false
                 val shown = found.titles[found.open].item.id
-                if (server.trickplay(shown, null) == null && server.stillUrl(shown, 0, 320) == null) return@runCatching false
+                if (server.stillUrl(shown, 0, 320) == null && server.trickplay(shown, null) == null) return@runCatching false
                 openingCatchUp(item, playlist, checked = true)
                 true
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(false)

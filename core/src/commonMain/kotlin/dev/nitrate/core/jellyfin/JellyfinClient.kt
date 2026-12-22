@@ -3053,6 +3053,9 @@ class JellyfinClient(
     override suspend fun stillUrl(itemId: String, atMs: Long, width: Int): String? =
         if (companionHas("stills")) url("Nitrate", "Stills", itemId, query = mapOf("at" to atMs, "width" to width)) else null
 
+    override suspend fun keptStills(itemId: String): List<Long> =
+        if (companionHas("keptstills")) get("Nitrate", "Stills", itemId, "Kept").decode() else emptyList()
+
     // ---- Downloads ----
 
     override suspend fun mediaSource(itemId: String): MediaSource =

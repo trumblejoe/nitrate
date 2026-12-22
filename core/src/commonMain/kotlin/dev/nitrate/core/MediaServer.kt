@@ -1489,6 +1489,9 @@ interface MediaServer {
     /** A sharp picture from the video near [atMs], taken by the Companion (feature `stills`; needs [authorizationHeader]); null without it. */
     suspend fun stillUrl(itemId: String, atMs: Long, width: Int): String? = null
 
+    /** Where the Companion keeps pictures of [itemId] since the user last watched it (feature `keptstills`): [stillUrl] at exactly these wakes no disk. */
+    suspend fun keptStills(itemId: String): List<Long> = emptyList()
+
     // ---- Downloads and offline watch state ----
     /** The item's first media source, with its streams and file size, for choosing a download. */
     suspend fun mediaSource(itemId: String): MediaSource = unsupported()

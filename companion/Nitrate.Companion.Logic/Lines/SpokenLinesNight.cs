@@ -14,14 +14,16 @@ public class SpokenLinesNight : IScheduledTask
     private readonly LineIndexJob _lines;
     private readonly Nitrate.Companion.TrackFixes.PictureLines _pictures;
     private readonly Nitrate.Companion.Themes.ThemeKeeper _themes;
+    private readonly Nitrate.Companion.Stills.StillKeeper _stills;
     private readonly ILogger<SpokenLinesNight> _log;
 
     /// <summary>Initializes a new instance of the <see cref="SpokenLinesNight"/> class.</summary>
-    public SpokenLinesNight(LineIndexJob lines, Nitrate.Companion.TrackFixes.PictureLines pictures, Nitrate.Companion.Themes.ThemeKeeper themes, ILogger<SpokenLinesNight> log)
+    public SpokenLinesNight(LineIndexJob lines, Nitrate.Companion.TrackFixes.PictureLines pictures, Nitrate.Companion.Themes.ThemeKeeper themes, Nitrate.Companion.Stills.StillKeeper stills, ILogger<SpokenLinesNight> log)
     {
         _lines = lines;
         _pictures = pictures;
         _themes = themes;
+        _stills = stills;
         _log = log;
     }
 
@@ -43,6 +45,16 @@ public class SpokenLinesNight : IScheduledTask
     /// <inheritdoc />
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
+        try
+        {
+            // Catch up's kept pictures past their time let go (no media file is opened).
+            _stills.Tidy();
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning("Catch up: tidying the kept pictures stopped: {Message}", e.Message);
+        }
+
         try
         {
             await _themes.NightAsync(cancellationToken).ConfigureAwait(false);

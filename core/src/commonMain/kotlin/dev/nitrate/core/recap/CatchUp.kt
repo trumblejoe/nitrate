@@ -52,8 +52,11 @@ data class CatchUpMoment(val atMs: Long, val line: String? = null) {
     val playFromMs: Long get() = (atMs - 2_000).coerceAtLeast(0)
 }
 
-/** A title's pictures: [moments] in order, [endMs] where "Watch from here" ends (before the credits). */
-data class CatchUpReel(val title: CatchUpTitle, val moments: List<CatchUpMoment>, val endMs: Long, val trickplay: TrickplayInfo?)
+/**
+ * A title's pictures: [moments] in order, [endMs] where "Watch from here" ends (before the credits). [kept]: the
+ * Companion keeps them all, small and large, so nothing is waited for and no disk woken.
+ */
+data class CatchUpReel(val title: CatchUpTitle, val moments: List<CatchUpMoment>, val endMs: Long, val trickplay: TrickplayInfo?, val kept: Boolean = false)
 
 /** Choices for "Offer Catch up after", in days (0: never). */
 val RECAP_CHOICES = listOf(0 to "Never", 8 to "8 days", 14 to "2 weeks", 30 to "1 month", 182 to "6 months", 365 to "1 year")
@@ -62,7 +65,10 @@ object CatchUps {
     /** How many titles there are to choose from at most. */
     const val TITLES = 3
 
-    /** How many pictures a title gets. */
+    /** Fewer kept pictures than this up to where the user got (they're shared with someone who watched further) aren't used. */
+    const val KEPT_ENOUGH = 8
+
+    /** How many pictures a title gets. (The Companion's `StillMoments` chooses the same way: change both together.) */
     const val MOMENTS = 20
 
     /** A title left partway counts as something to catch up on from here in. */
@@ -272,11 +278,13 @@ object CatchUps {
         val cues = async { runCatching { linesOf(server, id) }.getOrDefault(emptyList()) }
         val full = async { runCatching { server.getItem(id) }.getOrDefault(title.item) }
         val segments = async { runCatching { server.mediaSegments(id) }.getOrDefault(emptyList()) }
-        val trickplay = async { runCatching { server.trickplay(id, null) }.getOrNull() }
+        val keptAt = async { runCatching { server.keptStills(id) }.getOrDefault(emptyList()) }
         val runtime = (full.await().runtimeMs ?: title.item.runtimeMs)?.takeIf { it > 0 } ?: return@channelFlow
         val end = endOf(title, runtime, segments.await(), full.await().chapters)
         val early = withTimeoutOrNull(LINES_WAIT_MS) { cues.await() }
-        val first = CatchUpReel(title, moments(end, segments.await(), early.orEmpty()), end, trickplay.await())
+        val kept = keptAt.await().filter { it < end }.takeIf { it.size >= KEPT_ENOUGH }
+        val first = if (kept != null) CatchUpReel(title, withLines(kept.map { CatchUpMoment(it) }, early.orEmpty(), end), end, trickplay = null, kept = true)
+        else CatchUpReel(title, moments(end, segments.await(), early.orEmpty()), end, runCatching { server.trickplay(id, null) }.getOrNull())
         send(first)
         if (early == null) send(first.copy(moments = withLines(first.moments, cues.await(), end)))
     }

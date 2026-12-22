@@ -111,6 +111,8 @@ public class CompanionController : ControllerBase
         // Catch up: a title's kept lines (GET /Nitrate/Lines/{itemId}) and a sharp picture from its video (GET /Nitrate/Stills/{itemId}?at=).
         features.Add("titlelines");
         features.Add("stills");
+        // The pictures kept from what was last watched: GET /Nitrate/Stills/{itemId}/Kept says where they are.
+        features.Add("keptstills");
         features.Add("timing");
         // Track kinds and ways of watching: GET /Nitrate/Tracks(/{itemId}), GET /Nitrate/Ways, PUT /Nitrate/Ways/Household/{language} and /Nitrate/Ways/Mine.
         features.Add("tracks");
