@@ -1322,11 +1322,12 @@ class AppContainer(
      * `TrackChooser`): the show's way of watching or picks, the starting way (own history from
      * five shows of the language, else the household's), the file's tags where its tracks agree,
      * then the server's picks. [facts] and [original] are given for a download (what it kept);
-     * otherwise asked for. The decision is noted for the playback log.
+     * otherwise asked for. The decision is noted for the playback log. [usingFile]: the title is
+     * being played or worked on, so the server may read its file; a page only looked at never wakes the disk.
      */
     suspend fun decideTracks(
         item: MediaItem, source: dev.nitrate.core.model.MediaSource,
-        facts: dev.nitrate.core.playback.TrackFacts? = null, original: String? = null, offline: Boolean = false,
+        facts: dev.nitrate.core.playback.TrackFacts? = null, original: String? = null, offline: Boolean = false, usingFile: Boolean = false,
     ): dev.nitrate.core.playback.TrackSetup {
         val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
         val choice = runCatching { trackMemory.get(key) }.getOrNull()
@@ -1336,7 +1337,7 @@ class AppContainer(
         val originalLanguage = original ?: soon { originalLanguage(item) } ?: dev.nitrate.core.playback.TrackKinds.originalFromDefault(source)
         // Another version of the title (another file) has its own tracks, so its own readings.
         val readingsId = source.id?.takeIf { it.replace("-", "").lowercase() != item.id.replace("-", "").lowercase() } ?: item.id
-        val readings = facts ?: soon { runCatching { server.trackFacts(readingsId) }.getOrNull() }
+        val readings = facts ?: soon { runCatching { server.trackFacts(readingsId, read = usingFile) }.getOrNull() }
         val languages = soon { accountLanguages() } ?: languagesKept?.second ?: dev.nitrate.core.playback.AccountLanguages()
         val inputs = dev.nitrate.core.playback.TrackInputs(
             source = source,
@@ -1356,7 +1357,7 @@ class AppContainer(
             subtitleIndex = decision.subtitleIndex,
             labels = dev.nitrate.core.playback.TrackLabels(
                 kinds, originalLanguage,
-                // With the Companion, a kind it hasn't read yet is a guess from the name, and says so (it reads the title now).
+                // With the Companion, a kind it hasn't read yet is a guess from the name, and says so (read when it's played, or overnight).
                 markUnread = !offline && companionOffers("tracks"),
             ),
             ways = dev.nitrate.core.playback.WayOfWatching.offered(source, originalLanguage, languages),
@@ -1371,7 +1372,7 @@ class AppContainer(
     /** [decideTracks] and [rememberPick] for the players. */
     val trackDecider: dev.nitrate.core.playback.TrackDecider = object : dev.nitrate.core.playback.TrackDecider {
         override suspend fun decide(item: MediaItem, source: dev.nitrate.core.model.MediaSource, facts: dev.nitrate.core.playback.TrackFacts?, originalLanguage: String?) =
-            decideTracks(item, source, facts, originalLanguage)
+            decideTracks(item, source, facts, originalLanguage, usingFile = true)
 
         override suspend fun picked(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, kind: dev.nitrate.core.model.StreamKind, index: Int, audioIndex: Int?, subtitleIndex: Int) =
             rememberPick(item, setup.source.streams, kind, index, audioIndex, subtitleIndex, setup.labels, setup.originalLanguage, setup.ways.isNotEmpty())
@@ -1475,8 +1476,9 @@ class AppContainer(
 
     fun trackNote(itemId: String): String? = trackNotes[itemId]
 
-    /** The audio and subtitles [item] will start with, with its file, for a details page or download dialog. */
-    suspend fun trackSetup(item: MediaItem): dev.nitrate.core.playback.TrackSetup = decideTracks(item, server.mediaSource(item.id))
+    /** The audio and subtitles [item] will start with, with its file, for a details page or download dialog; [usingFile] for a player or the track maker (see [decideTracks]). */
+    suspend fun trackSetup(item: MediaItem, usingFile: Boolean = false): dev.nitrate.core.playback.TrackSetup =
+        decideTracks(item, server.mediaSource(item.id), usingFile = usingFile)
 
     /** The user picked a track for [item] before playing: remembered for its show (or itself), as in the player. */
     suspend fun pickTrack(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, kind: dev.nitrate.core.model.StreamKind, index: Int): dev.nitrate.core.playback.TrackSetup {

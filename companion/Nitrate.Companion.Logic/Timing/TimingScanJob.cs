@@ -72,8 +72,9 @@ public class TimingScanJob : IScheduledTask
         _failures.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
         var run = new Nitrate.Companion.Scanning.TaskRun("Timing check", _log, SlowAfter);
         static string VersionOf(BaseItem item) => item.Path + "|" + item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture);
-        // Only the titles not checked for their current file count towards the progress shown.
-        var work = items.Where(i => !string.IsNullOrEmpty(i.Path) && File.Exists(i.Path) && _store.Needs(i.Id, VersionOf(i)) && _failures.MayRead(i.Id, VersionOf(i))).ToList();
+        // Only the titles not checked for their current file count towards the progress shown. The disk
+        // is asked last, so one holding only titles already checked is left asleep.
+        var work = items.Where(i => !string.IsNullOrEmpty(i.Path) && _store.Needs(i.Id, VersionOf(i)) && _failures.MayRead(i.Id, VersionOf(i)) && File.Exists(i.Path)).ToList();
         run.Looked = items.Count;
         run.AlreadyDone = items.Count - work.Count;
         var done = 0;

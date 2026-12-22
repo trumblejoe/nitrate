@@ -350,7 +350,7 @@ class DesktopPlayerSession(
                 askForBars(item.id)
                 PlayingMarker.titled(item.spokenTitle)
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
-                tracks = runCatching { container.trackSetup(item) }.getOrNull()
+                tracks = runCatching { container.trackSetup(item, usingFile = true) }.getOrNull()
                 play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex)
                 launch { _trickplay.value = runCatching { server.trickplay(itemId, _plan.value?.mediaSourceId) }.getOrNull() }
                 launch {

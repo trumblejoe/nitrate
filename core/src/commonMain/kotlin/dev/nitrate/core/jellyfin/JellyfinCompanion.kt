@@ -337,9 +337,12 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         client.http.post(client.url("Nitrate", "TrackFixes", id, "Undo")) { with(client) { auth() } }
     }
 
-    /** [itemId]'s subtitle readings from the nightly task (`GET /Nitrate/Tracks/{itemId}`); null when not read yet. */
-    suspend fun trackFacts(itemId: String): dev.nitrate.core.playback.TrackFacts? {
-        val response = client.get("Nitrate", "Tracks", itemId)
+    /** What the Companion keeps of [itemId]'s theme song (`GET /Nitrate/Themes/{itemId}`). */
+    suspend fun theme(itemId: String): ThemeDto = call { client.get("Nitrate", "Themes", itemId) }.decode()
+
+    /** [itemId]'s subtitle readings from the nightly task (`GET /Nitrate/Tracks/{itemId}`); null when not read yet ([read] has the server read it now). */
+    suspend fun trackFacts(itemId: String, read: Boolean = false): dev.nitrate.core.playback.TrackFacts? {
+        val response = client.get("Nitrate", "Tracks", itemId, query = if (read) mapOf("read" to true) else emptyMap())
         if (response.status.value != 200) return null
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.TrackFacts.serializer(), response.bodyAsText()).let { it.copy(itemId = normalizeId(it.itemId)) }
     }

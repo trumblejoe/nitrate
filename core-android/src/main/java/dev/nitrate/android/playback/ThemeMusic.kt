@@ -10,6 +10,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.model.ThemeSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,7 +32,8 @@ class AndroidThemeMusic(context: Context, private val server: MediaServer) : The
     private var owner: String? = null
     private var stopJob: Job? = null
     private var startJob: Job? = null
-    private val songs = mutableMapOf<String, String?>()
+    /** The songs found, for this run; a title without one is asked about again, as its copy may have been made since. */
+    private val songs = mutableMapOf<String, ThemeSong>()
 
     /** A details page for [itemId] is showing: play its theme (or its series'), if it has one. */
     override fun show(itemId: String) {
@@ -39,9 +41,9 @@ class AndroidThemeMusic(context: Context, private val server: MediaServer) : The
         stopJob?.cancel()
         startJob?.cancel()
         startJob = scope.launch {
-            val song = if (songs.containsKey(itemId)) songs[itemId] else runCatching { server.themeSongs(itemId).firstOrNull()?.id }.getOrNull().also { songs[itemId] = it }
+            val song = songs[itemId] ?: runCatching { server.themeSong(itemId) }.getOrNull()?.also { songs[itemId] = it }
             if (song == null) { fadeOut(); return@launch }
-            if (song == playingSong && player?.isPlaying == true) return@launch
+            if (song.key == playingSong && player?.isPlaying == true) return@launch
             start(song)
         }
     }
@@ -65,7 +67,7 @@ class AndroidThemeMusic(context: Context, private val server: MediaServer) : The
         scope.launch { fadeOut() }
     }
 
-    private suspend fun start(songId: String) {
+    private suspend fun start(song: ThemeSong) {
         val p = player ?: ExoPlayer.Builder(appContext)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(appContext).setDataSourceFactory(
@@ -78,8 +80,8 @@ class AndroidThemeMusic(context: Context, private val server: MediaServer) : The
                 player = it
             }
         if (playingSong != null && p.isPlaying) fadeOut()
-        playingSong = songId
-        p.setMediaItem(MediaItem.fromUri(server.audioStreamUrl(songId)))
+        playingSong = song.key
+        p.setMediaItem(MediaItem.fromUri(song.url))
         p.repeatMode = Player.REPEAT_MODE_ONE
         p.volume = 0f
         p.prepare()

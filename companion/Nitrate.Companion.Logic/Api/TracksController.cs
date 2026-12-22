@@ -62,12 +62,16 @@ public class TracksController : ControllerBase
         _library = library;
     }
 
-    /// <summary>[itemId]'s subtitle readings; 204 when not read yet, 404 for a title the caller can't see.</summary>
+    /// <summary>
+    /// [itemId]'s subtitle readings; 204 when not read yet, 404 for a title the caller can't see.
+    /// Answered from the database, never waking the media's disk, unless [read]: the caller is using
+    /// the file (playing, downloading, making a track), so one not read yet is read now.
+    /// </summary>
     [HttpGet("Tracks/{itemId}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public ActionResult<TrackFactsOut> One([FromRoute] Guid itemId)
+    public ActionResult<TrackFactsOut> One([FromRoute] Guid itemId, [FromQuery] bool read = false)
     {
         if (Caller() is not { } user)
         {
@@ -84,13 +88,18 @@ public class TracksController : ControllerBase
         var made = _fixer?.MadeIn(itemId) ?? Array.Empty<Nitrate.Companion.TrackFixes.MadeTrackOut>();
         // Readings of an earlier set of streams (a track made or removed since) would name the wrong tracks.
         var kept = _facts.Get(itemId);
-        if (kept is { } r && (_fixer == null || _fixer.FactsCurrent(itemId, r)))
+        if (kept is { } r && (_fixer == null || _fixer.FactsCurrent(itemId, r, mayWakeDisk: read)))
         {
             return Ok(Out(itemId, r) with { Made = made });
         }
 
-        // Not read yet (or read before its tracks changed): read now, so the next ask has it.
-        _fixer?.ReadSoon(itemId);
+        // Not read yet (or read before its tracks changed): read now if the file is in use anyway, so
+        // the next ask has it; otherwise the nightly read gets to it.
+        if (read)
+        {
+            _fixer?.ReadSoon(itemId);
+        }
+
         return made.Count > 0 ? Ok(new TrackFactsOut(itemId.ToString("N", CultureInfo.InvariantCulture), 0, Array.Empty<SubtitleFacts>(), made)) : NoContent();
     }
 

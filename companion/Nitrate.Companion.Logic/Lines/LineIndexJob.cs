@@ -255,7 +255,7 @@ public class LineIndexJob : IScheduledTask
     /// </summary>
     private (string Key, List<MediaStream> Embedded, string Version)? CopiesToTidy(BaseItem item)
     {
-        if (_paths == null || string.IsNullOrEmpty(item.Path) || !File.Exists(item.Path))
+        if (_paths == null || string.IsNullOrEmpty(item.Path))
         {
             return null;
         }
@@ -264,6 +264,8 @@ public class LineIndexJob : IScheduledTask
         var embedded = _sources.GetMediaStreams(item.Id).Where(s => s.Type == MediaStreamType.Subtitle && s.IsTextSubtitleStream && !s.IsExternal).ToList();
         var version = string.Join(';', new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(embedded.Select(s => $"{s.Index}:{s.Codec}")));
         return _db.Record(CopiesKind, "server", key) is { } kept && System.Text.Json.JsonSerializer.Deserialize<CopiesRecord>(kept)?.Version == version
+            // The disk is asked last: a title already done never wakes it.
+            || !File.Exists(item.Path)
             ? null
             : (key, embedded, version);
     }
@@ -271,9 +273,15 @@ public class LineIndexJob : IScheduledTask
     /// <summary>[item]'s subtitle tracks to index and their version, or null when they're indexed for this version already (or can't be read).</summary>
     private (IReadOnlyList<MediaStream> Streams, string Version)? ToIndex(BaseItem item)
     {
+        // From what the library lists first, so a title already done never wakes its disk.
+        return ToIndex(item, Listed) == null ? null : ToIndex(item, File.Exists);
+    }
+
+    private (IReadOnlyList<MediaStream> Streams, string Version)? ToIndex(BaseItem item, Func<string, bool> exists)
+    {
         // A file the library still lists but that's gone from disk (renamed or replaced, not yet
         // rescanned) isn't asked about: the server's extraction would only fail on it.
-        if (Readable(item.Path, Pick(_sources.GetMediaStreams(item.Id)), File.Exists) is not { } streams)
+        if (Readable(item.Path, Pick(_sources.GetMediaStreams(item.Id)), exists) is not { } streams)
         {
             return null;
         }
@@ -286,7 +294,14 @@ public class LineIndexJob : IScheduledTask
 
     /// <summary>Whether [item]'s tracks need measuring for their current version.</summary>
     private bool ToMeasure(BaseItem item) =>
-        _facts != null && FactsVersion(item) is { } read && _facts.Needs(item.Id, read.Version) && _trackFailures.MayRead(item.Id, read.Version);
+        // From what the library lists first, so a title already done never wakes its disk.
+        ToMeasure(item, onDisk: false) && ToMeasure(item, onDisk: true);
+
+    private bool ToMeasure(BaseItem item, bool onDisk) =>
+        _facts != null && FactsVersion(item, onDisk) is { } read && _facts.Needs(item.Id, read.Version) && _trackFailures.MayRead(item.Id, read.Version);
+
+    /// <summary>Takes every file the library lists to be there, without asking (and so waking) its disk.</summary>
+    private static bool Listed(string path) => true;
 
     /// <summary>Whether a night's run has anything to do for [item] (its copies, its spoken lines when [lines], its track kinds).</summary>
     private bool NeedsWork(BaseItem item, bool lines) => CopiesToTidy(item) != null || (lines && ToIndex(item) != null) || ToMeasure(item);
@@ -354,12 +369,13 @@ public class LineIndexJob : IScheduledTask
     /// <summary>
     /// The version [item]'s subtitle readings are kept under (the file's date and running time, and
     /// each subtitle stream's index, codec and file) with the streams there are to read; null when
-    /// the media file is gone. Readings of another version describe other stream indexes.
+    /// the media file is gone. Readings of another version describe other stream indexes. Without
+    /// [onDisk] the files the library lists are taken to be there, so no sleeping disk is woken.
     /// </summary>
-    public (string Version, IReadOnlyList<MediaStream> Streams)? FactsVersion(BaseItem item)
+    public (string Version, IReadOnlyList<MediaStream> Streams)? FactsVersion(BaseItem item, bool onDisk = true)
     {
         var all = _sources.GetMediaStreams(item.Id).Where(s => s.Type == MediaStreamType.Subtitle).ToList();
-        if (Readable(item.Path, all, File.Exists) is not { } streams)
+        if (Readable(item.Path, all, onDisk ? File.Exists : Listed) is not { } streams)
         {
             return null;
         }
@@ -375,7 +391,8 @@ public class LineIndexJob : IScheduledTask
     /// <summary>Measures every subtitle track of [item]'s file, unless unchanged since last time.</summary>
     public async Task MeasureTracksAsync(BaseItem item, CancellationToken cancellationToken)
     {
-        if (_facts == null)
+        // Already read (or nothing to read it with): told without waking the disk.
+        if (_facts == null || !ToMeasure(item, onDisk: false))
         {
             return;
         }

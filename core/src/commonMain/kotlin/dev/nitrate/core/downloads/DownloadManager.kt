@@ -385,7 +385,7 @@ class DownloadManager(
             edit(key) { it.copy(item = item) }
             val source = server.mediaSource(start.itemId)
             // What each subtitle track holds and the show's original language, kept so it's chosen the same way offline.
-            val facts = runCatching { server.trackFacts(start.itemId) }.getOrNull()
+            val facts = runCatching { server.trackFacts(start.itemId, read = true) }.getOrNull()
             val original = runCatching { originalLanguageOf(item) }.getOrNull()
             edit(key) { it.copy(trackFacts = facts, originalLanguage = original) }
             // The tracks picked when it was asked for, else the order of choice (the show's way of

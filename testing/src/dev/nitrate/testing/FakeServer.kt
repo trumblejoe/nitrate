@@ -257,7 +257,7 @@ class FakeServer : MediaServer {
 
 
     /** What [mediaSource]'s subtitles hold: track 3 every line, track 4 the signs and songs. */
-    override suspend fun trackFacts(itemId: String) = dev.nitrate.core.playback.TrackFacts(itemId, 24 * 60_000L, listOf(
+    override suspend fun trackFacts(itemId: String, read: Boolean) = dev.nitrate.core.playback.TrackFacts(itemId, 24 * 60_000L, listOf(
         dev.nitrate.core.playback.SubtitleFacts(3, 320, 9 * 60_000L, 1f),
         dev.nitrate.core.playback.SubtitleFacts(4, 40, 90_000L, 0.3f),
     )).takeIf { dev.nitrate.core.playback.TrackKinds.FEATURE in companionFeatures }

@@ -470,8 +470,8 @@ interface MediaServer {
     /** How fast [itemId]'s file sends its data, as the Companion measured it overnight; null when unknown or without the Companion. */
     suspend fun bitratePeaks(itemId: String): dev.nitrate.core.playback.BitratePeaks? = null
 
-    /** [itemId]'s subtitle readings (Companion feature `tracks`): what each subtitle track holds; null without them. */
-    suspend fun trackFacts(itemId: String): dev.nitrate.core.playback.TrackFacts? = null
+    /** [itemId]'s subtitle readings (Companion feature `tracks`): what each subtitle track holds; null without them. [read]: the title's file is being used (playing, downloading, making a track), so the server may read it now if it hasn't; otherwise asking never wakes the server's disk. */
+    suspend fun trackFacts(itemId: String, read: Boolean = false): dev.nitrate.core.playback.TrackFacts? = null
 
     /** Several titles' subtitle readings (only those read), for the library check. */
     suspend fun trackFacts(itemIds: List<String>): List<dev.nitrate.core.playback.TrackFacts> = emptyList()
@@ -1304,6 +1304,14 @@ interface MediaServer {
 
     /** Theme songs for a title, or its series' when it has none of its own (played quietly on details pages). */
     suspend fun themeSongs(itemId: String): List<MediaItem> = emptyList()
+
+    /**
+     * The song a details page plays for a title (its series' when it has none of its own): the
+     * Companion's kept copy, which never wakes the media's disk, else the theme file itself; null
+     * when there's none, or its copy is still to be made.
+     */
+    suspend fun themeSong(itemId: String): dev.nitrate.core.model.ThemeSong? =
+        themeSongs(itemId).firstOrNull()?.let { dev.nitrate.core.model.ThemeSong(it.id, audioStreamUrl(it.id)) }
 
     /** A title's theme music and whose it is (its own, or inherited from its series): for Manage → Details. */
     suspend fun themeMusicInfo(itemId: String): dev.nitrate.core.model.ThemeMusicInfo = dev.nitrate.core.model.ThemeMusicInfo(themeSongs(itemId), null)

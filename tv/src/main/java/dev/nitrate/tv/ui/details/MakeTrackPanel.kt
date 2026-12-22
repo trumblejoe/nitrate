@@ -86,7 +86,7 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
     var result by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(item.id) {
-        val s = runCatching { container.trackSetup(item) }.getOrNull()
+        val s = runCatching { container.trackSetup(item, usingFile = true) }.getOrNull()
         val kinds = s?.labels?.kinds?.values.orEmpty().filter { !it.made }
         val full = kinds.filter { it.kind == SubtitleContent.FULL && it.stream.codec?.lowercase() !in PICTURE_SUBTITLES }.map { it.stream.index }.toSet()
         // Blu-ray picture tracks (PGS): their own forced subtitles can be taken out as a track.

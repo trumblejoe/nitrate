@@ -124,4 +124,31 @@ public class TrackFactsTests
         store.KeepOnly(new HashSet<Guid>());
         Assert.Null(store.Get(item));
     }
+
+    [Fact]
+    public void WhetherReadingsAreCurrentIsToldWithoutTheDisk()
+    {
+        // The film's disk can't be asked here (no such file): a page only looked at must not need it.
+        var film = new MediaBrowser.Controller.Entities.Movies.Movie { Id = Guid.NewGuid(), Path = "/asleep/Film.mkv", RunTimeTicks = Runtime * TimeSpan.TicksPerMillisecond };
+        var streams = new List<MediaBrowser.Model.Entities.MediaStream>
+        {
+            new() { Type = MediaBrowser.Model.Entities.MediaStreamType.Subtitle, Index = 2, Codec = "subrip" },
+        };
+        var library = SmartCollectionTriggerTests.Fake.Of<MediaBrowser.Controller.Library.ILibraryManager>(f => f.Answers["GetItemById"] = _ => film);
+        var sources = SmartCollectionTriggerTests.Fake.Of<MediaBrowser.Controller.Library.IMediaSourceManager>(f => f.Answers["GetMediaStreams"] = _ => streams);
+        using var db = new Nitrate.Companion.Storage.CompanionDb(":memory:");
+        using var index = new LineIndex(":memory:");
+        var job = new LineIndexJob(index, library, sources, null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<LineIndexJob>.Instance, db);
+        var fixer = new Nitrate.Companion.TrackFixes.TrackFixer(db, library, sources, job, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<Nitrate.Companion.TrackFixes.TrackFixer>.Instance);
+
+        Assert.Null(job.FactsVersion(film));
+        var listed = job.FactsVersion(film, onDisk: false);
+        Assert.NotNull(listed);
+        var facts = new TrackFactsResult(listed.Value.Version, Runtime, Array.Empty<SubtitleFacts>(), DateTimeOffset.UtcNow);
+        Assert.True(fixer.FactsCurrent(film.Id, facts));
+
+        // A track made since moves the indexes: the library's list says so on its own.
+        streams.Insert(0, new() { Type = MediaBrowser.Model.Entities.MediaStreamType.Subtitle, Index = 1, Codec = "subrip", IsExternal = true, Path = "/asleep/Film.en.forced.srt" });
+        Assert.False(fixer.FactsCurrent(film.Id, facts));
+    }
 }

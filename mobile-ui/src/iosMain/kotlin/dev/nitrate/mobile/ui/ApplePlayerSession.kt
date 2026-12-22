@@ -333,7 +333,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 _item.value = item
                 askForBars(item.id)
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
-                tracks = runCatching { container.trackSetup(item) }.getOrNull()
+                tracks = runCatching { container.trackSetup(item, usingFile = true) }.getOrNull()
                 play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex)
                 launch {
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
