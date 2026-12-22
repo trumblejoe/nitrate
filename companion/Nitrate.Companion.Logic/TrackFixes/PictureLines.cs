@@ -17,7 +17,7 @@ namespace Nitrate.Companion.TrackFixes;
 /// line's sign is (its place, slant, colours and any slow pan; stage 2), and when writing sits low in
 /// the picture where subtitles go (stage 3). Read when someone plays a title in the smart look (asked
 /// through the Lines call, one title at a time, before the nightly tasks), and overnight for the
-/// newest titles within a budget (after "Index spoken lines").
+/// episodes of shows watched so, within a budget (after "Index spoken lines").
 /// </summary>
 public class PictureLines
 {
@@ -142,7 +142,7 @@ public class PictureLines
     /// </summary>
     public void Ask(Guid itemId, int index)
     {
-        // The show is watched in a smart look: its next episodes are read overnight before others.
+        // The show is watched in a smart look: its other episodes are read overnight.
         if (_library.GetItemById(itemId) is MediaBrowser.Controller.Entities.TV.Episode { SeriesId: var series } && series != Guid.Empty)
         {
             _db.PutRecord(ShowsKind, Owner, series.ToString("N", CultureInfo.InvariantCulture), "{}", _time.GetUtcNow().ToUnixTimeMilliseconds());
@@ -335,10 +335,10 @@ public class PictureLines
     public const string ShowsKind = "smartshows";
 
     /// <summary>
-    /// Reads ahead overnight (after "Index spoken lines"): first the episodes, in order, of shows
-    /// someone watches in a smart look (so a new episode is typeset the first time it's watched),
-    /// then the newest films and episodes with a plain text track not read yet; each household
-    /// language's track, within <see cref="NightTitles"/> and <see cref="NightBudget"/>.
+    /// Reads ahead overnight (after "Index spoken lines") the episodes, in order, of shows someone
+    /// watches in a smart look, so a new episode is typeset the first time it's watched. Films, and
+    /// shows nobody has watched so, are read when they're first played (<see cref="Ask"/>), never
+    /// ahead: each costs two reads of the whole file. Each household language's track, within <see cref="NightTitles"/> and <see cref="NightBudget"/>.
     /// </summary>
     public async Task NightAsync(CancellationToken cancellationToken)
     {
@@ -349,22 +349,13 @@ public class PictureLines
 
         var until = _time.GetUtcNow() + NightBudget;
         var shows = _db.Records(ShowsKind, Owner).Select(r => Guid.TryParse(r.Key, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).ToList();
-        var watched = shows.SelectMany(show => _library.GetItemList(new InternalItemsQuery
+        var items = shows.SelectMany(show => _library.GetItemList(new InternalItemsQuery
         {
             AncestorIds = new[] { show },
             IncludeItemTypes = new[] { BaseItemKind.Episode },
             Recursive = true,
             IsVirtualItem = false,
-        }).OrderBy(e => e.ParentIndexNumber ?? 0).ThenBy(e => e.IndexNumber ?? 0));
-        var newest = _library.GetItemList(new InternalItemsQuery
-        {
-            IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Episode },
-            Recursive = true,
-            IsVirtualItem = false,
-            OrderBy = new[] { (ItemSortBy.DateCreated, Jellyfin.Database.Implementations.Enums.SortOrder.Descending) },
-            Limit = 400,
-        });
-        var items = watched.Concat(newest).DistinctBy(i => i.Id).ToList();
+        }).OrderBy(e => e.ParentIndexNumber ?? 0).ThenBy(e => e.IndexNumber ?? 0)).ToList();
         var read = 0;
         foreach (var item in items)
         {
