@@ -790,21 +790,21 @@ class JellyfinLiveTest {
         assertTrue("Not burned in: ${plan.url}", !plan.url.contains("SubtitleMethod=Encode", ignoreCase = true))
         val file = plan.pictureSubtitles.singleOrNull()
         assertNotNull("The PGS track comes as its own file", file)
-        val bytes = java.net.URL(file!!.url).openConnection().run {
+        // The Companion's way (when it's there), asked first: before Jellyfin has made its copy, so it's read from the video as it's sent.
+        val sent = file!!.liveUrl?.let { live ->
+            (java.net.URL("$live?startMs=0").openConnection() as java.net.HttpURLConnection).run {
+                setRequestProperty("Authorization", client.authorizationHeader())
+                inputStream.use { it.readBytes() }.also { println("PGS from the Companion: ${it.size} bytes, ${getHeaderField("Nitrate-Subtitles") ?: "a copy"}") }
+            }
+        }
+        val bytes = java.net.URL(file.url).openConnection().run {
             setRequestProperty("Authorization", client.authorizationHeader())
             getInputStream().use { it.readBytes() }
         }
         val parsed = dev.nitrate.core.playback.SupFile.parse(bytes)
         println("PGS file: ${bytes.size} bytes, display sets at ${parsed.sets.map { it.startMs }}")
         assertEquals(4, parsed.sets.size)
-        // The Companion's way (when it's there): the same subtitles, sent as they're read from the video or from a copy.
-        file.liveUrl?.let { live ->
-            val sent = java.net.URL("$live?startMs=0").openConnection().run {
-                setRequestProperty("Authorization", client.authorizationHeader())
-                getInputStream().use { it.readBytes() }
-            }
-            assertEquals(parsed.sets.map { it.startMs }, dev.nitrate.core.playback.SupFile.Reader().add(sent).map { it.startMs })
-        }
+        if (sent != null) assertEquals(parsed.sets.map { it.startMs }, dev.nitrate.core.playback.SupFile.Reader().add(sent).map { it.startMs })
     }
 
     @Test
