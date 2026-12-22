@@ -1232,8 +1232,9 @@ public class TrackFixer
 
     /// <summary>
     /// Reads [itemId]'s subtitles soon, in the background, one title at a time: asked when an app
-    /// wants a title not read yet, or read before its tracks changed, so its labels come from what
-    /// the tracks hold within a minute or two rather than after the next nightly read.
+    /// is using the title's file (playing, downloading, making a track) and it isn't read yet, or was
+    /// read before its tracks changed. Never for a page only looked at: reading wakes the disk and
+    /// goes through the whole file.
     /// </summary>
     public void ReadSoon(Guid itemId)
     {
@@ -1340,10 +1341,15 @@ public class TrackFixer
 
     /// <summary>
     /// Whether [facts] still describe [itemId]'s subtitle streams: a track made or removed beside the
-    /// video moves the others' indexes, so older readings would name the wrong tracks.
+    /// video moves the others' indexes, so older readings would name the wrong tracks. Answered from
+    /// the library alone; only with [mayWakeDisk], when that doesn't match, are the files looked for
+    /// (readings leave out a subtitle file the library still lists but that's gone).
     /// </summary>
-    public bool FactsCurrent(Guid itemId, Nitrate.Companion.Tracks.TrackFactsResult facts) =>
-        _library.GetItemById(itemId) is not { } item || _subtitles.FactsVersion(item) is not { } now || now.Version == facts.Version;
+    public bool FactsCurrent(Guid itemId, Nitrate.Companion.Tracks.TrackFactsResult facts, bool mayWakeDisk = false) =>
+        _library.GetItemById(itemId) is not { } item
+        || _subtitles.FactsVersion(item, onDisk: false) is not { } listed
+        || listed.Version == facts.Version
+        || (mayWakeDisk && (_subtitles.FactsVersion(item) is not { } now || now.Version == facts.Version));
 
     /// <summary>How long a title's rescan is waited for before its subtitles are read again.</summary>
     public static readonly TimeSpan RereadWait = TimeSpan.FromMinutes(3);

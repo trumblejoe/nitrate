@@ -123,7 +123,7 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
     var working by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(item.id) {
-        val s = runCatching { actions.container.trackSetup(item) }.getOrNull()
+        val s = runCatching { actions.container.trackSetup(item, usingFile = true) }.getOrNull()
         // The full text subtitle tracks, named by language and kind.
         val kinds = s?.labels?.kinds?.values.orEmpty().filter { !it.made }
         val full = kinds.filter { it.kind == SubtitleContent.FULL && it.stream.codec?.lowercase() !in PICTURE_SUBTITLES }.map { it.stream.index }.toSet()

@@ -470,8 +470,8 @@ interface MediaServer {
     /** How fast [itemId]'s file sends its data, as the Companion measured it overnight; null when unknown or without the Companion. */
     suspend fun bitratePeaks(itemId: String): dev.nitrate.core.playback.BitratePeaks? = null
 
-    /** [itemId]'s subtitle readings (Companion feature `tracks`): what each subtitle track holds; null without them. */
-    suspend fun trackFacts(itemId: String): dev.nitrate.core.playback.TrackFacts? = null
+    /** [itemId]'s subtitle readings (Companion feature `tracks`): what each subtitle track holds; null without them. [read]: the title's file is being used (playing, downloading, making a track), so the server may read it now if it hasn't; otherwise asking never wakes the server's disk. */
+    suspend fun trackFacts(itemId: String, read: Boolean = false): dev.nitrate.core.playback.TrackFacts? = null
 
     /** Several titles' subtitle readings (only those read), for the library check. */
     suspend fun trackFacts(itemIds: List<String>): List<dev.nitrate.core.playback.TrackFacts> = emptyList()

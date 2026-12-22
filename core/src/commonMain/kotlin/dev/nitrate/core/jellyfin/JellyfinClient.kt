@@ -2295,8 +2295,8 @@ class JellyfinClient(
 
     override suspend fun bitratePeaks(itemId: String): dev.nitrate.core.playback.BitratePeaks? =
         if (companionHas("peaks")) runCatching { companionApi.bitratePeaks(itemId) }.getOrNull() else null
-    override suspend fun trackFacts(itemId: String): dev.nitrate.core.playback.TrackFacts? =
-        if (companionHas("tracks")) runCatching { companionApi.trackFacts(itemId) }.getOrNull() else null
+    override suspend fun trackFacts(itemId: String, read: Boolean): dev.nitrate.core.playback.TrackFacts? =
+        if (companionHas("tracks")) runCatching { companionApi.trackFacts(itemId, read) }.getOrNull() else null
     override suspend fun trackFacts(itemIds: List<String>): List<dev.nitrate.core.playback.TrackFacts> =
         if (companionHas("tracks") && itemIds.isNotEmpty()) companionApi.trackFacts(itemIds) else emptyList()
     override suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>) = companionApi.fixTags(itemId, changes)
