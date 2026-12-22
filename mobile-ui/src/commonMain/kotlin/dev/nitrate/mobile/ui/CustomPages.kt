@@ -67,7 +67,7 @@ import dev.nitrate.mobile.ui.res.custom_pages_delete
 import dev.nitrate.mobile.ui.res.custom_pages_delete_page
 import dev.nitrate.mobile.ui.res.custom_pages_delete_text
 import dev.nitrate.mobile.ui.res.custom_pages_delete_title
-import dev.nitrate.mobile.ui.res.custom_pages_edit_rows
+import dev.nitrate.mobile.ui.res.library_screens_customize
 import dev.nitrate.mobile.ui.res.custom_pages_empty
 import dev.nitrate.mobile.ui.res.custom_pages_more
 import dev.nitrate.mobile.ui.res.custom_pages_name
@@ -96,7 +96,7 @@ fun CustomPagesSection(actions: AppActions) {
     val pages = rememberCustomPages(actions)
     var creating by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(stringResource(Res.string.custom_pages_your_pages), Modifier.padding(top = 8.dp)) {
+        RowHeader(stringResource(Res.string.custom_pages_your_pages)) {
             TextButton(onClick = { creating = true }) { Text(stringResource(Res.string.custom_pages_new_page_button), color = accentColor()) }
         }
         if (pages.isEmpty()) {
@@ -163,6 +163,7 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
     val state by vm.state.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(editNow) }
+    var customizing by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -178,7 +179,8 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
 
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     (state as? RowsState.Loaded)?.let { PrefetchRows(list, it.rows, overrides, actions.server) }
-    TintedBackdrop(null, strength = 0.28f) {
+    if (customizing) CustomizeSheet(null, PagePanel(title, vm, null), actions, onDismiss = { customizing = false })
+    PlainBackdrop(null) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = bottomInset(40.dp)), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             item {
                 Column {
@@ -186,7 +188,7 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                         IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.custom_pages_back)) }
                         Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.custom_pages_edit_rows)) }
+                        IconButton(onClick = { customizing = true }) { Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_customize)) }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.custom_pages_more)) }
                             DropdownMenu(menu, onDismissRequest = { menu = false }) {

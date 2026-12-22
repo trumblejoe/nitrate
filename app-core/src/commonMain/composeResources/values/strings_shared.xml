@@ -2631,10 +2631,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_part_way">Part way</string>
     <string name="dp_rounded">Rounded</string>
     <string name="dp_square">Square</string>
+    <string name="dp_home_large_title">Large title</string>
+    <string name="dp_home_large_title_detail">The title to carry on with fills the top of the page, with smaller cards and posters below.</string>
+    <string name="dp_home_artwork_rows">Artwork rows</string>
+    <string name="dp_home_artwork_rows_detail">Every row in large artwork, with no title above them.</string>
     <string name="dp_fixed_grid">Fixed grid</string>
-    <string name="dp_tabs_sort_filters_bar">The tabs and the Sort and Filters bar stay at the top</string>
+    <string name="dp_tabs_sort_filters_bar">The bar stays at the top</string>
     <string name="dp_scrolling_grid">Scrolling grid</string>
-    <string name="dp_tabs_bar_scroll_away">The tabs and the bar scroll away with the posters</string>
+    <string name="dp_tabs_bar_scroll_away">The bar goes away as you scroll down, and comes back at the top</string>
     <string name="dp_tight">Tight</string>
     <string name="dp_roomy">Roomy</string>
     <string name="dp_bar">Bar</string>

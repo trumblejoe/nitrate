@@ -43,7 +43,10 @@ import dev.nitrate.mobile.ui.res.customize_sheet_display_profile_named
 import dev.nitrate.mobile.ui.res.customize_sheet_ink_colour
 import org.jetbrains.compose.resources.stringResource
 import dev.nitrate.mobile.ui.res.cancel
+import androidx.compose.foundation.clickable
 import dev.nitrate.mobile.ui.res.customize_sheet_edit_rows
+import dev.nitrate.mobile.ui.res.customize_sheet_home_opens
+import dev.nitrate.mobile.ui.res.customize_sheet_rows
 import dev.nitrate.mobile.ui.res.customize_sheet_everywhere
 import dev.nitrate.mobile.ui.res.customize_sheet_full_list
 import dev.nitrate.mobile.ui.res.customize_sheet_hide_row
@@ -87,16 +90,20 @@ val LocalPagePanel = compositionLocalOf<PagePanel?> { null }
 class ListPanel(val title: String, val libraryId: String, val vm: dev.nitrate.android.viewmodel.BrowseViewModel)
 
 /**
- * Customize, from a row's header: This row (its look, where it sits, its name, hiding it) and This
- * page (its rows). From a library's full list ([row] and [panel] null, [list] set: the top bar's
- * pencil) This page, with the list's View, and Everywhere: every library's choices and the display
+ * Customize, from a page's bar: This page (how Home opens, each row's look, its rows) and Everywhere. On one row ([row]:
+ * chosen there, or its title held): This row (its look, where it sits, its name, hiding it) too. From a library's full
+ * list ([row] and [panel] null, [list] set) This page, with the list's View, and Everywhere: every library's choices and the display
  * profile's What's shown.
  * The page shows the changes as they're made.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDismiss: () -> Unit, list: ListPanel? = null) {
-    if (row != null && panel != null) RowCustomizeSheet(row, panel, actions, onDismiss)
+    var chosen by remember { mutableStateOf<MediaRow?>(null) }
+    var editingRows by remember { mutableStateOf(false) }
+    if (editingRows && panel != null) PageEditor(panel.title, panel.vm, actions, libraryId = panel.libraryId, onDone = { editingRows = false })
+    val one = row ?: chosen
+    if (one != null && panel != null) RowCustomizeSheet(one, panel, actions, onDismiss = { if (row == null) chosen = null else onDismiss() })
     else NitrateSheet(onDismissRequest = onDismiss) {
         var tab by remember { mutableIntStateOf(0) }
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
@@ -110,7 +117,11 @@ fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDis
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tab == 0) {
                     ListSections(list, actions, divider = false)
-                    if (list == null && panel != null) TitleThemeSwitch(panel.vm.pageKey, actions)
+                    if (list == null && panel != null) {
+                        if (panel.vm.pageKey == dev.nitrate.core.pages.PageKeys.HOME) HomeOpens(actions)
+                        PageRows(panel, onRow = { chosen = it }, onEdit = { editingRows = true })
+                        TitleThemeSwitch(panel.vm.pageKey, actions)
+                    }
                 }
                 else EverywhereSection(actions, onDismiss)
             }
@@ -164,6 +175,45 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
         }
     }
     Text(state.options.gridLayout.phoneDetail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** How Home opens ([dev.nitrate.core.pages.MobileHome]): on a large title, or on its rows in large artwork. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun HomeOpens(actions: AppActions) {
+    val now = LocalDisplayPrefs.current.mobileHome
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Text(stringResource(Res.string.customize_sheet_home_opens), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        dev.nitrate.core.pages.MobileHome.entries.forEach { h ->
+            FilterChip(selected = now == h, label = { Text(h.label.text()) }, onClick = {
+                val user = actions.server.userId ?: return@FilterChip
+                val settings = actions.container.displaySettings
+                scope.launch { settings.savePrefs(user, settings.prefs(user).first().copy(mobileHome = h)) }
+            })
+        }
+    }
+    Text(now.detail.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The page's rows as shown, each with its look (a tap changes it), then Edit rows (order, hiding, your own). */
+@Composable
+private fun PageRows(panel: PagePanel, onRow: (MediaRow) -> Unit, onEdit: () -> Unit) {
+    val state by panel.vm.state.collectAsStateWithLifecycle()
+    val overrides by panel.vm.overrides.collectAsStateWithLifecycle()
+    val rows = (state as? dev.nitrate.android.viewmodel.RowsState.Loaded)?.rows.orEmpty().filter { it.items.isNotEmpty() }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(Res.string.customize_sheet_rows), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        TextButton(onClick = onEdit) { Text(stringResource(Res.string.customize_sheet_edit_rows)) }
+    }
+    Column {
+        rows.forEach { r ->
+            Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { onRow(r) }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(r.title.text(), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text((overrides[r.key] ?: r.defaultDisplay).normalized().styleLabel.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
+            }
+        }
+    }
 }
 
 /** This page's title theme: the ClearArt of the title shown full screen standing in its picture (core `themes/TitleThemes`), on or off. */

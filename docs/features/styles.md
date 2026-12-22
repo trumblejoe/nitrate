@@ -37,7 +37,8 @@ page by `StylesTest` (Glass is exactly the defaults, every style differs, pages 
 | Setting | TV | Phone, tablet, iPhone, Windows |
 | --- | --- | --- |
 | Theme (and its accent: the theme's own) | yes | yes |
-| Home arrangement: Full art, Rows one at a time or Stacked rows | yes | no (phones have one Home) |
+| Home arrangement: Full art, Rows one at a time or Stacked rows | yes | no (its own, below) |
+| How Home opens: Large title or Artwork rows | no | yes: Artwork rows in Signal and Drench, Large title in the rest |
 | Home captions: corner and size | yes | no |
 | Where the row sits: along the bottom, along the top, down a side | yes | no |
 | Cards: corners, spacing, when titles show, progress (bar or circle) | yes | titles only |

@@ -56,8 +56,8 @@ class RowsViewModel(
     private val server: MediaServer,
     /** Fires when the server says something changed (new items, watch state); rows reload quietly. */
     private val changes: Flow<Unit> = emptyFlow(),
-    /** A row's look until the user picks one (e.g. artwork-first on the phone's Home). */
-    private val defaults: (MediaRow) -> RowDisplay = { it.defaultDisplay },
+    /** A built-in row's look until the user picks one, as it changes (the phone Home's arrangement); rows are kept and cached as the server gave them. */
+    defaults: Flow<(MediaRow) -> RowDisplay> = flowOf { it.defaultDisplay },
     /** Rows as last loaded, shown at once while fresh ones load. */
     private val cache: dev.nitrate.android.storage.DataCache? = null,
     /** The built-in rows as each arrives (instead of [loadBuiltIn]), so the page needn't wait for its slowest row. */
@@ -97,11 +97,11 @@ class RowsViewModel(
     val entries: StateFlow<List<RowEntry>> = combine(layout, builtIn) { l, b -> PageComposer.entries(b?.getOrNull().orEmpty().map { it.key }, l) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val state: StateFlow<RowsState> = combine(builtIn, entries, custom) { b, e, c ->
+    val state: StateFlow<RowsState> = combine(builtIn, entries, custom, defaults) { b, e, c, look ->
         when {
             b == null -> RowsState.Loading
             b.isFailure && c.isEmpty() -> RowsState.Error(b.exceptionOrNull()?.said() ?: words("rows_failed_to_load").string())
-            else -> RowsState.Loaded(PageComposer.rows(e, b.getOrNull().orEmpty(), c))
+            else -> RowsState.Loaded(PageComposer.rows(e, b.getOrNull().orEmpty().map { it.copy(defaultDisplay = look(it).normalized()) }, c))
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RowsState.Loading)
 
@@ -133,7 +133,7 @@ class RowsViewModel(
         // fresh page replaces them once it has arrived.
         viewModelScope.launch {
             runCatching { cache?.read(account, pageKey) }.getOrNull()?.let { cached ->
-                if (builtIn.value == null && cached.builtIn.isNotEmpty()) builtIn.value = Result.success(cached.builtIn.map { it.copy(defaultDisplay = defaults(it).normalized()) })
+                if (builtIn.value == null && cached.builtIn.isNotEmpty()) builtIn.value = Result.success(cached.builtIn.map { it.copy(defaultDisplay = it.defaultDisplay.normalized()) })
                 if (custom.value.isEmpty()) custom.value = cached.custom
                 if (lastRows == null) { lastRows = cached.builtIn; stamps = cached.stamps; customStamps.putAll(cached.customStamps) }
             }
@@ -235,7 +235,7 @@ class RowsViewModel(
                     latest?.let(::showPartial)
                 }
                 dev.nitrate.core.diagnostics.withQueryOrigin(origin) { progressive().collect { raw ->
-                    val fresh = raw.rows.map { it.copy(defaultDisplay = defaults(it).normalized()) }
+                    val fresh = raw.rows.map { it.copy(defaultDisplay = it.defaultDisplay.normalized()) }
                     fresh.forEach { knownTitles[it.key] = it.title }
                     raw.skipped.forEach { (key, title) -> knownTitles.getOrPut(key) { title } }
                     val p = raw.copy(rows = fresh)
@@ -266,7 +266,7 @@ class RowsViewModel(
         viewModelScope.launch {
             _refreshing.value = true
             server.stopsSettled()
-            val result = runCatching { dev.nitrate.core.diagnostics.withQueryOrigin(origin) { loadBuiltIn() }.map { it.copy(defaultDisplay = defaults(it).normalized()) } }
+            val result = runCatching { dev.nitrate.core.diagnostics.withQueryOrigin(origin) { loadBuiltIn() }.map { it.copy(defaultDisplay = it.defaultDisplay.normalized()) } }
             result.getOrNull()?.forEach { knownTitles[it.key] = it.title }
             // Keep showing old rows if a background refresh fails.
             if (result.isSuccess || builtIn.value?.isSuccess != true) builtIn.value = result

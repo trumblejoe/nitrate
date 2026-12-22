@@ -184,12 +184,17 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
         when (tab) {
             Tab.HOME -> HomeTab(actions, Modifier.fillMaxSize(), onSearch = { tab = Tab.SEARCH })
             Tab.SEARCH -> androidx.compose.runtime.key(remoteSearch) { SearchScreen(actions, Modifier.fillMaxSize(), initialQuery = remoteSearch.query) }
-            Tab.LIBRARIES -> LibrariesTab(actions, padded, onSearch = { tab = Tab.SEARCH })
+            Tab.LIBRARIES -> LibrariesTab(actions, Modifier.fillMaxSize(), onSearch = { tab = Tab.SEARCH })
             Tab.DOWNLOADS -> DownloadsScreen(actions, padded)
             Tab.WRITING -> WritingScreen(actions, onBack = null, modifier = padded)
             Tab.REMOTE -> Unit
             Tab.SETTINGS -> SettingsTab(actions, onSignedOut, padded)
         }
+        // Home and the Library run on behind the bars over them: a little shade at the foot, so the pill always reads.
+        if (!rail && (tab == Tab.HOME || tab == Tab.LIBRARIES)) Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(base + 20.dp)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pageGround().copy(alpha = 0f), pageGround().copy(alpha = 0.8f)))),
+        )
         // Something playing on your TV (or another device): what, with a tap to its remote.
         // The song playing here, just above the nav pill.
         MiniPlayer(actions, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = base - 8.dp), onShown = { listening = it })
@@ -241,32 +246,37 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier, onSearch: () -
     when {
         result == null -> Loading(modifier)
         result.isFailure -> ErrorMessage(result.exceptionOrNull()?.saidText() ?: stringResource(Res.string.main_screen_libraries_failed), modifier = modifier)
-        else -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 220.dp),
-            contentPadding = PaddingValues(ScreenPadding),
+        else -> PlainBackdrop(null, modifier) { LazyVerticalGrid(
+            // Two to a row on a phone; larger where there's room.
+            columns = GridCells.Adaptive(minSize = if (dev.nitrate.mobile.platform.windowSizeDp().width >= 600.dp) 220.dp else 150.dp),
+            contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 0.dp, bottom = NavBarClearance + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Column {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.main_screen_library), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                        // The page's own order and hidden libraries (the TV menu keeps its own).
-                        androidx.compose.material3.TextButton(onClick = { arranging = true }) { Text(stringResource(Res.string.main_screen_arrange), color = accentTextColor()) }
                         androidx.compose.material3.IconButton(onClick = onSearch) { androidx.compose.material3.Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search)) }
+                        // The page's own order and hidden libraries (the TV menu keeps its own).
+                        androidx.compose.material3.IconButton(onClick = { arranging = true }) { androidx.compose.material3.Icon(NitrateIcons.Tune, stringResource(Res.string.main_screen_arrange)) }
                     }
                 }
             }
-            // Tonight (a movie night, with Discover inside), then the household's channels, when the server has them and the plugin is on.
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { MovieNightEntry(actions) }
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { ChannelsEntry(actions) }
             items(dev.nitrate.core.pages.LibraryOrder.shown(result.getOrThrow(), prefs.mobileLibraryOrder, prefs.mobileHiddenLibraries) { it.id }, key = { it.id }) { view ->
                 MediaCard(view, actions.server.cardImage(view, CardShape.WIDE), CardShape.WIDE, onClick = { actions.open(view) }, title = view.name, sharedKey = "lib-${view.id}")
             }
-            // Comics from other servers (OPDS, CLU), after the libraries.
-            if (!easy) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { CatalogsEntry(actions) }
+            // Tonight (a movie night, with Discover inside), then the household's channels, when the server has them and the plugin is on.
+            // One item for all three, so the ones a server hasn't got leave no gap. Catalogs: comics from other servers (OPDS, CLU).
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MovieNightEntry(actions)
+                    ChannelsEntry(actions)
+                    if (!easy) CatalogsEntry(actions)
+                }
+            }
             // Your own pages come after the libraries, out of the way.
             if (!easy) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.padding(top = 12.dp).layout { measurable, constraints ->
@@ -276,6 +286,6 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier, onSearch: () -
                     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
                 }) { CustomPagesSection(actions) }
             }
-        }
+        } }
     }
 }

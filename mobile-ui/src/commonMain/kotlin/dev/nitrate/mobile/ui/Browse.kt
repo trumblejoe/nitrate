@@ -114,10 +114,8 @@ import dev.nitrate.mobile.ui.res.browse_all_shown
 import dev.nitrate.mobile.ui.res.browse_choose_tags
 import dev.nitrate.mobile.ui.res.browse_clear_filters
 import dev.nitrate.mobile.ui.res.browse_clear_tags
-import dev.nitrate.mobile.ui.res.browse_collage_lines
 import dev.nitrate.mobile.ui.res.browse_done
 import dev.nitrate.mobile.ui.res.browse_edit
-import dev.nitrate.mobile.ui.res.browse_filters_on
 import dev.nitrate.mobile.ui.res.browse_find_tag
 import dev.nitrate.mobile.ui.res.browse_load_more_failed
 import dev.nitrate.mobile.ui.res.browse_more_tags
@@ -125,7 +123,6 @@ import dev.nitrate.mobile.ui.res.browse_next
 import dev.nitrate.mobile.ui.res.browse_no_tag_matches
 import dev.nitrate.mobile.ui.res.browse_no_titles
 import dev.nitrate.mobile.ui.res.browse_nothing_matches
-import dev.nitrate.mobile.ui.res.browse_pattern_state
 import dev.nitrate.mobile.ui.res.browse_previous
 import dev.nitrate.mobile.ui.res.browse_remove_tag
 import dev.nitrate.mobile.ui.res.browse_select_to_edit
@@ -139,8 +136,11 @@ import dev.nitrate.mobile.ui.res.browse_tags_matching
 import dev.nitrate.mobile.ui.res.browse_tags_page
 import dev.nitrate.mobile.ui.res.browse_titles_count
 import dev.nitrate.mobile.ui.res.browse_try_again
-import dev.nitrate.mobile.ui.res.browse_view_state
+import dev.nitrate.mobile.ui.res.browse_view
 import dev.nitrate.mobile.ui.res.browse_watched
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import dev.nitrate.mobile.ui.res.cancel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -161,13 +161,23 @@ fun browseViewModel(
 ): BrowseViewModel =
     viewModel(key = "browse-${library.id}-$key") { BrowseViewModel(actions.server, actions.container.displaySettings, library, key, startWith) }
 
+/** A poster's least width in a grid: three to a row on any phone, more as there's room. */
+internal val POSTER_MIN = 100.dp
+
+/** What a library's bar and its full list tell each other: Sort & filter open, a filter on, and whether the bar shows. */
+class ListControls {
+    var filtering by mutableStateOf(false)
+    var filtered by mutableStateOf(false)
+    var barShown by mutableStateOf(true)
+}
+
 /**
- * A library's full list: sort, filters (watched, favourites, genres, decade, rating, 4K/HD),
- * and an A–Z strip to jump through when sorted by name. Posters, artwork or lines (its view)
- * is chosen in the page's Customize sheet.
+ * A library's full list: sort, filters (watched, favourites, genres, decade, rating, 4K/HD) and view, opened from the
+ * library's bar ([controls]), and a strip of stops (letters, decades…) over the posters' edge while they move.
+ * [onView] opens Customize, where the view is chosen.
  */
 @Composable
-fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable () -> Unit)? = null, vm: BrowseViewModel = browseViewModel(actions, library)) {
+fun BrowseLibrary(actions: AppActions, library: MediaItem, vm: BrowseViewModel = browseViewModel(actions, library), controls: ListControls = remember { ListControls() }, onView: () -> Unit = {}) {
     val prefs = LocalDisplayPrefs.current
     val state by vm.state.collectAsStateWithLifecycle()
     // The titles as every part of the page shows them: spoiler-safe (an unseen episode "Episode 5", blurred).
@@ -183,7 +193,6 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
         vm.update(change)
         scope.launch { runCatching { grid.scrollToItem(0) }; runCatching { list.scrollToItem(0) } }
     }
-    var filtering by remember { mutableStateOf(false) }
     // Admins, and metadata editors whose libraries include this one: pick titles to edit together.
     val account by actions.container.account.collectAsState()
     val canBulkEdit = account?.canEditMetadataIn(library.id) == true && library.collection != dev.nitrate.core.model.CollectionKind.MUSIC
@@ -235,33 +244,27 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
         vm.update { it.copy(view = next) }
     }
 
-    // Fixed grid: the tabs and the bar stay at the top; Scrolling grid: they scroll away with the posters.
+    // Fixed: the library's bar stays; Scrolling: it goes once the posters move, and is back at the top.
     val pinned = options.gridLayout == GridLayout.FIXED
-    // The tabs (from the library page), the Sort/Filters bar and, for admins, picking titles to edit.
+    val drawn = options.view.shared
+    // With nothing listed (loading, failed, filtered away) the bar is the way on, so it's always there.
+    val nothing = state.items.isEmpty()
+    LaunchedEffect(pinned, drawn, options.view, nothing) {
+        snapshotFlow { pinned || drawn || nothing || !(if (options.view != BrowseView.LIST) grid.canScrollBackward else list.canScrollBackward) }.collect { controls.barShown = it }
+    }
+    LaunchedEffect(options.filterCount) { controls.filtered = options.filterCount > 0 }
+    // Picking titles to edit (from the bar's sheet): how many, and what to do with them.
     val top: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth()) {
-            header?.invoke()
-            BrowseBar(options, state.total, onChange = update, onFilters = { filtering = true }, onView = { v -> vm.update { it.copy(view = v) } })
-            if (canBulkEdit) Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
-                if (!selecting) {
-                    TextButton(onClick = { selecting = true }) { Text(stringResource(Res.string.browse_select_to_edit)) }
-                } else {
-                    Text(stringResource(Res.string.browse_selected_count, selected.size), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { selected = selected + state.items.map { it.id } }) { Text(stringResource(Res.string.browse_all_shown)) }
-                    TextButton(onClick = { editing = true }, enabled = selected.isNotEmpty()) { Text(stringResource(Res.string.browse_edit)) }
-                    TextButton(onClick = { selecting = false; selected = emptySet() }) { Text(stringResource(Res.string.cancel)) }
-                }
-            }
+        if (selecting) Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.browse_selected_count, selected.size), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            TextButton(onClick = { selected = selected + state.items.map { it.id } }) { Text(stringResource(Res.string.browse_all_shown)) }
+            TextButton(onClick = { editing = true }, enabled = selected.isNotEmpty()) { Text(stringResource(Res.string.browse_edit)) }
+            TextButton(onClick = { selecting = false; selected = emptySet() }) { Text(stringResource(Res.string.cancel)) }
         }
     }
-    // Scrolling grid: how tall the top is, so the A–Z strip starts below it.
-    var topHeight by remember { mutableStateOf(0) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    // In the grid or list, the top spans the whole width (the cards keep their side padding).
-    val endPad = if (stops.isNotEmpty()) (if (stops.all { it.short }) 34.dp else 70.dp) else ScreenPadding
-    val scrollingTop: @Composable () -> Unit = {
-        Box(Modifier.fullBleed(ScreenPadding, endPad).onSizeChanged { topHeight = it.height }) { top() }
-    }
+    // The drawn views keep the strip beside them; over posters and lines it comes and goes, so they have the full width.
+    val stripBeside = drawn && stops.isNotEmpty()
+    val endPad = if (stripBeside) (if (stops.all { it.short }) 34.dp else 70.dp) else ScreenPadding
 
     // The page holds focus itself (nothing else may have it before a tap), so a keyboard's [ ] always reach it.
     val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -275,28 +278,25 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
         if (by != 0 && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) cycleView(by)
         by != 0
     }) {
-        if (pinned) top()
-        Box(Modifier.fillMaxSize()) {
-            val padding = PaddingValues(start = ScreenPadding, end = endPad, top = 4.dp, bottom = bottomInset(24.dp))
-            // Loading, empty and failed pages: the top above them either way.
-            val withTop: @Composable (@Composable () -> Unit) -> Unit = { content ->
-                if (pinned) content() else Column(Modifier.fillMaxSize()) { top(); Box(Modifier.weight(1f)) { content() } }
-            }
+        top()
+        var pointerNear by remember { mutableStateOf(false) }
+        // A drawn view paints the theme's own ground: the strip beside it stands on the same, so there's no seam.
+        Box(Modifier.fillMaxSize().then(if (drawn) Modifier.background(MaterialTheme.colorScheme.background) else Modifier).nearEnd(72.dp) { pointerNear = it }) {
+            val padding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 4.dp, bottom = bottomInset(24.dp))
             when {
-                state.error != null && state.items.isEmpty() -> withTop { ErrorMessage(state.error ?: "", vm::retry) }
-                state.loading -> withTop { GridPlaceholder(minWidth = if (artwork) 240.dp else if (square) 140.dp else 110.dp, aspect = if (artwork) 16f / 9f else if (square) 1f else 2f / 3f) }
-                state.items.isEmpty() -> withTop { EmptyResults(options) { update { it.clearFilters() } } }
+                state.error != null && state.items.isEmpty() -> ErrorMessage(state.error ?: "", vm::retry)
+                state.loading -> GridPlaceholder(minWidth = if (artwork) 240.dp else if (square) 140.dp else POSTER_MIN, aspect = if (artwork) 16f / 9f else if (square) 1f else 2f / 3f)
+                state.items.isEmpty() -> EmptyResults(options) { update { it.clearFilters() } }
                 // Vortex, Volumes, Collage: drawn by :show-views, filling the page under the bar.
-                options.view.shared -> withTop { SharedView(actions, options.view, state.copy(items = safeItems), vm::loadMore, ::tap, Modifier.fillMaxSize().padding(end = if (stops.isNotEmpty()) endPad else 0.dp), chosen) }
+                options.view.shared -> SharedView(actions, options.view, state.copy(items = safeItems), vm::loadMore, ::tap, Modifier.fillMaxSize().padding(end = if (stripBeside) endPad else 0.dp), chosen)
                 options.view != BrowseView.LIST -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = if (artwork) 240.dp else if (square) 140.dp else 110.dp),
+                    columns = GridCells.Adaptive(minSize = if (artwork) 240.dp else if (square) 140.dp else POSTER_MIN),
                     state = grid,
                     contentPadding = padding,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize().then(if (pinned) Modifier.fadeUnderBar { grid.canScrollBackward } else Modifier),
+                    modifier = Modifier.fillMaxSize().fadeUnderBar { grid.canScrollBackward },
                 ) {
-                    if (!pinned) item(key = "top", span = { GridItemSpan(maxLineSpan) }, contentType = "top") { scrollingTop() }
                     items(safeItems, key = { it.id }) { item ->
                         Box(if (item.id == jumpedTo) Modifier.border(2.dp, accentColor(), MaterialTheme.shapes.medium) else Modifier) {
                             // Home's card: the same titles, marks and progress, and the same hold.
@@ -319,8 +319,7 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
                     }
                     if (state.error != null) item(span = { GridItemSpan(maxLineSpan) }) { LoadMoreFailed(state.error.orEmpty(), vm::retry) }
                 }
-                else -> LazyColumn(state = list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize().then(if (pinned) Modifier.fadeUnderBar { list.canScrollBackward } else Modifier)) {
-                    if (!pinned) item(key = "top", contentType = "top") { scrollingTop() }
+                else -> LazyColumn(state = list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize().fadeUnderBar { list.canScrollBackward }) {
                     items(safeItems, key = { it.id }) { item ->
                         Box {
                             ListRow(actions, item, onClick = { tap(item) })
@@ -330,94 +329,31 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
                     if (state.error != null) item { LoadMoreFailed(state.error.orEmpty(), vm::retry) }
                 }
             }
-            if (stops.isNotEmpty() && state.items.isNotEmpty()) {
-                // Scrolling grid: the strip starts where the posters do, below the tabs and the bar. Every view has it.
-                val below = if (pinned || options.view.shared) 0.dp else with(density) { topHeight.toDp() }
-                JumpStrip(stops, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(top = below + 8.dp, bottom = 8.dp), ::jump)
-            }
+            if (stripBeside && state.items.isNotEmpty()) {
+                JumpStrip(stops, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 8.dp), onStop = ::jump)
+            } else if (stops.isNotEmpty() && state.items.isNotEmpty()) MovingStrip(
+                stops,
+                moving = { if (options.view != BrowseView.LIST) grid.isScrollInProgress else list.isScrollInProgress },
+                stay = pointerNear || dev.nitrate.mobile.platform.rememberScreenReaderOn(),
+                now = {
+                    val first = if (options.view != BrowseView.LIST) grid.firstVisibleItemIndex else list.firstVisibleItemIndex
+                    state.items.getOrNull(first)?.let { dev.nitrate.core.pages.JumpBar.stopOf(options, it, dev.nitrate.android.nowMs()) }
+                },
+                onStop = ::jump,
+            )
         }
     }
     if (editing) BulkEditSheet(actions, state.items.filter { it.id in selected }, genres) { changed ->
         editing = false
         if (changed) { selecting = false; selected = emptySet(); vm.reload() }
     }
-    if (filtering) FilterSheet(
-        options, genres, libraryFilters, codecs = dev.nitrate.core.pages.Codecs.offeredFor(library.collection), onChange = update, onDismiss = { filtering = false },
+    if (controls.filtering) FilterSheet(
+        options, genres, libraryFilters, codecs = dev.nitrate.core.pages.Codecs.offeredFor(library.collection), onChange = update, onDismiss = { controls.filtering = false },
         tagCounts = { actions.server.tagCounts(library.id, Browse.typesFor(library.collection)) },
         total = state.total,
+        onView = { controls.filtering = false; onView() },
+        onSelect = if (canBulkEdit) ({ controls.filtering = false; selecting = true }) else null,
     )
-}
-
-@Composable
-private fun BrowseBar(options: BrowseOptions, total: Int, onChange: ((BrowseOptions) -> BrowseOptions) -> Unit, onFilters: () -> Unit, onView: (BrowseView) -> Unit = {}) {
-    var viewMenu by remember { mutableStateOf(false) }
-    // Two small glass pills: Sort & filter (accent-tinted while a filter is on, never a count; the
-    // count and the sort are inside it, as on the TV) and the view, named.
-    Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        BarPill(stringResource(Res.string.browse_sort_filter), onClick = onFilters, active = options.filterCount > 0, state = if (options.filterCount > 0) stringResource(Res.string.browse_filters_on) else null)
-        // The view (Posters, Vortex…), as the TV's ⏪ ⏩ and a keyboard's [ ] change it.
-        Box {
-            val view = options.view.let { if (it.tvOnly) BrowseView.GRID else it }
-            BarPill(view.label.text(), onClick = { viewMenu = true }, trailing = Icons.Default.KeyboardArrowDown, state = stringResource(Res.string.browse_view_state, view.label))
-            DropdownMenu(viewMenu, onDismissRequest = { viewMenu = false }) {
-                BrowseView.entries.filterNot { it.tvOnly }.forEach { v ->
-                    DropdownMenuItem(text = { Text(v.label.text()) }, trailingIcon = { if (v == view) Icon(Icons.Default.Check, null) }, onClick = { onView(v); viewMenu = false })
-                }
-            }
-        }
-        // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
-        if (options.view == BrowseView.COMPOSITION) Box {
-            var open by remember { mutableStateOf(false) }
-            BarPill(options.composition.label.text(), onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown, state = stringResource(Res.string.browse_pattern_state, options.composition.label))
-            DropdownMenu(open, onDismissRequest = { open = false }) {
-                dev.nitrate.core.pages.Composition.entries.forEach { c ->
-                    DropdownMenuItem(text = { Text(c.label.text()) }, trailingIcon = { if (c == options.composition) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(composition = c) }; open = false })
-                }
-            }
-        }
-        if (options.view == BrowseView.COLLAGE) Box {
-            var open by remember { mutableStateOf(false) }
-            BarPill(stringResource(Res.string.browse_collage_lines, options.collageLines.label.text()), onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown)
-            DropdownMenu(open, onDismissRequest = { open = false }) {
-                dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
-                    DropdownMenuItem(text = { Text(l.label.text()) }, trailingIcon = { if (l == options.collageLines) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(collageLines = l) }; open = false })
-                }
-            }
-        }
-    }
-}
-
-/** A small glass pill in the bar: its words, an optional arrow or icon, accent-tinted when [active]. */
-@Composable
-private fun BarPill(label: String, onClick: () -> Unit, active: Boolean = false, trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, state: String? = null) {
-    val accent = accentColor()
-    val fg = if (active) accentTextColor() else onPage()
-    Row(
-        Modifier.clip(MaterialTheme.shapes.large)
-            .background(if (active) accent.copy(alpha = 0.22f) else pageWash(0.10f))
-            .border(1.dp, pageWash(0.10f), MaterialTheme.shapes.large)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier)
-            .heightIn(min = 32.dp)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(label, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        if (trailing != null) Icon(trailing, null, tint = fg, modifier = Modifier.size(16.dp))
-    }
-}
-
-/**
- * Widens a full-span item in a padded grid or list back out to the page's edges, so a bar inside it
- * lines up with the same bar pinned above the grid.
- */
-private fun Modifier.fullBleed(start: androidx.compose.ui.unit.Dp, end: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
-    val extra = (start + end).roundToPx()
-    val wide = constraints.copy(minWidth = (constraints.minWidth + extra), maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth)
-    val placeable = measurable.measure(wide)
-    val width = (placeable.width - extra).coerceAtLeast(0)
-    layout(width, placeable.height) { placeable.place(-start.roundToPx(), 0) }
 }
 
 /** One row of the list view: poster, title, facts and overview, as the display settings allow. */
@@ -459,39 +395,101 @@ private fun SelectMark(on: Boolean, modifier: Modifier) {
  */
 @Composable
 fun AlphabetStrip(modifier: Modifier, onLetter: (String) -> Unit) =
-    JumpStrip(Browse.LETTERS.map { dev.nitrate.core.pages.JumpStop(it, dev.nitrate.core.words.Words.plain(it), dev.nitrate.core.words.Words.plain(it)) }, modifier, onLetter)
+    JumpStrip(Browse.LETTERS.map { dev.nitrate.core.pages.JumpStop(it, dev.nitrate.core.words.Words.plain(it), dev.nitrate.core.words.Words.plain(it)) }, modifier, onStop = onLetter)
 
 /**
- * The jump bar down the right of every library view (phone, iPad, desktop): its stops follow the
- * sort (A–Z, decades, rating bands, how recently added); drag along it or tap a stop.
+ * The jump bar down the right of a library view (phone, iPad, desktop): its stops follow the
+ * sort (A–Z, decades, rating bands, how recently added); drag along it or tap a stop. [onTouch] says the stop
+ * under a finger, null once it lifts.
  */
 @Composable
-fun JumpStrip(stops: List<dev.nitrate.core.pages.JumpStop>, modifier: Modifier, onStop: (String) -> Unit) {
+fun JumpStrip(stops: List<dev.nitrate.core.pages.JumpStop>, modifier: Modifier, colour: Color? = null, onTouch: (String?) -> Unit = {}, onStop: (String) -> Unit) {
     var height by remember { mutableStateOf(1) }
     var last by remember { mutableStateOf<String?>(null) }
+    val touched by androidx.compose.runtime.rememberUpdatedState(onTouch)
+    val stopped by androidx.compose.runtime.rememberUpdatedState(onStop)
     fun at(y: Float) {
         val i = (y / height * stops.size).toInt().coerceIn(0, stops.lastIndex)
         val stop = stops[i].key
         if (stop != last) {
             last = stop
-            onStop(stop)
+            touched(stop)
+            stopped(stop)
         }
     }
+    fun lifted() { last = null; touched(null) }
     val narrow = stops.all { it.short }
     // A few short stops (ratings) get bigger type in the same width; a whole A–Z stays small to fit.
     val size = if (dev.nitrate.core.pages.JumpBar.roomy(stops)) 16.sp else 10.sp
+    val ink = colour ?: accentColor()
     Column(
         modifier.width(if (narrow) 30.dp else 66.dp)
             .onSizeChanged { height = it.height.coerceAtLeast(1) }
-            .pointerInput(Unit) { detectVerticalDragGestures(onDragEnd = { last = null }) { change, _ -> at(change.position.y) } }
-            .pointerInput(Unit) { detectTapGestures { at(it.y); last = null } },
+            .pointerInput(stops) { detectVerticalDragGestures(onDragEnd = ::lifted, onDragCancel = ::lifted) { change, _ -> at(change.position.y) } }
+            .pointerInput(stops) { detectTapGestures { at(it.y); lifted() } },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         stops.forEach {
             val spoken = it.spoken.text()
             Box(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = spoken }, contentAlignment = Alignment.Center) {
-                Text(it.label.text(), fontSize = size, fontWeight = FontWeight.Bold, color = accentColor(), maxLines = 1)
+                Text(it.label.text(), fontSize = size, fontWeight = FontWeight.Bold, color = ink, maxLines = 1)
             }
+        }
+    }
+}
+
+/**
+ * The jump strip over posters: a slim strip of dark glass at their edge, there as the page opens and while it moves
+ * ([moving]) or a finger is on it, gone a moment after, so the posters have the whole width. A bubble beside it says
+ * where the list is ([now]). It stays with a screen reader on or the mouse near ([stay]).
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MovingStrip(stops: List<dev.nitrate.core.pages.JumpStop>, moving: () -> Boolean, stay: Boolean, now: () -> String?, onStop: (String) -> Unit) {
+    val isMoving by androidx.compose.runtime.rememberUpdatedState(moving)
+    val stays by androidx.compose.runtime.rememberUpdatedState(stay)
+    var touched by remember { mutableStateOf<String?>(null) }
+    var shown by remember { mutableStateOf(true) }
+    var opened by remember { mutableStateOf(false) }
+    val going by remember { androidx.compose.runtime.derivedStateOf { isMoving() } }
+    LaunchedEffect(Unit) {
+        snapshotFlow { isMoving() || touched != null || stays }.collectLatest { busy ->
+            if (busy) { shown = true; opened = true } else { kotlinx.coroutines.delay(if (opened) STRIP_STAYS else STRIP_FIRST); opened = true; shown = false }
+        }
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        shown, Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(),
+    ) {
+        Row(Modifier.fillMaxHeight().padding(end = 4.dp, top = 8.dp, bottom = bottomInset(8.dp))) {
+            // The bubble: where the finger or the list is, level with its stop.
+            val at = touched ?: if (going) now() else null
+            val i = stops.indexOfFirst { it.key == at }
+            Box(Modifier.fillMaxHeight().padding(end = 8.dp)) {
+                if (i >= 0) Box(
+                    Modifier.align(androidx.compose.ui.BiasAlignment(1f, (i + 0.5f) / stops.size * 2 - 1)).heightIn(min = 52.dp).widthIn(min = 52.dp)
+                        .background(dev.nitrate.showviews.look.LookColours.ButtonGlass.copy(alpha = 0.88f), RoundedCornerShape(26.dp)).clearAndSetSemantics { }.padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(stops[i].label.text(), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1) }
+            }
+            JumpStrip(
+                stops, Modifier.fillMaxHeight().background(dev.nitrate.showviews.look.LookColours.ButtonGlass.copy(alpha = 0.74f), RoundedCornerShape(15.dp)).padding(vertical = 6.dp),
+                colour = Color.White, onTouch = { touched = it }, onStop = onStop,
+            )
+        }
+    }
+}
+
+/** How long the strip stays once nothing moves, and the first time a list opens (so it's known to be there). */
+private const val STRIP_STAYS = 1_400L
+private const val STRIP_FIRST = 2_500L
+
+/** Whether a mouse is within [width] of the right edge (never touch, which the list keeps). */
+private fun Modifier.nearEnd(width: androidx.compose.ui.unit.Dp, onNear: (Boolean) -> Unit): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            val p = e.changes.firstOrNull() ?: continue
+            if (p.type == androidx.compose.ui.input.pointer.PointerType.Mouse) onNear(e.type != androidx.compose.ui.input.pointer.PointerEventType.Exit && p.position.x > size.width - width.toPx())
         }
     }
 }
@@ -513,6 +511,10 @@ private fun FilterSheet(
     tagCounts: suspend () -> Map<String, Int> = { emptyMap() },
     /** How many titles the list holds as sorted and filtered now (-1 until known). */
     total: Int = -1,
+    /** Opens the list's view (Customize). */
+    onView: () -> Unit = {},
+    /** Starts picking titles to edit together (admins); null: not offered. */
+    onSelect: (() -> Unit)? = null,
 ) {
     var choosingTags by remember { mutableStateOf(false) }
     if (choosingTags) {
@@ -545,7 +547,11 @@ private fun FilterSheet(
             }
             val parts: @Composable (Modifier) -> Unit = { m ->
                 Column(m.fadingScroll()) {
-                    sections.forEach { sec -> FilterPartLine(sec, chosen = wide && sec.part == shown?.part, wide = wide) { open = sec.part } }
+                    sections.forEach { sec -> FilterPartLine(sec.part.label.text(), sec.value.text(), sec.narrows, chosen = wide && sec.part == shown?.part, chevron = !wide) { open = sec.part } }
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    // How the list looks, and an admin's way to edit several titles at once.
+                    FilterPartLine(stringResource(Res.string.browse_view), options.view.let { if (it.tvOnly) BrowseView.GRID else it }.label.text(), narrows = false, chosen = false, chevron = true, onClick = onView)
+                    if (onSelect != null) FilterPartLine(stringResource(Res.string.browse_select_to_edit), null, narrows = false, chosen = false, chevron = true, onClick = onSelect)
                 }
             }
             val choices: @Composable (dev.nitrate.core.pages.FilterSection, Modifier) -> Unit = { sec, m ->
@@ -584,7 +590,7 @@ private fun FilterSheet(
 
 /** A part of Sort & filter: its name, what it's set to (in the accent while it narrows the list), and a chevron on a phone. */
 @Composable
-private fun FilterPartLine(section: dev.nitrate.core.pages.FilterSection, chosen: Boolean, wide: Boolean, onClick: () -> Unit) {
+private fun FilterPartLine(name: String, value: String?, narrows: Boolean, chosen: Boolean, chevron: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .background(if (chosen) Color.White.copy(alpha = 0.10f) else Color.Transparent)
@@ -592,11 +598,11 @@ private fun FilterPartLine(section: dev.nitrate.core.pages.FilterSection, chosen
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(section.part.label.text(), style = MaterialTheme.typography.bodyLarge)
-            Text(section.value.text(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (section.narrows) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (narrows) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!wide) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (chevron) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -690,9 +696,9 @@ fun ArtistsGrid(actions: AppActions, library: MediaItem) {
     LaunchedEffect(grid) { snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { if (it >= state.items.size - 20) vm.loadMore() } }
     when {
         state.error != null && state.items.isEmpty() -> ErrorMessage(state.error ?: "", vm::loadMore)
-        state.total < 0 -> GridPlaceholder(minWidth = 120.dp, aspect = 1f)
+        state.total < 0 -> GridPlaceholder(minWidth = POSTER_MIN, aspect = 1f)
         else -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 120.dp),
+            columns = GridCells.Adaptive(minSize = POSTER_MIN),
             state = grid,
             contentPadding = screenListPadding(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

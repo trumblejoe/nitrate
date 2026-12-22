@@ -26,7 +26,19 @@ import dev.nitrate.mobile.ui.res.library_screens_delete_text
 import dev.nitrate.mobile.ui.res.library_screens_delete_title
 import dev.nitrate.mobile.ui.res.library_screens_done_editing
 import dev.nitrate.mobile.ui.res.library_screens_edit_order
-import dev.nitrate.mobile.ui.res.library_screens_edit_page
+import dev.nitrate.mobile.ui.res.library_screens_list_options
+import dev.nitrate.mobile.ui.res.browse_filters_on
+import dev.nitrate.mobile.ui.res.home_screen_search
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import dev.nitrate.mobile.ui.res.library_screens_from_start
 import dev.nitrate.mobile.ui.res.library_screens_load_failed
 import dev.nitrate.mobile.ui.res.library_screens_mark_unwatched_from
@@ -167,8 +179,7 @@ fun ReadableWidth(max: androidx.compose.ui.unit.Dp, content: @Composable () -> U
 }
 
 /**
- * A library: Home's look throughout (the artwork-tinted background, a light top bar and Home's
- * cards). Its sections (core `PageSections`: the library's tabs as arranged, the same stored list as
+ * A library: Home's look throughout (the near-black page, one slim bar and Home's cards). Its sections (core `PageSections`: the library's tabs as arranged, the same stored list as
  * the TV's, a music library's All as Albums and Artists) are reached from its name ("Films ⌄", a
  * sheet), or on a wide window from a column down the left; the section showing is named under it.
  * Recommended and the other row sections are rows; All and Unwatched the full list (its bar stays at
@@ -197,7 +208,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
     var editingSections by remember { mutableStateOf(false) }
     // Back on a section other than the first goes to the first, then leaves.
     dev.nitrate.mobile.platform.PlatformBackHandler(enabled = section != null && section.id != sections.firstOrNull()?.id) { sectionId = sections.firstOrNull()?.id }
-    // The full list showing (All or Unwatched): the top bar's pencil opens Customize with its View.
+    // The full list showing (All or Unwatched): the bar's sliders open its sort, filters and view; on a page of rows, Customize.
     val listKey = when {
         tab?.kind == dev.nitrate.core.pages.LibraryTabKind.UNWATCHED -> "browse/$libraryId/unwatched"
         tab?.kind == dev.nitrate.core.pages.LibraryTabKind.ALL && section?.artists != true -> "browse/$libraryId"
@@ -205,18 +216,31 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
     }
     var customizing by remember { mutableStateOf(false) }
     val wide = wideDetails()
-    TintedBackdrop(tint) {
+    val controls = remember(section?.id) { ListControls() }
+    val rowsShown = tab != null && listKey == null && tab.kind in ROW_SECTIONS
+    PlainBackdrop(tint) {
         Column(Modifier.fillMaxSize()) {
             // The name is the way to the sections (on a wide window they're down the left instead).
             val choose: (() -> Unit)? = if (sections.size > 1 && !wide) ({ choosing = true }) else null
-            Row(
+            // A scrolling list's bar goes as its posters move, leaving the status bar's room.
+            if (!controls.barShown) Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            AnimatedVisibility(controls.barShown, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { Row(
                 Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 4.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back), tint = onPage()) }
-                SectionTitle(lib?.name ?: "", section?.label?.text()?.takeIf { sections.size > 1 }, choose, Modifier.weight(1f).padding(start = 4.dp))
-                if (listKey != null) IconButton(onClick = { customizing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.library_screens_customize), tint = onPage()) }
-            }
+                Box(Modifier.weight(1f).padding(start = 4.dp)) { SectionTitle(lib?.name ?: "", section?.label?.text()?.takeIf { sections.size > 1 }, choose, quiet = tab?.kind == dev.nitrate.core.pages.LibraryTabKind.ALL) }
+                // Search is a page of the main screen's, reached from here as from Home.
+                IconButton(onClick = { RemoteTabs.ask.value = RemoteTabs.Ask(search = true); actions.nav.popBackStack(MainRoute, inclusive = false) }) {
+                    Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage())
+                }
+                if (listKey != null) {
+                    val filtered = stringResource(Res.string.browse_filters_on)
+                    IconButton(onClick = { controls.filtering = true }, modifier = if (controls.filtered) Modifier.semantics { stateDescription = filtered } else Modifier) {
+                        Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_list_options), tint = if (controls.filtered) accentTextColor() else onPage())
+                    }
+                } else if (rowsShown) IconButton(onClick = { customizing = true }) { Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_customize), tint = onPage()) }
+            } }
             if (choosing && section != null) SectionSheet(
                 lib?.name ?: "", sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }), onDismiss = { choosing = false },
             )
@@ -230,7 +254,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                 else -> Row(Modifier.fillMaxSize()) {
                     if (wide && sections.size > 1) SectionColumn(sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }))
                     Box(Modifier.weight(1f).fillMaxHeight()) {
-                        androidx.compose.runtime.key(section.id) { SectionPage(actions, lib, tab, section.artists, listKey, customizing) { customizing = false } }
+                        androidx.compose.runtime.key(section.id) { SectionPage(actions, lib, tab, section.artists, listKey, controls, customizing) { customizing = it } }
                     }
                 }
             }
@@ -238,9 +262,16 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
     }
 }
 
+/** Sections that are pages of rows, each arranged by its Customize. */
+private val ROW_SECTIONS = setOf(
+    dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED, dev.nitrate.core.pages.LibraryTabKind.GENRES, dev.nitrate.core.pages.LibraryTabKind.STUDIOS,
+    dev.nitrate.core.pages.LibraryTabKind.DECADES, dev.nitrate.core.pages.LibraryTabKind.OWN,
+)
+
 /** What a library's [tab] shows: rows, the full list, a grid or the artists. */
 @Composable
-private fun SectionPage(actions: AppActions, lib: MediaItem, tab: dev.nitrate.core.pages.LibraryTab, artists: Boolean, listKey: String?, customizing: Boolean, onCustomized: () -> Unit) {
+private fun SectionPage(actions: AppActions, lib: MediaItem, tab: dev.nitrate.core.pages.LibraryTab, artists: Boolean, listKey: String?, controls: ListControls, customizing: Boolean, onCustomizing: (Boolean) -> Unit) {
+    val onCustomized = { onCustomizing(false) }
     val server = actions.server
     val types = dev.nitrate.core.pages.LibraryTabs.typesFor(lib.collection)
     val list = listKey?.let { key ->
@@ -249,12 +280,12 @@ private fun SectionPage(actions: AppActions, lib: MediaItem, tab: dev.nitrate.co
     }
     if (customizing && list != null) CustomizeSheet(null, null, actions, onDismiss = onCustomized, list = ListPanel(lib.name, lib.id, list))
     when (tab.kind) {
-        dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED -> LibraryRows(actions, lib)
-        dev.nitrate.core.pages.LibraryTabKind.ALL -> if (artists) ArtistsGrid(actions, lib) else BrowseLibrary(actions, lib, vm = list!!)
-        dev.nitrate.core.pages.LibraryTabKind.UNWATCHED -> BrowseLibrary(actions, lib, vm = list!!)
+        dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED -> LibraryRows(actions, lib, customizing, onCustomized)
+        dev.nitrate.core.pages.LibraryTabKind.ALL -> if (artists) ArtistsGrid(actions, lib) else BrowseLibrary(actions, lib, vm = list!!, controls = controls, onView = { onCustomizing(true) })
+        dev.nitrate.core.pages.LibraryTabKind.UNWATCHED -> BrowseLibrary(actions, lib, vm = list!!, controls = controls, onView = { onCustomizing(true) })
         dev.nitrate.core.pages.LibraryTabKind.GENRES, dev.nitrate.core.pages.LibraryTabKind.STUDIOS, dev.nitrate.core.pages.LibraryTabKind.DECADES -> SectionRows(
             actions, "section-rows-${lib.id}-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), "${lib.name} · ${tab.label.text()}", lib.id,
-            loadBuiltIn = { emptyList() },
+            loadBuiltIn = { emptyList() }, customizing = customizing, onCustomized = onCustomized,
             // Hidden genre/studio/decade rows are never asked for.
             loadProgress = { skip ->
                 kotlinx.coroutines.flow.flow {
@@ -272,7 +303,7 @@ private fun SectionPage(actions: AppActions, lib: MediaItem, tab: dev.nitrate.co
         )
         dev.nitrate.core.pages.LibraryTabKind.OWN -> SectionRows(
             actions, "section-rows-${lib.id}-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), "${lib.name} · ${tab.label.text()}", lib.id,
-            loadBuiltIn = { emptyList() }, loadProgress = null,
+            loadBuiltIn = { emptyList() }, loadProgress = null, customizing = customizing, onCustomized = onCustomized,
         )
         dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> ItemsGrid(actions, "collections-${lib.id}", empty = stringResource(Res.string.library_screens_no_collections)) { server.collections() }
         dev.nitrate.core.pages.LibraryTabKind.PLAYLISTS -> ItemsGrid(actions, "music-playlists-${lib.id}", square = true, empty = stringResource(Res.string.library_screens_no_music_playlists)) {
@@ -295,26 +326,20 @@ fun PageTopBar(title: String, onBack: () -> Unit, actions: @Composable androidx.
 }
 
 @Composable
-private fun LibraryRows(actions: AppActions, library: MediaItem) {
+private fun LibraryRows(actions: AppActions, library: MediaItem, customizing: Boolean, onCustomized: () -> Unit) {
     val c = actions.container
     val vm = viewModel(key = "rows-${library.id}") { RowsViewModel(PageKeys.library(library.id), { c.server.libraryRows(library) }, c.displaySettings, c.server, c.serverChanges, cache = c.dataCache, loadProgressSkipping = { c.server.libraryRowsProgress(library, it) }) }
     val state by vm.state.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(false) }
-    if (editing) PageEditor(library.name, vm, actions, libraryId = library.id, onDone = { editing = false })
+    if (customizing) CustomizeSheet(null, PagePanel(library.name, vm, library.id), actions, onDismiss = onCustomized)
     when (val s = state) {
         RowsState.Loading -> RowsPlaceholder()
         is RowsState.Error -> ErrorMessage(s.message, vm::refresh)
         is RowsState.Loaded -> {
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
             PrefetchRows(list, s.rows, overrides, actions.server)
-            LazyColumn(state = list, contentPadding = PaddingValues(top = 16.dp, bottom = bottomInset(16.dp)), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            LazyColumn(state = list, contentPadding = PaddingValues(top = 16.dp, bottom = bottomInset(16.dp)), verticalArrangement = Arrangement.spacedBy(26.dp)) {
             items(s.rows, key = { it.key }) { row -> Box(Modifier.animateItem()) { androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(library.name, vm, library.id) }) { CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) }) } } }
-            item(key = "edit") {
-                Box(Modifier.fillMaxWidth().padding(bottom = 24.dp), Alignment.Center) {
-                    PillButton(stringResource(Res.string.library_screens_edit_page), Icons.Default.Edit, primary = false, onClick = { editing = true })
-                }
-            }
             }
         }
     }
@@ -331,10 +356,10 @@ private fun LibraryGrid(actions: AppActions, library: MediaItem) {
     }
     val shape = if (playlists) CardShape.SQUARE else CardShape.POSTER
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = if (playlists) 150.dp else 110.dp),
+        columns = GridCells.Adaptive(minSize = if (playlists) 150.dp else POSTER_MIN),
         state = grid,
         contentPadding = screenListPadding(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {

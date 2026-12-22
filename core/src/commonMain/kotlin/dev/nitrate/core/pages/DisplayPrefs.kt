@@ -7,6 +7,9 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatOneDecimal
 import dev.nitrate.core.model.formatRuntime
 import dev.nitrate.core.model.showPictured
+import dev.nitrate.core.rows.ArtworkFirst
+import dev.nitrate.core.rows.MediaRow
+import dev.nitrate.core.rows.RowDisplay
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -183,6 +186,8 @@ data class DisplayPrefs(
     val tvHiddenStops: Set<String> = emptySet(),
     /** Group suggestions answered "Not now" (`MenuGroups.suggestionKey`), never offered again. */
     val tvGroupSuggestionsDismissed: Set<String> = emptySet(),
+    /** Phones, tablets and Windows: how Home opens (the TV has [tvArrangement]). */
+    val mobileHome: MobileHome = MobileHome.LARGE_TITLE,
     /** Phones and tablets: the Library page's own order of libraries (ids), apart from the TV menu's; null: the server's ([LibraryOrder]). */
     val mobileLibraryOrder: List<String>? = null,
     /** Phones and tablets: libraries left off the Library page (ids), shown again from its Arrange sheet. */
@@ -295,9 +300,22 @@ enum class RowExtent(val label: Words) { FULL(words("dp_full_length")), PARTIAL(
 @Serializable
 enum class CardCorners(val label: Words) { ROUNDED(words("dp_rounded")), SQUARE(words("dp_square")) }
 
+/** How Home opens on phones, tablets and Windows, and how its rows look until one is changed. Saved by name: never rename one. */
+@Serializable
+enum class MobileHome(val label: Words, val detail: Words) {
+    LARGE_TITLE(words("dp_home_large_title"), words("dp_home_large_title_detail")),
+    ARTWORK_ROWS(words("dp_home_artwork_rows"), words("dp_home_artwork_rows_detail"));
+
+    /** A built-in row's look on this Home until the user picks one for it. */
+    fun display(row: MediaRow): RowDisplay = when (this) {
+        LARGE_TITLE -> row.defaultDisplay.copy(showTitles = true)
+        ARTWORK_ROWS -> ArtworkFirst.display(row)
+    }
+}
+
 /**
  * How a library's full list is laid out on phones, tablets, iPhone, iPad and desktop: [FIXED] pins
- * the tabs and the Sort/Filters bar, [SCROLLING] lets them scroll away with the posters. Each list's
+ * the bar at the top, [SCROLLING] lets it go as the posters scroll. Each list's
  * own ([BrowseOptions.gridLayout]). (TV has one
  * grid with its "Stationary title details" switch, [DisplayPrefs.tvGridDetails]; a further TV grid
  * layout, when there is one, is chosen here.)

@@ -171,7 +171,7 @@ data class ShowcaseOptions(
     val rotateArtwork: Boolean = false,
 )
 
-/** Defaults that put artwork first: poster rows as titled artwork. */
+/** The phone Home's Artwork rows (`pages/MobileHome`): poster rows as titled artwork. */
 object ArtworkFirst {
     fun display(row: MediaRow): RowDisplay = when {
         row.defaultDisplay.style != RowStyle.POSTER -> row.defaultDisplay

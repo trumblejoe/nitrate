@@ -1037,7 +1037,42 @@ class ScreenshotTest {
 
     @Test fun login() = shoot("phone-login") { LoginScreen(it, "http://192.168.1.20:8096", "Home") {} }
 
-    @Test fun home() = shoot("phone-home") { MainScreen(it) {} }
+    /** Home opens on the title to carry on with, which its row then leaves out. */
+    @Test fun home() {
+        shoot("phone-home") { MainScreen(it) {} }
+        compose.onNodeWithText("Resume ·", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Customize this page").assertExists()
+        compose.onAllNodesWithText("Edit rows").assertCountEquals(0)
+    }
+
+    /** Scrolled: the page's colour comes in behind the bar, and the rows run on behind the navigation pill. */
+    @Test fun homeScrolled() = shoot("phone-home-scrolled", act = {
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.72f, endY = height * 0.05f, durationMillis = 600) }
+        settle(1_500)
+    }) { MainScreen(it) {} }
+
+    /** Home on its rows: every one in large artwork, no title above them. */
+    @Test fun homeArtworkRows() {
+        shoot("phone-home-artwork-rows", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(mobileHome = dev.nitrate.core.pages.MobileHome.ARTWORK_ROWS)) }) { MainScreen(it) {} }
+        compose.onAllNodesWithText("Resume ·", substring = true).assertCountEquals(0)
+    }
+
+    /** Customize on Home: how it opens, each row's look, Edit rows; choosing Artwork rows is saved with the profile. */
+    @Test fun homeCustomize() {
+        shoot("phone-home-customize", act = {
+            compose.onNodeWithContentDescription("Customize this page").performClick()
+            compose.waitForIdle(); settle(1_000)
+        }, wholeScreen = true) { MainScreen(it) {} }
+        compose.onNodeWithText("Edit rows").assertExists()
+        compose.onNodeWithText("Artwork rows").performClick()
+        compose.waitForIdle(); settle(800)
+        val saved = kotlinx.coroutines.runBlocking { shot!!.displaySettings.prefs("user-1").first() }
+        check(saved.mobileHome == dev.nitrate.core.pages.MobileHome.ARTWORK_ROWS) { "saved ${saved.mobileHome}" }
+    }
+
+    /** A tablet held upright: the large title above, the rows a little larger. */
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi")
+    fun tabletHomeUpright() = shoot("tablet-home-upright") { MainScreen(it) {} }
 
     /** Home in Paper (light: paper, ink and red, its showcase fading to the twin's ink) and Poster board (square pills and badges, Anton titles). */
     @Test fun homePaper() = shoot("phone-home-paper", setup = { c ->
@@ -2000,7 +2035,7 @@ class ScreenshotTest {
             val shows = compose.onNodeWithText("Shows").fetchSemanticsNode().boundsInRoot
             val movies = compose.onNodeWithText("Movies").fetchSemanticsNode().boundsInRoot
             check(shows.top < movies.top || (shows.top == movies.top && shows.left < movies.left)) { "Shows comes first: $shows / $movies" }
-            compose.onNodeWithText("Arrange").performClick()
+            compose.onNodeWithContentDescription("Arrange").performClick()
             compose.waitForIdle()
             compose.onNodeWithContentDescription("Show Movies").performClick()
             compose.waitForIdle()
@@ -2201,17 +2236,16 @@ class ScreenshotTest {
     }
 
     /**
-     * A library's list bar, as on the TV: Sort & filter (tinted while a filter is on, no count) and
-     * View; Sort & filter opens one sheet with the count, the filters that are on as chips, then the
+     * A library's sliders (tinted while a filter is on, no count) open one sheet with the count, the filters that are on as chips, then the
      * parts with what each is set to; tapping one shows its choices in its place.
      */
     @Test fun librarySortAndFilter() {
         shoot("phone-library-sort-filter", setup = { c ->
             c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED))
         }, act = {
-            compose.onNode(androidx.compose.ui.test.hasText("Sort & filter") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Filters on")).assertExists()
+            compose.onNode(androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("Sort, filters and view")).or(androidx.compose.ui.test.hasContentDescription("Sort, filters and view")) and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Filters on")).assertExists()
             compose.onAllNodesWithText("Filters ·", substring = true).assertCountEquals(0)
-            compose.onNodeWithText("Sort & filter").performClick()
+            compose.onNodeWithContentDescription("Sort, filters and view").performClick()
             compose.waitForIdle(); settle(800); compose.waitForIdle()
         }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
         compose.onNodeWithText("Sort by").assertExists()
@@ -2223,7 +2257,7 @@ class ScreenshotTest {
     /** A part of Sort & filter, tapped on a phone: its choices in the parts' place, Back (the arrow) to the parts again. */
     @Test fun librarySortAndFilterPart() {
         shoot("phone-library-sort-filter-part", act = {
-            compose.onNodeWithText("Sort & filter").performClick()
+            compose.onNodeWithContentDescription("Sort, filters and view").performClick()
             compose.waitForIdle(); settle(800)
             compose.onNodeWithText("Quality").performClick()
             compose.waitForIdle(); settle(300)
@@ -2243,7 +2277,7 @@ class ScreenshotTest {
         shoot("tablet-library-sort-filter", setup = { c ->
             c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, genres = listOf("Drama")))
         }, act = {
-            compose.onNodeWithText("Sort & filter").performClick()
+            compose.onNodeWithContentDescription("Sort, filters and view").performClick()
             compose.waitForIdle(); settle(800)
             compose.onNodeWithText("Watched").performClick()
             compose.waitForIdle(); settle(300)
@@ -2256,14 +2290,33 @@ class ScreenshotTest {
     @Test fun libraryRatingJumpStrip() {
         shoot("phone-library-rating-jump-strip", setup = { c ->
             c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(sort = dev.nitrate.core.pages.QuerySort.RATING, descending = true))
-        }) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+        }, act = ::pointerAtEdge) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
         val label = compose.onAllNodesWithText("9+", useUnmergedTree = true).fetchSemanticsNodes().first()
         val stop = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Rated 9 and up")).fetchSemanticsNodes().first()
         check(label.size.height >= 50 && label.boundsInRoot.width <= stop.boundsInRoot.width) { "bigger type, inside the strip: label ${label.boundsInRoot}, stop ${stop.boundsInRoot}" }
     }
 
+    /** A mouse near the right edge keeps the jump strip there. */
+    private fun pointerAtEdge() {
+        compose.onRoot().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(width - 20f, height / 2f)) }
+        settle(600)
+    }
+
+    /** The letters over the posters: gone once the list has rested, back while it moves (or a mouse is near). */
+    @Test fun libraryLetters() {
+        val letter = androidx.compose.ui.test.hasContentDescription("Q")
+        shoot("phone-library-letters", act = {
+            compose.onAllNodes(letter).assertCountEquals(0)
+            pointerAtEdge()
+            compose.onNode(letter).assertExists()
+        }) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+    }
+
     private fun openListCustomize() {
-        compose.onNodeWithContentDescription("Customize this page").performClick()
+        compose.onNodeWithContentDescription("Sort, filters and view").performClick()
+        compose.waitForIdle()
+        settle(1_000)
+        compose.onNodeWithText("View").performScrollTo().performClick()
         compose.waitForIdle()
         settle(1_000)
         compose.waitForIdle()
@@ -2440,23 +2493,30 @@ class ScreenshotTest {
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.PAVEMENT))
     }, act = { settle(1_800) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
-    /** Sorted by release: the strip down the side is decades; the bar's View pill names the view. */
+    /** Sorted by release: the strip down the side is decades; the sliders' sheet names the view. */
     @Test fun browseJumpDecades() = shoot("phone-browse-decades", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.VORTEX, sort = dev.nitrate.core.pages.QuerySort.RELEASE_DATE, descending = true))
     }, act = {
         settle(1_500)
         assert(compose.onAllNodes(androidx.compose.ui.test.hasText("2010s"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "decades on the strip" }
-        assert(compose.onAllNodes(androidx.compose.ui.test.hasText("Vortex"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "View pill" }
-    }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+        compose.onNodeWithContentDescription("Sort, filters and view").performClick()
+        settle(1_000)
+        assert(compose.onAllNodes(androidx.compose.ui.test.hasText("Vortex"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "the view, named" }
+        androidx.test.espresso.Espresso.pressBack()
+        settle(1_000)
+    }) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
 
     /** A keyboard's ] moves to the next view (iPad, desktop). */
-    @Test fun browseBracketChangesView() = shoot("phone-browse-bracket", act = {
-        settle(800)
-        compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.RightBracket) }
-        settle(800)
+    @Test fun browseBracketChangesView() {
+        shoot("phone-browse-bracket", act = {
+            settle(800)
+            compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.RightBracket) }
+            settle(800)
+        }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
         val next = dev.nitrate.core.pages.BrowseView.entries.filterNot { it.tvOnly }.let { it[(it.indexOf(dev.nitrate.core.pages.BrowseView.GRID) + 1) % it.size] }
-        assert(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.testing.sayEnglish(next.label)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "now ${dev.nitrate.testing.sayEnglish(next.label)}" }
-    }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+        val saved = kotlinx.coroutines.runBlocking { shot!!.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
+        check(saved.view == next) { "now ${saved.view}, not $next" }
+    }
 
     @Test fun browseArtwork() = shoot("phone-browse-artwork", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.ARTWORK))

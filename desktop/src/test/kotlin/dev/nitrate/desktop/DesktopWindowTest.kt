@@ -129,10 +129,7 @@ class DesktopWindowTest {
         assertTrue(card.startsWith("Nitrate"), "right from the rail reaches the first card ($card)")
         assertTrue(press("MoveRight").startsWith("The Night Reel"), "along the row")
         save("desktop-remote-focus")
-        // Down to the next row: beside a wide window's hero the rows are narrower, so its heading's style button
-        // (the row's look, "Artwork") can sit right below and is passed on the way.
-        var down = press("MoveDown")
-        if (down == "Artwork") down = press("MoveDown")
+        val down = press("MoveDown")
         assertTrue(down.contains("S2:E5"), "down to the next row ($down)")
         assertEquals("Settings", press("MoveLeft"), "left back to the rail")
     }
