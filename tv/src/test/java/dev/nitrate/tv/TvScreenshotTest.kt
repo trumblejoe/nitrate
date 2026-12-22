@@ -2664,6 +2664,95 @@ class TvScreenshotTest {
         }) { c -> dev.nitrate.tv.ui.settings.FreeSpaceScreen(c, onOpen = {}) }
     }
 
+    /** Server stats: ◀ ▶ on the bars reads each one's time; the most watched by people; OK opens a title. */
+    @Test fun serverStats() {
+        var opened: String? = null
+        shoot("tv-server-stats", setup = { c ->
+            (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE
+            c.refreshCompanionForTests()
+        }, act = {
+            check(focusedHasText("7 days")) { "the first period takes focus; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = { opened = it }, onFreeSpace = {}) }
+        fun said() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().single().config[androidx.compose.ui.semantics.SemanticsProperties.Text].map { it.text }
+        press("down")
+        check(focusedHasText("Time watched")) { "the bars; focused: ${focusedNodes()}" }
+        val before = said()
+        press("left")
+        check(focusedHasText("Time watched") && said() != before) { "another bar's time: $before, ${said()}" }
+        press("down")
+        check(focusedHasText("Busiest hour")) { "the week; focused: ${focusedNodes()}" }
+        press("down", "right", "ok")
+        check(focusedHasText("By people")) { "the order; focused: ${focusedNodes()}" }
+        press("down", "ok")
+        check(opened == "m2") { "the most people's title is first and opens: $opened" }
+    }
+
+    private suspend fun libraryUse(c: dev.nitrate.android.AppContainer) {
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += setOf(dev.nitrate.core.stats.ServerStats.FEATURE, dev.nitrate.core.stats.LibraryUse.FEATURE, dev.nitrate.core.admin.SpaceOverview.FEATURE)
+        c.refreshCompanionForTests()
+    }
+
+    /** Library use: its chip keeps focus as the page changes; every line can be read; Free up space and a show open. */
+    @Test fun libraryUse() {
+        var opened: String? = null
+        var space = 0
+        shoot("tv-library-use", setup = ::libraryUse, act = {
+            check(focusedHasText("Viewing")) { "the first part takes focus; focused: ${focusedNodes()}" }
+            press("right", "ok")
+            check(focusedHasText("Library use")) { "the part chosen keeps focus; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = { opened = it }, onFreeSpace = { space++ }) }
+        press("down")
+        check(focusedHasText("Films")) { "the first library; focused: ${focusedNodes()}" }
+        press("down", "down", "ok")
+        check(space == 1) { "Free up space opens; focused: ${focusedNodes()}" }
+        press("down", "down", "down")
+        check(focusedHasText("Least watched")) { "the genres' order; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("Western")) { "the least watched genre; focused: ${focusedNodes()}" }
+        press("down", "down", "down", "down", "ok")
+        check(opened == "series-1") { "a show opens: $opened; focused: ${focusedNodes()}" }
+    }
+
+    private suspend fun playbackStats(c: dev.nitrate.android.AppContainer) {
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += setOf(dev.nitrate.core.stats.ServerStats.FEATURE, dev.nitrate.core.stats.PlaybackStats.FEATURE)
+        c.refreshCompanionForTests()
+    }
+
+    /** Server stats' playback: the periods are its too, and every line can be reached. */
+    @Test fun playbackStats() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("tv-playback-stats", setup = { c -> playbackStats(c); fake = c.server as dev.nitrate.testing.FakeServer }, act = {
+            press("right", "ok")
+            check(focusedHasText("Playback")) { "Library use isn't offered without its feature; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}, onFreeSpace = {}) }
+        press("down", "ok")
+        check(fake.playbackStatsAsked != 0) { "another period asks again" }
+        press("down")
+        check(focusedHasText("How everything played")) { "the whole; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("The audio format is not supported")) { "the reasons; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("Nitrate")) { "the apps; focused: ${focusedNodes()}" }
+        press(*Array(8) { "down" })
+        check(focusedHasText("Recorded by Nitrate Companion")) { "the note; focused: ${focusedNodes()}" }
+    }
+
+    /** Server stats' playback further down: the reasons, apps and formats. */
+    @Test fun playbackStatsBelow() = shoot("tv-playback-stats-below", setup = { playbackStats(it) }, act = {
+        press("right", "ok", *Array(6) { "down" })
+    }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}, onFreeSpace = {}) }
+
+    /** Library use further down: new additions, genres and the shows people stopped watching. */
+    @Test fun libraryUseBelow() = shoot("tv-library-use-below", setup = ::libraryUse, act = {
+        press("right", "ok", *Array(11) { "down" })
+    }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}, onFreeSpace = {}) }
+
+    /** Server stats further down: the week by the hour and the most watched. */
+    @Test fun serverStatsBelow() = shoot("tv-server-stats-below", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE
+        c.refreshCompanionForTests()
+    }, act = { press("down", "down", "down", "down") }) { c -> dev.nitrate.tv.ui.settings.ServerStatsScreen(c, onOpen = {}, onFreeSpace = {}) }
+
     /** Watched at least once: what nobody ever watched goes; pressed again it comes back. */
     @Test fun freeSpaceWatchedOnce() = shoot("tv-free-space-watched", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.admin.SpaceOverview.FEATURE
@@ -5424,6 +5513,20 @@ class TvScreenshotTest {
     }) { c ->
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
     }
+
+    /** Group stats from the group's page: what it watched, what was together, each title's bar and each person's count, the D-pad going down through them. */
+    @Test fun groupStats() = shoot("tv-group-stats", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += "groupstats"
+        c.refreshCompanionForTests()
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("group")
+        settle(200)
+        compose.onNode(androidx.compose.ui.test.hasText("Group stats") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(200)
+        compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionCenter) }
+        settle(600)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watched by the group") and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "the first part is focused" }
+    }) { c -> dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> } }
 
     /** The menu's Watch groups stop with several groups: each group's poster and who's in it (the first focused), Watch something with someone and Invites and privacy below. */
     @Test fun watchGroups() = shoot("tv-watch-groups", setup = { c -> c.refreshCompanionForTests() }, act = {

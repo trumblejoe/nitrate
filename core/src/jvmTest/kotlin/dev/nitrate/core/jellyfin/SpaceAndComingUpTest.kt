@@ -37,6 +37,25 @@ class SpaceAndComingUpTest {
                     {"Id":"aaaaaaaabbbbccccddddeeeeeeeeeeee","Name":"Dune","Kind":"Movie","Bytes":1500000000,"Files":1,"AddedAt":1520121600000,"Watched":false,"Deletable":false}]}""",
                 HttpStatusCode.OK, json,
             )
+            path == "/Nitrate/ServerStats" -> respond(
+                """{"FromDay":20151,"ToDay":20157,"RecordedSince":1520121600000,"WatchedMs":7200000,"Viewings":3,"People":2,"MostAtOnce":2,"MostAtOnceDay":20157,
+                    "Days":[{"Day":20157,"WatchedMs":7200000}],"Hours":[0,7200000],"Titles":[{"Id":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Old Show","Kind":"Series","WatchedMs":3600000,"People":2},{"Id":null,"Name":"Gone","Kind":"Movie","WatchedMs":60000,"People":2}],
+                    "Before":{"WatchedMs":3600000,"Viewings":1,"People":1}}""",
+                HttpStatusCode.OK, json,
+            )
+            path == "/Nitrate/ServerStats/Playback" -> respond(
+                """{"RecordedSince":1520121600000,"Plays":4,"AsIs":2,"Repackaged":0,"Sound":1,"Picture":1,"Hardware":1,"MostAtOnce":1,"MostAtOnceDay":20157,
+                    "Reasons":[{"Name":"AudioCodecNotSupported","Plays":2}],"Apps":[{"Name":"Nitrate","Range":null,"Uhd":false,"Plays":4,"AsIs":2,"Light":1,"Heavy":1}],
+                    "Video":[{"Name":"hevc","Range":"DOVI","Uhd":true,"Plays":4,"AsIs":2,"Light":1,"Heavy":1}],"Audio":[{"Name":"dts","Plays":4,"AsIs":2,"Light":0,"Heavy":2}]}""",
+                HttpStatusCode.OK, json,
+            )
+            path == "/Nitrate/ServerStats/Library" -> respond(
+                """{"Libraries":[{"Id":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","Name":"Films","Titles":4,"Recent":1,"Earlier":1,"Never":2,"Bytes":9000000000,"NeverBytes":5000000000}],
+                    "Genres":[{"Id":null,"Name":"Western","Titles":5,"Recent":0,"Earlier":0,"Never":5,"Bytes":1,"NeverBytes":1}],
+                    "Additions":[{"Kind":"Series","Titles":2,"Soon":1,"Later":0,"NotYet":1}],"AddedSince":1520121600000,
+                    "Stopped":[{"Id":"aaaaaaaabbbbccccddddeeeeeeeeeeee","Name":"Long","Started":3,"Stopped":2,"After":4,"Episodes":62}]}""",
+                HttpStatusCode.OK, json,
+            )
             path.startsWith("/Nitrate/Space/") -> if (refuse) respond("""{"Code":"space_in_use","Args":[],"Message":"Kept","More":[]}""", HttpStatusCode.Conflict, json) else respond("{}", HttpStatusCode.OK, json)
             path == "/Items" && request.url.parameters["includeItemTypes"] == "Episode" -> respond(
                 """{"Items":[
@@ -46,6 +65,12 @@ class SpaceAndComingUpTest {
             )
             path == "/Items" -> respond(
                 """{"Items":[{"Id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","Name":"Mine","Type":"Series","UserData":{"PlayedPercentage":12.5}},{"Id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Name":"Other","Type":"Series","UserData":{"Played":false}}]}""",
+                HttpStatusCode.OK, json,
+            )
+            path == "/Nitrate/Partners/Groups/g1/Stats" -> respond(
+                """{"Since":"2026-01-02T20:00:00Z","Parts":3,"WatchedMs":10800000,"Together":2,"TogetherMs":7200000,"TogetherDays":2,"Weekday":null,
+                    "Titles":[{"Id":"aaaaaaaabbbbccccddddeeeeeeeeeeee","Name":"Mine","Parts":5,"Everyone":2,"Some":1}],
+                    "Members":[{"Id":"user1","Name":"sam","Parts":3},{"Id":"user2","Name":"Kim","Parts":2}]}""",
                 HttpStatusCode.OK, json,
             )
             else -> respond("", HttpStatusCode.NoContent)
@@ -62,6 +87,42 @@ class SpaceAndComingUpTest {
         engine, ClientIdentity("Nitrate", "1.0", "dev1", "Test"),
         MemorySessionStorage(listOf(StoredSession("http://jf.example:8096", "token", "user1", "sam"))), { caps() }, settings,
     ).also { runBlocking { it.restoreSession() } }
+
+    @Test fun theServersStatsAreReadByThisDevicesDays() = runBlocking {
+        val s = client().also { it.utcOffsetMs = { -5 * 3_600_000L } }.serverStats(7)
+        val q = asked.last { it.url.encodedPath == "/Nitrate/ServerStats" }.url.parameters
+        assertEquals(listOf("7", "-300"), listOf(q["days"], q["offsetMinutes"]))
+        assertEquals(listOf("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", null), s.titles.map { it.id })
+        assertEquals(168, s.hours.size)
+        assertEquals("100% more than in the 7 days before", s.change(dev.nitrate.core.stats.StatsPeriod.WEEK)?.english())
+    }
+
+    @Test fun howThingsPlayedIsRead() = runBlocking {
+        val p = client().also { it.utcOffsetMs = { -5 * 3_600_000L } }.playbackStats(30)
+        val q = asked.last { it.url.encodedPath == "/Nitrate/ServerStats/Playback" }.url.parameters
+        assertEquals(listOf("30", "-300"), listOf(q["days"], q["offsetMinutes"]))
+        assertEquals("50% as they are, 0% repackaged, 25% with the audio converted, 25% with the video converted", p.said.english())
+        assertEquals(listOf("Nitrate", "4K HEVC, Dolby Vision", "DTS"), (p.apps + p.video + p.audio).map { it.label.english() })
+        assertEquals("The audio format is not supported", p.reasons.single().label.english())
+    }
+
+    @Test fun aGroupsOwnNumbersAreRead() = runBlocking {
+        val g = client().also { it.utcOffsetMs = { -5 * 3_600_000L } }.groupStats("g1")
+        assertEquals("-300", asked.last { it.url.encodedPath.endsWith("/g1/Stats") }.url.parameters["offsetMinutes"])
+        assertEquals("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" to 2, g.titles.single().let { it.id to it.none })
+        // The user's own line carries no id, so the apps say "You".
+        assertEquals(listOf(null to 3, "Kim" to 2), g.people.map { p -> p.name.takeIf { p.userId != null } to p.parts })
+        assertEquals("2 episodes and films · 2 hours · on 2 days", g.togetherSaid?.english())
+    }
+
+    @Test fun theLibrariesUseIsRead() = runBlocking {
+        val u = client().libraryUse()
+        assertEquals("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", u.libraries.single().id)
+        assertEquals("25% watched in the past year, 25% before that, 50% never (5.0 GB)", u.libraries.single().said.english())
+        assertEquals("2 shows added", u.additions.single().name.english())
+        assertEquals("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", u.stopped.single().id)
+        assertEquals(1_520_121_600_000, u.addedSinceMs)
+    }
 
     @Test fun whatCouldGoIsRead() = runBlocking {
         val o = client().spaceOverview(SpaceAsk("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", SpaceAge.NEVER, limit = 50))

@@ -2073,6 +2073,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="splace_query_analyzer">Tools › Query analyzer</string>
     <string name="splace_household">Tools › Household devices</string>
     <string name="splace_health">Tools › Library health</string>
+    <string name="splace_server_stats">Tools › Server stats</string>
     <string name="splace_space">Tools › Free up space</string>
     <string name="splace_coming_up">You › Coming up</string>
     <string name="splace_images">Tools › Library images overview</string>
@@ -2364,6 +2365,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_household_devices_find">admin devices reports</string>
     <string name="ssearch_library_health">Library health</string>
     <string name="ssearch_library_health_find">missing artwork duplicates metadata</string>
+    <string name="ssearch_server_stats">Server stats</string>
+    <string name="ssearch_server_stats_find">analytics statistics usage hours watched busiest popular activity household totals library use unwatched never watched genres new additions stopped watching abandoned shows playback transcoding converted direct play load hardware reasons formats</string>
     <string name="ssearch_free_up_space">Free up space</string>
     <string name="ssearch_free_up_space_find">storage disk full delete remove unwatched never watched old large biggest size titles</string>
     <string name="ssearch_coming_up">Coming up</string>
@@ -4956,4 +4959,85 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">%1$d title, out of %2$d films and shows taking %3$s</item>
         <item quantity="other">%1$d titles, out of %2$d films and shows taking %3$s</item>
     </plurals>
+    <!-- Server stats (Settings, Tools; admins): the whole server's watching, as totals -->
+    <string name="server_stats_week">7 days</string>
+    <string name="server_stats_month">30 days</string>
+    <string name="server_stats_quarter">3 months</string>
+    <string name="server_stats_year">1 year</string>
+    <string name="server_stats_all">All time</string>
+    <string name="server_stats_by_time">By time</string>
+    <string name="server_stats_by_people">By people</string>
+    <plurals name="server_stats_people">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <string name="server_stats_bar">%1$s: %2$s</string>
+    <string name="server_stats_week_from">Week from %1$s</string>
+    <string name="server_stats_day_month">%1$d %2$s</string>
+    <string name="server_stats_month_year">%1$s %2$s</string>
+    <string name="server_stats_busiest">Busiest hour: %1$s, %2$s</string>
+    <string name="server_stats_more">%1$d% more than in the %2$d days before</string>
+    <string name="server_stats_less">%1$d% less than in the %2$d days before</string>
+    <string name="server_stats_same">The same as in the %1$d days before</string>
+    <string name="server_stats_part_viewing">Viewing</string>
+    <string name="server_stats_part_library">Library use</string>
+    <string name="server_stats_part_playback">Playback</string>
+    <string name="playback_stats_unknown_app">Unknown app</string>
+    <plurals name="playback_stats_plays">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <string name="playback_stats_all_line">%1$d% as they are, %2$d% repackaged, %3$d% with the audio converted, %4$d% with the video converted</string>
+    <string name="playback_stats_line">%1$d% as they are, %2$d% repackaged or audio converted, %3$d% video converted</string>
+    <string name="playback_stats_audio_line">%1$d% as they are, %2$d% converted</string>
+    <plurals name="playback_stats_hardware">
+        <item quantity="one">Graphics hardware converted %1$d of %2$d video.</item>
+        <item quantity="other">Graphics hardware converted %1$d of %2$d videos.</item>
+    </plurals>
+    <string name="playback_reason_container">The file type is not supported</string>
+    <string name="playback_reason_video_format">The video format is not supported</string>
+    <string name="playback_reason_audio_format">The audio format is not supported</string>
+    <string name="playback_reason_subtitles">The subtitle format is not supported</string>
+    <string name="playback_reason_range">The HDR format is not supported</string>
+    <string name="playback_reason_video_profile">This kind of the video format is not supported</string>
+    <string name="playback_reason_resolution">The resolution is too high</string>
+    <string name="playback_reason_frame_rate">The frame rate is not supported</string>
+    <string name="playback_reason_interlaced">Interlaced video is not supported</string>
+    <string name="playback_reason_channels">Too many audio channels</string>
+    <string name="playback_reason_audio_profile">This kind of the audio format is not supported</string>
+    <string name="playback_reason_bitrate">The bitrate is over the limit</string>
+    <string name="playback_reason_second_audio">Audio tracks after the first are not supported</string>
+    <string name="playback_reason_failed">The app did not accept the original file</string>
+    <string name="library_use_least_watched">Least watched</string>
+    <string name="library_use_most_titles">Most titles</string>
+    <plurals name="library_use_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="library_use_line">%1$d% watched in the past year, %2$d% before that, %3$d% never (%4$s)</string>
+    <string name="library_use_line_all">%1$d% watched in the past year, %2$d% before that</string>
+    <plurals name="library_use_films_added">
+        <item quantity="one">%1$d film added</item>
+        <item quantity="other">%1$d films added</item>
+    </plurals>
+    <plurals name="library_use_shows_added">
+        <item quantity="one">%1$d show added</item>
+        <item quantity="other">%1$d shows added</item>
+    </plurals>
+    <string name="library_use_additions_line">%1$d% watched within a month, %2$d% later, %3$d% not yet</string>
+    <string name="library_use_stopped_line">%1$d of %2$d people stopped, after about %3$d of %4$d episodes</string>
+
+    <!-- A watch group's own numbers -->
+    <plurals name="group_stats_parts">
+        <item quantity="one">%1$d episode or film</item>
+        <item quantity="other">%1$d episodes and films</item>
+    </plurals>
+    <plurals name="group_stats_days">
+        <item quantity="one">on %1$d day</item>
+        <item quantity="other">on %1$d days</item>
+    </plurals>
+    <string name="group_stats_weekday">Most often on a %1$s</string>
+    <string name="group_stats_finished">Finished by everyone</string>
+    <string name="group_stats_everyone">Everyone has watched %1$d of %2$d</string>
+    <string name="group_stats_some">%1$d more watched by some of you</string>
 </resources>

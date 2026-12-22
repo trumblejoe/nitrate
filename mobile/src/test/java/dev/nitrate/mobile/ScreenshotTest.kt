@@ -12,6 +12,7 @@ import dev.nitrate.mobile.ui.RepackagePrompt
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
@@ -568,6 +569,63 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.FreeSpaceScreen(it) }
 
+    /** Server stats: a tap on a bar reads its time; another period asks again. */
+    @Test fun serverStats() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("phone-server-stats", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE
+            c.refreshCompanionForTests()
+        }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+        compose.onNodeWithText("7 days").performClick()
+        compose.waitForIdle()
+        check(fake.serverStatsAsked == 7) { "asked for ${fake.serverStatsAsked}" }
+        val today = dev.nitrate.core.model.AirDates.civil(System.currentTimeMillis()).day
+        val bar = compose.onAllNodes(androidx.compose.ui.test.isSelectable() and androidx.compose.ui.test.hasContentDescription(" $today ", substring = true)).onFirst()
+        bar.performClick()
+        bar.assert(androidx.compose.ui.test.isSelected())
+    }
+
+    private suspend fun libraryUse(c: dev.nitrate.android.AppContainer) {
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += setOf(dev.nitrate.core.stats.ServerStats.FEATURE, dev.nitrate.core.stats.LibraryUse.FEATURE, dev.nitrate.core.admin.SpaceOverview.FEATURE)
+        c.refreshCompanionForTests()
+    }
+
+    /** Library use, Server stats' other part: how much of each library gets watched, and new additions. */
+    @Test fun libraryUse() = shoot("phone-library-use", setup = ::libraryUse, act = {
+        compose.onNodeWithText("Library use").performClick()
+    }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+
+    private suspend fun playbackStats(c: dev.nitrate.android.AppContainer) {
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += setOf(dev.nitrate.core.stats.ServerStats.FEATURE, dev.nitrate.core.stats.PlaybackStats.FEATURE)
+        c.refreshCompanionForTests()
+    }
+
+    /** Server stats' playback: how everything played, and why the server converted. */
+    @Test fun playbackStats() = shoot("phone-playback-stats", setup = { playbackStats(it) }, act = {
+        compose.onNodeWithText("Playback").performClick()
+    }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+
+    /** Server stats' playback further down: the apps and formats. */
+    @Test fun playbackStatsBelow() = shoot("phone-playback-stats-below", setup = { playbackStats(it) }, act = {
+        compose.onNodeWithText("Playback").performClick()
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("play/video")
+    }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+
+    /** Library use further down: the genres and the shows people stopped watching. */
+    @Test fun libraryUseBelow() = shoot("phone-library-use-below", setup = ::libraryUse, act = {
+        compose.onNodeWithText("Library use").performClick()
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("use/genres")
+    }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+
+    /** Server stats further down: the week by the hour, and the most watched. */
+    @Test fun serverStatsBelow() = shoot("phone-server-stats-below", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.stats.ServerStats.FEATURE
+        c.refreshCompanionForTests()
+    }, act = { compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("when") }) { dev.nitrate.mobile.ui.ServerStatsScreen(it) }
+
     /** Watched at least once: what nobody ever watched goes; pressed again it comes back. */
     @Test fun freeSpaceWatchedOnce() {
         shoot("phone-free-space-watched", setup = { c ->
@@ -828,6 +886,9 @@ class ScreenshotTest {
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "groupconversation", "notereactions", "notereplies")
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.GroupScreen(it, "g2") }
+
+    /** Group stats (the sheet's contents): what the group watched, what was together, each title's bar, each person's count. */
+    @Test fun groupStats() = shoot("phone-group-stats") { actions -> androidx.compose.foundation.layout.Column { dev.nitrate.mobile.ui.GroupStatsContent(actions, "g2") } }
 
     /** The user's watch groups (Home's Watching together heading): each group's poster, titles, people and line, Watch something with someone and Invites and privacy below. */
     @Test fun watchGroups() = shoot("phone-watch-groups", setup = { c -> c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WatchGroupsScreen(it) }

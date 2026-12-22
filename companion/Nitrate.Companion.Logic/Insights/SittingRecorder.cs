@@ -3,14 +3,18 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
+using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Session;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Nitrate.Companion.Insights;
 
 /// <summary>
 /// Real watch time, in any app: follows the server's own playback reports for films, episodes and
 /// other videos, counts the time played (not paused, gaps in the reports capped), and keeps one
-/// <see cref="Sitting"/> per person when playback stops, if a minute or more was watched.
+/// <see cref="Sitting"/> per person when playback stops, if a minute or more was watched. Beside
+/// them, one <see cref="PlayRecord"/> per play of how the server sent it, with nobody's name on it.
 /// </summary>
 public class SittingRecorder : IHostedService
 {
@@ -19,13 +23,17 @@ public class SittingRecorder : IHostedService
 
     private readonly ISessionManager _sessions;
     private readonly PeopleRecords _records;
+    private readonly IMediaSourceManager _sources;
+    private readonly ILogger<SittingRecorder> _log;
     private readonly ConcurrentDictionary<string, SittingClock> _open = new();
 
     /// <summary>Initializes a new instance of the <see cref="SittingRecorder"/> class.</summary>
-    public SittingRecorder(ISessionManager sessions, PeopleRecords records)
+    public SittingRecorder(ISessionManager sessions, PeopleRecords records, IMediaSourceManager sources, ILogger<SittingRecorder> log)
     {
         _sessions = sessions;
         _records = records;
+        _sources = sources;
+        _log = log;
     }
 
     /// <inheritdoc />
@@ -70,7 +78,64 @@ public class SittingRecorder : IHostedService
         }
 
         var now = DateTimeOffset.UtcNow;
-        _open.GetOrAdd(Key(e), _ => new SittingClock(now)).Tick(now, e.IsPaused);
+        var clock = _open.GetOrAdd(Key(e), _ => new SittingClock(now));
+        clock.Tick(now, e.IsPaused);
+        clock.Play = PlayNow.Heavier(clock.Play, How(e.Session?.PlayState?.PlayMethod, e.Session?.TranscodingInfo));
+    }
+
+    /// <summary>How a play is being sent, from the player's own word and what the server's converter says; null: not known.</summary>
+    public static PlayNow? How(PlayMethod? method, TranscodingInfo? info)
+    {
+        // Converted, but the converter hasn't said how yet (or was done before it said anything): never guessed.
+        if (info is null && method is null or PlayMethod.Transcode)
+        {
+            return null;
+        }
+
+        // A session keeps the last conversion's details for a while: a play from the file itself has none.
+        if (method == PlayMethod.DirectPlay || info is null)
+        {
+            return new PlayNow(PlayWay.AsIs, false, null, Array.Empty<string>());
+        }
+
+        var reasons = info.TranscodeReasons == 0 ? Array.Empty<string>() : info.TranscodeReasons.ToString().Split(", ");
+        return new PlayNow(
+            !info.IsVideoDirect ? PlayWay.Picture : !info.IsAudioDirect ? PlayWay.Sound : PlayWay.Repackaged,
+            !info.IsAudioDirect,
+            info.IsVideoDirect ? null : info.HardwareAccelerationType is { } h && h != HardwareAccelerationType.none,
+            reasons);
+    }
+
+    private void KeepPlay(PlaybackStopEventArgs e, SittingClock clock, DateTimeOffset now)
+    {
+        if (clock.Play is not { } play)
+        {
+            return;
+        }
+
+        try
+        {
+            // The version played, when there are several.
+            var streams = _sources.GetMediaStreams(Guid.TryParse(e.MediaSourceId, out var version) ? version : e.Item!.Id);
+            var video = streams.FirstOrDefault(s => s.Type == MediaStreamType.Video);
+            var sound = e.Session?.PlayState?.AudioStreamIndex is { } index ? streams.FirstOrDefault(s => s.Type == MediaStreamType.Audio && s.Index == index) : null;
+            sound ??= streams.Where(s => s.Type == MediaStreamType.Audio).OrderByDescending(s => s.IsDefault).FirstOrDefault();
+            _records.AddPlay(new PlayRecord(
+                clock.Started.ToUnixTimeMilliseconds(),
+                now.ToUnixTimeMilliseconds(),
+                string.IsNullOrWhiteSpace(e.ClientName) ? e.Session?.Client : e.ClientName,
+                play,
+                video?.Codec?.ToLowerInvariant(),
+                video?.VideoRangeType.ToString(),
+                video?.Width > 2600 || video?.Height > 1500,
+                sound?.Codec?.ToLowerInvariant()));
+        }
+#pragma warning disable CA1031 // The person's own sitting is kept whatever happens to the count.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            _log.LogWarning(ex, "How a play was sent could not be recorded");
+        }
     }
 
     private void OnStopped(object? sender, PlaybackStopEventArgs e)
@@ -100,5 +165,7 @@ public class SittingRecorder : IHostedService
         {
             _records.AddSitting(user.Id, sitting);
         }
+
+        KeepPlay(e, clock, now);
     }
 }

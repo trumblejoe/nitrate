@@ -820,6 +820,68 @@ class FakeServer : MediaServer {
             .map { (e, f) -> dev.nitrate.core.comingup.UpcomingEpisode(e, f) }
     }
 
+    /** A household's evenings, more at weekends; the last days ending today (UTC). */
+    var serverStatsAsked = 0
+    override suspend fun serverStats(days: Int): dev.nitrate.core.stats.ServerStats {
+        serverStatsAsked = days
+        val hour = 3_600_000L
+        val today = System.currentTimeMillis() / 86_400_000L
+        val from = today - (if (days == 0) 500 else days) + 1
+        val byDay = (from..today).associateWith { d -> if (d % 11 == 0L) 0L else (2 + (d * 7 % 5) + (if ((d + 3) % 7 >= 5) 4 else 0)) * hour }.filterValues { it > 0 }
+        val hours = List(168) { i -> val h = i % 24; val end = if (i / 24 >= 5) 2L else 1L; when { h in 19..22 -> (h - 17) * end * hour; h in 12..18 -> end * hour / 2; else -> 0L } }
+        return dev.nitrate.core.stats.ServerStats(
+            from, today, 1_520_121_600_000, byDay.values.sum(), byDay.size * 3, 5, 4, today - 2, byDay, hours,
+            listOf(
+                dev.nitrate.core.stats.StatsTitle("series-1", "The Night Reel", ItemKind.SERIES, 42 * hour, 2),
+                dev.nitrate.core.stats.StatsTitle("m2", "Silver Screen", ItemKind.MOVIE, 9 * hour, 4),
+                dev.nitrate.core.stats.StatsTitle(null, "Gate Weave", ItemKind.MOVIE, 4 * hour, 2),
+            ),
+            if (days == 0) null else dev.nitrate.core.stats.StatsBefore(byDay.values.sum() * 4 / 5, 1, 1),
+        )
+    }
+
+    override suspend fun libraryUse(): dev.nitrate.core.stats.LibraryUse {
+        val gb = 1_000_000_000L
+        fun line(id: String?, name: String, titles: Int, recent: Int, earlier: Int, size: Long) =
+            dev.nitrate.core.stats.UseLine(id, name, titles, recent, earlier, titles - recent - earlier, titles * size * gb, (titles - recent - earlier) * size * gb)
+        return dev.nitrate.core.stats.LibraryUse(
+            listOf(line("lib-1", "Films", 412, 124, 113, 9), line("lib-2", "Shows", 86, 41, 27, 48)),
+            listOf(line(null, "Drama", 210, 98, 60, 8), line(null, "Comedy", 140, 77, 34, 6), line(null, "Western", 38, 0, 6, 7), line(null, "Documentary", 52, 5, 9, 5)),
+            listOf(dev.nitrate.core.stats.AdditionsLine(ItemKind.MOVIE, 48, 19, 7, 22), dev.nitrate.core.stats.AdditionsLine(ItemKind.SERIES, 9, 6, 1, 2)),
+            1_520_121_600_000,
+            listOf(dev.nitrate.core.stats.StoppedShow("series-1", "The Night Reel", 4, 3, 5, 62), dev.nitrate.core.stats.StoppedShow("series-2", "Gate Weave", 2, 2, 11, 24)),
+        )
+    }
+
+    override suspend fun groupStats(groupId: String) = dev.nitrate.core.stats.GroupStats(
+        sinceMs = 1_520_121_600_000, parts = 38, watchedMs = 29 * 3_600_000L, together = 24, togetherMs = 18 * 3_600_000L, togetherDays = 15, weekday = 5,
+        titles = listOf(
+            dev.nitrate.core.stats.GroupTitleStats("series-1", "The Night Reel", 24, 12, 7),
+            dev.nitrate.core.stats.GroupTitleStats("m1", "Nitrate", 1, 1, 0),
+        ),
+        people = listOf(
+            dev.nitrate.core.stats.GroupPersonStats("user-5", "Tommy", 38), dev.nitrate.core.stats.GroupPersonStats(null, "sam", 31),
+            dev.nitrate.core.stats.GroupPersonStats("user-4", "Frank", 26), dev.nitrate.core.stats.GroupPersonStats("user-6", "Jane", 13),
+        ),
+    )
+
+    var playbackStatsAsked = 0
+    override suspend fun playbackStats(days: Int): dev.nitrate.core.stats.PlaybackStats {
+        playbackStatsAsked = days
+        fun line(kind: dev.nitrate.core.stats.PlayLineKind, name: String?, asIs: Int, light: Int, heavy: Int, range: String? = null, uhd: Boolean = false) =
+            dev.nitrate.core.stats.PlayLine(kind, name, range, uhd, asIs + light + heavy, asIs, light, heavy)
+        val app = dev.nitrate.core.stats.PlayLineKind.APP
+        val video = dev.nitrate.core.stats.PlayLineKind.VIDEO
+        val audio = dev.nitrate.core.stats.PlayLineKind.AUDIO
+        return dev.nitrate.core.stats.PlaybackStats(
+            1_520_121_600_000, 120, 86, 9, 11, 14, 10, 3, System.currentTimeMillis() / 86_400_000L - 2,
+            listOf("AudioCodecNotSupported" to 13, "VideoCodecNotSupported" to 8, "SubtitleCodecNotSupported" to 5, "ContainerNotSupported" to 4).map { (r, n) -> dev.nitrate.core.stats.PlayReason(r, n) },
+            listOf(line(app, "Nitrate", 74, 8, 3), line(app, "Jellyfin Web", 12, 12, 11)),
+            listOf(line(video, "h264", 48, 10, 2), line(video, "hevc", 26, 7, 6, "DOVI", true), line(video, "hevc", 12, 3, 6, "HDR10")),
+            listOf(line(audio, "eac3", 60, 0, 6), line(audio, "dts", 20, 0, 14), line(audio, "aac", 20, 0, 0)),
+        )
+    }
+
     /** Titles deleted by [deleteForSpace], and why it refuses (null: it doesn't). */
     val deletedForSpace = mutableListOf<String>()
     var spaceRefusal: dev.nitrate.core.words.Words? = null

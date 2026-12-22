@@ -3,6 +3,11 @@
 Open work only, one line each, newest at the bottom of its section. When something is done it is removed from here (git history and the feature docs record what was done). Search it rather than reading it whole.
 
 ## To try on real devices
+- Server stats on the real server: how long a year and all time take, and whether the busiest hours look right in the household's time zone.
+- Library use on the real server: how long it takes on a large library, whether new additions look right (a library whose "date added" is the file's own date counts from that), and moving through its lines with a remote.
+- Playback in Server stats: after a week on the real server, whether the shares and reasons match what is known of each device, and hardware conversion is recognised.
+- Group stats: with a real group, whether the together figures match the evenings people remember.
+- Group stats, not built: who suggests the most titles, and how many Group Watch Sessions were held (the Companion keeps neither).
 - Coming up: with a library whose metadata plugin adds unaired episodes (TheTVDB), whether the days are right in the owner's time zone, on the page and in Home's row; and moving through the days with a remote.
 - Free up space on the real server: how long the first list takes on a large library, and that a title in a watch group, a favourite and one part-watched by another user are left out (only a playlist's was tried on a live server).
 - Watch groups menu stop: on the Fire Stick, the stop appearing once groups load (and before Settings in a menu arranged earlier), the list of groups with the D-pad; on a phone, the Watching together heading's Group page(s) button.

@@ -1854,6 +1854,29 @@ class AppContainer(
         dev.nitrate.core.comingup.ComingUpPage(upcoming.await(), dev.nitrate.core.comingup.ComingUp.shownGroups(groups, titles.keys), titles)
     }
 
+    /** The last Server stats, kept while the app runs (admins; Companion feature `serverstats`). */
+    var lastServerStats: Pair<dev.nitrate.core.stats.StatsPeriod, dev.nitrate.core.stats.ServerStats>? = null
+        private set
+
+    /** What the whole server watched in [period] (kept as [lastServerStats]). */
+    suspend fun serverStats(period: dev.nitrate.core.stats.StatsPeriod): dev.nitrate.core.stats.ServerStats =
+        server.serverStats(period.days).also { lastServerStats = period to it }
+
+    /** The last Library use (Server stats' other part), kept while the app runs (admins; Companion feature `libraryuse`). */
+    var lastLibraryUse: dev.nitrate.core.stats.LibraryUse? = null
+        private set
+
+    /** How much of the libraries gets watched (kept as [lastLibraryUse]). */
+    suspend fun libraryUse(): dev.nitrate.core.stats.LibraryUse = server.libraryUse().also { lastLibraryUse = it }
+
+    /** The last playback part of Server stats, kept while the app runs (admins; Companion feature `playbackstats`). */
+    var lastPlaybackStats: Pair<dev.nitrate.core.stats.StatsPeriod, dev.nitrate.core.stats.PlaybackStats>? = null
+        private set
+
+    /** How plays in [period] were sent and why the server converted (kept as [lastPlaybackStats]). */
+    suspend fun playbackStats(period: dev.nitrate.core.stats.StatsPeriod): dev.nitrate.core.stats.PlaybackStats =
+        server.playbackStats(period.days).also { lastPlaybackStats = period to it }
+
     /** The last Free up space list, kept while the app runs (admins; Companion feature `space`). */
     var lastSpace: Pair<dev.nitrate.core.admin.SpaceAsk, dev.nitrate.core.admin.SpaceOverview>? = null
         private set

@@ -391,6 +391,33 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString<ImageOverviewDto>(text).toModel()
     }
 
+    /** What the whole server watched (feature `serverstats`, admins), by this device's days. */
+    suspend fun serverStats(days: Int, offsetMs: Long): dev.nitrate.core.stats.ServerStats {
+        val text = client.http.get(client.url("Nitrate", "ServerStats", query = mapOf("days" to days, "offsetMinutes" to offsetMs / 60_000))) {
+            with(client) { auth() }
+            timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+        }.bodyAsText()
+        return JellyfinJson.decodeFromString<ServerStatsDto>(text).toModel()
+    }
+
+    /** How much of the libraries gets watched (feature `libraryuse`, admins). */
+    suspend fun libraryUse(): dev.nitrate.core.stats.LibraryUse {
+        val text = client.http.get(client.url("Nitrate", "ServerStats", "Library")) {
+            with(client) { auth() }
+            timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+        }.bodyAsText()
+        return JellyfinJson.decodeFromString<LibraryUseDto>(text).toModel()
+    }
+
+    /** How plays were sent and why the server converted (feature `playbackstats`, admins). */
+    suspend fun playbackStats(days: Int, offsetMs: Long): dev.nitrate.core.stats.PlaybackStats {
+        val text = client.http.get(client.url("Nitrate", "ServerStats", "Playback", query = mapOf("days" to days, "offsetMinutes" to offsetMs / 60_000))) {
+            with(client) { auth() }
+            timeout { requestTimeoutMillis = SPACE_WAIT_MS }
+        }.bodyAsText()
+        return JellyfinJson.decodeFromString<PlaybackStatsDto>(text).toModel()
+    }
+
     /** Free up space (feature `space`, admins). */
     suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview {
         val text = client.http.get(
@@ -997,6 +1024,77 @@ internal data class ImageOverviewDto(
             largest = largest.map { b -> dev.nitrate.core.admin.BigImageFile(normalizeId(b.id), dev.nitrate.core.admin.ImageGuide.title(b.name, itemKind(b.kind), b.seriesName, b.season, b.episode), itemKind(b.kind), type(b.type), b.type, b.index, b.bytes, b.width, b.height) },
         )
     }
+}
+
+@Serializable
+internal data class StatsDayDto(val day: Long, val watchedMs: Long = 0)
+
+@Serializable
+internal data class StatsTitleDto(val id: String? = null, val name: String = "", val kind: String = "", val watchedMs: Long = 0, val people: Int = 0)
+
+@Serializable
+internal data class StatsBeforeDto(val watchedMs: Long = 0, val viewings: Int = 0, val people: Int = 0)
+
+@Serializable
+internal data class ServerStatsDto(
+    val fromDay: Long = 0, val toDay: Long = 0, val recordedSince: Long? = null, val watchedMs: Long = 0, val viewings: Int = 0, val people: Int = 0,
+    val mostAtOnce: Int = 0, val mostAtOnceDay: Long? = null, val days: List<StatsDayDto> = emptyList(), val hours: List<Long> = emptyList(),
+    val titles: List<StatsTitleDto> = emptyList(), val before: StatsBeforeDto? = null,
+) {
+    fun toModel() = dev.nitrate.core.stats.ServerStats(
+        fromDay, toDay, recordedSince, watchedMs, viewings, people, mostAtOnce, mostAtOnceDay,
+        days.associate { it.day to it.watchedMs },
+        List(7 * 24) { hours.getOrElse(it) { 0 } },
+        titles.map { dev.nitrate.core.stats.StatsTitle(it.id?.let(::normalizeId), it.name, itemKind(it.kind), it.watchedMs, it.people) },
+        before?.let { dev.nitrate.core.stats.StatsBefore(it.watchedMs, it.viewings, it.people) },
+    )
+}
+
+@Serializable
+internal data class UseLineDto(val id: String? = null, val name: String = "", val titles: Int = 0, val recent: Int = 0, val earlier: Int = 0, val never: Int = 0, val bytes: Long = 0, val neverBytes: Long = 0) {
+    fun toModel() = dev.nitrate.core.stats.UseLine(id?.let(::normalizeId), name, titles, recent, earlier, never, bytes, neverBytes)
+}
+
+@Serializable
+internal data class AdditionsLineDto(val kind: String = "", val titles: Int = 0, val soon: Int = 0, val later: Int = 0, val notYet: Int = 0)
+
+@Serializable
+internal data class StoppedShowDto(val id: String, val name: String = "", val started: Int = 0, val stopped: Int = 0, val after: Int = 0, val episodes: Int = 0)
+
+@Serializable
+internal data class LibraryUseDto(
+    val libraries: List<UseLineDto> = emptyList(), val genres: List<UseLineDto> = emptyList(), val additions: List<AdditionsLineDto> = emptyList(),
+    val addedSince: Long? = null, val stopped: List<StoppedShowDto> = emptyList(),
+) {
+    fun toModel() = dev.nitrate.core.stats.LibraryUse(
+        libraries.map { it.toModel() }, genres.filter { it.titles > 0 }.map { it.toModel() },
+        additions.map { dev.nitrate.core.stats.AdditionsLine(itemKind(it.kind), it.titles, it.soon, it.later, it.notYet) },
+        addedSince,
+        stopped.map { dev.nitrate.core.stats.StoppedShow(normalizeId(it.id), it.name, it.started, it.stopped, it.after, it.episodes) },
+    )
+}
+
+@Serializable
+internal data class PlayLineDto(val name: String? = null, val range: String? = null, val uhd: Boolean = false, val plays: Int = 0, val asIs: Int = 0, val light: Int = 0, val heavy: Int = 0) {
+    fun toModel(kind: dev.nitrate.core.stats.PlayLineKind) = dev.nitrate.core.stats.PlayLine(kind, name, range, uhd, plays, asIs, light, heavy)
+}
+
+@Serializable
+internal data class PlayReasonDto(val name: String = "", val plays: Int = 0)
+
+@Serializable
+internal data class PlaybackStatsDto(
+    val recordedSince: Long? = null, val plays: Int = 0, val asIs: Int = 0, val repackaged: Int = 0, val sound: Int = 0, val picture: Int = 0, val hardware: Int = 0,
+    val mostAtOnce: Int = 0, val mostAtOnceDay: Long? = null, val reasons: List<PlayReasonDto> = emptyList(),
+    val apps: List<PlayLineDto> = emptyList(), val video: List<PlayLineDto> = emptyList(), val audio: List<PlayLineDto> = emptyList(),
+) {
+    fun toModel() = dev.nitrate.core.stats.PlaybackStats(
+        recordedSince, plays, asIs, repackaged, sound, picture, hardware, mostAtOnce, mostAtOnceDay,
+        reasons.map { dev.nitrate.core.stats.PlayReason(it.name, it.plays) },
+        apps.map { it.toModel(dev.nitrate.core.stats.PlayLineKind.APP) },
+        video.map { it.toModel(dev.nitrate.core.stats.PlayLineKind.VIDEO) },
+        audio.map { it.toModel(dev.nitrate.core.stats.PlayLineKind.AUDIO) },
+    )
 }
 
 @Serializable

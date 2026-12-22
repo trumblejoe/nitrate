@@ -2230,6 +2230,8 @@ class JellyfinClient(
     override suspend fun declinePartner(requestId: String) = partnersApi.decline(requestId)
     override suspend fun cancelPartnerRequest(requestId: String) = partnersApi.cancel(requestId)
     override suspend fun leaveGroup(groupId: String) = partnersApi.leave(groupId)
+
+    override suspend fun groupStats(groupId: String) = partnersApi.stats(groupId, utcOffsetMs(), userId)
     override suspend fun partnerProgress(seriesId: String) =
         shared(dev.nitrate.core.cache.AnswerKind.COMPANION, arrayOf("Nitrate", "Partners", "Progress"), mapOf("seriesId" to seriesId)) { partnersApi.progress(seriesId) }
     override suspend fun watchedTogether(itemId: String, groupId: String) = partnersApi.together(itemId, groupId)
@@ -2332,6 +2334,12 @@ class JellyfinClient(
     override suspend fun forgetProblemReport(number: String) = companionApi.forgetProblemReport(number)
     override suspend fun receiverChoices(receiver: String) = companionApi.receiverChoices(receiver, identity.deviceId)
     override suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk) = companionApi.imageOverview(ask)
+
+    override suspend fun serverStats(days: Int) = companionApi.serverStats(days, utcOffsetMs())
+
+    override suspend fun libraryUse() = companionApi.libraryUse()
+
+    override suspend fun playbackStats(days: Int) = companionApi.playbackStats(days, utcOffsetMs())
 
     override suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk) = companionApi.spaceOverview(ask)
 

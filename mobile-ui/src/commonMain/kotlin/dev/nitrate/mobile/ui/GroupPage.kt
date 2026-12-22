@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +82,7 @@ import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.formatClock
 import dev.nitrate.core.partners.TogetherRow
 import dev.nitrate.core.partners.WatchGroup
+import dev.nitrate.core.stats.GroupStats
 import dev.nitrate.mobile.platform.formatDateTime
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.group_page_add_titles
@@ -106,6 +108,7 @@ import dev.nitrate.mobile.ui.res.group_page_watched_up_to
 import dev.nitrate.mobile.ui.res.group_page_watch_group
 import dev.nitrate.mobile.ui.res.group_page_where
 import dev.nitrate.mobile.ui.res.group_page_you
+import dev.nitrate.mobile.ui.res.group_stats_open
 import dev.nitrate.mobile.ui.res.watch_partners_group_session
 import dev.nitrate.mobile.ui.res.watch_partners_leave
 import dev.nitrate.mobile.ui.res.watch_partners_leave_last
@@ -130,6 +133,7 @@ import org.jetbrains.compose.resources.stringResource
  * the latest of the group's conversation (opening [GroupConversationScreen]), where everyone is,
  * and the group's titles. Easy mode leaves out the conversation (no chat there).
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
     val container = actions.container
@@ -154,6 +158,8 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
     var inviting by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
+    var stats by remember { mutableStateOf(false) }
+    val companion by container.companion.collectAsState()
     val scope = rememberCoroutineScope()
     val inGroup = actions.fromGroup(group.id)
 
@@ -206,7 +212,8 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
                         }
                     }
                 }
-                Row(Modifier.padding(horizontal = 4.dp)) {
+                FlowRow(Modifier.padding(horizontal = 4.dp)) {
+                    if (!easy && companion?.features?.contains(GroupStats.FEATURE) == true) TextButton(onClick = { stats = true }) { Text(stringResource(Res.string.group_stats_open)) }
                     if (!easy) TextButton(onClick = { leaving = true }) {
                         Text(stringResource(Res.string.group_page_leave), color = MaterialTheme.colorScheme.error)
                     }
@@ -218,6 +225,7 @@ fun GroupScreen(actions: AppActions, groupId: String, titleId: String? = null) {
 
     if (together) state.next?.let { next -> TogetherChoicesSheet(actions, next.copy(watchGroupId = group.id), onStart = {}, onDismiss = { together = false }) }
     if (schedule) ScheduleChangeDialog(actions, group) { schedule = false }
+    if (stats) NitrateSheet(onDismissRequest = { stats = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) { GroupStatsContent(actions, group.id) }
     if (inviting) WatchWithDialog(actions, dev.nitrate.core.model.MediaItem(group.seriesId, group.seriesName, dev.nitrate.core.model.ItemKind.SERIES), group.id) { inviting = false }
     if (adding) AddTitlesDialog(actions, group) { adding = false }
     if (leaving) NitrateDialog(

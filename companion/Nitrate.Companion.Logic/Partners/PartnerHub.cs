@@ -1243,9 +1243,9 @@ public partial class PartnerHub
 
     /// <summary>
     /// Every title a watch group has or an invite offers, and everything watched or part-watched in a
-    /// group, with when: what Free up space must keep, or count as watched. Says nothing of whose.
+    /// group, with when and by whom (for counting people, never shown): what Free up space must keep, or count as watched.
     /// </summary>
-    public (IReadOnlySet<Guid> Titles, IReadOnlyList<(Guid ItemId, DateTimeOffset? At)> Watched, IReadOnlySet<Guid> Resuming) InUse()
+    public (IReadOnlySet<Guid> Titles, IReadOnlyList<(Guid ItemId, DateTimeOffset? At, Guid Member)> Watched, IReadOnlySet<Guid> Resuming) InUse()
     {
         lock (_lock)
         {
@@ -1253,7 +1253,7 @@ public partial class PartnerHub
                 _state.Groups.SelectMany(g => g.Titles.Select(t => t.Id).Append(g.SeriesId))
                     .Concat(_state.Requests.Where(r => !r.Declined).SelectMany(r => r.Titles.Select(t => t.Id).Append(r.SeriesId)))
                     .Where(id => id != Guid.Empty).ToHashSet(),
-                _state.Groups.SelectMany(g => g.Watched).Select(w => (w.ItemId, w.At)).ToList(),
+                _state.Groups.SelectMany(g => g.Watched).Select(w => (w.ItemId, w.At, w.Member)).ToList(),
                 _state.Groups.SelectMany(g => g.Resume).Select(r => r.ItemId).ToHashSet());
         }
     }

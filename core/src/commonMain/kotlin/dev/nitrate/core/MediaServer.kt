@@ -711,6 +711,15 @@ interface MediaServer {
     /** The Library images overview (Companion feature `imagesurvey`, admins): one library (or all) by core `admin/ImageGuide`. */
     suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview = unsupported()
 
+    /** What the whole server watched in the last [days] days (0: all of the record), as totals (Companion feature `serverstats`, admins). */
+    suspend fun serverStats(days: Int): dev.nitrate.core.stats.ServerStats = unsupported()
+
+    /** How much of the libraries gets watched, as totals (Companion feature `libraryuse`, admins). */
+    suspend fun libraryUse(): dev.nitrate.core.stats.LibraryUse = unsupported()
+
+    /** How plays of the last [days] days (0: all recorded) were sent and why the server converted, as totals (Companion feature `playbackstats`, admins). */
+    suspend fun playbackStats(days: Int): dev.nitrate.core.stats.PlaybackStats = unsupported()
+
     /** Free up space (Companion feature `space`, admins): what nobody has watched for a long time and nobody is keeping, biggest first. */
     suspend fun spaceOverview(ask: dev.nitrate.core.admin.SpaceAsk): dev.nitrate.core.admin.SpaceOverview = unsupported()
 
@@ -1114,6 +1123,9 @@ interface MediaServer {
 
     /** Leaves a watch group (one left with a single person ends). */
     suspend fun leaveGroup(groupId: String): Unit = unsupported()
+
+    /** A watch group's own numbers, for someone in it (Companion feature `groupstats`). */
+    suspend fun groupStats(groupId: String): dev.nitrate.core.stats.GroupStats = unsupported()
 
     /** Where the other members of the user's groups on a show are (empty: none, or no Companion plugin). */
     /**

@@ -147,6 +147,16 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         call { client.http.delete(client.url("Nitrate", "Partners", "Groups", groupId)) { with(client) { auth() } } }
     }
 
+    /** The group's own numbers, by this device's days; [me] is the user, told apart from the others. */
+    suspend fun stats(groupId: String, offsetMs: Long, me: String?): dev.nitrate.core.stats.GroupStats =
+        call { client.get("Nitrate", "Partners", "Groups", groupId, "Stats", query = mapOf("offsetMinutes" to offsetMs / 60_000)) }.decode<GroupStatsDto>().let { d ->
+            dev.nitrate.core.stats.GroupStats(
+                sinceMs = ms(d.since), parts = d.parts, watchedMs = d.watchedMs, together = d.together, togetherMs = d.togetherMs, togetherDays = d.togetherDays, weekday = d.weekday,
+                titles = d.titles.map { dev.nitrate.core.stats.GroupTitleStats(normalizeId(it.id), it.name, it.parts, it.everyone, it.some) },
+                people = d.members.map { m -> normalizeId(m.id).let { id -> dev.nitrate.core.stats.GroupPersonStats(id.takeIf { it != me?.let(::normalizeId) }, m.name, m.parts) } },
+            )
+        }
+
     suspend fun progress(seriesId: String): List<PartnerProgress> = try {
         client.get("Nitrate", "Partners", "Progress", query = mapOf("seriesId" to seriesId)).decode<List<ProgressDto>>()
             .map { PartnerProgress(normalizeId(it.groupId), normalizeId(it.userId), it.userName, it.watched.map(::normalizeId).toSet(), it.last, it.nextId?.let(::normalizeId)) }
@@ -259,3 +269,15 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
 
     private fun OutgoingDto.toModel() = OutgoingRequest(normalizeId(id), to, normalizeId(seriesId), seriesName, groupId?.let(::normalizeId), ms(at), titles(titles, seriesId, seriesName))
 }
+
+@Serializable
+internal data class GroupTitleStatsDto(val id: String, val name: String = "", val parts: Int = 0, val everyone: Int = 0, val some: Int = 0)
+
+@Serializable
+internal data class GroupMemberStatsDto(val id: String, val name: String = "", val parts: Int = 0)
+
+@Serializable
+internal data class GroupStatsDto(
+    val since: String? = null, val parts: Int = 0, val watchedMs: Long = 0, val together: Int = 0, val togetherMs: Long = 0, val togetherDays: Int = 0, val weekday: Int? = null,
+    val titles: List<GroupTitleStatsDto> = emptyList(), val members: List<GroupMemberStatsDto> = emptyList(),
+)

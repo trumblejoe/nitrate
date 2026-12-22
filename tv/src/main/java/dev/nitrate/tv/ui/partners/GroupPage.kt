@@ -130,6 +130,8 @@ fun GroupScreen(
     var scheduling by remember { mutableStateOf(false) }
     var inviting by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
+    var stats by remember { mutableStateOf(false) }
+    val companion by container.companion.collectAsState()
     val first = remember { FocusRequester() }
     Box(Modifier.fillMaxSize()) {
         state.title?.let { container.server.imageUrl(it, ImageKind.BACKDROP, 1920) }?.let {
@@ -166,6 +168,7 @@ fun GroupScreen(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(onClick = { scheduling = true }) { Text(stringResource(R.string.watch_partners_schedule)) }
                             OutlinedButton(onClick = { inviting = true }) { Text(stringResource(R.string.watch_partners_invite_someone)) }
+                            if (!easy && companion?.features?.contains(dev.nitrate.core.stats.GroupStats.FEATURE) == true) OutlinedButton(onClick = { stats = true }) { Text(stringResource(R.string.group_stats_open)) }
                             OutlinedButton(onClick = { leaving = true }) { Text(stringResource(R.string.watch_partners_leave)) }
                             if (onManage != null) OutlinedButton(onClick = onManage) { Text(stringResource(R.string.watch_groups_manage)) }
                         }
@@ -182,6 +185,7 @@ fun GroupScreen(
     }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     if (scheduling) ScheduleChangeDialog(container, group) { scheduling = false }
+    if (stats) TvPanel({ stats = false }, width = 640) { GroupStatsPanel(container, group.id) }
     if (inviting) WatchWithDialog(container, MediaItem(group.seriesId, group.seriesName, ItemKind.SERIES), group.id) { inviting = false }
     if (leaving) LeaveGroupDialog(container, group, onDismiss = { leaving = false }, onLeft = { leaving = false; onLeft() })
     if (whole) TvPanel({ whole = false }, width = 640) {
