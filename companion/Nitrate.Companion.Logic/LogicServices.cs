@@ -184,6 +184,7 @@ public static class LogicServices
         // Theme songs kept beside the database, so details pages' music never wakes a media disk.
         serviceCollection.AddSingleton<Nitrate.Companion.Themes.ThemeKeeper>();
         // A newly added title read soon after it arrives instead of that night: everything the nightly tasks would find in it.
+        serviceCollection.AddSingleton<Nitrate.Companion.Scanning.TogetherReader>();
         serviceCollection.AddSingleton<Nitrate.Companion.Tracks.NewTitleWork>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Tracks.NewTitleWork>());
         serviceCollection.AddHostedService(sp => new Nitrate.Companion.Tracks.NewTitleReader(

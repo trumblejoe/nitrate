@@ -11,10 +11,13 @@ namespace Nitrate.Companion.Mix;
 public static class MixReader
 {
     /// <summary>ffmpeg's arguments for [path]'s first audio track as [channels] channels (its own count: nothing mixed down).</summary>
-    public static IReadOnlyList<string> Arguments(string path, int channels) => new[]
+    public static IReadOnlyList<string> Arguments(string path, int channels) =>
+        new[] { "-hide_banner", "-nostdin", "-nostats", "-loglevel", "error", "-i", path }.Concat(Output(channels)).ToList();
+
+    /// <summary>The part of ffmpeg's arguments that puts the first audio track on its standard output.</summary>
+    public static IReadOnlyList<string> Output(int channels) => new[]
     {
-        "-hide_banner", "-nostdin", "-nostats", "-loglevel", "error",
-        "-i", path, "-map", "0:a:0", "-vn", "-sn", "-dn",
+        "-map", "0:a:0", "-vn", "-sn", "-dn",
         "-ac", channels.ToString(System.Globalization.CultureInfo.InvariantCulture),
         "-ar", MixMeter.Rate.ToString(System.Globalization.CultureInfo.InvariantCulture),
         "-c:a", "pcm_f32le", "-f", "f32le", "-",
@@ -54,10 +57,18 @@ public static class MixReader
         });
         var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
         var meter = new MixMeter(channels);
-        var frameBytes = channels * 4;
+        await MeasureAsync(process.StandardOutput.BaseStream, meter, cancellationToken).ConfigureAwait(false);
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        await errors.ConfigureAwait(false);
+        return process.ExitCode == 0 && meter.Blocks.Count > 0 ? meter : null;
+    }
+
+    /// <summary>Measures the decoded sound arriving on [stream] into [meter] until it ends.</summary>
+    public static async Task MeasureAsync(Stream stream, MixMeter meter, CancellationToken cancellationToken)
+    {
+        var frameBytes = meter.Channels * 4;
         var buffer = new byte[frameBytes * 4_800];
         var held = 0;
-        var stream = process.StandardOutput.BaseStream;
         while (true)
         {
             var n = await stream.ReadAsync(buffer.AsMemory(held), cancellationToken).ConfigureAwait(false);
@@ -72,9 +83,5 @@ public static class MixReader
             Buffer.BlockCopy(buffer, whole, buffer, 0, held - whole);
             held -= whole;
         }
-
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        await errors.ConfigureAwait(false);
-        return process.ExitCode == 0 && meter.Blocks.Count > 0 ? meter : null;
     }
 }

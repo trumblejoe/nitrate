@@ -10,6 +10,7 @@ namespace Nitrate.Companion.Tracks;
 /// What the nightly tasks would find in newly added titles, found as they arrive, while their disk is
 /// still awake: theme file, subtitles (spoken lines and track kinds), intros and recaps, final credits
 /// and their scenes, black bars, file timing, the dialogue's place in the mix, then the pictures for smart subtitle styling (the heaviest).
+/// Each file is first read once for all that goes through the whole of it (<see cref="Nitrate.Companion.Scanning.TogetherReader"/>).
 /// The titles handed over together go through one part at a time, so what people meet first is ready
 /// first. Nothing is read while anyone is watching: a read under way is stopped as someone starts, and
 /// that part carries on (what's done stays done) once nobody is. Each part keeps its night's limits,
@@ -42,6 +43,7 @@ public sealed class NewTitleWork : IHostedService, IDisposable
         Nitrate.Companion.Credits.CreditScanJob credits,
         Nitrate.Companion.Timing.TimingScanJob timing,
         Nitrate.Companion.TrackFixes.PictureLines pictures,
+        Nitrate.Companion.Scanning.TogetherReader together,
         ILogger<NewTitleWork> log)
         : this(
             new Part[]
@@ -55,6 +57,8 @@ public sealed class NewTitleWork : IHostedService, IDisposable
 
                     return Task.CompletedTask;
                 }),
+                // Each file once for all that goes through the whole of it; the parts below then do the rest.
+                new("whole files", together.ReadNewAsync),
                 // Before the credits and the mix, which both go by the lines spoken.
                 new("subtitles", lines.ReadNewAsync),
                 new("intros", intros.ReadNewAsync),

@@ -874,8 +874,11 @@ public static class SceneCuts
     {
         "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-skip_loop_filter", "all",
         "-i", path, "-an", "-sn", "-dn", "-map", "0:v:0", "-fps_mode", "passthrough",
-        "-vf", FormattableString.Invariant($"scale=160:90:flags=fast_bilinear,select='gt(scene\\,{Threshold})',showinfo"), "-f", "null", "-",
+        "-vf", Filter("showinfo"), "-f", "null", "-",
     };
+
+    /// <summary>The filters that keep only the frames starting a new shot, each one's time logged by [showinfo] (a name of its own where several log); [first]: the first frame too, whatever it is.</summary>
+    public static string Filter(string showinfo, bool first = false) => FormattableString.Invariant($"scale=160:90:flags=fast_bilinear,select='gt(scene\\,{Threshold}){(first ? "+eq(n\\,0)" : string.Empty)}',{showinfo}");
 
     /// <summary>[times] (ms) in order, those closer than <see cref="MinApartMs"/> to the one before dropped.</summary>
     public static IReadOnlyList<long> Tidy(IEnumerable<long> times)

@@ -51,6 +51,9 @@ public class CreditScanJob : IScheduledTask
 
     private readonly Nitrate.Companion.Scanning.ReadFailures _failures;
 
+    /// <summary>Asked before a file is read, so it is read once for every task that goes through the whole of it (<see cref="Nitrate.Companion.Scanning.TogetherReader"/> sets it).</summary>
+    public Func<BaseItem, Nitrate.Companion.Scanning.TogetherFor, CancellationToken, Task>? Together { get; set; }
+
     /// <summary>Initializes a new instance of the <see cref="CreditScanJob"/> class.</summary>
     public CreditScanJob(CreditStore store, ILibraryManager library, IMediaEncoder encoder, MediaBrowser.Controller.MediaSegments.IMediaSegmentManager segments, Nitrate.Companion.Lines.LineIndex lines, ILogger<CreditScanJob> log, Nitrate.Companion.Storage.CompanionDb db, Nitrate.Companion.Bars.BarStore bars, Nitrate.Companion.Mix.MixStore mix, IMediaSourceManager? sources = null, MediaBrowser.Controller.Configuration.IServerConfigurationManager? config = null)
     {
@@ -422,6 +425,16 @@ public class CreditScanJob : IScheduledTask
                 continue;
             }
 
+            if (Together != null)
+            {
+                await Together(item, Nitrate.Companion.Scanning.TogetherFor.Whole, cancellationToken).ConfigureAwait(false);
+                if (!_mix.Needs(item.Id, VersionOf(item)))
+                {
+                    run.Read++;
+                    continue;
+                }
+            }
+
             try
             {
                 using var title = run.Title(Label(item), item.Path, cancellationToken);
@@ -455,7 +468,6 @@ public class CreditScanJob : IScheduledTask
 
     private async Task<Nitrate.Companion.Mix.MixResult?> MeasureMixAsync(BaseItem item, CancellationToken cancellationToken)
     {
-        var version = VersionOf(item);
         if (!File.Exists(item.Path))
         {
             return null;
@@ -465,16 +477,20 @@ public class CreditScanJob : IScheduledTask
         var meter = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(
             () => Nitrate.Companion.Mix.MixReader.ReadAsync(_encoder.EncoderPath, item.Path, channels, cancellationToken),
             cancellationToken).ConfigureAwait(false);
-        if (meter == null)
-        {
-            return null;
-        }
+        return meter == null ? null : KeepMix(item, meter);
+    }
 
+    /// <summary>Whether [item]'s mix is to be measured (long enough, and not measured for its current file).</summary>
+    public bool MixDue(BaseItem item) => ForMix(new[] { item }).Count > 0 && _mix.Needs(item.Id, VersionOf(item));
+
+    /// <summary>Works out and keeps how [item]'s dialogue sits in its mix, from its sound as measured by [meter].</summary>
+    public Nitrate.Companion.Mix.MixResult KeepMix(BaseItem item, Nitrate.Companion.Mix.MixMeter meter)
+    {
         var lines = (Dialogue(item.Id, 0, long.MaxValue) ?? new List<DialogueLine>())
             .Where(l => !l.Sung)
             .Select(l => (l.StartMs, l.EndMs))
             .ToList();
-        var result = Nitrate.Companion.Mix.MixFinder.Find(version, meter.Blocks, meter.Channels, lines, DateTimeOffset.UtcNow);
+        var result = Nitrate.Companion.Mix.MixFinder.Find(VersionOf(item), meter.Blocks, meter.Channels, lines, DateTimeOffset.UtcNow);
         _mix.Put(item.Id, result);
         return result;
     }

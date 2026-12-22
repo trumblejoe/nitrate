@@ -30,6 +30,9 @@ public class IntroScanJob : IScheduledTask
     private readonly ILogger<IntroScanJob> _log;
     private readonly Nitrate.Companion.Scanning.ReadFailures _failures;
 
+    /// <summary>Asked before a file is read, so it is read once for every task that goes through the whole of it (<see cref="Nitrate.Companion.Scanning.TogetherReader"/> sets it).</summary>
+    public Func<BaseItem, Nitrate.Companion.Scanning.TogetherFor, CancellationToken, Task>? Together { get; set; }
+
     /// <summary>Initializes a new instance of the <see cref="IntroScanJob"/> class.</summary>
     public IntroScanJob(IntroStore store, ILibraryManager library, IMediaEncoder encoder, IMediaSegmentManager segments, ILogger<IntroScanJob> log, Nitrate.Companion.Storage.CompanionDb db)
     {
@@ -296,6 +299,17 @@ public class IntroScanJob : IScheduledTask
                     continue;
                 }
 
+                if (Together != null)
+                {
+                    await Together(e, Nitrate.Companion.Scanning.TogetherFor.Opening, cancellationToken).ConfigureAwait(false);
+                    if (_store.Print(e.Id, version) is { } read)
+                    {
+                        prints.Add(read);
+                        kept.Add(e);
+                        continue;
+                    }
+                }
+
                 // In a night's run, the read is timed and limited (Scanning/TaskRun).
                 var run = Nitrate.Companion.Scanning.TaskRun.Current;
                 using var title = run?.Title(Label(e), e.Path, cancellationToken);
@@ -382,6 +396,12 @@ public class IntroScanJob : IScheduledTask
                 {
                     // Kept for the last few episodes of a show (KeepWholeOnly), read once each.
                     print = _store.Print(e.Id, VersionOf(e), whole: true);
+                    if (print == null && Together != null)
+                    {
+                        await Together(e, Nitrate.Companion.Scanning.TogetherFor.WholeSound, cancellationToken).ConfigureAwait(false);
+                        print = _store.Print(e.Id, VersionOf(e), whole: true);
+                    }
+
                     if (print == null && _failures.MayRead(e.Id, VersionOf(e), "whole") && File.Exists(e.Path))
                     {
                         using var title = Nitrate.Companion.Scanning.TaskRun.Current?.Title(Label(e) + " (whole, for recaps)", e.Path, cancellationToken);
@@ -425,11 +445,37 @@ public class IntroScanJob : IScheduledTask
         return RecapFinder.Find(opening, intro, earlier);
     }
 
+    private static long OpeningMs(Episode episode) =>
+        IntroFinder.SearchMs(episode.RunTimeTicks is > 0 and var ticks ? ticks / TimeSpan.TicksPerMillisecond : 30 * 60_000);
+
+    /// <summary>Whether [episode]'s sound is to be read whole for recaps (it has some, and no fingerprint of it is kept).</summary>
+    public bool WholeSoundDue(Episode episode) =>
+        !NoSound(episode) && _store.Print(episode.Id, VersionOf(episode), whole: true) == null && _failures.MayRead(episode.Id, VersionOf(episode), "whole");
+
+    /// <summary>Keeps the fingerprints of [episode]'s sound, read whole ([samples], <see cref="AudioPrint.SampleRate"/> a second), and of its opening.</summary>
+    public void KeepWholeSound(Episode episode, ReadOnlySpan<short> samples)
+    {
+        if (samples.Length == 0)
+        {
+            return;
+        }
+
+        var version = VersionOf(episode);
+        if (_store.Print(episode.Id, version) == null)
+        {
+            _store.SavePrint(episode.Id, version, AudioPrint.Of(samples[..(int)Math.Min(samples.Length, OpeningMs(episode) * AudioPrint.SampleRate / 1000)]));
+            _failures.Succeeded(episode.Id);
+        }
+
+        _store.SavePrint(episode.Id, version, AudioPrint.Of(samples), whole: true);
+        _failures.Succeeded(episode.Id, "whole");
+    }
+
     /// <summary>The fingerprint of [episode]'s sound: its opening (<see cref="IntroFinder.SearchMs"/>), or all of it.</summary>
     private async Task<uint[]> ReadAsync(Episode episode, bool opening, CancellationToken cancellationToken)
     {
         var runtimeMs = (episode.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
-        var searchMs = opening ? IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000) : (runtimeMs > 0 ? runtimeMs + 60_000 : 4 * 60 * 60_000);
+        var searchMs = opening ? OpeningMs(episode) : (runtimeMs > 0 ? runtimeMs + 60_000 : 4 * 60 * 60_000);
         var info = new ProcessStartInfo(_encoder.EncoderPath)
         {
             RedirectStandardOutput = true,

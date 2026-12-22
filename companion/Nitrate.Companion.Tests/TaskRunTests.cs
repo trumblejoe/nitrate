@@ -11,8 +11,16 @@ public class TaskRunTests
     {
         var gate = new ReadGate();
         var run = new TaskRun("Test", NullLogger.Instance, TimeSpan.FromMinutes(2));
-        // Another task holds the gate for a while first.
-        var other = Task.Run(() => gate.RunAsync(() => Task.Delay(300)));
+        // Another task holds the gate first, until this one has waited for it a while.
+        var other = Task.Run(() => gate.RunAsync(async () =>
+        {
+            while (gate.Waiting == 0)
+            {
+                await Task.Delay(5);
+            }
+
+            await Task.Delay(150);
+        }));
         while (!gate.Busy)
         {
             await Task.Delay(5);

@@ -46,6 +46,9 @@ public class PictureLines
     private readonly ConcurrentDictionary<string, byte> _asked = new();
     private readonly SemaphoreSlim _one = new(1, 1);
 
+    /// <summary>Asked before a file is read, so it is read once for every task that goes through the whole of it (<see cref="Nitrate.Companion.Scanning.TogetherReader"/> sets it).</summary>
+    public Func<BaseItem, Nitrate.Companion.Scanning.TogetherFor, CancellationToken, Task>? Together { get; set; }
+
     /// <summary>Initializes a new instance of the <see cref="PictureLines"/> class.</summary>
     public PictureLines(Nitrate.Companion.Storage.CompanionDb db, ILibraryManager library, IMediaSourceManager sources, Nitrate.Companion.Lines.LineIndexJob subtitles, TimeProvider time, ILogger<PictureLines> log, IMediaEncoder? encoder = null)
     {
@@ -332,13 +335,39 @@ public class PictureLines
     /// <summary>Notes that [itemId] was just added: it is read once, soon (<see cref="ReadNewAsync"/>) or, missed then, overnight.</summary>
     public void Arrived(Guid itemId) => _db.PutRecord(DueKind, Owner, LowKey(itemId), "{}", _time.GetUtcNow().ToUnixTimeMilliseconds());
 
+    /// <summary>Whether [itemId] was added and hasn't been read in full yet.</summary>
+    public bool IsNew(Guid itemId) => _db.Record(DueKind, Owner, LowKey(itemId)) != null;
+
+    /// <summary>Whether the whole of [item]'s picture is to be read: it is new, has a plain text track to style, and its low writing or cuts aren't kept.</summary>
+    public bool WholeDue(BaseItem item)
+    {
+        if (_encoder == null || !IsNew(item.Id))
+        {
+            return false;
+        }
+
+        var streams = _sources.GetMediaStreams(item.Id).ToList();
+        var version = VersionOf(item, streams);
+        return Nitrate.Companion.Lines.LineIndexJob.Pick(streams).Any(IsPlainText)
+            && (Read<LowRecord>(LowKey(item.Id))?.Version != version || Read<CutsRecord>(CutsKey(item.Id))?.Version != version);
+    }
+
+    /// <summary>Keeps [item]'s low writing (from its [keyframes]) and scene [cuts] (seconds), read with the rest of its file; its signs are looked at on their own.</summary>
+    public void KeepWhole(BaseItem item, IReadOnlyList<(long AtMs, bool Writing)> keyframes, IEnumerable<double> cuts)
+    {
+        var version = VersionOf(item, _sources.GetMediaStreams(item.Id));
+        var spans = LowText.Spans(keyframes, (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond);
+        Put(LowKey(item.Id), new LowRecord(version, spans.Select(s => new[] { s.StartMs, s.EndMs }).ToList()));
+        Put(CutsKey(item.Id), new CutsRecord(version, SceneCuts.Tidy(cuts.Select(t => (long)Math.Round(t * 1000)))));
+    }
+
     /// <summary>Reads [ids], just added (<see cref="Nitrate.Companion.Tracks.NewTitleWork"/>), within <see cref="Budget"/>.</summary>
     public Task ReadNewAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => ReadDueAsync(ids, ids, cancellationToken);
 
     /// <summary>
     /// Overnight (after "Index spoken lines"): what was added and not read as it came (a restart, a
     /// large import), oldest first, until done: the task is stopped while anyone is watching (<see cref="Nitrate.Companion.Scanning.QuietTask"/>). Titles in the library from before
-    /// are read when first played (<see cref="Ask"/>), never ahead: each costs two reads of its whole file.
+    /// are read when first played (<see cref="Ask"/>), never ahead: each costs decoding its whole picture.
     /// </summary>
     public Task NightAsync(CancellationToken cancellationToken) => ReadDueAsync(
         _db.Records(DueKind, Owner).Select(r => Guid.TryParse(r.Key, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).ToList(),
@@ -390,6 +419,11 @@ public class PictureLines
                 continue;
             }
 
+            if (Together != null)
+            {
+                await Together(item, Nitrate.Companion.Scanning.TogetherFor.Whole, cancellationToken).ConfigureAwait(false);
+            }
+
             using var title = run.Title(item.Name, item.Path, cancellationToken);
             try
             {
@@ -433,13 +467,16 @@ public class PictureLines
      */
     public static IReadOnlyList<string> LowBandArguments(string path)
     {
-        var band = FormattableString.Invariant($"crop=iw:trunc(ih*{LowText.BandBottom - LowText.BandTop:0.###}/2)*2:0:trunc(ih*{LowText.BandTop:0.###}/2)*2,showinfo,scale={LowText.Width}:{LowText.Height}:flags=area,format=gray");
         return new[]
         {
             "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-skip_frame", "nokey", "-skip_loop_filter", "all",
-            "-i", path, "-an", "-sn", "-dn", "-map", "0:v:0", "-fps_mode", "passthrough", "-vf", band, "-f", "rawvideo", "-",
+            "-i", path, "-an", "-sn", "-dn", "-map", "0:v:0", "-fps_mode", "passthrough", "-vf", LowBandFilter("showinfo"), "-f", "rawvideo", "-",
         };
     }
+
+    /// <summary>The filters that take a frame's bottom band, its time logged by [showinfo] (a name of its own where several log).</summary>
+    public static string LowBandFilter(string showinfo) =>
+        FormattableString.Invariant($"crop=iw:trunc(ih*{LowText.BandBottom - LowText.BandTop:0.###}/2)*2:0:trunc(ih*{LowText.BandTop:0.###}/2)*2,{showinfo},scale={LowText.Width}:{LowText.Height}:flags=area,format=gray");
 
     private static string LowKey(Guid itemId) => itemId.ToString("N", CultureInfo.InvariantCulture);
 

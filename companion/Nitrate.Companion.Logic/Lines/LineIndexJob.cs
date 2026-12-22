@@ -40,6 +40,9 @@ public class LineIndexJob : IScheduledTask
     private readonly IMediaEncoder? _encoder;
     private readonly Nitrate.Companion.Storage.CompanionDb _db;
 
+    /// <summary>Asked before a file is read, so it is read once for every task that goes through the whole of it (<see cref="Nitrate.Companion.Scanning.TogetherReader"/> sets it).</summary>
+    public Func<BaseItem, Nitrate.Companion.Scanning.TogetherFor, CancellationToken, Task>? Together { get; set; }
+
     /// <summary>Initializes a new instance of the <see cref="LineIndexJob"/> class.</summary>
     public LineIndexJob(LineIndex index, ILibraryManager library, IMediaSourceManager sources, ISubtitleEncoder subtitles, ILogger<LineIndexJob> log, Nitrate.Companion.Storage.CompanionDb db, IPathManager? paths = null, Nitrate.Companion.Tracks.TrackFactsStore? facts = null, IMediaEncoder? encoder = null)
     {
@@ -121,6 +124,11 @@ public class LineIndexJob : IScheduledTask
         {
             cancellationToken.ThrowIfCancellationRequested();
             progress.Report(100.0 * done++ / Math.Max(1, work.Count));
+            if (Together != null)
+            {
+                await Together(item, Nitrate.Companion.Scanning.TogetherFor.Whole, cancellationToken).ConfigureAwait(false);
+            }
+
             using var title = run.Title(item.Name, item.Path, cancellationToken);
             var token = title.Token;
             var failed = false;
@@ -317,6 +325,37 @@ public class LineIndexJob : IScheduledTask
     /// <summary>Whether a night's run has anything to do for [item] (its copies, its spoken lines when [lines], its track kinds).</summary>
     private bool NeedsWork(BaseItem item, bool lines) => CopiesToTidy(item) != null || (lines && ToIndex(item) != null) || ToMeasure(item);
 
+    /// <summary>Whether [item]'s own file has to be gone through for its text tracks (no copy of one kept yet), and for its picture tracks' packets.</summary>
+    public (bool Text, bool Packets) WholeDue(BaseItem item)
+    {
+        var index = (Plugin.Instance?.Configuration.EnableLines ?? true) && ToIndex(item) is { } i ? i.Streams : Array.Empty<MediaStream>();
+        var measure = ToMeasure(item) && FactsVersion(item) is { } f ? f.Streams : Array.Empty<MediaStream>();
+        return (
+            index.Concat(measure).Any(s => !s.IsExternal && s.IsTextSubtitleStream && Cached(item, s) == null),
+            _encoder != null && measure.Any(s => !s.IsExternal && PictureCodecs.Contains(s.Codec ?? string.Empty)));
+    }
+
+    /// <summary>
+    /// Indexes and measures [item] after its file was read for everything at once: its text tracks'
+    /// copies are kept by then, and [packets] are its picture tracks'. One that can't be read has been
+    /// noted as a failure, as on any night.
+    /// </summary>
+    public async Task KeepWholeAsync(BaseItem item, IReadOnlyDictionary<int, List<SubtitlePacket>>? packets, CancellationToken cancellationToken)
+    {
+        var index = (Plugin.Instance?.Configuration.EnableLines ?? true) ? IndexAsync : (Func<BaseItem, CancellationToken, Task>)((_, _) => Task.CompletedTask);
+        foreach (var step in new[] { index, (i, token) => MeasureTracksAsync(i, token, packets) })
+        {
+            try
+            {
+                await step(item, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                _log.LogWarning("Spoken lines: couldn't read {Name}'s subtitles: {Message}", item.Name, e.Message);
+            }
+        }
+    }
+
     /// <summary>Reads one title's subtitles, unless they're unchanged since last time.</summary>
     public async Task IndexAsync(BaseItem item, CancellationToken cancellationToken)
     {
@@ -399,8 +438,8 @@ public class LineIndexJob : IScheduledTask
         return (version, streams);
     }
 
-    /// <summary>Measures every subtitle track of [item]'s file, unless unchanged since last time.</summary>
-    public async Task MeasureTracksAsync(BaseItem item, CancellationToken cancellationToken)
+    /// <summary>Measures every subtitle track of [item]'s file, unless unchanged since last time ([inside]: its own picture tracks' packets, when read already).</summary>
+    public async Task MeasureTracksAsync(BaseItem item, CancellationToken cancellationToken, IReadOnlyDictionary<int, List<SubtitlePacket>>? inside = null)
     {
         // Already read (or nothing to read it with): told without waking the disk.
         if (_facts == null || !ToMeasure(item, onDisk: false))
@@ -424,7 +463,6 @@ public class LineIndexJob : IScheduledTask
         {
             var measured = new List<Tracks.SubtitleFacts>();
             // The video's own picture tracks, all listed in one read of the file when the first is met.
-            IReadOnlyDictionary<int, List<SubtitlePacket>>? inside = null;
             foreach (var s in streams)
             {
                 if (PictureCodecs.Contains(s.Codec ?? string.Empty))
