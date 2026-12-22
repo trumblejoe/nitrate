@@ -75,10 +75,6 @@ class LetterJumpTest {
             } }
         }
         compose.waitForIdle()
-        repeat(5) { org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS); compose.mainClock.advanceTimeBy(200); compose.waitForIdle() }
-        // The page opens on a title; the letters can be reached only from there.
-        compose.onNode(androidx.compose.ui.test.hasText("A title 1") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(SemanticsActions.RequestFocus)
-        compose.waitForIdle()
         run {
             val button = compose.onNode(androidx.compose.ui.test.hasText(letter) and androidx.compose.ui.test.hasClickAction())
             button.performSemanticsAction(SemanticsActions.RequestFocus)
