@@ -64,7 +64,7 @@ public sealed class NewTitleWork : IHostedService, IDisposable
                 new("dialogue mix", credits.MeasureNewMixAsync),
                 new("pictures for smart subtitles", pictures.ReadNewAsync),
             },
-            () => sessions.Sessions.Any(s => s.NowPlayingItem != null),
+            () => Watching(sessions),
             LookEvery,
             log)
     {
@@ -184,23 +184,36 @@ public sealed class NewTitleWork : IHostedService, IDisposable
         }
     }
 
-    /// <summary>Runs [part] while nobody watches: stopped as someone starts, and run again (over what it hadn't done) once they stop.</summary>
-    private async Task RunAsync(Part part, IReadOnlyCollection<Guid> ids)
+    private Task RunAsync(Part part, IReadOnlyCollection<Guid> ids) => WhileNobodyWatchesAsync(
+        token => part.Run(ids, token),
+        _playing,
+        _lookEvery,
+        () => _log.LogInformation("New titles: reading their {Part} waits while someone is watching", part.Name),
+        _stop.Token);
+
+    /// <summary>Whether anyone is playing anything.</summary>
+    public static bool Watching(ISessionManager sessions) => sessions.Sessions.Any(s => s.NowPlayingItem != null);
+
+    /// <summary>
+    /// Runs [work] while nobody watches ([playing], asked [lookEvery]): stopped as someone starts
+    /// ([paused] is told), and run again, over what it hadn't done, once they stop.
+    /// </summary>
+    public static async Task WhileNobodyWatchesAsync(Func<CancellationToken, Task> work, Func<bool> playing, TimeSpan lookEvery, Action paused, CancellationToken stop)
     {
         while (true)
         {
-            while (_playing())
+            while (playing())
             {
-                await Task.Delay(_lookEvery, _stop.Token).ConfigureAwait(false);
+                await Task.Delay(lookEvery, stop).ConfigureAwait(false);
             }
 
-            using var reading = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-            var run = Task.Run(() => part.Run(ids, reading.Token), CancellationToken.None);
-            while (await Task.WhenAny(run, Task.Delay(_lookEvery, CancellationToken.None)).ConfigureAwait(false) != run)
+            using var reading = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            var run = Task.Run(() => work(reading.Token), CancellationToken.None);
+            while (await Task.WhenAny(run, Task.Delay(lookEvery, CancellationToken.None)).ConfigureAwait(false) != run)
             {
-                if (!reading.IsCancellationRequested && _playing())
+                if (!reading.IsCancellationRequested && playing())
                 {
-                    _log.LogInformation("New titles: reading their {Part} waits while someone is watching", part.Name);
+                    paused();
                     await reading.CancelAsync().ConfigureAwait(false);
                 }
             }
@@ -209,12 +222,12 @@ public sealed class NewTitleWork : IHostedService, IDisposable
             {
                 await run.ConfigureAwait(false);
             }
-            catch (Exception) when (reading.IsCancellationRequested && !_stop.IsCancellationRequested)
+            catch (Exception) when (reading.IsCancellationRequested && !stop.IsCancellationRequested)
             {
                 // Stopped for someone watching.
             }
 
-            _stop.Token.ThrowIfCancellationRequested();
+            stop.ThrowIfCancellationRequested();
             if (!reading.IsCancellationRequested)
             {
                 return;

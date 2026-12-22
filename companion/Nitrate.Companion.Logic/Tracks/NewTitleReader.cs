@@ -33,7 +33,7 @@ public sealed class NewTitleReader : IHostedService, IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="NewTitleReader"/> class.</summary>
     public NewTitleReader(ILibraryManager library, IMediaSourceManager sources, ISessionManager sessions, NewTitleWork work, Nitrate.Companion.TrackFixes.PictureLines pictures)
-        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => sessions.Sessions.Any(s => s.NowPlayingItem != null), work.Add, pictures.Arrived)
+        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => NewTitleWork.Watching(sessions), work.Add, pictures.Arrived)
     {
     }
 

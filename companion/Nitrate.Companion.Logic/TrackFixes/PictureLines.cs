@@ -30,7 +30,7 @@ public class PictureLines
     /// <summary>Sign lines shorter than this are left at the top (too brief to look at).</summary>
     public const long MinSignMs = 700;
 
-    /// <summary>Reading new titles stops after this long each time; the rest waits for the night, or the next.</summary>
+    /// <summary>Reading new titles as they are added stops after this long; the rest waits for the night.</summary>
     public static readonly TimeSpan Budget = TimeSpan.FromMinutes(90);
 
     private const string Owner = "server";
@@ -337,7 +337,7 @@ public class PictureLines
 
     /// <summary>
     /// Overnight (after "Index spoken lines"): what was added and not read as it came (a restart, a
-    /// large import), oldest first, within <see cref="Budget"/>. Titles in the library from before
+    /// large import), oldest first, until done: its caller stops it while anyone is watching. Titles in the library from before
     /// are read when first played (<see cref="Ask"/>), never ahead: each costs two reads of its whole file.
     /// </summary>
     public Task NightAsync(CancellationToken cancellationToken) => ReadDueAsync(
@@ -353,7 +353,8 @@ public class PictureLines
         }
 
         var run = new Nitrate.Companion.Scanning.TaskRun(Nitrate.Companion.Tracks.NewTitleWork.RunName("Smart subtitles", only), _log, TimeSpan.FromMinutes(10)) { Looked = ids.Count };
-        var until = _time.GetUtcNow() + Budget;
+        // A new batch is held to its time, so the next new title's intros and credits never wait long.
+        var until = only == null ? DateTimeOffset.MaxValue : _time.GetUtcNow() + Budget;
         foreach (var id in ids)
         {
             cancellationToken.ThrowIfCancellationRequested();

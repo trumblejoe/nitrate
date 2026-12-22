@@ -32,7 +32,7 @@ public class PictureNightTests
         return film.Id;
     }
 
-    private PictureLines Pictures(string encoder = "/not/ffmpeg")
+    private PictureLines Pictures(TimeProvider? time = null)
     {
         var library = SmartCollectionTriggerTests.Fake.Of<ILibraryManager>(f => f.Answers["GetItemById"] = args => _items.GetValueOrDefault((Guid)args![0]!));
         var sources = SmartCollectionTriggerTests.Fake.Of<IMediaSourceManager>(f => f.Answers["GetMediaStreams"] = args =>
@@ -43,7 +43,7 @@ public class PictureNightTests
         var text = SmartCollectionTriggerTests.Fake.Of<ISubtitleEncoder>(f => f.Answers["GetSubtitles"] = _ =>
             Task.FromResult<Stream>(new MemoryStream("1\n00:00:01,000 --> 00:00:02,000\nHello there.\n"u8.ToArray())));
         var lines = new LineIndexJob(new LineIndex(Path.Combine(Directory.CreateTempSubdirectory().FullName, "lines.db")), library, sources, text, NullLogger<LineIndexJob>.Instance, _db);
-        return new PictureLines(_db, library, sources, lines, TimeProvider.System, NullLogger<PictureLines>.Instance, SmartCollectionTriggerTests.Fake.Of<IMediaEncoder>(f => f.Answers["EncoderPath"] = _ => encoder));
+        return new PictureLines(_db, library, sources, lines, time ?? TimeProvider.System, NullLogger<PictureLines>.Instance, SmartCollectionTriggerTests.Fake.Of<IMediaEncoder>(f => f.Answers["EncoderPath"] = _ => "/not/ffmpeg"));
     }
 
     private int Due => _db.Records(PictureLines.DueKind, "server").Count;
@@ -79,5 +79,27 @@ public class PictureNightTests
         await pictures.ReadNewAsync(new[] { film }, default);
         Assert.Equal(0, Due);
         File.Delete(path);
+    }
+
+    [Fact]
+    public async Task ABatchAddedIsHeldToItsTimeAndTheNightFinishesIt()
+    {
+        var path = Path.GetTempFileName();
+        // Each look at the clock is an hour on: the first title is within the batch's time, the others are not.
+        var hours = 0;
+        var pictures = Pictures(time: new Clock(() => DateTimeOffset.UnixEpoch.AddHours(hours++)));
+        var films = Enumerable.Range(0, 4).Select(_ => Film("subrip", path)).ToList();
+        films.ForEach(pictures.Arrived);
+        hours = 0;
+        await pictures.ReadNewAsync(films, default);
+        Assert.Equal(3, Due);
+        await pictures.NightAsync(default);
+        Assert.Equal(0, Due);
+        File.Delete(path);
+    }
+
+    private sealed class Clock(Func<DateTimeOffset> now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now();
     }
 }
