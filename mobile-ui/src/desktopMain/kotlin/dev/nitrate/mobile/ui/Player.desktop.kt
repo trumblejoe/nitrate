@@ -152,6 +152,7 @@ actual fun PlayerScreen(
     startMs: Long?,
     onPlayNext: ((MediaItem) -> Unit)?,
     clipEndMs: Long?,
+    onCatchUp: ((Long) -> Unit)?,
     testPlay: ((dev.nitrate.core.playback.TestPlayResult) -> Unit)?,
 ) {
     // Counted while it's open, so an update never installs under it (AppContainer.busyPlaying).
@@ -198,7 +199,7 @@ actual fun PlayerScreen(
             PlayingMarker.stopped()
         }
     }
-    DesktopPlayer(actions, session, settings, local, onExit, onEnded, onPlayNext, clipEndMs, testPlay != null)
+    DesktopPlayer(actions, session, settings, local, onExit, onEnded, onPlayNext, clipEndMs, onCatchUp, testPlay != null)
 }
 
 /** No libmpv in this build: what's missing, and back. */
@@ -235,6 +236,7 @@ fun DesktopPlayer(
     onEnded: () -> Unit,
     onPlayNext: ((MediaItem) -> Unit)?,
     clipEndMs: Long?,
+    onCatchUp: ((Long) -> Unit)?,
     testPlay: Boolean = false,
 ) {
     val container = actions.container
@@ -295,7 +297,7 @@ fun DesktopPlayer(
         else { still.rollingOn(next.id); playNext(next) }
     }
 
-    // Windows' media overlay and the keyboard's media keys: what's playing, and its buttons (not for recap clips or test plays).
+    // Windows' media overlay and the keyboard's media keys: what's playing, and its buttons (not for "Watch from here" or test plays).
     // Off in More → This PC.
     val overlayOn = settings.values.collectAsState().value.mediaOverlay
     if (clipEndMs == null && !testPlay && overlayOn) {
@@ -334,7 +336,7 @@ fun DesktopPlayer(
         sleepAt = null
     }
 
-    // A recap clip ends at its end; an episode rolls on (unless Up Next was put away); else it ends.
+    // A "Watch from here" stretch ends at its end; an episode rolls on (unless Up Next was put away); else it ends.
     LaunchedEffect(positionMs, ended) {
         val next = upNext
         when {
@@ -534,6 +536,7 @@ fun DesktopPlayer(
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(16.dp),
                     )
                 }
+                CatchUpPrompt(container, item?.id, waiting = showUpNext || skipNow != null || lowerOffer != null || skipOffer, onCatchUp = onCatchUp?.takeIf { syncGroup == null && groupSession == null }?.let { open -> { open(positionMs) } })
                 if (clipEndMs == null) SkipButton(skipNow) {
                     item?.let { i -> container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
                     session.seekTo(it.endMs)

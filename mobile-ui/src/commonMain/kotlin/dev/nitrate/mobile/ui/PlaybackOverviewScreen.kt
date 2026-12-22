@@ -106,7 +106,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
         if (ids.isEmpty()) return
         testing = ids
         testStarted = dev.nitrate.android.nowMs()
-        // Straight to the player: no guards, recaps or Up Next.
+        // Straight to the player: no guards, Catch up or Up Next.
         actions.nav.navigate(PlayerRoute(ids.first(), queue = ids.drop(1).joinToString(","), test = true))
     }
     var reading by remember { mutableStateOf<Pair<Int, Int>?>(null) }

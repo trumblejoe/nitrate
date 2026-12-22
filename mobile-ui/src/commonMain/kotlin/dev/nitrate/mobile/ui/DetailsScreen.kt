@@ -3,6 +3,7 @@ package dev.nitrate.mobile.ui
 import dev.nitrate.android.words.text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.toArgb
+import dev.nitrate.mobile.ui.res.catch_up_screen_name
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.make_track_entry
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -314,7 +315,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.details_screen_more), iconOnly = true, onClick = { more = true })
             // Manage: admins, and metadata editors for titles in their libraries (the Companion says).
             val canManage by produceState(account?.isAdmin == true, item.id, account) { value = actions.container.canManageMetadata(item.id) }
-            if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons)) { more = false }
+            if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons), playTarget = playTarget) { more = false }
         }
         // A page in a look: the words, Play and everything to do in the look's arrangement.
         val lookHeader: @Composable (dev.nitrate.core.details.DetailsStyle, Boolean) -> Unit = { style, wide ->
@@ -1082,7 +1083,7 @@ private fun placesOf(actions: AppActions, item: MediaItem, season: MediaItem?, s
 
 /** Everything the action row leaves out: how it plays, moments, chat, lists, more like it, managing. */
 @Composable
-internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), onDismiss: () -> Unit) {
+internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), playTarget: MediaItem? = null, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val container = actions.container
     val video = item.isPlayable && !music
@@ -1104,6 +1105,15 @@ internal fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: B
         val choices = buildList<Pair<dev.nitrate.core.details.MoreEntry, SheetChoice>> {
             // Where it belongs: "Go to show", "Go to season".
             places.forEach { (label, name, go) -> add(dev.nitrate.core.details.MoreEntry.PLACE to SheetChoice(Icons.AutoMirrored.Filled.ArrowForward, label, name) { onDismiss(); go() }) }
+            // Pictures from what was last watched, before carrying on (the show's, the episode's or a film left partway).
+            (playTarget ?: item).takeIf { container.canCatchUp(it) }?.let { next ->
+                add(dev.nitrate.core.details.MoreEntry.CATCH_UP to SheetChoice(Icons.Default.PlayArrow, stringResource(Res.string.catch_up_screen_name)) {
+                    onDismiss()
+                    val asHere = actions.asPlayed(next)
+                    container.openingCatchUp(asHere, asHere.playlistId?.takeIf { it in prefs.recapPlaylists })
+                    actions.nav.navigate(CatchUpRoute)
+                })
+            }
             if (video) add(dev.nitrate.core.details.MoreEntry.HOW_IT_PLAYS to SheetChoice(Icons.Default.Info, stringResource(Res.string.details_screen_how_it_plays)) { open = "plays" })
             if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) add(dev.nitrate.core.details.MoreEntry.GROUP_NOTES to SheetChoice(Icons.Default.Create, stringResource(Res.string.details_screen_group_notes)) { open = "moments" })
             // In one of the user's watch groups: the same choices as a long press on its Watching together card.

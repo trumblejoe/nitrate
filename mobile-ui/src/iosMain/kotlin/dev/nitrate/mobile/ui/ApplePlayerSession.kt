@@ -64,7 +64,7 @@ enum class IosEngine { APPLE, MPV }
  * shared player screen needs: where it is,
  * the server's decision, the tracks (starting as the show's remembered pick or the server's,
  * changed by asking the server again from the same spot), skippable segments and scenes in the
- * credits. Start, progress (with the track indices) and stop are reported unless it's a recap clip.
+ * credits. Start, progress (with the track indices) and stop are reported unless it's a "Watch from here" stretch.
  */
 class ApplePlayerSession(private val container: AppContainer, private val reported: Boolean) : RemotePlayer {
     private val server = container.server
@@ -418,7 +418,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                     deviceCaps = Mpv.capabilities(container.capabilities), maxBitrate = limit)
             }.getOrNull()
             if (forMpv != null && forMpv.method != dev.nitrate.core.model.PlayMethod.TRANSCODE) {
-                // The Apple play session the server opened is closed straight away (a recap clip,
+                // The Apple play session the server opened is closed straight away (a "Watch from here" stretch,
                 // never reported, sends nothing: no resume point at the clip's start).
                 if (reported) server.reportStopped(p, startMs)
                 p = forMpv

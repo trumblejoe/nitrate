@@ -156,7 +156,7 @@ class FamilyLock(private val profiles: ProfileStore, private val server: () -> M
 
     /**
      * The player's own check as it loads [itemId] (queues, Up Next, another app's Play on, SyncPlay
-     * and recaps all arrive here): [load] gives the item, else (offline, gone) it's taken as unrated.
+     * and Catch up all arrive here): [load] gives the item, else (offline, gone) it's taken as unrated.
      */
     suspend fun mayPlayId(itemId: String, load: suspend (String) -> MediaItem?): Boolean {
         if (!settings.first().on) return true

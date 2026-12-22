@@ -5826,9 +5826,46 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.GroupScreen(c, "g2", null, onPlay = {}) { _, _ -> }
     }
 
-    @Test fun recap() = shoot("tv-recap", setup = { c -> c.pendingRecap = (c.server as dev.nitrate.testing.FakeServer).sampleRecap() }) { c ->
-        dev.nitrate.tv.ui.player.RecapScreen(c, {}, {}, {})
+    private fun fakeWithPictures(c: AppContainer) = (c.server as dev.nitrate.testing.FakeServer).apply { catchUpPictures = true }
+
+    /** Catch up: it opens on the last picture, the strip focused; Left goes back through them, OK plays from there, Down is Play. */
+    @Test fun catchUp() {
+        val from = mutableListOf<Pair<Long, Long>>()
+        var played = 0
+        shoot("tv-catch-up", setup = { c -> c.openingCatchUp(fakeWithPictures(c).catchUpNext()) }, act = {
+            press("left", "left", "left")
+            settle(600)
+            press("ok")
+            check(from.size == 1 && from[0].first in 1 until from[0].second) { "OK plays from the picture in front: $from" }
+            press("down")
+            check(focusedHasText("Play S2:E4")) { "Down is Play; focused: ${focusedNodes()}" }
+            press("ok")
+            check(played == 1)
+            press("up", "left")
+            settle(600)
+            press("ok")
+            check(from.size == 2 && from[1].first < from[0].first) { "Up goes back to the picture it was on: $from" }
+        }) { c -> dev.nitrate.tv.ui.player.CatchUpScreen(c, onPlay = { played++ }, onWatchFrom = { _, a, b -> from += a to b }, onBack = {}) }
     }
+
+    /** As something starts after a break: "Last watched… Catch up" in the action corner; one OK opens it, and it goes by itself. */
+    @Test fun catchUpOffered() {
+        var opened = 0
+        shoot("tv-catch-up-offer", setup = { c -> c.startingPlay(fakeWithPictures(c).catchUpNext(), resuming = true) }, act = {
+            press("menu")
+            settle(600)
+            check(focusedHasText("Catch up")) { "Catch up takes focus with the controls hidden; focused: ${focusedNodes()}" }
+        }) { c -> dev.nitrate.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s2e4", fromStart = false, onExit = {}, watchGroups = c, onCatchUp = { opened++ }) }
+        press("ok")
+        check(opened == 1) { "OK opens Catch up" }
+    }
+
+    /** Left alone, the offer goes and focus is back on the player. */
+    @Test fun catchUpOfferGoes() = shoot("tv-catch-up-offer-gone", setup = { c -> c.startingPlay(fakeWithPictures(c).catchUpNext(), resuming = true) }, act = {
+        check(shows("Catch up"))
+        settle(13_000)
+        check(!shows("Catch up")) { "the offer goes by itself" }
+    }) { c -> dev.nitrate.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s2e4", fromStart = false, onExit = {}, watchGroups = c, onCatchUp = {}) }
 
     /** An episode's page. */
     /** An episode entered from Will's group: the group's own mark beside Watched, "✓ with Will" on the episodes the group has, and the group page beside the pill. */

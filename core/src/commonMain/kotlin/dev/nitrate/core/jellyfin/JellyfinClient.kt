@@ -2126,6 +2126,8 @@ class JellyfinClient(
     override suspend fun logWatch(itemId: String, watchedAtMs: Long?, rating: Int?, note: String?) = diaryApi.log(itemId, watchedAtMs, rating, note)
     override suspend fun editDiary(id: String, rating: Int?, note: String?, watchedAtMs: Long?) = diaryApi.edit(id, rating, note, watchedAtMs)
     override suspend fun deleteDiary(id: String) = diaryApi.delete(id)
+    override suspend fun titleLines(itemId: String, language: String?): List<dev.nitrate.core.playback.Cue>? =
+        if (companionHas("titlelines")) diaryApi.titleLines(itemId, language) else null
     override suspend fun searchLines(query: String, limit: Int): List<dev.nitrate.core.lines.SpokenLine> {
         val term = query.trim()
         return shared(dev.nitrate.core.cache.AnswerKind.SEARCH, arrayOf("Nitrate", "Lines"), mapOf("query" to term, "limit" to limit)) { diaryApi.searchLines(term, limit) }
@@ -2512,6 +2514,14 @@ class JellyfinClient(
             kind = dev.nitrate.core.cache.AnswerKind.STRUCTURE,
         ).associate { it.id to it.people.filter { p -> p.type == "Director" || p.type == "Writer" } }
     }
+
+    override suspend fun castOf(ids: List<String>): Map<String, List<String>> = ids.distinct().chunked(100).flatMap { part ->
+        items(
+            "Items",
+            query = mapOf("ids" to dashless(part), "userId" to userId, "fields" to "People", "enableImages" to false, "enableTotalRecordCount" to false),
+            kind = dev.nitrate.core.cache.AnswerKind.STRUCTURE,
+        )
+    }.associate { it.id to it.people.filter { p -> p.type == "Actor" }.map { p -> p.id } }
 
     override suspend fun collectionsOf(itemId: String): List<MediaItem> = items("Items", itemId.replace("-", ""), "Collections", query = mapOf("fields" to ROW_FIELDS))
 
@@ -3039,6 +3049,9 @@ class JellyfinClient(
 
     override fun trickplaySheetUrl(itemId: String, info: TrickplayInfo, sheet: Int): String =
         url("Videos", itemId, "Trickplay", info.width.toString(), "$sheet.jpg", query = mapOf("mediaSourceId" to info.mediaSourceId))
+
+    override suspend fun stillUrl(itemId: String, atMs: Long, width: Int): String? =
+        if (companionHas("stills")) url("Nitrate", "Stills", itemId, query = mapOf("at" to atMs, "width" to width)) else null
 
     // ---- Downloads ----
 

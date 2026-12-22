@@ -53,7 +53,7 @@ import org.jetbrains.compose.resources.getString
  * server's decision (the file as it is, almost always: the desktop profile takes everything), the
  * tracks (the show's remembered pick or the server's; switched inside mpv without restarting when
  * the file plays as it is), skippable segments, scenes in the credits and scrub thumbnails.
- * Start, progress (with the track indices) and stop are reported unless it's a recap clip; a
+ * Start, progress (with the track indices) and stop are reported unless it's a "Watch from here" stretch; a
  * download's watch state is kept on the device instead. If mpv can't play the file as it is, it
  * asks the server once to convert it from the same spot.
  */

@@ -270,7 +270,9 @@ class FakeServer : MediaServer {
     }
     override suspend fun seasons(seriesId: String) = seasonList
     override suspend fun episodes(seriesId: String, seasonId: String) = (seasonId.removePrefix("season-").toIntOrNull() ?: 2).let { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } }
-    override suspend fun allEpisodes(seriesId: String) = (1..3).flatMap { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } } + special
+    override suspend fun allEpisodes(seriesId: String) = (1..3).flatMap { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } }.map { e ->
+        if (catchUpPictures && e.user.played) e.copy(runtimeMs = 45 * 60_000L, user = e.user.copy(lastPlayedMs = System.currentTimeMillis() - (60 - (e.seasonNumber!! * 6 + e.indexNumber!!)) * 86_400_000L)) else e
+    } + special
     /** The next new episode: S3:E7, on 4 Jan 2030. */
     override suspend fun nextAiring(seriesId: String) = episode(3, 7, false).copy(premiereDateMs = 1_893_715_200_000L, isMissing = true)
     /** Maya from the start; Sam first turns up in S2:E4, the first episode not watched yet. */
@@ -777,16 +779,17 @@ class FakeServer : MediaServer {
             dev.nitrate.core.partners.PartnerProgress("g2", "user-5", "Tommy", emptySet(), "S2 E1", null),
             dev.nitrate.core.partners.PartnerProgress("g2", "user-6", "Jane", emptySet(), null, null),
         ) else emptyList()
-    /** A "Last time" recap of The Night Reel, three weeks after S1 E6. */
-    suspend fun sampleRecap(): dev.nitrate.core.recap.Recap {
-        val day = 24 * 60 * 60_000L
-        val now = System.currentTimeMillis()
-        val eps = allEpisodes("series-1").mapIndexed { i, e ->
-            if (e.user.played) e.copy(runtimeMs = 45 * 60_000L, user = e.user.copy(lastPlayedMs = now - (27 - i) * day)) else e
-        }
-        val next = eps.first { !it.user.played }
-        return dev.nitrate.core.recap.Recaps.forSeries(series, eps, next, dev.nitrate.core.pages.DisplayPrefs(recapAfterDays = 14), now)!!
-    }
+    /** With pictures to flip through in Catch up, and what's said in them. */
+    var catchUpPictures = false
+    override suspend fun trickplay(itemId: String, mediaSourceId: String?) =
+        dev.nitrate.core.model.TrickplayInfo(width = 320, height = 180, tileColumns = 2, tileRows = 2, thumbnailCount = 1_000, intervalMs = 10_000).takeIf { catchUpPictures }
+    override suspend fun titleLines(itemId: String, language: String?) = if (!catchUpPictures) null else listOf(
+        "Somebody changed the last reel.", "You heard that too, didn't you?", "The booth has been locked since Friday.", "Then who's running the projector?",
+        "He knows we're here.", "I don't think the film ends the way you remember.", "Turn the lights on. Turn them all on.",
+    ).let { said -> (0 until 60).map { i -> dev.nitrate.core.playback.Cue(i * 63_000L + 20_000, i * 63_000L + 23_000, said[i % said.size]) } }
+
+    /** The next episode of The Night Reel, for Catch up: six weeks after the one before it was watched. */
+    suspend fun catchUpNext(): MediaItem = allEpisodes("series-1").first { !it.user.played }
     override suspend fun sendDeviceSummary(summary: dev.nitrate.core.playback.DeviceSummary) = Unit
 
     /** Client logs sent (Jellyfin Dashboard → Logs), newest last. */

@@ -69,17 +69,17 @@ data class DisplayPrefs(
      * controls, and a confirmation before anything is deleted or signed out.
      */
     val easyMode: Boolean = false,
-    /** "Last time" recap before resuming after this many days away; 0: never. */
+    /** Catch up is offered as a show starts after this many days away; 0: never. */
     val recapAfterDays: Int = 14,
     /** The same for playlists marked in story order, set separately; 0: never. */
     val playlistRecapAfterDays: Int = 14,
-    /** Playlists marked "in story order", which get a recap too (shared on every device, like spoiler hiding). */
     /** Shared shows whose spoiler hiding goes by the user's own progress, not the furthest-behind member's. */
     val ownSpoilerShows: Set<String> = emptySet(),
     /** Older apps' group chat on or off per watch group id; no longer read (one setting, [chatOn]), kept under its name. */
     val groupChat: Map<String, Boolean> = emptyMap(),
     /** Group chat in the player (the group's conversation popping up, writing), on unless turned off; one setting for every group. */
     val chatOn: Boolean = true,
+    /** Playlists marked "in story order", which Catch up goes by (shared on every device, like spoiler hiding). */
     val recapPlaylists: Set<String> = emptySet(),
     /** The look of every screen (core `look/AppTheme`): colours, fonts, corners and the focus frame. */
     val appTheme: dev.nitrate.core.look.AppTheme = dev.nitrate.core.look.AppTheme.DEFAULT,

@@ -566,23 +566,79 @@ class AppContainer(
         networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Companion")) { refreshCompanion() }
     }
 
-    /** The recap the "Last time" page shows (set just before it opens). */
-    var pendingRecap: dev.nitrate.core.recap.Recap? = null
+    /** Catch up offered in the player: for [next], last watched [lastWatchedMs] (its playlist's, when that's marked in story order). */
+    data class CatchUpOffer(val next: MediaItem, val lastWatchedMs: Long, val playlistId: String?)
+
+    /** What the Catch up page is for: [next]; [overPlayer]: opened from the player, which it goes back to. */
+    data class CatchUpAsk(val next: MediaItem, val playlistId: String?, val overPlayer: Boolean)
+
+    private val catchUpOfferState = MutableStateFlow<CatchUpOffer?>(null)
+
+    /** Catch up for the title just started, when it's been long enough (the player shows it for a moment). */
+    val catchUpOffer: StateFlow<CatchUpOffer?> = catchUpOfferState
+
+    /** What the Catch up page shows (set just before it opens). */
+    var catchUpAsk: CatchUpAsk? = null
+        private set
+
+    private var catchUpLook: kotlinx.coroutines.Job? = null
+
+    // What Catch up was opened for last: playing that isn't offered it again straight after.
+    private var caughtUpWith: String? = null
 
     /**
-     * The "Last time" recap due before playing [item] (as a show's next episode, or the next item of
-     * [playlist] when it's marked in story order), or null. Gives up after a moment so playing never waits long.
+     * [item] is being started ([resuming]: not from the top on purpose, nor at a moment picked): looks,
+     * without holding the play up, whether it's been long enough since the show (or the playlist in story
+     * order it plays in) was last watched to offer Catch up.
      */
-    suspend fun recapBefore(item: dev.nitrate.core.model.MediaItem, playlist: dev.nitrate.core.model.MediaItem? = null): dev.nitrate.core.recap.Recap? {
-        val user = server.userId ?: return null
-        val prefs = displaySettings.prefs(user).first()
-        if ((if (playlist != null) prefs.playlistRecapAfterDays else prefs.recapAfterDays) <= 0) return null
-        return kotlinx.coroutines.withTimeoutOrNull(2_500) {
-            dev.nitrate.core.recap.Recaps.before(server, item, prefs, nowMs(), playlist)
-        }.also { pendingRecap = it }
+    fun startingPlay(item: MediaItem, resuming: Boolean) {
+        catchUpLook?.cancel()
+        catchUpOfferState.value = null
+        val user = server.userId ?: return
+        if (!resuming || item.id == caughtUpWith) return
+        catchUpLook = networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Catch up")) {
+            runCatching {
+                val prefs = displaySettings.prefs(user).first()
+                val playlist = playlists.startingFrom(item.id)?.takeIf { it in prefs.recapPlaylists }
+                val last = when {
+                    playlist != null -> if (prefs.playlistRecapAfterDays <= 0) null else dev.nitrate.core.recap.CatchUps.lastWatched(playlists.entries(playlist), item)
+                    prefs.recapAfterDays <= 0 -> null
+                    // Asked for first by what the card itself knows: part watched not long ago needs no look at the show.
+                    item.user.lastPlayedMs?.let { !dev.nitrate.core.recap.CatchUps.due(prefs, it, nowMs()) } == true -> null
+                    else -> dev.nitrate.core.recap.CatchUps.before(server, item)?.lastWatchedMs
+                } ?: return@runCatching
+                if (dev.nitrate.core.recap.CatchUps.due(prefs, last, nowMs(), playlist = playlist != null)) catchUpOfferState.value = CatchUpOffer(item, last, playlist)
+            }
+        }
     }
 
-    /** Marks a playlist "in story order" (it then gets recaps), or not. Shared on every device. */
+    /** The offer was answered, or its moment passed. */
+    fun catchUpOffered() { catchUpOfferState.value = null }
+
+    /** The Catch up page is about to open for [next] ([playlistId]: in that playlist). */
+    fun openingCatchUp(next: MediaItem, playlistId: String? = null, overPlayer: Boolean = false) {
+        catchUpOffered()
+        catchUpAsk = CatchUpAsk(next, playlistId, overPlayer)
+        caughtUpWith = next.id
+    }
+
+    /** What there is to flip through before [ask]'s title, or null: only what was watched, and nothing locked on this device. */
+    suspend fun catchUp(ask: CatchUpAsk): dev.nitrate.core.recap.CatchUp? =
+        dev.nitrate.core.recap.CatchUps.before(server, ask.next, ask.playlistId?.let { playlists.entries(it) }) { !family.isLocked(it) }
+
+    /** The next one to play in a video playlist, when there's something before it to catch up on (its page's More). */
+    fun canCatchUp(entries: List<MediaItem>, next: MediaItem?): Boolean =
+        next != null && dev.nitrate.core.recap.CatchUps.lastWatched(entries, next) != null
+
+    /**
+     * Whether [next], about to be played, may have something to catch up on (its page's More): a title left
+     * partway, or any episode but the very first (whether one before it was watched, the page finds out).
+     */
+    fun canCatchUp(next: MediaItem?): Boolean = next != null &&
+        ((!next.user.played && next.user.positionMs >= dev.nitrate.core.recap.CatchUps.PART_WATCHED_MS && (next.kind == dev.nitrate.core.model.ItemKind.EPISODE || next.kind == dev.nitrate.core.model.ItemKind.MOVIE)) ||
+            (next.kind == dev.nitrate.core.model.ItemKind.EPISODE && ((next.seasonNumber ?: 1) > 1 || (next.indexNumber ?: 1) > 1)))
+
+    /** Marks a playlist "in story order" (Catch up then goes by it), or not. Shared on every device. */
     suspend fun setRecapPlaylist(playlistId: String, on: Boolean) {
         val user = server.userId ?: return
         val prefs = displaySettings.prefs(user).first()

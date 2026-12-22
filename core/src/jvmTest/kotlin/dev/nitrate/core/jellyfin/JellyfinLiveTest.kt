@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancel
@@ -601,16 +602,12 @@ class JellyfinLiveTest {
             client.setPlayed(second.id, false)
             val seen = client.allEpisodes(show.id).first { it.id == first.id }
             assertTrue(seen.user.lastPlayedMs != null)
-            val prefs = dev.nitrate.core.pages.DisplayPrefs(recapAfterDays = 14)
-            // Not yet: just watched.
-            assertEquals(null, dev.nitrate.core.recap.Recaps.before(client, second, prefs, System.currentTimeMillis()))
-            // A month later.
-            val later = System.currentTimeMillis() + 30L * 24 * 60 * 60_000
-            val recap = dev.nitrate.core.recap.Recaps.before(client, second, prefs, later)
-            assertEquals(listOf(first.id), recap?.cards?.map { it.id })
-            assertEquals(second.id, recap?.next?.id)
-            println("Recap: ${recap?.where} · ${recap?.since} · clip ${recap?.clip}")
-            assertEquals(null, dev.nitrate.core.recap.Recaps.before(client, second, prefs.copy(recapAfterDays = 0), later))
+            val catchUp = dev.nitrate.core.recap.CatchUps.before(client, second)
+            assertEquals(listOf(first.id), catchUp?.titles?.map { it.item.id })
+            assertEquals(second.id, catchUp?.next?.id)
+            val reel = dev.nitrate.core.recap.CatchUps.reel(client, catchUp!!.titles.first()).toList().lastOrNull()
+            println("Catch up: ${reel?.moments?.size} pictures, ${reel?.moments?.count { it.line != null }} with lines, previews ${reel?.trickplay}")
+            assertTrue(client.castOf(listOf(show.id)).containsKey(show.id))
         } finally {
             client.setPlayed(first.id, was[0])
             client.setPlayed(second.id, was[1])

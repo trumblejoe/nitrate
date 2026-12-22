@@ -90,7 +90,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Admin tools** (Household devices, Library health, Images, Server stats with Library use and Playback, Free up space, Skip marks, Manage server) | Settings → Tools (admins; Images, Server stats, Free up space and Skip marks need the Companion) | The same |
 | **Manage a title** | Details More "Manage"; collection "Manage"; Library health; Images overview | Details More "Manage"; Library health; Images overview; "Edit comic details" on a book; library "Select to edit" (bulk) |
 | **Updates, Plugins, Licences** | Settings → About; "Server update waiting" (admins) | Settings → About |
-| **Recap** | Before resuming, by itself only | Before resuming and in story-order playlists, by itself only |
+| **Catch up** | The player's corner as something starts after a break; Details More "Catch up"; a playlist's More "Catch up" | The same |
 
 ## Audit, December 2026
 

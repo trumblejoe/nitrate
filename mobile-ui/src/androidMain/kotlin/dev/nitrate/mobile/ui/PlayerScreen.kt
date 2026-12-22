@@ -137,6 +137,7 @@ actual fun PlayerScreen(
     startMs: Long?,
     onPlayNext: ((MediaItem) -> Unit)?,
     clipEndMs: Long?,
+    onCatchUp: ((Long) -> Unit)?,
     testPlay: ((dev.nitrate.core.playback.TestPlayResult) -> Unit)?,
 ) {
     // Counted while it's open, so an update never installs under it (AppContainer.busyPlaying).
@@ -514,6 +515,7 @@ actual fun PlayerScreen(
         if (!inPip) RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
         val stutterOffer by session.stutterOffer.collectAsState()
         if (!inPip) StutterPrompt(stutterOffer?.takeIf { lowerOffer == null && !skipOffer && skipNow == null && !showUpNext }, onFix = session::takeStutterFix, onDismiss = session::dismissStutter)
+        CatchUpPrompt(actions.container, item?.id, waiting = inPip || scrub != null || showUpNext || skipNow != null || lowerOffer != null || skipOffer || stutterOffer != null, onCatchUp = onCatchUp?.takeIf { syncGroup == null && groupSession == null }?.let { open -> { open(progress.positionMs) } })
         SkipButton(skipNow) {
             item?.let { i -> actions.container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
             session.seekTo(it.endMs)

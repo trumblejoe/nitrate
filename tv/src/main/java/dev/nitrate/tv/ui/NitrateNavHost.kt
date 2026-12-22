@@ -94,7 +94,6 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     val scope = rememberCoroutineScope()
     val account by container.account.collectAsState()
     // Every "play this item" goes through plugin guards first; queues (playlists) don't.
-    // Resuming after a break: the "Last time" recap first, when one is due.
     // Before a title starts from the top: the user's pre-rolls (verse, scene, intros), when switched on.
     val displayPrefs by androidx.compose.runtime.rememberUpdatedState(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -107,6 +106,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         } else nav.playQueue((if (shuffle) items.drop(start).shuffled() else items.drop(start)).map { it.id })
     }
     val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }) { item, fromStart, startMs ->
+        // After a break, the player offers Catch up (looked for without holding the play up).
+        container.startingPlay(item, resuming = !fromStart && startMs == null)
         scope.launch {
             // A book opens in the reader, from wherever Play was pressed.
             if (item.kind == dev.nitrate.core.model.ItemKind.BOOK) nav.navigate(ComicRoute(item.id))
@@ -121,7 +122,6 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 listen(album.ifEmpty { listOf(item) }, album.indexOfFirst { it.id == item.id }.coerceAtLeast(0))
             }
             else if (startMs != null) nav.navigate(PlayerRoute(item.id, fromStart = false, startMs = startMs))
-            else if (!fromStart && container.recapBefore(item) != null) nav.navigate(RecapRoute)
             else {
                 val steps = if (displayPrefs.easyMode) emptyList() else dev.nitrate.tv.ui.preroll.planPrerolls(container, context, item, displayPrefs.prerolls, fromStart)
                 if (steps.isEmpty()) nav.navigate(PlayerRoute(item.id, fromStart))
@@ -275,15 +275,16 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     scope.launch {
                         // Played through as a queue: each one a sitting of the playlist.
                         rest.forEach { container.playlists.startedFrom(pl.id, it.id) }
-                        if (container.recapBefore(next, pl) != null) nav.navigate(RecapRoute) else nav.playQueue(rest.map { it.id })
+                        container.startingPlay(next, resuming = true)
+                        nav.playQueue(rest.map { it.id })
                     }
                 },
+                onCatchUp = { pl, next -> container.openingCatchUp(next, pl.id); nav.navigate(CatchUpRoute) },
                 onStoryOrder = { id, on -> scope.launch { container.setRecapPlaylist(id, on) } },
                 onPlayFrom = { pl, item ->
                     scope.launch {
                         container.playlists.startedFrom(pl.id, item.id)
-                        // In story order, a "Last time" recap first when one is due.
-                        if (pl.id in displayPrefs.recapPlaylists && container.recapBefore(item, pl) != null) nav.navigate(RecapRoute) else gate.play(item.copy(playlistId = pl.id))
+                        gate.play(item.copy(playlistId = pl.id))
                     }
                 },
             )
@@ -371,7 +372,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             var viewing by androidx.compose.runtime.saveable.rememberSaveable(route.itemId) { androidx.compose.runtime.mutableStateOf(route.group) }
             dev.nitrate.tv.ui.partners.ProvideGroupMarks(container, viewing, onSwitch = { viewing = it }, onOpenGroup = { g, t -> nav.navigate(GroupRoute(g, t)) }) {
             // The cast's faces and cards open each person's page, as Search's people do.
-            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.details.LocalOpenPerson provides { p -> nav.navigate(PersonRoute(p.id, p.name)) }) {
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.details.LocalOpenPerson provides { p -> nav.navigate(PersonRoute(p.id, p.name)) },
+                // Its Play counts as this page's does (the group, the playlist it was opened from).
+                dev.nitrate.tv.ui.player.LocalOpenCatchUp provides { next ->
+                    val group = (container.detailsOrigin(viewing, next) as? dev.nitrate.core.partners.PlayOrigin.GroupCard)?.groupId
+                    container.openingCatchUp(next.inPlaylist(route.playlist).copy(watchGroupId = group), route.playlist?.takeIf { it in displayPrefs.recapPlaylists })
+                    nav.navigate(CatchUpRoute)
+                }) {
             DetailsScreen(
                 repository = container.server,
                 itemId = route.itemId,
@@ -404,11 +411,15 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onNext = { id -> nav.navigate(ComicRoute(id)) { popUpTo<ComicRoute> { inclusive = true } } },
             )
         }
-        composable<RecapRoute> {
-            dev.nitrate.tv.ui.player.RecapScreen(container, onPlayOn = { recap ->
+        composable<CatchUpRoute> {
+            dev.nitrate.tv.ui.player.CatchUpScreen(container, onPlay = { ask ->
                 nav.popBackStack()
-                if (recap.then.isNotEmpty()) nav.playQueue(listOf(recap.next.id) + recap.then) else nav.navigate(PlayerRoute(recap.next.id))
-            }, onClip = { clip -> nav.navigate(PlayerRoute(clip.item.id, startMs = clip.startMs, clipEndMs = clip.endMs)) }, onBack = { nav.popBackStack() })
+                // Opened from the player: it carries on underneath. From a page: played as from there.
+                if (!ask.overPlayer) {
+                    ask.playlistId?.let { container.playlists.startedFrom(it, ask.next.id) }
+                    gate.play(ask.next.copy(playlistId = ask.playlistId ?: ask.next.playlistId))
+                }
+            }, onWatchFrom = { id, from, to -> nav.navigate(PlayerRoute(id, startMs = from, clipEndMs = to)) }, onBack = { nav.popBackStack() })
         }
         composable<PrerollRoute> { entry ->
             val route = entry.toRoute<PrerollRoute>()
@@ -597,7 +608,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             dev.nitrate.tv.ui.settings.PlaybackOverviewScreen(
                 container,
                 onOpen = { nav.navigate(DetailsRoute(it)) },
-                // Test plays go straight to the player: no guards, recaps or pre-rolls.
+                // Test plays go straight to the player: no guards, Catch up or pre-rolls.
                 onTest = { ids -> ids.firstOrNull()?.let { nav.navigate(PlayerRoute(it, queue = ids.drop(1).joinToString(","), test = true)) } },
             )
         }
@@ -747,7 +758,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 pluginContext = pluginContext,
                 trackMemory = container.trackMemory,
                 remote = container.remote,
-                // Back from an extra: on from where it was left.
+                // Back from an extra or Catch up: on from where it was left.
                 startMs = entry.savedStateHandle.get<Long>(RESUME_AT) ?: route.startMs.takeIf { it >= 0 },
                 clipEndMs = route.clipEndMs.takeIf { it >= 0 },
                 // An extra plays on top; Back or its end comes back here, at the same spot.
@@ -755,10 +766,14 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     entry.savedStateHandle[RESUME_AT] = at
                     nav.navigate(PlayerRoute(extra.id, fromStart = true))
                 } else null,
+                onCatchUp = if (route.clipEndMs < 0 && !route.test) { at ->
+                    entry.savedStateHandle[RESUME_AT] = at
+                    nav.navigate(CatchUpRoute)
+                } else null,
                 audioIndex = route.audioIndex.takeIf { it != NO_TRACK },
                 subtitleIndex = route.subtitleIndex.takeIf { it != NO_TRACK },
                 describedAudio = container::prefersDescribedAudio,
-                // Up Next (episodes, a film's collection) only outside queues and recap clips.
+                // Up Next (episodes, a film's collection) only outside queues and "Watch from here".
                 onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> nav.popBackStack(); gate.play(next, origin = container.upNextOrigin(next)) } else null,
                 syncPlay = container.syncPlay.takeIf { !route.test },
                 stillWatching = container.stillWatching,
@@ -904,7 +919,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         userId?.let { id -> container.displaySettings.prefs(id).map { it.tvAmbientMinutes } } ?: kotlinx.coroutines.flow.flowOf(0)
     }.collectAsState(0)
     var ambient by remember { mutableStateOf<List<dev.nitrate.core.ambient.AmbientSlide>?>(null) }
-    val watching = currentEntry?.destination?.let { it.hasRoute(PlayerRoute::class) || it.hasRoute(RecapRoute::class) } == true
+    val watching = currentEntry?.destination?.let { it.hasRoute(PlayerRoute::class) || it.hasRoute(CatchUpRoute::class) } == true
     val signedInNow = currentEntry != null && nav.currentBackStack.value.any { it.destination.hasRoute(HomeRoute::class) }
     // Leaving the app closes the screensaver, so coming back never finds it on (it used to come on
     // while the app was in the background and still be showing on return).

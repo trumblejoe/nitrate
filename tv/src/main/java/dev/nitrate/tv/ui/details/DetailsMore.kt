@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import dev.nitrate.android.words.saidText
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.DateRange
@@ -149,6 +150,11 @@ internal fun MorePanel(
             Text(if (item.kind == ItemKind.EPISODE) item.name.orEmpty() else item.displayTitle, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val entries = buildList<MoreChoice> {
                 places.forEach { (label, name, go) -> add(MoreChoice(dev.nitrate.core.details.MoreEntry.PLACE, Icons.AutoMirrored.Filled.ArrowForward, label, name, { onDismiss(); go() })) }
+                // Pictures from what was last watched, before carrying on (the show's, the episode's or a film left partway).
+                (playTarget ?: item).takeIf { container?.canCatchUp(it) == true && dev.nitrate.tv.ui.player.LocalOpenCatchUp.current != null }?.let { next ->
+                    val openCatchUp = dev.nitrate.tv.ui.player.LocalOpenCatchUp.current
+                    add(MoreChoice(dev.nitrate.core.details.MoreEntry.CATCH_UP, Icons.Filled.PlayArrow, stringResource(R.string.catch_up), null, { onDismiss(); openCatchUp?.invoke(next) }))
+                }
                 if (item.isPlayable) add(MoreChoice(dev.nitrate.core.details.MoreEntry.HOW_IT_PLAYS, Icons.Filled.Info, stringResource(R.string.details_more_how_it_plays), null, { open = "plays" }))
                 if (video && ("notes" in features || "moments" in features)) add(MoreChoice(dev.nitrate.core.details.MoreEntry.GROUP_NOTES, Icons.Filled.Create, stringResource(R.string.details_more_group_notes), null, { open = "moments" }))
                 if (together) add(MoreChoice(dev.nitrate.core.details.MoreEntry.WATCH_GROUP, dev.nitrate.tv.ui.partners.GroupIcon, stringResource(R.string.details_more_watch_group), null, { open = "together" }))

@@ -156,6 +156,9 @@ class PlaylistPlaying(
         if (next.size > MAX_STARTED) next.entries.drop(next.size - MAX_STARTED).associate { it.key to it.value } else next
     }
 
+    /** The playlist [itemId] is being started from, if any, left as it is. */
+    fun startingFrom(itemId: String): String? = started.value[itemId]
+
     /** The playlist [itemId] is being started from, if any (a download's play counts for it), taken once. */
     fun startedPlaylist(itemId: String): String? {
         val from = started.value[itemId] ?: return null

@@ -10,6 +10,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
+import dev.nitrate.mobile.ui.res.catch_up_screen_name
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.library_screens_items
 import org.jetbrains.compose.resources.pluralStringResource
@@ -437,14 +438,11 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         // A video playlist plays as itself: from where it was left, carrying on in its order
         // (Up Next, Continue Watching, Home) and resuming rather than starting over.
         val video = list.any { it.mediaKind != MediaKind.AUDIO }
-        val storyOrder = playlistId in LocalDisplayPrefs.current.recapPlaylists
         fun playFrom(item: MediaItem) {
             scope.launch {
                 actions.container.playlists.startedFrom(playlistId, item.id)
-                val pl = playlist
-                if (storyOrder && pl != null && actions.container.recapBefore(item, pl) != null) actions.nav.navigate(RecapRoute)
                 // A sitting of the playlist: at its own resume point, counted in its own record.
-                else actions.play(item.copy(playlistId = playlistId), false)
+                actions.play(item.copy(playlistId = playlistId), false)
             }
         }
         // Where the user is: how much is watched and what's next (carrying on from the entry played most recently, in any app).
@@ -476,11 +474,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         val canContinue = !editing && playlist != null && next != null && notTheStart && (video || inOrder)
         fun fromStart() { if (video) playFrom(list.first()) else actions.playItems(list) }
         fun carryOn(n: MediaItem) {
-            if (video) playFrom(n) else scope.launch {
-                val recap = actions.container.recapBefore(n, playlist)
-                if (recap != null) actions.nav.navigate(RecapRoute)
-                else actions.playQueue(list.dropWhile { it.id != n.id }.map { it.id })
-            }
+            if (video) playFrom(n) else actions.playQueue(list.dropWhile { it.id != n.id }.map { it.id })
         }
         // From the start, Shuffle, then More (editing, story order, renaming, deleting).
         val otherButtons: @Composable () -> Unit = {
@@ -489,6 +483,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
             var more by remember { mutableStateOf(false) }
             RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), iconOnly = true, onClick = { more = true })
             if (more) PlaylistMoreSheet(
+                onCatchUp = videoNext?.takeIf { actions.container.canCatchUp(all, it) }?.let { n -> { actions.container.openingCatchUp(n, playlistId); actions.nav.navigate(CatchUpRoute) } },
                 storyOrder = inOrder,
                 onStoryOrder = { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
                 onEdit = { editing = true },
@@ -531,7 +526,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                             when {
                                 editing -> LookPlayButton(stringResource(Res.string.library_screens_done_editing), null, null) { editing = false }
                                 canContinue -> LookPlayButton(
-                                    stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.Recaps.label(next!!).text()),
+                                    stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.CatchUps.label(next!!).text()),
                                     dev.nitrate.core.details.LookPages.left(next, next.user.positionMs)?.text(), dev.nitrate.core.details.LookPages.progress(next),
                                 ) { carryOn(next) }
                                 list.isNotEmpty() -> LookPlayButton(if (video) stringResource(Res.string.library_screens_play_from_start) else stringResource(Res.string.library_screens_play_all), null, null, onClick = ::fromStart)
@@ -568,7 +563,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     }
                     when {
                         editing -> PillButton(stringResource(Res.string.library_screens_done_editing), Icons.Default.Check, primary = true, onClick = { editing = false }, modifier = Modifier.fillMaxWidth())
-                        canContinue -> PillButton(stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.Recaps.label(next!!).text()), Icons.Default.PlayArrow, primary = true, modifier = Modifier.fillMaxWidth(), onClick = { carryOn(next) })
+                        canContinue -> PillButton(stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.CatchUps.label(next!!).text()), Icons.Default.PlayArrow, primary = true, modifier = Modifier.fillMaxWidth(), onClick = { carryOn(next) })
                         list.isNotEmpty() -> PillButton(if (video) stringResource(Res.string.library_screens_play_from_start) else stringResource(Res.string.library_screens_play_all), Icons.Default.PlayArrow, primary = true, onClick = ::fromStart, modifier = Modifier.fillMaxWidth())
                     }
                     if (!editing) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { otherButtons() }
@@ -687,9 +682,10 @@ private fun PlaylistFrame(actions: AppActions, look: dev.nitrate.core.details.De
     }
 }
 
-/** A playlist's More: editing it, story order, renaming and deleting. */
+/** A playlist's More: Catch up, editing it, story order, renaming and deleting. */
 @Composable
 private fun PlaylistMoreSheet(
+    onCatchUp: (() -> Unit)?,
     storyOrder: Boolean,
     onStoryOrder: (Boolean) -> Unit,
     onEdit: () -> Unit,
@@ -698,6 +694,7 @@ private fun PlaylistMoreSheet(
     onDismiss: () -> Unit,
 ) {
     ChoiceSheet(stringResource(Res.string.library_screens_playlist_more), onDismiss) { choice ->
+        if (onCatchUp != null) choice(stringResource(Res.string.catch_up_screen_name), null, onCatchUp)
         choice(stringResource(Res.string.library_screens_edit_order), null, onEdit)
         choice(if (storyOrder) stringResource(Res.string.library_screens_story_order_on) else stringResource(Res.string.library_screens_story_order_off), null) { onStoryOrder(!storyOrder) }
         choice(stringResource(Res.string.library_screens_rename), null, onRename)

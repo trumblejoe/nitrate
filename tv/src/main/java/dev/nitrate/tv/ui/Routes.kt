@@ -115,7 +115,7 @@ sealed interface TvRequest {
     data class TestPlay(val itemId: String) : TvRequest
 }
 
-/** [queue] is comma-separated item ids to play after [itemId]; [clipEndMs] >= 0: a recap clip from [startMs] to there, unreported. */
+/** [queue] is comma-separated item ids to play after [itemId]; [clipEndMs] >= 0: a stretch ("Watch from here" in Catch up) from [startMs] to there, unreported. */
 /** [audioIndex]/[subtitleIndex]: tracks asked for by another device ([NO_TRACK]: not asked; subtitles -1 = off). */
 @Serializable data class PlayerRoute(
     val itemId: String, val fromStart: Boolean = false, val queue: String = "", val startMs: Long = -1, val clipEndMs: Long = -1,
@@ -129,8 +129,8 @@ const val NO_TRACK = -2
 /** Where the player was when an extra opened on top of it (saved on its back-stack entry). */
 internal const val RESUME_AT = "resumeAt"
 
-/** "Last time": the recap in [AppContainer.pendingRecap], before playing on. */
-@Serializable object RecapRoute
+/** Catch up: pictures from what was last watched, for [AppContainer.catchUpAsk]. */
+@Serializable object CatchUpRoute
 
 /** Reading a comic from a Books library. */
 @Serializable data class ComicRoute(val itemId: String)

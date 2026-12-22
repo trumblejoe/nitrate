@@ -26,6 +26,9 @@ public record SpokenLineOut(
     string? Before,
     string? After);
 
+/// <summary>A line of one title.</summary>
+public record TitleLineOut(long StartMs, long EndMs, string Text);
+
 /// <summary>How much is indexed.</summary>
 public record LinesStatus(int Titles, long Lines, bool Enabled);
 
@@ -96,6 +99,22 @@ public class LinesController : ControllerBase
                 h.Before,
                 h.After);
         }).ToList();
+    }
+
+    /// <summary>
+    /// Everything said in one title, for Catch up (feature `titlelines`), in <paramref name="language"/> where it
+    /// has it: from what is kept, never the file. Empty when nothing is kept; 404 for a title the caller can't see.
+    /// </summary>
+    [HttpGet("{itemId}")]
+    public ActionResult<IReadOnlyList<TitleLineOut>> Title([FromRoute] Guid itemId, [FromQuery] string? language = null)
+    {
+        if (!Guid.TryParse(User.FindFirst(UserIdClaim)?.Value, out var userId) || _users.GetUserById(userId) is not { } user
+            || _library.GetItemById(itemId) is not { } item || !item.IsVisibleStandalone(user))
+        {
+            return NotFound();
+        }
+
+        return _index.Said(itemId, language).Select(c => new TitleLineOut(c.StartMs, c.EndMs, c.Text)).ToList();
     }
 
     /// <summary>How much is indexed so far.</summary>

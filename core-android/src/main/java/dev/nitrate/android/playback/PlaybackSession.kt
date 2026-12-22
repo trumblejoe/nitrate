@@ -1436,7 +1436,7 @@ class PlaybackSession(
     /** Tracks asked for by whoever started this (another device), used once. */
     private var requestedTracks: Pair<Int?, Int?>? = null
 
-    /** A recap clip: nothing is reported to the server (watch history and resume points stay as they were). */
+    /** A "Watch from here" stretch: nothing is reported to the server (watch history and resume points stay as they were). */
     private var quiet = false
 
     /** The item playing, where it counts as watched ([dev.nitrate.core.playback.PlaybackMoments.watchedAtMs]) and its length; noted while it plays. */
@@ -1457,17 +1457,17 @@ class PlaybackSession(
     private fun stopAt(itemId: String, positionMs: Long): Long =
         watchedAt?.takeIf { it.first == itemId && positionMs >= it.second && positionMs < it.third }?.third ?: positionMs
 
-    /** Where a recap clip stops (null: play to the end). */
+    /** Where a "Watch from here" stretch stops (null: play to the end). */
     private var clipEndMs: Long? = null
 
     /**
-     * Plays a recap clip: [itemId] from [startMs] to [endMs], then ends. It isn't reported, so the
+     * Plays a "Watch from here" stretch: [itemId] from [startMs] to [endMs], then ends. It isn't reported, so the
      * user's watch history and resume points don't change, and nothing plays on after it.
      */
     fun loadClip(itemId: String, startMs: Long, endMs: Long) {
         quiet = true
         clipEndMs = endMs
-        log("Recap clip $startMs–$endMs")
+        log("Stretch $startMs–$endMs")
         load(itemId, fromStart = false, startMs = startMs, nextPart = true)
         scope.launch {
             while (isActive) {
@@ -1487,7 +1487,7 @@ class PlaybackSession(
         log("Load $itemId (fromStart=$fromStart, startMs=$startMs${if (nextPart) ", next part" else ""})")
         if (!nextPart) remainingParts = emptyList()
         pendingItem = itemId to (startMs ?: 0)
-        // A recap clip is this device's own, even in a watch-together group.
+        // A "Watch from here" stretch is this device's own, even in a watch-together group.
         group?.takeIf { !quiet }?.let { g ->
             // Watching together: the group decides where everyone starts.
             g.attach(syncPlayer, itemId, startMs ?: 0)
@@ -1679,7 +1679,7 @@ class PlaybackSession(
         _plan.value = p
         applyFrameRateHint()
         // The server had to convert it for this device: the household's admins hear about it
-        // (Companion "problems", once per title per run; never for test or recap clips).
+        // (Companion "problems", once per title per run; never for test or "Watch from here").
         if (p.method == PlayMethod.TRANSCODE && localProgress == null && clipEndMs == null) {
             scope.launch { runCatching { server.reportProblem(p.itemId, failed = false, reason = p.transcodeReasons.joinToString(", ").ifEmpty { null }) } }
         }

@@ -148,7 +148,7 @@ class DesktopPlayerTest {
         setContent {
             NitrateTheme {
                 val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
-                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null, onCatchUp = null)
             }
         }
         waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("Lyrics")).fetchSemanticsNodes().isNotEmpty() }
@@ -175,7 +175,7 @@ class DesktopPlayerTest {
         setContent {
             NitrateTheme {
                 val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
-                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null, onCatchUp = null)
             }
         }
         waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
@@ -229,7 +229,7 @@ class DesktopPlayerTest {
         setContent {
             NitrateTheme {
                 val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
-                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null, onCatchUp = null)
             }
         }
         waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
@@ -261,7 +261,7 @@ class DesktopPlayerTest {
         setContent {
             NitrateTheme {
                 val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
-                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null, onCatchUp = null)
             }
         }
         fun up() = onAllNodes(hasContentDescription("Pause")).fetchSemanticsNodes().isNotEmpty()
@@ -289,7 +289,7 @@ class DesktopPlayerTest {
         setContent {
             NitrateTheme {
                 val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
-                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null, onCatchUp = null)
             }
         }
         waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasContentDescription("Pause")).fetchSemanticsNodes().isNotEmpty() }
@@ -332,7 +332,7 @@ class DesktopPlayerTest {
             setContent {
                 NitrateTheme {
                     val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
-                    DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+                    DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null, onCatchUp = null)
                 }
             }
             waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("Full size")).fetchSemanticsNodes().isNotEmpty() }

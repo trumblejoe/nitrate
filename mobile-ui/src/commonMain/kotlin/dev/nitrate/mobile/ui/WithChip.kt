@@ -63,7 +63,7 @@ import org.jetbrains.compose.resources.stringResource
  * Who this playback is watched with (the player's group button and its panel's top line): made once per player, told as each
  * item starts and where it's got to (what's played to the end counts for whoever's in the room), and
  * it steers [groupChat] to the group it counts for. Null when [enabled] is false (downloads offline,
- * recap clips, test plays).
+ * "Watch from here", test plays).
  */
 @Composable
 fun rememberWatchCompany(

@@ -36,7 +36,7 @@ import dev.nitrate.tv.R
 /**
  * This player's part in the device's Group Watch Session, while it plays the session's part:
  * held at the start until the countdown ends, reporting where it is, the others' pauses and jumps
- * offered as notices (null outside a session, in recap clips and test plays). Leaving the player
+ * offered as notices (null outside a session, in "Watch from here" and test plays). Leaving the player
  * (or moving on to another item) leaves the session.
  */
 @Composable

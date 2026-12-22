@@ -146,15 +146,18 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable data class CustomPageRoute(val pageId: String, val editNow: Boolean = false)
 
 /** [queue] is comma-separated item ids to play after [itemId]; [local] plays the downloaded file. */
-/** [clipEndMs] >= 0: a recap clip from [startMs] to there, not reported to the server. */
+/** [clipEndMs] >= 0: a stretch ("Watch from here" in Catch up) from [startMs] to there, not reported to the server. */
 @Serializable data class PlayerRoute(
     val itemId: String, val fromStart: Boolean = false, val queue: String = "", val local: Boolean = false, val startMs: Long = -1, val clipEndMs: Long = -1,
     /** A test play from the playback overview; [queue] then holds the titles still to test. */
     val test: Boolean = false,
 )
 
-/** "Last time": the recap in [AppContainer.pendingRecap], before playing on. */
-@Serializable object RecapRoute
+/** Where the player carries on after Catch up, kept with its place in the back stack. */
+private const val RESUME_AT = "resume_at"
+
+/** Catch up: pictures from what was last watched, for [AppContainer.catchUpAsk]. */
+@Serializable object CatchUpRoute
 
 /** Reading a comic from a Books library. */
 @Serializable data class ComicRoute(val itemId: String)
@@ -191,6 +194,9 @@ class AppActions(
 ) {
     /** The same, with a row's own handling of its cards. */
     fun withCards(cards: TogetherCards) = AppActions(container, nav, scope, playAt, play, cards, beforeSending, tag)
+
+    /** [item] as playing it from this page would have it: a watch group's, on that group's page. */
+    fun asPlayed(item: MediaItem): MediaItem = tag(item)
 
     /**
      * For a details page opened from watch group [groupId]'s card (null: opened any other way, this
@@ -350,7 +356,6 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
 
         val cast = dev.nitrate.mobile.platform.rememberCast()
 
-        // Resuming after a break: the "Last time" recap first, when one is due.
         suspend fun go(target: dev.nitrate.core.model.MediaItem, fromStart: Boolean) {
             // A book opens in the reader, from wherever Play was pressed.
             if (target.kind == dev.nitrate.core.model.ItemKind.BOOK) return nav.navigate(ComicRoute(target.id))
@@ -378,8 +383,9 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 val at = album.indexOfFirst { it.id == target.id }
                 return if (at >= 0) listening.play(album, at) else listening.play(listOf(target))
             }
-            val recap = if (fromStart) null else container.recapBefore(target)
-            if (recap != null) nav.navigate(RecapRoute) else nav.navigate(playerRoute(target.id, fromStart))
+            // After a break, the player offers Catch up (looked for without holding the play up).
+            container.startingPlay(target, resuming = !fromStart)
+            nav.navigate(playerRoute(target.id, fromStart))
         }
 
         // Telling another device to play (Play on…, the remote): the same guards, asked on the phone first.
@@ -580,7 +586,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 CatalogReaderScreen(actions, route.catalogId, catalogJson.decodeFromString(dev.nitrate.core.catalogs.CatalogBook.serializer(), route.book), onExit = { nav.popBackStack() })
             }
             screen<WatchPartnersRoute> { WatchPartnersScreen(actions) }
-            screen<RecapRoute> { RecapScreen(actions) }
+            screen<CatchUpRoute> { CatchUpScreen(actions) }
             screen<ComicRoute> { entry -> ComicReaderScreen(
                     actions, entry.toRoute<ComicRoute>().itemId, onExit = { nav.popBackStack() },
                     onNext = { id -> nav.navigate(ComicRoute(id)) { popUpTo<ComicRoute> { inclusive = true } } },
@@ -642,9 +648,14 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     itemId = route.itemId,
                     fromStart = route.fromStart,
                     local = route.local,
-                    startMs = route.startMs.takeIf { it >= 0 },
+                    // Back from Catch up: on from where it was left.
+                    startMs = entry.savedStateHandle.get<Long>(RESUME_AT) ?: route.startMs.takeIf { it >= 0 },
+                    onCatchUp = if (route.clipEndMs < 0 && !route.test && !route.local) { at ->
+                        entry.savedStateHandle[RESUME_AT] = at
+                        nav.navigate(CatchUpRoute)
+                    } else null,
                     clipEndMs = route.clipEndMs.takeIf { it >= 0 },
-                    // Playlists queue their own next item; single episodes get Up Next (not a recap clip).
+                    // Playlists queue their own next item; single episodes get Up Next (not a "Watch from here" stretch).
                     onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> nav.popBackStack(); guarded(next, false, null, container.upNextOrigin(next)) } else null,
                     onExit = { nav.popBackStack() },
                     onEnded = {

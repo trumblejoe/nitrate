@@ -37,6 +37,8 @@ import kotlinx.serialization.Serializable
 @Serializable internal data class LinesStatusDto(val titles: Int = 0, val lines: Long = 0, val enabled: Boolean = true)
 @Serializable internal data class DiaryPostDto(val itemId: String, val watchedAt: Long?, val rating: Int?, val note: String?)
 @Serializable internal data class DiaryEditDto(val rating: Int?, val note: String?, val watchedAt: Long?)
+@Serializable internal data class TitleLineDto(val startMs: Long, val endMs: Long, val text: String)
+
 @Serializable internal data class SpokenLineDto(
     val itemId: String,
     val kind: String = "Movie",
@@ -69,6 +71,9 @@ internal class JellyfinDiary(private val client: JellyfinClient) {
     suspend fun delete(id: String) {
         call { client.http.delete(client.url("Nitrate", "Diary", id)) { with(client) { auth() } } }
     }
+
+    suspend fun titleLines(itemId: String, language: String?): List<dev.nitrate.core.playback.Cue> =
+        client.get("Nitrate", "Lines", itemId, query = mapOf("language" to language)).decode<List<TitleLineDto>>().map { dev.nitrate.core.playback.Cue(it.startMs, it.endMs, it.text) }
 
     suspend fun searchLines(query: String, limit: Int): List<SpokenLine> = try {
         client.get("Nitrate", "Lines", query = mapOf("query" to query, "limit" to "$limit")).decode<List<SpokenLineDto>>().map { d ->

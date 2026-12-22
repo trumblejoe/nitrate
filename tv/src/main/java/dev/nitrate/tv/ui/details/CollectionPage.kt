@@ -161,7 +161,7 @@ internal fun CollectionPage(
                 val first = ordered.firstOrNull { !it.isMissing }
                 if (canContinue && next != null) {
                     Button(onClick = { onPlay(next, false) }, modifier = Modifier.focusRequester(playFocus)) {
-                        Text(stringResource(R.string.collection_page_continue, dev.nitrate.core.recap.Recaps.label(next).text()))
+                        Text(stringResource(R.string.collection_page_continue, dev.nitrate.core.recap.CatchUps.label(next).text()))
                     }
                     OutlinedButton(onClick = { first?.let { onPlay(it, true) } }, enabled = first != null) { Text(stringResource(R.string.collection_page_play_in_order)) }
                 } else {
@@ -337,7 +337,7 @@ private fun CollectionLook(
                             dev.nitrate.showviews.look.LookButtonBar(dev.nitrate.tv.ui.components.LocalCentred.current, choices = {}) {
                                 dev.nitrate.showviews.look.LookWrapping(gap = 6.dp) {
                                     if (canContinue && next != null) BrightButton(
-                                        stringResource(R.string.collection_page_continue, dev.nitrate.core.recap.Recaps.label(next).text()),
+                                        stringResource(R.string.collection_page_continue, dev.nitrate.core.recap.CatchUps.label(next).text()),
                                         dev.nitrate.core.details.LookPages.left(next, next.user.positionMs)?.text(), focus = playFocus,
                                     ) { onPlay(next, false) }
                                     else BrightButton(stringResource(R.string.collection_page_play_in_order), null, enabled = first != null, focus = playFocus) { first?.let { onPlay(it, true) } }

@@ -142,6 +142,9 @@ private val DIALOG_PANELS = setOf(Panel.AUDIO, Panel.SUBTITLES, Panel.FIX)
 private const val WITH_KEY = "with"
 private const val CHAT_KEY = "chat"
 
+/** How long Catch up is offered as something starts. */
+private const val CATCH_UP_SHOWN_MS = 12_000L
+
 /** Keys that, with the controls hidden, only bring them back. */
 private val WAKE_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
@@ -177,7 +180,7 @@ fun PlayerScreen(
      * reached, and the chat panel writes new ones here (Companion `notes`; live in a SyncPlay group too).
      */
     groupChat: dev.nitrate.core.companion.TimelineChat? = null,
-    /** A recap clip: plays from [startMs] to here, unreported, then ends. */
+    /** A stretch from [startMs] to here ("Watch from here" in Catch up), unreported, then it ends. */
     clipEndMs: Long? = null,
     /** The user's audio-description preference. */
     describedAudio: suspend () -> Boolean = { false },
@@ -185,12 +188,14 @@ fun PlayerScreen(
     onPlayNext: ((MediaItem) -> Unit)? = null,
     /** Plays an extra (trailer, featurette…) on top of this, coming back to where this was (null: no extras strip). */
     onPlayExtra: ((MediaItem, Long) -> Unit)? = null,
+    /** Opens Catch up over this, given where to carry on from afterwards (null: not offered). */
+    onCatchUp: ((Long) -> Unit)? = null,
     /** "Still watching?" (episodes rolling on with nothing pressed), and putting things back. */
     stillWatching: dev.nitrate.core.playback.StillWatching? = null,
     stillWatchingRewind: ((dev.nitrate.core.playback.StillWatching.Rewind?, (MediaItem?) -> Unit) -> Unit)? = null,
     /**
      * A test play from the playback overview: [TestPlay.PLAY_MS] of the title a few minutes in,
-     * unreported (like a recap clip), then its trail is handed here before the player leaves.
+     * unreported (like "Watch from here"), then its trail is handed here before the player leaves.
      */
     testPlay: ((dev.nitrate.core.playback.TestPlayResult) -> Unit)? = null,
     /** The playlist this title is being watched through, if any, and what follows it there (`PlaylistPlaying.contextOf`). */
@@ -488,7 +493,7 @@ fun PlayerScreen(
     }
 
     // Extras (the title's, else its show's) and what it sits among: the season's episodes, or the
-    // films of its collection. Not in easy mode, recap clips or (for extras) a watch-together group.
+    // films of its collection. Not in easy mode, "Watch from here" or (for extras) a watch-together group.
     val extras by androidx.compose.runtime.produceState(emptyList<MediaItem>(), item?.id, easy) {
         val i = item
         value = if (i == null || easy || clipEndMs != null || onPlayExtra == null) emptyList() else runCatching {
@@ -561,7 +566,7 @@ fun PlayerScreen(
         }
     }
     // Skip intro / Skip recap: shown on entering one for 10 s by itself, and whenever the controls are up
-    // while it lasts. Not in recap clips or test plays.
+    // while it lasts. Not in a "Watch from here" stretch or test plays.
     val skippableNow by remember(segments) {
         derivedStateOf { dev.nitrate.core.playback.PlaybackMoments.skippable(segments, position)?.takeIf { skipLabel(it) != null } }
     }
@@ -630,7 +635,16 @@ fun PlayerScreen(
     val showRepackage = skipOffer && !showLower && !showUpNext && !showSkip && creditAction == null && panel == Panel.NONE && person == null && stillAsk == null
     // The picture stuttering: "Convert this time" and the lasting fix, likewise.
     val showStutter = stutterOffer != null && !showLower && !showRepackage && !showUpNext && !showSkip && creditAction == null && panel == Panel.NONE && person == null && stillAsk == null
-    val actionShowing = showUpNext || showSkip || creditAction != null || showLower || showRepackage || showStutter
+    // Started after a break: "Last watched 6 weeks ago · Catch up" for a moment, likewise (never with others watching).
+    val catchUpOffer = watchGroups?.catchUpOffer?.collectAsState()?.value?.takeIf { it.next.id == item?.id && onCatchUp != null && sessionPlayback == null && syncGroup == null }
+    val showCatchUp = catchUpOffer != null && !showLower && !showRepackage && !showStutter && !showUpNext && !showSkip && creditAction == null && panel == Panel.NONE && person == null && stillAsk == null
+    var catchUpFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(catchUpOffer) {
+        if (catchUpOffer == null) return@LaunchedEffect
+        delay(CATCH_UP_SHOWN_MS)
+        watchGroups?.catchUpOffered()
+    }
+    val actionShowing = showUpNext || showSkip || creditAction != null || showLower || showRepackage || showStutter || showCatchUp
     var actionSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     // What the subtitle view was last styled with (a plain holder: not state, nothing redraws for it).
     val subtitleLook = remember { arrayOfNulls<Any>(1) }
@@ -670,6 +684,7 @@ fun PlayerScreen(
             showLower -> { session.dismissLowerQuality(); refocus() }
             showRepackage -> { session.dismissSkipOffer(); refocus() }
             showStutter -> { session.dismissStutter(); refocus() }
+            showCatchUp && catchUpFocused -> { watchGroups?.catchUpOffered(); catchUpFocused = false; refocus() }
             skipSegment != null && skipFocused -> { skipFaded = skipSegment; skipFocused = false; refocus() }
             // The same whether playing or paused: Back hides the controls, then leaves.
             controlsVisible -> { controlsVisible = false; runCatching { rootFocus.requestFocus() } }
@@ -678,7 +693,7 @@ fun PlayerScreen(
     }
     BackHandler { goBack() }
 
-    // Home while playing: on in a corner window (not for recap clips or test plays).
+    // Home while playing: on in a corner window (not for "Watch from here" or test plays).
     val inPip by rememberTvPictureInPicture(player, settingsNow.pictureInPicture && clipEndMs == null)
     // Out of sight (Home without the small window, or the small window closed): pause, never play on unseen.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -1011,6 +1026,20 @@ fun PlayerScreen(
         }
         // Gone while it had focus (faded or its part ended): focus goes back where it belongs.
         LaunchedEffect(showSkip) { if (!showSkip && skipFocused) { skipFocused = false; refocus() } }
+
+        if (showCatchUp && catchUpOffer != null) {
+            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) { Reading({ rootFocused }) { rootHasIt -> CatchUpBanner(
+                catchUpOffer,
+                // As Skip intro: only when nothing else is in use.
+                takeFocus = rootHasIt,
+                onCatchUp = {
+                    watchGroups?.openingCatchUp(catchUpOffer.next, catchUpOffer.playlistId, overPlayer = true)
+                    onCatchUp?.invoke(player.currentPosition)
+                },
+                onFocus = { catchUpFocused = it },
+            ) } }
+        }
+        LaunchedEffect(showCatchUp) { if (!showCatchUp && catchUpFocused) { catchUpFocused = false; refocus() } }
 
         if (showRepackage) {
             ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {

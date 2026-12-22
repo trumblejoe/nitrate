@@ -38,12 +38,16 @@
     <string name="confirm_change_using_default">Pages using the default layout change too: %1$s.</string>
     <string name="confirm_change_keeping_own">Pages with their own layout keep it: %1$s.</string>
 
-    <!-- RecapScreen -->
-    <string name="recap_heading">Last time</string>
-    <string name="recap_where_since">%1$s · you last watched %2$s</string>
-    <string name="recap_play">Play %1$s</string>
-    <string name="recap_watch_ending">Watch the ending of %1$s (%2$d min)</string>
-    <string name="recap_watched_since">Watched %1$s</string>
+    <!-- CatchUpScreen -->
+    <string name="catch_up">Catch up</string>
+    <string name="catch_up_last_watched">Last watched %1$s</string>
+    <string name="catch_up_play">Play %1$s</string>
+    <string name="catch_up_watch_from">Watch from here</string>
+    <string name="catch_up_line">“%1$s”</string>
+    <string name="catch_up_picture">Picture at %1$s</string>
+    <string name="catch_up_picture_line">Picture at %1$s: %2$s</string>
+    <string name="catch_up_nothing">There is nothing to catch up on yet.</string>
+    <string name="catch_up_no_pictures">No pictures are available for this title.</string>
 
     <!-- BounceView -->
     <string name="bounce_view_previous">◀ Previous %1$d</string>

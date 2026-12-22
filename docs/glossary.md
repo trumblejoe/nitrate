@@ -32,7 +32,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Next Up** | Jellyfin's row of the next episode of each show | Next up, Up next | `home/next_up` |
 | **Up next** | What plays after this one: the card at the end of an episode, the listening queue | Next Up (that's the row) | `UpNext`, `PlaybackMoments.upNextAtMs` |
 | **Watch order** | The order a show's episodes and placed specials play in | Viewing order | `EpisodeOrder` |
-| **Recap** | "Last time" before resuming | | `RecapRoute` |
+| **Catch up** | Pictures and lines from what was last watched, flipped through before carrying on | Recap, Last time (a **recap** is the part of an episode Skip recap skips) | `CatchUps`, `CatchUpRoute` |
 
 ## Watching with other people
 

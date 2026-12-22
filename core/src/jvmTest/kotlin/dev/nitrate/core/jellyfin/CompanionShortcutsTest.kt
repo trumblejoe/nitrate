@@ -125,4 +125,12 @@ class CompanionShortcutsTest {
         features = "[]"
         assertTrue(client().themeSong("show")!!.url.contains("/Audio/"))
     }
+
+    @Test fun catchUpsPicturesComeFromTheCompanionWhereItTakesThem() = runBlocking {
+        assertEquals(null, client().stillUrl("5".repeat(32), 61_000, 1280))
+        assertEquals(null, client().titleLines("5".repeat(32), "eng"))
+        features = """["stills","titlelines"]"""
+        val url = client().stillUrl("5".repeat(32), 61_000, 1280)!!
+        assertTrue(url, url.contains("/Nitrate/Stills/${"5".repeat(32)}?") && "at=61000" in url && "width=1280" in url)
+    }
 }

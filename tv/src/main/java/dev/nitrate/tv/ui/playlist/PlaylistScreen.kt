@@ -93,9 +93,10 @@ fun PlaylistScreen(
     onOpen: (MediaItem) -> Unit,
     /** Leaves the page after the playlist was deleted. */
     onDeleted: () -> Unit = {},
-    /** In story order: carries on from [next] (with a "Last time" recap when due). Null: no story-order switch. */
+    /** In story order: carries on from [next]. Null: no story-order switch. */
     onContinue: ((playlist: MediaItem, next: MediaItem, rest: List<MediaItem>) -> Unit)? = null,
     /** Marks the playlist in story order, or not. */
+    onCatchUp: ((playlist: MediaItem, next: MediaItem) -> Unit)? = null,
     onStoryOrder: ((playlistId: String, on: Boolean) -> Unit)? = null,
     /**
      * A video playlist: plays [item] as part of it, so it carries on in the playlist's order (Up Next,
@@ -194,8 +195,8 @@ fun PlaylistScreen(
             facts = listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
             status = status,
             main = when {
-                canContinue -> stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(next!!).text()) to { onPlayFrom!!(pl, next) }
-                storyContinue -> stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(storyNext!!).text()) to { onContinue!!(pl, storyNext, list.dropWhile { it.id != storyNext.id }) }
+                canContinue -> stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.CatchUps.label(next!!).text()) to { onPlayFrom!!(pl, next) }
+                storyContinue -> stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.CatchUps.label(storyNext!!).text()) to { onContinue!!(pl, storyNext, list.dropWhile { it.id != storyNext.id }) }
                 else -> null
             },
             playAll = (if (video) stringResource(R.string.playlist_screen_play_from_start) else stringResource(R.string.playlist_screen_play_all)) to { if (list.isNotEmpty()) { if (video) onPlayFrom!!(pl, list.first()) else onPlayQueue(list) } },
@@ -284,10 +285,10 @@ fun PlaylistScreen(
                 val storyNext = list.firstOrNull { !it.user.played }
                 val storyContinue = !video && inOrder && storyNext != null && storyNext != list.first() && onContinue != null
                 if (canContinue) {
-                    Button(onClick = { onPlayFrom!!(pl, next!!) }, modifier = Modifier.focusRequester(playFocus)) { Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(next!!).text())) }
+                    Button(onClick = { onPlayFrom!!(pl, next!!) }, modifier = Modifier.focusRequester(playFocus)) { Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.CatchUps.label(next!!).text())) }
                 } else if (storyContinue) {
                     Button(onClick = { onContinue!!(pl, storyNext!!, list.dropWhile { it.id != storyNext.id }) }, modifier = Modifier.focusRequester(playFocus)) {
-                        Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(storyNext!!).text()))
+                        Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.CatchUps.label(storyNext!!).text()))
                     }
                 }
                 val playAll: () -> Unit = { if (video) onPlayFrom!!(pl, list.first()) else onPlayQueue(list) }
@@ -343,6 +344,10 @@ fun PlaylistScreen(
             Text(pl.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
             ListItem(selected = false, onClick = { more = false; editing = !editing }, headlineContent = { Text(if (editing) stringResource(R.string.playlist_screen_done_editing) else stringResource(R.string.playlist_screen_edit)) },
                 modifier = Modifier.focusRequester(first))
+            // Pictures from what was last watched here, before carrying on.
+            if (onCatchUp != null && next != null && dev.nitrate.core.recap.CatchUps.lastWatched(all, next) != null) ListItem(
+                selected = false, onClick = { more = false; onCatchUp(pl, next) }, headlineContent = { Text(stringResource(R.string.catch_up)) },
+            )
             if (onStoryOrder != null) ListItem(
                 selected = false, onClick = { onStoryOrder(pl.id, !inOrder) },
                 headlineContent = { Text(stringResource(R.string.playlist_screen_story_order)) },

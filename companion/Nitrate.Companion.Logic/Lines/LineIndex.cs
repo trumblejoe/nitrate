@@ -162,6 +162,35 @@ public sealed class LineIndex : IDisposable
         return all.Where(c => c.Language == language).ToList();
     }
 
+    /// <summary>
+    /// Everything said in a title, songs left out, for Catch up: in [language] when it has at least half
+    /// the lines of its fullest language (a track of signs alone doesn't count), else in the fullest one.
+    /// </summary>
+    public IReadOnlyList<LineCue> Said(Guid itemId, string? language)
+    {
+        var all = new List<(string? Language, LineCue Cue)>();
+        lock (_lock)
+        {
+            using var cmd = _db.CreateCommand();
+            cmd.CommandText = "SELECT lang, start, finish, text, marks FROM cues WHERE item = $i ORDER BY start";
+            cmd.Parameters.AddWithValue("$i", Key(itemId));
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                all.Add((r.IsDBNull(0) ? null : r.GetString(0), new LineCue(r.GetInt64(1), r.GetInt64(2), r.GetString(3), (CueMarks)r.GetInt32(4))));
+            }
+        }
+
+        var byLanguage = all.GroupBy(c => c.Language ?? string.Empty).OrderByDescending(g => g.Count()).ToList();
+        if (byLanguage.Count == 0)
+        {
+            return Array.Empty<LineCue>();
+        }
+
+        var wanted = byLanguage.FirstOrDefault(g => string.Equals(g.Key, language, StringComparison.OrdinalIgnoreCase) && g.Count() * 2 >= byLanguage[0].Count());
+        return (wanted ?? byLanguage[0]).Select(c => c.Cue).Where(c => !c.Marks.HasFlag(CueMarks.Sung)).ToList();
+    }
+
     /// <summary>Whether [itemId]'s subtitles are indexed at all.</summary>
     public bool Indexed(Guid itemId)
     {

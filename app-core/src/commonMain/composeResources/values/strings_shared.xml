@@ -2392,8 +2392,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="scope_profile">Your display profile</string>
     <string name="scope_everywhere">All your devices</string>
     <!-- Settings search: two names in quotes -->
-    <string name="ssearch_last_time_recaps">"Last time" recaps</string>
-    <string name="ssearch_last_time_recaps_find">recap previously catch up days</string>
+    <string name="ssearch_last_time_recaps">Catch up after a break</string>
+    <string name="ssearch_last_time_recaps_find">recap last time previously catch up break days story pictures</string>
     <string name="ssearch_still_watching">"Still watching?"</string>
     <string name="ssearch_still_watching_find">are you still watching sleep autoplay</string>
     <!-- Library health: checks, fixes and findings -->
@@ -3803,12 +3803,15 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="child_more_hour">1 hour</string>
     <string name="child_more_until_morning">No limits until morning</string>
     <string name="child_your_child">your child</string>
-    <!-- Recaps -->
+    <!-- Catch up -->
     <string name="recap_today">today</string>
     <string name="recap_yesterday">yesterday</string>
-    <string name="recap_you_are_on">You are on S%1$d E%2$d</string>
-    <string name="recap_this_show">This show</string>
-    <string name="recap_next">Next: %1$s</string>
+    <string name="catch_up_episode">S%1$d:E%2$d</string>
+    <string name="catch_up">Catch up</string>
+    <string name="catch_up_with">Catch up · %1$s</string>
+    <string name="catch_up_before">Catch up before %1$s</string>
+    <string name="catch_up_facts">%1$s · Watched %2$s · %3$s</string>
+    <string name="catch_up_facts_undated">%1$s · %2$s</string>
     <string name="recap_episode_label">S%1$d E%2$d · %3$s</string>
     <plurals name="recap_days_ago">
         <item quantity="one">%1$d day ago</item>

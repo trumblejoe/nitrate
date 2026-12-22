@@ -147,7 +147,7 @@ internal fun CollectionPage(actions: AppActions, collection: MediaItem, contents
                         Text(status.line.text(), style = MaterialTheme.typography.labelLarge)
                     }
                     if (canContinue && next != null) {
-                        PillButton(stringResource(Res.string.collection_page_continue, dev.nitrate.core.recap.Recaps.label(next).text()), Icons.Default.PlayArrow, primary = true,
+                        PillButton(stringResource(Res.string.collection_page_continue, dev.nitrate.core.recap.CatchUps.label(next).text()), Icons.Default.PlayArrow, primary = true,
                             onClick = { actions.play(next, false) }, modifier = Modifier.fillMaxWidth())
                     } else if (first != null) {
                         PillButton(stringResource(Res.string.collection_page_play_in_order), Icons.Default.PlayArrow, primary = true, onClick = { actions.play(first, true) }, modifier = Modifier.fillMaxWidth())
@@ -262,7 +262,7 @@ private fun CollectionLook(
                                 // Group or Individual: the collection's pill (in one of the user's groups).
                                 ViewingPill(actions, collection)
                                 if (canContinue && next != null) LookPlayButton(
-                                    stringResource(Res.string.collection_page_continue, dev.nitrate.core.recap.Recaps.label(next).text()),
+                                    stringResource(Res.string.collection_page_continue, dev.nitrate.core.recap.CatchUps.label(next).text()),
                                     dev.nitrate.core.details.LookPages.left(next, next.user.positionMs)?.text(), dev.nitrate.core.details.LookPages.progress(next),
                                 ) { actions.play(next, false) }
                                 else LookPlayButton(stringResource(Res.string.collection_page_play_in_order), null, null, enabled = first != null) { first?.let { actions.play(it, true) } }

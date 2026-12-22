@@ -64,8 +64,10 @@ expect fun PlayerScreen(
     startMs: Long? = null,
     /** Plays the following episode; null turns Up Next off (e.g. playlists, which queue their own). */
     onPlayNext: ((MediaItem) -> Unit)? = null,
-    /** A recap clip: plays from [startMs] to here, unreported, then ends. */
+    /** A stretch from [startMs] to here ("Watch from here" in Catch up), unreported, then it ends. */
     clipEndMs: Long? = null,
+    /** Opens Catch up over this, given where to carry on from afterwards; null: not offered. */
+    onCatchUp: ((Long) -> Unit)? = null,
     /** A test play from the playback overview: a short stretch, then what happened (Android; ignored elsewhere). */
     testPlay: ((dev.nitrate.core.playback.TestPlayResult) -> Unit)? = null,
 )

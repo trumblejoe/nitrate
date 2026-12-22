@@ -170,7 +170,7 @@
     <string name="settings_screen_display">Display</string>
     <string name="settings_screen_display_detail">Look, profile, what's shown</string>
     <string name="settings_screen_while_watching">While watching</string>
-    <string name="settings_screen_while_watching_detail">Credits, recaps, spoilers</string>
+    <string name="settings_screen_while_watching_detail">Credits, Catch up, spoilers</string>
     <string name="settings_screen_notifications">Notifications</string>
     <string name="settings_screen_not_signed_in">Not signed in</string>
     <string name="settings_screen_server">Server</string>
@@ -753,13 +753,18 @@
     <string name="details_parts_chapters">Chapters</string>
     <string name="details_parts_chapter">Chapter %1$d</string>
 
-    <!-- RecapScreen.kt: the recap before an episode -->
-    <string name="recap_screen_last_time">Last time</string>
-    <string name="recap_screen_where_since">%1$s · you last watched %2$s</string>
-    <string name="recap_screen_play">Play %1$s</string>
-    <string name="recap_screen_watch_ending">Watch the ending of %1$s (%2$d min)</string>
-    <string name="recap_screen_watched">Watched %1$s</string>
-    <string name="recap_screen_skip">Skip the recap</string>
+    <!-- CatchUpScreen.kt: pictures from what was last watched, and the player's offer of it -->
+    <string name="catch_up_screen_name">Catch up</string>
+    <string name="catch_up_screen_last_watched">Last watched %1$s</string>
+    <string name="catch_up_screen_play">Play %1$s</string>
+    <string name="catch_up_screen_watch_from">Watch from here</string>
+    <string name="catch_up_screen_line">“%1$s”</string>
+    <string name="catch_up_screen_picture">Picture at %1$s</string>
+    <string name="catch_up_screen_picture_line">Picture at %1$s: %2$s</string>
+    <string name="catch_up_screen_earlier">Earlier</string>
+    <string name="catch_up_screen_later">Later</string>
+    <string name="catch_up_screen_nothing">There is nothing to catch up on yet.</string>
+    <string name="catch_up_screen_no_pictures">No pictures are available for this title.</string>
 
     <!-- ArtRows.kt: artwork rows -->
     <string name="art_rows_watch">Watch</string>

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile
 
+import dev.nitrate.mobile.ui.CatchUpPrompt
 import dev.nitrate.core.words.Words
 
 import dev.nitrate.android.words.text
@@ -1024,7 +1025,30 @@ class ScreenshotTest {
     /** A collection's page: its artwork, how many are watched, Continue with the one under way, its titles in release order. */
     @Test fun collectionPage() = shoot("phone-collection") { DetailsScreen(it, "c1", null) }
 
-    @Test fun recap() = shoot("phone-recap", setup = { c -> c.pendingRecap = (c.server as dev.nitrate.testing.FakeServer).sampleRecap() }) { dev.nitrate.mobile.ui.RecapScreen(it) }
+    private fun fakeWithPictures(c: AppContainer) = (c.server as dev.nitrate.testing.FakeServer).apply { catchUpPictures = true }
+
+    /** What's said in the picture in front of Catch up. */
+    private fun catchUpLine() = compose.onAllNodes(androidx.compose.ui.test.hasText("“", substring = true)).fetchSemanticsNodes().first()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
+
+    /** Catch up: it opens on the last picture with what's said there; Earlier goes back one. */
+    @Test fun catchUp() = shoot("phone-catch-up", setup = { c -> c.openingCatchUp(fakeWithPictures(c).catchUpNext()) }, act = {
+        compose.onNodeWithText("Watch from here").assertExists()
+        compose.onNodeWithText("Play S2:E4").assertExists()
+        val before = catchUpLine()
+        compose.onNodeWithContentDescription("Earlier").performClick()
+        settle(1_500)
+        check(catchUpLine() != before) { "Earlier shows an earlier picture's line" }
+    }) { dev.nitrate.mobile.ui.CatchUpScreen(it) }
+
+    /** Offered in the player's corner as something starts after a break (the player's own corner, over a picture). */
+    @Test fun catchUpOffered() = shoot("phone-catch-up-offer", setup = { c -> c.startingPlay(fakeWithPictures(c).catchUpNext(), resuming = true) }, act = {
+        compose.onNodeWithText("Catch up").assertExists()
+    }) { actions ->
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+            CatchUpPrompt(actions.container, "s2e4", waiting = false) {}
+        }
+    }
 
     @Test fun licenses() = shoot("phone-licenses") { dev.nitrate.mobile.ui.LicensesScreen() }
 

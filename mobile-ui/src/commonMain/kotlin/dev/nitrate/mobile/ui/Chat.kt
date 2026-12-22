@@ -70,7 +70,7 @@ import org.jetbrains.compose.resources.getString
 /**
  * One playback's group chat (Companion `notes`, live in a Group Watch Session too): started once the
  * title is known (its notes loaded once), told where playback is about once a second, closed with
- * the player. Null for downloads played offline, recap clips and test plays.
+ * the player. Null for downloads played offline, "Watch from here" and test plays.
  */
 @Composable
 fun rememberGroupChat(actions: AppActions, itemId: String?, enabled: Boolean, positionMs: () -> Long): TimelineChat? {

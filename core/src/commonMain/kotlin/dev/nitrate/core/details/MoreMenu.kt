@@ -11,7 +11,7 @@ import dev.nitrate.core.words.words
 
 /** More's groups, in the order they're shown. */
 enum class MoreGroup(val label: Words) {
-    /** Where it belongs: its show, its season. */
+    /** Where it belongs (its show, its season) and where the user is in it (Catch up). */
     PLACES(words("more_group_places")),
     SAVE_AND_SHARE(words("more_group_share")),
     LOOK_AND_SOUND(words("more_group_look")),
@@ -22,6 +22,7 @@ enum class MoreGroup(val label: Words) {
 /** What More can offer, in the order shown within its group. */
 enum class MoreEntry(val group: MoreGroup) {
     PLACE(MoreGroup.PLACES),
+    CATCH_UP(MoreGroup.PLACES),
     ADD_TO_LIST(MoreGroup.SAVE_AND_SHARE),
     WATCH_GROUP(MoreGroup.SAVE_AND_SHARE),
     GROUP_NOTES(MoreGroup.SAVE_AND_SHARE),

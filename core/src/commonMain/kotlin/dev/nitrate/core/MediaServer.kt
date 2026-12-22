@@ -944,6 +944,9 @@ interface MediaServer {
     /** Lines said in films and episodes the user can see (Companion feature `lines`). */
     suspend fun searchLines(query: String, limit: Int = 40): List<dev.nitrate.core.lines.SpokenLine> = emptyList()
 
+    /** Everything said in [itemId], songs left out, in [language] where the Companion has it (feature `titlelines`); null without it. */
+    suspend fun titleLines(itemId: String, language: String?): List<dev.nitrate.core.playback.Cue>? = null
+
     suspend fun privacy(): dev.nitrate.core.partners.Privacy = unsupported()
 
     /** Makes this user private, or not (an admin's choice still holds). */
@@ -1269,6 +1272,9 @@ interface MediaServer {
     /** The directors and writers of [ids] (other credits left out), in one request: for Collage's lines. */
     suspend fun crewOf(ids: List<String>): Map<String, List<dev.nitrate.core.model.Person>> = emptyMap()
 
+    /** The actors of [ids] (their people ids, in billing order), in one request: for Catch up's choice of titles. */
+    suspend fun castOf(ids: List<String>): Map<String, List<String>> = emptyMap()
+
     /** The collections (box sets) [itemId] is in. */
     suspend fun collectionsOf(itemId: String): List<MediaItem> = emptyList()
 
@@ -1479,6 +1485,9 @@ interface MediaServer {
 
     /** One thumbnail sheet (needs [authorizationHeader]). */
     fun trickplaySheetUrl(itemId: String, info: TrickplayInfo, sheet: Int): String = unsupported()
+
+    /** A sharp picture from the video near [atMs], taken by the Companion (feature `stills`; needs [authorizationHeader]); null without it. */
+    suspend fun stillUrl(itemId: String, atMs: Long, width: Int): String? = null
 
     // ---- Downloads and offline watch state ----
     /** The item's first media source, with its streams and file size, for choosing a download. */

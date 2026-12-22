@@ -30,6 +30,8 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.ui)
             implementation(libs.coil.compose)
+            // Pictures that need the sign-in header (Catch up).
+            implementation(libs.coil.network.core)
             // Pins the lifecycle libraries Compose pulls in to the versions the apps use.
             implementation(libs.jb.lifecycle.runtime.compose)
         }
