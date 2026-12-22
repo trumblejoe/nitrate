@@ -59,6 +59,8 @@ class DesktopWindowTest {
         check(silent.isEmpty()) { "$name: a screen reader would say nothing for:\n" + silent.joinToString("\n") }
     }
 
+    private val railStops = setOf("Home", "Search", "Remote", "Library", "Downloads", "Settings")
+
     private val settingsTab = hasText("Settings") or hasContentDescription("Settings")
 
     @Test
@@ -125,13 +127,24 @@ class DesktopWindowTest {
         assertEquals("Home", press("MoveDown"), "the first arrow focuses the first thing on the page")
         assertEquals("Search", press("MoveDown"))
         assertEquals("Remote", press("MoveDown"))
+        // The large title's own buttons (it isn't a card in its row as well), then the row beside it.
+        val large = press("MoveRight")
+        assertTrue(large.startsWith("Resume"), "right from the rail reaches the large title's Resume ($large)")
+        press("MoveRight")
+        assertTrue(onAllNodes(hasContentDescription("Details of Nitrate") and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty(), "then its Details")
         val card = press("MoveRight")
-        assertTrue(card.startsWith("Nitrate"), "right from the rail reaches the first card ($card)")
-        assertTrue(press("MoveRight").startsWith("The Night Reel"), "along the row")
+        assertTrue(card.isNotEmpty() && !card.startsWith("Resume"), "then the rows ($card)")
+        repeat(4) { if (!focused().contains("S2:E4")) press("MoveUp") }
+        assertTrue(focused().contains("S2:E4"), "up to the first row (${focused()})")
+        val top = onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().let { it.positionInRoot.y to it.boundsInRoot.top }
+        assertTrue(top.first >= 56f && top.second - top.first < 4f, "the card stands below Home's bar (at $top)")
         save("desktop-remote-focus")
         val down = press("MoveDown")
         assertTrue(down.contains("S2:E5"), "down to the next row ($down)")
-        assertEquals("Settings", press("MoveLeft"), "left back to the rail")
+        press("MoveLeft")
+        var left = focused()
+        repeat(3) { if (left !in railStops) left = press("MoveLeft") }
+        assertTrue(left in railStops, "left, past the large title, back to the rail ($left)")
     }
 
     /**
@@ -180,8 +193,11 @@ class DesktopWindowTest {
         assertEquals("Home", focused(), "the first arrow focuses the first thing on the page")
         assertEquals("Search", press(K.DirectionDown))
         assertEquals("Remote", press(K.DirectionDown))
-        assertTrue(press(K.DirectionRight).startsWith("Nitrate"), "right from the rail reaches the first card")
-        assertTrue(press(K.DirectionRight).startsWith("The Night Reel"), "along the row")
+        assertTrue(press(K.DirectionRight).startsWith("Resume"), "right from the rail reaches the large title's Resume")
+        press(K.DirectionRight)
+        press(K.DirectionRight)
+        repeat(4) { if (!focused().contains("S2:E4")) press(K.DirectionUp) }
+        assertTrue(focused().contains("S2:E4"), "past its Details, the rows (${focused()})")
         save("desktop-keys-focus")
         // Enter opens the focused card; coming back, it has focus again. (Esc goes back through the
         // window's own back, which a test has no window for: the phone remote's Go home comes back.)

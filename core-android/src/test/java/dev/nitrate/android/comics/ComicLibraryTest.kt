@@ -77,7 +77,8 @@ class ComicLibraryTest {
 
     @Test fun streamsPagesFromThePluginAndReadsOfflineAfter() = runBlocking {
         var online = true
-        val asked = mutableListOf<String>()
+        // Two pages are fetched at a time.
+        val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
         val listing = dev.nitrate.core.comics.ComicListing(
             "rar",
             listOf(dev.nitrate.core.comics.ComicPageInfo("p1.png", 10, 20, 3), dev.nitrate.core.comics.ComicPageInfo("p2.png", 40, 20, 3), dev.nitrate.core.comics.ComicPageInfo("p3.jpg", 10, 20, 3)),

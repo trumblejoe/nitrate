@@ -324,7 +324,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         start = when {
             container.shouldPickProfile(state) -> ProfilesRoute
             // The same start as signing in: the account, what the Companion offers, watch groups, the live connection.
-            state == SessionState.VALID -> { container.onSignedIn(); appScope.launch { container.downloads.syncWatchState(); container.downloads.refreshSmart() }; MainRoute }
+            state == SessionState.VALID -> { container.onSignedIn(offerSetup = false); appScope.launch { container.downloads.syncWatchState(); container.downloads.refreshSmart() }; MainRoute }
             state == SessionState.UNREACHABLE -> OfflineRoute
             else -> ConnectRoute
         }
@@ -522,7 +522,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 OfflineScreen(
                     actions,
                     onOnline = {
-                        appScope.launch { container.onSignedIn(); container.downloads.syncWatchState(); container.downloads.refreshSmart() }
+                        appScope.launch { container.onSignedIn(offerSetup = false); container.downloads.syncWatchState(); container.downloads.refreshSmart() }
                         nav.navigate(MainRoute) { popUpTo(0) { inclusive = true } }
                     },
                     onSignedOut = { signedOut() },
