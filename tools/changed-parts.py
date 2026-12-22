@@ -17,7 +17,7 @@ BOTH = {".github/workflows/build.yml", "tools/changed-parts.py"}
 COMPANION_FILES = {"tools/companion-manifest.py"}
 NOT_ANDROID_PREFIXES = (
     "companion/", "iosApp/", ".github/workflows/ios.yml", ".github/workflows/release.yml", ".github/workflows/ios-release.yml", ".github/workflows/baseline-profiles.yml",
-    ".github/workflows/effect-clips.yml", ".github/actions/android-release-setup/",
+    ".github/workflows/effect-clips.yml", ".github/workflows/device-tests.yml", "tools/device-tests/", ".github/actions/android-release-setup/",
     "tools/changed-apps.py", "tools/test_changed_apps.py",
 )
 

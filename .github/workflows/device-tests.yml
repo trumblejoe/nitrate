@@ -1,0 +1,141 @@
+# The checks that drive the TV app with the remote's keys (docs/features/device-tests.md). Each night, when
+# main has changed, a whole run on an emulator against tools/live-server.sh's Jellyfin (pages, focus,
+# search, crashes); a change to the checks themselves is tried on any branch, the PC's script on Windows
+# too. What passes on main goes onto the fixed "device-tests" release, from where the owner's PC runs the
+# same checks on the real Fire TV when asked to (what an emulator can't say: decoders, HDR, speed).
+# GitHub never reaches the PC or the TV: a runner of one's own on a public repository could be made to run
+# anyone's code.
+name: Device tests
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'devicecheck/**'
+      - 'tv/src/main/java/dev/nitrate/tv/DeviceCheckDoor.kt'
+      - 'tools/device-tests/**'
+      - '.github/workflows/device-tests.yml'
+permissions:
+  contents: write
+concurrency:
+  group: device-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  script:
+    if: github.event_name != 'schedule'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/device-tests/test.ps1; exit $LASTEXITCODE
+      - name: PowerShell 7
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/device-tests/test.ps1; exit $LASTEXITCODE
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      go: ${{ steps.new.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Anything new?
+        id: new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          go=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            last=$(gh release download device-tests --pattern build.json --output - 2>/dev/null | jq -r .commit || true)
+            if [ "$last" = "$GITHUB_SHA" ]; then go=false; echo "::notice::Nothing new since the last test build."; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+      # No key given: signed with the public dev key (this build of Nitrate is only for the emulator).
+      - uses: ./.github/actions/android-release-setup
+        if: steps.new.outputs.go == 'true'
+        with:
+          channel: beta
+      - name: Build
+        if: steps.new.outputs.go == 'true'
+        run: |
+          # A version above every release's, so no update is offered over the checks.
+          NITRATE_VERSION_CODE=9999999 ./gradlew :tv:assembleRelease --console=plain
+          ./gradlew :devicecheck:assembleDebug --console=plain
+          mkdir dist
+          cp tv/build/outputs/apk/release/tv-release.apk dist/nitrate.apk
+          cp devicecheck/build/outputs/apk/debug/devicecheck-debug.apk dist/device-check-tests.apk
+          cp tools/device-tests/nitrate-device-tests.ps1 dist/
+          jq -n --arg commit "$GITHUB_SHA" --arg tests "$(sha256sum dist/device-check-tests.apk | cut -d' ' -f1)" \
+            '{commit: $commit, files: {"device-check-tests.apk": $tests}}' | tee dist/build.json
+      - uses: actions/upload-artifact@v4
+        if: steps.new.outputs.go == 'true'
+        with:
+          name: device-tests
+          path: dist
+          retention-days: 7
+
+  # A whole run as the PC does it, with an emulator for the TV.
+  emulator:
+    needs: build
+    if: needs.build.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: device-tests
+          path: dist
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Jellyfin 12.4 with the test library
+        env:
+          LIVE_SECONDS: "600"
+        run: tools/live-server.sh "$RUNNER_TEMP/jellyfin"
+      - name: Emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The same TV image and hardware as baseline-profiles.yml (which says why).
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          script: pwsh -NoProfile -File tools/device-tests/rehearse.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-results
+          path: rehearsal
+
+  publish:
+    needs: [script, build, emulator]
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' && needs.build.outputs.go == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: device-tests
+          path: dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Only the owner's token may create a release (release.yml says why); uploads need no more than ours.
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          gh release view device-tests >/dev/null 2>&1 || GH_TOKEN="$RELEASE_TOKEN" gh release create device-tests --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Device tests" --notes "The checks that drive Nitrate on a real TV, and the Windows script that runs them (docs/features/device-tests.md). Not for installing by hand."
+          # build.json last: it names the checks by checksum, so a PC never takes a half-changed set.
+          gh release upload device-tests dist/device-check-tests.apk dist/nitrate-device-tests.ps1 --clobber
+          gh release upload device-tests dist/build.json --clobber

@@ -12,6 +12,9 @@ class NitrateApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
+    /** Something the home screen, voice search, the remote or the device checks asked for; the UI takes it once signed in. */
+    val requests = kotlinx.coroutines.flow.MutableStateFlow<dev.nitrate.tv.ui.TvRequest?>(null)
+
     override fun onCreate() {
         super.onCreate()
         dev.nitrate.android.CrashNote.install(this, BuildConfig.VERSION_NAME)
