@@ -1,5 +1,19 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import dev.nitrate.mobile.ui.res.home_screen_previous_title
+import dev.nitrate.mobile.ui.res.home_screen_next_title
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,7 +114,8 @@ internal fun LargeTitle(titles: List<Pair<MediaItem, MediaRow>>, rowActions: App
     val ground = if (lightPage) scrim() else page
     // Over a light page the picture keeps its colour at the foot, rather than ending in a dark band.
     val foot = if (lightPage) 0.62f else 1f
-    AlwaysDark { Box(Modifier.fillMaxWidth().height(height)) {
+    val pointer = remember { MutableInteractionSource() }
+    AlwaysDark { Box(Modifier.fillMaxWidth().height(height).hoverable(pointer)) {
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id + ":" + it }) { i ->
             val item = items[i]
             val actions = actionsFor(titles[i].second)
@@ -141,18 +156,50 @@ internal fun LargeTitle(titles: List<Pair<MediaItem, MediaRow>>, rowActions: App
                 }
             }
         }
-        // Which one this is, when there's more than one.
-        if (items.size > 1) Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 25.dp).clearAndSetSemantics { },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(items.size) { i ->
-                val on = i == pager.currentPage
-                Box(Modifier.width(if (on) 18.dp else 5.dp).height(5.dp).background(Color.White.copy(alpha = if (on) 0.95f else 0.4f), if (on) RoundedCornerShape(3.dp) else CircleShape))
-            }
+        TitleTurns(pager, pointer, dotsUp = 25.dp) { on ->
+            Box(Modifier.width(if (on) 18.dp else 5.dp).height(5.dp).background(Color.White.copy(alpha = if (on) 0.95f else 0.4f), if (on) RoundedCornerShape(3.dp) else CircleShape))
         }
     } }
+}
+
+/**
+ * Which large title this is, as dots ([dot], lit for the one in front) [dotsUp] from the foot, when there's more than
+ * one. A finger swipes; a mouse can't, so a click on a dot goes to its title and, while the pointer ([pointer], the
+ * picture's own hover) is over the picture, an arrow at each side goes to the one before or after. Not stops for the
+ * arrow keys: the rows hold the same titles.
+ */
+@Composable
+internal fun BoxScope.TitleTurns(pager: PagerState, pointer: MutableInteractionSource, dotsUp: Dp, /** Where the picture's end fades out: the arrow there keeps clear of it. */ endFade: Dp = 0.dp, dot: @Composable (Boolean) -> Unit) {
+    val previous = stringResource(Res.string.home_screen_previous_title)
+    val next = stringResource(Res.string.home_screen_next_title)
+    if (pager.pageCount < 2) return
+    val scope = rememberCoroutineScope()
+    fun go(page: Int) { scope.launch { pager.animateScrollToPage(page) } }
+    val target = 24.dp
+    Row(
+        Modifier.align(Alignment.BottomCenter).padding(bottom = dotsUp - 8.dp).clearAndSetSemantics { }
+            // One place to click, each dot its share of it: nothing for a screen reader to stop at.
+            .pointerInput(pager.pageCount) { detectTapGestures { at -> go((at.x / size.width * pager.pageCount).toInt().coerceIn(0, pager.pageCount - 1)) } },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(pager.pageCount) { i ->
+            Box(Modifier.height(target).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) { dot(i == pager.currentPage) }
+        }
+    }
+    val over by pointer.collectIsHoveredAsState()
+    if (!over) return
+    val at = pager.targetPage
+    if (at > 0) TurnArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft, previous, Modifier.align(Alignment.CenterStart)) { go(at - 1) }
+    if (at < pager.pageCount - 1) TurnArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, next, Modifier.align(Alignment.CenterEnd).padding(end = endFade)) { go(at + 1) }
+}
+
+@Composable
+private fun TurnArrow(icon: ImageVector, spoken: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.padding(horizontal = 12.dp).focusProperties { canFocus = false }.size(44.dp).clip(CircleShape).background(LookColours.ButtonGlass)
+            .pressable(onClick).semantics { contentDescription = spoken },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
 }
 
 /** What a large title says: its main button, its Details button (spoken) and its line of facts. */

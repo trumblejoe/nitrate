@@ -344,6 +344,35 @@ class DesktopWindowTest {
         assertEquals("Play " + played.single().spokenTitle, label)
     }
 
+    /** Home's large title with a mouse, which can't swipe: an arrow at each side while the pointer is over it, and a click on a dot. */
+    @Test
+    fun theMouseTurnsTheLargeTitle() = runDesktopComposeUiTest(1280, 800) {
+        val c = container()
+        setContent { DesktopContent(c, MutableStateFlow(null), c.platform.cacheDir) }
+        val next = hasContentDescription("Next title")
+        val previous = hasContentDescription("Previous title")
+        fun there(m: androidx.compose.ui.test.SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+        /** The title in front: its Details button is the one on the picture (240 to 624 across). */
+        fun front(name: String) = onAllNodes(hasContentDescription("Details of $name")).fetchSemanticsNodes().any { it.boundsInRoot.left in 240f..600f && it.boundsInRoot.width > 40f }
+        waitUntil(timeoutMillis = 15_000) { front("Nitrate") }
+        waitForIdle()
+        assertTrue(!there(next) && !there(previous), "no arrows until the pointer's there")
+        onRoot().performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(400f, 300f)) }
+        waitUntil(timeoutMillis = 5_000) { there(next) }
+        assertTrue(!there(previous), "nothing before the first")
+        save("desktop-home-turn")
+        assertSpeaks("desktop-home-turn")
+        val at = onAllNodes(next).fetchSemanticsNodes().first().boundsInRoot.center
+        onRoot().performMouseInput { click(at) }
+        waitUntil(timeoutMillis = 5_000) { !front("Nitrate") && there(previous) }
+        waitForIdle()
+        save("desktop-home-turned")
+        // The first dot: back to the first title.
+        val foot = onAllNodes(hasText("Resume", substring = true)).fetchSemanticsNodes().map { it.boundsInRoot }.first { it.left in 240f..600f }.bottom
+        onRoot().performMouseInput { click(androidx.compose.ui.geometry.Offset(420f, foot + 20f)) }
+        waitUntil(timeoutMillis = 5_000) { front("Nitrate") }
+    }
+
     /** A right-click does what holding does; a left click still taps, and the right never counts as a tap. */
     @Test
     fun rightClickIsTheLongPress() = runDesktopComposeUiTest(400, 300) {

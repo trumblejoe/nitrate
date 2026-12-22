@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -206,12 +207,14 @@ fun BrowseLibrary(
     // Posters first (the default): the posters have the page, the focused title's name and facts on one line above them.
     val details = options.gridDetails ?: prefs.tvGridDetails
     val hurry = rememberHurry()
+    // The page opens on a title, never on the letters (left of the titles or above them, they'd be found first).
+    val afterTitles = Modifier.focusProperties { canFocus = lastFocused >= 0 }
     // The jump bar follows the sort (letters, decades, rating bands, how recently added); the Bouncing box keeps its own A–Z.
     val stops = remember(options.sort, options.descending) { dev.nitrate.core.pages.JumpBar.stops(options) }
     val letterPlace = if (stops.isNotEmpty() && options.view != BrowseView.BOUNCE) prefs.tvLetterBar.resolve(prefs.tvMenu) else null
     val lettersOnTop = letterPlace == dev.nitrate.core.pages.LetterBarPlace.TOP
-    // The grid's items before the titles: the bar (scrolling only) and the A–Z row (above).
-    val leading = if (lettersOnTop) 1 else 0
+    // The grid's items before the titles: the A–Z row above them (posters first keeps it over the grid, so the rows are sized to what's left).
+    val leading = if (lettersOnTop && details) 1 else 0
     val jumpTo: (String) -> Unit = { stop ->
         scope.launch {
             val index = vm.positionOfStop(stop) ?: return@launch
@@ -437,7 +440,7 @@ fun BrowseLibrary(
             else -> false
         }
     }) {
-    if (details && letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(start = 36.dp))
+    if (details && letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, afterTitles.padding(start = 36.dp))
     Column(Modifier.weight(1f).fillMaxHeight()) {
     bar()
     if (details) {
@@ -449,6 +452,7 @@ fun BrowseLibrary(
             )
         }
     } else if (options.view == BrowseView.GRID && !music) FocusedTitleLine(shown, PagePadding)
+    if (lettersOnTop && !details) Box(Modifier.padding(start = PagePadding, top = 4.dp).then(afterTitles).focusProperties { up = sortButton }) { JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo) }
     val aspect = if (options.view == BrowseView.LIST) null else if (music) 1f else if (options.view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
     WholeRows(
         grid, prefs.tvCardSpacing.dp, chosenColumns, options.columnsFor(options.view, music), aspect, PagePadding,
@@ -466,9 +470,9 @@ fun BrowseLibrary(
         verticalArrangement = Arrangement.spacedBy(spacing),
         modifier = gridSize,
     ) {
-        if (lettersOnTop) {
+        if (lettersOnTop && details) {
             item(key = "letters", span = { GridItemSpan(maxLineSpan) }) {
-                Box(Modifier.focusProperties { up = sortButton }) { JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo) }
+                Box(afterTitles.focusProperties { up = sortButton }) { JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo) }
             }
         }
         when {
@@ -520,9 +524,9 @@ fun BrowseLibrary(
     }
     }
 
-    if (details && letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(end = 36.dp))
+    if (details && letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, afterTitles.padding(end = 36.dp))
     }
-    if (!details && letterPlace != null && !lettersOnTop) JumpOverlay(letterPlace, hurry, stops, currentStop, stripFocus, { stripFocused = it }, jumpTo)
+    if (!details && letterPlace != null && !lettersOnTop) JumpOverlay(letterPlace, hurry, stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, afterTitles)
     }
     // What ⏪ ⏩ (or a number key) just did, for a moment.
     note?.let { (text, at) ->
@@ -573,18 +577,21 @@ internal fun JumpColumn(stops: List<dev.nitrate.core.pages.JumpStop>, current: S
     var inUse by remember { mutableStateOf(false) }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (inUse || showing) 1f else if (overlay) 0f else 0.5f, label = "jump")
     val narrow = stops.all { it.short }
+    // Words over the page: only as tall as they are, under the bar and the title's line, so they cover as little as they can.
+    val words = overlay && !narrow
     Column(
         // Kept inside the TV's overscan margins (the callers keep it 36 dp from the side).
-        modifier.fillMaxHeight().padding(vertical = 28.dp).width(if (narrow) 22.dp else 104.dp)
+        modifier.fillMaxHeight().padding(top = if (words) 100.dp else 28.dp, bottom = 28.dp).then(if (words) Modifier.wrapContentHeight(Alignment.Top) else Modifier)
+            .width(if (narrow) 22.dp else if (words) 92.dp else 104.dp)
             .onFocusChanged { inUse = it.hasFocus; onFocused(it.hasFocus) }.graphicsLayer { this.alpha = alpha }
-            .then(if (overlay) Modifier.background(Color(0xDB0E1014), RoundedCornerShape(if (narrow) 11.dp else 14.dp)) else Modifier),
-        verticalArrangement = Arrangement.spacedBy(if (narrow) 1.dp else 6.dp),
+            .then(if (overlay) Modifier.background(Color(if (words) 0xF50E1014 else 0xDB0E1014), RoundedCornerShape(if (narrow) 11.dp else 14.dp)) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (narrow || words) 1.dp else 6.dp),
     ) {
         val landing = current?.takeIf { c -> stops.any { it.key == c } } ?: stops.firstOrNull()?.key
         // A few short stops (ratings) get bigger type in the same width; a whole A–Z stays small to fit.
         val roomy = dev.nitrate.core.pages.JumpBar.roomy(stops)
         stops.forEach { stop ->
-            val m = (if (narrow) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(40.dp))
+            val m = (if (narrow) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(if (words) 34.dp else 40.dp))
                 .then(if (stop.key == landing) Modifier.focusRequester(focus) else Modifier)
             LetterKey(stop, lit = stop.key == current, m, small = true, roomy = roomy) { onStop(stop.key) }
         }

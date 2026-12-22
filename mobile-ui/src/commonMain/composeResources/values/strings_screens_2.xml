@@ -598,6 +598,8 @@
     <string name="home_screen_watch">Watch</string>
     <string name="home_screen_resume">Resume</string>
     <string name="home_screen_resume_left">Resume · %1$s</string>
+    <string name="home_screen_previous_title">Previous title</string>
+    <string name="home_screen_next_title">Next title</string>
     <string name="home_screen_details_of">Details of %1$s</string>
     <string name="home_screen_see_all">See all</string>
     <string name="home_screen_see_all_of">See all: %1$s</string>

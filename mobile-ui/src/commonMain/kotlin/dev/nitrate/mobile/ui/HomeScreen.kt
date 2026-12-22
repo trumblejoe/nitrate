@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -305,7 +307,8 @@ private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, rowActions: AppAct
     val together = LocalTogetherCards.current
     fun actionsFor(row: MediaRow) = if (together != null && row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS) rowActions.withCards(together) else rowActions
     // Its right edge melts into the page's colour rather than ending on a line beside the rows.
-    Box(modifier.fadeEnd()) { AlwaysDark { Box(Modifier.fillMaxSize()) {
+    val pointer = remember { MutableInteractionSource() }
+    Box(modifier.fadeEnd().hoverable(pointer)) { AlwaysDark { Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }) { page ->
             val item = items[page]
             val actions = actionsFor(titles[page].second)
@@ -342,14 +345,8 @@ private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, rowActions: AppAct
             style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.85f),
             modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBars).padding(start = ScreenPadding, top = 18.dp),
         )
-        // Which one this is, as dots, when there's more than one.
-        if (items.size > 1) Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = NavBarClearance - 8.dp).clearAndSetSemantics { },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            repeat(items.size) { i ->
-                Box(Modifier.size(if (i == pager.currentPage) 8.dp else 6.dp).background(Color.White.copy(alpha = if (i == pager.currentPage) 0.95f else 0.4f), androidx.compose.foundation.shape.CircleShape))
-            }
+        TitleTurns(pager, pointer, dotsUp = NavBarClearance - 8.dp, endFade = 44.dp) { on ->
+            Box(Modifier.size(if (on) 8.dp else 6.dp).background(Color.White.copy(alpha = if (on) 0.95f else 0.4f), androidx.compose.foundation.shape.CircleShape))
         }
     } } }
 }

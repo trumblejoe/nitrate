@@ -1006,6 +1006,37 @@ class TvScreenshotTest {
         check(moving > atRest + 500 && after < atRest + 100) { "the letters show only while moving: at rest $atRest, moving $moving, after $after" }
     }
 
+    /** Posters first in the setups that change its sizes and colours: two whole rows, the title's line whole above them, and the letters (or decades, rating bands) clear at the side. */
+    private fun postersFirstShot(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs, options: dev.nitrate.core.pages.BrowseOptions = dev.nitrate.core.pages.BrowseOptions()) =
+        shoot("tv-posters-first-$name", setup = { c ->
+            c.displaySettings.savePrefs("user-1", prefs)
+            c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
+            c.displaySettings.saveView("user-1", "browse/lib-movies", options)
+        }, act = {
+            settle(1_500)
+            check(focusedHasText("Arclight")) { "the page opens on its first title; focused: ${focusedNodes()}" }
+            // Whole posters only: the next row's top is cut off by the page's foot.
+            val tops = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+                .map { it.boundsInRoot }.filter { it.width in 150f..600f && it.height > it.width && it.bottom <= 1080f }.map { it.top.toInt() / 20 }.distinct()
+            check(tops.size == 2) { "two whole rows of posters, at ${tops.map { it * 20 }}" }
+            press("back")
+            settle(600)
+            check(!focusedHasText("Arclight") && somethingFocused()) { "Back goes to the letters; focused: ${focusedNodes()}" }
+        }) { c ->
+            WithMenu(c) {
+                dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-movies"), overlay = false) { insets ->
+                    dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}, insets = insets)
+                }
+            }
+        }
+    @Test fun postersFirstEasy() = postersFirstShot("easy", rowsLibrary.copy(easyMode = true))
+    @Test fun postersFirstPaper() = postersFirstShot("paper", rowsLibrary.copy(appTheme = dev.nitrate.core.look.AppTheme.PAPER))
+    @Test fun postersFirstLettersLeft() = postersFirstShot("letters-left", rowsLibrary.copy(tvLetterBar = dev.nitrate.core.pages.LetterBarPlace.LEFT))
+    @Test fun postersFirstLettersTop() = postersFirstShot("letters-top", rowsLibrary.copy(tvLetterBar = dev.nitrate.core.pages.LetterBarPlace.TOP))
+    @Test fun postersFirstDecades() = postersFirstShot("decades", rowsLibrary, dev.nitrate.core.pages.BrowseOptions(sort = dev.nitrate.core.pages.QuerySort.RELEASE_DATE, descending = true))
+    @Test fun postersFirstRatings() = postersFirstShot("ratings", rowsLibrary, dev.nitrate.core.pages.BrowseOptions(sort = dev.nitrate.core.pages.QuerySort.RATING, descending = true))
+    @Test fun postersFirstDateAdded() = postersFirstShot("added", rowsLibrary, dev.nitrate.core.pages.BrowseOptions(sort = dev.nitrate.core.pages.QuerySort.DATE_ADDED, descending = true))
+
     /** Left from the first title in the All view stays on it (focus never lost; the overlay opens with Menu or Up past the top). */
     @Test fun libraryLeftToMenu() = libraryShot("tv-library-left-to-menu", rowsLibrary) {
         settle(500)
