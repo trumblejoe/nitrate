@@ -1369,6 +1369,15 @@ class PlaybackSession(
                 networkBps = bitrateEstimate
             }
 
+            // Tried again by the player by itself: a slow start or a pause to buffer has its reason in the report.
+            override fun onLoadError(
+                e: AnalyticsListener.EventTime, loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+                mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData, error: java.io.IOException, wasCanceled: Boolean,
+            ) {
+                val why = generateSequence<Throwable>(error) { it.cause }.take(4).last()
+                log("Network: reading from byte ${loadEventInfo.dataSpec.position} failed after ${loadEventInfo.loadDurationMs} ms (${why::class.java.simpleName}: ${why.message})" + if (wasCanceled) "" else "; trying again") // English on purpose: the playback log
+            }
+
             override fun onRenderedFirstFrame(e: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                 if (firstFrameAt == null) firstFrameAt = System.currentTimeMillis()
                 _firstFrameShown.value = true

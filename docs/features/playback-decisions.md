@@ -152,7 +152,7 @@ Checks only find and offer. They never change a setting by themselves (CLAUDE.md
 3. **Decoders in use**: who decoded each part.
 4. **What this device reports**: the probe (Stage 1).
 5. **What Nitrate allows**: the limits sent (Stage 3), including "Format choices", "10-bit allowed by test", "Conversions asked for", and "Display now".
-6. **Player events**: the sequence, including "Video in" (what actually arrived, such as `avc1.7A0032`), decoder errors, and the retries.
+6. **Player events**: the sequence, including "Video in" (what actually arrived, such as `avc1.7A0032`), decoder errors, and the retries. "Network: reading from byte … failed after … ms" is a connection the player lost and made again by itself; a title that starts late with one of these waited for the server.
 
 Codec strings worth recognising: `avc1.64…` is H.264 High (8-bit), `avc1.6E…` is High 10, `avc1.7A…` is High 4:2:2, and `avc1.F4…` is High 4:4:4; `hvc1.1…` is HEVC Main (8-bit) and `hvc1.2…` is Main 10. The last two numbers of the "Video in" line are the luma and chroma bit depths.
 
@@ -165,8 +165,13 @@ The file was H.264 High 4:2:2 10-bit, 1440x1080, 23.976 fps. The Fire TV 4K Max'
 3. **Then**: the server converted to 8-bit H.264 High, which the hardware decodes, and it played smoothly. If something still fails, Nitrate's decoder takes the conversion, or the server converts again as plain 8-bit H.264.
 4. **HEVC encoding turned on in the server**: the conversion came as HEVC (`hevc_qsv`), decoded in hardware and smooth, but 8-bit (`hvc1.1…`, "8/8" in Video in). Putting Main 10 first in the list (`hevc-profile=main10,main`, `hevc-videobitdepth=10`) changed nothing: the ffmpeg command read `-profile:v:0 main` and `format=nv12` (behaviour 5). The server decoded the 4:2:2 source on the processor at about 70 fps, three times real time, after a slower first second. 8-bit HEVC is the best this server and box can give for this file; the live test checks only that Nitrate asks for 10-bit.
 
+## A worked example: Battlestar Galactica on a Fire TV (December 2026)
+
+A VC-1 and DTS-HD MA file the server gave as it is ended 11 seconds after it started buffering, with a `NullPointerException` in the player's reading and no "Video decoder" line before it, and was converted. No decoder had been asked. An MKV's index is usually at the end of the file, and the reader jumps there first; that one request got no answer in time (the player waits 8 seconds), and Media3 tried again from where it had been before the jump. `DolbyVisionProfile7`, which every video's reading passes through, now asks for the jump again.
+
 ## Tests that guard this path
 
+- `IndexRetryTest`: a connection lost on the way to a file's index is made again there, in Media3's own player.
 - `JellyfinDeviceProfileTest`: the profile for each kind of device and choice, including the conversion-only rules and the plain conversion.
 - `PlaybackPredictionTest` and `ProfileCheck`: the prediction matches Jellyfin's reading, including container scoping.
 - `TvCheckDecodeTest`, `PlaybackTestTest`, `PlayTroubleTest`, `DevicePlaysTest`: what the checks and records find and offer.
