@@ -459,16 +459,16 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             )
         }
         item {
-            // A library's full list: the focused title's details held at the top above the grid, or not.
+            // A library's full list: posters first, or details and artwork.
             val on = prefs.tvGridDetails
-            val onOffState = if (on) stringResource(R.string.pages_on) else stringResource(R.string.pages_off)
+            val chosen = if (on) stringResource(R.string.customize_panel_layout_details) else stringResource(R.string.customize_panel_layout_posters)
             ListItem(
                 selected = false,
                 onClick = { update { it.copy(tvGridDetails = !it.tvGridDetails) } },
                 headlineContent = { Text(stringResource(R.string.pages_grid_details)) },
                 supportingContent = { Text(if (on) stringResource(R.string.pages_grid_details_on) else stringResource(R.string.pages_grid_details_off)) },
-                trailingContent = { Text(if (on) stringResource(R.string.pages_on) else stringResource(R.string.pages_off), color = dev.nitrate.tv.ui.theme.accentText()) },
-                modifier = Modifier.semantics { stateDescription = onOffState },
+                trailingContent = { Text("$chosen  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                modifier = Modifier.semantics { stateDescription = chosen },
             )
         }
         // The menu: its kind, side, fading, sections, black, and its stops (the same as Customize → Main menu).

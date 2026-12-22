@@ -96,7 +96,7 @@ fun glassEdge(icon: Boolean = false): ButtonBorder {
 
 /** An outlined button's edge, drawn in the theme's pill (the library's own default is always round). */
 @Composable
-private fun themedOutline(icon: Boolean = false): ButtonBorder {
+internal fun themedOutline(icon: Boolean = false): ButtonBorder {
     val shape = pillShape()
     val scheme = MaterialTheme.colorScheme
     val rest = Border(BorderStroke(2.dp, scheme.border), shape = shape)

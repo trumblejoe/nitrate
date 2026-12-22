@@ -1,5 +1,7 @@
 package dev.nitrate.tv
 
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
 import dev.nitrate.android.words.text
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.playback.TrackPill as P
@@ -976,6 +978,34 @@ class TvScreenshotTest {
         channel()
     }
 
+    /** Posters first: the letters appear, with the one you're at beside them, while the titles go by quickly; the last row lines up with no sliver above. */
+    @Test fun libraryLettersWhileMoving() = libraryShot("tv-library-letters-moving", rowsLibrary) {
+        settle(500)
+        channel()
+        settle(1500)
+        repeat(6) { if (!focusedHasText("Arclight")) press("left") }
+        press("down", "down")
+        settle(1_600)
+        val rows = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.width in 150f..400f && it.top > 200f }
+        check(rows.isNotEmpty() && rows.all { it.height > it.width }) { "only whole posters at the end of the list: $rows" }
+        // White in the strip down the right margin, where the letters are.
+        fun lit(): Int {
+            val picture = compose.onRoot().captureToImage().asAndroidBitmap()
+            var n = 0
+            for (x in 1804 until 1850) for (y in 200 until 1000) picture.getPixel(x, y).let { if (android.graphics.Color.luminance(it) > 0.7f) n++ }
+            return n
+        }
+        val atRest = lit()
+        compose.onRoot().performKeyInput { repeat(3) { pressKey(androidx.compose.ui.input.key.Key.DirectionRight); advanceEventTime(150) } }
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        val moving = lit()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-library-letters-moving-now.png")
+        settle(2_500)
+        val after = lit()
+        check(moving > atRest + 500 && after < atRest + 100) { "the letters show only while moving: at rest $atRest, moving $moving, after $after" }
+    }
+
     /** Left from the first title in the All view stays on it (focus never lost; the overlay opens with Menu or Up past the top). */
     @Test fun libraryLeftToMenu() = libraryShot("tv-library-left-to-menu", rowsLibrary) {
         settle(500)
@@ -1011,8 +1041,8 @@ class TvScreenshotTest {
     }
 
     /**
-     * The All section laid out as [layout] (Fixed: details held at the top; Scrolling: posters fill
-     * the page): it opens on the first title, Up reaches Sort in the bar; from there Up opens the
+     * The All section laid out as [details] says (details and artwork, or posters
+     * first): it opens on the first title, Up reaches Sort in the bar; from there Up opens the
      * menu on All, and Left goes to the section switcher, whose Up opens the menu too; then a title with a picture is focused for the shot.
      */
     private fun browseLayoutShot(name: String, details: Boolean) = shoot(name, setup = { c ->
@@ -1050,12 +1080,12 @@ class TvScreenshotTest {
         settle(1_000)
         val card = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
         check(card.bottom <= 1080f && card.top >= 0f) { "the focused title should be scrolled into sight, at $card" }
-        // Without the details: two big rows of posters fill the page (Automatic columns), names under the focused one.
+        // Posters first: two big rows of posters (Automatic columns), the focused one's name and year on the line above.
         if (!details) {
             val tops = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
                 .map { it.boundsInRoot }.filter { it.width in 100f..600f && it.height > it.width && it.top >= 0f && it.bottom <= 1080f }.map { it.top.toInt() / 20 }.distinct()
             check(tops.size == 2) { "two whole rows of posters should show, rows at ${tops.map { it * 20 }}" }
-            check(shows("2023")) { "the focused poster's name and year show under it" }
+            check(shows("Matte Box") && compose.onAllNodes(androidx.compose.ui.test.hasText("★", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the focused title's name and year show above the posters" }
         }
     }) { c ->
         WithMenu(c) {
@@ -2046,8 +2076,8 @@ class TvScreenshotTest {
     }
 
     /**
-     * Customize on a library's list: it opens on This section (the list's view), where Stationary title
-     * details is the section's own (the Default Layout's until changed); This page's layout no longer has it.
+     * Customize on a library's list: it opens on This section (the list's view), where List
+     * layout is the section's own (the Default Layout's until changed); This page's layout no longer has it.
      */
     @Test fun customizeLibraryList() {
         var saved: Boolean? = null
@@ -2055,13 +2085,13 @@ class TvScreenshotTest {
         shoot("tv-customize-library-list", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
             settle(800)
             check(shows("This section")) { "a page with sections has This section" }
-            repeat(16) { if (!focusedHasText("Stationary title details")) { press("down"); settle(200) } }
-            check(focusedHasText("Stationary title details")) { "the section's choices include Stationary title details; focused: ${focusedNodes()}" }
-            check(focusedHasText("On") && focusedHasText("the default layout's")) { "it says it's on, as the Default Layout has it" }
+            repeat(16) { if (!focusedHasText("List layout")) { press("down"); settle(200) } }
+            check(focusedHasText("List layout")) { "the section's choices include List layout; focused: ${focusedNodes()}" }
+            check(focusedHasText("Posters first") && focusedHasText("the default layout's")) { "it says posters first, as the Default Layout has it" }
             press("ok")
             settle(400)
-            check(saved == false) { "the section's own setting is saved off: $saved" }
-            check(focusedHasText("Off") && !focusedHasText("the default layout's")) { "it says it's off, the section's own" }
+            check(saved == true) { "the section's own layout is saved: $saved" }
+            check(focusedHasText("Details and artwork") && !focusedHasText("the default layout's")) { "it says details and artwork, the section's own" }
         }) { c ->
             val view = dev.nitrate.tv.ui.pages.TabViewChoice("All", rows = null, view = dev.nitrate.core.pages.BrowseView.GRID, columns = null, onRows = {}, onView = {}, onColumns = {},
                 gridDetails = details, onGridDetails = { saved = it; details = it })

@@ -2210,8 +2210,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_which_row_this_is_find">row marker 3 / 9</string>
     <string name="ssearch_a_z_bar">A–Z bar</string>
     <string name="ssearch_a_z_bar_find">letters alphabet jump</string>
-    <string name="ssearch_stationary_title_details">Stationary title details</string>
-    <string name="ssearch_stationary_title_details_find">library list all tab grid fixed scrolling posters details logo description top layout</string>
+    <string name="ssearch_library_list_layout">Library list layout</string>
+    <string name="ssearch_library_list_layout_find">library list all tab grid fixed scrolling posters details logo description top layout</string>
     <string name="ssearch_up_down_along_the">Up/Down along the row</string>
     <string name="ssearch_up_down_along_the_find">d-pad navigation full art</string>
     <string name="ssearch_effects">Effects</string>

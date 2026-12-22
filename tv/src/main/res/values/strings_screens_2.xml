@@ -614,6 +614,8 @@
     <string name="page_setup_title_theme">Title theme</string>
     <string name="page_setup_title_theme_on">On</string>
     <string name="page_setup_title_theme_off">Off</string>
+    <string name="page_setup_background_automatic">Automatic</string>
+    <string name="page_setup_background_automatic_detail">The title\'s picture; plain behind library lists laid out posters first</string>
     <string name="page_setup_background_title">%1$s: background</string>
     <string name="page_setup_layout">Layout</string>
     <string name="page_setup_default_layout">Uses the default layout</string>
@@ -911,8 +913,8 @@
     <!-- Your pages, custom pages and Display settings -->
     <string name="pages_on">On</string>
     <string name="pages_off">Off</string>
-    <string name="pages_grid_details_on">The focused title\'s details stay at the top of library lists · a section can have its own in Customize</string>
-    <string name="pages_grid_details_off">Library list posters fill the page, with names under them · a section can have its own in Customize</string>
+    <string name="pages_grid_details_on">The focused title\'s details at the top, its artwork behind · a section can have its own in Customize</string>
+    <string name="pages_grid_details_off">Two rows of large posters, with one line about the focused title · a section can have its own in Customize</string>
     <string name="pages_new_page">New page</string>
     <string name="pages_home_section">Pinned to Home</string>
     <string name="pages_name_example">e.g. Friday night</string>
@@ -1030,7 +1032,7 @@
     <string name="pages_letter_bar">A–Z bar</string>
     <string name="pages_row_titles">Titles per row</string>
     <string name="pages_row_titles_detail">How many titles each row loads at first, on every page. Rows set to Load more fetch further titles as you reach the end.</string>
-    <string name="pages_grid_details">Stationary title details</string>
+    <string name="pages_grid_details">Library list layout</string>
     <string name="pages_main_menu">Main menu</string>
     <string name="pages_pages_cards">Pages and cards</string>
     <string name="pages_customize_on_page">Each page is customized on the page itself: press Menu there and choose Customize this page.</string>

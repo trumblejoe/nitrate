@@ -104,7 +104,7 @@ class TabViewChoice(
     val lines: dev.nitrate.core.pages.CollageLines = dev.nitrate.core.pages.CollageLines.GENRE,
     val onComposition: (dev.nitrate.core.pages.Composition) -> Unit = {},
     val onLines: (dev.nitrate.core.pages.CollageLines) -> Unit = {},
-    /** This list's "Stationary title details" (null: the Default Layout's); [onGridDetails] null where it has no grid of its own. */
+    /** This list laid out with details and artwork, not posters first (null: the Default Layout's); [onGridDetails] null where it has no grid of its own. */
     val gridDetails: Boolean? = null,
     val onGridDetails: ((Boolean?) -> Unit)? = null,
 )
@@ -393,7 +393,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
 
 /**
  * This section: the section showing's own choices. Its view (a tab with a view choice: the view,
- * columns, pattern or lines, Stationary title details) and its rows (Edit rows), named for it.
+ * columns, pattern or lines, list layout) and its rows (Edit rows), named for it.
  */
 private fun LazyListScope.sectionSection(container: AppContainer, owner: String, name: String, sectionName: String?, view: TabViewChoice?, vm: RowsViewModel?, first: FocusRequester) {
     if (view != null) viewItems(view, first)
@@ -454,19 +454,19 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
             Text(choice.lines.note.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    // The plain grids: the focused title's details held at the top, or not (this section's own, else the Default Layout's).
+    // The plain grids: posters first, or details and artwork (this section's own, else the Default Layout's).
     val details = choice.onGridDetails
     if (choice.rows != true && !choice.view.isShow && details != null) item {
         val default = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvGridDetails
         val on = choice.gridDetails ?: default
-        val onOff = if (on) stringResource(R.string.customize_panel_on) else stringResource(R.string.customize_panel_off)
+        val chosen = if (on) stringResource(R.string.customize_panel_layout_details) else stringResource(R.string.customize_panel_layout_posters)
         ListItem(
             selected = false,
             onClick = { details(!on) },
             headlineContent = { Text(stringResource(R.string.customize_panel_grid_details)) },
             supportingContent = { Text((if (on) stringResource(R.string.customize_panel_grid_details_on) else stringResource(R.string.customize_panel_grid_details_off)).let { if (choice.gridDetails == null) stringResource(R.string.customize_panel_default_layouts, it) else it }) },
-            trailingContent = { Text(onOff, color = dev.nitrate.tv.ui.theme.accentText()) },
-            modifier = Modifier.semantics { stateDescription = onOff },
+            trailingContent = { Text("$chosen  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+            modifier = Modifier.semantics { stateDescription = chosen },
         )
     }
     // The plain grids: how many titles across (kept per view).
@@ -474,7 +474,7 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.customize_panel_columns), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Posters can leave it to the room there is (two big rows without the title details).
+                // Posters can leave it to the room there is (two big rows, posters first).
                 if (choice.view == dev.nitrate.core.pages.BrowseView.GRID) FilterChip(selected = choice.columns == null, onClick = { choice.onColumns(null) }) { Text(stringResource(R.string.customize_panel_automatic)) }
                 choice.view.columnChoices.forEach { n -> FilterChip(selected = n == choice.columns, onClick = { choice.onColumns(n) }) { Text("$n") } }
             }

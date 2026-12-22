@@ -84,9 +84,8 @@ import kotlinx.coroutines.launch
 /**
  * A fixed list of titles in one of the grid views (posters, artwork or list) the way the All tab
  * shows them, so every library tab looks alike: the page theme with the focused title's picture
- * behind, Home's cards, and with "Stationary title details" (the page's [dev.nitrate.core.pages.DisplayPrefs.tvGridDetails])
- * the focused title's details held under [bar], else the grid having the page (posters' names under
- * them). [columns] is the user's count, null for Automatic (WholeRows).
+ * behind, Home's cards, and laid out with details and artwork (the page's [dev.nitrate.core.pages.DisplayPrefs.tvGridDetails])
+ * the focused title's details held under [bar], else posters first: one line about the focused title and the posters. [columns] is the user's count, null for Automatic (WholeRows).
  * [bar] is the bar above the grid (the page's label and any buttons at its end); [upTo] is where ▲
  * from the first row goes (the bar's first button), else ▲ leaves the page for the menu.
  */
@@ -106,7 +105,7 @@ internal fun TitleGrid(
     onPlay: (MediaItem) -> Unit,
     music: Boolean = false,
     empty: String = stringResource(R.string.title_grid_empty),
-    /** This section's "Stationary title details"; null: the Default Layout's. */
+    /** This section's layout, details and artwork or posters first; null: the Default Layout's. */
     gridDetails: Boolean? = null,
 ) {
     val prefs = LocalDisplayPrefs.current
@@ -144,10 +143,10 @@ internal fun TitleGrid(
     val backdropUrl = shown?.let { repository.backdropUrl(it) }
     Box(Modifier.fillMaxSize()) {
         dev.nitrate.tv.ui.effects.PageBackdropSlot(backdropUrl, clean = true,
-            cutout = shown?.let(repository::clearArtUrl), cutoutOwner = shown?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
-            cutoutBottom = dev.nitrate.tv.ui.effects.GridCutoutBottom)
-        val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
-        if (backdropChoice.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)
+            cutout = shown?.takeIf { details }?.let(repository::clearArtUrl), cutoutOwner = shown?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
+            cutoutBottom = dev.nitrate.tv.ui.effects.GridCutoutBottom, plain = !details)
+        val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK.takeIf { details }
+        if (backdropChoice?.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)
         Column(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             when {
                 // ▲ from the first row: to the bar's buttons (scrolled back into sight first), not whichever tab is above.
@@ -174,18 +173,19 @@ internal fun TitleGrid(
                         logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shown),
                     )
                 }
-            }
+            } else if (view == BrowseView.GRID && !music) FocusedTitleLine(shown, PagePadding)
             val aspect = if (view == BrowseView.LIST) null else if (music) 1f else if (view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
             WholeRows(
                 grid, prefs.tvCardSpacing.dp, chosenColumns, view.defaultColumns(music), aspect, PagePadding,
+                peek = if (details) 0.dp else NextRowPeek,
                 autoRows = if (view == BrowseView.GRID && !details) 2 else null, choices = view.columnChoices,
                 onColumns = { columns = it },
-            ) { spacing, gridSize, side, gridColumns ->
+            ) { spacing, gridSize, side, gridColumns, foot, across ->
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(gridColumns),
                     state = grid,
-                    contentPadding = PaddingValues(start = side, end = side, top = spacing, bottom = 48.dp),
-                    horizontalArrangement = Arrangement.spacedBy(prefs.tvCardSpacing.dp.dp),
+                    contentPadding = PaddingValues(start = side, end = side, top = spacing, bottom = foot),
+                    horizontalArrangement = Arrangement.spacedBy(across),
                     verticalArrangement = Arrangement.spacedBy(spacing),
                     modifier = gridSize,
                 ) {
@@ -200,15 +200,15 @@ internal fun TitleGrid(
                             if (view == BrowseView.LIST) ListCard(repository, item, focus) { onOpen(item) }
                             else {
                                 val artwork = view == BrowseView.ARTWORK && !music
-                                // As the All tab: posters bare under the details (Fixed); artwork and album covers with their words.
+                                // As the All tab: posters bare under the line or details; artwork and album covers with their words.
                                 val words = artwork || music
                                 MediaCard(
                                     item = item,
-                                    title = item.displayTitle.takeIf { words || !details },
+                                    title = item.displayTitle.takeIf { words },
                                     imageUrl = if (artwork) repository.imageUrl(item, ImageKind.THUMB, 360) ?: repository.backdropUrl(item, 640) else repository.imageUrl(item, ImageKind.PRIMARY, 360),
                                     width = null,
                                     aspectRatio = if (music) 1f else if (artwork) 16f / 9f else 2f / 3f,
-                                    subtitle = (if (music) item.albumArtist else item.productionYear?.takeIf { prefs.year }?.toString()).takeIf { words || !details },
+                                    subtitle = (if (music) item.albumArtist else item.productionYear?.takeIf { prefs.year }?.toString()).takeIf { words },
                                     titleOnFocus = !words,
                                     onClick = { onOpen(item) },
                                     onPlay = { if (item.isPlayable) onPlay(item) else onOpen(item) },

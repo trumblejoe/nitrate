@@ -149,7 +149,7 @@ object SettingsSearch {
         SettingEntry(words("ssearch_caption_box"), SettingsPlace.DISPLAY_LAYOUT, words("ssearch_caption_box_find"), T),
         SettingEntry(words("ssearch_which_row_this_is"), SettingsPlace.DISPLAY_LAYOUT, words("ssearch_which_row_this_is_find"), T),
         SettingEntry(words("ssearch_a_z_bar"), SettingsPlace.DISPLAY_LAYOUT, words("ssearch_a_z_bar_find"), T),
-        SettingEntry(words("ssearch_stationary_title_details"), SettingsPlace.DISPLAY_LAYOUT, words("ssearch_stationary_title_details_find"), T),
+        SettingEntry(words("ssearch_library_list_layout"), SettingsPlace.DISPLAY_LAYOUT, words("ssearch_library_list_layout_find"), T),
         SettingEntry(words("ssearch_up_down_along_the"), SettingsPlace.DISPLAY_LAYOUT, words("ssearch_up_down_along_the_find"), T),
         SettingEntry(words("ssearch_effects"), SettingsPlace.DISPLAY_EFFECTS, words("ssearch_effects_find"), T),
         SettingEntry(words("ssearch_holiday_effects_and_their"), SettingsPlace.DISPLAY_EFFECTS, words("ssearch_holiday_effects_and_their_find"), T),
