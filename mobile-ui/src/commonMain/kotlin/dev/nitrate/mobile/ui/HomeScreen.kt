@@ -114,6 +114,7 @@ import dev.nitrate.mobile.ui.res.watch_groups_heading_one
 import org.jetbrains.compose.resources.stringResource
 
 /** Home: the title to carry on with, then the user's rows (or the rows alone, in large artwork: `MobileHome`), arranged from the bar's Customize. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> Unit = {}) {
     val container = actions.container
@@ -193,28 +194,32 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
             val firstFills = s.rows.firstOrNull()?.let { (overrides[it.key] ?: it.defaultDisplay).normalized().cardsHidden } == true
             val above = !beside && !firstFills && LocalDisplayPrefs.current.mobileHome == dev.nitrate.core.pages.MobileHome.LARGE_TITLE
             val largeItems = if (above) heroItems.ifEmpty { newestTitles(s.rows) } else emptyList()
-            // The large title isn't shown again at the start of the row it came from.
-            val rows = remember(s.rows, largeItems, heroItems) { if (largeItems.isEmpty() || heroItems.isEmpty()) s.rows else without(s.rows, largeItems.first()) }
+            // The large title, above the rows or beside them, isn't shown again at the start of the row it came from.
+            val large = heroItems.firstOrNull()?.takeIf { beside || above }
+            val rows = remember(s.rows, large) { if (large == null) s.rows else without(s.rows, large) }
             PrefetchRows(list, rows, overrides, actions.server)
             val largeHeight = largeTitleHeight(window.width, window.height)
             PlainBackdrop(tint, modifier) {
               Row(Modifier.fillMaxSize()) {
                 if (beside && heroItems.isNotEmpty()) HomeHero(heroItems, actions, Modifier.width((window.width * 0.3f).coerceIn(320.dp, 440.dp)).fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                PullToRefreshBox(isRefreshing = refreshing, onRefresh = { pulled = true; vm.refresh() }) {
+                // With no large title above them the rows start below the bar, so moving up to one never leaves it under the bar.
+                val below = if (largeItems.isEmpty()) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 56.dp) else Modifier
+                PullToRefreshBox(isRefreshing = refreshing, onRefresh = { pulled = true; vm.refresh() }, modifier = below) {
                     // The rows run on behind the navigation pill, to the foot of the screen; the last one scrolls clear of it.
-                    LazyColumn(state = list, contentPadding = PaddingValues(bottom = NavBarClearance + 24.dp), verticalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.fillMaxSize()) {
+                    val inView = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides remember(list) { RowInView(list) }) {
+                    LazyColumn(state = list, contentPadding = PaddingValues(top = if (largeItems.isEmpty()) 14.dp else 0.dp, bottom = NavBarClearance + 24.dp), verticalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.fillMaxSize()) {
                         if (largeItems.isNotEmpty()) item(key = "large") { LargeTitle(largeItems, actions, largeHeight) }
-                        // Room for the bar.
-                        else item(key = "top") { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(44.dp)) }
                         items(rows, key = { it.key }) { row ->
                             // Rows added or removed by a reload slide and fade rather than jump.
                             Box(Modifier.animateItem()) {
-                                androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(homeName, vm, null) }, LocalTitleThemePage provides PageKeys.HOME) {
+                                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides inView, LocalPagePanel provides remember(vm) { PagePanel(homeName, vm, null) }, LocalTitleThemePage provides PageKeys.HOME) {
                                     CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) })
                                 }
                             }
                         }
+                    }
                     }
                 }
                 val away = with(androidx.compose.ui.platform.LocalDensity.current) { (if (largeItems.isEmpty()) 24.dp else largeHeight - 130.dp).toPx() }
@@ -259,6 +264,20 @@ private fun without(rows: List<MediaRow>, large: Pair<MediaItem, MediaRow>): Lis
 /** A library's newest titles on Home, by library. */
 private const val LATEST = "home/latest/"
 
+/**
+ * Moving focus up the page (arrows) stops with the row's heading and the focused card's ring in view, not at the
+ * card's very edge. Never asks for more than is left above: the rest would count as pulling the page to refresh it.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private class RowInView(private val list: androidx.compose.foundation.lazy.LazyListState) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val margin = (containerSize * 0.1f).coerceAtMost(((containerSize - size) / 2).coerceAtLeast(0f))
+        if (size > containerSize || offset >= margin) return super.calculateScrollDistance(offset, size, containerSize)
+        val wanted = offset - margin
+        return if (list.firstVisibleItemIndex > 0) wanted else wanted.coerceAtLeast(-list.firstVisibleItemScrollOffset.toFloat())
+    }
+}
+
 /** How wide a window must be before Home sets a title beside its rows. */
 private val HERO_WIDTH = 1000.dp
 
@@ -277,22 +296,21 @@ private fun heroTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
  * and Resume or Play. Swiped for the next one; its row's name sits at the top, in capitals as on the TV.
  */
 @Composable
-private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, actions: AppActions, modifier: Modifier) {
-    val server = actions.server
+private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, rowActions: AppActions, modifier: Modifier) {
+    val server = rowActions.server
     val prefs = LocalDisplayPrefs.current
     val items = spoilerSafe(titles.map { it.first })
     val pager = androidx.compose.foundation.pager.rememberPagerState { items.size }
-    // Words read here, not inside a page: a page is built while the pager measures, where waiting for a string's
-    // first load on the desktop could hold the window's thread for good.
-    val resume = stringResource(Res.string.home_screen_resume)
-    val play = stringResource(Res.string.home_screen_play)
+    val words = titleWords(items, rowActions)
+    val together = LocalTogetherCards.current
+    fun actionsFor(row: MediaRow) = if (together != null && row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS) rowActions.withCards(together) else rowActions
     // Its right edge melts into the page's colour rather than ending on a line beside the rows.
     Box(modifier.fadeEnd()) { AlwaysDark { Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].id }) { page ->
             val item = items[page]
+            val actions = actionsFor(titles[page].second)
             val sharedKey = "hero-${item.id}"
-            // Touch and the mouse only: arrows (keyboard, the phone remote) pass it by for the rows, which hold the same
-            // titles first; a focused page pulled the pager along without end.
+            // The picture answers touch and the mouse; arrows (keyboard, the phone remote) go to its buttons.
             Box(Modifier.fillMaxSize().focusProperties { canFocus = false }.cardPress(actions, item) { actions.open(item, sharedKey) }) {
                 AsyncImage(
                     server.fullShowcaseImage(item, portrait = true), contentDescription = null, contentScale = ContentScale.Crop,
@@ -313,12 +331,9 @@ private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, actions: AppAction
                     } else {
                         Text(item.displayTitle, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
-                    item.episodeLabel?.let { Text(it, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                    PillButton(
-                        if (item.user.positionMs > 0) resume else play,
-                        Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) },
-                        modifier = Modifier.padding(top = 4.dp).focusProperties { canFocus = false },
-                    )
+                    if (words[page].line.isNotEmpty()) Text(words[page].line, color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // Only the title in front takes focus: a focused page beside it would pull the pager along.
+                    TitleButtons(words[page], page == pager.currentPage, onPlay = { actions.playOrOpen(item) }, onDetails = { actions.open(item, sharedKey) })
                 }
             }
         }

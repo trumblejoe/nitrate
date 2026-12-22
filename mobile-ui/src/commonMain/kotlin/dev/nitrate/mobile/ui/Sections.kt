@@ -354,12 +354,12 @@ fun ReportSections(sections: List<PageSection>, current: String?, onSelect: (Str
 @Composable
 fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: SectionHost, modifier: Modifier = Modifier, focus: androidx.compose.ui.focus.FocusRequester? = null) {
     val accent = accentColor()
-    // The theme's own colours (light or dark), never fixed white: the rail is a panel of the page.
+    // The theme's own colours (light or dark), never fixed white: the rail is part of the page, on its own ground.
     val words = MaterialTheme.colorScheme.onSurface
     val chosen = accentTextColor()
     Column(
         modifier.width(240.dp).fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f))
+            .background(pageGround())
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
             .padding(horizontal = 12.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),

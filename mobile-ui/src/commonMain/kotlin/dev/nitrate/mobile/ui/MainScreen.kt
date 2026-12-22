@@ -164,8 +164,13 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     androidx.compose.runtime.CompositionLocalProvider(LocalNavRail provides rail, LocalSectionHost provides sectionHost) {
     val base = NavBarClearance
     // A card opened from the keyboard takes focus again as this screen comes back (`PageKeys.returnTo`);
-    // one that isn't here any more (the rows changed) leaves nothing behind for later.
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1_500); PageKeys.returnTo = null }
+    // one that isn't here any more (the rows changed) leaves nothing behind for later;
+    // a card opened meanwhile keeps its own.
+    LaunchedEffect(Unit) {
+        val coming = PageKeys.returnTo ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(1_500)
+        if (PageKeys.returnTo == coming) PageKeys.returnTo = null
+    }
     // M on a keyboard (`PageKeys`): the menu's chosen tab takes focus.
     val menuFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val menuAsked by PageKeys.menuAsked.collectAsState()
@@ -176,12 +181,15 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
         PageKeys.menuAsked.value = false
     }
     // Room above the nav pill for the bars over it: what's playing here, and on another device.
-    androidx.compose.runtime.CompositionLocalProvider(LocalPlayingElsewhere provides (if (playingElsewhere) 72.dp else 0.dp) + (if (listening) 70.dp else 0.dp) + (if (casting) 70.dp else 0.dp)) {
+    val bars = (if (playingElsewhere) 72.dp else 0.dp) + (if (listening) 70.dp else 0.dp) + (if (casting) 70.dp else 0.dp)
+    // Beside a rail the page ends above those bars (a player's bar along the foot, as desktop apps have), so none covers a card.
+    val footBars = if (rail && bars > 0.dp) bars + base else 0.dp
+    androidx.compose.runtime.CompositionLocalProvider(LocalPlayingElsewhere provides if (rail) 0.dp else bars) {
     Row(Modifier.fillMaxSize()) {
     if (rail) SideRail(barTabs.map { NavTab(stringResource(it.label), it.icon) }, barTabs.indexOf(tab), onSelect = ::select, host = sectionHost, focus = menuFocus)
-    Box(Modifier.weight(1f).fillMaxSize()) {
+    Box(Modifier.weight(1f).fillMaxSize().background(if (rail) pageGround() else androidx.compose.ui.graphics.Color.Transparent)) {
         val padded = Modifier.fillMaxSize().padding(bottom = NavBarClearance)
-        when (tab) {
+        Box(Modifier.fillMaxSize().padding(bottom = footBars)) { when (tab) {
             Tab.HOME -> HomeTab(actions, Modifier.fillMaxSize(), onSearch = { tab = Tab.SEARCH })
             Tab.SEARCH -> androidx.compose.runtime.key(remoteSearch) { SearchScreen(actions, Modifier.fillMaxSize(), initialQuery = remoteSearch.query) }
             Tab.LIBRARIES -> LibrariesTab(actions, Modifier.fillMaxSize(), onSearch = { tab = Tab.SEARCH })
@@ -189,7 +197,7 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
             Tab.WRITING -> WritingScreen(actions, onBack = null, modifier = padded)
             Tab.REMOTE -> Unit
             Tab.SETTINGS -> SettingsTab(actions, onSignedOut, padded)
-        }
+        } }
         // Home and the Library run on behind the bars over them: a little shade at the foot, so the pill always reads.
         if (!rail && (tab == Tab.HOME || tab == Tab.LIBRARIES)) Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(base + 20.dp)

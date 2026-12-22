@@ -93,32 +93,7 @@ internal fun LargeTitle(titles: List<Pair<MediaItem, MediaRow>>, rowActions: App
     LaunchedEffect(pager.currentPage, items) {
         ImagePrefetch.enqueue(context, items.drop(pager.currentPage + 1).take(2).flatMap { listOf(server.largeTitleImage(it), server.logoUrl(it)) })
     }
-    // Words read here, not inside a page: a page is built while the pager measures, where waiting for a string's
-    // first load on the desktop could hold the window's thread for good.
-    val resume = stringResource(Res.string.home_screen_resume)
-    val play = stringResource(Res.string.home_screen_play)
-    val watch = stringResource(Res.string.home_screen_watch)
-    val partners by rowActions.container.partners.collectAsState()
-    val standings by rowActions.container.groupStandings.collectAsState()
-    val buttons = items.map { item ->
-        val left = timeLeft(item)
-        when {
-            item.kind == ItemKind.SERIES -> watch
-            left != null -> stringResource(Res.string.home_screen_resume_left, left)
-            item.user.positionMs > 0 -> resume
-            else -> play
-        }
-    }
-    val details = items.map { stringResource(Res.string.home_screen_details_of, it.displayTitle) }
-    val lines = items.map { item ->
-        val group = if (item.watchGroupId != null || together?.shares?.invoke(item) == true) TogetherRow.line(item, partners, standings)?.short?.text() else null
-        val facts = if (item.isEpisode) listOfNotNull(item.episodeLabel) else listOfNotNull(
-            prefs.yearOf(item),
-            item.runtimeMs?.takeIf { prefs.runtime && item.kind != ItemKind.SERIES }?.let { formatRuntime(it).text() },
-            item.genres.firstOrNull()?.takeIf { prefs.genres },
-        )
-        (facts + listOfNotNull(group)).joinToString("  ·  ")
-    }
+    val words = titleWords(items, rowActions)
     // The page's own colour under a dark page, so there's no seam; the theme's dark ground under a light one.
     val page = pageGround()
     val lightPage = page.luminance() >= 0.5f
@@ -157,26 +132,12 @@ internal fun LargeTitle(titles: List<Pair<MediaItem, MediaRow>>, rowActions: App
                         item.displayTitle, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = Color.White,
                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 480.dp),
                     )
-                    if (lines[i].isNotEmpty()) Text(
-                        lines[i], color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.bodyMedium,
+                    if (words[i].line.isNotEmpty()) Text(
+                        words[i].line, color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // Only the title in front takes focus: a focused page beside it would pull the pager along.
-                        val focusable = Modifier.focusProperties { canFocus = current }
-                        Row(
-                            focusable.heightIn(min = 48.dp).clip(pillShape()).background(LookColours.BrightFace).pressable({ actions.playOrOpen(item) }).padding(start = 20.dp, end = 26.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Default.PlayArrow, null, tint = LookColours.BrightInk, modifier = Modifier.padding(end = 8.dp).size(24.dp))
-                            Text(buttons[i], color = LookColours.BrightInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                        }
-                        Box(
-                            focusable.size(48.dp).clip(pillShape()).background(LookColours.ButtonGlass).pressable({ actions.open(item, sharedKey) })
-                                .semantics { contentDescription = details[i] },
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Outlined.Info, null, tint = Color.White) }
-                    }
+                    // Only the title in front takes focus: a focused page beside it would pull the pager along.
+                    TitleButtons(words[i], current, onPlay = { actions.playOrOpen(item) }, onDetails = { actions.open(item, sharedKey) })
                 }
             }
         }
@@ -192,6 +153,60 @@ internal fun LargeTitle(titles: List<Pair<MediaItem, MediaRow>>, rowActions: App
             }
         }
     } }
+}
+
+/** What a large title says: its main button, its Details button (spoken) and its line of facts. */
+internal class TitleWords(val button: String, val details: String, val line: String)
+
+/**
+ * The words of Home's large titles, on a phone and beside a wide window's rows. Read outside the pager: a page is
+ * built while the pager measures, where waiting for a string's first load on the desktop could hold the window's
+ * thread for good.
+ */
+@Composable
+internal fun titleWords(items: List<MediaItem>, rowActions: AppActions): List<TitleWords> {
+    val prefs = LocalDisplayPrefs.current
+    val together = LocalTogetherCards.current
+    val resume = stringResource(Res.string.home_screen_resume)
+    val play = stringResource(Res.string.home_screen_play)
+    val watch = stringResource(Res.string.home_screen_watch)
+    val partners by rowActions.container.partners.collectAsState()
+    val standings by rowActions.container.groupStandings.collectAsState()
+    return items.map { item ->
+        val left = timeLeft(item)
+        val button = when {
+            item.kind == ItemKind.SERIES -> watch
+            left != null -> stringResource(Res.string.home_screen_resume_left, left)
+            item.user.positionMs > 0 -> resume
+            else -> play
+        }
+        val group = if (item.watchGroupId != null || together?.shares?.invoke(item) == true) TogetherRow.line(item, partners, standings)?.short?.text() else null
+        val facts = if (item.isEpisode) listOfNotNull(item.episodeLabel) else listOfNotNull(
+            prefs.yearOf(item),
+            item.runtimeMs?.takeIf { prefs.runtime && item.kind != ItemKind.SERIES }?.let { formatRuntime(it).text() },
+            item.genres.firstOrNull()?.takeIf { prefs.genres },
+        )
+        TitleWords(button, stringResource(Res.string.home_screen_details_of, item.displayTitle), (facts + listOfNotNull(group)).joinToString("  ·  "))
+    }
+}
+
+/** A large title's bright main button and its round Details; [focusable] only on the title in front. */
+@Composable
+internal fun TitleButtons(words: TitleWords, focusable: Boolean, onPlay: () -> Unit, onDetails: () -> Unit) {
+    val focus = Modifier.focusProperties { canFocus = focusable }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            focus.weight(1f, fill = false).heightIn(min = 48.dp).clip(pillShape()).background(LookColours.BrightFace).pressable(onPlay).padding(start = 20.dp, end = 26.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.PlayArrow, null, tint = LookColours.BrightInk, modifier = Modifier.padding(end = 8.dp).size(24.dp))
+            Text(words.button, color = LookColours.BrightInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(
+            focus.size(48.dp).clip(pillShape()).background(LookColours.ButtonGlass).pressable(onDetails).semantics { contentDescription = words.details },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Outlined.Info, null, tint = Color.White) }
+    }
 }
 
 /** The last [height] fading out, so a picture meets the page under it with no line. */
