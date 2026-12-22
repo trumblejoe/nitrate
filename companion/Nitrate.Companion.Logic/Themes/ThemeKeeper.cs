@@ -46,7 +46,7 @@ public class ThemeKeeper
     public const long MaxMs = 90_000;
 
     /// <summary>The space all kept songs may take.</summary>
-    public const long MaxBytes = 1024L * 1024 * 1024;
+    public const long MaxBytes = 3L * 1024 * 1024 * 1024;
 
     /// <summary>What a song is expected to take before it's made (90 s at 96 kbps, and the container).</summary>
     public const long ExpectedBytes = 1_150_000;
