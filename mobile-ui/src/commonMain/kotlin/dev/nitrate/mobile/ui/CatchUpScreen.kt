@@ -1,16 +1,10 @@
 package dev.nitrate.mobile.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.nitrate.android.AppContainer
 import dev.nitrate.android.nowMs
 import dev.nitrate.android.words.text
 import dev.nitrate.core.model.formatClock
@@ -57,10 +49,8 @@ import dev.nitrate.core.recap.CatchUp
 import dev.nitrate.core.recap.CatchUps
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.catch_up_screen_earlier
-import dev.nitrate.mobile.ui.res.catch_up_screen_last_watched
 import dev.nitrate.mobile.ui.res.catch_up_screen_later
 import dev.nitrate.mobile.ui.res.catch_up_screen_line
-import dev.nitrate.mobile.ui.res.catch_up_screen_name
 import dev.nitrate.mobile.ui.res.catch_up_screen_no_pictures
 import dev.nitrate.mobile.ui.res.catch_up_screen_nothing
 import dev.nitrate.mobile.ui.res.catch_up_screen_picture
@@ -69,7 +59,6 @@ import dev.nitrate.mobile.ui.res.catch_up_screen_play
 import dev.nitrate.mobile.ui.res.catch_up_screen_watch_from
 import dev.nitrate.showviews.CatchUpPicture
 import dev.nitrate.showviews.rememberCatchUp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -87,8 +76,8 @@ fun CatchUpScreen(actions: AppActions) {
     }
     fun play() {
         actions.nav.popBackStack()
-        // Opened from the player: it carries on underneath. From a page: played as from there.
-        if (!ask.overPlayer) {
+        // It came up as this was being played: straight on. From a page's More: played as from there.
+        if (ask.checked) actions.nav.navigate(PlayerRoute(ask.next.id)) else {
             ask.playlistId?.let { actions.container.playlists.startedFrom(it, ask.next.id) }
             actions.play(ask.next.copy(playlistId = ask.playlistId ?: ask.next.playlistId), false)
         }
@@ -166,43 +155,3 @@ private fun Pages(actions: AppActions, catchUp: CatchUp, onPlay: () -> Unit) {
         }
     }
 }
-
-/**
- * "Last watched 6 weeks ago · Catch up" in the player's corner as [itemId] starts after a break; it goes
- * away by itself. [waiting]: something else is there now, or this playback isn't one to offer it in.
- */
-@Composable
-fun BoxScope.CatchUpPrompt(container: AppContainer, itemId: String?, waiting: Boolean, onCatchUp: (() -> Unit)?) {
-    val offer = container.catchUpOffer.collectAsStateNow()?.takeIf { it.next.id == itemId && onCatchUp != null }
-    LaunchedEffect(offer) {
-        if (offer == null) return@LaunchedEffect
-        delay(CATCH_UP_SHOWN_MS)
-        container.catchUpOffered()
-    }
-    AnimatedVisibility(
-        offer != null && !waiting,
-        enter = slideInHorizontally { it / 2 } + fadeIn(),
-        exit = slideOutHorizontally { it / 2 } + fadeOut(),
-        modifier = Modifier.align(Alignment.BottomEnd).padding(start = 16.dp, end = 32.dp, bottom = 96.dp),
-    ) {
-        val o = offer ?: return@AnimatedVisibility
-        Row(
-            Modifier.background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(28.dp)).padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(Res.string.catch_up_screen_last_watched, CatchUps.since(o.lastWatchedMs, nowMs()).text()), color = Color.White, style = MaterialTheme.typography.bodyMedium)
-            PillButton(stringResource(Res.string.catch_up_screen_name), null, primary = true, onClick = {
-                container.openingCatchUp(o.next, o.playlistId, overPlayer = true)
-                onCatchUp?.invoke()
-            })
-        }
-    }
-}
-
-@Composable
-private fun <T> kotlinx.coroutines.flow.StateFlow<T>.collectAsStateNow(): T {
-    val v by collectAsState()
-    return v
-}
-
-private const val CATCH_UP_SHOWN_MS = 12_000L

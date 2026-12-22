@@ -190,7 +190,7 @@ class DesktopCrashTest {
         setContent {
             NitrateTheme {
                 val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
-                DesktopPlayer(actions, session, settings, local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null, onCatchUp = null)
+                DesktopPlayer(actions, session, settings, local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
             }
         }
         waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && session.item.value != null }

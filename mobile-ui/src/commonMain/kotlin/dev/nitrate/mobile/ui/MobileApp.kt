@@ -153,9 +153,6 @@ import org.jetbrains.compose.resources.stringResource
     val test: Boolean = false,
 )
 
-/** Where the player carries on after Catch up, kept with its place in the back stack. */
-private const val RESUME_AT = "resume_at"
-
 /** Catch up: pictures from what was last watched, for [AppContainer.catchUpAsk]. */
 @Serializable object CatchUpRoute
 
@@ -383,9 +380,9 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 val at = album.indexOfFirst { it.id == target.id }
                 return if (at >= 0) listening.play(album, at) else listening.play(listOf(target))
             }
-            // After a break, the player offers Catch up (looked for without holding the play up).
-            container.startingPlay(target, resuming = !fromStart)
-            nav.navigate(playerRoute(target.id, fromStart))
+            // After a break, the Catch up page first (never for a download, which may be playing offline).
+            val route = playerRoute(target.id, fromStart)
+            if (!fromStart && !route.local && container.catchUpDue(target)) nav.navigate(CatchUpRoute) else nav.navigate(route)
         }
 
         // Telling another device to play (Play on…, the remote): the same guards, asked on the phone first.
@@ -648,12 +645,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     itemId = route.itemId,
                     fromStart = route.fromStart,
                     local = route.local,
-                    // Back from Catch up: on from where it was left.
-                    startMs = entry.savedStateHandle.get<Long>(RESUME_AT) ?: route.startMs.takeIf { it >= 0 },
-                    onCatchUp = if (route.clipEndMs < 0 && !route.test && !route.local) { at ->
-                        entry.savedStateHandle[RESUME_AT] = at
-                        nav.navigate(CatchUpRoute)
-                    } else null,
+                    startMs = route.startMs.takeIf { it >= 0 },
                     clipEndMs = route.clipEndMs.takeIf { it >= 0 },
                     // Playlists queue their own next item; single episodes get Up Next (not a "Watch from here" stretch).
                     onPlayNext = if (route.queue.isBlank() && route.clipEndMs < 0 && !route.test) { next -> nav.popBackStack(); guarded(next, false, null, container.upNextOrigin(next)) } else null,

@@ -115,7 +115,6 @@ actual fun PlayerScreen(
     startMs: Long?,
     onPlayNext: ((MediaItem) -> Unit)?,
     clipEndMs: Long?,
-    onCatchUp: ((Long) -> Unit)?,
     testPlay: ((dev.nitrate.core.playback.TestPlayResult) -> Unit)?,
 ) {
     val container = actions.container
@@ -333,7 +332,6 @@ actual fun PlayerScreen(
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium).padding(16.dp),
             )
         }
-        CatchUpPrompt(container, item?.id, waiting = showUpNext || skipNow != null || lowerOffer != null, onCatchUp = onCatchUp?.takeIf { syncGroup == null && groupSession == null }?.let { open -> { open(positionMs) } })
         if (clipEndMs == null) SkipButton(skipNow) {
             item?.let { i -> container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
             session.seekTo(it.endMs)

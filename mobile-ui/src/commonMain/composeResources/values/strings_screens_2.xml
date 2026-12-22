@@ -753,9 +753,8 @@
     <string name="details_parts_chapters">Chapters</string>
     <string name="details_parts_chapter">Chapter %1$d</string>
 
-    <!-- CatchUpScreen.kt: pictures from what was last watched, and the player's offer of it -->
+    <!-- CatchUpScreen.kt: pictures from what was last watched -->
     <string name="catch_up_screen_name">Catch up</string>
-    <string name="catch_up_screen_last_watched">Last watched %1$s</string>
     <string name="catch_up_screen_play">Play %1$s</string>
     <string name="catch_up_screen_watch_from">Watch from here</string>
     <string name="catch_up_screen_line">“%1$s”</string>

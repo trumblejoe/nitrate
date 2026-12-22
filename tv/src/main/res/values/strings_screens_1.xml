@@ -40,7 +40,6 @@
 
     <!-- CatchUpScreen -->
     <string name="catch_up">Catch up</string>
-    <string name="catch_up_last_watched">Last watched %1$s</string>
     <string name="catch_up_play">Play %1$s</string>
     <string name="catch_up_watch_from">Watch from here</string>
     <string name="catch_up_line">“%1$s”</string>

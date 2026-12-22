@@ -105,9 +105,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             nav.navigate(NowPlayingRoute) { launchSingleTop = true }
         } else nav.playQueue((if (shuffle) items.drop(start).shuffled() else items.drop(start)).map { it.id })
     }
+    // To the player, by way of the user's pre-rolls when it starts from the top.
+    suspend fun toPlayer(item: dev.nitrate.core.model.MediaItem, fromStart: Boolean) {
+        val steps = if (displayPrefs.easyMode) emptyList() else dev.nitrate.tv.ui.preroll.planPrerolls(container, context, item, displayPrefs.prerolls, fromStart)
+        if (steps.isEmpty()) nav.navigate(PlayerRoute(item.id, fromStart))
+        else { dev.nitrate.tv.ui.preroll.PrerollPlan.steps = steps; nav.navigate(PrerollRoute(item.id, fromStart)) }
+    }
     val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }) { item, fromStart, startMs ->
-        // After a break, the player offers Catch up (looked for without holding the play up).
-        container.startingPlay(item, resuming = !fromStart && startMs == null)
         scope.launch {
             // A book opens in the reader, from wherever Play was pressed.
             if (item.kind == dev.nitrate.core.model.ItemKind.BOOK) nav.navigate(ComicRoute(item.id))
@@ -122,11 +126,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 listen(album.ifEmpty { listOf(item) }, album.indexOfFirst { it.id == item.id }.coerceAtLeast(0))
             }
             else if (startMs != null) nav.navigate(PlayerRoute(item.id, fromStart = false, startMs = startMs))
-            else {
-                val steps = if (displayPrefs.easyMode) emptyList() else dev.nitrate.tv.ui.preroll.planPrerolls(container, context, item, displayPrefs.prerolls, fromStart)
-                if (steps.isEmpty()) nav.navigate(PlayerRoute(item.id, fromStart))
-                else { dev.nitrate.tv.ui.preroll.PrerollPlan.steps = steps; nav.navigate(PrerollRoute(item.id, fromStart)) }
-            }
+            // After a break, the Catch up page first.
+            else if (!fromStart && container.catchUpDue(item)) nav.navigate(CatchUpRoute)
+            else toPlayer(item, fromStart)
         }
     }
     // The TV screens of plugins that are switched on.
@@ -275,7 +277,6 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     scope.launch {
                         // Played through as a queue: each one a sitting of the playlist.
                         rest.forEach { container.playlists.startedFrom(pl.id, it.id) }
-                        container.startingPlay(next, resuming = true)
                         nav.playQueue(rest.map { it.id })
                     }
                 },
@@ -414,8 +415,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<CatchUpRoute> {
             dev.nitrate.tv.ui.player.CatchUpScreen(container, onPlay = { ask ->
                 nav.popBackStack()
-                // Opened from the player: it carries on underneath. From a page: played as from there.
-                if (!ask.overPlayer) {
+                // It came up as this was being played: straight on. From a page's More: played as from there.
+                if (ask.checked) scope.launch { toPlayer(ask.next, false) } else {
                     ask.playlistId?.let { container.playlists.startedFrom(it, ask.next.id) }
                     gate.play(ask.next.copy(playlistId = ask.playlistId ?: ask.next.playlistId))
                 }
@@ -758,17 +759,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 pluginContext = pluginContext,
                 trackMemory = container.trackMemory,
                 remote = container.remote,
-                // Back from an extra or Catch up: on from where it was left.
+                // Back from an extra: on from where it was left.
                 startMs = entry.savedStateHandle.get<Long>(RESUME_AT) ?: route.startMs.takeIf { it >= 0 },
                 clipEndMs = route.clipEndMs.takeIf { it >= 0 },
                 // An extra plays on top; Back or its end comes back here, at the same spot.
                 onPlayExtra = if (route.clipEndMs < 0 && !route.test) { extra, at ->
                     entry.savedStateHandle[RESUME_AT] = at
                     nav.navigate(PlayerRoute(extra.id, fromStart = true))
-                } else null,
-                onCatchUp = if (route.clipEndMs < 0 && !route.test) { at ->
-                    entry.savedStateHandle[RESUME_AT] = at
-                    nav.navigate(CatchUpRoute)
                 } else null,
                 audioIndex = route.audioIndex.takeIf { it != NO_TRACK },
                 subtitleIndex = route.subtitleIndex.takeIf { it != NO_TRACK },

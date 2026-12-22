@@ -1,6 +1,5 @@
 package dev.nitrate.mobile
 
-import dev.nitrate.mobile.ui.CatchUpPrompt
 import dev.nitrate.core.words.Words
 
 import dev.nitrate.android.words.text
@@ -1041,13 +1040,24 @@ class ScreenshotTest {
         check(catchUpLine() != before) { "Earlier shows an earlier picture's line" }
     }) { dev.nitrate.mobile.ui.CatchUpScreen(it) }
 
-    /** Offered in the player's corner as something starts after a break (the player's own corner, over a picture). */
-    @Test fun catchUpOffered() = shoot("phone-catch-up-offer", setup = { c -> c.startingPlay(fakeWithPictures(c).catchUpNext(), resuming = true) }, act = {
-        compose.onNodeWithText("Catch up").assertExists()
-    }) { actions ->
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
-            CatchUpPrompt(actions.container, "s2e4", waiting = false) {}
-        }
+    /** The page comes before playing only after a break, once, and never when switched off. */
+    @Test fun catchUpDue() = kotlinx.coroutines.runBlocking {
+        val c = AppContainer(compose.activity, "test", "0", serverOverride = FakeServer(), downloadStoreOverride = MemoryDownloadStore(DownloadsData()))
+        c.displaySettings.import("user-1", emptyMap())
+        // No pictures of the last one watched: nothing to stop for.
+        val next = fakeWithPictures(c).catchUpNext()
+        (c.server as FakeServer).catchUpPictures = false
+        check(!c.catchUpDue(next)) { "nothing to show" }
+        fakeWithPictures(c)
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(recapAfterDays = 0))
+        check(!c.catchUpDue(next)) { "switched off" }
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(recapAfterDays = 365))
+        check(!c.catchUpDue(next)) { "six weeks isn't a year" }
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(recapAfterDays = 14))
+        check(!c.catchUpDue(next.copy(user = next.user.copy(lastPlayedMs = System.currentTimeMillis())))) { "part watched today" }
+        check(c.catchUpDue(next)) { "six weeks since the last one" }
+        check(c.catchUpAsk?.checked == true)
+        check(!c.catchUpDue(next)) { "its Play goes straight on" }
     }
 
     @Test fun licenses() = shoot("phone-licenses") { dev.nitrate.mobile.ui.LicensesScreen() }

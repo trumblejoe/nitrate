@@ -5848,24 +5848,19 @@ class TvScreenshotTest {
         }) { c -> dev.nitrate.tv.ui.player.CatchUpScreen(c, onPlay = { played++ }, onWatchFrom = { _, a, b -> from += a to b }, onBack = {}) }
     }
 
-    /** As something starts after a break: "Last watched… Catch up" in the action corner; one OK opens it, and it goes by itself. */
-    @Test fun catchUpOffered() {
-        var opened = 0
-        shoot("tv-catch-up-offer", setup = { c -> c.startingPlay(fakeWithPictures(c).catchUpNext(), resuming = true) }, act = {
-            press("menu")
-            settle(600)
-            check(focusedHasText("Catch up")) { "Catch up takes focus with the controls hidden; focused: ${focusedNodes()}" }
-        }) { c -> dev.nitrate.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s2e4", fromStart = false, onExit = {}, watchGroups = c, onCatchUp = { opened++ }) }
-        press("ok")
-        check(opened == 1) { "OK opens Catch up" }
+    /** On the way to playing after a break: Play has focus, so a second OK carries on; Up goes to the last picture. */
+    @Test fun catchUpBeforePlaying() {
+        val from = mutableListOf<Long>()
+        var played = 0
+        shoot("tv-catch-up-before", setup = { c -> check(c.catchUpDue(fakeWithPictures(c).catchUpNext())) }, act = {
+            check(focusedHasText("Play S2:E4")) { "Play has focus; focused: ${focusedNodes()}" }
+            press("ok")
+            check(played == 1)
+            press("up", "ok")
+            check(from.size == 1) { "Up, OK plays from the last picture" }
+            press("down")
+        }) { c -> dev.nitrate.tv.ui.player.CatchUpScreen(c, onPlay = { played++ }, onWatchFrom = { _, a, _ -> from += a }, onBack = {}) }
     }
-
-    /** Left alone, the offer goes and focus is back on the player. */
-    @Test fun catchUpOfferGoes() = shoot("tv-catch-up-offer-gone", setup = { c -> c.startingPlay(fakeWithPictures(c).catchUpNext(), resuming = true) }, act = {
-        check(shows("Catch up"))
-        settle(13_000)
-        check(!shows("Catch up")) { "the offer goes by itself" }
-    }) { c -> dev.nitrate.tv.ui.player.PlayerScreen(c.server, c.playbackSettings, "s2e4", fromStart = false, onExit = {}, watchGroups = c, onCatchUp = {}) }
 
     /** An episode's page. */
     /** An episode entered from Will's group: the group's own mark beside Watched, "✓ with Will" on the episodes the group has, and the group page beside the pill. */

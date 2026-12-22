@@ -142,9 +142,6 @@ private val DIALOG_PANELS = setOf(Panel.AUDIO, Panel.SUBTITLES, Panel.FIX)
 private const val WITH_KEY = "with"
 private const val CHAT_KEY = "chat"
 
-/** How long Catch up is offered as something starts. */
-private const val CATCH_UP_SHOWN_MS = 12_000L
-
 /** Keys that, with the controls hidden, only bring them back. */
 private val WAKE_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
@@ -188,8 +185,6 @@ fun PlayerScreen(
     onPlayNext: ((MediaItem) -> Unit)? = null,
     /** Plays an extra (trailer, featurette…) on top of this, coming back to where this was (null: no extras strip). */
     onPlayExtra: ((MediaItem, Long) -> Unit)? = null,
-    /** Opens Catch up over this, given where to carry on from afterwards (null: not offered). */
-    onCatchUp: ((Long) -> Unit)? = null,
     /** "Still watching?" (episodes rolling on with nothing pressed), and putting things back. */
     stillWatching: dev.nitrate.core.playback.StillWatching? = null,
     stillWatchingRewind: ((dev.nitrate.core.playback.StillWatching.Rewind?, (MediaItem?) -> Unit) -> Unit)? = null,
@@ -635,16 +630,7 @@ fun PlayerScreen(
     val showRepackage = skipOffer && !showLower && !showUpNext && !showSkip && creditAction == null && panel == Panel.NONE && person == null && stillAsk == null
     // The picture stuttering: "Convert this time" and the lasting fix, likewise.
     val showStutter = stutterOffer != null && !showLower && !showRepackage && !showUpNext && !showSkip && creditAction == null && panel == Panel.NONE && person == null && stillAsk == null
-    // Started after a break: "Last watched 6 weeks ago · Catch up" for a moment, likewise (never with others watching).
-    val catchUpOffer = watchGroups?.catchUpOffer?.collectAsState()?.value?.takeIf { it.next.id == item?.id && onCatchUp != null && sessionPlayback == null && syncGroup == null }
-    val showCatchUp = catchUpOffer != null && !showLower && !showRepackage && !showStutter && !showUpNext && !showSkip && creditAction == null && panel == Panel.NONE && person == null && stillAsk == null
-    var catchUpFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(catchUpOffer) {
-        if (catchUpOffer == null) return@LaunchedEffect
-        delay(CATCH_UP_SHOWN_MS)
-        watchGroups?.catchUpOffered()
-    }
-    val actionShowing = showUpNext || showSkip || creditAction != null || showLower || showRepackage || showStutter || showCatchUp
+    val actionShowing = showUpNext || showSkip || creditAction != null || showLower || showRepackage || showStutter
     var actionSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     // What the subtitle view was last styled with (a plain holder: not state, nothing redraws for it).
     val subtitleLook = remember { arrayOfNulls<Any>(1) }
@@ -684,7 +670,6 @@ fun PlayerScreen(
             showLower -> { session.dismissLowerQuality(); refocus() }
             showRepackage -> { session.dismissSkipOffer(); refocus() }
             showStutter -> { session.dismissStutter(); refocus() }
-            showCatchUp && catchUpFocused -> { watchGroups?.catchUpOffered(); catchUpFocused = false; refocus() }
             skipSegment != null && skipFocused -> { skipFaded = skipSegment; skipFocused = false; refocus() }
             // The same whether playing or paused: Back hides the controls, then leaves.
             controlsVisible -> { controlsVisible = false; runCatching { rootFocus.requestFocus() } }
@@ -1026,20 +1011,6 @@ fun PlayerScreen(
         }
         // Gone while it had focus (faded or its part ended): focus goes back where it belongs.
         LaunchedEffect(showSkip) { if (!showSkip && skipFocused) { skipFocused = false; refocus() } }
-
-        if (showCatchUp && catchUpOffer != null) {
-            ActionCorner({ actionBottom() }, onSize = { actionSize = it }) { Reading({ rootFocused }) { rootHasIt -> CatchUpBanner(
-                catchUpOffer,
-                // As Skip intro: only when nothing else is in use.
-                takeFocus = rootHasIt,
-                onCatchUp = {
-                    watchGroups?.openingCatchUp(catchUpOffer.next, catchUpOffer.playlistId, overPlayer = true)
-                    onCatchUp?.invoke(player.currentPosition)
-                },
-                onFocus = { catchUpFocused = it },
-            ) } }
-        }
-        LaunchedEffect(showCatchUp) { if (!showCatchUp && catchUpFocused) { catchUpFocused = false; refocus() } }
 
         if (showRepackage) {
             ActionCorner({ actionBottom() }, onSize = { actionSize = it }) {

@@ -1057,8 +1057,8 @@
     <string name="pages_episode_pictures_detail">On cards in rows</string>
     <string name="pages_while_watching">While watching</string>
     <string name="pages_prerolls">Before it plays</string>
-    <string name="pages_recap_shows">Offer Catch up as a show starts, after a break of</string>
-    <string name="pages_recap_playlists">Offer Catch up as a playlist in story order carries on, after a break of</string>
+    <string name="pages_recap_shows">Catch up before a show, after a break of</string>
+    <string name="pages_recap_playlists">Catch up before a playlist in story order, after a break of</string>
     <string name="pages_still_watching">Ask \"Still watching?\"</string>
     <string name="pages_pip">Picture-in-picture</string>
     <string name="pages_missing_episodes">Show missing episodes</string>

@@ -86,9 +86,9 @@
     <string name="settings_pages_group_chat">Group chat</string>
     <string name="settings_pages_group_chat_detail">A watch group's conversation in the player</string>
     <string name="settings_pages_credit_scenes">Skip to scenes in the credits</string>
-    <string name="settings_pages_recap_shows">Offer Catch up for shows</string>
-    <string name="settings_pages_recap_playlists">Offer Catch up for playlists in story order</string>
-    <string name="settings_pages_recap_detail">As one starts after a break this long</string>
+    <string name="settings_pages_recap_shows">Catch up before shows</string>
+    <string name="settings_pages_recap_playlists">Catch up before playlists in story order</string>
+    <string name="settings_pages_recap_detail">When it has been this long since they were last watched</string>
     <string name="settings_pages_audio_description">Audio description</string>
     <string name="settings_pages_theme_music">Theme music</string>
     <string name="settings_pages_theme_videos">Theme videos</string>

@@ -566,59 +566,51 @@ class AppContainer(
         networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Companion")) { refreshCompanion() }
     }
 
-    /** Catch up offered in the player: for [next], last watched [lastWatchedMs] (its playlist's, when that's marked in story order). */
-    data class CatchUpOffer(val next: MediaItem, val lastWatchedMs: Long, val playlistId: String?)
-
-    /** What the Catch up page is for: [next]; [overPlayer]: opened from the player, which it goes back to. */
-    data class CatchUpAsk(val next: MediaItem, val playlistId: String?, val overPlayer: Boolean)
-
-    private val catchUpOfferState = MutableStateFlow<CatchUpOffer?>(null)
-
-    /** Catch up for the title just started, when it's been long enough (the player shows it for a moment). */
-    val catchUpOffer: StateFlow<CatchUpOffer?> = catchUpOfferState
+    /**
+     * What the Catch up page is for: [next]. [checked]: it came up as [next] was being played, every
+     * check before playing already passed, so its Play goes straight on.
+     */
+    data class CatchUpAsk(val next: MediaItem, val playlistId: String?, val checked: Boolean)
 
     /** What the Catch up page shows (set just before it opens). */
     var catchUpAsk: CatchUpAsk? = null
         private set
 
-    private var catchUpLook: kotlinx.coroutines.Job? = null
-
-    // What Catch up was opened for last: playing that isn't offered it again straight after.
+    // What Catch up was opened for last: playing that goes straight on, never to the page again.
     private var caughtUpWith: String? = null
 
     /**
-     * [item] is being started ([resuming]: not from the top on purpose, nor at a moment picked): looks,
-     * without holding the play up, whether it's been long enough since the show (or the playlist in story
-     * order it plays in) was last watched to offer Catch up.
+     * Whether the Catch up page comes before playing [item] (resumed or played as the next one, not from
+     * the top on purpose or at a moment picked): it's been long enough since the show (or the playlist in
+     * story order it plays in) was last watched, and there are pictures to show. Asks only for what the
+     * server knows, never opening a media file, and gives up after a moment so playing never waits long.
      */
-    fun startingPlay(item: MediaItem, resuming: Boolean) {
-        catchUpLook?.cancel()
-        catchUpOfferState.value = null
-        val user = server.userId ?: return
-        if (!resuming || item.id == caughtUpWith) return
-        catchUpLook = networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Catch up")) {
+    suspend fun catchUpDue(item: MediaItem): Boolean {
+        val user = server.userId ?: return false
+        if (item.id == caughtUpWith || item.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO) return false
+        // With others, the group decides when it starts.
+        if (groupSessions.current.value != null || syncPlay.group.value != null) return false
+        return kotlinx.coroutines.withTimeoutOrNull(CATCH_UP_LOOK_MS) {
             runCatching {
                 val prefs = displaySettings.prefs(user).first()
                 val playlist = playlists.startingFrom(item.id)?.takeIf { it in prefs.recapPlaylists }
-                val last = when {
-                    playlist != null -> if (prefs.playlistRecapAfterDays <= 0) null else dev.nitrate.core.recap.CatchUps.lastWatched(playlists.entries(playlist), item)
-                    prefs.recapAfterDays <= 0 -> null
-                    // Asked for first by what the card itself knows: part watched not long ago needs no look at the show.
-                    item.user.lastPlayedMs?.let { !dev.nitrate.core.recap.CatchUps.due(prefs, it, nowMs()) } == true -> null
-                    else -> dev.nitrate.core.recap.CatchUps.before(server, item)?.lastWatchedMs
-                } ?: return@runCatching
-                if (dev.nitrate.core.recap.CatchUps.due(prefs, last, nowMs(), playlist = playlist != null)) catchUpOfferState.value = CatchUpOffer(item, last, playlist)
-            }
-        }
+                fun due(last: Long?) = dev.nitrate.core.recap.CatchUps.due(prefs, last, nowMs(), playlist = playlist != null)
+                // Nothing to ask when it's switched off, or the title itself was part watched lately.
+                if ((if (playlist != null) prefs.playlistRecapAfterDays else prefs.recapAfterDays) <= 0) return@runCatching false
+                if (item.user.lastPlayedMs?.let { !due(it) } == true) return@runCatching false
+                val ask = CatchUpAsk(item, playlist, checked = true)
+                val found = catchUp(ask)?.takeIf { due(it.lastWatchedMs) } ?: return@runCatching false
+                val shown = found.titles[found.open].item.id
+                if (server.trickplay(shown, null) == null && server.stillUrl(shown, 0, 320) == null) return@runCatching false
+                openingCatchUp(item, playlist, checked = true)
+                true
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(false)
+        } ?: false
     }
 
-    /** The offer was answered, or its moment passed. */
-    fun catchUpOffered() { catchUpOfferState.value = null }
-
     /** The Catch up page is about to open for [next] ([playlistId]: in that playlist). */
-    fun openingCatchUp(next: MediaItem, playlistId: String? = null, overPlayer: Boolean = false) {
-        catchUpOffered()
-        catchUpAsk = CatchUpAsk(next, playlistId, overPlayer)
+    fun openingCatchUp(next: MediaItem, playlistId: String? = null, checked: Boolean = false) {
+        catchUpAsk = CatchUpAsk(next, playlistId, checked)
         caughtUpWith = next.id
     }
 
@@ -2478,6 +2470,9 @@ class AppContainer(
     }
 
     companion object {
+        /** How long Play waits at most to find out whether Catch up comes first. */
+        private const val CATCH_UP_LOOK_MS = 2_000L
+
         /** The Companion keeps children's screen time (`/Nitrate/Family`). */
         const val FAMILY = "family"
         /** Playlist records kept in settings were moved up to the Companion (per account, this device). */

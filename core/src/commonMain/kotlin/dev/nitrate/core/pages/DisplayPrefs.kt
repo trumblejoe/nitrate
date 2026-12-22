@@ -69,7 +69,7 @@ data class DisplayPrefs(
      * controls, and a confirmation before anything is deleted or signed out.
      */
     val easyMode: Boolean = false,
-    /** Catch up is offered as a show starts after this many days away; 0: never. */
+    /** The Catch up page comes before playing a show after this many days away; 0: never. */
     val recapAfterDays: Int = 14,
     /** The same for playlists marked in story order, set separately; 0: never. */
     val playlistRecapAfterDays: Int = 14,

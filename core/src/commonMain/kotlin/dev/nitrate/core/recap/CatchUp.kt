@@ -264,8 +264,8 @@ object CatchUps {
 
     /**
      * [title]'s pictures and lines: the pictures as soon as the server says where they are, with the
-     * lines when those come quickly (the Companion keeps them), else added after (Jellyfin may have to
-     * take the subtitles out of the file first). Emits nothing for a title with no length.
+     * lines when those come quickly (the Companion keeps them), else added after (a sleeping disk
+     * has to wake for a subtitle file beside the video). Emits nothing for a title with no length.
      */
     fun reel(server: MediaServer, title: CatchUpTitle): Flow<CatchUpReel> = channelFlow {
         val id = title.item.id
@@ -281,11 +281,14 @@ object CatchUps {
         if (early == null) send(first.copy(moments = withLines(first.moments, cues.await(), end)))
     }
 
-    /** What's said in [itemId], in the language the user reads or hears it in: the Companion's kept lines, else a text track. */
+    /**
+     * What's said in [itemId], in the language the user reads or hears it in: the Companion's kept lines, else a
+     * subtitle file beside the video. Never a track inside the video: the server would read the whole file to take it out.
+     */
     private suspend fun linesOf(server: MediaServer, itemId: String): List<Cue> {
         val source = runCatching { server.mediaSource(itemId) }.getOrNull()
         val language = source?.let(::language)
-        server.titleLines(itemId, language)?.takeIf { it.isNotEmpty() }?.let { return it }
+        runCatching { server.titleLines(itemId, language) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
         val track = source?.let { textTrack(it, language) } ?: return emptyList()
         return SecondSubtitles.parse(server.subtitleText(itemId, source, track, "srt"))
     }
@@ -297,8 +300,8 @@ object CatchUps {
             ?: source.streams.firstOrNull { it.kind == StreamKind.AUDIO }?.language
     }
 
-    /** A full text subtitle track in [language] (not one of signs or foreign lines only), or null. */
+    /** A full text subtitle file beside the video in [language] (not one of signs or foreign lines only), or null. */
     fun textTrack(source: MediaSource, language: String?): Int? = source.streams.firstOrNull {
-        it.kind == StreamKind.SUBTITLE && !it.isForced && subtitleMimeType(it.codec) != null && (language == null || it.language == language)
+        it.kind == StreamKind.SUBTITLE && it.isExternal && !it.isForced && subtitleMimeType(it.codec) != null && (language == null || it.language == language)
     }?.index
 }

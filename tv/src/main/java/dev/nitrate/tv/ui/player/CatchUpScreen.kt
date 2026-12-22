@@ -62,8 +62,9 @@ val LocalOpenCatchUp = androidx.compose.runtime.staticCompositionLocalOf<((dev.n
 
 /**
  * Catch up on TV: pictures from what was last watched, filling the screen, each with what's said there
- * (core `recap/CatchUp`). It opens on the last one with the strip focused: Left goes back through them,
- * OK plays from the picture in front; Down is Play, which carries on with the next one.
+ * (core `recap/CatchUp`). It opens on the last one. On the way to playing, Play has focus, so
+ * a second OK carries on, and Up goes to the pictures; opened from a page's More, the pictures have it. Left
+ * goes back through them, OK plays from the picture in front, Down is Play.
  */
 @Composable
 fun CatchUpScreen(container: AppContainer, onPlay: (AppContainer.CatchUpAsk) -> Unit, onWatchFrom: (itemId: String, startMs: Long, endMs: Long) -> Unit, onBack: () -> Unit) {
@@ -74,7 +75,7 @@ fun CatchUpScreen(container: AppContainer, onPlay: (AppContainer.CatchUpAsk) -> 
     }
     val found by produceState<Result<CatchUp?>?>(null, ask) { value = runCatching { container.catchUp(ask) } }
     val catchUp = found?.getOrNull()
-    if (catchUp != null) Pages(container, catchUp, { onPlay(ask) }, onWatchFrom)
+    if (catchUp != null) Pages(container, catchUp, playFirst = ask.checked, { onPlay(ask) }, onWatchFrom)
     else Column(Modifier.fillMaxSize().padding(58.dp), verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.Bottom)) {
         if (found != null) Text(stringResource(R.string.catch_up_nothing), style = MaterialTheme.typography.titleLarge)
         PlayButton(CatchUps.short(ask.next).text()) { onPlay(ask) }
@@ -88,7 +89,7 @@ private fun PlayButton(name: String, takeFocus: Boolean = true, focus: FocusRequ
 }
 
 @Composable
-private fun Pages(container: AppContainer, catchUp: CatchUp, onPlay: () -> Unit, onWatchFrom: (String, Long, Long) -> Unit) {
+private fun Pages(container: AppContainer, catchUp: CatchUp, playFirst: Boolean, onPlay: () -> Unit, onWatchFrom: (String, Long, Long) -> Unit) {
     val server = container.server
     val state = rememberCatchUp(server, catchUp)
     val reel = state.reel
@@ -101,7 +102,7 @@ private fun Pages(container: AppContainer, catchUp: CatchUp, onPlay: () -> Unit,
     LaunchedEffect(reel?.title) {
         if (reel == null || reel.moments.isEmpty()) return@LaunchedEffect
         strip.scrollToItem(state.at)
-        if (opened) return@LaunchedEffect
+        if (opened || playFirst) return@LaunchedEffect
         for (wait in longArrayOf(16, 60, 150, 300)) {
             delay(wait)
             if (runCatching { front.requestFocus() }.isSuccess) { opened = true; break }
@@ -149,22 +150,9 @@ private fun Pages(container: AppContainer, catchUp: CatchUp, onPlay: () -> Unit,
             }
             Row(Modifier.padding(horizontal = 58.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Nothing to flip through: Play is where focus goes.
-                PlayButton(CatchUps.short(catchUp.next).text(), takeFocus = state.nothing, focus = play, onClick = onPlay)
+                PlayButton(CatchUps.short(catchUp.next).text(), takeFocus = playFirst || state.nothing, focus = play, onClick = onPlay)
                 if (reel != null && moment != null) OutlinedButton(onClick = { onWatchFrom(reel.title.item.id, moment.playFromMs, reel.endMs) }) { Text(stringResource(R.string.catch_up_watch_from)) }
             }
         }
-    }
-}
-
-/** "Last watched 6 weeks ago · Catch up" in the action corner as something starts after a break; it goes away by itself. */
-@Composable
-fun CatchUpBanner(offer: AppContainer.CatchUpOffer, takeFocus: Boolean, onCatchUp: () -> Unit, onFocus: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val focus = rememberPromptFocus(offer, takeFocus)
-    Row(
-        modifier.background(MaterialTheme.colorScheme.background.copy(alpha = 0.9f), MaterialTheme.shapes.large).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.catch_up_last_watched, CatchUps.since(offer.lastWatchedMs, System.currentTimeMillis()).text()), style = MaterialTheme.typography.titleMedium, color = Color.White)
-        Button(onClick = onCatchUp, modifier = focus.modifier.onFocusChanged { onFocus(it.isFocused) }) { Text(stringResource(R.string.catch_up)) }
     }
 }

@@ -139,8 +139,9 @@ class CatchUpTest {
         val source = MediaSource("s", "mkv", null, streams, defaultAudioIndex = 1, defaultSubtitleIndex = 4)
         assertEquals("eng", CatchUps.language(source))
         assertEquals("jpn", CatchUps.language(source.copy(defaultSubtitleIndex = -1)))
-        // Signs only and pictures aren't lines to read.
-        assertEquals(4, CatchUps.textTrack(source, "eng"))
+        // Tracks inside the video are never asked for: the whole file would be read. Signs only and pictures aren't lines to read.
+        assertNull(CatchUps.textTrack(source, "eng"))
+        assertEquals(4, CatchUps.textTrack(source.copy(streams = streams.map { it.copy(isExternal = true) }), "eng"))
         assertNull(CatchUps.textTrack(source, "jpn"))
     }
 
