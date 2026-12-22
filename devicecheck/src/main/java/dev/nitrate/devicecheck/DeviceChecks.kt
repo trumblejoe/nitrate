@@ -48,9 +48,9 @@ class DeviceChecks {
                 title("season")?.let { (id, name) -> check("Season page") { page(id, "$name season") } }
                 titles.optJSONArray("libraries").objects().distinctBy { it.getString("kind") }.filter { it.getString("kind") in setOf("MOVIES", "TV_SHOWS", "MUSIC") }.forEach { l ->
                     val name = l.getString("name")
-                    check("Library: $name") { fromMenu(name) ?: walk(name, DOWN * 4 + RIGHT * 4 + UP * 4) }
+                    check("Library: $name") { fromMenu(name) ?: walk(name, DOWN * 4 + RIGHT * 4 + UP * 3) }
                 }
-                check("Settings") { fromMenu(ScreenWords.settings) ?: walk("Settings", DOWN * 8 + UP * 8) }
+                check("Settings") { fromMenu(ScreenWords.settings) ?: walk("Settings", DOWN * 8 + UP * 7) }
                 title("film")?.let { (_, name) -> check("Search") { search(name) } }
                 titles.optJSONArray("plays").objects().forEach { p -> check("Plays: ${p.getString("kind")}") { play(p) } }
                 titles.optJSONArray("without").strings().takeIf { it.isNotEmpty() }?.let {
@@ -168,7 +168,7 @@ class DeviceChecks {
      * Opens a page from the menu: up its list, down it, then in More; null once it's open. Menus can be
      * arranged in many ways, so not finding it on the owner's TV is something to look at, not a failure.
      */
-    private fun fromMenu(label: String): Finding? {
+    private fun fromMenu(label: String, again: Boolean = true): Finding? {
         val page = remote.focus()
         remote.menu()
         remote.waitFor(6_000) { remote.focus(0).let { it != null && it != page } }
@@ -195,6 +195,8 @@ class DeviceChecks {
                 val picture = remote.picture("menu for $label")
                 val at = remote.focus()
                 remote.back()
+                // Moving up off a page opens the menu, and the Menu key then closed it: from the page this time.
+                if (again) return fromMenu(label, again = false)
                 val expected = args.getString("server") != null // A fresh install has the menu as it comes.
                 return Finding("", if (expected) Outcome.FAILED else Outcome.WARNING, "It couldn't be found in the menu with the arrows (focus ended on \"$at\")", pictures = listOf(picture))
             }
