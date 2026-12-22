@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.home
 
+import dev.nitrate.tv.ui.library.enterPage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -232,7 +233,7 @@ fun SectionSwitcher(
             if (host.switcherFocused) focusManager.clearFocus(force = true)
             repeat(20) {
                 androidx.compose.runtime.withFrameNanos { }
-                if (runCatching { page.requestFocus() }.getOrDefault(false) && !host.switcherFocused) return@launch
+                if (runCatching { page.enterPage() }.getOrDefault(false) && !host.switcherFocused) return@launch
             }
         }
     }

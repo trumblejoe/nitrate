@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.library
 
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -126,3 +127,18 @@ internal fun BoxScope.JumpOverlay(
         }
     }
 }
+
+/** True only while the app itself puts focus on a page ([enterPage]); set and read on the main thread, within one call. */
+private var enteringPage = false
+
+/**
+ * Focus into a page (as it opens, after a section change, as the menu closes): on its titles, never on the letters
+ * beside or above them, which would be found first ([notOnEntering]).
+ */
+internal fun androidx.compose.ui.focus.FocusRequester.enterPage(): Boolean {
+    enteringPage = true
+    return try { requestFocus() } finally { enteringPage = false }
+}
+
+/** Passed over when the app puts focus on the page; the remote's keys and Back reach it at any time. */
+internal fun Modifier.notOnEntering(): Modifier = focusProperties { canFocus = !enteringPage }

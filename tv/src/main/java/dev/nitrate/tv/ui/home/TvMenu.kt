@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.home
 
+import dev.nitrate.tv.ui.library.enterPage
 import dev.nitrate.android.words.rememberSay
 import dev.nitrate.android.words.text
 import androidx.compose.runtime.collectAsState
@@ -320,7 +321,7 @@ fun TvMenu(
     val focusReturn = remember { dev.nitrate.tv.ui.rows.FocusReturn() }
     val toContent: () -> Unit = {
         dialOpen = false; forcedTop = false
-        if (focusReturn.restore?.invoke() != true) runCatching { contentFocus.requestFocus() }
+        if (focusReturn.restore?.invoke() != true) runCatching { contentFocus.enterPage() }
         panelOpen = false
     }
     val toMenu: () -> Unit = {

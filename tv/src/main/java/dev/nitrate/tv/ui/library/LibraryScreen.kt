@@ -127,7 +127,7 @@ fun LibraryScreen(
         repeat(100) {
             kotlinx.coroutines.delay(48)
             if (pageHasFocus) return@LaunchedEffect
-            runCatching { pageFocus.requestFocus() }
+            runCatching { pageFocus.enterPage() }
         }
     }
     // From the menu, the Channel keys or the switcher's list: focus goes into the new section. Stepped

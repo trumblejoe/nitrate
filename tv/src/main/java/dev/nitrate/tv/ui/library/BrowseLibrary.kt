@@ -208,7 +208,7 @@ fun BrowseLibrary(
     val details = options.gridDetails ?: prefs.tvGridDetails
     val hurry = rememberHurry()
     // The page opens on a title, never on the letters (left of the titles or above them, they'd be found first).
-    val afterTitles = Modifier.focusProperties { canFocus = lastFocused >= 0 }
+    val afterTitles = Modifier.notOnEntering()
     // The jump bar follows the sort (letters, decades, rating bands, how recently added); the Bouncing box keeps its own A–Z.
     val stops = remember(options.sort, options.descending) { dev.nitrate.core.pages.JumpBar.stops(options) }
     val letterPlace = if (stops.isNotEmpty() && options.view != BrowseView.BOUNCE) prefs.tvLetterBar.resolve(prefs.tvMenu) else null
