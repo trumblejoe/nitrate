@@ -391,7 +391,8 @@ public class LineIndexJob : IScheduledTask
     /// <summary>Measures every subtitle track of [item]'s file, unless unchanged since last time.</summary>
     public async Task MeasureTracksAsync(BaseItem item, CancellationToken cancellationToken)
     {
-        if (_facts == null)
+        // Already read (or nothing to read it with): told without waking the disk.
+        if (_facts == null || !ToMeasure(item, onDisk: false))
         {
             return;
         }
