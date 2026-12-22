@@ -187,7 +187,7 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Tracks.NewTitleWork>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Tracks.NewTitleWork>());
         serviceCollection.AddHostedService(sp => new Nitrate.Companion.Tracks.NewTitleReader(
-            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IMediaSourceManager>(), sp.GetRequiredService<ISessionManager>(), sp.GetRequiredService<Nitrate.Companion.Tracks.NewTitleWork>()));
+            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IMediaSourceManager>(), sp.GetRequiredService<ISessionManager>(), sp.GetRequiredService<Nitrate.Companion.Tracks.NewTitleWork>(), sp.GetRequiredService<Nitrate.Companion.TrackFixes.PictureLines>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Tracks.HouseholdLooks(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Timing.TimingStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),

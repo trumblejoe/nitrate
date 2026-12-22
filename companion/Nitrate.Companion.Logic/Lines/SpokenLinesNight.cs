@@ -6,7 +6,7 @@ namespace Nitrate.Companion.Lines;
 /// <summary>
 /// The nightly "Index spoken lines" as the server runs it: theme songs kept for details pages first
 /// (short: <see cref="Nitrate.Companion.Themes.ThemeKeeper"/>), then the subtitles read (<see cref="LineIndexJob"/>),
-/// then the pictures of shows watched with smart subtitle styling read ahead (<see cref="Nitrate.Companion.TrackFixes.PictureLines"/>),
+/// then the pictures of new titles not read as they were added, for smart subtitle styling (<see cref="Nitrate.Companion.TrackFixes.PictureLines"/>),
 /// within its own budget. The task keeps the line indexer's name and key.
 /// </summary>
 public class SpokenLinesNight : IScheduledTask
@@ -32,7 +32,7 @@ public class SpokenLinesNight : IScheduledTask
     public string Key => _lines.Key;
 
     /// <inheritdoc />
-    public string Description => _lines.Description + " Then, for shows watched with smart subtitle styling, reads where each episode's signs are and when writing sits low in the picture. Also keeps a short copy of each title's theme music.";
+    public string Description => _lines.Description + " Then, for titles added and not read yet, reads where signs are, when writing sits low in the picture and where scenes cut, for smart subtitle styling. Also keeps a short copy of each title's theme music.";
 
     /// <inheritdoc />
     public string Category => _lines.Category;

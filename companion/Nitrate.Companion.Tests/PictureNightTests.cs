@@ -1,6 +1,5 @@
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
-using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
 using MediaBrowser.Model.Entities;
@@ -12,40 +11,73 @@ using Xunit;
 
 namespace Nitrate.Companion.Tests;
 
-/// <summary>Overnight, only shows someone watches in a smart look have their pictures read ahead.</summary>
+/// <summary>A title's pictures are read once, as it is added; the night takes only what was missed, never the older library.</summary>
 public class PictureNightTests
 {
-    [Fact]
-    public async Task OnlyShowsWatchedInASmartLookAreReadAhead()
+    private readonly CompanionDb _db = new(":memory:");
+    private readonly Dictionary<Guid, BaseItem> _items = new();
+    private readonly Dictionary<Guid, List<MediaStream>> _streams = new();
+    private readonly List<Guid> _looked = new();
+
+    private Guid Film(string? subtitle, string path = "/not/there.mkv")
     {
-        using var db = new CompanionDb(":memory:");
-        var show = Guid.NewGuid();
-        var film = new Movie { Id = Guid.NewGuid(), Path = "/not/film.mkv" };
-        var episodes = Enumerable.Range(1, 3).Select(i => new Episode { Id = Guid.NewGuid(), SeriesId = show, ParentIndexNumber = 1, IndexNumber = i, Path = "/not/" + i + ".mkv" }).ToList();
-        var other = new Episode { Id = Guid.NewGuid(), SeriesId = Guid.NewGuid(), Path = "/not/other.mkv" };
-        var all = episodes.Cast<BaseItem>().Append(film).Append(other).ToList();
-        var library = SmartCollectionTriggerTests.Fake.Of<ILibraryManager>(f =>
+        var film = new Movie { Id = Guid.NewGuid(), Name = "Film", Path = path, RunTimeTicks = TimeSpan.FromSeconds(4).Ticks };
+        _items[film.Id] = film;
+        _streams[film.Id] = new() { new() { Type = MediaStreamType.Video, Index = 0, Codec = "h264", Width = 320, Height = 180 } };
+        if (subtitle != null)
         {
-            f.Answers["GetItemById"] = args => all.FirstOrDefault(i => i.Id == (Guid)args![0]!);
-            f.Answers["GetItemList"] = args => args![0] is InternalItemsQuery { AncestorIds: { Length: > 0 } under }
-                ? all.Where(i => i is Episode e && under.Contains(e.SeriesId)).ToList()
-                : all;
-        });
-        var looked = new List<Guid>();
+            _streams[film.Id].Add(new() { Type = MediaStreamType.Subtitle, Index = 1, Codec = subtitle, Language = "eng" });
+        }
+
+        return film.Id;
+    }
+
+    private PictureLines Pictures(string encoder = "/not/ffmpeg")
+    {
+        var library = SmartCollectionTriggerTests.Fake.Of<ILibraryManager>(f => f.Answers["GetItemById"] = args => _items.GetValueOrDefault((Guid)args![0]!));
         var sources = SmartCollectionTriggerTests.Fake.Of<IMediaSourceManager>(f => f.Answers["GetMediaStreams"] = args =>
         {
-            looked.Add((Guid)args![0]!);
-            return new List<MediaStream>();
+            _looked.Add((Guid)args![0]!);
+            return _streams[(Guid)args[0]!];
         });
-        var lines = new LineIndexJob(new LineIndex(Path.Combine(Directory.CreateTempSubdirectory().FullName, "lines.db")), library, sources, SmartCollectionTriggerTests.Fake.Of<ISubtitleEncoder>(_ => { }), NullLogger<LineIndexJob>.Instance, db);
-        var pictures = new PictureLines(db, library, sources, lines, TimeProvider.System, NullLogger<PictureLines>.Instance, SmartCollectionTriggerTests.Fake.Of<IMediaEncoder>(_ => { }));
+        var text = SmartCollectionTriggerTests.Fake.Of<ISubtitleEncoder>(f => f.Answers["GetSubtitles"] = _ =>
+            Task.FromResult<Stream>(new MemoryStream("1\n00:00:01,000 --> 00:00:02,000\nHello there.\n"u8.ToArray())));
+        var lines = new LineIndexJob(new LineIndex(Path.Combine(Directory.CreateTempSubdirectory().FullName, "lines.db")), library, sources, text, NullLogger<LineIndexJob>.Instance, _db);
+        return new PictureLines(_db, library, sources, lines, TimeProvider.System, NullLogger<PictureLines>.Instance, SmartCollectionTriggerTests.Fake.Of<IMediaEncoder>(f => f.Answers["EncoderPath"] = _ => encoder));
+    }
 
-        // Nobody has watched anything so: nothing is looked at.
-        await pictures.NightAsync(default);
-        Assert.Empty(looked);
+    private int Due => _db.Records(PictureLines.DueKind, "server").Count;
 
-        db.PutRecord(PictureLines.ShowsKind, "server", show.ToString("N"), "{}", 1);
+    [Fact]
+    public async Task TheNightLooksOnlyAtWhatWasAddedAndNotRead()
+    {
+        var pictures = Pictures();
+        Film("subrip");
         await pictures.NightAsync(default);
-        Assert.Equal(episodes.Select(e => e.Id), looked);
+        Assert.Empty(_looked);
+
+        // Nothing to style in it, and one gone since: both let go. One whose file is away for now waits.
+        var plain = Film(null);
+        var gone = Guid.NewGuid();
+        var away = Film("subrip");
+        foreach (var id in new[] { plain, gone, away })
+        {
+            pictures.Arrived(id);
+        }
+
+        await pictures.NightAsync(default);
+        Assert.Equal(away.ToString("N"), Assert.Single(_db.Records(PictureLines.DueKind, "server")).Key);
+    }
+
+    [Fact]
+    public async Task AFileThatCannotBeReadIsNotTriedEveryNight()
+    {
+        var path = Path.GetTempFileName();
+        var pictures = Pictures();
+        var film = Film("subrip", path);
+        pictures.Arrived(film);
+        await pictures.ReadNewAsync(new[] { film }, default);
+        Assert.Equal(0, Due);
+        File.Delete(path);
     }
 }

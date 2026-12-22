@@ -16,8 +16,8 @@ namespace Nitrate.Companion.TrackFixes;
 /// Companion's database (kind <c>picturelines</c>; nothing written to the library): where each sign
 /// line's sign is (its place, slant, colours and any slow pan; stage 2), and when writing sits low in
 /// the picture where subtitles go (stage 3). Read when someone plays a title in the smart look (asked
-/// through the Lines call, one title at a time, before the nightly tasks), and overnight for the
-/// episodes of shows watched so, within a budget (after "Index spoken lines").
+/// through the Lines call, one title at a time, before the nightly tasks), and once for each new title
+/// as it is added, the night (after "Index spoken lines") taking what was missed.
 /// </summary>
 public class PictureLines
 {
@@ -30,11 +30,8 @@ public class PictureLines
     /// <summary>Sign lines shorter than this are left at the top (too brief to look at).</summary>
     public const long MinSignMs = 700;
 
-    /// <summary>At most this many titles a night are read ahead.</summary>
-    public const int NightTitles = 40;
-
-    /// <summary>A night's reading stops after this long.</summary>
-    public static readonly TimeSpan NightBudget = TimeSpan.FromMinutes(90);
+    /// <summary>Reading new titles stops after this long each time; the rest waits for the night, or the next.</summary>
+    public static readonly TimeSpan Budget = TimeSpan.FromMinutes(90);
 
     private const string Owner = "server";
     private static readonly JsonSerializerOptions Json = new();
@@ -131,6 +128,7 @@ public class PictureLines
         var runtimeMs = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
         var keyframes = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => LowBandAsync(item.Path, cancellationToken), cancellationToken, priority).ConfigureAwait(false);
         var spans = LowText.Spans(keyframes, runtimeMs);
+        cancellationToken.ThrowIfCancellationRequested();
         Put(LowKey(itemId), new LowRecord(version, spans.Select(s => new[] { s.StartMs, s.EndMs }).ToList()));
         return spans;
     }
@@ -142,12 +140,6 @@ public class PictureLines
     /// </summary>
     public void Ask(Guid itemId, int index)
     {
-        // The show is watched in a smart look: its other episodes are read overnight.
-        if (_library.GetItemById(itemId) is MediaBrowser.Controller.Entities.TV.Episode { SeriesId: var series } && series != Guid.Empty)
-        {
-            _db.PutRecord(ShowsKind, Owner, series.ToString("N", CultureInfo.InvariantCulture), "{}", _time.GetUtcNow().ToUnixTimeMilliseconds());
-        }
-
         if (_encoder == null || !_asked.TryAdd(SignsKey(itemId, index), 0))
         {
             return;
@@ -200,6 +192,7 @@ public class PictureLines
         {
             var keyframes = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => LowBandAsync(item.Path, cancellationToken), cancellationToken, priority).ConfigureAwait(false);
             var spans = LowText.Spans(keyframes, runtimeMs);
+            cancellationToken.ThrowIfCancellationRequested();
             Put(LowKey(itemId), new LowRecord(version, spans.Select(s => new[] { s.StartMs, s.EndMs }).ToList()));
             _log.LogInformation("Smart subtitles: {Name} has writing low in the picture {Count} times", item.Name, spans.Count);
         }
@@ -213,6 +206,7 @@ public class PictureLines
         if (Read<CutsRecord>(CutsKey(itemId)) is not { } cuts || cuts.Version != version)
         {
             var found = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => CutsAsync(item.Path, cancellationToken), cancellationToken, priority).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             Put(CutsKey(itemId), new CutsRecord(version, found));
             _log.LogInformation("Smart subtitles: {Name} has {Count} scene cuts", item.Name, found.Count);
         }
@@ -313,6 +307,7 @@ public class PictureLines
             },
             cancellationToken,
             priority).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         Put(SignsKey(itemId, index), new SignsRecord(version, placed));
         _log.LogInformation(
             "Smart subtitles: placed {Placed} of {Signs} sign lines on {Name}'s pictures ({Bubbles} beside a box or bubble, {Near} only by side)",
@@ -331,68 +326,97 @@ public class PictureLines
             .Take(MaxSigns)
             .ToList();
 
-    /// <summary>The record kind naming the shows someone watches in a smart look (their next episodes are read first).</summary>
-    public const string ShowsKind = "smartshows";
+    /// <summary>The record kind naming the titles added and not read yet (kept, so none is missed by a restart).</summary>
+    public const string DueKind = "picturesdue";
+
+    /// <summary>Notes that [itemId] was just added: it is read once, soon (<see cref="ReadNewAsync"/>) or, missed then, overnight.</summary>
+    public void Arrived(Guid itemId) => _db.PutRecord(DueKind, Owner, LowKey(itemId), "{}", _time.GetUtcNow().ToUnixTimeMilliseconds());
+
+    /// <summary>Reads [ids], just added (<see cref="Nitrate.Companion.Tracks.NewTitleWork"/>), within <see cref="Budget"/>.</summary>
+    public Task ReadNewAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => ReadDueAsync(ids, ids, cancellationToken);
 
     /// <summary>
-    /// Reads ahead overnight (after "Index spoken lines") the episodes, in order, of shows someone
-    /// watches in a smart look, so a new episode is typeset the first time it's watched. Films, and
-    /// shows nobody has watched so, are read when they're first played (<see cref="Ask"/>), never
-    /// ahead: each costs two reads of the whole file. Each household language's track, within <see cref="NightTitles"/> and <see cref="NightBudget"/>.
+    /// Overnight (after "Index spoken lines"): what was added and not read as it came (a restart, a
+    /// large import), oldest first, within <see cref="Budget"/>. Titles in the library from before
+    /// are read when first played (<see cref="Ask"/>), never ahead: each costs two reads of its whole file.
     /// </summary>
-    public async Task NightAsync(CancellationToken cancellationToken)
+    public Task NightAsync(CancellationToken cancellationToken) => ReadDueAsync(
+        _db.Records(DueKind, Owner).Select(r => Guid.TryParse(r.Key, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).ToList(),
+        null,
+        cancellationToken);
+
+    private async Task ReadDueAsync(IReadOnlyCollection<Guid> ids, IReadOnlyCollection<Guid>? only, CancellationToken cancellationToken)
     {
-        if (_encoder == null)
+        if (_encoder == null || ids.Count == 0)
         {
             return;
         }
 
-        var until = _time.GetUtcNow() + NightBudget;
-        var shows = _db.Records(ShowsKind, Owner).Select(r => Guid.TryParse(r.Key, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).ToList();
-        var items = shows.SelectMany(show => _library.GetItemList(new InternalItemsQuery
+        var run = new Nitrate.Companion.Scanning.TaskRun(Nitrate.Companion.Tracks.NewTitleWork.RunName("Smart subtitles", only), _log, TimeSpan.FromMinutes(10)) { Looked = ids.Count };
+        var until = _time.GetUtcNow() + Budget;
+        foreach (var id in ids)
         {
-            AncestorIds = new[] { show },
-            IncludeItemTypes = new[] { BaseItemKind.Episode },
-            Recursive = true,
-            IsVirtualItem = false,
-        }).OrderBy(e => e.ParentIndexNumber ?? 0).ThenBy(e => e.IndexNumber ?? 0)).ToList();
-        var read = 0;
-        foreach (var item in items)
-        {
-            if (read >= NightTitles || _time.GetUtcNow() > until)
-            {
-                break;
-            }
-
             cancellationToken.ThrowIfCancellationRequested();
-            var streams = _sources.GetMediaStreams(item.Id).ToList();
-            var version = VersionOf(item, streams);
-            var tracks = Nitrate.Companion.Lines.LineIndexJob.Pick(streams).Where(IsPlainText).ToList();
-            var due = tracks.Where(t => Read<SignsRecord>(SignsKey(item.Id, t.Index)) is not { } s || s.Version != version).ToList();
-            if (due.Count == 0)
+            if (_library.GetItemById(id) is not { } item)
             {
+                Done(id);
                 continue;
             }
 
+            var streams = _sources.GetMediaStreams(id).ToList();
+            if (streams.Count == 0)
+            {
+                // Jellyfin hasn't looked inside it yet.
+                run.Later++;
+                continue;
+            }
+
+            // Each household language's plain text track; a title without one has nothing to style.
+            var version = VersionOf(item, streams);
+            var due = Nitrate.Companion.Lines.LineIndexJob.Pick(streams).Where(IsPlainText)
+                .Where(t => Read<SignsRecord>(SignsKey(id, t.Index))?.Version != version || Read<CutsRecord>(CutsKey(id))?.Version != version)
+                .ToList();
+            if (due.Count == 0)
+            {
+                run.AlreadyDone++;
+                Done(id);
+                continue;
+            }
+
+            if (_time.GetUtcNow() > until || !File.Exists(item.Path))
+            {
+                run.Later++;
+                continue;
+            }
+
+            using var title = run.Title(item.Name, item.Path, cancellationToken);
             try
             {
                 foreach (var t in due)
                 {
-                    await ReadAsync(item.Id, t.Index, priority: false, cancellationToken).ConfigureAwait(false);
+                    await ReadAsync(id, t.Index, priority: false, title.Token).ConfigureAwait(false);
                 }
 
-                read++;
+                run.Read++;
             }
-            catch (OperationCanceledException)
+            catch (Exception) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception e)
             {
-                _log.LogWarning("Smart subtitles: couldn't read the picture of {Name}: {Message}", item.Name, e.Message);
+                // Not tried again night after night: only when it's played.
+                run.Failed++;
+                run.Note("couldn't read the picture of " + item.Name + ": " + (title.TimedOut ? title.TimedOutWhy.English : e.Message), warning: true);
             }
+
+            Done(id);
         }
+
+        run.Finish();
     }
+
+    private void Done(Guid itemId) => _db.DeleteRecord(DueKind, Owner, LowKey(itemId));
 
     /** ffmpeg's arguments for one frame of [path] at [atMs], <see cref="PictureText.Width"/>×<see cref="PictureText.Height"/> RGB on its output. */
     public static IReadOnlyList<string> FrameArguments(string path, long atMs) => new[]

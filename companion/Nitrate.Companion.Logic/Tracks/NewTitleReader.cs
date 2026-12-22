@@ -25,24 +25,26 @@ public sealed class NewTitleReader : IHostedService, IDisposable
     private readonly Func<Guid, bool> _probed;
     private readonly Func<bool> _playing;
     private readonly Action<IReadOnlyList<Guid>> _read;
+    private readonly Action<Guid>? _arrived;
     private readonly Dictionary<Guid, int> _waiting = new();
     private readonly object _lock = new();
     private readonly Timer _timer;
     private bool _stopped;
 
     /// <summary>Initializes a new instance of the <see cref="NewTitleReader"/> class.</summary>
-    public NewTitleReader(ILibraryManager library, IMediaSourceManager sources, ISessionManager sessions, NewTitleWork work)
-        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => sessions.Sessions.Any(s => s.NowPlayingItem != null), work.Add)
+    public NewTitleReader(ILibraryManager library, IMediaSourceManager sources, ISessionManager sessions, NewTitleWork work, Nitrate.Companion.TrackFixes.PictureLines pictures)
+        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => sessions.Sessions.Any(s => s.NowPlayingItem != null), work.Add, pictures.Arrived)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="NewTitleReader"/> class from what it asks: whether a title's tracks are known, whether anything plays, and the read itself.</summary>
-    public NewTitleReader(ILibraryManager library, Func<Guid, bool> probed, Func<bool> playing, Action<IReadOnlyList<Guid>> read)
+    public NewTitleReader(ILibraryManager library, Func<Guid, bool> probed, Func<bool> playing, Action<IReadOnlyList<Guid>> read, Action<Guid>? arrived = null)
     {
         _library = library;
         _probed = probed;
         _playing = playing;
         _read = read;
+        _arrived = arrived;
         _timer = new Timer(_ => Look());
     }
 
@@ -89,6 +91,7 @@ public sealed class NewTitleReader : IHostedService, IDisposable
             return;
         }
 
+        _arrived?.Invoke(e.Item.Id);
         lock (_lock)
         {
             if (_stopped || _waiting.Count >= Nitrate.Companion.TrackFixes.TrackFixer.MaxReadsWaiting)
