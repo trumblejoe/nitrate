@@ -191,8 +191,15 @@ public sealed class NewTitleWork : IHostedService, IDisposable
         () => _log.LogInformation("New titles: reading their {Part} waits while someone is watching", part.Name),
         _stop.Token);
 
+    /// <summary>Something paused this long is no longer being watched: a film left paused overnight never holds up the night's work.</summary>
+    public static readonly TimeSpan PausedFor = TimeSpan.FromMinutes(10);
+
     /// <summary>Whether anyone is playing anything.</summary>
-    public static bool Watching(ISessionManager sessions) => sessions.Sessions.Any(s => s.NowPlayingItem != null);
+    public static bool Watching(ISessionManager sessions) =>
+        sessions.Sessions.Any(s => s.NowPlayingItem != null && IsWatched(s.PlayState?.IsPaused == true, s.LastPausedDate, DateTime.UtcNow));
+
+    /// <summary>Whether something playing is being watched: not paused, or not for <see cref="PausedFor"/> yet.</summary>
+    public static bool IsWatched(bool paused, DateTime? pausedAt, DateTime now) => !paused || pausedAt is not { } at || now - at < PausedFor;
 
     /// <summary>
     /// Runs [work] while nobody watches ([playing], asked [lookEvery]): stopped as someone starts

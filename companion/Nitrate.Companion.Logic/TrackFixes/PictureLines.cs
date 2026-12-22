@@ -337,7 +337,7 @@ public class PictureLines
 
     /// <summary>
     /// Overnight (after "Index spoken lines"): what was added and not read as it came (a restart, a
-    /// large import), oldest first, until done: its caller stops it while anyone is watching. Titles in the library from before
+    /// large import), oldest first, until done: the task is stopped while anyone is watching (<see cref="Nitrate.Companion.Scanning.QuietTask"/>). Titles in the library from before
     /// are read when first played (<see cref="Ask"/>), never ahead: each costs two reads of its whole file.
     /// </summary>
     public Task NightAsync(CancellationToken cancellationToken) => ReadDueAsync(

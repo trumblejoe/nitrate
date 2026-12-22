@@ -336,7 +336,7 @@ public class ThemeKeeper
             _failures.Succeeded(id);
             return true;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

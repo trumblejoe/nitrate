@@ -44,13 +44,16 @@ public sealed class CompanionLogic : ICompanionLogic
         LogicServices.Register(services, context.HostServices, context.LoggerFactory);
         _services = services.BuildServiceProvider();
         _router = new ApiRouter(LogicServices.Controllers, typeof(CompanionLogic).Assembly);
+        // The tasks that read media files stop while anyone is watching, and carry on afterwards.
+        var sessions = _services.GetRequiredService<MediaBrowser.Controller.Session.ISessionManager>();
+        IScheduledTask Quiet(IScheduledTask task) => new Scanning.QuietTask(task, () => Nitrate.Companion.Tracks.NewTitleWork.Watching(sessions), Nitrate.Companion.Tracks.NewTitleWork.LookEvery, _log);
         Tasks = new Dictionary<string, IScheduledTask>
         {
-            [typeof(Credits.CreditScanner).FullName!] = _services.GetRequiredService<Credits.CreditScanJob>(),
-            [typeof(Intros.IntroScanner).FullName!] = _services.GetRequiredService<Intros.IntroScanJob>(),
+            [typeof(Credits.CreditScanner).FullName!] = Quiet(_services.GetRequiredService<Credits.CreditScanJob>()),
+            [typeof(Intros.IntroScanner).FullName!] = Quiet(_services.GetRequiredService<Intros.IntroScanJob>()),
             [typeof(Recommendations.BecauseBuilder).FullName!] = _services.GetRequiredService<Recommendations.BecauseRowsBuilder>(),
-            [typeof(Lines.LineIndexer).FullName!] = _services.GetRequiredService<Lines.SpokenLinesNight>(),
-            [typeof(Timing.TimingScanner).FullName!] = _services.GetRequiredService<Timing.TimingScanJob>(),
+            [typeof(Lines.LineIndexer).FullName!] = Quiet(_services.GetRequiredService<Lines.SpokenLinesNight>()),
+            [typeof(Timing.TimingScanner).FullName!] = Quiet(_services.GetRequiredService<Timing.TimingScanJob>()),
             [typeof(SmartCollections.SmartCollectionUpdater).FullName!] = _services.GetRequiredService<SmartCollections.SmartCollectionJob>(),
         };
         Segments = _services.GetRequiredService<Segments.CompanionSegmentProvider>();
