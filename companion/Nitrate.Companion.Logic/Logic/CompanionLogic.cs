@@ -62,6 +62,7 @@ public sealed class CompanionLogic : ICompanionLogic
         {
             _services.GetRequiredService<Chat.ChatHub>().WakeAll();
             _services.GetRequiredService<Scripts.ScriptHub>().WakeAll();
+            _services.GetRequiredService<Subtitles.PgsSubtitles>().StopSending();
         });
     }
 

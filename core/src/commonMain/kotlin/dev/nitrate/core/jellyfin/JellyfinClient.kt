@@ -1901,10 +1901,16 @@ class JellyfinClient(
                 ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), mime, s.language, s.title ?: s.language)
             }
 
+        // PGS inside the video, with the Companion: sent from where the film is playing as it's read. Jellyfin's
+        // own file is there only once it has read the whole film, minutes for a large one.
+        val livePgs = streams.any { it.kind == StreamKind.SUBTITLE && !it.isExternal && it.delivery == SubtitleDelivery.EXTERNAL && dev.nitrate.core.diagnostics.TrackFixes.isPgs(it.codec) } && companionHas("livepgs")
+        // Another version of the title is an item of its own, under its source's id.
+        val fileItem = source.id?.takeIf { it.replace("-", "").length == 32 } ?: itemId
         // PGS handed out as a .sup file (while the video is converted): not for Media3's side-loading, drawn by the player's layer.
         val pictures = streams
             .filter { it.kind == StreamKind.SUBTITLE && it.delivery == SubtitleDelivery.EXTERNAL && it.deliveryUrl != null && it.codec?.lowercase() in setOf("pgssub", "pgs", "hdmv_pgs_subtitle", "sup") }
-            .map { s -> ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), "application/pgs", s.language, s.title ?: s.language) } +
+            .map { s -> ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), "application/pgs", s.language, s.title ?: s.language,
+                    liveUrl = url("Nitrate", "Subtitles", fileItem, s.index.toString(), "Pgs").takeIf { livePgs && !s.isExternal }) } +
             listOfNotNull(
                 burnt?.let { s ->
                     ExternalSubtitle(

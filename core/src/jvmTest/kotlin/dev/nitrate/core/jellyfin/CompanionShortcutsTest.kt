@@ -45,6 +45,10 @@ class CompanionShortcutsTest {
                     }
                 }
                 else """{"Items":[${item('f', "HDR film")},${item('9', "Plain film")}],"TotalRecordCount":2}"""
+            "/Items/${"5".repeat(32)}/PlaybackInfo" -> """{"PlaySessionId":"p","MediaSources":[{"Id":"${"6".repeat(32)}","Container":"mkv","SupportsDirectPlay":false,"SupportsDirectStream":true,"SupportsTranscoding":true,
+                "TranscodingUrl":"/videos/x/master.m3u8?a=1","TranscodingSubProtocol":"hls","MediaStreams":[{"Type":"Video","Index":0,"Codec":"hevc"},{"Type":"Audio","Index":1,"Codec":"truehd"},
+                {"Type":"Subtitle","Index":2,"Codec":"PGSSUB","DeliveryMethod":"External","DeliveryUrl":"/Videos/x/x/Subtitles/2/0/Stream.pgssub"},
+                {"Type":"Subtitle","Index":3,"Codec":"PGSSUB","IsExternal":true,"DeliveryMethod":"External","DeliveryUrl":"/Videos/x/x/Subtitles/3/0/Stream.pgssub"}]}]}"""
             else -> """{"Items":[]}"""
         }
         respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -88,5 +92,19 @@ class CompanionShortcutsTest {
         assertEquals(1, total)
         assertEquals("HDR film", page.single().name)
         assertTrue("/Nitrate/Formats" in asked)
+    }
+
+    /** PGS beside a converted film comes from the Companion at once where it can, Jellyfin's own file kept as the way back. */
+    @Test fun pictureSubtitlesComeFromTheCompanionAsTheyAreRead() = runBlocking {
+        suspend fun files() = client().resolvePlayback("5".repeat(32), false, 0, subtitleIndex = 2).pictureSubtitles.associateBy { it.streamIndex }
+        assertEquals(null, files().getValue(2).liveUrl)
+        features = """["livepgs"]"""
+        val files = files()
+        val live = files.getValue(2).liveUrl
+        // The version's own id: another version of a title is an item of its own.
+        assertTrue("$live", live!!.replace("-", "").endsWith("/Nitrate/Subtitles/${"6".repeat(32)}/2/Pgs"))
+        assertTrue(files.getValue(2).url.endsWith("/Subtitles/2/0/Stream.pgssub"))
+        // A file beside the video is small: Jellyfin hands it out at once.
+        assertEquals(null, files.getValue(3).liveUrl)
     }
 }

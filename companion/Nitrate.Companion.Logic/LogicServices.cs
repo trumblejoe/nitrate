@@ -231,6 +231,7 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Lines.SpokenLinesNight>();
         serviceCollection.AddSingleton<Nitrate.Companion.Timing.TimingScanJob>();
         serviceCollection.AddSingleton<Nitrate.Companion.Subtitles.PictureSubtitles>();
+        serviceCollection.AddSingleton<Nitrate.Companion.Subtitles.PgsSubtitles>();
         serviceCollection.AddSingleton<Nitrate.Companion.SmartCollections.SmartCollectionJob>();
         serviceCollection.AddSingleton<Nitrate.Companion.Segments.CompanionSegmentProvider>();
 

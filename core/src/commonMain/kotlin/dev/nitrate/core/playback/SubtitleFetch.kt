@@ -16,6 +16,12 @@ object SubtitleFetch {
     /** Waiting longer than this is said on screen. */
     const val SAY_AFTER_MS = 8_000L
 
+    /** Coming live, the Companion sends something at least every 15 seconds: silence for longer is a lost connection. */
+    const val LIVE_TIMEOUT_MS = 45_000
+
+    /** This many failures in a row, and the whole file is asked for instead. */
+    const val LIVE_TRIES = 3
+
     /** Each 500 may be a copy that failed after reading the whole file: not asked for many times over. */
     private const val SERVER_ERRORS = 2
 

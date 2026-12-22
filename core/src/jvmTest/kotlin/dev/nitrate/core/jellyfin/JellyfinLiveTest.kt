@@ -797,6 +797,14 @@ class JellyfinLiveTest {
         val parsed = dev.nitrate.core.playback.SupFile.parse(bytes)
         println("PGS file: ${bytes.size} bytes, display sets at ${parsed.sets.map { it.startMs }}")
         assertEquals(4, parsed.sets.size)
+        // The Companion's way (when it's there): the same subtitles, sent as they're read from the video or from a copy.
+        file.liveUrl?.let { live ->
+            val sent = java.net.URL("$live?startMs=0").openConnection().run {
+                setRequestProperty("Authorization", client.authorizationHeader())
+                getInputStream().use { it.readBytes() }
+            }
+            assertEquals(parsed.sets.map { it.startMs }, dev.nitrate.core.playback.SupFile.Reader().add(sent).map { it.startMs })
+        }
     }
 
     @Test

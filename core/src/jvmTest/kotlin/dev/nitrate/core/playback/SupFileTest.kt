@@ -37,4 +37,17 @@ class SupFileTest {
         assertEquals(1, SupFile.parse(good + cut).sets.size)
         assertEquals(0, SupFile.parse("not a sup file at all".encodeToByteArray()).sets.size)
     }
+
+    @Test fun aFileArrivingInPiecesGivesTheSameSets() {
+        val file = segment(1_000, pcs, byteArrayOf(1, 2, 3)) + segment(1_000, 0x15, byteArrayOf(9)) + segment(1_000, end, ByteArray(0)) +
+            segment(0, 0xFF, ByteArray(0)) + segment(3_500, pcs, byteArrayOf(4)) + segment(0, 0xFF, ByteArray(0)) + segment(3_500, end, ByteArray(0))
+        val whole = SupFile.Reader().add(file)
+        assertEquals(listOf(1_000L, 3_500L), whole.map { it.startMs })
+        assertContentEquals(byteArrayOf(pcs.toByte(), 0, 3, 1, 2, 3, 0x15, 0, 1, 9, end.toByte(), 0, 0), whole[0].sections)
+        for (size in 1..file.size) {
+            val reader = SupFile.Reader()
+            val pieces = file.toList().chunked(size).flatMap { reader.add(it.toByteArray()) }
+            assertEquals(whole.map { it.startMs to it.sections.toList() }, pieces.map { it.startMs to it.sections.toList() }, "in $size-byte pieces")
+        }
+    }
 }

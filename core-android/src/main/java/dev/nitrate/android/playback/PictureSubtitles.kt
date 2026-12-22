@@ -37,6 +37,8 @@ class PictureTrack(
     val mimeType: String = "application/pgs",
     /** Hears how fetching it goes (off the UI thread). */
     val heard: (PictureFetch) -> Unit = {},
+    /** The Companion's way (PGS): from any place in the film at once, tried before [url]. */
+    val liveUrl: String? = null,
 )
 
 /** How fetching a [PictureTrack] goes. */
@@ -50,15 +52,26 @@ sealed interface PictureFetch {
     /** Here, after [tookMs]. */
     data class Ready(val sets: Int, val bytes: Int, val tookMs: Long) : PictureFetch
 
+    /** Coming from the video as the server reads it, from [fromMs] on; the first answer took [tookMs]. */
+    data class Live(val fromMs: Long, val tookMs: Long) : PictureFetch
+
     /** Given up on ([why]). */
     data class Failed(val why: String) : PictureFetch
 }
 
 /**
- * Fetches one [track]'s file on a thread of its own, waiting as long as the server takes to copy it
- * out ([SubtitleFetch]); [cancel] ends it at once, whatever it's waiting for.
+ * Fetches one [track] on a thread of its own. With a [PictureTrack.liveUrl], from [position] on as the
+ * server reads it ([onLive] with each display set, [onLiveEnd] at the film's end); without one, or
+ * when that fails, the whole file ([onBytes]), waiting as long as the server takes to copy it out
+ * ([SubtitleFetch]). [cancel] ends it at once, whatever it's waiting for.
  */
-internal class PictureLoad(private val track: PictureTrack, private val onBytes: (ByteArray, tookMs: Long) -> Unit) {
+internal class PictureLoad(
+    private val track: PictureTrack,
+    private val position: () -> Long,
+    private val onLive: (List<SupFile.Piece>) -> Unit,
+    private val onLiveEnd: () -> Unit,
+    private val onBytes: (ByteArray, tookMs: Long) -> Unit,
+) {
     @Volatile private var cancelled = false
     @Volatile private var connection: HttpURLConnection? = null
     private val from = System.nanoTime()
@@ -79,6 +92,7 @@ internal class PictureLoad(private val track: PictureTrack, private val onBytes:
         val say = Runnable { if (!cancelled) track.heard(PictureFetch.Waiting) }
         waiting.postDelayed(say, SubtitleFetch.SAY_AFTER_MS)
         try {
+            if (track.liveUrl != null && live { waiting.removeCallbacks(say) }) return
             val bytes = fetch() ?: return
             waiting.removeCallbacks(say)
             if (!cancelled) onBytes(bytes, elapsedMs)
@@ -89,6 +103,63 @@ internal class PictureLoad(private val track: PictureTrack, private val onBytes:
         } finally {
             waiting.removeCallbacks(say)
         }
+    }
+
+    /**
+     * The track from where the film is, as it's read; a lost connection is taken up again from where
+     * the film is by then. False when this way doesn't work here (then the whole file is asked for).
+     */
+    private fun live(answered: () -> Unit): Boolean {
+        var failures = 0
+        while (!cancelled) {
+            val from = position()
+            try {
+                val c = URL("${track.liveUrl}?startMs=$from").openConnection() as HttpURLConnection
+                connection = c
+                try {
+                    track.headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+                    c.connectTimeout = 15_000
+                    c.readTimeout = SubtitleFetch.LIVE_TIMEOUT_MS
+                    if (cancelled) return true
+                    val code = c.responseCode
+                    if (code != 200) throw IOException("HTTP $code")
+                    if (c.getHeaderField("Nitrate-Subtitles") != "live") {
+                        // There's a copy: the whole track at once.
+                        val bytes = c.inputStream.use { it.readBytes() }
+                        answered()
+                        if (!cancelled) onBytes(bytes, elapsedMs)
+                        return true
+                    }
+                    answered()
+                    if (!cancelled) track.heard(PictureFetch.Live(from, elapsedMs))
+                    val reader = SupFile.Reader()
+                    val buffer = ByteArray(64 * 1024)
+                    c.inputStream.use { input ->
+                        while (!cancelled) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            val pieces = reader.add(buffer, count)
+                            if (pieces.isNotEmpty() && !cancelled) {
+                                failures = 0
+                                onLive(pieces)
+                            }
+                        }
+                    }
+                    if (!cancelled) onLiveEnd()
+                    return true
+                } finally {
+                    connection = null
+                    c.disconnect()
+                }
+            } catch (e: Exception) {
+                if (e is InterruptedException) throw e
+                if (cancelled) return true
+                track.heard(PictureFetch.Again("${e.message ?: e::class.java.simpleName}, from the video"))
+                if (++failures >= SubtitleFetch.LIVE_TRIES) return false
+                Thread.sleep(1_000L * failures)
+            }
+        }
+        return true
     }
 
     private fun fetch(): ByteArray? {
@@ -167,6 +238,17 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
     /** The file on its way (UI thread only). */
     private var loading: PictureLoad? = null
 
+    // A track coming as it's read (UI thread, except [at]).
+    /** Each display set's own sections, in step with [sets]; null for a whole file ([parsed]). */
+    private var pieces: List<ByteArray>? = null
+    /** The place in the film (ms), for the loading thread. */
+    @Volatile private var at = 0L
+    /** Where in the film what's here starts, and whether it goes on to the film's end. */
+    private var liveFrom = 0L
+    private var liveComplete = false
+    /** After a jump to where nothing has been read: when to read on from there (uptime ms), once jumping has stopped. */
+    private var rereadAt: Long? = null
+
     // On the worker thread only.
     private var parsed: SupFile.Parsed? = null
     private var parser: SubtitleParser = PgsParser()
@@ -186,10 +268,7 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
     fun setTrack(next: PictureTrack?) {
         if (next?.key == track?.key) return
         track = next
-        sets = emptyList()
-        shown = -2
-        shownUntilMs = null
-        setCues(emptyList())
+        clear()
         load(next)
         if (next != null) start() else stop()
     }
@@ -199,10 +278,61 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
         loading?.cancel()
         loading = null
         val handler = worker ?: return
+        parsedWhole = false
         handler.post { parsed = null; lastDecoded = -2 }
         next ?: return
-        loading = PictureLoad(next) { bytes, tookMs -> handler.post { read(next, bytes, tookMs) } }.also { it.start() }
+        at = player?.let { it.currentPosition - offsetMs }?.coerceAtLeast(0) ?: 0
+        liveFrom = at
+        liveComplete = false
+        rereadAt = null
+        lateinit var load: PictureLoad
+        load = PictureLoad(
+            next, { at },
+            onLive = { more -> post { if (loading === load) addLive(more) } },
+            onLiveEnd = { post { if (loading === load) liveComplete = true } },
+            onBytes = { bytes, tookMs -> handler.post { read(next, bytes, tookMs) } },
+        )
+        loading = load
+        load.start()
     }
+
+    private fun clear() {
+        sets = emptyList()
+        pieces = null
+        shown = -2
+        shownUntilMs = null
+        setCues(emptyList())
+    }
+
+    /** Subtitles that just arrived; ones that are here already (sent again after a lost connection) are passed over. */
+    private fun addLive(more: List<SupFile.Piece>) {
+        val last = sets.lastOrNull()?.startMs ?: -1
+        val new = more.filter { it.startMs > last }
+        if (new.isEmpty()) return
+        pieces = pieces.orEmpty() + new.map { it.sections }
+        sets = sets + new.map { SupFile.DisplaySet(it.startMs, 0, it.sections.size) }
+    }
+
+    /**
+     * A track coming as it's read has only what's between where it was asked for and how far it has
+     * been read: after a jump to anywhere else it's asked for again from there.
+     */
+    private fun followJumps(now: Long) {
+        if (track?.liveUrl == null || parsedWhole) return
+        val before = at
+        at = now.coerceAtLeast(0)
+        val read = liveComplete || now <= (sets.lastOrNull()?.startMs ?: liveFrom)
+        val here = now >= liveFrom && read
+        val time = android.os.SystemClock.uptimeMillis()
+        if (now < before - JUMP_MS || now > before + JUMP_MS) rereadAt = if (here) null else time + JUMP_SETTLES_MS
+        if (rereadAt?.let { time >= it } == true) {
+            clear()
+            load(track)
+        }
+    }
+
+    /** The whole track is here (UI thread). */
+    private var parsedWhole = false
 
     /** Splits the file into its subtitles (worker thread). */
     private fun read(next: PictureTrack, data: ByteArray, tookMs: Long) {
@@ -222,7 +352,7 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
         mime = next.mimeType
         parsed = p
         next.heard(PictureFetch.Ready(p.sets.size, data.size, tookMs))
-        post { if (track?.key == next.key) { sets = p.sets; shown = -2; shownUntilMs = null } }
+        post { if (track?.key == next.key) { parsedWhole = true; pieces = null; sets = p.sets; shown = -2; shownUntilMs = null } }
     }
 
     private fun start() {
@@ -261,9 +391,10 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
         if (!running) return
         Choreographer.getInstance().postFrameCallback(this)
         val p = player ?: return
+        val at = p.currentPosition - offsetMs
+        followJumps(at)
         val all = sets
         if (all.isEmpty() || busy) return
-        val at = p.currentPosition - offsetMs
         val index = SupFile.showingAt(all, at)
         if (index == shown) {
             // Its own timing ran out (a DVD subtitle's stop time): cleared until the next.
@@ -275,17 +406,31 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
         }
         val handler = worker ?: return
         busy = true
-        val key = track?.key
+        val from = loading
+        val piece = pieces?.getOrNull(index)
+        val live = pieces != null
         handler.post {
-            val (cues, until) = decode(index)
+            val (cues, until) = if (live) decodeLive(piece) else decode(index)
             post {
                 busy = false
-                if (track?.key != key) return@post
+                if (loading !== from) return@post
                 shown = index
                 shownUntilMs = until
                 setCues(cues)
             }
         }
+    }
+
+    /** The pictures of a display set that came as it was read (null: none before the first). */
+    private fun decodeLive(sections: ByteArray?): Pair<List<Cue>, Long?> {
+        sections ?: return emptyList<Cue>() to null
+        val out = mutableListOf<Cue>()
+        runCatching {
+            val pgs = parser as? PgsParser ?: PgsParser().also { parser = it }
+            pgs.reset()
+            pgs.parse(sections, 0, sections.size, SubtitleParser.OutputOptions.allCues()) { out += it.cues }
+        }
+        return out to null
     }
 
     /**
@@ -314,6 +459,13 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
         }
         val until = if (set.durationMs == null && durationUs != C.TIME_UNSET && durationUs > 0) set.startMs + durationUs / 1_000 else null
         return out to until
+    }
+
+    private companion object {
+        /** Further than playing moves between two frames: a jump. */
+        const val JUMP_MS = 3_000L
+        /** A held seek key jumps many times a second: read on only once it has stopped. */
+        const val JUMP_SETTLES_MS = 400L
     }
 }
 

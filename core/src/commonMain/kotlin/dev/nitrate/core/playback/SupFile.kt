@@ -68,4 +68,43 @@ object SupFile {
         val d = sets.getOrNull(i)?.durationMs ?: return i
         return if (ms < sets[i].startMs + d) i else -1
     }
+
+    /** One display set read from a [Reader]: when it shows (ms) and its sections. */
+    class Piece(val startMs: Long, val sections: ByteArray)
+
+    /**
+     * Reads a `.sup` as it arrives (the Companion sends a film's subtitles while it reads them from
+     * the video): [add] gives back each display set that is whole now. Segments of a type no disc has
+     * (the Companion's heartbeat, 0xFF) are passed over.
+     */
+    class Reader {
+        private var held = ByteArray(0)
+        private val set = mutableListOf<ByteArray>()
+        private var setTime = 0L
+
+        fun add(bytes: ByteArray, count: Int = bytes.size): List<Piece> {
+            val all = held + bytes.copyOf(count)
+            val out = mutableListOf<Piece>()
+            var i = 0
+            while (i + HEADER <= all.size) {
+                require(all[i] == 'P'.code.toByte() && all[i + 1] == 'G'.code.toByte()) { "Not a PGS stream" } // English on purpose: only the playback log reads it
+                val size = ((all[i + 11].toInt() and 0xFF) shl 8) or (all[i + 12].toInt() and 0xFF)
+                if (i + HEADER + size > all.size) break
+                val type = all[i + 10].toInt() and 0xFF
+                if (type != HEARTBEAT) {
+                    if (set.isEmpty()) setTime = (0..3).fold(0L) { v, k -> (v shl 8) or (all[i + 2 + k].toLong() and 0xFF) } / 90
+                    set += all.copyOfRange(i + 10, i + HEADER + size)
+                    if (type == END) {
+                        out += Piece(setTime, set.reduce { a, b -> a + b })
+                        set.clear()
+                    }
+                }
+                i += HEADER + size
+            }
+            held = all.copyOfRange(i, all.size)
+            return out
+        }
+
+        private companion object { const val HEARTBEAT = 0xFF }
+    }
 }

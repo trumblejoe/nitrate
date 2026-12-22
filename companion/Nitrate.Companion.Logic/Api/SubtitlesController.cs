@@ -6,7 +6,7 @@ using Nitrate.Companion.Subtitles;
 
 namespace Nitrate.Companion.Api;
 
-/// <summary>DVD and DVB picture subtitles for players that draw them over a converted picture.</summary>
+/// <summary>Picture subtitles for players that draw them over a converted picture.</summary>
 [ApiController]
 [Authorize]
 [Route("Nitrate/Subtitles")]
@@ -14,13 +14,15 @@ public class SubtitlesController : ControllerBase
 {
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly PictureSubtitles _subtitles;
+    private readonly PgsSubtitles _pgs;
     private readonly ILibraryManager _library;
     private readonly IUserManager _users;
 
     /// <summary>Initializes a new instance of the <see cref="SubtitlesController"/> class.</summary>
-    public SubtitlesController(PictureSubtitles subtitles, ILibraryManager library, IUserManager users)
+    public SubtitlesController(PictureSubtitles subtitles, PgsSubtitles pgs, ILibraryManager library, IUserManager users)
     {
         _subtitles = subtitles;
+        _pgs = pgs;
         _library = library;
         _users = users;
     }
@@ -63,5 +65,52 @@ public class SubtitlesController : ControllerBase
             default:
                 return NotFound();
         }
+    }
+
+    /// <summary>
+    /// The PGS track [index] of [itemId] as a <c>.sup</c>: the whole of it when there's a copy, else
+    /// from [startMs] on, sent as it's read from the video (header <c>Nitrate-Subtitles: live</c>,
+    /// with a meaningless segment of type 0xFF now and then while there are none). 404 for no such
+    /// track inside the file or a title the caller can't see.
+    /// </summary>
+    [HttpGet("{itemId}/{index}/Pgs")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Pgs([FromRoute] Guid itemId, [FromRoute] int index, [FromQuery] long startMs = 0, CancellationToken cancellationToken = default)
+    {
+        var id = User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value;
+        var user = Guid.TryParse(id, out var g) ? _users.GetUserById(g) : null;
+        if (user == null)
+        {
+            return Unauthorized();
+        }
+
+        var item = _library.GetItemById(itemId);
+        if (item == null || !item.IsVisibleStandalone(user) || !_pgs.Has(item, index))
+        {
+            return NotFound();
+        }
+
+        if (_pgs.Kept(item, index) is { } kept)
+        {
+            return PhysicalFile(kept, "application/octet-stream");
+        }
+
+        Response.ContentType = "application/octet-stream";
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["Nitrate-Subtitles"] = "live";
+        // nginx would hold a slow answer back until it has a buffer full.
+        Response.Headers["X-Accel-Buffering"] = "no";
+        try
+        {
+            await _pgs.StreamAsync(item, index, startMs, Response.Body, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidDataException or InvalidOperationException or Nitrate.Companion.Scanning.ReadFailedException)
+        {
+            // Cut off rather than ended, so the app can tell it isn't the end of the film's subtitles.
+            HttpContext.Abort();
+        }
+
+        return new EmptyResult();
     }
 }

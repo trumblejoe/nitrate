@@ -2573,7 +2573,7 @@ class PlaybackSession(
         val key = file?.let { "${p.itemId}/${p.mediaSourceId}/${it.streamIndex}" }
         // The same track again (another plan for the same title) keeps what's loaded or on its way.
         if (key != _pictureTrack.value?.key) {
-            _pictureTrack.value = file?.let { PictureTrack(key!!, it.url, mapOf("Authorization" to server.authorizationHeader()), it.mimeType) { said -> heardPicture(key, said) } }
+            _pictureTrack.value = file?.let { PictureTrack(key!!, it.url, mapOf("Authorization" to server.authorizationHeader()), it.mimeType, { said -> heardPicture(key, said) }, it.liveUrl) }
         }
         if (file != null && _pictureTrack.value?.key != pictureLogged) {
             pictureLogged = _pictureTrack.value?.key
@@ -2592,6 +2592,7 @@ class PlaybackSession(
                 PictureFetch.Waiting -> "Subtitles: the server is still copying them out of the file"
                 is PictureFetch.Again -> "Subtitles: no file yet (${said.why}), asking again"
                 is PictureFetch.Ready -> "Subtitles: the file came after ${said.tookMs} ms (${said.bytes / 1024} KB, ${said.sets} display sets)"
+                is PictureFetch.Live -> "Subtitles: coming from the video as the server reads it, from ${said.fromMs} ms (answered after ${said.tookMs} ms)"
                 is PictureFetch.Failed -> "Subtitles: the file didn't come (${said.why})"
             },
         )

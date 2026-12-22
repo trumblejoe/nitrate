@@ -76,6 +76,7 @@ shell DLL beside it). If that one fails to start, the other is tried.
    logic running and marks that version bad (not tried again until a newer one).
 2. Hold new requests (they wait, they aren't refused), cancel the old logic's `Stopping` token: its
    long polls (chat, script edits) answer at once as if their wait ran out, and clients poll again;
+   picture subtitles being sent are cut off, and the app asks again from where it is;
    running scheduled tasks are cancelled and continue in the new logic.
 3. Wait for the old logic's in-flight requests and calls to finish (at most 20 s), then
    `StopAsync` (hosted loops end, event handlers are removed), `ExportState()`, `DisposeAsync()`

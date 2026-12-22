@@ -67,6 +67,8 @@ public class CompanionController : ControllerBase
         features.Add("encoders");
         // DVD and DVB picture subtitles as a pack the apps draw over a converted picture (GET /Nitrate/Subtitles/{itemId}/{index}/Pictures).
         features.Add("picturesubs");
+        // Blu-ray picture subtitles (PGS) from where the film is playing, sent as they're read (GET /Nitrate/Subtitles/{itemId}/{index}/Pgs).
+        features.Add("livepgs");
         // Each file's measured average and peak bitrate (GET /Nitrate/Timing/{itemId}/Peaks), for the apps' network check.
         features.Add("peaks");
         if (TestClipsCode.TestClipCatalog.All().Count > 0)
