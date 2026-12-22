@@ -79,28 +79,38 @@ public class LineIndexJob : IScheduledTask
         // One file read at a time across the file-reading tasks: the gate is taken per file (FileReading.Gate).
         RunAsync(progress, cancellationToken);
 
-    private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken)
+    /// <summary>
+    /// The same for [ids] alone, just added (<see cref="Nitrate.Companion.Tracks.NewTitleWork"/>):
+    /// what is kept for other titles is left as it is.
+    /// </summary>
+    public Task ReadNewAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        RunAsync(new Progress<double>(), cancellationToken, ids);
+
+    private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken, IReadOnlyCollection<Guid>? only = null)
     {
         // Track kinds are read even with spoken lines switched off.
         var lines = Plugin.Instance?.Configuration.EnableLines ?? true;
 
-        var items = _library.GetItemList(new InternalItemsQuery
+        var items = only != null ? Nitrate.Companion.Tracks.NewTitleWork.Items(_library, only) : _library.GetItemList(new InternalItemsQuery
         {
             IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Episode },
             Recursive = true,
             IsVirtualItem = false,
         });
-        var present = new HashSet<Guid>(items.Select(i => i.Id));
-        foreach (var gone in _index.Items().Where(id => !present.Contains(id)))
+        if (only == null)
         {
-            _index.Remove(gone);
+            var present = new HashSet<Guid>(items.Select(i => i.Id));
+            foreach (var gone in _index.Items().Where(id => !present.Contains(id)))
+            {
+                _index.Remove(gone);
+            }
+
+            _failures.KeepOnly(present);
+            _trackFailures.KeepOnly(present);
+            _facts?.KeepOnly(present);
         }
 
-        _failures.KeepOnly(present);
-        _trackFailures.KeepOnly(present);
-        _facts?.KeepOnly(present);
-
-        var run = new Nitrate.Companion.Scanning.TaskRun("Spoken lines", _log, SlowAfter);
+        var run = new Nitrate.Companion.Scanning.TaskRun(Nitrate.Companion.Tracks.NewTitleWork.RunName("Spoken lines", only), _log, SlowAfter);
         // Only the titles with something to do count towards the progress shown.
         var work = items.Where(i => NeedsWork(i, lines)).ToList();
         run.Looked = items.Count;
@@ -127,7 +137,7 @@ public class LineIndexJob : IScheduledTask
                 {
                     await step().ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (title.TimedOut)
+                catch (Exception) when (title.TimedOut)
                 {
                     // It waits a day, a week, then a month, like a file that couldn't be read.
                     failed = true;
@@ -143,8 +153,9 @@ public class LineIndexJob : IScheduledTask
 
                     _log.LogWarning("Spoken lines: {Name} ({Path}) was {Why}", item.Name, item.Path, title.TimedOutWhy);
                 }
-                catch (OperationCanceledException)
+                catch (Exception e) when (e is OperationCanceledException || cancellationToken.IsCancellationRequested)
                 {
+                    // Stopped (the server's own extraction says so with an error of its own), not a file that can't be read.
                     throw;
                 }
                 catch (Exception e)
@@ -321,7 +332,7 @@ public class LineIndexJob : IScheduledTask
             await ReadAsync(item, streams, version, cancellationToken).ConfigureAwait(false);
             _failures.Succeeded(item.Id);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
             // Waits a day, a week, then a month before another try (or until the file changes).
             _failures.Failed(item.Id, version);
@@ -456,7 +467,7 @@ public class LineIndexJob : IScheduledTask
             _facts.Put(item.Id, new Tracks.TrackFactsResult(version, runtimeMs, measured, DateTimeOffset.UtcNow));
             _trackFailures.Succeeded(item.Id);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
             _trackFailures.Failed(item.Id, version);
             throw;

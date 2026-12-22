@@ -204,7 +204,7 @@ public class CreditScanJob : IScheduledTask
             Nitrate.Companion.Scanning.TaskLog.Write("Credit scenes", Label(item) + " was " + title.TimedOutWhy, warning: true);
             return ReadOutcome.Failed;
         }
-        catch (OperationCanceledException)
+        catch (Exception e) when (e is OperationCanceledException || (cancellationToken.IsCancellationRequested && title?.TimedOut != true))
         {
             throw;
         }
@@ -232,6 +232,27 @@ public class CreditScanJob : IScheduledTask
     public Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken) =>
         // One file read at a time across the file-reading tasks: the gate is taken per file (FileReading.Gate).
         RunAsync(progress, cancellationToken);
+
+    /// <summary>
+    /// The credits of [ids] alone, just added (<see cref="Nitrate.Companion.Tracks.NewTitleWork"/>):
+    /// what is kept for other titles is left as it is.
+    /// </summary>
+    public Task ReadNewAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        ReadCreditsAsync(Nitrate.Companion.Tracks.NewTitleWork.Items(_library, ids), new Progress<double>(), cancellationToken, ids);
+
+    /// <summary>Measures the black bars of [ids], just added.</summary>
+    public Task MeasureNewBarsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        MeasureBarsAsync(ForBars(Nitrate.Companion.Tracks.NewTitleWork.Items(_library, ids)), cancellationToken, ids);
+
+    /// <summary>Measures how the dialogue of [ids], just added, sits in its mix.</summary>
+    public Task MeasureNewMixAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        MeasureMixAsync(ForMix(Nitrate.Companion.Tracks.NewTitleWork.Items(_library, ids)), cancellationToken, ids);
+
+    private static IReadOnlyList<BaseItem> ForBars(IEnumerable<BaseItem> items) =>
+        InReadingOrder(items.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) > 0));
+
+    private static IReadOnlyList<BaseItem> ForMix(IEnumerable<BaseItem> items) =>
+        InReadingOrder(items.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond >= MinRuntimeMs));
 
     /// <summary>
     /// Reads one title now, in the background (an admin's Credits check when its features aren't
@@ -288,8 +309,18 @@ public class CreditScanJob : IScheduledTask
         });
         _store.KeepOnly(new HashSet<Guid>(all.Select(i => i.Id)));
         _failures.KeepOnly(new HashSet<Guid>(all.Select(i => i.Id)));
+        await ReadCreditsAsync(all, progress, cancellationToken).ConfigureAwait(false);
+        // Then the black bars inside each video, as their own run in the log.
+        await MeasureBarsAsync(ForBars(all), cancellationToken).ConfigureAwait(false);
+        // Then how each title's dialogue sits in its mix (films first), as its own run in the log.
+        await MeasureMixAsync(ForMix(all), cancellationToken).ConfigureAwait(false);
+        progress.Report(100);
+    }
+
+    private async Task ReadCreditsAsync(IReadOnlyList<BaseItem> all, IProgress<double> progress, CancellationToken cancellationToken, IReadOnlyCollection<Guid>? only = null)
+    {
         var items = InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond >= MinRuntimeMs)).ToList();
-        var run = new Nitrate.Companion.Scanning.TaskRun("Credit scenes", _log, SlowAfter);
+        var run = new Nitrate.Companion.Scanning.TaskRun(Nitrate.Companion.Tracks.NewTitleWork.RunName("Credit scenes", only), _log, SlowAfter);
         // Only the titles not read for their current file count towards the progress shown.
         var work = items.Where(i => _store.Needs(i.Id, VersionOf(i)) && _failures.MayRead(i.Id, VersionOf(i))).ToList();
         run.Looked = items.Count;
@@ -303,6 +334,13 @@ public class CreditScanJob : IScheduledTask
             cancellationToken.ThrowIfCancellationRequested();
             progress.Report(100.0 * done++ / Math.Max(1, work.Count));
             var version = VersionOf(item);
+            if (!_store.Needs(item.Id, version) || !_failures.MayRead(item.Id, version))
+            {
+                // Read meanwhile, as a new title or at an admin's asking.
+                run.AlreadyDone++;
+                continue;
+            }
+
             var episode = !Wanted(item);
             if (episode && onEpisodes >= EpisodeBudget)
             {
@@ -343,11 +381,6 @@ public class CreditScanJob : IScheduledTask
         }
 
         run.Finish();
-        // Then the black bars inside each video, as their own run in the log.
-        await MeasureBarsAsync(InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) > 0)), cancellationToken).ConfigureAwait(false);
-        // Then how each title's dialogue sits in its mix (films first), as its own run in the log.
-        await MeasureMixAsync(InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond >= MinRuntimeMs)), cancellationToken).ConfigureAwait(false);
-        progress.Report(100);
     }
 
     /// <summary>
@@ -361,10 +394,14 @@ public class CreditScanJob : IScheduledTask
     public Nitrate.Companion.Mix.MixResult? MixOf(BaseItem item) =>
         _mix.Get(item.Id) is { } r && r.Version == VersionOf(item) ? r : null;
 
-    private async Task MeasureMixAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken)
+    private async Task MeasureMixAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken, IReadOnlyCollection<Guid>? only = null)
     {
-        _mix.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
-        var run = new Nitrate.Companion.Scanning.TaskRun("Dialogue mix", _log, SlowAfter);
+        if (only == null)
+        {
+            _mix.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
+        }
+
+        var run = new Nitrate.Companion.Scanning.TaskRun(Nitrate.Companion.Tracks.NewTitleWork.RunName("Dialogue mix", only), _log, SlowAfter);
         var work = items.Where(i => _mix.Needs(i.Id, VersionOf(i))).ToList();
         run.Looked = items.Count;
         run.AlreadyDone = items.Count - work.Count;
@@ -372,6 +409,13 @@ public class CreditScanJob : IScheduledTask
         foreach (var item in work)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!_mix.Needs(item.Id, VersionOf(item)))
+            {
+                // Measured meanwhile, as a new title.
+                run.AlreadyDone++;
+                continue;
+            }
+
             if (clock.Elapsed >= MixBudget)
             {
                 run.Later++;
@@ -478,10 +522,14 @@ public class CreditScanJob : IScheduledTask
         return true;
     }
 
-    private async Task MeasureBarsAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken)
+    private async Task MeasureBarsAsync(IReadOnlyList<BaseItem> items, CancellationToken cancellationToken, IReadOnlyCollection<Guid>? only = null)
     {
-        _bars.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
-        var run = new Nitrate.Companion.Scanning.TaskRun("Black bars", _log, SlowAfter);
+        if (only == null)
+        {
+            _bars.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
+        }
+
+        var run = new Nitrate.Companion.Scanning.TaskRun(Nitrate.Companion.Tracks.NewTitleWork.RunName("Black bars", only), _log, SlowAfter);
         var work = items.Where(i => _bars.Needs(i.Id, VersionOf(i))).ToList();
         run.Looked = items.Count;
         run.AlreadyDone = items.Count - work.Count;
@@ -489,6 +537,13 @@ public class CreditScanJob : IScheduledTask
         foreach (var item in work)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (!_bars.Needs(item.Id, VersionOf(item)))
+            {
+                // Measured meanwhile, as a new title or when it was played.
+                run.AlreadyDone++;
+                continue;
+            }
+
             if (clock.Elapsed >= BarBudget)
             {
                 // The rest wait for the next nights (newest first each night).
@@ -601,6 +656,8 @@ public class CreditScanJob : IScheduledTask
             from => Dialogue(item.Id, from, runtimeMs),
             cancellationToken).ConfigureAwait(false);
         clock.Stop();
+        // Stopped part-way: what was read says nothing about the title.
+        cancellationToken.ThrowIfCancellationRequested();
         var usedHardware = runs > 0 && inHardware == runs ? hardware?.Name : null;
         _log.LogInformation(
             "Credit scenes: {Name}: read {Back:0.0} min back in {Seconds:0.0} s, {Frames} frames decoded, {How}",

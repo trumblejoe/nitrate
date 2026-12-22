@@ -46,6 +46,8 @@ public static class BarReader
             }
         }
 
+        // Stopped during the last frame: too few to go by.
+        cancellationToken.ThrowIfCancellationRequested();
         return finder;
     }
 

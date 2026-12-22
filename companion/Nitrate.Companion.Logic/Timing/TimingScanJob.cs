@@ -57,20 +57,31 @@ public class TimingScanJob : IScheduledTask
         // One file read at a time across the file-reading tasks: the gate is taken per file (FileReading.Gate).
         RunAsync(progress, cancellationToken);
 
+    /// <summary>
+    /// The same for [ids] alone, just added (<see cref="Nitrate.Companion.Tracks.NewTitleWork"/>):
+    /// what is kept for other titles is left as it is.
+    /// </summary>
+    public Task ReadNewAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        RunAsync(new Progress<double>(), cancellationToken, ids);
+
     /// <summary>A title reading for longer than this (or longer still for a large file) is named as slow in the log.</summary>
     public static readonly TimeSpan SlowAfter = TimeSpan.FromMinutes(2);
 
-    private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken)
+    private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken, IReadOnlyCollection<Guid>? only = null)
     {
-        var items = _library.GetItemList(new InternalItemsQuery
+        var items = only != null ? Nitrate.Companion.Tracks.NewTitleWork.Items(_library, only) : _library.GetItemList(new InternalItemsQuery
         {
             IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Episode },
             Recursive = true,
             IsVirtualItem = false,
         });
-        _store.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
-        _failures.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
-        var run = new Nitrate.Companion.Scanning.TaskRun("Timing check", _log, SlowAfter);
+        if (only == null)
+        {
+            _store.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
+            _failures.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
+        }
+
+        var run = new Nitrate.Companion.Scanning.TaskRun(Nitrate.Companion.Tracks.NewTitleWork.RunName("Timing check", only), _log, SlowAfter);
         static string VersionOf(BaseItem item) => item.Path + "|" + item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture);
         // Only the titles not checked for their current file count towards the progress shown. The disk
         // is asked last, so one holding only titles already checked is left asleep.
@@ -83,6 +94,13 @@ public class TimingScanJob : IScheduledTask
             cancellationToken.ThrowIfCancellationRequested();
             progress.Report(100.0 * done++ / Math.Max(1, work.Count));
             var version = VersionOf(item);
+            if (!_store.Needs(item.Id, version) || !_failures.MayRead(item.Id, version))
+            {
+                // Checked meanwhile, as a new title.
+                run.AlreadyDone++;
+                continue;
+            }
+
             using var title = run.Title(item.Name, item.Path, cancellationToken);
             var token = title.Token;
             try
@@ -102,7 +120,7 @@ public class TimingScanJob : IScheduledTask
                 {
                     peaks = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => PeaksAsync(item, token), token).ConfigureAwait(false);
                 }
-                catch (Exception e) when (e is not OperationCanceledException)
+                catch (Exception e) when (e is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
                 {
                     _log.LogInformation("Timing check: couldn't measure the bitrate of {Name}: {Message}", item.Name, e.Message);
                 }
@@ -117,7 +135,7 @@ public class TimingScanJob : IScheduledTask
                 _log.LogWarning("Timing check: {Name} ({Path}) was {Why}", item.Name, item.Path, title.TimedOutWhy);
                 run.Failed++;
             }
-            catch (OperationCanceledException)
+            catch (Exception e) when (e is OperationCanceledException || cancellationToken.IsCancellationRequested)
             {
                 throw;
             }

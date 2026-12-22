@@ -3270,11 +3270,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="cs_testclips">TV &amp; receiver check</string>
     <string name="cs_testclips_what">Clips to check what the TV and receiver show</string>
     <string name="cs_credits">Scenes in the credits</string>
-    <string name="cs_credits_what">Found nightly by "Find scenes in the credits", with the final credits given to Jellyfin as an Outro</string>
+    <string name="cs_credits_what">Found as titles are added, and nightly by "Find scenes in the credits", with the final credits given to Jellyfin as an Outro</string>
     <string name="cs_comics">Comics page by page</string>
     <string name="cs_comics_what">Comics open at once, and CBR, CB7 and CBT books work on every device</string>
     <string name="cs_intros">Intros and recaps</string>
-    <string name="cs_intros_what">Found nightly by "Find intros" and given to Jellyfin, so Skip Intro and Skip Recap work in every app</string>
+    <string name="cs_intros_what">Found as episodes are added, and nightly by "Find intros", and given to Jellyfin, so Skip Intro and Skip Recap work in every app</string>
     <!-- Details page parts (Settings) -->
     <string name="dparts_show_pages">Show pages</string>
     <string name="dparts_season_pages">Season pages</string>

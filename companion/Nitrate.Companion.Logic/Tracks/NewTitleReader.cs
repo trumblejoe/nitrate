@@ -7,7 +7,7 @@ using Microsoft.Extensions.Hosting;
 namespace Nitrate.Companion.Tracks;
 
 /// <summary>
-/// Has a newly added film's or episode's subtitle tracks read (and its theme file copied) soon after it arrives, while its disk
+/// Has a newly added film or episode read (<see cref="NewTitleWork"/>) soon after it arrives, while its disk
 /// is still awake from being added, rather than the next night: once additions have been quiet for
 /// <see cref="Quiet"/>, Jellyfin has found the file's tracks, and nobody is watching anything (a whole
 /// file read beside a film being played could make it stutter). A large import's rest, and anything
@@ -24,24 +24,20 @@ public sealed class NewTitleReader : IHostedService, IDisposable
     private readonly ILibraryManager _library;
     private readonly Func<Guid, bool> _probed;
     private readonly Func<bool> _playing;
-    private readonly Action<Guid> _read;
+    private readonly Action<IReadOnlyList<Guid>> _read;
     private readonly Dictionary<Guid, int> _waiting = new();
     private readonly object _lock = new();
     private readonly Timer _timer;
     private bool _stopped;
 
     /// <summary>Initializes a new instance of the <see cref="NewTitleReader"/> class.</summary>
-    public NewTitleReader(ILibraryManager library, IMediaSourceManager sources, ISessionManager sessions, Nitrate.Companion.TrackFixes.TrackFixer fixer, Nitrate.Companion.Themes.ThemeKeeper themes)
-        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => sessions.Sessions.Any(s => s.NowPlayingItem != null), id =>
-        {
-            fixer.ReadSoon(id);
-            themes.KeepSoon(id);
-        })
+    public NewTitleReader(ILibraryManager library, IMediaSourceManager sources, ISessionManager sessions, NewTitleWork work)
+        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => sessions.Sessions.Any(s => s.NowPlayingItem != null), work.Add)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="NewTitleReader"/> class from what it asks: whether a title's tracks are known, whether anything plays, and the read itself.</summary>
-    public NewTitleReader(ILibraryManager library, Func<Guid, bool> probed, Func<bool> playing, Action<Guid> read)
+    public NewTitleReader(ILibraryManager library, Func<Guid, bool> probed, Func<bool> playing, Action<IReadOnlyList<Guid>> read)
     {
         _library = library;
         _probed = probed;
@@ -121,6 +117,7 @@ public sealed class NewTitleReader : IHostedService, IDisposable
                 ids = _waiting.Keys.ToList();
             }
 
+            var now = new List<Guid>();
             foreach (var id in ids)
             {
                 var ready = _probed(id);
@@ -142,8 +139,13 @@ public sealed class NewTitleReader : IHostedService, IDisposable
 
                 if (ready)
                 {
-                    _read(id);
+                    now.Add(id);
                 }
+            }
+
+            if (now.Count > 0)
+            {
+                _read(now);
             }
         }
         catch (Exception e) when (e is not OutOfMemoryException)

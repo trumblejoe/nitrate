@@ -1,0 +1,222 @@
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Session;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Nitrate.Companion.Tracks;
+
+/// <summary>
+/// What the nightly tasks would find in newly added titles, found as they arrive, while their disk is
+/// still awake: theme file, subtitles (spoken lines and track kinds), intros and recaps, final credits
+/// and their scenes, black bars, file timing, then the dialogue's place in the mix (the longest read).
+/// The titles handed over together go through one part at a time, so what people meet first is ready
+/// first. Nothing is read while anyone is watching: a read under way is stopped as someone starts, and
+/// that part carries on (what's done stays done) once nobody is. Each part keeps its night's limits,
+/// and what's left over, or still waiting when the server restarts, is left for the night.
+/// </summary>
+public sealed class NewTitleWork : IHostedService, IDisposable
+{
+    /// <summary>How often it looks whether anyone is watching.</summary>
+    public static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(5);
+
+    /// <summary>One part of the work: its name in the log, and what it does with the titles.</summary>
+    public sealed record Part(string Name, Func<IReadOnlyCollection<Guid>, CancellationToken, Task> Run);
+
+    private readonly IReadOnlyList<Part> _parts;
+    private readonly Func<bool> _playing;
+    private readonly TimeSpan _lookEvery;
+    private readonly ILogger _log;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly object _lock = new();
+    private readonly HashSet<Guid> _pending = new();
+    private Task _working = Task.CompletedTask;
+    private bool _busy;
+
+    /// <summary>Initializes a new instance of the <see cref="NewTitleWork"/> class.</summary>
+    public NewTitleWork(
+        ISessionManager sessions,
+        Nitrate.Companion.Themes.ThemeKeeper themes,
+        Nitrate.Companion.Lines.LineIndexJob lines,
+        Nitrate.Companion.Intros.IntroScanJob intros,
+        Nitrate.Companion.Credits.CreditScanJob credits,
+        Nitrate.Companion.Timing.TimingScanJob timing,
+        ILogger<NewTitleWork> log)
+        : this(
+            new Part[]
+            {
+                new("theme songs", (ids, _) =>
+                {
+                    foreach (var id in ids)
+                    {
+                        themes.KeepSoon(id);
+                    }
+
+                    return Task.CompletedTask;
+                }),
+                // Before the credits and the mix, which both go by the lines spoken.
+                new("subtitles", lines.ReadNewAsync),
+                new("intros", intros.ReadNewAsync),
+                new("credits", credits.ReadNewAsync),
+                new("black bars", credits.MeasureNewBarsAsync),
+                new("file timing", timing.ReadNewAsync),
+                new("dialogue mix", credits.MeasureNewMixAsync),
+            },
+            () => sessions.Sessions.Any(s => s.NowPlayingItem != null),
+            LookEvery,
+            log)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="NewTitleWork"/> class from its parts, whether anything plays, and how often that is asked.</summary>
+    public NewTitleWork(IReadOnlyList<Part> parts, Func<bool> playing, TimeSpan lookEvery, ILogger log)
+    {
+        _parts = parts;
+        _playing = playing;
+        _lookEvery = lookEvery;
+        _log = log;
+    }
+
+    /// <summary>The work under way, done once nothing is left to read.</summary>
+    public Task Working
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _working;
+            }
+        }
+    }
+
+    /// <summary>The titles [ids] as the library has them now, those gone since left out.</summary>
+    public static IReadOnlyList<BaseItem> Items(ILibraryManager library, IEnumerable<Guid> ids) =>
+        ids.Select(id => library.GetItemById(id)).OfType<BaseItem>().ToList();
+
+    /// <summary>A run's name in the log: [task], said to be of new titles when it is of some [only].</summary>
+    public static string RunName(string task, IReadOnlyCollection<Guid>? only) => only == null ? task : task + " (new titles)";
+
+    /// <summary>Has [ids] read in the background, after any under way; beyond the most that may wait, they're left for the night.</summary>
+    public void Add(IReadOnlyList<Guid> ids)
+    {
+        lock (_lock)
+        {
+            if (_stop.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _pending.UnionWith(ids.Take(Math.Max(0, Nitrate.Companion.TrackFixes.TrackFixer.MaxReadsWaiting - _pending.Count)));
+            if (!_busy && _pending.Count > 0)
+            {
+                _busy = true;
+                _working = Task.Run(WorkAsync);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        Task working;
+        lock (_lock)
+        {
+            _stop.Cancel();
+            _pending.Clear();
+            working = _working;
+        }
+
+        try
+        {
+            await working.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException)
+        {
+            // Its reads are stopping; the server needn't wait for them.
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        // Not disposed itself: work still stopping may ask its token.
+        _stop.Cancel();
+    }
+
+    private async Task WorkAsync()
+    {
+        while (true)
+        {
+            List<Guid> ids;
+            lock (_lock)
+            {
+                if (_pending.Count == 0 || _stop.IsCancellationRequested)
+                {
+                    _busy = false;
+                    return;
+                }
+
+                ids = _pending.ToList();
+                _pending.Clear();
+            }
+
+            foreach (var part in _parts)
+            {
+                try
+                {
+                    await RunAsync(part, ids).ConfigureAwait(false);
+                }
+                catch (Exception) when (_stop.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception e)
+                {
+                    // One part failing never stops the others; the night tries it again.
+                    _log.LogWarning("New titles: couldn't finish their {Part}: {Message}", part.Name, e.Message);
+                }
+            }
+        }
+    }
+
+    /// <summary>Runs [part] while nobody watches: stopped as someone starts, and run again (over what it hadn't done) once they stop.</summary>
+    private async Task RunAsync(Part part, IReadOnlyCollection<Guid> ids)
+    {
+        while (true)
+        {
+            while (_playing())
+            {
+                await Task.Delay(_lookEvery, _stop.Token).ConfigureAwait(false);
+            }
+
+            using var reading = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            var run = Task.Run(() => part.Run(ids, reading.Token), CancellationToken.None);
+            while (await Task.WhenAny(run, Task.Delay(_lookEvery, CancellationToken.None)).ConfigureAwait(false) != run)
+            {
+                if (!reading.IsCancellationRequested && _playing())
+                {
+                    _log.LogInformation("New titles: reading their {Part} waits while someone is watching", part.Name);
+                    await reading.CancelAsync().ConfigureAwait(false);
+                }
+            }
+
+            try
+            {
+                await run.ConfigureAwait(false);
+            }
+            catch (Exception) when (reading.IsCancellationRequested && !_stop.IsCancellationRequested)
+            {
+                // Stopped for someone watching.
+            }
+
+            _stop.Token.ThrowIfCancellationRequested();
+            if (!reading.IsCancellationRequested)
+            {
+                return;
+            }
+        }
+    }
+}

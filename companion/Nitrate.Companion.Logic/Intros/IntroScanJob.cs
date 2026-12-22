@@ -139,14 +139,37 @@ public class IntroScanJob : IScheduledTask
         // One file read at a time across the file-reading tasks: the gate is taken per file (FileReading.Gate).
         RunAsync(progress, cancellationToken);
 
+    /// <summary>
+    /// The same for the episodes among [ids] alone, just added (<see cref="Nitrate.Companion.Tracks.NewTitleWork"/>):
+    /// each is read and its season compared; what is kept for other shows is left as it is.
+    /// </summary>
+    public Task ReadNewAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        RunAsync(new Progress<double>(), cancellationToken, ids);
+
     /// <summary>An episode reading for longer than this (or longer still for a large file) is named as slow in the log.</summary>
     public static readonly TimeSpan SlowAfter = TimeSpan.FromMinutes(2);
 
-    private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken)
+    private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken, IReadOnlyCollection<Guid>? only = null)
     {
-        var run = new Nitrate.Companion.Scanning.TaskRun("Intros", _log, SlowAfter);
-        var episodes = Episodes(null);
-        _store.KeepOnly(new HashSet<Guid>(episodes.Select(e => e.Id)));
+        List<Episode> episodes;
+        if (only == null)
+        {
+            episodes = Episodes(null);
+            _store.KeepOnly(new HashSet<Guid>(episodes.Select(e => e.Id)));
+        }
+        else
+        {
+            // The new episodes' whole shows: their seasons are what they're compared with.
+            var added = Nitrate.Companion.Tracks.NewTitleWork.Items(_library, only).OfType<Episode>().Where(e => e.SeriesId != Guid.Empty).ToList();
+            if (added.Count == 0)
+            {
+                return;
+            }
+
+            episodes = added.Select(e => e.SeriesId).Distinct().SelectMany(id => Episodes(id)).ToList();
+        }
+
+        var run = new Nitrate.Companion.Scanning.TaskRun(Nitrate.Companion.Tracks.NewTitleWork.RunName("Intros", only), _log, SlowAfter);
         // Files the library lists but that aren't on disk (moved or renamed, not rescanned yet; a
         // drive away) are left out and named once below, not one warning each.
         var missing = new List<Episode>();
@@ -154,7 +177,7 @@ public class IntroScanJob : IScheduledTask
         foreach (var e in episodes)
         {
             var version = VersionOf(e);
-            if (!_store.Needs(e.Id, version) || !_failures.MayRead(e.Id, version))
+            if (only?.Contains(e.Id) == false || !_store.Needs(e.Id, version) || !_failures.MayRead(e.Id, version))
             {
                 continue;
             }
@@ -182,8 +205,8 @@ public class IntroScanJob : IScheduledTask
                 .Select(season => (Show: show.Order, Season: season))
                 .Where(x => x.Season.Count >= 2 && x.Season.Any(e => wanted.Contains(e.Id))))
             .ToList();
-        run.Looked = episodes.Count;
-        run.AlreadyDone = episodes.Count - wanted.Count - missing.Count;
+        run.Looked = only == null ? episodes.Count : episodes.Count(e => only.Contains(e.Id));
+        run.AlreadyDone = run.Looked - wanted.Count - missing.Count;
         var done = 0;
         foreach (var group in work.GroupBy(w => w.Show))
         {
@@ -197,7 +220,7 @@ public class IntroScanJob : IScheduledTask
                 {
                     await ScanSeasonAsync(show, season, whole, cancellationToken).ConfigureAwait(false);
                 }
-                catch (OperationCanceledException)
+                catch (Exception e) when (e is OperationCanceledException || cancellationToken.IsCancellationRequested)
                 {
                     throw;
                 }
@@ -210,8 +233,12 @@ public class IntroScanJob : IScheduledTask
 
         // Whole-sound fingerprints are kept only for each show's last few episodes: the ones the
         // next new episode's recap is compared with.
-        _store.KeepWholeOnly(new HashSet<Guid>(shows.SelectMany(show => show.Order.TakeLast(RecapFrom)).Select(e => e.Id)));
-        _failures.KeepOnly(new HashSet<Guid>(episodes.Select(e => e.Id)));
+        if (only == null)
+        {
+            _store.KeepWholeOnly(new HashSet<Guid>(shows.SelectMany(show => show.Order.TakeLast(RecapFrom)).Select(e => e.Id)));
+            _failures.KeepOnly(new HashSet<Guid>(episodes.Select(e => e.Id)));
+        }
+
         if (missing.Count > 0)
         {
             _log.LogWarning(
@@ -291,7 +318,7 @@ public class IntroScanJob : IScheduledTask
                     run!.Failed++;
                     continue;
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
                 {
                     // One unreadable file never stops the rest of the season.
                     _failures.Failed(e.Id, version, why: Nitrate.Companion.Scanning.ReadFailedException.Of(ex));
@@ -384,7 +411,7 @@ public class IntroScanJob : IScheduledTask
 
                     whole[e.Id] = print;
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
                 {
                     _failures.Failed(e.Id, VersionOf(e), "whole", Nitrate.Companion.Scanning.ReadFailedException.Of(ex));
                     _log.LogWarning("Intros: couldn't read {Episode} ({Path}) for recaps: {Why}", Label(e), e.Path, ex.Message);

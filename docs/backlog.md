@@ -3,7 +3,7 @@
 Open work only, one line each, newest at the bottom of its section. When something is done it is removed from here (git history and the feature docs record what was done). Search it rather than reading it whole.
 
 ## To try on real devices
-- Sleeping disks on the real server: opening details pages of titles whose subtitles are not read yet should leave the media disks asleep (theme music on too, after a night's copying), and the nightly tasks should wake only disks with something new; and a newly added title's subtitle labels should be there a few minutes after it's added.
+- Sleeping disks on the real server: opening details pages of titles whose subtitles are not read yet should leave the media disks asleep (theme music on too, after a night's copying), and the nightly tasks should wake only disks with something new; and a newly added title's subtitle labels, intro (with another episode in its season), credits, black bars, file timing, dialogue mix and spoken lines should be there soon after it's added when nobody is watching, a read stopping as someone starts to watch.
 - Theme songs on the real server: how many shows get one from their opening, whether any holds dialogue rather than the song, how it sounds starting round again, and the space they take.
 - Server stats on the real server: how long a year and all time take, and whether the busiest hours look right in the household's time zone.
 - Library use on the real server: how long it takes on a large library, whether new additions look right (a library whose "date added" is the file's own date counts from that), and moving through its lines with a remote.

@@ -14,7 +14,7 @@ public class NewTitleReaderTests
     private readonly List<Guid> _read = new();
     private bool _playing;
 
-    private NewTitleReader Reader() => new(SmartCollectionTriggerTests.Fake.Of<ILibraryManager>(_ => { }), _probed.Contains, () => _playing, _read.Add);
+    private NewTitleReader Reader() => new(SmartCollectionTriggerTests.Fake.Of<ILibraryManager>(_ => { }), _probed.Contains, () => _playing, _read.AddRange);
 
     private static Guid Add(NewTitleReader reader, BaseItem item)
     {
