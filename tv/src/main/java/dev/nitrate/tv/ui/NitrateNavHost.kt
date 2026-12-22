@@ -450,7 +450,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onPlugins = { nav.navigate(PluginsRoute) },
                 onServers = { nav.navigate(ServerAddressesRoute) },
                 onOnline = {
-                    scope.launch { container.onSignedIn() }
+                    scope.launch { container.onSignedIn(offerSetup = false) }
                     nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } }
                 },
                 onSignedOut = { nav.navigate(ConnectRoute) { popUpTo(0) { inclusive = true } } },

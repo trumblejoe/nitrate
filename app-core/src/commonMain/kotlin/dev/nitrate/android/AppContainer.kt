@@ -2203,13 +2203,17 @@ class AppContainer(
         childTime.start()
     }
 
-    /** After signing in or switching account: settings, account details and the live connection. */
-    suspend fun onSignedIn() {
+    /**
+     * After signing in or switching account, and as the app starts with a saved sign-in: settings,
+     * account details and the live connection. [offerSetup] false (the phone apps' ordinary start)
+     * leaves the first-run setup alone: it belongs to signing in, not to opening the app.
+     */
+    suspend fun onSignedIn(offerSetup: Boolean = true) {
         settingsSync.pull()
         writingSyncJob?.cancel()
         writingSyncJob = writingSync.start(networkScope) { server.userId }
         // The first-run setup decides before the backup offer settles a device with no other backups.
-        setup.onSignedIn(accountSettledBefore = server.currentAccountKey?.let { backups.isSettled(it) } ?: true)
+        if (offerSetup) setup.onSignedIn(accountSettledBefore = server.currentAccountKey?.let { backups.isSettled(it) } ?: true)
         backups.onSignedIn()
         remote.start()
         // Not waited for: Home shouldn't wait on the account details (admin tools appear when they arrive).
