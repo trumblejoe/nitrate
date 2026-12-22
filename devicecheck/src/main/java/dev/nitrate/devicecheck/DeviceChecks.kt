@@ -160,7 +160,8 @@ class DeviceChecks {
         remote.open("nitrate://item/$id")
         // A page may show the title as its logo, so its name isn't waited for: focus landing is.
         Thread.sleep(3_000)
-        return walk(name, DOWN * 7 + UP * 7).also { remote.back() }
+        // Back out however it went, so the next check doesn't start here.
+        return try { walk(name, DOWN * 7 + UP * 7) } finally { runCatching { remote.back() } }
     }
 
     /**
@@ -168,14 +169,25 @@ class DeviceChecks {
      * arranged in many ways, so not finding it on the owner's TV is something to look at, not a failure.
      */
     private fun fromMenu(label: String): Finding? {
+        val page = remote.focus()
         remote.menu()
-        // The menu may open on a page's section, beside its line.
-        remote.left()
-        fun found() = remote.focus()?.let { it == label || it.startsWith("$label ") || it.startsWith("$label,") } == true
-        fun along(step: () -> Unit, times: Int): Boolean {
-            repeat(times) { if (found()) return true; step() }
-            return found()
+        remote.waitFor(6_000) { remote.focus(0).let { it != null && it != page } }
+        // Presses [step] until [stop], or until it no longer moves anything.
+        fun along(step: () -> Unit, times: Int, stop: () -> Boolean): Boolean {
+            var still = 0
+            repeat(times) {
+                if (stop()) return true
+                val before = remote.focus()
+                step()
+                still = if (remote.focus() == before) still + 1 else 0
+                if (still == 2) return stop()
+            }
+            return stop()
         }
+        // The menu may open on a page's section, beside its line: over to the list.
+        along(remote::left, 4) { false }
+        fun found() = remote.focus()?.let { it == label || it.startsWith("$label ") || it.startsWith("$label,") } == true
+        fun along(step: () -> Unit, times: Int) = along(step, times, ::found)
         if (!along(remote::up, 14) && !along(remote::down, 22)) {
             // Focus is at the foot of the list, where More is.
             val inMore = remote.focus()?.startsWith(ScreenWords.more) == true && run { remote.ok(); along(remote::right, 3) || along(remote::down, 3) || along(remote::left, 3) }
