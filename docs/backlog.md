@@ -40,7 +40,11 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Table reads: voices chosen per character aren't kept between openings; keeping them per script on each device, and a reading's speed per voice.
 - iPhone player's Chapters, Lyrics, Write, Find subtitles, Play on and Send a report (December 2026): compiled on Linux, not yet tried on a real iPhone.
 
+- Device tests: the first run on the real Fire TV (whether system pop-ups or the launcher confuse the checks, how long a run takes, whether waking it turns the television on).
+
 ## Ideas offered, not yet chosen
+- Device tests: the Windows app on the same PC (a long play, media keys, the installer), then the phone app over the same connection.
+- Baseline profiles: the TV journey stops at the sign-in page (it taps the address field, and the TV's fields answer only the remote's OK), so the TV profile covers start-up only; walk to the fields with the arrows as `devicecheck`'s `Remote.reach` does. The phone journey stops at the library.
 - Watch group pages: an older thread's conversation on the page.
 - Watch group pages: on the Fire Stick, reacting and replying from the whole conversation; on a phone, a reply and a reaction seen from the other account.
 - Windows keyboard on a real PC: Backspace and Alt+Left going back (Esc in the window, as the mouse's back button), the first arrow with nothing focused (the window's own onKeyEvent), and the arrows through every page (library grids, details, Settings); and that letters typed into Search land there (a test's key presses don't type).

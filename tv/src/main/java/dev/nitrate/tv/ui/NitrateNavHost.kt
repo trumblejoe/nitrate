@@ -881,6 +881,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     // The home screen and voice search: carried out once signed in (not over sign-in or the profile picker).
     val pendingRequest by requests.collectAsState()
     val currentEntry by nav.currentBackStackEntryAsState()
+    // Apart from the effect below: clearing the request restarts it, which would cancel a title still being asked for.
+    val requestScope = rememberCoroutineScope()
     LaunchedEffect(pendingRequest, currentEntry) {
         val request = pendingRequest ?: return@LaunchedEffect
         val signedIn = nav.currentBackStack.value.any { it.destination.hasRoute(HomeRoute::class) }
@@ -888,10 +890,14 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         val picking = currentEntry?.destination?.let { d -> d.hasRoute(ProfilesRoute::class) || d.hasRoute(ConnectRoute::class) || d.hasRoute(LoginRoute::class) } == true
         if (!signedIn || picking) return@LaunchedEffect
         requests.value = null
-        when (request) {
-            is TvRequest.Search -> nav.navigate(SearchRoute(request.query, request.voice))
-            is TvRequest.Open -> nav.navigate(DetailsRoute(request.itemId))
-            is TvRequest.Play -> runCatching { container.server.getItem(request.itemId) }.getOrNull()?.let { gate.play(it) }
+        requestScope.launch {
+            when (request) {
+                is TvRequest.Search -> nav.navigate(SearchRoute(request.query, request.voice))
+                // As choosing its card would: a season has no page of its own, it opens in its show's.
+                is TvRequest.Open -> runCatching { container.server.getItem(request.itemId) }.getOrNull()?.let { nav.openItem(it) } ?: nav.navigate(DetailsRoute(request.itemId))
+                is TvRequest.TestPlay -> nav.navigate(PlayerRoute(request.itemId, test = true))
+                is TvRequest.Play -> runCatching { container.server.getItem(request.itemId) }.getOrNull()?.let { gate.play(it) }
+            }
         }
     }
     // The ambient screensaver: after a while with nothing pressed, outside the player.
@@ -1001,6 +1007,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                         when (e.arguments["ItemType"]) {
                             "CollectionFolder", "UserView" -> nav.navigate(LibraryRoute(id))
                             "Playlist" -> nav.navigate(PlaylistRoute(id))
+                            // In its show's page.
+                            "Season" -> runCatching { container.server.getItem(id) }.getOrNull()?.let { nav.openItem(it) }
                             else -> nav.navigate(DetailsRoute(id))
                         }
                     }

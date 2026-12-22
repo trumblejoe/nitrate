@@ -17,7 +17,7 @@ APPS = ("mobile", "tv", "desktop", "ios")
 ANDROID = {"mobile", "tv"}
 
 NONE_PREFIXES = (
-    "docs/", "companion/", "testing/", ".github/", "tools/changed-parts.py", "tools/changed-apps.py",
+    "docs/", "companion/", "testing/", "devicecheck/", "tools/device-tests/", ".github/", "tools/changed-parts.py", "tools/changed-apps.py",
     "tools/test_changed_apps.py", "tools/companion-manifest.py", "tools/trim-openapi.py", "tools/live-",
     ".gitignore", ".gitattributes", ".editorconfig", "LICENSE",
 )

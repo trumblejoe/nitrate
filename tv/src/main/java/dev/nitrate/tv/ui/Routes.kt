@@ -110,6 +110,9 @@ sealed interface TvRequest {
     data class Search(val query: String, val voice: Boolean) : TvRequest
     data class Open(val itemId: String) : TvRequest
     data class Play(val itemId: String) : TvRequest
+
+    /** A test play for the device checks (`DeviceCheckDoor`), as from the playback overview: unreported. */
+    data class TestPlay(val itemId: String) : TvRequest
 }
 
 /** [queue] is comma-separated item ids to play after [itemId]; [clipEndMs] >= 0: a recap clip from [startMs] to there, unreported. */
