@@ -20,6 +20,8 @@ object ScreenWords {
         "first_run_later" to "Later",
         "first_run_start_watching" to "Start watching",
         "menu_stop_settings" to "Settings",
+        "profile_corner_settings" to "Settings",
+        "menu_popup_search" to "Search",
         "menu_popup_more" to "More",
     )
 
@@ -36,5 +38,6 @@ object ScreenWords {
     val later = entries.getValue("first_run_later")
     val startWatching = entries.getValue("first_run_start_watching")
     val settings = entries.getValue("menu_stop_settings")
+    val search = entries.getValue("menu_popup_search")
     val more = entries.getValue("menu_popup_more")
 }

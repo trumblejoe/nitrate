@@ -189,9 +189,15 @@ class DeviceChecks {
         fun found() = remote.focus()?.let { it == label || it.startsWith("$label ") || it.startsWith("$label,") } == true
         fun along(step: () -> Unit, times: Int) = along(step, times, ::found)
         if (!along(remote::up, 14) && !along(remote::down, 22)) {
-            // Focus is at the foot of the list, where More is.
-            val inMore = remote.focus()?.startsWith(ScreenWords.more) == true && run { remote.ok(); along(remote::right, 3) || along(remote::down, 3) || along(remote::left, 3) }
-            if (!inMore) {
+            // Settings is in the account panel where the menu has one: the button beside Search, at the top. (OK only
+            // there, and in the panel only on Settings: Sign out is in it too.)
+            val inAccount = label == ScreenWords.settings && along(remote::up, 22) { remote.focus() == ScreenWords.search } && run {
+                remote.right()
+                remote.focus() != ScreenWords.search && run { remote.ok(); Thread.sleep(1_500); remote.reach(label) }
+            }
+            // Else focus is at the foot of the list, where More is.
+            val inMore = !inAccount && remote.focus()?.startsWith(ScreenWords.more) == true && run { remote.ok(); along(remote::right, 3) || along(remote::down, 3) || along(remote::left, 3) }
+            if (!inAccount && !inMore) {
                 val picture = remote.picture("menu for $label")
                 val at = remote.focus()
                 remote.back()
