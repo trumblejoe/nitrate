@@ -76,7 +76,7 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable object DiaryRoute
 @Serializable object ComingUpRoute
 @Serializable object YouRoute
-@Serializable data class LibraryRoute(val libraryId: String)
+@Serializable data class LibraryRoute(val libraryId: String, val section: String? = null)
 /** [artKey] names the card it was opened from, so its artwork can morph into the page. */
 /** [group]: opened from that watch group's card on Home's Watching together row (plays from the page count as from the card). */
 @Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val artKey: String? = null, val group: String? = null, val playlist: String? = null)
@@ -528,7 +528,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<MainRoute> {
                 MainScreen(actions, onSignedOut = { signedOut() })
             }
-            screen<LibraryRoute> { entry -> LibraryScreen(actions, entry.toRoute<LibraryRoute>().libraryId) }
+            screen<LibraryRoute> { entry -> entry.toRoute<LibraryRoute>().let { LibraryScreen(actions, it.libraryId, it.section) } }
             screen<DetailsRoute> { entry ->
                 val route = entry.toRoute<DetailsRoute>()
                 // A locked title's page asks for the parent PIN first (it can be opened from a link or notification).

@@ -476,6 +476,8 @@
     <string name="customize_sheet_hide_row">Hide this row</string>
     <string name="customize_sheet_reset_row">Reset this row's look</string>
     <string name="customize_sheet_edit_rows">Edit rows</string>
+    <string name="customize_sheet_rows">Rows</string>
+    <string name="customize_sheet_home_opens">Home opens on</string>
 
     <!-- QueryAnalyzerScreen.kt: the query analyzer -->
     <string name="query_analyzer_server_times_added_companion">Server times added (Nitrate Companion)</string>
@@ -592,14 +594,14 @@
 
     <!-- HomeScreen.kt: Home -->
     <string name="home_screen_home">Home</string>
-    <string name="home_screen_edit_home">Edit rows</string>
     <string name="home_screen_search">Search</string>
-    <string name="home_screen_show_cards">Show cards</string>
-    <string name="home_screen_ink">Ink</string>
-    <string name="home_screen_ink_colour">Ink colour: %1$s</string>
-    <string name="home_screen_titles_under">Titles under pictures</string>
     <string name="home_screen_watch">Watch</string>
     <string name="home_screen_resume">Resume</string>
+    <string name="home_screen_resume_left">Resume · %1$s</string>
+    <string name="home_screen_details_of">Details of %1$s</string>
+    <string name="home_screen_see_all">See all</string>
+    <string name="home_screen_see_all_of">See all: %1$s</string>
+    <string name="home_screen_customize_row">Customize this row</string>
     <string name="home_screen_play">Play</string>
     <string name="home_screen_details">Details</string>
     <string name="home_screen_time_left">%1$s left</string>

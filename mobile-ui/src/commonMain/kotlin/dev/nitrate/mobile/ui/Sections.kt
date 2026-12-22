@@ -96,7 +96,7 @@ import org.jetbrains.compose.resources.stringResource
  * none), just the name.
  */
 @Composable
-fun SectionTitle(name: String, section: String?, onClick: (() -> Unit)?, modifier: Modifier = Modifier, large: Boolean = false) {
+fun SectionTitle(name: String, section: String?, onClick: (() -> Unit)?, modifier: Modifier = Modifier, /** The section is said but not written (a full list: the page speaks for itself). */ quiet: Boolean = false) {
     val accent = accentColor()
     Column(
         modifier
@@ -107,13 +107,13 @@ fun SectionTitle(name: String, section: String?, onClick: (() -> Unit)?, modifie
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                name, style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-                fontWeight = if (large) FontWeight.Black else FontWeight.Bold, color = onPage(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                name, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, color = onPage(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (onClick != null) Icon(Icons.Default.KeyboardArrowDown, null, tint = onPage(), modifier = Modifier.padding(start = 2.dp).size(26.dp))
         }
-        if (section != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 1.dp)) {
+        if (section != null && !quiet) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 1.dp)) {
             Box(Modifier.width(3.dp).height(13.dp).background(accent, RoundedCornerShape(2.dp)))
             Text(section.uppercase(), style = MaterialTheme.typography.labelMedium, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold, color = onPage().copy(alpha = 0.68f), maxLines = 1)
         }
@@ -179,7 +179,7 @@ fun SectionColumn(sections: List<PageSection>, current: String?, onChoose: (Stri
 
 /**
  * A section that's a page of rows (a library's Genres, Studios, Decades or own section, a page pinned
- * to Home): its rows as Home's, each with its own look, and "Edit rows" at the end.
+ * to Home): its rows as Home's, each with its own look, arranged from the page's Customize ([customizing]).
  */
 @Composable
 fun SectionRows(
@@ -193,22 +193,22 @@ fun SectionRows(
     empty: String = stringResource(Res.string.sections_no_rows),
     contentPadding: PaddingValues = PaddingValues(top = 16.dp, bottom = bottomInset(16.dp)),
     top: (@Composable () -> Unit)? = null,
-    listModifier: Modifier = Modifier,
+    customizing: Boolean = false,
+    onCustomized: () -> Unit = {},
+    list: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
     val c = actions.container
     val vm = viewModel(key = vmKey) { RowsViewModel(pageKey, loadBuiltIn, c.displaySettings, c.server, c.serverChanges, cache = c.dataCache, loadProgressSkipping = loadProgress) }
     val state by vm.state.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(false) }
-    if (editing) PageEditor(pageName, vm, actions, libraryId = libraryId, onDone = { editing = false })
+    if (customizing) CustomizeSheet(null, PagePanel(pageName, vm, libraryId), actions, onDismiss = onCustomized)
     when (val s = state) {
         RowsState.Loading -> Column { top?.invoke(); RowsPlaceholder() }
         is RowsState.Error -> Column { top?.invoke(); ErrorMessage(s.message, vm::refresh) }
         is RowsState.Loaded -> {
-            val list = androidx.compose.foundation.lazy.rememberLazyListState()
             PrefetchRows(list, s.rows, overrides, actions.server)
             val shown = s.rows.filter { it.items.isNotEmpty() }
-            LazyColumn(state = list, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(24.dp), modifier = listModifier) {
+            LazyColumn(state = list, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(26.dp)) {
                 if (top != null) item(key = "top") { top() }
                 if (shown.isEmpty()) item(key = "empty") {
                     Text(empty, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding))
@@ -218,11 +218,6 @@ fun SectionRows(
                         androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(pageName, vm, libraryId) }, LocalTitleThemePage provides dev.nitrate.core.pages.PageLooks.ownerOf(pageKey)) {
                             CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) })
                         }
-                    }
-                }
-                item(key = "edit") {
-                    Box(Modifier.fillMaxWidth().padding(bottom = 24.dp), Alignment.Center) {
-                        PillButton(stringResource(Res.string.sections_edit_rows), Icons.Default.Edit, primary = false, onClick = { editing = true })
                     }
                 }
             }
@@ -237,12 +232,12 @@ fun ItemsGrid(actions: AppActions, key: String, square: Boolean = false, empty: 
     val shape = if (square) CardShape.SQUARE else CardShape.POSTER
     val list = items
     when {
-        list == null -> GridPlaceholder(minWidth = if (square) 150.dp else 110.dp, aspect = if (square) 1f else 2f / 3f)
+        list == null -> GridPlaceholder(minWidth = if (square) 150.dp else POSTER_MIN, aspect = if (square) 1f else 2f / 3f)
         list.isEmpty() -> Text(empty, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding))
         else -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = if (square) 150.dp else 110.dp),
+            columns = GridCells.Adaptive(minSize = if (square) 150.dp else POSTER_MIN),
             contentPadding = screenListPadding(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {

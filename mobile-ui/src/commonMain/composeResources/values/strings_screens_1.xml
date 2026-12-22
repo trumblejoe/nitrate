@@ -78,6 +78,7 @@
     <string name="settings_pages_accent_colour">Accent colour</string>
     <string name="settings_pages_true_black">True black</string>
     <string name="settings_pages_card_titles">Titles under cards</string>
+    <string name="settings_pages_home_opens">Home opens on</string>
     <string name="settings_pages_combine_continue">Continue Watching and Next Up in one row</string>
     <string name="settings_pages_combine_continue_detail">One row on Home</string>
     <string name="settings_pages_row_titles">Titles per row</string>
@@ -279,10 +280,8 @@
     <string name="browse_edit">Edit…</string>
     <string name="browse_sort_filter">Sort &amp; filter</string>
     <string name="browse_filters_on">Filters on</string>
-    <string name="browse_view_state">View: %1$s</string>
-    <string name="browse_pattern_state">Pattern: %1$s</string>
-    <string name="browse_collage_lines">Lines: %1$s</string>
     <string name="browse_watched">Watched</string>
+    <string name="browse_view">View</string>
     <string name="browse_selected">Selected</string>
     <string name="browse_nothing_matches">Nothing matches these filters</string>
     <string name="browse_no_titles">No titles yet</string>
@@ -595,7 +594,6 @@
     <string name="custom_pages_name_example">e.g. Friday night</string>
     <string name="custom_pages_save">Save</string>
     <string name="custom_pages_back">Back</string>
-    <string name="custom_pages_edit_rows">Edit rows</string>
     <string name="custom_pages_more">More</string>
     <string name="custom_pages_rename">Rename</string>
     <string name="custom_pages_show_on_home">Show on Home</string>

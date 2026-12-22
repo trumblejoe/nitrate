@@ -20,6 +20,7 @@ import dev.nitrate.mobile.ui.res.settings_pages_row_titles_detail
 import dev.nitrate.mobile.ui.res.settings_pages_show_layout
 import dev.nitrate.mobile.ui.res.settings_pages_subtitle_in_bars
 import dev.nitrate.mobile.ui.res.settings_pages_subtitle_in_bars_note
+import dev.nitrate.mobile.ui.res.settings_pages_home_opens
 import dev.nitrate.mobile.ui.res.settings_pages_season_layout
 import dev.nitrate.mobile.ui.res.settings_pages_theme
 import dev.nitrate.mobile.ui.res.settings_pages_theme_detail
@@ -786,6 +787,13 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
         )
     }
     item(key = "black") { Toggle(stringResource(Res.string.settings_pages_true_black), null, prefs.trueBlack) { v -> update { it.copy(trueBlack = v) } } }
+    // How Home opens: on a large title, or on its rows in large artwork (also in Home's Customize).
+    item(key = "mobile-home") {
+        val homes = dev.nitrate.core.pages.MobileHome.entries
+        Choice(stringResource(Res.string.settings_pages_home_opens), prefs.mobileHome.label.text(), detail = prefs.mobileHome.detail.text()) {
+            update { it.copy(mobileHome = homes[(it.mobileHome.ordinal + 1) % homes.size]) }
+        }
+    }
     item(key = "titles") {
         Choice(stringResource(Res.string.settings_pages_card_titles), prefs.cardTitles.label.text()) { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } }
     }

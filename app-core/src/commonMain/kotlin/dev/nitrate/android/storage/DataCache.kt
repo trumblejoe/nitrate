@@ -116,7 +116,7 @@ class DataCache(cacheDir: String, private val fs: FileSystem = FileSystem.SYSTEM
     }
 
     /** A page's rows (see [dev.nitrate.android.viewmodel.RowsViewModel]). */
-    suspend fun read(account: String, pageKey: String): CachedPage? = read(account, "rows/$pageKey", CachedPage.serializer())
+    suspend fun read(account: String, pageKey: String): CachedPage? = read(account, "page/$pageKey", CachedPage.serializer())
 
-    suspend fun write(account: String, pageKey: String, page: CachedPage) = write(account, "rows/$pageKey", page, CachedPage.serializer())
+    suspend fun write(account: String, pageKey: String, page: CachedPage) = write(account, "page/$pageKey", page, CachedPage.serializer())
 }

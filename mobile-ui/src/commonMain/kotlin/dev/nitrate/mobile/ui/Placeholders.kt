@@ -95,7 +95,7 @@ private fun CardsPlaceholderRow(posterWidth: Dp, wide: Boolean = false) {
 @Composable
 fun RowsPlaceholder(modifier: Modifier = Modifier, rows: Int = 3) {
     Column(modifier.fillMaxWidth().loading().padding(top = 12.dp)) {
-        repeat(rows) { CardsPlaceholderRow(posterWidth = 116.dp, wide = it == 0) }
+        repeat(rows) { CardsPlaceholderRow(posterWidth = 108.dp, wide = it == 0) }
     }
 }
 
@@ -120,7 +120,7 @@ fun ListPlaceholder(modifier: Modifier = Modifier, lines: Int = 8) {
 
 /** A grid of titles on its way (a library's All, artists): cards of [aspect] at about [minWidth]. */
 @Composable
-fun GridPlaceholder(modifier: Modifier = Modifier, minWidth: Dp = 110.dp, aspect: Float = 2f / 3f) {
+fun GridPlaceholder(modifier: Modifier = Modifier, minWidth: Dp = POSTER_MIN, aspect: Float = 2f / 3f) {
     BoxWithConstraints(modifier.fillMaxSize().loading().padding(horizontal = ScreenPadding, vertical = 8.dp)) {
         val columns = (maxWidth / (minWidth + 10.dp)).toInt().coerceAtLeast(1)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

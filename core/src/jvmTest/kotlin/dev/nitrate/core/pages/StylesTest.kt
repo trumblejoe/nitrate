@@ -61,6 +61,17 @@ class StylesTest {
         assertEquals(AppStyle.PAPER, undone.style)
     }
 
+    @Test fun `how Home opens is the phone's own, set by the styles made of artwork`() {
+        assertEquals(MobileHome.LARGE_TITLE, DisplayPrefs().mobileHome)
+        assertEquals(setOf(AppStyle.SIGNAL, AppStyle.DRENCH), AppStyle.entries.filter { it.settings.mobileHome == MobileHome.ARTWORK_ROWS }.toSet())
+        val changed = Styles.pick(DisplayPrefs(), AppStyle.GLASS).copy(mobileHome = MobileHome.ARTWORK_ROWS)
+        assertEquals(listOf<StyleChange>(StyleChange.Setting(StyleSetting.MOBILE_HOME)), Styles.state(changed, tv = false).changes)
+        assertTrue(Styles.state(changed, tv = true).changes.isEmpty())
+        val row = dev.nitrate.core.rows.MediaRow("home/latest/a", dev.nitrate.core.words.Words.plain("Latest"), emptyList(), dev.nitrate.core.rows.RowDisplay())
+        assertEquals(dev.nitrate.core.rows.RowStyle.POSTER, MobileHome.LARGE_TITLE.display(row).style)
+        assertEquals(dev.nitrate.core.rows.RowStyle.WIDE, MobileHome.ARTWORK_ROWS.display(row).style)
+    }
+
     @Test fun `any Classic details page is Classic, whatever parts it keeps for later`() {
         val picked = Styles.pick(DisplayPrefs(), AppStyle.ARCHIVE)
         val classicOther = picked.copy(detailsStyle = DetailsLook.CLASSIC.style.copy(touches = setOf(dev.nitrate.core.details.DetailsTouch.MOTION)))

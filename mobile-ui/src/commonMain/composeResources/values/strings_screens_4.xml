@@ -328,10 +328,10 @@
     <!-- Library pages and playlists -->
     <string name="library_screens_back">Back</string>
     <string name="library_screens_customize">Customize this page</string>
+    <string name="library_screens_list_options">Sort, filters and view</string>
     <string name="library_screens_load_failed">Could not load the library</string>
     <string name="library_screens_no_collections">No collections on this server yet.</string>
     <string name="library_screens_no_music_playlists">No music playlists yet.</string>
-    <string name="library_screens_edit_page">Edit rows</string>
     <string name="library_screens_all_watched">All watched</string>
     <string name="library_screens_unwatched">%1$d unwatched</string>
     <string name="library_screens_change_failed">Could not change the playlist</string>

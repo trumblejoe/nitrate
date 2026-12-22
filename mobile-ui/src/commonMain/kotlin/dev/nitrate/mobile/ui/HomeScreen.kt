@@ -7,14 +7,9 @@ import dev.nitrate.core.pages.yearOf
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.aspectRatio
 import dev.nitrate.core.model.ImageKind
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.lazy.LazyRow
 import dev.nitrate.core.rows.RowStyle
 import dev.nitrate.core.rows.RowDisplay
-import dev.nitrate.core.rows.ArtworkFirst
 import dev.nitrate.core.pages.facts
 import dev.nitrate.core.pages.PageKeys
 import androidx.compose.animation.core.animateDpAsState
@@ -52,7 +47,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -98,22 +92,28 @@ import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.home_screen_details
-import dev.nitrate.mobile.ui.res.home_screen_edit_home
 import dev.nitrate.mobile.ui.res.home_screen_home
-import dev.nitrate.mobile.ui.res.home_screen_ink
-import dev.nitrate.mobile.ui.res.home_screen_ink_colour
 import dev.nitrate.mobile.ui.res.home_screen_play
 import dev.nitrate.mobile.ui.res.home_screen_resume
+import dev.nitrate.mobile.ui.res.home_screen_customize_row
 import dev.nitrate.mobile.ui.res.home_screen_search
-import dev.nitrate.mobile.ui.res.home_screen_show_cards
+import dev.nitrate.mobile.ui.res.home_screen_see_all
+import dev.nitrate.mobile.ui.res.home_screen_see_all_of
+import dev.nitrate.mobile.ui.res.library_screens_customize
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import dev.nitrate.mobile.ui.res.home_screen_time_left
-import dev.nitrate.mobile.ui.res.home_screen_titles_under
 import dev.nitrate.mobile.ui.res.home_screen_watch
 import dev.nitrate.mobile.ui.res.watch_groups_heading_many
 import dev.nitrate.mobile.ui.res.watch_groups_heading_one
 import org.jetbrains.compose.resources.stringResource
 
-/** Home: the user's rows, artwork first, each styled from its own header. */
+/** Home: the title to carry on with, then the user's rows (or the rows alone, in large artwork: `MobileHome`), arranged from the bar's Customize. */
 @Composable
 fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> Unit = {}) {
     val container = actions.container
@@ -133,17 +133,25 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     // The wide rail shows them under Home instead of the sheet.
     ReportSections(sections, section.id, chooseSection)
     val railShown = LocalNavRail.current
-    val homeTitle: @Composable () -> Unit = {
-        SectionTitle(homeName, section.label.text().takeIf { !section.isHome }, onClick = if (railShown) null else ({ choosing = true }), modifier = Modifier.padding(horizontal = ScreenPadding - 4.dp), large = true)
-    }
+    // The bar's left: the wordmark, or with pages pinned to Home its name as the way to them.
+    val homeTitle: (@Composable () -> Unit)? = if (sections.size > 1) ({
+        SectionTitle(homeName, section.label.text().takeIf { !section.isHome }, onClick = if (railShown) null else ({ choosing = true }))
+    }) else null
     // A pinned page: its rows in Home's place, Back to Home itself.
     section.customPageId?.let { pageId ->
         dev.nitrate.mobile.platform.PlatformBackHandler(enabled = true) { sectionId = null }
         androidx.compose.runtime.key(pageId) { HomePinnedPage(actions, pageId, section.label.text(), modifier, onSearch, homeTitle) }
         return
     }
-    // Artwork first: rows the user hasn't styled show as showcases or artwork, not posters.
-    val vm = viewModel(key = "home") { RowsViewModel(PageKeys.HOME, container.server::homeRows, container.displaySettings, container.server, container.serverChanges, ArtworkFirst::display, cache = container.dataCache, loadProgressSkipping = dev.nitrate.android.viewmodel.homeRowsLoader(container.server, container.displaySettings, container.playlists)) }
+    // How Home opens decides its rows' looks until the user picks one for a row.
+    val user = container.server.userId
+    val vm = viewModel(key = "home") {
+        RowsViewModel(
+            PageKeys.HOME, container.server::homeRows, container.displaySettings, container.server, container.serverChanges,
+            defaults = (user?.let { container.displaySettings.prefs(it) } ?: kotlinx.coroutines.flow.flowOf(dev.nitrate.core.pages.DisplayPrefs())).map { it.mobileHome }.distinctUntilChanged().map { home -> home::display },
+            cache = container.dataCache, loadProgressSkipping = dev.nitrate.android.viewmodel.homeRowsLoader(container.server, container.displaySettings, container.playlists),
+        )
+    }
     val state by vm.state.collectAsStateWithLifecycle()
     // Continue Watching and Next Up as one row or two: the page is loaded again when that changes.
     val combineRows = dev.nitrate.mobile.ui.LocalDisplayPrefs.current.combineContinueNextUp
@@ -155,8 +163,8 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(reloading) { if (!reloading) pulled = false }
     val refreshing = pulled && reloading
-    var editing by remember { mutableStateOf(false) }
-    if (editing) PageEditor(homeName, vm, actions, libraryId = null, onDone = { editing = false })
+    var customizing by remember { mutableStateOf(false) }
+    if (customizing) CustomizeSheet(null, PagePanel(homeName, vm, null), actions, onDismiss = { customizing = false })
 
     // Refresh "Continue Watching" when coming back from the player or details.
     // Saved with the screen, so coming back (from the player) counts as coming back.
@@ -176,23 +184,30 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
             val lead = s.rows.firstOrNull { it.items.isNotEmpty() && !it.key.endsWith("my_media") }?.items?.firstOrNull()
             val tint by rememberArtworkColor(lead?.let { actions.server.backdropUrl(it, 320) ?: actions.server.imageUrl(it) })
             val list = rememberLazyListState()
-            PrefetchRows(list, s.rows, overrides, actions.server)
 
             // A wide window (tablet, desktop): the title to carry on with stands large on the left, the rows beside it.
+            // Narrower, it fills the top of the page (unless Home opens on its rows, or its first row fills the screen itself).
             val window = dev.nitrate.mobile.platform.windowSizeDp()
-            val heroItems = if (window.width >= HERO_WIDTH && window.width > window.height) heroTitles(s.rows) else emptyList()
-            TintedBackdrop(tint, modifier) {
+            val beside = window.width >= HERO_WIDTH && window.width > window.height
+            val heroItems = remember(s.rows) { heroTitles(s.rows) }
+            val firstFills = s.rows.firstOrNull()?.let { (overrides[it.key] ?: it.defaultDisplay).normalized().cardsHidden } == true
+            val above = !beside && !firstFills && LocalDisplayPrefs.current.mobileHome == dev.nitrate.core.pages.MobileHome.LARGE_TITLE
+            val largeItems = if (above) heroItems.ifEmpty { newestTitles(s.rows) } else emptyList()
+            // The large title isn't shown again at the start of the row it came from.
+            val rows = remember(s.rows, largeItems, heroItems) { if (largeItems.isEmpty() || heroItems.isEmpty()) s.rows else without(s.rows, largeItems.first()) }
+            PrefetchRows(list, rows, overrides, actions.server)
+            val largeHeight = largeTitleHeight(window.width, window.height)
+            PlainBackdrop(tint, modifier) {
               Row(Modifier.fillMaxSize()) {
-                if (heroItems.isNotEmpty()) HomeHero(heroItems, actions, Modifier.width((window.width * 0.3f).coerceIn(320.dp, 440.dp)).fillMaxHeight())
+                if (beside && heroItems.isNotEmpty()) HomeHero(heroItems, actions, Modifier.width((window.width * 0.3f).coerceIn(320.dp, 440.dp)).fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                 PullToRefreshBox(isRefreshing = refreshing, onRefresh = { pulled = true; vm.refresh() }) {
-                    // The list stops above the navigation and the bars over it (what's playing), so they never sit over
-                    // a card; the backdrop still runs to the foot of the screen.
-                    LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.fillMaxSize().padding(bottom = NavBarClearance).fadeFoot()) {
-                        // Room for the wordmark bar.
-                        item(key = "top") { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) }
-                        if (sections.size > 1) item(key = "sections") { homeTitle() }
-                        items(s.rows, key = { it.key }) { row ->
+                    // The rows run on behind the navigation pill, to the foot of the screen; the last one scrolls clear of it.
+                    LazyColumn(state = list, contentPadding = PaddingValues(bottom = NavBarClearance + 24.dp), verticalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.fillMaxSize()) {
+                        if (largeItems.isNotEmpty()) item(key = "large") { LargeTitle(largeItems, actions, largeHeight) }
+                        // Room for the bar.
+                        else item(key = "top") { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(44.dp)) }
+                        items(rows, key = { it.key }) { row ->
                             // Rows added or removed by a reload slide and fade rather than jump.
                             Box(Modifier.animateItem()) {
                                 androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(homeName, vm, null) }, LocalTitleThemePage provides PageKeys.HOME) {
@@ -200,25 +215,14 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                                 }
                             }
                         }
-                        item(key = "edit") {
-                            Box(Modifier.fillMaxWidth(), Alignment.Center) { PillButton(stringResource(Res.string.home_screen_edit_home), Icons.Default.Edit, primary = false, onClick = { editing = true }) }
-                        }
                     }
                 }
-                // Wordmark and search; a scrim fades in once the page scrolls under them.
-                val scrolled = list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 40
-                val scrim by androidx.compose.animation.core.animateFloatAsState(if (scrolled) 0.92f else 0f, label = "scrim")
-                Row(
-                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(alpha = scrim)).windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(start = ScreenPadding, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // The rail has the wordmark on a wide window.
-                    if (LocalNavRail.current) Spacer(Modifier.weight(1f)) else Wordmark(Modifier.weight(1f))
-                    IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.home_screen_edit_home), tint = onPage()) }
-                    IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage()) }
-                    YouButton(actions)
-                }
+                val away = with(androidx.compose.ui.platform.LocalDensity.current) { (if (largeItems.isEmpty()) 24.dp else largeHeight - 130.dp).toPx() }
+                val scrolled by remember(away) { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > away } }
+                // Over the large title's artwork the bar is light on dark, whatever the page.
+                val onArt = largeItems.isNotEmpty() && !scrolled
+                val bar: @Composable () -> Unit = { HomeBar(actions, scrolled, homeTitle, onCustomize = { customizing = true }, onSearch) }
+                if (onArt) AlwaysDark(bar) else bar()
                 }
               }
             }
@@ -226,6 +230,34 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     }
     }
 }
+
+/** Home's bar: the wordmark (or Home's name, with pages pinned to it), Customize, search and You; the page's colour comes in behind it once [scrolled]. */
+@Composable
+private fun HomeBar(actions: AppActions, scrolled: Boolean, title: (@Composable () -> Unit)?, onCustomize: () -> Unit, onSearch: () -> Unit) {
+    val shade by androidx.compose.animation.core.animateFloatAsState(if (scrolled) 1f else 0f, label = "bar")
+    Row(
+        Modifier.fillMaxWidth().background(pageGround().copy(alpha = shade)).windowInsetsPadding(WindowInsets.statusBars)
+            .padding(start = ScreenPadding, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The rail has the wordmark on a wide window.
+        Box(Modifier.weight(1f)) { if (title != null) title() else if (!LocalNavRail.current) Wordmark() }
+        IconButton(onClick = onCustomize) { Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_customize), tint = onPage()) }
+        IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage()) }
+        YouButton(actions)
+    }
+}
+
+/** With nothing to carry on with: the newest titles, from the first Latest row there is. */
+private fun newestTitles(rows: List<MediaRow>): List<Pair<MediaItem, MediaRow>> =
+    rows.firstOrNull { it.key.startsWith(LATEST) && it.items.isNotEmpty() }?.let { row -> row.items.filter { it.isPlayable || it.kind == ItemKind.SERIES }.take(5).map { it to row } }.orEmpty()
+
+/** [rows] with the large title left out of its own row (the row too, when it held nothing else). */
+private fun without(rows: List<MediaRow>, large: Pair<MediaItem, MediaRow>): List<MediaRow> =
+    rows.map { if (it.key == large.second.key) it.copy(items = it.items - large.first) else it }.filter { it.key != large.second.key || it.items.isNotEmpty() }
+
+/** A library's newest titles on Home, by library. */
+private const val LATEST = "home/latest/"
 
 /** How wide a window must be before Home sets a title beside its rows. */
 private val HERO_WIDTH = 1000.dp
@@ -307,28 +339,20 @@ private fun HomeHero(titles: List<Pair<MediaItem, MediaRow>>, actions: AppAction
     } } }
 }
 
-/** A page pinned to Home, shown as one of Home's sections: its rows under the wordmark and "Home ⌄". */
+/** A page pinned to Home, shown as one of Home's sections: its rows under Home's bar. */
 @Composable
-private fun HomePinnedPage(actions: AppActions, pageId: String, title: String, modifier: Modifier, onSearch: () -> Unit, homeTitle: @Composable () -> Unit) {
-    TintedBackdrop(null, modifier) {
+private fun HomePinnedPage(actions: AppActions, pageId: String, title: String, modifier: Modifier, onSearch: () -> Unit, homeTitle: (@Composable () -> Unit)?) {
+    var customizing by remember { mutableStateOf(false) }
+    PlainBackdrop(null, modifier) {
+        val list = rememberLazyListState()
         SectionRows(
             actions, "custom-$pageId", PageKeys.custom(pageId), title, null, loadBuiltIn = { emptyList() }, loadProgress = null,
-            contentPadding = PaddingValues(bottom = 24.dp),
-            listModifier = Modifier.padding(bottom = NavBarClearance).fadeFoot(),
-            top = {
-                Column {
-                    Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(56.dp))
-                    homeTitle()
-                }
-            },
+            customizing = customizing, onCustomized = { customizing = false }, list = list,
+            contentPadding = PaddingValues(bottom = NavBarClearance + 24.dp),
+            top = { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) },
         )
-        Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = ScreenPadding, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (LocalNavRail.current) Spacer(Modifier.weight(1f)) else Wordmark(Modifier.weight(1f))
-            IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage()) }
-        }
+        val scrolled by remember { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 40 } }
+        HomeBar(actions, scrolled, homeTitle, onCustomize = { customizing = true }, onSearch)
     }
 }
 
@@ -363,7 +387,7 @@ fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVec
 
 /**
  * A row as posters, artwork (wide pictures; with its cards hidden, one title at a time filling the
- * screen) or one of the art styles, per the row's [display]. With [onDisplay], the header offers the choice.
+ * screen) or one of the art styles, per the row's [display]. With [onDisplay], a keyboard's [ ] steps through them.
  */
 /** The line saying where the user stands on a shared title, for whichever card style a row draws (null: none). */
 val LocalCardLine = androidx.compose.runtime.staticCompositionLocalOf<(MediaItem) -> dev.nitrate.core.words.Words?> { { null } }
@@ -396,31 +420,40 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line) {
         // Cards hidden: the whole screen, with its own header over the artwork.
         if (display.cardsHidden) {
-            Box(keys) { FullShowcaseRow(row, display, actions, onDisplay) }
+            Box(keys) { FullShowcaseRow(row, display, actions) }
             return@CompositionLocalProvider
         }
         Column(keys) {
             // Above the row it heads: the film strip is tilted and runs past its own bounds, over the
             // header's right end, where it hid (and took the clicks of) the row's style and Customize.
             Box(Modifier.zIndex(1f)) {
-                SectionHeader(row.title.text()) {
+                RowHeader(row.title.text(), Modifier.rowCustomize(row, actions)) {
                     // Watching together: the way to the groups' pages (a card's long press is only a shortcut).
                     if (cards != null) WatchGroupsLink(rowActions)
-                    if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions)
+                    // A library's newest titles: the whole library.
+                    if (row.key.startsWith(LATEST)) {
+                        val all = stringResource(Res.string.home_screen_see_all)
+                        val spoken = stringResource(Res.string.home_screen_see_all_of, row.title.text())
+                        Text(
+                            all, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clip(pillShape()).pressable({ rowActions.nav.navigate(LibraryRoute(row.key.removePrefix(LATEST), section = "all")) })
+                                .semantics { contentDescription = spoken }.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
             when (display.style) {
                 RowStyle.FILM_STRIP -> FilmStripRow(row, actions)
                 RowStyle.LIGHTNING -> LightningRow(row, actions)
                 RowStyle.CRESSIDA -> CressidaRow(row, actions, display)
-                RowStyle.WIDE -> LazyRow(state = cardState, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                RowStyle.WIDE -> LazyRow(state = cardState, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(row.items, key = { i, it -> "$i:${it.id}" }) { _, item ->
                         val key = "${row.key}-${item.id}"
                         MediaCard(
                             item = item,
                             imageUrl = actions.server.cardImage(LocalDisplayPrefs.current.cardPicture(item), CardShape.WIDE),
                             shape = CardShape.WIDE,
-                            width = 272.dp,
+                            width = cardWidth(CardShape.WIDE, display),
                             title = item.displayTitle.takeIf { display.showTitles },
                             subtitle = line(item)?.text() ?: listOfNotNull(dev.nitrate.core.model.AirDates.status(item, dev.nitrate.android.nowMs())?.text() ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles },
                             sharedKey = key,
@@ -430,14 +463,14 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                         )
                     }
                 }
-                else -> LazyRow(state = cardState, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                else -> LazyRow(state = cardState, contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(row.items, key = { i, it -> "$i:${it.id}" }) { _, item ->
                         val key = "${row.key}-${item.id}"
                         MediaCard(
                             item = item,
                             imageUrl = actions.server.cardImage(LocalDisplayPrefs.current.cardPicture(item), CardShape.POSTER),
                             shape = CardShape.POSTER,
-                            width = 128.dp,
+                            width = cardWidth(CardShape.POSTER, display),
                             title = item.name.takeIf { display.showTitles },
                             subtitle = line(item)?.text() ?: LocalDisplayPrefs.current.yearOf(item).takeIf { display.showTitles },
                             sharedKey = key,
@@ -452,80 +485,36 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     }
 }
 
-/** The row's look, changed in place: its style, cards shown or hidden (Artwork), and titles. */
+/**
+ * How wide a row's cards are: small where Home opens on its large title, large artwork where it opens on its rows, a
+ * little larger on a tablet, and by the row's own size.
+ */
 @Composable
-private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDisplay) -> Unit, actions: AppActions) {
-    // On a page of rows: Customize (this row and this page) in a sheet; elsewhere the quick menu.
-    val panel = LocalPagePanel.current
-    if (panel != null) {
-        var customizing by remember { mutableStateOf(false) }
-        Text(
-            display.styleLabel.text(),
-            style = MaterialTheme.typography.labelLarge,
-            color = accentColor(),
-            modifier = Modifier.clip(pillShape()).pressable({ customizing = true }).padding(horizontal = 10.dp, vertical = 6.dp),
-        )
-        if (customizing) CustomizeSheet(row, panel, actions, onDismiss = { customizing = false })
-        return
+private fun cardWidth(shape: CardShape, display: RowDisplay): androidx.compose.ui.unit.Dp {
+    val roomy = dev.nitrate.mobile.platform.windowSizeDp().let { minOf(it.width, it.height) } >= 600.dp
+    val artwork = LocalDisplayPrefs.current.mobileHome == dev.nitrate.core.pages.MobileHome.ARTWORK_ROWS
+    val base = when {
+        shape == CardShape.WIDE -> if (artwork) 272.dp else if (roomy) 220.dp else 160.dp
+        else -> if (artwork || roomy) 128.dp else 108.dp
     }
+    return base * when (display.size) { dev.nitrate.core.rows.RowSize.SMALL -> 0.8f; dev.nitrate.core.rows.RowSize.MEDIUM -> 1f; dev.nitrate.core.rows.RowSize.LARGE -> 1.35f }
+}
+
+/** Holding a row's title opens Customize on that row: a shortcut to what the page's Customize lists (and an action for screen readers). */
+@Composable
+private fun Modifier.rowCustomize(row: MediaRow, actions: AppActions): Modifier {
+    val panel = LocalPagePanel.current ?: return this
     var open by remember { mutableStateOf(false) }
-    var colouring by remember { mutableStateOf(false) }
-    if (colouring) InkColourDialog(display, onSave = { onDisplay(it); colouring = false }, onDismiss = { colouring = false })
-    Box {
-        Text(
-            display.styleLabel.text(),
-            style = MaterialTheme.typography.labelLarge,
-            color = accentColor(),
-            modifier = Modifier.clip(pillShape()).pressable({ open = true }).padding(horizontal = 10.dp, vertical = 6.dp),
-        )
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            RowStyle.choices.forEach { style ->
-                DropdownMenuItem(
-                    text = { Text(style.label.text()) },
-                    trailingIcon = { if (style == display.style) Icon(Icons.Default.Check, null) },
-                    onClick = { onDisplay(display.copy(style = style, cards = true)); open = false },
-                )
-            }
-            if (display.style == RowStyle.WIDE) {
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.home_screen_show_cards)) },
-                    trailingIcon = { if (display.cards) Icon(Icons.Default.Check, null) },
-                    onClick = { onDisplay(display.copy(cards = !display.cards)); open = false },
-                )
-            }
-            if (display.style == RowStyle.CRESSIDA) {
-                HorizontalDivider()
-                Text(stringResource(Res.string.home_screen_ink), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                dev.nitrate.core.rows.CressidaInk.entries.forEach { ink ->
-                    DropdownMenuItem(
-                        text = { Text(ink.label.text()) },
-                        trailingIcon = { if (ink == display.ink) Icon(Icons.Default.Check, null) },
-                        onClick = { onDisplay(display.copy(ink = ink)); open = false },
-                    )
-                }
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.home_screen_ink_colour, display.inkColourLabel())) },
-                    onClick = { colouring = true; open = false },
-                )
-            }
-            if (display.style == RowStyle.POSTER || (display.style == RowStyle.WIDE && display.cards)) {
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.home_screen_titles_under)) },
-                    trailingIcon = { if (display.showTitles) Icon(Icons.Default.Check, null) },
-                    onClick = { onDisplay(display.copy(showTitles = !display.showTitles)); open = false },
-                )
-            }
-        }
-    }
+    if (open) CustomizeSheet(row, panel, actions, onDismiss = { open = false })
+    val name = stringResource(Res.string.home_screen_customize_row)
+    return pointerInput(row.key) { detectTapGestures(onLongPress = { open = true }) }
+        .semantics { customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(name) { open = true; true }) }
 }
 
 /**
  * Artwork with its cards hidden: the row fills the screen, one title at a time with its artwork as the whole
  * background (the poster upright, the backdrop sideways); swipe sideways through the titles and
- * scroll on to the next row. The row's name and style choice sit over the artwork.
+ * scroll on to the next row. The row's name sits over the artwork.
  */
 /** Beside the Watching together heading, with any groups: "Group page" (one) or "Group pages" ([openWatchGroups]). */
 @Composable
@@ -539,7 +528,7 @@ private fun WatchGroupsLink(actions: AppActions) {
 }
 
 @Composable
-private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActions, onDisplay: ((RowDisplay) -> Unit)?) {
+private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActions) {
     if (row.items.isEmpty()) return
     val server = actions.server
     val window = dev.nitrate.mobile.platform.windowSizeDp()
@@ -561,7 +550,6 @@ private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActi
         ) {
             Text(row.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
             if (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS) WatchGroupsLink(actions)
-            if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions)
         }
         Text(
             "${pager.currentPage + 1} / ${row.items.size}",
@@ -641,20 +629,6 @@ fun timeLeft(item: MediaItem): String? {
 
 /** The page a row is on, for title themes (on or off per page): Home, libraries and your own pages provide it. */
 val LocalTitleThemePage = androidx.compose.runtime.compositionLocalOf<String?> { null }
-
-/** A list's last few dp fading out, so it ends softly above the bars under it rather than on a hard line. */
-internal fun Modifier.fadeFoot(height: androidx.compose.ui.unit.Dp = 28.dp): Modifier =
-    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val foot = height.toPx()
-            drawRect(
-                androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - foot, endY = size.height),
-                topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - foot),
-                size = androidx.compose.ui.geometry.Size(size.width, foot),
-                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-            )
-        }
 
 /** The last few dp on the right fading out, so a picture meets what's beside it softly. */
 private fun Modifier.fadeEnd(width: androidx.compose.ui.unit.Dp = 56.dp): Modifier =

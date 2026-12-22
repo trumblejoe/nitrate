@@ -52,6 +52,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -87,6 +89,30 @@ fun TintedBackdrop(artworkTint: Color?, modifier: Modifier = Modifier, strength:
             Brush.verticalGradient(0f to animated.copy(alpha = strength), 0.55f to animated.copy(alpha = strength * 0.25f), 1f to Color.Transparent),
         ),
     ) {
+        CompositionLocalProvider(LocalArtworkTint provides tint) { content() }
+    }
+}
+
+/**
+ * The page's own colour on Home and in the libraries: near-black under a dark theme (a hint of its colour left), so the
+ * artwork is all that's bright; a light page stays as it is.
+ */
+@Composable
+fun pageGround(): Color {
+    val bg = MaterialTheme.colorScheme.background
+    return if (bg.luminance() < 0.5f) androidx.compose.ui.graphics.lerp(bg, Color.Black, 0.5f) else bg
+}
+
+/**
+ * Home's and the libraries' background: [pageGround], with no wash from the artwork ([artworkTint] still colours the
+ * accents). Drench keeps its wash: the title's colour is what that theme is.
+ */
+@Composable
+fun PlainBackdrop(artworkTint: Color?, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val prefs = LocalDisplayPrefs.current
+    if (dev.nitrate.core.look.Drench.moves(prefs.appTheme)) return TintedBackdrop(artworkTint, modifier, content = content)
+    val tint = if (prefs.tintFromArtwork) artworkTint else prefs.fixedAccent
+    Box(modifier.fillMaxSize().background(pageGround())) {
         CompositionLocalProvider(LocalArtworkTint provides tint) { content() }
     }
 }
@@ -293,6 +319,15 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Comp
         Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(accentColor()))
         Spacer(Modifier.width(10.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        trailing?.invoke()
+    }
+}
+
+/** A row's title on Home, a library or your own page: plain words, with [trailing] (See all) at the end. */
+@Composable
+fun RowHeader(title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().padding(start = ScreenPadding, end = 6.dp, bottom = 8.dp).heightIn(min = 26.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), fontWeight = FontWeight.Bold, color = onPage(), modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
 }

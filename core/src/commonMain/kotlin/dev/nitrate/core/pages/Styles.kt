@@ -61,10 +61,12 @@ enum class AppStyle(val theme: AppTheme, val detail: Words) {
                 tvArrangement = PageArrangement.ROWS, tvCaptionCorner = CaptionCorner.BOTTOM_LEFT, tvCaptionSize = CaptionSize.COMPACT,
                 tvMenu = TvMenuStyle.RADIAL, detailsStyle = DetailsLook.FULL_FRAME.style,
                 showLayout = ShowLayout.CINEMATIC, seasonLayout = SeasonLayout.TIMELINE, libraryView = BrowseView.ARTWORK,
+                mobileHome = MobileHome.ARTWORK_ROWS,
             ).withProgress(ProgressStyle.CIRCLE)
             DRENCH -> d.copy(
                 tvCaptionCorner = CaptionCorner.BOTTOM_CENTRE, cardTitles = CardTitles.NEVER,
                 showLayout = ShowLayout.POSTER, seasonLayout = SeasonLayout.TIMELINE, libraryView = BrowseView.ARTWORK,
+                mobileHome = MobileHome.ARTWORK_ROWS,
             )
             VELVET -> d.copy(
                 tvCaptionCorner = CaptionCorner.BOTTOM_CENTRE, tvCardSpacing = CardSpacing.ROOMY,
@@ -96,14 +98,16 @@ enum class AppStyle(val theme: AppTheme, val detail: Words) {
 }
 
 /**
- * One setting a style sets: its name (a change line says "Home: Stacked rows"), whether only the TV has it,
+ * One setting a style sets: its name (a change line says "Home: Stacked rows"), whether only the TV has it
+ * ([tvOnly]) or only the other apps do ([mobileOnly]),
  * how it's read ([read], compared to find what was changed) and how a style's value is written back.
  * [value] words what's chosen; null for the theme, which each app names as it names the themes.
  */
-enum class StyleSetting(val label: Words, val tvOnly: Boolean = false) {
+enum class StyleSetting(val label: Words, val tvOnly: Boolean = false, val mobileOnly: Boolean = false) {
     THEME(words("style_set_theme")),
     ACCENT(words("style_set_accent")),
     HOME(words("style_set_home"), tvOnly = true),
+    MOBILE_HOME(words("style_set_home"), mobileOnly = true),
     CAPTION_CORNER(words("style_set_caption_corner"), tvOnly = true),
     CAPTION_SIZE(words("style_set_caption_size"), tvOnly = true),
     ROW_PLACE(words("style_set_row_place"), tvOnly = true),
@@ -125,6 +129,7 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false) {
         THEME -> p.appTheme
         ACCENT -> p.accent
         HOME -> p.tvArrangement
+        MOBILE_HOME -> p.mobileHome
         CAPTION_CORNER -> p.tvCaptionCorner
         CAPTION_SIZE -> p.tvCaptionSize
         ROW_PLACE -> p.tvRowPlace
@@ -149,6 +154,7 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false) {
         THEME -> p.copy(appTheme = from.appTheme)
         ACCENT -> p.copy(accent = from.accent)
         HOME -> p.copy(tvArrangement = from.tvArrangement)
+        MOBILE_HOME -> p.copy(mobileHome = from.mobileHome)
         CAPTION_CORNER -> p.copy(tvCaptionCorner = from.tvCaptionCorner)
         CAPTION_SIZE -> p.copy(tvCaptionSize = from.tvCaptionSize)
         ROW_PLACE -> p.copy(tvRowPlace = from.tvRowPlace)
@@ -172,6 +178,7 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false) {
         THEME -> null
         ACCENT -> p.accent.label
         HOME -> p.tvArrangement.label
+        MOBILE_HOME -> p.mobileHome.label
         CAPTION_CORNER -> p.tvCaptionCorner.label
         CAPTION_SIZE -> p.tvCaptionSize.label
         ROW_PLACE -> p.tvRowPlace.label
@@ -190,8 +197,8 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false) {
         LIBRARY_VIEW -> p.libraryView.label
     }
 
-    /** Whether this app has the setting at all (phones, tablets, iPhone and Windows leave out the TV's own). */
-    fun on(tv: Boolean): Boolean = tv || !tvOnly
+    /** Whether this app has the setting at all (phones, tablets, iPhone and Windows leave out the TV's own, the TV theirs). */
+    fun on(tv: Boolean): Boolean = if (tv) !mobileOnly else !tvOnly
 }
 
 /** Something changed since the style was picked: a setting, or a page with a layout of its own ([pageKey]). */

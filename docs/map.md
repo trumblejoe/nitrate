@@ -47,8 +47,8 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Person page** | Cast on details pages (cards and faces); Search → People; Details More → "More from <studio/year>". The player's Cast tab opens a person pop-up, whose "Open their page" leaves the player for it | Cast on details pages; Look's faces; Search → People; Details More → "More from …" |
 | **Playlist** | Its card; "Continue your playlists"; a menu stop after "Add to the menu"; a Home section after "Pin to Home" | Its card; "Continue your playlists"; Home's section list when pinned |
 | **Your pages / custom page** | Menu stop "Your pages" (in More); a stop of its own after "Add to the menu" (or via Menu stops); a Home section after "Pin to Home" | Library tab "Your pages"; pinned to Home's section list |
-| **Customize a page** (on the page only; Display says so) | Menu stop "Customize this page"; hold OK on any card | A row's style label → Customize; library "Customize this page"; "Edit sections"; Library tab "Arrange" (the libraries' order) |
-| **Row editor** ("Edit rows" everywhere) | Customize → "Edit rows"; a row's dialog → "Edit rows"; a section's choices → "Edit rows" | Home's pencil and its "Edit rows" at the foot; Customize sheet; library "Edit rows" |
+| **Customize a page** (on the page only; Display says so) | Menu stop "Customize this page"; hold OK on any card | The sliders at the top of Home, a library or your own page (on a full list: Sort & filter → View); "Edit sections"; Library tab "Arrange" (the libraries' order) |
+| **Row editor** ("Edit rows" everywhere) | Customize → "Edit rows"; a row's dialog → "Edit rows"; a section's choices → "Edit rows" | Customize → "Edit rows"; a section's "Edit rows" in Edit sections |
 | **Menu stops** | Settings → Display → Menu stops; Customize → Main menu | (No menu) |
 | **Movie night** | Menu stop "Movie night" | Library tab card "Movie night" or "Movie night with …"; the "asked" prompt |
 | **Browse more** | Movie night → Browse more | Movie night → Browse more |
