@@ -105,9 +105,10 @@ internal fun rememberHurry(): Hurry {
 internal fun BoxScope.JumpOverlay(
     place: LetterBarPlace, hurry: Hurry, stops: List<JumpStop>, current: String?,
     focus: FocusRequester, onFocused: (Boolean) -> Unit, onStop: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val left = place == LetterBarPlace.LEFT
-    val margin = if (left) Modifier.padding(start = 36.dp) else Modifier.padding(end = 36.dp)
+    val margin = if (left) modifier.padding(start = 36.dp) else modifier.padding(end = 36.dp)
     JumpColumn(stops, current, focus, onFocused, onStop, margin.align(if (left) Alignment.CenterStart else Alignment.CenterEnd), overlay = true, showing = hurry.moving)
     val at = stops.indexOfFirst { it.key == current }
     // Decades and the like say themselves in full on the bar.
