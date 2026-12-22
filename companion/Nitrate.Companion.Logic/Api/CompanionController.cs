@@ -212,7 +212,7 @@ public class CompanionController : ControllerBase
             features.Add("sso");
         }
 
-        return new CompanionInfo(typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "0", features);
+        return new CompanionInfo(typeof(Plugin).Assembly.GetName().Version?.ToString() ?? "0", features);
     }
 
     /// <summary>

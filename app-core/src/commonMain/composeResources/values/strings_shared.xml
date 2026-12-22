@@ -3189,6 +3189,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_blocked_tags">Blocked tags</string>
     <string name="ss_live_tv">Live TV</string>
     <string name="ss_syncplay">Watch parties</string>
+    <string name="ss_syncplay_create">Can create and join</string>
+    <string name="ss_syncplay_join">Can join only</string>
+    <string name="ss_syncplay_none">Not allowed</string>
     <string name="ss_remote_access">Access away from home</string>
     <string name="ss_group_server">Server</string>
     <string name="ss_jellyfin_version">Jellyfin version</string>
@@ -3215,6 +3218,9 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ss_algorithm_poor">Check: this one crushes highlights or flattens the picture. BT.2390 is the recommended choice.</string>
     <string name="ss_algorithm_other">BT.2390 usually looks most natural.</string>
     <string name="ss_tone_mode_range">Tone-mapping mode / range</string>
+    <string name="ss_auto">Auto</string>
+    <string name="ss_tone_mode_max">Max</string>
+    <string name="ss_mode_range">%1$s / %2$s</string>
     <string name="ss_tone_mode_range_note">Leave both on Auto unless something looks wrong.</string>
     <string name="ss_desaturation">Desaturation</string>
     <string name="ss_desaturation_high">Check: high values wash colours out in bright scenes. A value of 0 keeps them.</string>
@@ -3249,8 +3255,6 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="cs_lines_indexed">%1$d titles, %2$d lines indexed.</string>
     <string name="cs_off">%1$s. Off: turned off in the plugin's settings, or the plugin is older than this app.</string>
     <string name="cs_off_sso">%1$s. Off: turned off in the plugin's settings, or not set up.</string>
-    <string name="cs_newer">Newer features</string>
-    <string name="cs_newer_note">This plugin offers more than this version of Nitrate uses. Update the app.</string>
     <string name="cs_chat">Group Watch Session chat</string>
     <string name="cs_chat_what">Messages and reactions in a Group Watch Session</string>
     <string name="cs_scripts">Shared screenplays</string>

@@ -17,7 +17,8 @@ class CompanionStatusTest {
         assertEquals("Off", value(g, "Single sign-on").value.english())
         assertTrue(value(g, "Single sign-on").note!!.english().contains("not set up"))
         assertEquals("16 titles, 1200 lines indexed.", value(g, "Search what people say").note?.english())
-        assertEquals("maps", value(g, "Newer features").value.english())
+        // Ids that only tell the apps what the plugin can do are never shown.
+        assertTrue(g.settings.none { "maps" in it.value.english() || "maps" in it.label.english() })
     }
 
     @Test fun nothingIndexedYet() {

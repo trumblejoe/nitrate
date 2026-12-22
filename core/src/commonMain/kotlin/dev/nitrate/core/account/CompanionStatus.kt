@@ -13,7 +13,11 @@ object CompanionStatus {
     /** A feature Nitrate knows: its id in the plugin's answer, what it's called and what it does. */
     data class Feature(val id: String, val label: Words, val what: Words)
 
-    /** Every feature Nitrate knows. */
+    /**
+     * The features a person can turn on or off, or would know by name. The plugin also answers with
+     * many ids that only tell the apps what it can do (`becausefacts`, `trackbatch`…): those are
+     * never shown, and one missing here doesn't mean the app is out of date.
+     */
     val FEATURES = listOf(
         Feature("chat", words("cs_chat"), words("cs_chat_what")),
         Feature("scripts", words("cs_scripts"), words("cs_scripts_what")),
@@ -48,7 +52,6 @@ object CompanionStatus {
             title, where,
             listOf(ServerSetting(words("cs_plugin"), words("cs_not_installed"), SettingReach.APPLIES, words("cs_not_installed_note"))),
         )
-        val known = FEATURES.map { it.id }.toSet()
         val features = FEATURES.map { f ->
             val on = f.id in companion.features
             val note = when {
@@ -61,12 +64,10 @@ object CompanionStatus {
             }
             ServerSetting(f.label, if (on) words("ss_on") else words("ss_off"), SettingReach.APPLIES, note)
         }
-        val unknown = (companion.features - known).sorted()
         return ServerSettingsGroup(
             title, where,
             listOf(ServerSetting(words("cs_plugin"), words("cs_answering"), SettingReach.APPLIES), ServerSetting(words("cs_version"), Words.plain(companion.version), SettingReach.INFO)) +
-                features +
-                listOfNotNull(unknown.takeIf { it.isNotEmpty() }?.let { ServerSetting(words("cs_newer"), Words.plain(it.joinToString()), SettingReach.INFO, words("cs_newer_note")) }),
+                features,
         )
     }
 }

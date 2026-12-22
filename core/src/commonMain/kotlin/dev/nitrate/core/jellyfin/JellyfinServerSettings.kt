@@ -84,7 +84,7 @@ internal object JellyfinServerSettings {
                 ServerSetting(words("ss_max_rating"), policy.text("MaxParentalRating")?.let { words("ss_rating_level", it) } ?: words("ss_no_limit"), APPLIES, words("ss_max_rating_note")),
                 ServerSetting(words("ss_blocked_tags"), if (blocked.isEmpty()) words("ss_none") else plain(blocked.joinToString(", ")), APPLIES),
                 ServerSetting(words("ss_live_tv"), yesNo(policy.flag("EnableLiveTvAccess")), APPLIES),
-                ServerSetting(words("ss_syncplay"), policy.text("SyncPlayAccess")?.let(::plain) ?: words("ss_not_set"), APPLIES),
+                ServerSetting(words("ss_syncplay"), groupAccessLabel(policy.text("SyncPlayAccess")), APPLIES),
                 ServerSetting(words("ss_remote_access"), yesNo(policy.flag("EnableRemoteAccess")), APPLIES),
             ),
         )
@@ -140,7 +140,7 @@ internal object JellyfinServerSettings {
                         "none", "clip", "linear" -> words("ss_algorithm_poor")
                         else -> words("ss_algorithm_other")
                     }) else null,
-                if (toneMapping) ServerSetting(words("ss_tone_mode_range"), plain("${text("TonemappingMode") ?: "?"} / ${text("TonemappingRange") ?: "?"}"), APPLIES,
+                if (toneMapping) ServerSetting(words("ss_tone_mode_range"), words("ss_mode_range", choice(text("TonemappingMode")), choice(text("TonemappingRange"))), APPLIES,
                     words("ss_tone_mode_range_note")) else null,
                 if (toneMapping) text("TonemappingDesat")?.let { d ->
                     ServerSetting(words("ss_desaturation"), plain(d), APPLIES,
@@ -148,7 +148,7 @@ internal object JellyfinServerSettings {
                 } else null,
                 if (toneMapping) text("TonemappingPeak")?.let { ServerSetting(words("ss_peak"), plain(it), APPLIES, words("ss_peak_note")) } else null,
                 ServerSetting(words("ss_hevc_encoding"), onOff(flag("AllowHevcEncoding")), APPLIES, words("ss_hevc_encoding_note")),
-                text("EncoderPreset")?.let { ServerSetting(words("ss_encoder_preset"), plain(it), APPLIES, words("ss_encoder_preset_note")) },
+                text("EncoderPreset")?.let { ServerSetting(words("ss_encoder_preset"), choice(it), APPLIES, words("ss_encoder_preset_note")) },
             ),
         )
     }
@@ -163,6 +163,24 @@ internal object JellyfinServerSettings {
         "bt2390" to "BT.2390", "hable" to "Hable", "reinhard" to "Reinhard", "mobius" to "Möbius",
         "gamma" to "Gamma", "linear" to "Linear", "clip" to "Clip",
     )
+
+    /** What the user may do with Jellyfin's shared playback (`SyncPlayUserAccessType`). */
+    private fun groupAccessLabel(access: String?): Words = when (access) {
+        "CreateAndJoinGroups" -> words("ss_syncplay_create")
+        "JoinGroups" -> words("ss_syncplay_join")
+        "None" -> words("ss_syncplay_none")
+        null -> words("ss_not_set")
+        else -> plain(access)
+    }
+
+    /** One of the converter's own choices as Jellyfin's dashboard writes it; a preset keeps its name (`veryfast`). */
+    private fun choice(value: String?): Words = when (value?.lowercase()) {
+        null -> words("ss_not_set")
+        "auto" -> words("ss_auto")
+        "max" -> words("ss_tone_mode_max")
+        "rgb", "lum", "itp", "tv", "pc" -> plain(value.uppercase())
+        else -> plain(value)
+    }
 
     private fun subtitleModeLabel(mode: String?): Words = when (mode) {
         "Default" -> words("ss_mode_default")
