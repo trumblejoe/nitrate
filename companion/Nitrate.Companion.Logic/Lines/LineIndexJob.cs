@@ -423,6 +423,8 @@ public class LineIndexJob : IScheduledTask
         try
         {
             var measured = new List<Tracks.SubtitleFacts>();
+            // The video's own picture tracks, all listed in one read of the file when the first is met.
+            IReadOnlyDictionary<int, List<SubtitlePacket>>? inside = null;
             foreach (var s in streams)
             {
                 if (PictureCodecs.Contains(s.Codec ?? string.Empty))
@@ -430,13 +432,13 @@ public class LineIndexJob : IScheduledTask
                     if (s.IsExternal && _encoder != null && !string.IsNullOrEmpty(s.Path) && File.Exists(s.Path))
                     {
                         // A picture subtitle file beside the video (.sup, .idx/.sub): small, its only stream read.
-                        var packets = await PacketsAsync(s.Path, 0, cancellationToken).ConfigureAwait(false);
-                        measured.Add(Tracks.TrackMeasure.FromPackets(s.Index, packets, runtimeMs));
+                        var beside = await PacketsAsync(s.Path, cancellationToken).ConfigureAwait(false);
+                        measured.Add(Tracks.TrackMeasure.FromPackets(s.Index, PacketsOf(beside, 0), runtimeMs));
                     }
                     else if (!s.IsExternal && _encoder != null && !string.IsNullOrEmpty(item.Path))
                     {
-                        var packets = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => PacketsAsync(item.Path, s.Index, cancellationToken), cancellationToken).ConfigureAwait(false);
-                        measured.Add(Tracks.TrackMeasure.FromPackets(s.Index, packets, runtimeMs));
+                        inside ??= await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => PacketsAsync(item.Path, cancellationToken), cancellationToken).ConfigureAwait(false);
+                        measured.Add(Tracks.TrackMeasure.FromPackets(s.Index, PacketsOf(inside, s.Index), runtimeMs));
                     }
 
                     continue;
@@ -508,8 +510,17 @@ public class LineIndexJob : IScheduledTask
             priority).ConfigureAwait(false);
     }
 
-    /// <summary>One subtitle stream's packets (start, duration, size) from the server's ffprobe: no decoding.</summary>
-    private async Task<IReadOnlyList<(long StartMs, long? DurationMs, int Bytes)>> PacketsAsync(string path, int index, CancellationToken cancellationToken)
+    /// <summary>One subtitle packet: its stream's index in the file, start, duration and size.</summary>
+    public readonly record struct SubtitlePacket(int Stream, long StartMs, long? DurationMs, int Bytes);
+
+    private static List<(long StartMs, long? DurationMs, int Bytes)> PacketsOf(IReadOnlyDictionary<int, List<SubtitlePacket>> packets, int index) =>
+        packets.TryGetValue(index, out var found) ? found.Select(p => (p.StartMs, p.DurationMs, p.Bytes)).ToList() : new();
+
+    /// <summary>
+    /// The packets of every subtitle stream in the file at [path], by stream index, from the server's
+    /// ffprobe: no decoding. Listing any one stream goes through the whole file, so all are listed at once.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, List<SubtitlePacket>>> PacketsAsync(string path, CancellationToken cancellationToken)
     {
         var info = new System.Diagnostics.ProcessStartInfo(_encoder!.ProbePath)
         {
@@ -518,7 +529,7 @@ public class LineIndexJob : IScheduledTask
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (var arg in new[] { "-v", "error", "-select_streams", index.ToString(CultureInfo.InvariantCulture), "-show_entries", "packet=pts_time,duration_time,size", "-of", "csv=p=0", path })
+        foreach (var arg in new[] { "-v", "error", "-select_streams", "s", "-show_entries", "packet=stream_index,pts_time,duration_time,size", "-of", "csv=p=0", path })
         {
             info.ArgumentList.Add(arg);
         }
@@ -535,12 +546,17 @@ public class LineIndexJob : IScheduledTask
             }
         });
         var errors = process.StandardError.ReadToEndAsync(cancellationToken);
-        var packets = new List<(long, long?, int)>();
+        var packets = new Dictionary<int, List<SubtitlePacket>>();
         while (await process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
         {
             if (ParsePacket(line) is { } p)
             {
-                packets.Add(p);
+                if (!packets.TryGetValue(p.Stream, out var stream))
+                {
+                    packets[p.Stream] = stream = new();
+                }
+
+                stream.Add(p);
             }
         }
 
@@ -553,18 +569,19 @@ public class LineIndexJob : IScheduledTask
         return packets;
     }
 
-    /// <summary>One "pts_time,duration_time,size" line of ffprobe's packet list; null when unreadable.</summary>
-    public static (long StartMs, long? DurationMs, int Bytes)? ParsePacket(string line)
+    /// <summary>One "stream_index,pts_time,duration_time,size" line of ffprobe's packet list; null when unreadable.</summary>
+    public static SubtitlePacket? ParsePacket(string line)
     {
         var parts = line.Split(',');
-        if (parts.Length < 3 || !double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var start)
-            || !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var size))
+        if (parts.Length < 4 || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var stream)
+            || !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var start)
+            || !int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var size))
         {
             return null;
         }
 
-        long? duration = double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? (long)(d * 1000) : null;
-        return ((long)(start * 1000), duration, size);
+        long? duration = double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? (long)(d * 1000) : null;
+        return new(stream, (long)(start * 1000), duration, size);
     }
 
     /// <summary>

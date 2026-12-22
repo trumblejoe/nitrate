@@ -89,8 +89,8 @@ public class TrackFactsTests
         Assert.True(facts.Picture);
         Assert.Equal(1.0, facts.Spread);
         Assert.InRange(facts.SpokenMs, 300 * 2400L, 300 * 2600L);
-        Assert.Equal((1500L, (long?)2000, 4096), LineIndexJob.ParsePacket("1.500000,2.000000,4096"));
-        Assert.Equal((1500L, (long?)null, 30), LineIndexJob.ParsePacket("1.500000,N/A,30"));
+        Assert.Equal(new LineIndexJob.SubtitlePacket(3, 1500, 2000, 4096), LineIndexJob.ParsePacket("3,1.500000,2.000000,4096"));
+        Assert.Equal(new LineIndexJob.SubtitlePacket(12, 1500, null, 30), LineIndexJob.ParsePacket("12,1.500000,N/A,30"));
         Assert.Null(LineIndexJob.ParsePacket("garbage"));
     }
 
