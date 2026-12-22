@@ -2410,20 +2410,19 @@ class ScreenshotTest {
         check(opened == listOf(titles[0].id)) { "tapping the lightbox's picture should open its title, opened $opened" }
     }
 
-    /** Collage's lines have their own pill beside the view's: it lists what they can join, and the one picked is saved for this list. */
-    @Test fun collageLinesPill() {
-        shoot("phone-collage-lines-pill", setup = { c ->
+    /** Collage's lines are chosen in the list's Customize, under the view: what they can join, and the one picked is saved for this list. */
+    @Test fun collageLines() {
+        shoot("phone-collage-lines", setup = { c ->
             c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COLLAGE))
         }, act = {
             settle(1_000)
-            compose.onNodeWithText("Lines: Shared genre").performClick()
-            compose.waitForIdle()
-            compose.onNodeWithText("Shared director").performClick()
+            openListCustomize()
+            compose.onNodeWithText("Shared director").performScrollTo().performClick()
             compose.waitForIdle()
             settle(800)
-        }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
-        compose.onNodeWithText("Lines: Shared director").assertExists()
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
         val saved = kotlinx.coroutines.runBlocking { shot!!.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Lines: Shared director"), useUnmergedTree = true).assertCountEquals(1)
         check(saved.collageLines == dev.nitrate.core.pages.CollageLines.DIRECTOR) { "the lines picked are saved for this list, was ${saved.collageLines}" }
     }
 
