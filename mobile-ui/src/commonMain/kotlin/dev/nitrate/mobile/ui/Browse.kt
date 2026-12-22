@@ -755,8 +755,6 @@ internal fun SharedView(actions: AppActions, view: BrowseView, state: dev.nitrat
         // What's written about a title, as What's shown has it.
         factsOf = { item -> factsLine.value(item) }, yearOf = { prefs.yearOf(it) },
         genres = prefs.genres, cast = prefs.cast, similar = prefs.similar,
-        // The full list's bar names the lines and the pattern.
-        namedInBar = true,
     )
     val style = dev.nitrate.showviews.ShowStyle(
         display = type.headlineSmall, title = type.titleMedium, body = type.bodyMedium, label = type.labelMedium, accent = accentColor(),
