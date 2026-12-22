@@ -3242,6 +3242,24 @@ class ScreenshotTest {
         c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true, communityRating = false, overview = false))
     }) { DetailsScreen(it, "series-1", "season-2") }
 
+    /** Opening the app with a saved sign-in asks who's signed in and what the Companion offers: without it every Companion page (Reports) stayed hidden. */
+    @Test fun appStartKnowsTheCompanion() {
+        lateinit var c: AppContainer
+        // The app's own start turns WorkManager on; Robolectric doesn't run it.
+        androidx.work.WorkManager.initialize(compose.activity, androidx.work.Configuration.Builder().build())
+        shoot("phone-app-start", setup = { c = it }) { dev.nitrate.mobile.ui.MobileApp(it.container) }
+        check(c.companion.value != null) { "the Companion's features are known after a start" }
+        check(c.account.value?.isAdmin == true) { "the account is known after a start" }
+    }
+
+    /** Settings for an admin whose first asks failed: they're asked again as it opens, and Tools has Reports. */
+    @Test fun settingsReports() = shoot("phone-settings-reports", setup = { c ->
+        (c.server as FakeServer).companionFeatures += dev.nitrate.core.diagnostics.ProblemReport.FEATURE
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Reports"))
+        compose.onNodeWithText("Reports").assertExists()
+    }) { SettingsScreen(it, onSignedOut = {}) }
+
     /** An unwatched movie with spoilers hidden, as an admin: the description waits, and every action (How it plays too) fits. */
     @Test fun movieSpoilerFree() = shoot("phone-movie-spoilers", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true))

@@ -317,7 +317,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         val state = container.server.restoreSession()
         start = when {
             container.shouldPickProfile(state) -> ProfilesRoute
-            state == SessionState.VALID -> { container.settingsSync.pull(); container.backups.onSignedIn(); container.remote.start(); appScope.launch { container.refreshAccount(); container.downloads.syncWatchState(); container.downloads.refreshSmart() }; container.packForTrips(); container.loadPlaylistRecords(); MainRoute }
+            // The same start as signing in: the account, what the Companion offers, watch groups, the live connection.
+            state == SessionState.VALID -> { container.onSignedIn(); appScope.launch { container.downloads.syncWatchState(); container.downloads.refreshSmart() }; MainRoute }
             state == SessionState.UNREACHABLE -> OfflineRoute
             else -> ConnectRoute
         }
@@ -515,10 +516,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 OfflineScreen(
                     actions,
                     onOnline = {
-                        container.settingsSync.pull()
-                        container.backups.onSignedIn()
-                        container.remote.start()
-                        appScope.launch { container.refreshAccount(); container.downloads.syncWatchState(); container.downloads.refreshSmart() }; container.packForTrips()
+                        appScope.launch { container.onSignedIn(); container.downloads.syncWatchState(); container.downloads.refreshSmart() }
                         nav.navigate(MainRoute) { popUpTo(0) { inclusive = true } }
                     },
                     onSignedOut = { signedOut() },

@@ -76,6 +76,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
     val companion by container.companion.collectAsState()
     // Admins: a Companion update waiting for a server restart shows at the very top.
     val companionUpdates by container.companionUpdates.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { container.askWhatIsUnknown() }
     androidx.compose.runtime.LaunchedEffect(account?.isAdmin, companion) { container.refreshCompanionUpdates() }
     val enabledIds by container.plugins.enabledIds.collectAsState(emptySet())
     val enabledPlugins = TV_PLUGIN_UI.filter { it.pluginId in enabledIds }

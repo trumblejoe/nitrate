@@ -1204,9 +1204,20 @@ class AppContainer(
     /** The signed-in account (null until known, or offline); admin tools show only for admins. */
     val account: StateFlow<AccountInfo?> = accountState
 
-    /** Re-reads the account, after sign-in or when the server comes back. */
+    /** Re-reads the account, after sign-in or when the server comes back. A failed ask keeps what was known (leaving the account clears it). */
     suspend fun refreshAccount() {
-        accountState.value = runCatching { server.account() }.getOrNull()
+        runCatching { server.account() }.onSuccess { accountState.value = it }
+    }
+
+    /**
+     * Settings opened: the account and the Companion are asked for again where they aren't known
+     * (one failed request at the start would otherwise hide the admin and Companion pages until
+     * the app was closed). Nothing is asked when both are known.
+     */
+    suspend fun askWhatIsUnknown() {
+        if (server.currentAccountKey == null) return
+        if (accountState.value == null) refreshAccount()
+        if (companionCheckedAt == 0L) refreshCompanion()
     }
 
     /**

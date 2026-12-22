@@ -175,6 +175,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
     val companion by c.companion.collectAsState()
     // Admins: a Companion update waiting for a server restart shows at the very top.
     val companionUpdates by c.companionUpdates.collectAsState()
+    LaunchedEffect(Unit) { c.askWhatIsUnknown() }
     LaunchedEffect(account?.isAdmin, companion) { c.refreshCompanionUpdates() }
     val easy = LocalDisplayPrefs.current.easyMode
     // Two-pane Settings (wide windows) shows the page beside the list instead.

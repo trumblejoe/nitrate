@@ -2964,6 +2964,24 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.LibraryHealthScreen(c, onOpen = {}, onManage = {})
     }
 
+    /** Send a report from the TV: a report with a very long log can be read line by line, and sent. */
+    @Test fun sendReport() {
+        lateinit var server: dev.nitrate.testing.FakeServer
+        shoot("tv-send-report", setup = { c ->
+            server = c.server as dev.nitrate.testing.FakeServer
+            server.companionFeatures += dev.nitrate.core.diagnostics.ProblemReport.FEATURE
+            c.refreshCompanionForTests()
+            java.io.File(compose.activity.filesDir, "last-crash.txt").writeText((1..20_000).joinToString("\n") { "line $it of a long log" })
+        }, act = {
+            compose.onNodeWithText("See what is sent").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(1_000)
+            compose.onNodeWithText("Nitrate problem report", substring = true).assertExists()
+        }) { c -> dev.nitrate.tv.ui.settings.SendReportPanel(c, onDismiss = {}) }
+        compose.onNodeWithText("Send").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(1_000)
+        check(server.problemReportsKept.size == 1) { "the report reached the server" }
+    }
+
     /** Changes made to files: a made track that copies its full track is flagged first, with Remove 1 flagged track. */
     @Test fun trackFixChangesFlagged() = shoot("tv-track-fix-changes-flagged", setup = { c -> trackFixes(c); c.refreshAccount(); c.refreshCompanionForTests() }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasText("Changes made to files") and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.RequestFocus))

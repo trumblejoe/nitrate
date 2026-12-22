@@ -1,9 +1,16 @@
 package dev.nitrate.tv.ui.settings
 
 import dev.nitrate.android.words.saidText
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.nitrate.tv.ui.theme.Button
@@ -43,6 +57,8 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
     var sent by remember { mutableStateOf<Result<SentReport>?>(null) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
+    // Written out when it's asked for (with the words so far), not again on every keystroke.
+    val shown = remember(report, showing) { report?.takeIf { showing }?.let { container.problemReportText(it.copy(note = note)) } }
     LaunchedEffect(Unit) { report = container.problemReport(note = "", crash = crash, playing = playing) }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { if (!sending) onDismiss() }, width = 720) {
         val done = sent
@@ -74,9 +90,42 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
             if (report != null && !showing) OutlinedButton(onClick = { showing = true }) { Text(stringResource(R.string.send_report_panel_see_sent)) }
             OutlinedButton(enabled = !sending, onClick = onDismiss) { Text(stringResource(R.string.send_report_panel_cancel)) }
         }
-        report?.takeIf { showing }?.let { r ->
-            Text(container.problemReportText(r.copy(note = note)), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-        }
+        shown?.let { ReportLines(it) }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
 }
+
+/**
+ * A report's text to read on the TV: a list of its lines, so only those in view are laid out (one
+ * Text holding a whole report, hundreds of thousands of characters, is more than a screen can draw).
+ * Takes focus and moves with ▲▼, handing focus on at its ends.
+ */
+@Composable
+private fun ReportLines(text: String) {
+    val lines = remember(text) { text.lines().map { if (it.length > LINE_CHARS) it.take(LINE_CHARS) + "…" else it } }
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }
+    LazyColumn(
+        Modifier
+            .fillMaxWidth()
+            .height(300.dp)
+            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (e.key) {
+                    Key.DirectionDown -> if (list.canScrollForward) { scope.launch { list.animateScrollBy(400f) }; true } else false
+                    Key.DirectionUp -> if (list.canScrollBackward) { scope.launch { list.animateScrollBy(-400f) }; true } else false
+                    else -> false
+                }
+            }
+            .focusable()
+            .padding(10.dp),
+        state = list,
+    ) {
+        items(lines.size) { i -> Text(lines[i], style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+    }
+}
+
+private const val LINE_CHARS = 2_000

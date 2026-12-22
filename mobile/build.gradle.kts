@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.kotlinx.serialization.json)
 
+    testImplementation(libs.androidx.work)
     testImplementation(libs.junit)
     testImplementation(project(":show-views"))
     testImplementation(libs.robolectric)
