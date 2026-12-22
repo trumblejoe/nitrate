@@ -24,6 +24,7 @@ import org.junit.Test
 class CompanionShortcutsTest {
     private val server = "http://jf.example:8096"
     private val asked = mutableListOf<String>()
+    private var theme = "kept"
     private var features = """["home","becausefacts","formats"]"""
 
     private fun item(c: Char, name: String) = """{"Id":"${c.toString().repeat(32)}","Name":"$name","Type":"Movie"}"""
@@ -37,6 +38,8 @@ class CompanionShortcutsTest {
             // Dune played lately; the server's similar titles for it (one of them, D, watched since).
             "/Nitrate/Because/Facts" -> """{"Recent":[{"Id":"${"1".repeat(32)}","Kind":"Movie","Name":"Dune"}],"Similar":[{"TitleId":"${"1".repeat(32)}","ItemIds":["${"c".repeat(32)}","${"d".repeat(32)}","${"e".repeat(32)}","${"7".repeat(32)}"]}]}"""
             "/Nitrate/Formats" -> """[{"Id":"${"f".repeat(32)}","Video":[{"Codec":"hevc","BitDepth":10,"RangeType":"HDR10"}],"Audio":["eac3"]},{"Id":"${"9".repeat(32)}","Video":[{"Codec":"h264","BitDepth":8,"RangeType":"SDR"}],"Audio":["aac"]}]"""
+            "/Nitrate/Themes/show" -> """{"OwnerId":"${"a".repeat(32)}","State":"$theme"}"""
+            "/Items/show/ThemeSongs" -> """{"Items":[{"Id":"${"b".repeat(32)}","Name":"theme","Type":"Audio"}],"TotalRecordCount":1}"""
             "/Items" -> if (request.url.parameters["ids"] != null) request.url.parameters["ids"]!!.split(',').joinToString(",", """{"Items":[""", "]}") { id ->
                     when (id[0]) {
                         'f' -> item('f', "HDR film")
@@ -88,5 +91,20 @@ class CompanionShortcutsTest {
         assertEquals(1, total)
         assertEquals("HDR film", page.single().name)
         assertTrue("/Nitrate/Formats" in asked)
+    }
+
+    @Test fun themeMusicComesFromTheKeptCopySoNoDiskWakes() = runBlocking {
+        features = """["themes"]"""
+        val kept = client().themeSong("show")!!
+        assertTrue(kept.url, kept.url.endsWith("/Nitrate/Themes/${"a".repeat(32)}/Song"))
+        // Still to be copied: silence, not the file on the sleeping disk.
+        theme = "pending"
+        assertEquals(null, client().themeSong("show"))
+        assertTrue(asked.none { it.endsWith("/ThemeSongs") })
+        // One it can't keep is played as it is, as without the Companion.
+        theme = "original"
+        assertTrue(client().themeSong("show")!!.url.contains("/Audio/"))
+        features = "[]"
+        assertTrue(client().themeSong("show")!!.url.contains("/Audio/"))
     }
 }

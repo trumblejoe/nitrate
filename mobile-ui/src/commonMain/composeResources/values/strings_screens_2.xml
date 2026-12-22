@@ -13,7 +13,7 @@
     <string name="manage_item_theme_music">Theme music</string>
     <string name="manage_item_checking">Checking…</string>
     <string name="manage_item_could_not_check">Could not check</string>
-    <string name="manage_item_theme_none">None · add a theme.mp3 to its folder</string>
+    <string name="manage_item_theme_none">No theme file · add a theme.mp3 to its folder</string>
     <string name="manage_item_theme_one_series">“%1$s” · from the series</string>
     <string name="manage_item_theme_one_own">“%1$s” · its own</string>
     <plurals name="manage_item_theme_songs_series">

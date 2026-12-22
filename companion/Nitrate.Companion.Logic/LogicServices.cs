@@ -181,9 +181,11 @@ public static class LogicServices
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "companion.db")));
         // Subtitle readings for track kinds, and the household's ways of watching.
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Tracks.TrackFactsStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
-        // A newly added title's subtitle tracks, read soon after it arrives instead of that night.
+        // Theme songs kept beside the database, so details pages' music never wakes a media disk.
+        serviceCollection.AddSingleton<Nitrate.Companion.Themes.ThemeKeeper>();
+        // A newly added title's subtitle tracks (and theme file), read soon after it arrives instead of that night.
         serviceCollection.AddHostedService(sp => new Nitrate.Companion.Tracks.NewTitleReader(
-            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IMediaSourceManager>(), sp.GetRequiredService<ISessionManager>(), sp.GetRequiredService<Nitrate.Companion.TrackFixes.TrackFixer>()));
+            sp.GetRequiredService<ILibraryManager>(), sp.GetRequiredService<IMediaSourceManager>(), sp.GetRequiredService<ISessionManager>(), sp.GetRequiredService<Nitrate.Companion.TrackFixes.TrackFixer>(), sp.GetRequiredService<Nitrate.Companion.Themes.ThemeKeeper>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Tracks.HouseholdLooks(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Timing.TimingStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),

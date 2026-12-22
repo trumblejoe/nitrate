@@ -2,6 +2,7 @@ package dev.nitrate.ios
 
 import dev.nitrate.android.playback.ThemeMusic
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.model.ThemeSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,7 +38,8 @@ class IosThemeMusic(private val server: MediaServer) : ThemeMusic {
     private var owner: String? = null
     private var stopJob: Job? = null
     private var startJob: Job? = null
-    private val songs = mutableMapOf<String, String?>()
+    /** The songs found, for this run; a title without one is asked about again, as its copy may have been made since. */
+    private val songs = mutableMapOf<String, ThemeSong>()
     private var looping: Any? = null
     private var backgrounded: String? = null
 
@@ -52,12 +54,12 @@ class IosThemeMusic(private val server: MediaServer) : ThemeMusic {
         stopJob?.cancel()
         startJob?.cancel()
         startJob = scope.launch {
-            val song = if (songs.containsKey(itemId)) songs[itemId] else runCatching { server.themeSongs(itemId).firstOrNull()?.id }.getOrNull().also { songs[itemId] = it }
+            val song = songs[itemId] ?: runCatching { server.themeSong(itemId) }.getOrNull()?.also { songs[itemId] = it }
             if (song == null) {
                 fadeOut()
                 return@launch
             }
-            if (song == playingSong && (player?.rate ?: 0f) > 0f) return@launch
+            if (song.key == playingSong && (player?.rate ?: 0f) > 0f) return@launch
             start(song)
         }
     }
@@ -79,9 +81,9 @@ class IosThemeMusic(private val server: MediaServer) : ThemeMusic {
         scope.launch { fadeOut() }
     }
 
-    private suspend fun start(songId: String) {
+    private suspend fun start(song: ThemeSong) {
         if (playingSong != null) fadeOut()
-        val url = NSURL.URLWithString(server.audioStreamUrl(songId)) ?: return
+        val url = NSURL.URLWithString(song.url) ?: return
         val asset = AVURLAsset(uRL = url, options = mapOf<Any?, Any?>("AVURLAssetHTTPHeaderFieldsKey" to mapOf("Authorization" to server.authorizationHeader())))
         val item = AVPlayerItem(asset = asset)
         val p = player ?: AVPlayer().also { player = it }
@@ -91,7 +93,7 @@ class IosThemeMusic(private val server: MediaServer) : ThemeMusic {
             p.seekToTime(CMTimeMake(0, 1))
             p.play()
         }
-        playingSong = songId
+        playingSong = song.key
         p.replaceCurrentItemWithPlayerItem(item)
         p.volume = 0f
         p.play()

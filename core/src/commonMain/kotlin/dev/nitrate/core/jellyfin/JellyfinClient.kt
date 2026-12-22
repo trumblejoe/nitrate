@@ -2788,6 +2788,16 @@ class JellyfinClient(
     override suspend fun themeSongs(itemId: String): List<MediaItem> =
         items("Items", itemId, "ThemeSongs", query = mapOf("userId" to userId, "inheritFromParent" to true))
 
+    override suspend fun themeSong(itemId: String): dev.nitrate.core.model.ThemeSong? {
+        val kept = if (companionHas("themes")) runCatching { companionApi.theme(itemId) }.getOrNull() else null
+        return when (kept?.state) {
+            "kept" -> dev.nitrate.core.model.ThemeSong("kept/" + kept.ownerId, url("Nitrate", "Themes", kept.ownerId, "Song"))
+            // Copied tonight (the theme file itself would wake its disk), or there is none.
+            "pending", "none" -> null
+            else -> super.themeSong(itemId)
+        }
+    }
+
     override suspend fun themeMusicInfo(itemId: String): dev.nitrate.core.model.ThemeMusicInfo {
         val dto = get("Items", itemId, "ThemeSongs", query = mapOf("userId" to userId, "inheritFromParent" to true)).decode<ThemeMediaDto>()
         return dev.nitrate.core.model.ThemeMusicInfo(dto.items.map { it.toMediaItem() }, dto.ownerId?.let(::normalizeId))

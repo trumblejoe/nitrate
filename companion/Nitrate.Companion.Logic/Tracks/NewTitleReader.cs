@@ -7,7 +7,7 @@ using Microsoft.Extensions.Hosting;
 namespace Nitrate.Companion.Tracks;
 
 /// <summary>
-/// Has a newly added film's or episode's subtitle tracks read soon after it arrives, while its disk
+/// Has a newly added film's or episode's subtitle tracks read (and its theme file copied) soon after it arrives, while its disk
 /// is still awake from being added, rather than the next night: once additions have been quiet for
 /// <see cref="Quiet"/>, Jellyfin has found the file's tracks, and nobody is watching anything (a whole
 /// file read beside a film being played could make it stutter). A large import's rest, and anything
@@ -31,8 +31,12 @@ public sealed class NewTitleReader : IHostedService, IDisposable
     private bool _stopped;
 
     /// <summary>Initializes a new instance of the <see cref="NewTitleReader"/> class.</summary>
-    public NewTitleReader(ILibraryManager library, IMediaSourceManager sources, ISessionManager sessions, Nitrate.Companion.TrackFixes.TrackFixer fixer)
-        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => sessions.Sessions.Any(s => s.NowPlayingItem != null), fixer.ReadSoon)
+    public NewTitleReader(ILibraryManager library, IMediaSourceManager sources, ISessionManager sessions, Nitrate.Companion.TrackFixes.TrackFixer fixer, Nitrate.Companion.Themes.ThemeKeeper themes)
+        : this(library, id => sources.GetMediaStreams(id).Count > 0, () => sessions.Sessions.Any(s => s.NowPlayingItem != null), id =>
+        {
+            fixer.ReadSoon(id);
+            themes.KeepSoon(id);
+        })
     {
     }
 

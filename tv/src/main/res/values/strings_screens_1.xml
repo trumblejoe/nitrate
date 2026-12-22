@@ -878,7 +878,7 @@
     <string name="admin_file">File</string>
     <string name="admin_theme_checking">Theme music: checking…</string>
     <string name="admin_theme_failed">Theme music: could not check</string>
-    <string name="admin_theme_none">Theme music: none</string>
+    <string name="admin_theme_none">Theme music: no theme file</string>
     <string name="admin_theme_song_own">Theme music: “%1$s” (its own)</string>
     <string name="admin_theme_song_series">Theme music: “%1$s” (the series\')</string>
     <string name="admin_theme_songs_own">Theme music: %1$d songs (its own)</string>

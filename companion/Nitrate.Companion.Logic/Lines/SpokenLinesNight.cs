@@ -4,7 +4,8 @@ using Microsoft.Extensions.Logging;
 namespace Nitrate.Companion.Lines;
 
 /// <summary>
-/// The nightly "Index spoken lines" as the server runs it: the subtitles read (<see cref="LineIndexJob"/>),
+/// The nightly "Index spoken lines" as the server runs it: theme songs kept for details pages first
+/// (short: <see cref="Nitrate.Companion.Themes.ThemeKeeper"/>), then the subtitles read (<see cref="LineIndexJob"/>),
 /// then the newest titles' pictures read ahead for smart subtitle styling (<see cref="Nitrate.Companion.TrackFixes.PictureLines"/>),
 /// within its own budget. The task keeps the line indexer's name and key.
 /// </summary>
@@ -12,13 +13,15 @@ public class SpokenLinesNight : IScheduledTask
 {
     private readonly LineIndexJob _lines;
     private readonly Nitrate.Companion.TrackFixes.PictureLines _pictures;
+    private readonly Nitrate.Companion.Themes.ThemeKeeper _themes;
     private readonly ILogger<SpokenLinesNight> _log;
 
     /// <summary>Initializes a new instance of the <see cref="SpokenLinesNight"/> class.</summary>
-    public SpokenLinesNight(LineIndexJob lines, Nitrate.Companion.TrackFixes.PictureLines pictures, ILogger<SpokenLinesNight> log)
+    public SpokenLinesNight(LineIndexJob lines, Nitrate.Companion.TrackFixes.PictureLines pictures, Nitrate.Companion.Themes.ThemeKeeper themes, ILogger<SpokenLinesNight> log)
     {
         _lines = lines;
         _pictures = pictures;
+        _themes = themes;
         _log = log;
     }
 
@@ -29,7 +32,7 @@ public class SpokenLinesNight : IScheduledTask
     public string Key => _lines.Key;
 
     /// <inheritdoc />
-    public string Description => _lines.Description + " Then reads where the newest titles' signs are, and when writing sits low in the picture, for smart subtitle styling.";
+    public string Description => _lines.Description + " Then reads where the newest titles' signs are, and when writing sits low in the picture, for smart subtitle styling. Also keeps a short copy of each title's theme music.";
 
     /// <inheritdoc />
     public string Category => _lines.Category;
@@ -40,6 +43,19 @@ public class SpokenLinesNight : IScheduledTask
     /// <inheritdoc />
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
+        try
+        {
+            await _themes.NightAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning("Theme songs: the night's copying stopped: {Message}", e.Message);
+        }
+
         await _lines.ExecuteAsync(new Progress<double>(p => progress.Report(p * 0.9)), cancellationToken).ConfigureAwait(false);
         try
         {
