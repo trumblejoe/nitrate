@@ -13,7 +13,7 @@ class ServerSettingsTest {
         |"SubtitleMode":"Smart","RememberAudioSelections":true,"DisplayMissingEpisodes":true,"MyMediaExcludes":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
         |"OrderedViews":[],"EnableNextEpisodeAutoPlay":true},
         |"Policy":{"IsAdministrator":false,"EnableVideoPlaybackTranscoding":false,"RemoteClientBitrateLimit":8000000,"EnableContentDownloading":true,
-        |"EnableAllFolders":true,"MaxParentalRating":13,"BlockedTags":["gore"]}}""".trimMargin(),
+        |"EnableAllFolders":true,"MaxParentalRating":13,"BlockedTags":["gore"],"SyncPlayAccess":"CreateAndJoinGroups"}}""".trimMargin(),
     ).jsonObject
 
     @Test fun `account settings read plainly and say where they apply`() {
@@ -31,5 +31,15 @@ class ServerSettingsTest {
         assertEquals("Home videos", value("Left out of My Media").value.english())
         assertEquals("gore", value("Blocked tags").value.english())
         assertEquals("Rating level 13", value("Highest age rating").value.english())
+        assertEquals("Can create and join", value("Watch parties").value.english())
+    }
+
+    @Test fun `converting choices read as the dashboard writes them`() {
+        val group = JellyfinServerSettings.converting(Json.parseToJsonElement(
+            """{"EnableTonemapping":true,"TonemappingAlgorithm":"bt2390","TonemappingMode":"auto","TonemappingRange":"tv","EncoderPreset":"auto"}""",
+        ).jsonObject)
+        fun value(label: String) = group.settings.single { it.label.english() == label }.value.english()
+        assertEquals("Auto / TV", value("Tone-mapping mode / range"))
+        assertEquals("Auto", value("Encoder preset"))
     }
 }
