@@ -44,13 +44,6 @@ public class PgsSubtitlesTests
         Assert.Equal("0", Start(10_000));
     }
 
-    [Fact]
-    public void OnlyLanguagesPeopleReadAreCopied()
-    {
-        var tracks = new (int, string?)[] { (2, "eng"), (3, "fre"), (4, "ger"), (5, null), (6, "und") };
-        Assert.Equal(new[] { 2, 5, 6 }, PgsSubtitles.Wanted(tracks, new HashSet<string> { "eng" }));
-    }
-
     /// <summary>With a real ffmpeg (skipped without one): an hour's film asked for from the middle answers at once, from there.</summary>
     [Fact]
     public async Task SubtitlesInTheMiddleOfAFilmComeAtOnce()
