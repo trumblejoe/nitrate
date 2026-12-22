@@ -3,6 +3,9 @@ package dev.nitrate.mobile
 import androidx.media3.common.text.Cue
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.text.pgs.PgsParser
+import dev.nitrate.android.playback.PictureFetch
+import dev.nitrate.android.playback.PictureSubtitleView
+import dev.nitrate.android.playback.PictureTrack
 import dev.nitrate.core.playback.SupFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -63,5 +66,32 @@ class PictureSubtitlesTest {
         assertEquals(0.5f, cue.line, 0.001f)
         // The next set has no picture: the screen clears.
         assertTrue(decode(parsed, parsed.sets[1]).isEmpty())
+    }
+
+    /** The first ask fails the way a server still copying does; the view asks again and gets the file. */
+    @Test fun aFileNotReadyYetIsAskedForAgain() {
+        val file = segment(2_000, 0x16, pcs(0)) + segment(2_000, 0x80, ByteArray(0))
+        val asks = java.util.concurrent.atomic.AtomicInteger()
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { call ->
+            if (asks.incrementAndGet() == 1) call.sendResponseHeaders(504, -1)
+            else { call.sendResponseHeaders(200, file.size.toLong()); call.responseBody.use { it.write(file) } }
+            call.close()
+        }
+        server.start()
+        try {
+            val heard = java.util.concurrent.LinkedBlockingQueue<PictureFetch>()
+            val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+            val view = PictureSubtitleView(activity)
+            activity.setContentView(view)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            view.setTrack(PictureTrack("a", "http://127.0.0.1:${server.address.port}/", emptyMap()) { heard += it })
+            assertEquals(PictureFetch.Again("HTTP 504"), heard.poll(10, java.util.concurrent.TimeUnit.SECONDS))
+            val ready = heard.poll(20, java.util.concurrent.TimeUnit.SECONDS)
+            assertTrue("$ready", ready is PictureFetch.Ready && ready.sets == 1)
+            view.setTrack(null)
+        } finally {
+            server.stop(0)
+        }
     }
 }

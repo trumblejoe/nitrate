@@ -3,6 +3,7 @@ package dev.nitrate.android.playback
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.view.Choreographer
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -17,7 +18,9 @@ import androidx.media3.extractor.text.vobsub.VobsubParser
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import dev.nitrate.core.playback.PicturePack
+import dev.nitrate.core.playback.SubtitleFetch
 import dev.nitrate.core.playback.SupFile
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -32,7 +35,100 @@ class PictureTrack(
     val url: String,
     val headers: Map<String, String>,
     val mimeType: String = "application/pgs",
+    /** Hears how fetching it goes (off the UI thread). */
+    val heard: (PictureFetch) -> Unit = {},
 )
+
+/** How fetching a [PictureTrack] goes. */
+sealed interface PictureFetch {
+    /** The server is still copying the subtitles out of the file. */
+    data object Waiting : PictureFetch
+
+    /** An ask failed ([why]) and is made again. */
+    data class Again(val why: String) : PictureFetch
+
+    /** Here, after [tookMs]. */
+    data class Ready(val sets: Int, val bytes: Int, val tookMs: Long) : PictureFetch
+
+    /** Given up on ([why]). */
+    data class Failed(val why: String) : PictureFetch
+}
+
+/**
+ * Fetches one [track]'s file on a thread of its own, waiting as long as the server takes to copy it
+ * out ([SubtitleFetch]); [cancel] ends it at once, whatever it's waiting for.
+ */
+internal class PictureLoad(private val track: PictureTrack, private val onBytes: (ByteArray, tookMs: Long) -> Unit) {
+    @Volatile private var cancelled = false
+    @Volatile private var connection: HttpURLConnection? = null
+    private val from = System.nanoTime()
+    private val elapsedMs get() = (System.nanoTime() - from) / 1_000_000
+    private val thread = Thread({ run() }, "nitrate-picture-subs-load").apply { isDaemon = true }
+
+    fun start() = thread.start()
+
+    fun cancel() {
+        cancelled = true
+        thread.interrupt()
+        // Closing a secure connection writes to it, which Android refuses on the UI thread.
+        connection?.let { c -> Thread { runCatching { c.disconnect() } }.start() }
+    }
+
+    private fun run() {
+        val waiting = Handler(Looper.getMainLooper())
+        val say = Runnable { if (!cancelled) track.heard(PictureFetch.Waiting) }
+        waiting.postDelayed(say, SubtitleFetch.SAY_AFTER_MS)
+        try {
+            val bytes = fetch() ?: return
+            waiting.removeCallbacks(say)
+            if (!cancelled) onBytes(bytes, elapsedMs)
+        } catch (_: InterruptedException) {
+            // Cancelled between asks.
+        } catch (e: Exception) {
+            if (!cancelled) track.heard(PictureFetch.Failed(e.message ?: e::class.java.simpleName))
+        } finally {
+            waiting.removeCallbacks(say)
+        }
+    }
+
+    private fun fetch(): ByteArray? {
+        var serverErrors = 0
+        while (!cancelled) {
+            var code: Int? = null
+            var why: String
+            try {
+                val c = URL(track.url).openConnection() as HttpURLConnection
+                connection = c
+                try {
+                    track.headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+                    c.connectTimeout = 15_000
+                    c.readTimeout = SubtitleFetch.READ_TIMEOUT_MS
+                    if (cancelled) return null
+                    val answer = c.responseCode
+                    if (answer == 200) return c.inputStream.use { it.readBytes() }
+                    code = answer
+                    why = "HTTP $answer"
+                } finally {
+                    connection = null
+                    c.disconnect()
+                }
+            } catch (e: IOException) {
+                why = e.message ?: e::class.java.simpleName
+            }
+            if (cancelled) return null
+            if (code == 500) serverErrors++
+            val wait = SubtitleFetch.askAgainIn(code, serverErrors, elapsedMs)
+            if (wait == null) {
+                track.heard(PictureFetch.Failed(why))
+                return null
+            }
+            // The Companion's "still copying" is no failure.
+            if (code != 202) track.heard(PictureFetch.Again(why))
+            Thread.sleep(wait)
+        }
+        return null
+    }
+}
 
 /**
  * Picture subtitles drawn over the picture by Media3's own decoders: PGS from a .sup file
@@ -68,6 +164,8 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
     @Volatile private var track: PictureTrack? = null
     private var thread: HandlerThread? = null
     private var worker: Handler? = null
+    /** The file on its way (UI thread only). */
+    private var loading: PictureLoad? = null
 
     // On the worker thread only.
     private var parsed: SupFile.Parsed? = null
@@ -92,34 +190,27 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
         shown = -2
         shownUntilMs = null
         setCues(emptyList())
-        worker?.post { load(next) }
+        load(next)
         if (next != null) start() else stop()
     }
 
+    /** Fetches [next] on a thread of its own: the worker only decodes, so another track never waits for this one. */
     private fun load(next: PictureTrack?) {
-        parsed = null
-        lastDecoded = -2
+        loading?.cancel()
+        loading = null
+        val handler = worker ?: return
+        handler.post { parsed = null; lastDecoded = -2 }
         next ?: return
-        // The Companion answers 202 while it copies the track out of the file: asked again shortly.
-        var bytes: ByteArray? = null
-        for (attempt in 0 until 60) {
-            if (track?.key != next.key) return
-            val (code, body) = runCatching {
-                val c = URL(next.url).openConnection() as HttpURLConnection
-                next.headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-                c.connectTimeout = 15_000
-                c.readTimeout = 30_000
-                try { c.responseCode.let { it to if (it == 200) c.inputStream.use { s -> s.readBytes() } else null } } finally { c.disconnect() }
-            }.getOrNull() ?: return
-            if (code == 200) { bytes = body; break }
-            if (code != 202) return
-            Thread.sleep(3_000)
-        }
-        val data = bytes ?: return
+        loading = PictureLoad(next) { bytes, tookMs -> handler.post { read(next, bytes, tookMs) } }.also { it.start() }
+    }
+
+    /** Splits the file into its subtitles (worker thread). */
+    private fun read(next: PictureTrack, data: ByteArray, tookMs: Long) {
+        if (track?.key != next.key) return
         val p: SupFile.Parsed
         when (next.mimeType) {
             "application/vobsub", "application/dvbsubs" -> {
-                val pack = PicturePack.parse(data) ?: return
+                val pack = PicturePack.parse(data) ?: return next.heard(PictureFetch.Failed("unreadable pack, ${data.size} bytes"))
                 p = pack.parsed
                 parser = if (pack.codec == "dvbsub") DvbParser(listOf(pack.init.copyOf(4))) else VobsubParser(listOf(pack.init))
             }
@@ -128,9 +219,9 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
                 parser = PgsParser()
             }
         }
-        if (track?.key != next.key) return
         mime = next.mimeType
         parsed = p
+        next.heard(PictureFetch.Ready(p.sets.size, data.size, tookMs))
         post { if (track?.key == next.key) { sets = p.sets; shown = -2; shownUntilMs = null } }
     }
 
@@ -149,13 +240,16 @@ class PictureSubtitleView(context: Context) : FrameLayout(context), Choreographe
         super.onAttachedToWindow()
         val t = HandlerThread("nitrate-picture-subs").apply { start() }
         thread = t
-        worker = Handler(t.looper).apply { val current = track; post { load(current) } }
+        worker = Handler(t.looper)
+        load(track)
         busy = false
         start()
     }
 
     override fun onDetachedFromWindow() {
         stop()
+        loading?.cancel()
+        loading = null
         thread?.quitSafely()
         thread = null
         worker = null

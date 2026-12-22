@@ -8,6 +8,11 @@ object PlayerNotice {
     /** An external subtitle file gone from the server since the last library scan. */
     fun subtitleMissing(): Words = words("notice_subtitle_missing")
 
+    /** The server is still copying picture subtitles out of the file (the first time, it reads the whole file). */
+    fun subtitlesOnTheirWay(): Words = words("notice_subtitles_on_their_way")
+
+    fun subtitlesDidNotCome(): Words = words("notice_subtitles_did_not_come")
+
     /** [device] could not decode a part ([codec], [error]): Nitrate's decoder takes it this time. */
     fun nitrateDecodes(device: String, picture: Boolean, codec: String, error: String): Words =
         if (picture) words("notice_nitrate_decodes_picture", device, codec, error) else words("notice_nitrate_decodes_audio", device, codec, error)

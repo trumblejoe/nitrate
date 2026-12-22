@@ -84,3 +84,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Writing goals: counted on each device (what was typed on it); bringing the days together across devices (in synced settings or on the Companion) so a streak follows the writer.
 - Fade In export: carry Fountain scene numbers (`#12A#`) as Fade In's own scene numbers rather than heading text.
 - Story history: the server could work out "who wrote this" itself, so a long shared script's attribution needn't fetch the whole history the first time.
+- PGS on a film's first play while converting: the subtitles only appear once Jellyfin has read the whole film (minutes). Offered, not chosen: the Companion copies them out at night for files that will need it, so they are there at once. On real devices: the wait and its notice on a large film never played before, and whether the menus are slow while the server reads it.

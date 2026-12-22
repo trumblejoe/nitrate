@@ -2570,7 +2570,11 @@ class PlaybackSession(
 
     private fun updatePictureSubtitle(p: PlaybackPlan) {
         val file = pictureFile(p)
-        _pictureTrack.value = file?.let { PictureTrack("${p.itemId}/${it.streamIndex}", it.url, mapOf("Authorization" to server.authorizationHeader()), it.mimeType) }
+        val key = file?.let { "${p.itemId}/${p.mediaSourceId}/${it.streamIndex}" }
+        // The same track again (another plan for the same title) keeps what's loaded or on its way.
+        if (key != _pictureTrack.value?.key) {
+            _pictureTrack.value = file?.let { PictureTrack(key!!, it.url, mapOf("Authorization" to server.authorizationHeader()), it.mimeType) { said -> heardPicture(key, said) } }
+        }
         if (file != null && _pictureTrack.value?.key != pictureLogged) {
             pictureLogged = _pictureTrack.value?.key
             log(
@@ -2580,6 +2584,24 @@ class PlaybackSession(
         }
     }
     @Volatile private var pictureLogged: String? = null
+
+    /** How fetching the picture subtitle [key] goes: written down, and said on screen when it takes long or fails. */
+    private fun heardPicture(key: String, said: PictureFetch) {
+        log(
+            when (said) {
+                PictureFetch.Waiting -> "Subtitles: the server is still copying them out of the file"
+                is PictureFetch.Again -> "Subtitles: no file yet (${said.why}), asking again"
+                is PictureFetch.Ready -> "Subtitles: the file came after ${said.tookMs} ms (${said.bytes / 1024} KB, ${said.sets} display sets)"
+                is PictureFetch.Failed -> "Subtitles: the file didn't come (${said.why})"
+            },
+        )
+        val notice = when (said) {
+            PictureFetch.Waiting -> dev.nitrate.core.playback.PlayerNotice.subtitlesOnTheirWay()
+            is PictureFetch.Failed -> dev.nitrate.core.playback.PlayerNotice.subtitlesDidNotCome()
+            else -> return
+        }
+        scope.launch { if (_pictureTrack.value?.key == key) showNotice(notice) }
+    }
 
     // ---- Styled subtitles with libass ----
 
