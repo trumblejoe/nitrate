@@ -373,7 +373,7 @@ internal fun BackgroundItem(choice: dev.nitrate.core.effects.PageBackdrop?, onCl
         selected = false, onClick = onClick,
         headlineContent = { Text(stringResource(R.string.page_setup_background)) },
         leadingContent = { Swatch(c) },
-        trailingContent = { Text("${c.label.text()}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        trailingContent = { Text("${choice?.label?.text() ?: stringResource(R.string.page_setup_background_automatic)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
 }
 
@@ -394,15 +394,26 @@ private fun Swatch(choice: dev.nitrate.core.effects.PageBackdrop) {
 @Composable
 internal fun BackgroundChoice(container: AppContainer, pageKey: String, name: String, onDone: () -> Unit) {
     val prefs = rememberStoredPrefs(container)
-    val now = prefs.pageBackdrops[pageKey] ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
+    val now = prefs.pageBackdrops[pageKey]
     val focus = remember { FocusRequester() }
     TvDialog(onDismiss = onDone, width = 640) {
         Text(stringResource(R.string.page_setup_background_title, name), style = MaterialTheme.typography.headlineSmall)
+        ListItem(
+            selected = now == null,
+            onClick = {
+                container.changePrefs { p -> p.copy(pageBackdrops = p.pageBackdrops - pageKey) }
+                onDone()
+            },
+            headlineContent = { Text(stringResource(R.string.page_setup_background_automatic)) },
+            supportingContent = { Text(stringResource(R.string.page_setup_background_automatic_detail)) },
+            leadingContent = { Swatch(dev.nitrate.core.effects.PageBackdrop.ARTWORK) },
+            modifier = if (now == null) Modifier.focusRequester(focus) else Modifier,
+        )
         dev.nitrate.core.effects.PageBackdrop.entries.forEach { b ->
             ListItem(
                 selected = b == now,
                 onClick = {
-                    container.changePrefs { p -> p.copy(pageBackdrops = if (b == dev.nitrate.core.effects.PageBackdrop.ARTWORK) p.pageBackdrops - pageKey else p.pageBackdrops + (pageKey to b)) }
+                    container.changePrefs { p -> p.copy(pageBackdrops = p.pageBackdrops + (pageKey to b)) }
                     onDone()
                 },
                 headlineContent = { Text(b.label.text()) },

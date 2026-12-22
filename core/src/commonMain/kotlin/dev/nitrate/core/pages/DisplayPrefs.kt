@@ -153,11 +153,12 @@ data class DisplayPrefs(
     val tvCardCorners: CardCorners = CardCorners.ROUNDED,
     val tvCardSpacing: CardSpacing = CardSpacing.NORMAL,
     /**
-     * A library's full list (All and the other list tabs) on TV, "Stationary title details": the focused
-     * title's logo, facts and description held at the top above the grid; off, the grid has the page
-     * (two big rows of posters, the focused one's name under it). The Default Layout's; each section can have its own ([BrowseOptions.gridDetails], [TabView.gridDetails]).
+     * A library's full list (All and the other list tabs) on TV, its layout: details and artwork (the focused
+     * title's logo, facts and description held at the top, its picture behind) or, off, posters first (two big
+     * rows of posters on a plain ground, one line about the focused one, the jump bar only when needed). The
+     * Default Layout's; each section can have its own ([BrowseOptions.gridDetails], [TabView.gridDetails]).
      */
-    val tvGridDetails: Boolean = true,
+    val tvGridDetails: Boolean = false,
     /** Rows one at a time and full art: a slim marker saying which row this is ("3 / 9"). */
     val tvRowMarker: Boolean = true,
     /** A small clock in the page's top corner. */
@@ -316,9 +317,8 @@ enum class MobileHome(val label: Words, val detail: Words) {
 /**
  * How a library's full list is laid out on phones, tablets, iPhone, iPad and desktop: [FIXED] pins
  * the bar at the top, [SCROLLING] lets it go as the posters scroll. Each list's
- * own ([BrowseOptions.gridLayout]). (TV has one
- * grid with its "Stationary title details" switch, [DisplayPrefs.tvGridDetails]; a further TV grid
- * layout, when there is one, is chosen here.)
+ * own ([BrowseOptions.gridLayout]). (TV's own two
+ * layouts are [DisplayPrefs.tvGridDetails].)
  */
 @Serializable
 enum class GridLayout(val label: Words, val phoneDetail: Words) {

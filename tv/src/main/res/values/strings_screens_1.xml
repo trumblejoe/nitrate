@@ -766,9 +766,11 @@
     <string name="customize_panel_lines_join">Lines join</string>
     <string name="customize_panel_on">On</string>
     <string name="customize_panel_off">Off</string>
-    <string name="customize_panel_grid_details">Stationary title details</string>
-    <string name="customize_panel_grid_details_on">The focused title\'s details stay at the top</string>
-    <string name="customize_panel_grid_details_off">The posters fill the page, with names under them</string>
+    <string name="customize_panel_grid_details">List layout</string>
+    <string name="customize_panel_grid_details_on">The focused title\'s details at the top, its artwork behind</string>
+    <string name="customize_panel_grid_details_off">Two rows of large posters, with one line about the focused title</string>
+    <string name="customize_panel_layout_details">Details and artwork</string>
+    <string name="customize_panel_layout_posters">Posters first</string>
     <string name="customize_panel_default_layouts">%1$s · the default layout\'s</string>
     <string name="customize_panel_columns">Columns</string>
     <string name="customize_panel_automatic">Automatic</string>

@@ -203,9 +203,9 @@ fun BrowseLibrary(
     // default) or off. Above, it's one of the grid's first items.
     val prefs = LocalDisplayPrefs.current
     // Fixed: the focused title's details held at the top (as on Home), the posters scrolling beneath.
-    // Scrolling: the posters fill the page, the tabs bar scrolling away with them.
-    // "Stationary title details": the focused title's details held at the top; off, the grid has the page.
+    // Posters first (the default): the posters have the page, the focused title's name and facts on one line above them.
     val details = options.gridDetails ?: prefs.tvGridDetails
+    val hurry = rememberHurry()
     // The jump bar follows the sort (letters, decades, rating bands, how recently added); the Bouncing box keeps its own A–Z.
     val stops = remember(options.sort, options.descending) { dev.nitrate.core.pages.JumpBar.stops(options) }
     val letterPlace = if (stops.isNotEmpty() && options.view != BrowseView.BOUNCE) prefs.tvLetterBar.resolve(prefs.tvMenu) else null
@@ -294,21 +294,21 @@ fun BrowseLibrary(
             },
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarButton(stringResource(R.string.browse_library_sort_filter), Modifier.focusRequester(sortButton).onPreviewKeyEvent { e ->
+            BarButton(stringResource(R.string.browse_library_sort_filter), glass = !details, modifier = Modifier.focusRequester(sortButton).onPreviewKeyEvent { e ->
                 e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && sectionHost?.toSwitcher() == true
             }, accented = options.filterCount > 0) { dialog = "filters" }
             // The view, as ⏪ ⏩ change it: here for remotes without those keys.
-            BarButton(options.view.label.text(), Modifier.semantics { contentDescription = viewDescription }) { dialog = "view" }
+            BarButton(options.view.label.text(), Modifier.semantics { contentDescription = viewDescription }, glass = !details) { dialog = "view" }
             // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
             if (options.view == BrowseView.COMPOSITION) BarButton(options.composition.label.text(), Modifier.semantics { contentDescription = patternDescription }) { dialog = "pattern" }
             if (options.view == BrowseView.COLLAGE) BarButton(stringResource(R.string.browse_library_lines, options.collageLines.label.text())) { dialog = "lines" }
             if (canBulkEdit) {
-                if (!selecting) BarButton(stringResource(R.string.browse_library_select_to_edit)) { selecting = true }
+                if (!selecting) BarButton(stringResource(R.string.browse_library_select_to_edit), glass = !details) { selecting = true }
                 else {
                     Text(pluralStringResource(R.plurals.browse_library_selected, selected.size, selected.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    BarButton(stringResource(R.string.browse_library_all_shown)) { selected = selected + state.items.map { it.id } }
-                    BarButton(stringResource(R.string.browse_library_edit), enabled = selected.isNotEmpty()) { dialog = "bulk" }
-                    BarButton(stringResource(R.string.browse_library_done_selecting)) { selecting = false; selected = emptySet() }
+                    BarButton(stringResource(R.string.browse_library_all_shown), glass = !details) { selected = selected + state.items.map { it.id } }
+                    BarButton(stringResource(R.string.browse_library_edit), glass = !details, enabled = selected.isNotEmpty()) { dialog = "bulk" }
+                    BarButton(stringResource(R.string.browse_library_done_selecting), glass = !details) { selecting = false; selected = emptySet() }
                 }
             }
         }
@@ -400,20 +400,21 @@ fun BrowseLibrary(
             }
         }
     } else Box(Modifier.fillMaxSize()) {
-    // The title in focus (else the one last focused, else the first): its picture behind the page and,
-    // with Stationary title details, its details at the top, as on Home.
+    // The title in focus (else the one last focused, else the first): its name and facts above the posters or,
+    // laid out with details and artwork, its picture behind the page and its details at the top, as on Home.
     val shownIndex = when { focusedIndex >= 0 -> focusedIndex; lastFocused >= 0 -> lastFocused; else -> 0 }
     val shown = safeItems.getOrNull(shownIndex)
     val backdropUrl = shown?.let { repository.backdropUrl(it) }
     // With a title theme on for the page, the focused title's cutout stands in the picture above the posters.
     dev.nitrate.tv.ui.effects.PageBackdropSlot(backdropUrl, clean = true,
-        cutout = shown?.let(repository::clearArtUrl), cutoutOwner = shown?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
-        cutoutBottom = dev.nitrate.tv.ui.effects.GridCutoutBottom)
+        cutout = shown?.takeIf { details }?.let(repository::clearArtUrl), cutoutOwner = shown?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
+        cutoutBottom = dev.nitrate.tv.ui.effects.GridCutoutBottom, plain = !details)
     // The picture whole behind the details; darker under the posters so their words read.
-    val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
-    if (backdropChoice.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)
+    val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK.takeIf { details }
+    if (backdropChoice?.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)
     Row(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val deep = focusedIndex >= columns
+        if (!details && focusedIndex >= 0 && e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) hurry.pressed(held = e.nativeKeyEvent.repeatCount > 0, at = e.nativeKeyEvent.eventTime)
         when {
             // Back deep in the grid: to the first title (taken as a key: left to Compose, Back only moved focus about).
             e.key == Key.Back && deep && letterPlace == null -> { if (e.type == KeyEventType.KeyUp) toFirstTitle(); true }
@@ -436,7 +437,7 @@ fun BrowseLibrary(
             else -> false
         }
     }) {
-    if (letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(start = 36.dp))
+    if (details && letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(start = 36.dp))
     Column(Modifier.weight(1f).fillMaxHeight()) {
     bar()
     if (details) {
@@ -447,20 +448,21 @@ fun BrowseLibrary(
                 logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shown),
             )
         }
-    }
+    } else if (options.view == BrowseView.GRID && !music) FocusedTitleLine(shown, PagePadding)
     val aspect = if (options.view == BrowseView.LIST) null else if (music) 1f else if (options.view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
     WholeRows(
         grid, prefs.tvCardSpacing.dp, chosenColumns, options.columnsFor(options.view, music), aspect, PagePadding,
-        // Posters with the page to themselves: two big rows.
+        // Posters first: two big rows and the top of the next.
+        peek = if (details) 0.dp else NextRowPeek,
         autoRows = if (options.view == BrowseView.GRID && !details) 2 else null, choices = options.view.columnChoices,
         onColumns = { columns = it },
-    ) { spacing, gridSize, side, gridColumns ->
+    ) { spacing, gridSize, side, gridColumns, foot, across ->
     LazyVerticalGrid(
         columns = GridCells.Fixed(gridColumns),
         state = grid,
         // Room round the edge, so a focused (grown) card isn't cut off; the first row starts where rows line up.
-        contentPadding = PaddingValues(start = side, end = side, top = spacing, bottom = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(prefs.tvCardSpacing.dp.dp),
+        contentPadding = PaddingValues(start = side, end = side, top = spacing, bottom = foot),
+        horizontalArrangement = Arrangement.spacedBy(across),
         verticalArrangement = Arrangement.spacedBy(spacing),
         modifier = gridSize,
     ) {
@@ -488,16 +490,15 @@ fun BrowseLibrary(
                 val ticked = if (selecting) (if (item.id in selected) "✓ " else "○ ") + item.name else null
                 if (options.view != BrowseView.LIST) {
                     val artwork = options.view == BrowseView.ARTWORK && !music
-                    // As Home's rows: posters bare (the details above name the focused one; without
-                    // them, its name shows under it), artwork and album covers with their words.
+                    // As Home's rows: posters bare (the line or details above name the focused one), artwork and album covers with their words.
                     val words = ticked != null || artwork || music
                     MediaCard(
                         item = item,
-                        title = ticked ?: item.displayTitle.takeIf { words || !details },
+                        title = ticked ?: item.displayTitle.takeIf { words },
                         imageUrl = if (artwork) repository.imageUrl(item, ImageKind.THUMB, 360) ?: repository.backdropUrl(item, 640) else repository.imageUrl(item, ImageKind.PRIMARY, 360),
                         width = null,
                         aspectRatio = if (music) 1f else if (artwork) 16f / 9f else 2f / 3f,
-                        subtitle = (if (music) item.albumArtist else item.productionYear?.takeIf { prefs.year }?.toString()).takeIf { ticked == null && (words || !details) },
+                        subtitle = (if (music) item.albumArtist else item.productionYear?.takeIf { prefs.year }?.toString()).takeIf { ticked == null && words },
                         titleOnFocus = !words,
                         onClick = { tap(item) },
                         onPlay = { if (item.isPlayable) onPlay(item) else onOpen(item) },
@@ -519,8 +520,9 @@ fun BrowseLibrary(
     }
     }
 
-    if (letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(end = 36.dp))
+    if (details && letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(end = 36.dp))
     }
+    if (!details && letterPlace != null && !lettersOnTop) JumpOverlay(letterPlace, hurry, stops, currentStop, stripFocus, { stripFocused = it }, jumpTo)
     }
     // What ⏪ ⏩ (or a number key) just did, for a moment.
     note?.let { (text, at) ->
@@ -564,14 +566,18 @@ fun BrowseLibrary(
  * ▲▼ through them, OK jumps. Back from a view lands on the lit stop ([focus]).
  */
 @Composable
-internal fun JumpColumn(stops: List<dev.nitrate.core.pages.JumpStop>, current: String?, focus: FocusRequester, onFocused: (Boolean) -> Unit, onStop: (String) -> Unit, modifier: Modifier) {
+internal fun JumpColumn(stops: List<dev.nitrate.core.pages.JumpStop>, current: String?, focus: FocusRequester, onFocused: (Boolean) -> Unit, onStop: (String) -> Unit, modifier: Modifier,
+    /** Over the page ([JumpOverlay]): on a dark strip of its own, seen only while [showing] or in use. */
+    overlay: Boolean = false, showing: Boolean = false,
+) {
     var inUse by remember { mutableStateOf(false) }
-    val alpha by androidx.compose.animation.core.animateFloatAsState(if (inUse) 1f else 0.5f, label = "jump")
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (inUse || showing) 1f else if (overlay) 0f else 0.5f, label = "jump")
     val narrow = stops.all { it.short }
     Column(
         // Kept inside the TV's overscan margins (the callers keep it 36 dp from the side).
         modifier.fillMaxHeight().padding(vertical = 28.dp).width(if (narrow) 22.dp else 104.dp)
-            .onFocusChanged { inUse = it.hasFocus; onFocused(it.hasFocus) }.graphicsLayer { this.alpha = alpha },
+            .onFocusChanged { inUse = it.hasFocus; onFocused(it.hasFocus) }.graphicsLayer { this.alpha = alpha }
+            .then(if (overlay) Modifier.background(Color(0xDB0E1014), RoundedCornerShape(if (narrow) 11.dp else 14.dp)) else Modifier),
         verticalArrangement = Arrangement.spacedBy(if (narrow) 1.dp else 6.dp),
     ) {
         val landing = current?.takeIf { c -> stops.any { it.key == c } } ?: stops.firstOrNull()?.key
@@ -682,7 +688,7 @@ internal fun TabsAndButtons(modifier: Modifier, tabs: @Composable () -> Unit, bu
 
 /** A small button at the end of the tabs bar (Sort, Filters and the like). */
 @Composable
-internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, accented: Boolean = false, onClick: () -> Unit) {
+internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, accented: Boolean = false, glass: Boolean = false, onClick: () -> Unit) {
     // Accented (amber, as chosen chips are) while what it opens is in use: no count needed.
     val filtersOn = stringResource(R.string.browse_library_filters_on)
     if (accented) dev.nitrate.tv.ui.theme.Button(
@@ -697,12 +703,15 @@ internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boo
     else OutlinedButton(
         onClick = onClick, enabled = enabled,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+        // Dark glass where the page is plain (Posters first), as buttons are elsewhere; else the theme's outline.
+        colors = if (glass) androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = dev.nitrate.tv.ui.details.ButtonGlass, contentColor = Color.White) else androidx.tv.material3.OutlinedButtonDefaults.colors(),
+        border = if (glass) dev.nitrate.tv.ui.theme.glassEdge() else dev.nitrate.tv.ui.theme.themedOutline(),
         modifier = modifier.height(32.dp),
     ) { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
 }
 
 /**
- * The shade over the focused title's picture: light behind the details at the top (Stationary title details), darker
+ * The shade over the focused title's picture: light behind the details at the top (details and artwork), darker
  * under the posters, so their words and focus read over any picture.
  */
 @Composable
@@ -771,9 +780,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.WholeRows(
     aspect: Float?,
     side: androidx.compose.ui.unit.Dp,
     autoRows: Int? = null,
+    /** How much of the next row shows below the whole ones (none: the grid is only as tall as its whole rows). */
+    peek: androidx.compose.ui.unit.Dp = 0.dp,
     choices: IntRange = 1..12,
     onColumns: (Int) -> Unit = {},
-    content: @Composable (spacing: androidx.compose.ui.unit.Dp, gridSize: Modifier, side: androidx.compose.ui.unit.Dp, columns: Int) -> Unit,
+    content: @Composable (spacing: androidx.compose.ui.unit.Dp, gridSize: Modifier, side: androidx.compose.ui.unit.Dp, columns: Int, foot: androidx.compose.ui.unit.Dp, across: androidx.compose.ui.unit.Dp) -> Unit,
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val spacing = (cardSpacing + 4).dp
@@ -787,12 +798,12 @@ internal fun androidx.compose.foundation.layout.ColumnScope.WholeRows(
             RowSize(tallest.size.height.toFloat(), if (tops.size > 1) (tops[1] - tops[0]).toFloat() else tallest.size.height + room) to tallest.size.width.toFloat()
         }
     }
-    val spec = remember(room) { RowsInSight(room) { measured?.first } }
+    val spec = remember(room, peek) { RowsInSight(room, with(density) { peek.toPx() }) { measured?.first } }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val sidePx = with(density) { side.toPx() }
             val width = constraints.maxWidth - 2 * sidePx
-            val height = constraints.maxHeight.toFloat()
+            val height = constraints.maxHeight - with(density) { peek.toPx() }
             // What a card has besides its picture (its words under it), measured: the same at any card size.
             val words = measured?.let { (r, w) -> if (aspect == null) 0f else (r.height - w / aspect).coerceAtLeast(0f) }
             val auto = if (chosen == null && autoRows != null && aspect != null && words != null) RowsInSight.autoColumns(width, height, autoRows, across, room, aspect, words, choices) else null
@@ -804,7 +815,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.WholeRows(
             }
             androidx.compose.runtime.SideEffect { onColumns(columns) }
             val whole = measured?.first?.let { r -> with(density) { RowsInSight.height(height, r, room).toDp() } }
-            content(spacing, Modifier.fillMaxWidth().then(if (whole != null) Modifier.height(whole) else Modifier.fillMaxHeight()), side + with(density) { inset.toDp() }, columns)
+            // With the next row showing, the grid runs to the page's foot, and the last row still ends where the last whole row does.
+            val foot = if (peek > 0.dp && whole != null) with(density) { constraints.maxHeight.toDp() } - whole + spacing else 48.dp
+            // Posters first: a little width left over goes between the posters, so they line up with the words above; more stays at the sides.
+            val spread = if (peek > 0.dp && auto != null && columns > 1) (2 * inset / (columns - 1)).takeIf { it <= with(density) { 12.dp.toPx() } } else null
+            content(spacing, Modifier.fillMaxWidth().then(if (whole != null && peek == 0.dp) Modifier.height(whole) else Modifier.fillMaxHeight()), side + with(density) { (if (spread != null) 0f else inset).toDp() }, columns, foot, cardSpacing.dp + with(density) { (spread ?: 0f).toDp() })
         }
     }
 }
@@ -816,10 +831,10 @@ internal data class RowSize(val height: Float, val pitch: Float)
  * Brings a focused title into sight a whole row at a time: going up, its row comes to the top with
  * [room] above it (the row before it just out of sight); going down, far enough for its row and [room]
  * below, and on to where a row's top lines up under the top, so the top never shows a sliver. With the
- * grid [height] whole rows tall, the bottom never does either. Before rows are measured: just into sight.
+ * grid [height] whole rows tall, the bottom never does either (posters first shows [peek] of the next row there on purpose). Before rows are measured: just into sight.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-internal class RowsInSight(private val room: Float, private val rows: () -> RowSize?) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+internal class RowsInSight(private val room: Float, private val peek: Float = 0f, private val rows: () -> RowSize?) : androidx.compose.foundation.gestures.BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val r = rows()
         val height = maxOf(size, r?.height ?: 0f)
@@ -834,6 +849,9 @@ internal class RowsInSight(private val room: Float, private val rows: () -> RowS
                 val need = offset + height + room - containerSize
                 need + (offset - room - need).mod(r.pitch)
             }
+            // With the next row showing ([peek]) a row fits before the rows line up: asked again on each frame
+            // of the scroll, it carries on until they do.
+            peek > 0f -> (offset - room).mod(r.pitch).takeIf { it > 0.25f && it <= peek + 1f } ?: 0f
             else -> 0f
         }
     }
