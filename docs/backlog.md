@@ -40,6 +40,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - iOS has no script beside the video, so reference clips can't be saved there (played only).
 - Table reads on devices: voices on a Fire TV and Google TV (some ship no offline voices), Windows' PowerShell voices (a moment's start per line), macOS `say`, iOS voices, and a reading together across a phone and a TV with parts taken and Done pressed; a Final Draft file with revision marks opened in Final Draft; a Cyrillic or Greek script's PDF in Acrobat, Preview and Chrome.
 - Table reads: voices chosen per character aren't kept between openings; keeping them per script on each device, and a reading's speed per voice.
+- iPhone speed since its release build reuses compiled libraries (December 2026, `enableReleaseBinaryCache`): scrolling Home and a large library, opening details pages and starting playback on a real iPhone, against v0.1.240; if it's noticeably slower, remove the two flags in `ios-release.yml`.
 - iPhone player's Chapters, Lyrics, Write, Find subtitles, Play on and Send a report (December 2026): compiled on Linux, not yet tried on a real iPhone.
 
 - Device tests: the first run on the real Fire TV (whether system pop-ups or the launcher confuse the checks, how long a run takes, whether waking it turns the television on).

@@ -1,6 +1,6 @@
 name: iOS release
 
-# The iPhone/iPad app for a release, built on its own so its Mac build (30+ minutes, the
+# The iPhone/iPad app for a release, built on its own so its Mac build (about 40 minutes, half of it the
 # Kotlin/Native release link) never holds up the next release. Started by release.yml's ios-start
 # once the release exists, with the release's tag, name, run number and commit. A newer release
 # cancels an older iOS build still running: only the newest .ipa matters. Only when something
@@ -68,7 +68,7 @@ jobs:
             # What the iOS app is built from: shared Kotlin (not Android- or desktop-only code), the
             # iOS module and Swift host, the build setup and this workflow.
             changed=$(git diff --name-only "$from" HEAD -- core app-core mobile-ui ios-app iosApp gradle \
-              build.gradle.kts settings.gradle.kts gradle.properties .github/workflows/ios-release.yml tools/ios-packages.sh \
+              build.gradle.kts settings.gradle.kts gradle.properties .github/workflows/ios-release.yml tools/ios-packages.sh tools/install-xcodegen.sh \
               | grep -Ev '/src/(androidMain|desktopMain|jvmTest|androidUnitTest|desktopTest|test)/|^core/src/jvmMain/' || true)
             if [ -z "$changed" ]; then build=false; echo "iOS unchanged since $from: reusing $asset"; else echo "iOS changed since $from:"; echo "$changed" | head -20; fi
           fi
@@ -101,8 +101,8 @@ jobs:
       - name: Xcode
         run: |
           xcodebuild -version
-          brew install xcodegen
-      # Swift packages: fetched before the hour-long Kotlin build (with retries), and kept between
+          tools/install-xcodegen.sh
+      # Swift packages: fetched before the long Kotlin build (with retries), and kept between
       # runs; the versions are exact, so project.yml decides when they change.
       - name: Swift packages cache
         uses: actions/cache@v4
@@ -115,7 +115,12 @@ jobs:
         # The release link is Kotlin/Native's heaviest step. The compiler runs in its own process with
         # most of the Mac's 14 GB, apart from Gradle's own heap (6 GB on the 7 GB Mac ran out in
         # December 2026; sharing 6 GB inside Gradle ran out before that), one task at a time.
-        run: ./gradlew :ios-app:linkReleaseFrameworkIosArm64 --console=plain --no-parallel "-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8" -Pkotlin.native.disableCompilerDaemon=true "-Pkotlin.native.jvmArgs=-Xmx11g"
+        #
+        # enableReleaseBinaryCache (both flags are needed; experimental in Kotlin 2.4.20) links libraries
+        # compiled once instead of optimising the app and all of them as one piece: 22 minutes instead of
+        # 77, which ran out of the Mac's memory and swapped (measured December 2026). The app gives up
+        # some speed for it: to go back, remove both flags.
+        run: ./gradlew :ios-app:linkReleaseFrameworkIosArm64 --console=plain --no-parallel "-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8" -Pkotlin.native.disableCompilerDaemon=true "-Pkotlin.native.jvmArgs=-Xmx11g" -Pkotlin.native.binary.enableReleaseBinaryCache=true -Pkotlin.internal.native.enableReleaseBinaryCache=true
       - name: App
         working-directory: iosApp
         env:

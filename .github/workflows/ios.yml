@@ -28,8 +28,8 @@ jobs:
       - name: Xcode
         run: |
           xcodebuild -version
-          brew install xcodegen
-      # Swift packages: fetched before the hour-long Kotlin build (with retries), and kept between
+          tools/install-xcodegen.sh
+      # Swift packages: fetched before the long Kotlin build (with retries), and kept between
       # runs; the versions are exact, so project.yml decides when they change.
       - name: Swift packages cache
         uses: actions/cache@v4
@@ -42,7 +42,8 @@ jobs:
         # The release link is Kotlin/Native's heaviest step. The compiler runs in its own process with
         # most of the Mac's 7 GB, apart from Gradle's own heap (sharing 6 GB inside Gradle ran out once
         # the themes landed; 4 GB with modules side by side ran out before), one task at a time.
-        run: ./gradlew :ios-app:linkReleaseFrameworkIosArm64 --console=plain --no-parallel "-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8" -Pkotlin.native.disableCompilerDaemon=true "-Pkotlin.native.jvmArgs=-Xmx6g"
+        # Compiled libraries are reused (enableReleaseBinaryCache) as in ios-release.yml, which says why.
+        run: ./gradlew :ios-app:linkReleaseFrameworkIosArm64 --console=plain --no-parallel "-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8" -Pkotlin.native.disableCompilerDaemon=true "-Pkotlin.native.jvmArgs=-Xmx6g" -Pkotlin.native.binary.enableReleaseBinaryCache=true -Pkotlin.internal.native.enableReleaseBinaryCache=true
       - name: App
         working-directory: iosApp
         run: |
