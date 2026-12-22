@@ -69,14 +69,34 @@ class DolbyVisionProfile7(
         apply { inner.setParseHagcMetadata(parseHagcMetadata) }
 
     private inner class Wrapped(private val extractor: Extractor) : Extractor {
+        /**
+         * Where the reader asked to go on from (an MKV's index, an MP4's header at its end), until
+         * it's there. When the connection fails on that jump, Media3 tries again from where it was
+         * before it: an MKV then gives frames of tracks it hasn't described yet, and the play ends
+         * (seen as a NullPointerException in SampleQueue). Asked for again instead.
+         */
+        private var jump: Long? = null
+
         override fun sniff(input: ExtractorInput) = extractor.sniff(input)
         override fun getSniffFailureDetails() = extractor.sniffFailureDetails
         override fun init(output: ExtractorOutput) {
             // Wrapped in every mode (as Dolby Vision, frames pass untouched) so the log says the way.
             extractor.init(Profile7Output(output, playback()))
         }
-        override fun read(input: ExtractorInput, seekPosition: PositionHolder) = extractor.read(input, seekPosition)
-        override fun seek(position: Long, timeUs: Long) = extractor.seek(position, timeUs)
+        override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
+            jump?.let {
+                if (input.position != it) {
+                    seekPosition.position = it
+                    return Extractor.RESULT_SEEK
+                }
+            }
+            jump = null
+            return extractor.read(input, seekPosition).also { if (it == Extractor.RESULT_SEEK) jump = seekPosition.position }
+        }
+        override fun seek(position: Long, timeUs: Long) {
+            jump = null
+            extractor.seek(position, timeUs)
+        }
         override fun release() = extractor.release()
         override fun getUnderlyingImplementation() = extractor.underlyingImplementation
     }
