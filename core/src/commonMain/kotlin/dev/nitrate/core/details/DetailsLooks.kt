@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 
 /*
  * How a details page looks (`DisplayPrefs.detailsStyle`): a look picked whole (Classic, Moments, Drenched poster,
- * Opening credits, Full frame) or mixed from its parts (the top of the page, the title, Resume and the touches).
+ * Opening credits, Full frame, Steady) or mixed from its parts (the top of the page, the title, Resume and the touches).
  * Classic is the page as it was, with its own layouts (`DetailsLayout`, `ShowLayout`); the others draw films,
  * episodes, shows, seasons, collections and playlists their own way (`appliesTo`, `LookPages.draws`). Every name
  * here is stored: never rename an entry.
@@ -25,6 +25,8 @@ enum class DetailsTop(val label: Words, val detail: Words) {
     LETTERBOX(words("dlook_top_letterbox"), words("dlook_top_letterbox_detail")),
     /** The artwork across the whole screen, the words and the button bar along the bottom (an unseen episode shows its show's artwork, never a blur). */
     FULL_FRAME(words("dlook_top_full_frame"), words("dlook_top_full_frame_detail")),
+    /** TV: the words and buttons where a Steady page of rows has its words and cards (core `pages/Steady`); a phone draws it as [ARTWORK]. */
+    STEADY(words("dlook_top_steady"), words("dlook_top_steady_detail")),
 }
 
 /** How the title is set (a logo, where the title has one, is used by none of these: each sets the name in its own type). */
@@ -34,6 +36,8 @@ enum class DetailsTitleStyle(val label: Words, val detail: Words) {
     TITLE_CARD(words("dlook_title_card"), words("dlook_title_card_detail")),
     SERIF(words("dlook_title_serif"), words("dlook_title_serif_detail")),
     BILLING(words("dlook_title_billing"), words("dlook_title_billing_detail")),
+    /** The name, bold in the app's own typeface, never a logo. */
+    BOLD(words("dlook_title_bold"), words("dlook_title_bold_detail")),
 }
 
 /** Resume: a button, or the frame where it was left (its chapter's picture). */
@@ -100,6 +104,10 @@ enum class DetailsLook(val label: Words, val detail: Words, val style: DetailsSt
     FULL_FRAME(
         words("dlook_full_frame"), words("dlook_full_frame_detail"),
         DetailsStyle(DetailsTop.FULL_FRAME, DetailsTitleStyle.SERIF, ResumeStyle.BUTTON, setOf(DetailsTouch.DRENCH, DetailsTouch.IDLE_FADE)),
+    ),
+    STEADY(
+        words("dlook_steady"), words("dlook_steady_detail"),
+        DetailsStyle(DetailsTop.STEADY, DetailsTitleStyle.BOLD, ResumeStyle.BUTTON, emptySet()),
     );
 
     companion object {

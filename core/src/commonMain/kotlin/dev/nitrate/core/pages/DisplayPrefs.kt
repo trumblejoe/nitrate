@@ -358,10 +358,13 @@ enum class PageArrangement(val label: Words, val note: Words) {
 
     /** Every row down the page, the focused title's summary at the top. */
     STACKED(words("dp_stacked_rows"), words("dp_every_row_down_page")),
+
+    /** One row at a time, the words always in one place above it, the picture fading in from the far side ([Steady]). */
+    STEADY(words("dp_steady"), words("dp_steady_note")),
     ;
 
     val fullArt get() = this == FULL_ART
-    val oneAtATime get() = this == ROWS
+    val oneAtATime get() = this == ROWS || this == STEADY
     val stacked get() = this == STACKED
     fun next() = entries[(ordinal + 1) % entries.size]
 }

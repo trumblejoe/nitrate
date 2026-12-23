@@ -2659,6 +2659,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_row_use_picture_around">The row in use with the picture around it; the others show as you reach them</string>
     <string name="dp_stacked_rows">Stacked rows</string>
     <string name="dp_every_row_down_page">Every row down the page, the focused title's summary above them</string>
+    <string name="dp_steady">Steady</string>
+    <string name="dp_steady_note">One row at a time, with the title and description always in the same place above it and the artwork fading in beside them</string>
     <string name="dp_overlay">Overlay</string>
     <string name="dp_nothing_screen_while_you">Nothing on screen while you browse; Menu, or Up past the top of the page, opens a pop-up in the middle</string>
     <string name="dp_side_rail">Side rail</string>
@@ -2754,6 +2756,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="plook_stacked_rows_short_captions">Stacked rows, short captions, tight square cards: the most titles on screen</string>
     <string name="plook_minimal">Minimal</string>
     <string name="plook_one_row_time_logos">One row at a time, logos instead of names, nothing but the picture</string>
+    <string name="plook_steady">Steady</string>
+    <string name="plook_steady_detail">One row at a time, the words always in one place</string>
     <!-- Compositions -->
     <string name="comp_hierarchical">Hierarchical</string>
     <string name="comp_one_large_title_two">One large title, two medium, a row of small: sizes follow the sort</string>
@@ -4840,6 +4844,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dlook_credits_detail">The trailer or theme video playing silently in a letterbox, with a billing block underneath.</string>
     <string name="dlook_full_frame">Full frame</string>
     <string name="dlook_full_frame_detail">The page opens on the artwork alone; press any button and the words and buttons fade in along the bottom.</string>
+    <string name="dlook_steady">Steady</string>
+    <string name="dlook_steady_detail">The title, description and buttons always in the same place, on a plain dark ground, with the artwork fading in beside them.</string>
+    <string name="dlook_top_steady">Steady</string>
+    <string name="dlook_top_steady_detail">The words and buttons always in the same place, where Home's Steady arrangement has them, with the artwork fading in beside them. On a phone, the same as Artwork.</string>
     <string name="dlook_top_full_frame">Full screen</string>
     <string name="dlook_top_full_frame_detail">The artwork fills the screen, with the words and buttons along the bottom. An unwatched episode shows its show's artwork.</string>
     <string name="dlook_touch_idle_fade">Artwork first</string>
@@ -4860,6 +4868,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dlook_title_serif_detail">The name in a large serif, like a book jacket.</string>
     <string name="dlook_title_billing">Billing</string>
     <string name="dlook_title_billing_detail">The name in tall condensed capitals, like a cinema marquee.</string>
+    <string name="dlook_title_bold">Bold</string>
+    <string name="dlook_title_bold_detail">The name in bold type, in the same lettering as the rest of the app, never a logo.</string>
     <string name="dlook_resume_button">Button</string>
     <string name="dlook_resume_button_detail">Resume is a button, with the time left under it.</string>
     <string name="dlook_resume_frame">Frame</string>

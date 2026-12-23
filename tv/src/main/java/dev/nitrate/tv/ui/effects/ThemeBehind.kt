@@ -38,6 +38,8 @@ class ThemeBehind {
      * the picture is drawn as the screensaver draws it: whole and unwashed.
      */
     var clean by mutableStateOf(false)
+    /** The picture in the Steady frame (core `pages/Steady`) rather than across the page: which side the words are on (true: the right), null without. */
+    var steadyEnd by mutableStateOf<Boolean?>(null)
     /** Nothing behind the page unless the user chose a background for it (a library's posters first). */
     var plain by mutableStateOf(false)
     var titles by mutableIntStateOf(0)
@@ -68,10 +70,13 @@ fun PageBackdropSlot(
     cutoutBottom: Float = 1f,
     /** A plain ground rather than the picture, unless the user chose a background for the page. */
     plain: Boolean = false,
+    /** The picture in the Steady frame, the words on the right (true) or left (false); null: across the page. */
+    steadyEnd: Boolean? = null,
 ) {
     val behind = LocalThemeBehind.current
     if (behind == null) {
         if (plain) Box(modifier.fillMaxSize().background(dev.nitrate.tv.ui.library.plainGround()))
+        else if (steadyEnd != null) dev.nitrate.tv.ui.components.SteadyBackdrop(url, steadyEnd, modifier)
         else if (clean) dev.nitrate.tv.ui.components.CleanBackdrop(url, modifier.fillMaxSize()) else Backdrop(url, modifier.fillMaxSize())
         return
     }
@@ -80,16 +85,16 @@ fun PageBackdropSlot(
         onDispose { behind.titles--; if (behind.titles == 0) { behind.artwork = null; behind.cutout = null; behind.cutoutOwner = null; behind.plain = false } }
     }
     SideEffect {
-        behind.artwork = url; behind.clean = clean; behind.plain = plain
+        behind.artwork = url; behind.clean = clean; behind.plain = plain; behind.steadyEnd = steadyEnd
         behind.cutout = cutout; behind.cutoutOwner = cutoutOwner; behind.cutoutAtStart = cutoutAtStart; behind.cutoutBottom = cutoutBottom
     }
 }
 
 /** The page's backdrop as chosen; [artwork] is the focused title's picture (null: none to follow). */
 @Composable
-fun PageBackground(choice: PageBackdrop, artwork: String?, modifier: Modifier = Modifier, clean: Boolean = false) {
+fun PageBackground(choice: PageBackdrop, artwork: String?, modifier: Modifier = Modifier, clean: Boolean = false, steadyEnd: Boolean? = null) {
     when (choice.kind) {
-        PageBackdrop.Kind.ARTWORK -> if (clean) dev.nitrate.tv.ui.components.CleanBackdrop(artwork, modifier.fillMaxSize()) else Backdrop(artwork, modifier.fillMaxSize())
+        PageBackdrop.Kind.ARTWORK -> if (steadyEnd != null) dev.nitrate.tv.ui.components.SteadyBackdrop(artwork, steadyEnd, modifier) else if (clean) dev.nitrate.tv.ui.components.CleanBackdrop(artwork, modifier.fillMaxSize()) else Backdrop(artwork, modifier.fillMaxSize())
         PageBackdrop.Kind.GRADIENT -> Box(modifier.fillMaxSize().background(Brush.linearGradient(choice.colors.map { Color(it) }, start = Offset.Zero, end = Offset.Infinite)))
         PageBackdrop.Kind.SOLID -> Box(modifier.fillMaxSize().background(Color(choice.colors.first())))
         PageBackdrop.Kind.SMART_GRADIENT, PageBackdrop.Kind.SMART_COLOUR -> {

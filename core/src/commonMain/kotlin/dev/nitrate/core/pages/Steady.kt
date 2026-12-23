@@ -1,0 +1,51 @@
+package dev.nitrate.core.pages
+
+import dev.nitrate.core.rows.MediaRow
+import dev.nitrate.core.rows.RowDisplay
+import dev.nitrate.core.rows.RowStyle
+
+/**
+ * The Steady frame, shared by a page of rows ([PageArrangement.STEADY]) and a details page
+ * (`details/DetailsTop.STEADY`): the words always in the same place, what to press under them, and the artwork
+ * in the far top corner fading into the page before it reaches either, so words never sit on a bright picture.
+ */
+object Steady {
+    /** How much of the screen's width and height the artwork takes, from its top corner. */
+    const val ART_SHARE = 0.875f
+
+    /** The artwork's fade on the words' side: (where across the picture, how much of the page's ground covers it). */
+    val ART_SIDE = listOf(0f to 1f, 0.14f to 0.86f, 0.28f to 0.55f, 0.52f to 0f)
+
+    /** The artwork's fade at its foot, where the cards or buttons are. */
+    val ART_BOTTOM = listOf(0.52f to 0f, 0.84f to 0.72f, 1f to 1f)
+
+    /**
+     * A softer shade over the picture just where the words are (the top of the picture stays clear), so quiet words read even over white:
+     * (where out from the words' edge, how dark), its reach across the picture, how tall it is for its width and
+     * how far down it sits. It eases off slowly, so no edge shows.
+     */
+    val WORDS_SHADE = listOf(0f to 0.74f, 0.45f to 0.7f, 0.62f to 0.56f, 0.78f to 0.3f, 0.9f to 0.1f, 1f to 0f)
+    const val WORDS_SHADE_REACH = 0.8f
+    const val WORDS_SHADE_TALL = 0.45f
+    const val WORDS_SHADE_AT = 0.6f
+
+    /**
+     * The side a page of rows keeps its words on (true: the right), or null where the page isn't in the Steady
+     * frame: another arrangement, or a caption corner or row position chosen that the frame has no room for
+     * (it's then laid out as rows one at a time, the caption keeping to one side).
+     */
+    fun wordsEnd(prefs: DisplayPrefs): Boolean? = when {
+        prefs.tvArrangement != PageArrangement.STEADY || prefs.tvRowPlace != RowPlace.BOTTOM -> null
+        prefs.tvCaptionCorner == CaptionCorner.TOP_LEFT || prefs.tvCaptionCorner == CaptionCorner.TOP_RIGHT -> null
+        else -> prefs.tvCaptionCorner == CaptionCorner.BOTTOM_RIGHT
+    }
+
+    /** A row's look on a Steady page until the user picks one for it: wide cards with no words under them (the frame has them). */
+    fun display(row: MediaRow): RowDisplay = row.defaultDisplay.normalized().let {
+        it.copy(style = if (it.style == RowStyle.POSTER) RowStyle.WIDE else it.style, showTitles = false)
+    }
+
+    /** [rows] with the looks they start from in [prefs]' arrangement. */
+    fun rows(prefs: DisplayPrefs, rows: List<MediaRow>): List<MediaRow> =
+        if (prefs.tvArrangement != PageArrangement.STEADY) rows else rows.map { it.copy(defaultDisplay = display(it)) }
+}

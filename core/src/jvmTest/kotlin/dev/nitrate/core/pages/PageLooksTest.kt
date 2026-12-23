@@ -60,9 +60,10 @@ class PageLooksTest {
         assertEquals(PageArrangement.FULL_ART, PageLooks.forPage(old, PageKeys.library("x")).tvArrangement)
     }
 
-    @Test fun arrangementCyclesThroughAllThree() {
+    @Test fun arrangementCyclesThroughThemAll() {
         assertEquals(PageArrangement.STACKED, PageArrangement.ROWS.next())
-        assertEquals(PageArrangement.FULL_ART, PageArrangement.STACKED.next())
+        assertEquals(PageArrangement.STEADY, PageArrangement.STACKED.next())
+        assertEquals(PageArrangement.FULL_ART, PageArrangement.STEADY.next())
         assertEquals(PageArrangement.ROWS, PageArrangement.FULL_ART.next())
     }
 

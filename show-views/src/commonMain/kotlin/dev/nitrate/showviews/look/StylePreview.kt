@@ -26,6 +26,7 @@ import dev.nitrate.core.pages.CardTitles
 import dev.nitrate.core.pages.DetailsLayout
 import dev.nitrate.core.pages.DisplayPrefs
 import dev.nitrate.core.pages.PageArrangement
+import dev.nitrate.core.pages.Steady
 import dev.nitrate.core.pages.TvMenuStyle
 
 /**
@@ -135,6 +136,17 @@ private fun DrawScope.home(p: DisplayPrefs, t: ThemeTokens) {
             words(x, size.height * 0.6f, size.width * 0.14f, size.height * 0.035f, c(t.ink))
             cards(p, t, x, size.height * 0.67f, size.height * 0.28f)
         }
+        PageArrangement.STEADY -> {
+            val end = p.tvCaptionCorner == CaptionCorner.BOTTOM_RIGHT
+            steadyArt(t, top, left, end)
+            val w = size.width * 0.3f
+            val wx = if (end) size.width - size.width * 0.05f - w else x
+            words(wx, size.height * 0.44f, w * 0.4f, size.height * 0.025f, c(t.inkMuted))
+            words(wx, size.height * 0.5f, w, size.height * 0.065f, c(t.ink))
+            words(wx, size.height * 0.61f, w * 0.75f, size.height * 0.028f, c(t.inkMuted))
+            cards(p, t, x, size.height * 0.71f, size.height * 0.18f, tall = false)
+            words(x, size.height * 0.94f, size.width * 0.1f, size.height * 0.025f, c(t.inkMuted))
+        }
         PageArrangement.STACKED -> {
             val rowH = (size.height - top) / 3.1f
             repeat(3) { r ->
@@ -144,6 +156,18 @@ private fun DrawScope.home(p: DisplayPrefs, t: ThemeTokens) {
             }
         }
     }
+}
+
+/** The Steady frame's artwork: in the far top corner, fading into the ground on the words' side and at its foot. */
+private fun DrawScope.steadyArt(t: ThemeTokens, top: Float, left: Float, wordsEnd: Boolean) {
+    val w = (size.width - left) * Steady.ART_SHARE
+    val h = (size.height - top) * Steady.ART_SHARE
+    val x = if (wordsEnd) left else size.width - w
+    art(top, h, x, w)
+    val clear = Steady.ART_SIDE.last().first * w
+    val dark = c(t.ground)
+    drawRect(Brush.horizontalGradient(if (wordsEnd) listOf(Color.Transparent, dark) else listOf(dark, Color.Transparent), startX = if (wordsEnd) x + w - clear else x, endX = if (wordsEnd) x + w else x + clear), Offset(x, top), Size(w, h))
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, dark), startY = top + h * Steady.ART_BOTTOM.first().first, endY = top + h), Offset(x, top), Size(w, h))
 }
 
 private fun DrawScope.buttons(t: ThemeTokens, x: Float, y: Float, h: Float) {
@@ -189,6 +213,13 @@ private fun DrawScope.film(p: DisplayPrefs, t: ThemeTokens) {
             words((size.width - bw) / 2f, size.height * 0.6f, bw, h * 1.3f, c(t.ink))
             words((size.width - bw * 0.8f) / 2f, size.height * 0.75f, bw * 0.8f, h * 0.35f, c(t.inkMuted))
             buttons(t, (size.width - h * 1.1f * 7.6f) / 2f, size.height * 0.84f, h * 1.1f)
+        }
+        s.top == DetailsTop.STEADY -> {
+            steadyArt(t, 0f, 0f, wordsEnd = false)
+            words(m, size.height * 0.42f, size.width * 0.14f, h * 0.35f, c(t.inkMuted))
+            words(m, size.height * 0.48f, size.width * 0.36f, h * 0.95f, c(t.ink))
+            words(m, size.height * 0.6f, size.width * 0.26f, h * 0.35f, c(t.inkMuted))
+            buttons(t, m, size.height * 0.73f, h * 1.1f)
         }
         s.top == DetailsTop.ARTWORK -> {
             art(0f, size.height)

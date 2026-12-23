@@ -13,13 +13,20 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
@@ -28,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import dev.nitrate.core.details.DetailsStyle
 import dev.nitrate.core.details.DetailsTouch
 import dev.nitrate.core.details.LookPages
+import dev.nitrate.core.pages.Steady
 
 /*
  * How every app draws a page in a look (core `details/DetailsStyle`, `details/LookPages`): the ground and its
@@ -99,6 +107,34 @@ fun Modifier.lookShade(layers: List<Pair<List<Pair<Float, Float>>, Boolean>>, gr
     val strength = 1f - (1f - LookPages.Shade.RESTING) * faded()
     layers.forEach { (stops, vertical) ->
         drawRect(shadeBrush(stops, ground, vertical), alpha = strength)
+    }
+}
+
+/**
+ * The Steady frame's fade over a picture in the page's far top corner (core `pages/Steady`): into [ground] on the
+ * words' side ([wordsEnd]: the right) and at the foot. With no [ground] the picture itself fades out, over a ground
+ * that isn't one flat colour (a drenched page).
+ */
+fun Modifier.steadyFade(ground: Color?, wordsEnd: Boolean = false): Modifier {
+    val side = if (wordsEnd) Steady.ART_SIDE.map { (at, dark) -> 1f - at to dark }.reversed() else Steady.ART_SIDE
+    // Just where the words are, a long low pool of shade from the words' edge.
+    fun DrawScope.pool(shade: (Float) -> Color, blend: BlendMode) {
+        val at = Offset(if (wordsEnd) size.width else 0f, size.height * Steady.WORDS_SHADE_AT)
+        val brush = Brush.radialGradient(*Steady.WORDS_SHADE.map { (out, dark) -> out to shade(dark) }.toTypedArray(), center = at, radius = size.width * Steady.WORDS_SHADE_REACH)
+        clipRect { withTransform({ scale(1f, Steady.WORDS_SHADE_TALL, at) }) { drawRect(brush, Offset(0f, -size.height * 2), Size(size.width, size.height * 6), blendMode = blend) } }
+    }
+    if (ground != null) return drawWithContent {
+        drawContent()
+        pool({ ground.copy(alpha = it) }, BlendMode.SrcOver)
+        drawRect(shadeBrush(side, ground, vertical = false))
+        drawRect(shadeBrush(Steady.ART_BOTTOM, ground, vertical = true))
+    }
+    fun kept(stops: List<Pair<Float, Float>>) = stops.map { (at, dark) -> at to Color.Black.copy(alpha = 1f - dark) }.toTypedArray()
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        pool({ Color.Black.copy(alpha = 1f - it) }, BlendMode.DstIn)
+        drawRect(Brush.horizontalGradient(*kept(side)), blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(*kept(Steady.ART_BOTTOM)), blendMode = BlendMode.DstIn)
     }
 }
 

@@ -2897,7 +2897,10 @@ class TvScreenshotTest {
      * The worst artwork for the buttons: bright, high-contrast stripes behind Moments (whose buttons sit on the
      * artwork itself). The round buttons and Audio and Subtitles are filled with dark glass, so they still read.
      */
-    @Test fun detailsLookOnBusyArt() {
+    @Test fun detailsLookOnBusyArt() = busyLook("tv-details-look-busy-art", dev.nitrate.core.details.DetailsLook.MOMENTS.style)
+    @Test fun detailsLookSteadyOnBusyArt() = busyLook("tv-details-look-steady-busy-art", dev.nitrate.core.details.DetailsLook.STEADY.style)
+
+    private fun busyArt(): String {
         val busy = java.io.File.createTempFile("busy-backdrop", ".png").apply { deleteOnExit() }
         val img = java.awt.image.BufferedImage(1920, 1080, java.awt.image.BufferedImage.TYPE_INT_RGB)
         for (y in 0 until 1080) for (x in 0 until 1920) {
@@ -2905,11 +2908,16 @@ class TvScreenshotTest {
             img.setRGB(x, y, when (stripe) { 0 -> 0xFFFFFF; 1 -> 0xFFD54F; else -> 0x4FC3F7 })
         }
         javax.imageio.ImageIO.write(img, "png", busy)
-        shoot("tv-details-look-busy-art", setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.MOMENTS.style)) }) { c ->
+        return busy.path
+    }
+
+    private fun busyLook(name: String, style: dev.nitrate.core.details.DetailsStyle) {
+        val busy = busyArt()
+        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = style)) }) { c ->
             val server = androidx.compose.runtime.remember {
                 object : dev.nitrate.core.MediaServer by c.server {
-                    override fun backdropUrl(item: MediaItem): String? = busy.path
-                    override fun backdropUrls(item: MediaItem) = listOf(busy.path)
+                    override fun backdropUrl(item: MediaItem): String? = busy
+                    override fun backdropUrls(item: MediaItem) = listOf(busy)
                 }
             }
             dev.nitrate.tv.ui.details.DetailsScreen(server, "m2", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
@@ -2932,6 +2940,71 @@ class TvScreenshotTest {
         compose.onAllNodesWithText("Press any button for details").assertCountEquals(0)
     }
     @Test fun detailsLookFullFrameShow() = lookShot("tv-details-look-full-frame-show", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, id = "series-1", act = { press("up") })
+
+    // ---- Steady: the words in one place on Home and the film page ----
+
+    private val steadyHome = dev.nitrate.core.pages.DisplayPrefs(
+        tvArrangement = dev.nitrate.core.pages.PageArrangement.STEADY, tvFocusStyle = dev.nitrate.core.pages.FocusStyle.OUTLINE,
+        detailsStyle = dev.nitrate.core.details.DetailsLook.STEADY.style,
+    )
+
+    private fun steadyRows(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs = steadyHome, act: () -> Unit = {}, art: String? = null) =
+        shoot(name, { c -> c.displaySettings.savePrefs("user-1", prefs) }, act = act) { c ->
+            val server = androidx.compose.runtime.remember {
+                object : dev.nitrate.core.MediaServer by c.server {
+                    override fun backdropUrl(item: MediaItem): String? = art ?: c.server.backdropUrl(item)
+                    override fun backdropUrls(item: MediaItem) = listOfNotNull(backdropUrl(item))
+                }
+            }
+            WithMenu(c) { HomeScreen(server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
+        }
+
+    private fun topOf(words: String) = with(compose.density) { compose.onAllNodesWithText(words).onFirst().fetchSemanticsNode().boundsInRoot.top.toDp().value }
+
+    /** Steady Home, and a row down: the title exactly where it was, whichever row is in use. */
+    @Test fun homeSteady() {
+        var first = 0f
+        steadyRows("tv-home-steady", act = { first = topOf(steadyTitle()) })
+        press("down")
+        settle(1_000)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-home-steady-next.png")
+        val second = topOf(steadyTitle())
+        check(first in 238f..243f) { "the title is at $first" }
+        check(kotlin.math.abs(first - second) < 1f) { "the title moved from $first to $second" }
+    }
+
+    /** The focused title's words: the biggest text on the page. */
+    private fun steadyTitle(): String = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("text") { androidx.compose.ui.semantics.SemanticsProperties.Text in it.config })
+        .fetchSemanticsNodes().filter { it.boundsInRoot.height > 0 && it.boundsInRoot.top > 0 }.maxBy { n ->
+            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { null }?.action?.invoke(out)
+            out.firstOrNull()?.layoutInput?.style?.fontSize?.value ?: 0f
+        }.config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
+
+    /** The words on the right: everything the other way round. */
+    @Test fun homeSteadyRight() = steadyRows("tv-home-steady-right", steadyHome.copy(tvCaptionCorner = dev.nitrate.core.pages.CaptionCorner.BOTTOM_RIGHT))
+
+    /** Bright, busy artwork: the words are on the page's own ground. */
+    @Test fun homeSteadyBright() = steadyRows("tv-home-steady-bright", art = busyArt())
+
+    /** A corner the frame has no room for: rows one at a time, the caption keeping to it. */
+    @Test fun homeSteadyTopCorner() = steadyRows("tv-home-steady-top-corner", steadyHome.copy(tvCaptionCorner = dev.nitrate.core.pages.CaptionCorner.TOP_RIGHT))
+
+    /** Easy mode's bigger text still fits the frame. */
+    @Test fun homeSteadyEasy() = steadyRows("tv-home-steady-easy", steadyHome.withEasyMode(true))
+
+    @Test fun detailsLookSteady() {
+        lookShot("tv-details-look-steady", dev.nitrate.core.details.DetailsLook.STEADY.style)
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("From start")).onFirst().assertExists()
+        // The title where a Steady Home has it.
+        // (the words' start, its line over the title, and a gap).
+        val top = topOf(steadyTitle())
+        check(top in 238f..243f) { "the title is at $top" }
+        val next = topOf("Cast & crew")
+        check(next < 510f) { "the next section's heading is cut off at $next" }
+    }
+    @Test fun detailsLookSteadyShow() = lookShot("tv-details-look-steady-show", dev.nitrate.core.details.DetailsLook.STEADY.style, id = "series-1")
+    @Test fun detailsLookSteadyDrenched() = lookShot("tv-details-look-steady-drenched", dev.nitrate.core.details.DetailsLook.STEADY.style.toggled(dev.nitrate.core.details.DetailsTouch.DRENCH), id = "m2")
 
     /** An unwatched episode with Hide spoilers on: its show's artwork, "Episode 4", and the description held back until asked for. */
     @Test fun detailsLookFullFrameSpoilerEpisode() {

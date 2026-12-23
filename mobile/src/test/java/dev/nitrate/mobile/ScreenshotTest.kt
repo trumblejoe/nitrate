@@ -1389,6 +1389,8 @@ class ScreenshotTest {
     }
     @Test fun detailsLookMoments() = lookShot("phone-details-look-moments", dev.nitrate.core.details.DetailsLook.MOMENTS.style)
     @Test fun detailsLookCredits() = lookShot("phone-details-look-credits", dev.nitrate.core.details.DetailsLook.CREDITS.style)
+    /** Steady, a TV frame: the phone draws its top as Artwork, with the bold title. */
+    @Test fun detailsLookSteady() = lookShot("phone-details-look-steady", dev.nitrate.core.details.DetailsLook.STEADY.style)
     @Test fun detailsLookFullFrame() = lookShot("phone-details-look-full-frame", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style)
     @Test fun detailsLookNotStarted() = lookShot("phone-details-look-poster-new", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "m2")
     @Test fun detailsLookShow() {

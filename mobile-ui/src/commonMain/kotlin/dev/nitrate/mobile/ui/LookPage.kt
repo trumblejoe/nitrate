@@ -281,6 +281,7 @@ internal fun LookTitle(item: MediaItem, name: String, style: DetailsTitleStyle, 
             ) else Text(name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = align)
             tagline?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontStyle = FontStyle.Italic, color = Color.White.copy(alpha = 0.85f), textAlign = align) }
         }
+        DetailsTitleStyle.BOLD -> Text(name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = align)
         DetailsTitleStyle.TITLE_CARD -> Column(horizontalAlignment = across) {
             studio?.let {
                 Text(LookWords.studioLine(item, it).text().uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.3.em), color = LookColours.TitleCardGold, textAlign = align)

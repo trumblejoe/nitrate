@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
@@ -155,6 +156,20 @@ internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: Medi
             val shade = if (style.top == DetailsTop.FULL_FRAME) listOf(LookPages.Shade.FULL_FRAME_BOTTOM to true, LookPages.Shade.FULL_FRAME_SIDE to false)
                 else listOf(LookPages.Shade.ARTWORK_SIDE to false, LookPages.Shade.ARTWORK_BOTTOM to true)
             Box(Modifier.fillMaxSize().lookShade(shade, ground, faded))
+        } else if (style.top == DetailsTop.STEADY) {
+            // In the far top corner, fading out before it reaches the words (core `pages/Steady`), over the drench where chosen.
+            val scale = rememberDrift(moving(style))
+            dev.nitrate.tv.ui.components.SteadyArt(seeThrough = drench) {
+                Box(Modifier.fillMaxSize().clipToBounds()) {
+                    safeArtUrl(item, repository)?.let { url ->
+                        AsyncImage(
+                            url, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+                            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale(); scaleY = scale(); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.7f, 0.4f) },
+                        )
+                    }
+                    dev.nitrate.tv.ui.effects.ThemeVideoLayer(item, strength = 0f, centred = false)
+                }
+            }
         } else if (style.top == DetailsTop.POSTER) {
             // The artwork itself across the right of the page (never a faint wash over all of it), fading into
             // the ground under the poster and the words, and at the foot where the rows begin.
@@ -296,6 +311,16 @@ internal fun LookFrame(
             }
             below()
         }
+        // Steady: the words and the buttons exactly where a Steady page of rows has its words and cards, and the
+        // next section's heading showing at the bottom of the first screen.
+        DetailsTop.STEADY -> {
+            val frame = dev.nitrate.tv.ui.components.SteadyFrame
+            val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+            Column(Modifier.fillMaxWidth().heightIn(min = screen - SteadyPeek).padding(start = PagePadding, end = PagePadding, top = frame.WordsTop)) {
+                Column(Modifier.widthIn(max = frame.WordsWidth).heightIn(min = frame.WordsHeight), verticalArrangement = Arrangement.spacedBy(4.dp)) { words(false) }
+                Column(Modifier.padding(top = frame.Gap + 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { actions(); below() }
+            }
+        }
         else -> Column(Modifier.padding(start = PagePadding, end = PagePadding, top = 56.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.fillMaxWidth(0.62f), verticalArrangement = Arrangement.spacedBy(14.dp)) { words(false) }
             actions()
@@ -303,6 +328,9 @@ internal fun LookFrame(
         }
     }
 }
+
+/** How much of the first screen a Steady page leaves for what's under it: the page's gap and the next section's heading. */
+private val SteadyPeek = 76.dp
 
 /** The title's colour, for the poster's glow (set by the page). */
 internal val LocalTint = androidx.compose.runtime.compositionLocalOf<Color?> { null }
@@ -338,14 +366,20 @@ private class LookParts(
         // above its name (docs/design.md).
         if (item.kind == ItemKind.EPISODE) EpisodePlace(item, state, onOpen)
         if (season != null) Box(Modifier.offset(x = (-12).dp)) { QuietLink(item.displayTitle) { onOpen(item) } }
+        // Steady: the genres in the quiet line every page has over its title.
+        if (steady && item.kind != ItemKind.EPISODE && season == null)
+            dev.nitrate.tv.ui.components.SteadyKicker(item.genres.orEmpty().take(3).takeIf { LocalDisplayPrefs.current.genres }?.joinToString(", "))
         Title()
         // What it is, the facts on one line, the story, then who made it (docs/design.md).
         FactsLine()
         if (rings) RatingRings(item)
         if (style.has(DetailsTouch.BILLING_BLOCK)) BillingBlock(item, centred = false)
         Overview()
-        MoreFacts()
+        // Steady keeps the words to the frame's room: who made it goes under the buttons.
+        if (!steady) MoreFacts()
     }
+
+    private val steady: Boolean get() = style.top == DetailsTop.STEADY
 
     /** Rings, except on Full screen, where the ratings stay in the facts line and the picture keeps the room. */
     val rings: Boolean get() = LookPages.rings(style) && season == null
@@ -379,7 +413,8 @@ private class LookParts(
         // An episode named in its title leads with its number; one still hidden is already "Episode 4".
         val safe = if (item.kind == ItemKind.EPISODE) dev.nitrate.tv.ui.partners.spoilerSafe(item) else null
         val lead = safe?.takeIf { !it.spoiler }?.indexNumber?.let { LookWords.episodeNumber(it).text() }
-        ItemMetaLine(item, showRatings = !rings, withGenres = true, lead = lead)
+        ItemMetaLine(item, showRatings = !rings, withGenres = !steady || item.kind == ItemKind.EPISODE, lead = lead,
+            color = if (steady) dev.nitrate.tv.ui.components.steadyQuiet else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     @Composable
@@ -465,6 +500,8 @@ private class LookParts(
     /** Under the buttons: the file's details and partners' progress (the faces are the page's own row, under the bar). */
     @Composable
     fun Below() {
+        // On one line where they fit, so the next section's heading still shows at the foot of the first screen.
+        if (steady) LookWrapping(gap = 28.dp) { MoreFacts() }
         if (item.isPlayable) TechnicalLines(item)
         val partners = dev.nitrate.tv.ui.partners.LocalPartnerProgress.current
         val notStarted = stringResource(R.string.details_header_not_started)
@@ -485,6 +522,7 @@ internal fun LookTitle(item: MediaItem, name: String, style: DetailsTitleStyle, 
     when (style) {
         DetailsTitleStyle.PLAIN -> if (logoUrl != null || item.kind != dev.nitrate.core.model.ItemKind.EPISODE) TitleOrLogo(item, logoUrl)
             else Text(name, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
+        DetailsTitleStyle.BOLD -> dev.nitrate.tv.ui.components.SteadyTitle(name, align = align)
         DetailsTitleStyle.TITLE_CARD -> Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
             studio?.let {
                 Text(LookWords.studioLine(item, it).text().uppercase(), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.36.em), color = LookColours.TitleCardGold)

@@ -592,14 +592,14 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         dev.nitrate.tv.ui.settings.ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profileName)
                     }
                 }
-                // The look of a film's, show's and episode's page: four ready-made looks, then each part to mix
+                // The look of a film's, show's and episode's page: the ready-made looks, then each part to mix
                 // (any part changed reads "Your own"). Classic keeps the layouts below.
                 item(key = "look-heading") { Heading(stringResource(R.string.pages_look)) }
                 item(key = "looks") {
                     val style = prefs.detailsStyle
                     val matching = dev.nitrate.core.details.DetailsLook.matching(style)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             dev.nitrate.core.details.DetailsLook.entries.forEachIndexed { i, look ->
                                 FilterChip(
                                     selected = matching == look,

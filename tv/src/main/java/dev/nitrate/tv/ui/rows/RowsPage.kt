@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -105,6 +106,8 @@ fun RowsPage(
     val togetherOn = dev.nitrate.tv.ui.partners.LocalTogetherCards.current != null
     val context = LocalContext.current
     @Suppress("NAME_SHADOWING") val rows = dev.nitrate.tv.ui.partners.spoilerSafeRows(if (togetherOn) rows else rows.filter { it.key !in dev.nitrate.core.partners.TogetherRow.ROW_KEYS })
+        // Steady starts its rows as wide cards; a look picked for a row is kept.
+        .let { shown -> LocalDisplayPrefs.current.let { p -> remember(shown, p.tvArrangement) { dev.nitrate.core.pages.Steady.rows(p, shown) } } }
     var focused by remember { mutableStateOf<MediaItem?>(null) }
     var activeShowcase by remember { mutableStateOf<String?>(null) }
     // The row holding focus: a Full Showcase above it draws as its banner, not a screen-tall picture
@@ -127,6 +130,8 @@ fun RowsPage(
     }
     // One row at a time, along the bottom (the picture gets the rest), unless the user stacks them.
     val oneAtATime = !LocalDisplayPrefs.current.tvArrangement.stacked
+    // In the Steady frame (core `pages/Steady`): the side the words are on; null for every other layout.
+    val steadyEnd = dev.nitrate.core.pages.Steady.wordsEnd(LocalDisplayPrefs.current)
     // The rows run across the screen (along the top or bottom), not down a side.
     val rowsAcross = LocalDisplayPrefs.current.tvRowPlace.horizontal
     // The room above the first row (one at a time), so any row can sit at the bottom; px.
@@ -356,7 +361,9 @@ fun RowsPage(
         dev.nitrate.tv.ui.effects.PageBackdropSlot(artKey?.let(artFor) ?: focused?.let(repository::backdropUrl), clean = true,
             cutout = focused?.let(repository::clearArtUrl),
             cutoutOwner = focused?.takeIf { artKey == null && it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
-            cutoutBottom = if (oneAtATime) 1f else RowsCutoutBottom)
+            cutoutAtStart = steadyEnd == true, cutoutBottom = if (oneAtATime) 1f else RowsCutoutBottom,
+            // A row with its cards hidden has the whole screen for its picture, as ever.
+            steadyEnd = steadyEnd.takeIf { artKey == null })
         if (!oneAtATime && activeShowcase == null) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
         androidx.compose.animation.AnimatedVisibility(
             visible = styleNote != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(),
@@ -611,7 +618,7 @@ fun RowsPage(
                                 // screen as one layer, so each can go exactly where it's set.
                                 val p = LocalDisplayPrefs.current
                                 val place = p.tvRowPlace
-                                val (capTop, capEnd) = p.tvCaptionCorner.resolve(rowIndex, place)
+                                val (capTop, capEnd) = p.tvCaptionCorner.resolve(if (p.tvArrangement == dev.nitrate.core.pages.PageArrangement.STEADY) 0 else rowIndex, place)
                                 // The row's own caption size, else the page's.
                                 val capSize = display.captionSize ?: p.tvCaptionSize
                                 val clockRoom = dev.nitrate.tv.ui.components.LocalClockRoom.current
@@ -628,7 +635,18 @@ fun RowsPage(
                                     )
                                 }
                                 val partial = p.tvRowExtent == dev.nitrate.core.pages.RowExtent.PARTIAL
-                                Box(Modifier.alpha(if (hidden) 0f else 1f).fillMaxWidth().height(with(density) { viewport.toDp() })) {
+                                if (steadyEnd != null) SteadyRow(
+                                    Modifier.alpha(if (hidden) 0f else 1f).height(with(density) { viewport.toDp() }), steadyEnd, partial,
+                                    next = rows.getOrNull(rowIndex + 1)?.title?.text(),
+                                    words = {
+                                        if (shownItem != null) dev.nitrate.tv.ui.components.ArtCaption(
+                                            shownItem, label = dev.nitrate.tv.ui.components.rowCaptionLabel(row.title.text(), number, row.items.size), end = steadyEnd,
+                                            logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shownItem, size = capSize), size = capSize, compact = compact, steady = true,
+                                            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,
+                                        )
+                                    },
+                                ) { CompositionLocalProvider(LocalRowTitle provides false) { cards() } }
+                                else Box(Modifier.alpha(if (hidden) 0f else 1f).fillMaxWidth().height(with(density) { viewport.toDp() })) {
                                     // From the caption's side too, as full art shades it (rows down a side: from that side).
                                     dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (place.horizontal) capEnd else place == dev.nitrate.core.pages.RowPlace.RIGHT)
                                     if (place.horizontal && capTop != (place == dev.nitrate.core.pages.RowPlace.TOP)) dev.nitrate.tv.ui.components.ArtCaptionShade(top = !capTop)
@@ -777,6 +795,21 @@ private object RowAtTop : androidx.compose.foundation.gestures.BringIntoViewSpec
 
 /** A little room under a row along the bottom, so a focused (enlarged) card stays on screen. */
 private val RowFoot = 14.dp
+
+/**
+ * One row in the Steady frame: the words in their own room, the cards under them and the next row's name along
+ * the bottom. Measured up from the bottom, so rows of the same cards keep the words exactly where they were;
+ * a row of taller cards (posters, when picked) raises them.
+ */
+@Composable
+private fun SteadyRow(modifier: Modifier, wordsEnd: Boolean, partial: Boolean, next: String?, words: @Composable () -> Unit, cards: @Composable () -> Unit) {
+    val frame = dev.nitrate.tv.ui.components.SteadyFrame
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = if (wordsEnd) Alignment.End else Alignment.Start) {
+        Box(Modifier.padding(horizontal = RowPadding).heightIn(min = frame.WordsHeight)) { words() }
+        Box(Modifier.padding(top = frame.Gap).fillMaxWidth(if (partial) PartialShare else 1f)) { cards() }
+        dev.nitrate.tv.ui.components.SteadyNext(next, Modifier.fillMaxWidth().padding(start = RowPadding, end = RowPadding, bottom = frame.NextFoot))
+    }
+}
 
 /** How much of the page a row part way takes (one at a time). */
 private const val PartialShare = 0.62f

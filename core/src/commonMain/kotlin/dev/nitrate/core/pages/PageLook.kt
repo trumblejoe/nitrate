@@ -173,6 +173,10 @@ enum class LayoutPreset(val label: Words, val detail: Words, val look: PageLook)
         words("plook_minimal"), words("plook_one_row_time_logos"),
         PageLook(PageArrangement.ROWS, CaptionCorner.BOTTOM_LEFT, CaptionSize.MINIMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GLOW, CardCorners.ROUNDED, CardSpacing.NORMAL),
     ),
+    STEADY(
+        words("plook_steady"), words("plook_steady_detail"),
+        PageLook(PageArrangement.STEADY, CaptionCorner.BOTTOM_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.OUTLINE, CardCorners.ROUNDED, CardSpacing.NORMAL),
+    ),
     ;
 
     companion object {

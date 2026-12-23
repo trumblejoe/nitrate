@@ -56,6 +56,8 @@ fun ArtCaption(
     minimal: Boolean = size == CaptionSize.MINIMAL,
     /** Centred along the bottom (Caption place: Bottom centre): every line centred. */
     centred: Boolean = false,
+    /** In the Steady frame: the label quiet and as written, the title on one line in the frame's type, and the frame's width. */
+    steady: Boolean = false,
 ) {
     val prefs = LocalDisplayPrefs.current
     val align = if (centred) Alignment.CenterHorizontally else if (end) Alignment.End else Alignment.Start
@@ -64,10 +66,11 @@ fun ArtCaption(
     val boxed = LocalDisplayPrefs.current.tvCaptionBox
     Column(
         modifier.then(if (boxed) Modifier.background(CaptionBoxColor, MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 12.dp) else Modifier)
-            .widthIn(max = captionWidth(compact)),
+            .widthIn(max = if (steady) SteadyFrame.WordsWidth else captionWidth(compact)),
         horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
-        label?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1) }
+        if (steady) SteadyKicker(label)
+        else label?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.5.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1) }
         var logoFailed by androidx.compose.runtime.remember(logoUrl) { androidx.compose.runtime.mutableStateOf(false) }
         if (logoUrl != null && prefs.logos && !logoFailed) {
             AsyncImage(
@@ -76,12 +79,14 @@ fun ArtCaption(
                 alignment = if (centred) Alignment.BottomCenter else if (end) Alignment.BottomEnd else Alignment.BottomStart,
                 modifier = Modifier.padding(vertical = 4.dp).widthIn(max = if (compact) 220.dp else 300.dp).heightIn(max = if (compact) 56.dp else 76.dp),
             )
+        } else if (steady) {
+            SteadyTitle(item.displayTitle, align = textAlign, sizes = if (compact) SteadyTitleSizesCompact else SteadyTitleSizes)
         } else {
             Text(item.displayTitle, style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Color.White,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign)
         }
         item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        if (showDetails) ItemMetaLine(item, showRatings = showRatings)
+        if (showDetails) { if (steady) ItemMetaLine(item, showRatings = showRatings, color = steadyQuiet) else ItemMetaLine(item, showRatings = showRatings) }
         groupStanding(item, inTogetherRow)?.let { st ->
             // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind").
             Text(
@@ -94,7 +99,7 @@ fun ArtCaption(
             )
         }
         if (!compact && !minimal && showOverview) dev.nitrate.tv.ui.partners.plotOf(item)?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            Text(it, style = if (steady) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = Color.White.copy(alpha = 0.8f), textAlign = textAlign, modifier = Modifier.padding(top = 2.dp))
         }
     }

@@ -40,7 +40,7 @@ fun factsOf(item: MediaItem, ratings: Boolean = true): List<String> {
 
 /** Year, runtime, when it would end, ratings and quality labels, as many whole facts as fit. */
 @Composable
-fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Boolean = true, withGenres: Boolean = false, lead: String? = null) {
+fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Boolean = true, withGenres: Boolean = false, lead: String? = null, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     // The user's display choices decide which facts appear (end time included); a row can also turn ratings off.
     // The details looks take the genres into the same line (docs/design.md: the facts on one line).
     val genres = item.genres.orEmpty().take(3).takeIf { withGenres && LocalDisplayPrefs.current.genres && it.isNotEmpty() }?.joinToString(", ")
@@ -58,7 +58,7 @@ fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Bo
         Text(
             shown,
             style = style,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -93,7 +93,8 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, repository: MediaServer, li
     val entries by vm.entries.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
-    val loaded = (state as? RowsState.Loaded)?.rows.orEmpty()
+    // As the page shows them: Steady starts its rows from a look of its own.
+    val loaded = dev.nitrate.core.pages.Steady.rows(dev.nitrate.core.pages.PageLooks.forPage(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current, vm.pageKey), (state as? RowsState.Loaded)?.rows.orEmpty())
     var editing by remember { mutableStateOf<RowEntry?>(null) }
     var adding by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
