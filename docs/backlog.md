@@ -53,7 +53,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 ## Ideas offered, not yet chosen
 - Device tests: the Windows app on the same PC (a long play, media keys, the installer), then the phone app over the same connection.
-- Baseline profiles: the phone journey stops at the library list, and stops quietly; have it reach the library and a details page, and fail when it can't, as the TV's does.
 - Watch group pages: an older thread's conversation on the page.
 - Watch group pages: on the Fire Stick, reacting and replying from the whole conversation; on a phone, a reply and a reaction seen from the other account.
 - Windows keyboard on a real PC: Backspace and Alt+Left going back (Esc in the window, as the mouse's back button), the first arrow with nothing focused (the window's own onKeyEvent), and the arrows through every page (library grids, details, Settings); and that letters typed into Search land there (a test's key presses don't type).
