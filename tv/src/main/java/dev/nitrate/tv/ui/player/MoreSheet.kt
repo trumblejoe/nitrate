@@ -241,7 +241,7 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
         val label = opened?.takeIf { page == null } ?: return@LaunchedEffect
         repeat(20) {
             kotlinx.coroutines.android.awaitFrame()
-            if (runCatching { chip(label).requestFocus() }.isSuccess) { opened = null; return@LaunchedEffect }
+            if (runCatching { chip(label).requestFocus() }.getOrDefault(false)) { opened = null; return@LaunchedEffect }
             kotlinx.coroutines.delay(30)
         }
     }

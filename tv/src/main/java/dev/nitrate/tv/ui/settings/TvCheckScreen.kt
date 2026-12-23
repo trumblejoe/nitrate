@@ -466,7 +466,7 @@ fun TvCheckScreen(
             container, dev.nitrate.core.setup.PhoneCheckPlan(tvCheck = true, audioSync = false),
             // Only a phone measures it: no going on without one.
             onWithout = null,
-            onClose = { askPhone = null; runCatching { askedLine.requestFocus() }.onFailure { runCatching { first.requestFocus() } } },
+            onClose = { askPhone = null; if (!runCatching { askedLine.requestFocus() }.getOrDefault(false)) runCatching { first.requestFocus() } },
             needs = clip.titleWords.text(),
         )
     }

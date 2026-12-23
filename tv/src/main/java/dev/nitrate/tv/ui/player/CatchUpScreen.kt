@@ -105,7 +105,7 @@ private fun Pages(container: AppContainer, catchUp: CatchUp, playFirst: Boolean,
         if (opened || playFirst) return@LaunchedEffect
         for (wait in longArrayOf(16, 60, 150, 300)) {
             delay(wait)
-            if (runCatching { front.requestFocus() }.isSuccess) { opened = true; break }
+            if (runCatching { front.requestFocus() }.getOrDefault(false)) { opened = true; break }
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {

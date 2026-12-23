@@ -125,7 +125,7 @@ fun RowsPage(
     val returnRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val focusReturn = LocalFocusReturn.current
     DisposableEffect(focusReturn) {
-        focusReturn?.restore = { lastCard != null && runCatching { returnRequester.requestFocus() }.isSuccess }
+        focusReturn?.restore = { lastCard != null && runCatching { returnRequester.requestFocus() }.getOrDefault(false) }
         onDispose { focusReturn?.restore = null }
     }
     // One row at a time, along the bottom (the picture gets the rest), unless the user stacks them.
@@ -211,7 +211,7 @@ fun RowsPage(
         repeat(30) {
             kotlinx.coroutines.delay(32)
             if (pageFocused && focused?.id == id) return@LaunchedEffect
-            runCatching { returnRequester.requestFocus() }.onFailure { runCatching { rowEntry[key]?.requestFocus() } }
+            if (!runCatching { returnRequester.requestFocus() }.getOrDefault(false)) runCatching { rowEntry[key]?.requestFocus() }
         }
     }
     // Back on the page (from a details page): focus to the card left, once its row is composed.

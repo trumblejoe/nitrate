@@ -28,7 +28,8 @@ internal class PromptFocus {
         if (it.isFocused) ever = true
     }
 
-    fun ask() = runCatching { requester.requestFocus() }.isSuccess
+    /** Whether it took is read from [ever] and [held], never from the asking. */
+    fun ask() { runCatching { requester.requestFocus() } }
 }
 
 /**
