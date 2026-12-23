@@ -177,6 +177,7 @@ private fun Panel(title: String, onDismiss: () -> Unit, choices: List<Choice>, u
                 }
             }
         }
+        // Inside the dialog, a window of its own: from outside, its choices aren't there yet to take focus.
+        LaunchedEffect(title, choices.size) { if (choices.isNotEmpty()) runCatching { first.requestFocus() } }
     }
-    LaunchedEffect(title, choices.size) { if (choices.isNotEmpty()) runCatching { first.requestFocus() } }
 }

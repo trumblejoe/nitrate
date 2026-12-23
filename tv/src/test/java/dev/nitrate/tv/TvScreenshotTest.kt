@@ -5331,7 +5331,7 @@ class TvScreenshotTest {
     }
 
     /** The update offer with a long "What's new": the notes sit in their own box, the choices below. */
-    @Test fun updateOffer() = shoot("tv-update-offer") { _ ->
+    @Test fun updateOffer() = shoot("tv-update-offer", act = { focusOn("Update now") }) { _ ->
         val release = dev.nitrate.core.update.AppRelease(
             "dev-120", "Nitrate dev-120", 1120, true, "nitrate-tv-dev-120.apk", "https://example.invalid/a.apk", null,
             (1..24).map { "Change number $it: something better about watching, browsing or settings" },
@@ -6910,12 +6910,12 @@ class TvScreenshotTest {
         c.displaySettings.savePrefs("user-1", DisplayPrefs(communityRating = false, overview = false, officialRating = false))
     }) { c -> DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
 
-    @Test fun backupPrompt() = shoot("tv-backup-prompt") { c ->
+    @Test fun backupPrompt() = shoot("tv-backup-prompt", act = { focusOn(dev.nitrate.testing.SampleBackups.list.first().deviceName) }) { c ->
         dev.nitrate.tv.ui.settings.RestoreChooser("Set this TV up like…", null,
             dev.nitrate.testing.SampleBackups.list, c.backups, "Not now", {}, {})
     }
 
-    @Test fun backupDifferences() = shoot("tv-backup-differences") { dev.nitrate.tv.ui.settings.DifferencesDialog(dev.nitrate.testing.SampleBackups.preview, {}, {}) }
+    @Test fun backupDifferences() = shoot("tv-backup-differences", act = { focusOn("Apply") }) { dev.nitrate.tv.ui.settings.DifferencesDialog(dev.nitrate.testing.SampleBackups.preview, {}, {}) }
 
     @Test fun displayProfiles() = shoot("tv-display-profiles", { c ->
         c.displaySettings.useProfile("user-1", "tv")
@@ -6981,6 +6981,9 @@ class TvScreenshotTest {
     private fun focusedSays(words: String) =
         compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription(words, substring = true), useUnmergedTree = false)
             .fetchSemanticsNodes().isNotEmpty()
+
+    /** A dialog opened with [words] focused, so the remote's OK answers it at once. */
+    private fun focusOn(words: String) = check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty()) { "$words takes focus as it opens" }
 
     private fun shows(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
 

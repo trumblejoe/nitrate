@@ -119,8 +119,9 @@ internal fun RestoreChooser(
             )
         }
         ListItem(selected = false, onClick = onDismiss, headlineContent = { Text(dismissLabel) })
+        // Inside the dialog, a window of its own: from outside, its choices aren't there yet to take focus.
+        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 }
 
 /** What restoring would change, setting by setting. */
@@ -162,8 +163,9 @@ internal fun DifferencesPanel(intro: String, differences: List<dev.nitrate.core.
                 )
             }
         }
+        // Inside the dialog, a window of its own: from outside, its choices aren't there yet to take focus.
+        LaunchedEffect(Unit) { runCatching { apply.requestFocus() } }
     }
-    LaunchedEffect(Unit) { runCatching { apply.requestFocus() } }
 }
 
 /**
