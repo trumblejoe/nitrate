@@ -68,7 +68,8 @@ fun CheckupScreen(
     val items = facts?.let(Checkup::items).orEmpty()
     val snapshot by container.playbackSettings.snapshot.collectAsState(null)
     val newSteps by produceState(emptyList<dev.nitrate.core.setup.SetupStep>()) {
-        value = Checkup.newSetupSteps(container.setup.seenSteps(), dev.nitrate.core.setup.SetupStep.entries.filter { it != dev.nitrate.core.setup.SetupStep.LOOK || container.asksLook(tv = true) })
+        val asked = container.setupQuestions(tv = true)
+        value = Checkup.newSetupSteps(container.setup.seenSteps(), dev.nitrate.core.setup.SetupStep.entries.filter { it !in Checkup.QUESTIONS || it in asked })
     }
     // Waiting for a phone to run Check with your phone (what it's asked to run), and where focus goes back to.
     var phoneWait by remember { mutableStateOf<dev.nitrate.core.setup.PhoneCheckPlan?>(null) }

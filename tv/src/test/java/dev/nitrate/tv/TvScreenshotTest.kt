@@ -469,7 +469,7 @@ class TvScreenshotTest {
             emptyList(), dev.nitrate.tv.ui.home.MenuActions(),
         )
         val data = dev.nitrate.tv.ui.setup.SetupData(
-            steps = dev.nitrate.core.setup.FirstRunSetup.steps(dev.nitrate.core.setup.SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true, soundTiming = true, wiring = true, askLook = true)),
+            steps = dev.nitrate.core.setup.FirstRunSetup.steps(dev.nitrate.core.setup.SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true, soundTiming = true, wiring = true, askLook = true, askSubtitles = true, askSpoilers = true)),
             accounts = listOf(
                 dev.nitrate.core.model.SavedAccount(c.server.currentAccountKey ?: "me", "http://demo", "Home server", "user-1", "Alex", null),
                 dev.nitrate.core.model.SavedAccount("other", "http://demo", "Home server", "user-2", "Sam", null),
@@ -500,7 +500,7 @@ class TvScreenshotTest {
 
     @Test fun setupProfile() = setupShot("tv-setup-profile", dev.nitrate.core.setup.SetupStep.PROFILE) { check(focusedHasText("Continue as")) { "Continue should take focus" } }
     @Test fun setupCopy() = setupShot("tv-setup-copy", dev.nitrate.core.setup.SetupStep.COPY_SETTINGS) {
-        compose.onAllNodesWithText("Start fresh").onFirst().assertExists(); compose.onAllNodesWithText("Step 2 of 7").onFirst().assertExists()
+        compose.onAllNodesWithText("Start fresh").onFirst().assertExists(); compose.onAllNodesWithText("Step 2 of 9").onFirst().assertExists()
     }
     /** The look: today's style marked and focused, ▼ previewing the next, OK using it and going on; More styles has them all. */
     @Test fun setupLook() {
@@ -514,8 +514,36 @@ class TvScreenshotTest {
         }
         press("ok")
         settle(600)
-        check(shows("How is it connected?")) { "OK uses the style and goes on" }
+        check(shows("Step 4 of 9")) { "OK uses the style and goes on" }
         check(kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }.style == dev.nitrate.core.pages.AppStyle.STEADY)
+    }
+    /** Subtitles: Next takes focus; ▲ to the choices, a change showing on the sample and kept. */
+    @Test fun setupSubtitles() {
+        lateinit var c0: AppContainer
+        setupShot("tv-setup-subtitles", dev.nitrate.core.setup.SetupStep.SUBTITLES, setup = { c0 = it; it.playbackSettings.update { dev.nitrate.core.playback.PlaybackSettings() } }) {
+            check(focusedHasText("Next")) { "focused: ${focusedNodes()}" }
+            press("up", "up")
+            check(focusedHasText("Size")) { "focused: ${focusedNodes()}" }
+            press("ok")
+            settle(400)
+        }
+        val scale = kotlinx.coroutines.runBlocking { c0.playbackSettings.settings.first() }.subtitleStyle.scale
+        check(scale > 1f) { "bigger at once; it is $scale" }
+        kotlinx.coroutines.runBlocking { c0.playbackSettings.update { dev.nitrate.core.playback.PlaybackSettings() } }
+    }
+    /** Spoilers: what's in use takes focus, choosing keeps the answer (so no other device asks) and goes on. */
+    @Test fun setupSpoilers() {
+        lateinit var c0: AppContainer
+        setupShot("tv-setup-spoilers", dev.nitrate.core.setup.SetupStep.SPOILERS, setup = { c0 = it }) {
+            check(focusedHasText("Show everything")) { "focused: ${focusedNodes()}" }
+            press("up")
+        }
+        press("ok")
+        settle(600)
+        check(shows("How is it connected?")) { "goes on" }
+        val p = kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }
+        check(p.hideSpoilers && p.spoilersAsked)
+        check(dev.nitrate.core.setup.SetupStep.SPOILERS !in kotlinx.coroutines.runBlocking { c0.setupQuestions(tv = true) })
     }
     @Test fun setupLookMore() = setupShot("tv-setup-look-more", dev.nitrate.core.setup.SetupStep.LOOK, setup = { it.displaySettings.savePrefs("user-1", DisplayPrefs()) }) {
         press("down", "down", "down", "down")

@@ -69,13 +69,7 @@ internal fun LazyListScope.subtitleSettings(settings: PlaybackSettings, update: 
     item(key = "subtitle-text") {
         Group {
             Section(Res.string.subtitle_settings_text)
-            Heading(Res.string.settings_pages_subtitle_size)
-            Chips(SubtitleStyle.SCALES, { it == style.scale }, { "${(it * 100).toInt()}%" }) { sc -> change { it.copy(scale = sc) } }
-            Heading(Res.string.settings_pages_subtitle_colour)
-            Chips(
-                SubtitleStyle.COLORS, { it.first == style.textColor }, { it.second.text() },
-                icon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(it.first))) },
-            ) { (c) -> change { it.copy(textColor = c) } }
+            SizeAndColour(style, ::change)
             Heading(Res.string.settings_pages_subtitle_background)
             Chips(SubtitleBackground.entries, { it == style.background }, { it.label.text() }) { b -> change { it.copy(background = b) } }
             Heading(Res.string.settings_pages_subtitle_edges)
@@ -107,6 +101,27 @@ internal fun LazyListScope.subtitleSettings(settings: PlaybackSettings, update: 
             change { it.copy(speakers = if (v) SpeakerNames.SHOW else SpeakerNames.HIDE) }
         }
     }
+}
+
+/** The three choices the first-run setup offers, under the sample: look, size and colour. */
+@Composable
+internal fun SubtitleBasics(style: SubtitleStyle, change: ((SubtitleStyle) -> SubtitleStyle) -> Unit) {
+    SubtitleSampleView(style, subtitleFont(style.sample().font), Modifier.widthIn(max = 420.dp).clip(MaterialTheme.shapes.medium))
+    Heading(Res.string.subtitle_settings_look)
+    Chips(looks, { it.first == style.look }, { stringResource(it.second) }) { (look) -> change { it.copy(look = look) } }
+    Note(looks.first { it.first == style.look }.third)
+    SizeAndColour(style, change)
+}
+
+@Composable
+private fun SizeAndColour(style: SubtitleStyle, change: ((SubtitleStyle) -> SubtitleStyle) -> Unit) {
+    Heading(Res.string.settings_pages_subtitle_size)
+    Chips(SubtitleStyle.SCALES, { it == style.scale }, { "${(it * 100).toInt()}%" }) { sc -> change { it.copy(scale = sc) } }
+    Heading(Res.string.settings_pages_subtitle_colour)
+    Chips(
+        SubtitleStyle.COLORS, { it.first == style.textColor }, { it.second.text() },
+        icon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(it.first))) },
+    ) { (c) -> change { it.copy(textColor = c) } }
 }
 
 private val looks = listOf(

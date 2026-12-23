@@ -437,6 +437,12 @@
     <string name="first_run_look_keep">Keep this look</string>
     <string name="first_run_look_more">More styles</string>
     <string name="first_run_look_later">Nothing is locked: change the style, or any part of it, in Settings → Display.</string>
+    <string name="first_run_subtitles_later">Typeface, background and position are in Settings → Subtitles.</string>
+    <string name="first_run_spoilers_hide">Hide spoilers</string>
+    <string name="first_run_spoilers_hide_detail">Until you have watched them, episodes keep their pictures blurred and their names hidden, and descriptions of films and shows are held back.</string>
+    <string name="first_run_spoilers_show">Show everything</string>
+    <string name="first_run_spoilers_show_detail">Every picture, name and description, watched or not.</string>
+    <string name="first_run_spoilers_later">Change it at any time in Settings → While watching.</string>
     <string name="first_run_skip_rest">Skip the rest</string>
     <string name="first_run_signed_in_as">Signed in as %1$s</string>
     <string name="first_run_you">you</string>

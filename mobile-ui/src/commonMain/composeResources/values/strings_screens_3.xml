@@ -452,6 +452,12 @@
     <string name="first_run_setup_look_later">Tap a style to use it. Nothing is locked: change it, or any part of it, in Settings → Display.</string>
     <string name="first_run_setup_done_look">How Nitrate looks</string>
     <string name="first_run_setup_done_look_where">Settings → Display</string>
+    <string name="first_run_setup_subtitles_later">Typeface, background and position are in Settings → Subtitles.</string>
+    <string name="first_run_setup_spoilers_hide">Hide spoilers</string>
+    <string name="first_run_setup_spoilers_hide_detail">Until you have watched them, episodes keep their pictures blurred and their names hidden, and descriptions of films and shows are held back.</string>
+    <string name="first_run_setup_spoilers_show">Show everything</string>
+    <string name="first_run_setup_spoilers_show_detail">Every picture, name and description, watched or not.</string>
+    <string name="first_run_setup_spoilers_later">Change it at any time in Settings → While watching.</string>
     <string name="first_run_setup_skip_rest">Skip the rest</string>
     <string name="first_run_setup_signed_in_as">Signed in as %1$s</string>
     <string name="first_run_setup_you">you</string>

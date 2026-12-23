@@ -2251,10 +2251,17 @@ class AppContainer(
         childTime.start()
     }
 
-    /** Whether the first-run setup asks this user for a look (core `SetupLook`): none chosen yet, or the setup run again. */
-    suspend fun asksLook(tv: Boolean): Boolean {
-        val user = server.userId ?: return false
-        return dev.nitrate.core.setup.SetupLook.shouldAsk(displaySettings.prefs(user).first(), tv, setup.again)
+    /**
+     * The first-run setup's questions of taste (look, subtitles, spoilers) this user is asked here: those not
+     * answered yet, or all of them when the setup is run again.
+     */
+    suspend fun setupQuestions(tv: Boolean): Set<dev.nitrate.core.setup.SetupStep> {
+        val prefs = displaySettings.prefs(server.userId ?: return emptySet()).first()
+        return buildSet {
+            if (dev.nitrate.core.setup.SetupLook.shouldAsk(prefs, tv, setup.again)) add(dev.nitrate.core.setup.SetupStep.LOOK)
+            if (dev.nitrate.core.setup.SetupQuestions.subtitles(playbackSettings.settings.first().subtitleStyle, setup.again)) add(dev.nitrate.core.setup.SetupStep.SUBTITLES)
+            if (dev.nitrate.core.setup.SetupQuestions.spoilers(prefs, setup.again)) add(dev.nitrate.core.setup.SetupStep.SPOILERS)
+        }
     }
 
     /**

@@ -47,6 +47,8 @@ data class DisplayPrefs(
     val detailsOff: Set<dev.nitrate.core.details.DetailsPart> = emptySet(),
     /** Blurs unwatched episode stills and hides their descriptions. */
     val hideSpoilers: Boolean = false,
+    /** The first-run setup's spoilers question was answered, on any device: not asked again. */
+    val spoilersAsked: Boolean = false,
     /** Theme music on details pages; null: the device's default (on for TV, off for phones). */
     val themeMusic: Boolean? = null,
     /** A title's theme video playing silently behind its details page, in place of its still artwork (core `themes/ThemeVideos`). */

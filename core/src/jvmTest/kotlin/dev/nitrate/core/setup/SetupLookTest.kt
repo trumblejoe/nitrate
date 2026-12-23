@@ -32,6 +32,22 @@ class SetupLookTest {
         assertEquals(SetupLook.RECOMMENDED + AppStyle.VELVET, SetupLook.styles(picked, tv = true))
     }
 
+    @Test fun `subtitles are asked once a device, spoilers once a user`() {
+        val style = dev.nitrate.core.playback.SubtitleStyle()
+        assertTrue(SetupQuestions.subtitles(style))
+        assertFalse(SetupQuestions.subtitles(style.copy(scale = 1.5f)))
+        assertTrue(SetupQuestions.subtitles(style.copy(scale = 1.5f), again = true))
+        assertTrue(SetupQuestions.spoilers(DisplayPrefs()))
+        // "Show everything" is an answer too; one turned on in Settings needs no question.
+        assertFalse(SetupQuestions.spoilers(DisplayPrefs(spoilersAsked = true)))
+        assertFalse(SetupQuestions.spoilers(DisplayPrefs(hideSpoilers = true)))
+        assertTrue(SetupQuestions.spoilers(DisplayPrefs(spoilersAsked = true), again = true))
+        assertEquals(
+            listOf(SetupStep.LOOK, SetupStep.SUBTITLES, SetupStep.SPOILERS, SetupStep.WIRING, SetupStep.DONE),
+            FirstRunSetup.steps(SetupFacts(tv = true, profilesToAsk = false, backupsOffered = false, askSound = false, menuSuggestions = false, wiring = true, askLook = true, askSubtitles = true, askSpoilers = true)),
+        )
+    }
+
     @Test fun `asked after copying settings, before what's connected, on every device`() {
         val facts = SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true, wiring = true, askLook = true)
         assertEquals(

@@ -469,6 +469,9 @@ object Checkup {
     fun newSetupSteps(seen: Set<String>?, applicable: List<SetupStep>): List<SetupStep> =
         if (seen == null) emptyList() else applicable.filter { it != SetupStep.DONE && it.name !in seen && it !in COVERED }
 
+    /** The questions of taste, offered alone only while unanswered (`AppContainer.setupQuestions`). */
+    val QUESTIONS = setOf(SetupStep.LOOK, SetupStep.SUBTITLES, SetupStep.SPOILERS)
+
     private val COVERED = setOf(SetupStep.SOUND, SetupStep.SOUND_TIMING)
 }
 

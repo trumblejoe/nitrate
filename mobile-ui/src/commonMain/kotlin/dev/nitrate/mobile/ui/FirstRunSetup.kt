@@ -53,6 +53,12 @@ import dev.nitrate.mobile.ui.res.first_run_setup_done_look_where
 import dev.nitrate.mobile.ui.res.first_run_setup_look_keep
 import dev.nitrate.mobile.ui.res.first_run_setup_look_later
 import dev.nitrate.mobile.ui.res.first_run_setup_look_more
+import dev.nitrate.mobile.ui.res.first_run_setup_spoilers_hide
+import dev.nitrate.mobile.ui.res.first_run_setup_spoilers_hide_detail
+import dev.nitrate.mobile.ui.res.first_run_setup_spoilers_later
+import dev.nitrate.mobile.ui.res.first_run_setup_spoilers_show
+import dev.nitrate.mobile.ui.res.first_run_setup_spoilers_show_detail
+import dev.nitrate.mobile.ui.res.first_run_setup_subtitles_later
 import dev.nitrate.mobile.ui.res.settings_pages_easy_mode
 import dev.nitrate.mobile.ui.res.settings_pages_easy_mode_detail
 import dev.nitrate.core.setup.SetupStep
@@ -122,9 +128,12 @@ fun FirstRunSetupHost(container: AppContainer) {
         kotlinx.coroutines.delay(300)
         val settings = container.playbackSettings.settings.first()
         val o = output
+        val questions = container.setupQuestions(tv = false)
         val facts = SetupFacts(
             tv = false,
-            askLook = container.asksLook(tv = false),
+            askLook = SetupStep.LOOK in questions,
+            askSubtitles = SetupStep.SUBTITLES in questions,
+            askSpoilers = SetupStep.SPOILERS in questions,
             profilesToAsk = accounts.size > 1 || locked.isNotEmpty(),
             backupsOffered = backups.isNotEmpty(),
             askSound = settings.upmixStereo && Speakers.shouldAsk(o, settings.speakerLayouts, emptyMap(), dev.nitrate.android.nowMs()),
@@ -168,13 +177,16 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
         SetupStep.PROFILE -> PhoneProfileStep(container, data) { next() }
         SetupStep.COPY_SETTINGS -> PhoneCopyStep(container, data) { next() }
         SetupStep.LOOK -> PhoneLookStep(container) { next() }
+        SetupStep.SUBTITLES -> PhoneSubtitlesStep(container) { next() }
+        SetupStep.SPOILERS -> PhoneSpoilersStep(container) { next() }
         SetupStep.SOUND -> PhoneSoundStep(container, data.output) { next() }
         SetupStep.MENU, SetupStep.SOUND_TIMING, SetupStep.WIRING -> next()
         SetupStep.DONE -> PhoneDoneStep { finish() }
     }
     if (step != SetupStep.DONE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         if (index > 0) TextButton(onClick = { index-- }) { Text(stringResource(Res.string.first_run_setup_back)) }
-        TextButton(onClick = {
+        // Subtitles has its own Next: what's chosen there is already saved.
+        if (step != SetupStep.SUBTITLES) TextButton(onClick = {
             // Skipping the backup offer answers it as "Start fresh": nothing is pushed until it's answered.
             if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }
             if (step == SetupStep.SOUND) data.output?.let { o -> scope.launch { container.playbackSettings.update { it.copy(speakerAskLater = Speakers.askLater(it.speakerAskLater, o, dev.nitrate.android.nowMs())) } } }
@@ -207,6 +219,41 @@ private fun PhoneLookStep(container: AppContainer, onNext: () -> Unit) {
     PillButton(stringResource(Res.string.first_run_setup_look_more), null, primary = false, onClick = { more = true }, modifier = Modifier.fillMaxWidth())
     if (more) StyleSheet(current, prefs.appTheme, onPick = { more = false; pick(it) }, onDismiss = { more = false })
     if (suggestEasy) EasyStyleSuggestion { take -> suggestEasy = false; scope.launch { save { StyleSuggestion.answer(it, take) } } }
+}
+
+/** Subtitles' look, size and colour, each change shown on the sample at once; everything else is in Settings → Subtitles. */
+@Composable
+private fun PhoneSubtitlesStep(container: AppContainer, onNext: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val settings by container.playbackSettings.settings.collectAsState(null)
+    val style = settings?.subtitleStyle ?: return
+    SubtitleBasics(style) { f -> scope.launch { container.playbackSettings.update { it.copy(subtitleStyle = f(it.subtitleStyle)) } } }
+    Text(stringResource(Res.string.first_run_setup_subtitles_later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    PillButton(stringResource(Res.string.first_run_setup_next), null, primary = true, onClick = onNext, modifier = Modifier.fillMaxWidth())
+}
+
+/** Whether to hide what gives unwatched titles away, each answer with what it means and the one in use marked. */
+@Composable
+private fun PhoneSpoilersStep(container: AppContainer, onNext: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val now = LocalDisplayPrefs.current.hideSpoilers
+    listOf(
+        Triple(true, Res.string.first_run_setup_spoilers_hide, Res.string.first_run_setup_spoilers_hide_detail),
+        Triple(false, Res.string.first_run_setup_spoilers_show, Res.string.first_run_setup_spoilers_show_detail),
+    ).forEach { (hide, label, detail) ->
+        ListItem(
+            headlineContent = { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) },
+            supportingContent = { Text(stringResource(detail)) },
+            trailingContent = if (hide == now) ({ Text("✓", color = accentColor()) }) else null,
+            modifier = Modifier.pressable({
+                scope.launch {
+                    container.server.userId?.let { u -> container.displaySettings.savePrefs(u, container.displaySettings.prefs(u).first().copy(hideSpoilers = hide, spoilersAsked = true)) }
+                    onNext()
+                }
+            }),
+        )
+    }
+    Text(stringResource(Res.string.first_run_setup_spoilers_later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

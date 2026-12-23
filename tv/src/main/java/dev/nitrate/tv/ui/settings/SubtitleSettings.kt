@@ -100,6 +100,37 @@ private fun ChoiceDialog(title: String, options: List<Choice>, chosen: Int, onDi
     }
 }
 
+/** The subtitle look, its choices each with what it does; also the first-run setup's. */
+@Composable
+internal fun SubtitleLookRow(st: SubtitleStyle, note: String?, modifier: Modifier = Modifier, change: ((SubtitleStyle) -> SubtitleStyle) -> Unit) {
+    PickRow(
+        stringResource(R.string.subtitle_settings_look),
+        SubtitleLook.entries.map { look ->
+            when (look) {
+                SubtitleLook.SMART -> Choice(stringResource(R.string.subtitle_look_smart), stringResource(R.string.subtitle_look_smart_detail))
+                SubtitleLook.FILE -> Choice(stringResource(R.string.subtitle_look_file), stringResource(R.string.subtitle_look_file_detail))
+                SubtitleLook.MINE -> Choice(stringResource(R.string.subtitle_look_mine), stringResource(R.string.subtitle_look_mine_detail))
+                SubtitleLook.SMART_MINE -> Choice(stringResource(R.string.subtitle_look_smart_mine), stringResource(R.string.subtitle_look_smart_mine_detail))
+            }
+        },
+        st.look.ordinal, note, modifier,
+    ) { i -> change { it.copy(look = SubtitleLook.entries[i]) } }
+}
+
+@Composable
+internal fun SubtitleSizeRow(st: SubtitleStyle, change: ((SubtitleStyle) -> SubtitleStyle) -> Unit) {
+    ChoiceRow(stringResource(R.string.playback_settings_sub_size), "${(st.scale * 100).toInt()}%", null) {
+        change { val list = SubtitleStyle.SCALES; it.copy(scale = list[(list.indexOf(it.scale) + 1).mod(list.size)]) }
+    }
+}
+
+@Composable
+internal fun SubtitleColourRow(st: SubtitleStyle, change: ((SubtitleStyle) -> SubtitleStyle) -> Unit) {
+    ChoiceRow(stringResource(R.string.playback_settings_sub_colour), SubtitleStyle.COLORS.firstOrNull { it.first == st.textColor }?.second?.text() ?: stringResource(R.string.playback_settings_sub_custom), null) {
+        change { val list = SubtitleStyle.COLORS.map { c -> c.first }; it.copy(textColor = list[(list.indexOf(it.textColor) + 1).mod(list.size)]) }
+    }
+}
+
 /** Settings → Subtitles: the look first, as it decides how the rest apply, then the text and its place, then the smart looks' own choices. */
 internal fun LazyListScope.subtitlesPage(
     settings: PlaybackSettings,
@@ -109,18 +140,7 @@ internal fun LazyListScope.subtitlesPage(
     val st = settings.subtitleStyle
     fun change(f: (SubtitleStyle) -> SubtitleStyle) = update { it.copy(subtitleStyle = f(it.subtitleStyle)) }
     item(key = "look") {
-        PickRow(
-            stringResource(R.string.subtitle_settings_look),
-            SubtitleLook.entries.map { look ->
-                when (look) {
-                    SubtitleLook.SMART -> Choice(stringResource(R.string.subtitle_look_smart), stringResource(R.string.subtitle_look_smart_detail))
-                    SubtitleLook.FILE -> Choice(stringResource(R.string.subtitle_look_file), stringResource(R.string.subtitle_look_file_detail))
-                    SubtitleLook.MINE -> Choice(stringResource(R.string.subtitle_look_mine), stringResource(R.string.subtitle_look_mine_detail))
-                    SubtitleLook.SMART_MINE -> Choice(stringResource(R.string.subtitle_look_smart_mine), stringResource(R.string.subtitle_look_smart_mine_detail))
-                }
-            },
-            st.look.ordinal, stringResource(R.string.subtitle_settings_look_note), Modifier.focusRequester(first),
-        ) { i -> change { it.copy(look = SubtitleLook.entries[i]) } }
+        SubtitleLookRow(st, stringResource(R.string.subtitle_settings_look_note), Modifier.focusRequester(first), ::change)
     }
     item(key = "styled") {
         // My style only covers styled files by itself; the choice is then for shows given another look in the player.
@@ -134,14 +154,10 @@ internal fun LazyListScope.subtitlesPage(
     }
     section(R.string.subtitle_settings_text)
     item(key = "size") {
-        ChoiceRow(stringResource(R.string.playback_settings_sub_size), "${(st.scale * 100).toInt()}%", null) {
-            change { val list = SubtitleStyle.SCALES; it.copy(scale = list[(list.indexOf(it.scale) + 1).mod(list.size)]) }
-        }
+        SubtitleSizeRow(st, ::change)
     }
     item(key = "colour") {
-        ChoiceRow(stringResource(R.string.playback_settings_sub_colour), SubtitleStyle.COLORS.firstOrNull { it.first == st.textColor }?.second?.text() ?: stringResource(R.string.playback_settings_sub_custom), null) {
-            change { val list = SubtitleStyle.COLORS.map { c -> c.first }; it.copy(textColor = list[(list.indexOf(it.textColor) + 1).mod(list.size)]) }
-        }
+        SubtitleColourRow(st, ::change)
     }
     item(key = "background") {
         ChoiceRow(stringResource(R.string.playback_settings_sub_background), st.background.label.text(), null) {

@@ -1,7 +1,10 @@
 package dev.nitrate.core.setup
 
+import dev.nitrate.core.pages.DisplayPrefs
+import dev.nitrate.core.playback.SubtitleStyle
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
+
 /**
  * One calm setup after the first sign-in on a device, in place of separate prompts: each step is
  * skippable, one screen at a time, and only the ones that apply are shown.
@@ -13,6 +16,10 @@ enum class SetupStep(val title: Words) {
     COPY_SETTINGS(words("setup_step_copy")),
     /** How Nitrate looks: a style ([SetupLook]) and Easy mode, for someone who hasn't chosen yet. */
     LOOK(words("setup_step_look")),
+    /** Subtitles: their look, size and colour beside a sample, on a device where they were never changed. */
+    SUBTITLES(words("setup_step_subtitles")),
+    /** Whether to hide what gives unwatched titles away. */
+    SPOILERS(words("setup_step_spoilers")),
     /** TV: how the box is wired to the TV and receiver ([dev.nitrate.core.playback.Wiring]), found or chosen. */
     WIRING(words("setup_step_wiring")),
     /** The speakers on the sound output in use (not for stereo-only outputs). */
@@ -42,7 +49,20 @@ data class SetupFacts(
     val wiring: Boolean = false,
     /** No look chosen yet, or the setup run again ([SetupLook.shouldAsk]). */
     val askLook: Boolean = false,
+    /** Subtitles never changed here, or the setup run again ([SetupQuestions.subtitles]). */
+    val askSubtitles: Boolean = false,
+    /** The spoilers question never answered, or the setup run again ([SetupQuestions.spoilers]). */
+    val askSpoilers: Boolean = false,
 )
+
+/** When the setup's questions of taste are asked: not yet answered, or the setup run [again] on purpose. */
+object SetupQuestions {
+    /** Subtitles are each device's own (a TV across the room isn't a phone in the hand). */
+    fun subtitles(style: SubtitleStyle, again: Boolean = false): Boolean = again || style == SubtitleStyle()
+
+    /** Spoiler hiding is the user's on every device, so an answer given anywhere counts. */
+    fun spoilers(prefs: DisplayPrefs, again: Boolean = false): Boolean = again || !(prefs.hideSpoilers || prefs.spoilersAsked)
+}
 
 object FirstRunSetup {
     /**
@@ -55,6 +75,8 @@ object FirstRunSetup {
         if (facts.profilesToAsk) add(SetupStep.PROFILE)
         if (facts.backupsOffered) add(SetupStep.COPY_SETTINGS)
         if (facts.askLook) add(SetupStep.LOOK)
+        if (facts.askSubtitles) add(SetupStep.SUBTITLES)
+        if (facts.askSpoilers) add(SetupStep.SPOILERS)
         if (facts.tv && facts.wiring) add(SetupStep.WIRING)
         if (facts.askSound) add(SetupStep.SOUND)
         if (facts.tv && facts.soundTiming) add(SetupStep.SOUND_TIMING)

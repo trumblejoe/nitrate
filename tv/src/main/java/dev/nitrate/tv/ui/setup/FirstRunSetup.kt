@@ -52,6 +52,7 @@ import dev.nitrate.core.pages.Styles
 import dev.nitrate.core.playback.SoundOutput
 import dev.nitrate.core.playback.SpeakerLayout
 import dev.nitrate.core.playback.Speakers
+import dev.nitrate.core.playback.SubtitleStyle
 import dev.nitrate.core.setup.FirstRunSetup
 import dev.nitrate.core.setup.SetupFacts
 import dev.nitrate.core.setup.SetupLook
@@ -135,8 +136,11 @@ internal suspend fun gather(container: AppContainer, catalog: MenuCatalog?, pref
         .orEmpty()
     // How it's wired, worked out before the step shows (the networked receiver answers within a few seconds).
     runCatching { container.detectWiring() }
+    val questions = container.setupQuestions(tv = true)
     val facts = SetupFacts(
-        askLook = container.asksLook(tv = true),
+        askLook = SetupStep.LOOK in questions,
+        askSubtitles = SetupStep.SUBTITLES in questions,
+        askSpoilers = SetupStep.SPOILERS in questions,
         wiring = o == null || o.kind == dev.nitrate.core.playback.OutputKind.HDMI || o.kind == dev.nitrate.core.playback.OutputKind.HDMI_ARC || o.kind == dev.nitrate.core.playback.OutputKind.HDMI_EARC,
         tv = true,
         profilesToAsk = accounts.size > 1 || locked.isNotEmpty(),
@@ -187,6 +191,8 @@ internal fun SetupSteps(
         SetupStep.PROFILE -> ProfileStep(container, data, primary, onSignInAgain) { next() }
         SetupStep.COPY_SETTINGS -> CopyStep(container, data, primary) { next() }
         SetupStep.LOOK -> LookStep(container, primary, keep) { next() }
+        SetupStep.SUBTITLES -> SubtitlesStep(container)
+        SetupStep.SPOILERS -> SpoilersStep(container, primary) { next() }
         SetupStep.WIRING -> WiringStep(container, primary) { next() }
         SetupStep.SOUND -> SoundStep(container, data.output, primary) { next() }
         SetupStep.SOUND_TIMING -> SoundTimingStep(data, primary, onCheck = { scope.launch { container.setup.finish(); onSoundTiming() } })
@@ -196,7 +202,9 @@ internal fun SetupSteps(
     // The way out of every step: on to the next (or, at the start, out of the setup altogether).
     if (step != SetupStep.DONE) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 8.dp)) {
         if (index > 0) OutlinedButton(onClick = { index-- }) { Text(stringResource(R.string.first_run_back)) }
-        OutlinedButton(onClick = {
+        // On Subtitles it's Next: what's chosen there is already saved.
+        if (step == SetupStep.SUBTITLES) Button(onClick = { next() }, modifier = Modifier.focusRequester(primary)) { Text(stringResource(R.string.first_run_next)) }
+        else OutlinedButton(onClick = {
             // Skipping the backup offer answers it as "Start fresh": nothing is pushed until it's answered.
             if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }
             if (step == SetupStep.SOUND) data.output?.let { o -> scope.launch { container.playbackSettings.update { it.copy(speakerAskLater = Speakers.askLater(it.speakerAskLater, o, System.currentTimeMillis())) } } }
@@ -310,6 +318,46 @@ private fun LookStep(container: AppContainer, primary: FocusRequester, keep: Foc
             onNext()
         }
     }
+}
+
+/** Subtitles' look, size and colour, each change shown on the sample at once; everything else is in Settings → Subtitles. */
+@Composable
+private fun SubtitlesStep(container: AppContainer) {
+    val scope = rememberCoroutineScope()
+    val settings by container.playbackSettings.settings.collectAsState(null)
+    val st = settings?.subtitleStyle ?: return
+    fun change(f: (SubtitleStyle) -> SubtitleStyle) { scope.launch { container.playbackSettings.update { it.copy(subtitleStyle = f(it.subtitleStyle)) } } }
+    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Column(Modifier.weight(0.45f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            dev.nitrate.tv.ui.settings.SubtitleLookRow(st, null, change = ::change)
+            dev.nitrate.tv.ui.settings.SubtitleSizeRow(st, ::change)
+            dev.nitrate.tv.ui.settings.SubtitleColourRow(st, ::change)
+            Text(stringResource(R.string.first_run_subtitles_later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+        }
+        dev.nitrate.tv.ui.settings.SubtitleSampleCard(st, Modifier.weight(0.55f))
+    }
+}
+
+/** Whether to hide what gives unwatched titles away, each answer with what it means; the one in use marked and focused. */
+@Composable
+private fun SpoilersStep(container: AppContainer, primary: FocusRequester, onNext: () -> Unit) {
+    val prefs = rememberStoredPrefs(container)
+    // As it stood when the step opened, so the mark doesn't jump on the way out.
+    val now = remember { prefs.hideSpoilers }
+    listOf(
+        Triple(true, R.string.first_run_spoilers_hide, R.string.first_run_spoilers_hide_detail),
+        Triple(false, R.string.first_run_spoilers_show, R.string.first_run_spoilers_show_detail),
+    ).forEach { (hide, label, detail) ->
+        ListItem(
+            selected = hide == now,
+            onClick = { container.changePrefs { it.copy(hideSpoilers = hide, spoilersAsked = true) }; onNext() },
+            headlineContent = { Text(stringResource(label), style = MaterialTheme.typography.titleLarge) },
+            supportingContent = { Text(stringResource(detail)) },
+            trailingContent = if (hide == now) ({ Text("✓") }) else null,
+            modifier = Modifier.widthIn(max = 900.dp).then(if (hide == now) Modifier.focusRequester(primary) else Modifier),
+        )
+    }
+    Text(stringResource(R.string.first_run_spoilers_later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
