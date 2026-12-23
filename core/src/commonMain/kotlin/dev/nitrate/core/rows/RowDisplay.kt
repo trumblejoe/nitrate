@@ -157,6 +157,12 @@ enum class CressidaInk(val label: Words) {
     GEOMETRY(words("cressida_geometry")),
     THORNS(words("cressida_thorns")),
     CIRCUIT(words("cressida_circuit")),
+    ;
+
+    companion object {
+        /** The designs offered first wherever one is chosen; the rest are under More designs. */
+        val RECOMMENDED = listOf(IVY, WAVES, DECO, CONSTELLATION, SONGBIRD)
+    }
 }
 
 @Serializable

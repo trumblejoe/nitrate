@@ -134,6 +134,7 @@ import dev.nitrate.mobile.ui.res.settings_screen_while_watching
 import dev.nitrate.mobile.ui.res.settings_screen_while_watching_detail
 import dev.nitrate.mobile.ui.res.settings_page_title_sound
 import dev.nitrate.mobile.ui.res.settings_page_title_advanced
+import dev.nitrate.mobile.ui.res.settings_page_title_equipment
 import dev.nitrate.mobile.ui.res.settings_page_title_subtitles
 import dev.nitrate.mobile.ui.res.settings_page_title_display
 import dev.nitrate.mobile.ui.res.settings_page_title_shown
@@ -149,6 +150,7 @@ import dev.nitrate.mobile.ui.res.settings_page_title_plugins
 /** Settings subpages, opened from the Settings tab ([SettingsPageRoute.page]). */
 enum class SettingsPage(val title: org.jetbrains.compose.resources.StringResource) {
     SOUND(Res.string.settings_page_title_sound),
+    EQUIPMENT(Res.string.settings_page_title_equipment),
     ADVANCED(Res.string.settings_page_title_advanced),
     SUBTITLES(Res.string.settings_page_title_subtitles),
     DISPLAY(Res.string.settings_page_title_display),
@@ -306,6 +308,7 @@ private fun AppLogRows(log: dev.nitrate.android.AppLog) {
 internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.SettingsPlace, page: (SettingsPage) -> Unit) {
     when (place) {
         dev.nitrate.core.settings.SettingsPlace.SOUND -> page(SettingsPage.SOUND)
+        dev.nitrate.core.settings.SettingsPlace.SOUND_EQUIPMENT -> page(SettingsPage.EQUIPMENT)
         dev.nitrate.core.settings.SettingsPlace.SOUND_ADVANCED -> page(SettingsPage.ADVANCED)
         dev.nitrate.core.settings.SettingsPlace.SUBTITLES -> page(SettingsPage.SUBTITLES)
         dev.nitrate.core.settings.SettingsPlace.DISPLAY_SHOWN -> page(SettingsPage.SHOWN)

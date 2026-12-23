@@ -524,16 +524,19 @@ class ScreenshotTest {
     /** Settings → Subtitles, smart styling: the look, typeface, sound descriptions and speaker names. */
     @Test fun subtitleSettingsSmart() = shoot("phone-subtitle-settings-smart", act = {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Speaker names"))
-        compose.onNodeWithText("Smart styling").assertExists()
+        compose.onNodeWithText("Sound descriptions").assertExists()
     }) { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
 
-    /** Settings → Subtitles: the style, then "Server burns it in" for each kind. */
+    /** Settings → Subtitles: the sample at the top, then the look. */
+    @Test fun subtitleSettings() = shoot("phone-subtitle-settings") { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
+
+    /** Picture & Sound → Advanced: "Server burns it in" for each kind but styled files. */
     @Test fun subtitleSettingsBurnIn() = shoot("phone-subtitle-settings-burn-in", setup = { c ->
         c.playbackSettings.update { it.copy(burnInSubtitles = setOf("vobsub")) }
     }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("VobSub (DVD pictures)"))
-        compose.onNodeWithText("Server burns it in").assertExists()
-    }) { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
+        compose.onNodeWithText("VobSub (DVD pictures)").assertExists()
+    }) { SettingsPageScreen(it, SettingsPage.ADVANCED) }
 
     @Test fun householdDevices() = shoot("phone-household-devices") { dev.nitrate.mobile.ui.HouseholdDevicesScreen(it) }
 
@@ -3235,6 +3238,8 @@ class ScreenshotTest {
     private object NoMeter : dev.nitrate.mobile.platform.SyncMeter {
         override suspend fun record(durationMs: Long, live: (Float, Float) -> Unit) = dev.nitrate.mobile.platform.SyncRecording(emptyList(), emptyList())
     }
+
+    @Test fun yourEquipment() = shoot("phone-your-equipment") { SettingsPageScreen(it, SettingsPage.EQUIPMENT) }
 
     @Test fun pictureAndSound() = shoot("phone-picture-and-sound") { SettingsPageScreen(it, SettingsPage.SOUND) }
 

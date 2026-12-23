@@ -184,7 +184,13 @@
     <string name="subtitle_look_saving">Saving the styled track…</string>
     <string name="subtitle_look_saved">Styled track saved beside the video.</string>
     <string name="subtitle_settings_look">Subtitle look</string>
-    <string name="subtitle_settings_look_note">Shows picked in the player keep their own look.</string>
+    <string name="subtitle_settings_look_note">A show given its own look in the player keeps it.</string>
+    <string name="short_chips_more">More  ›</string>
+    <string name="subtitle_settings_text">Text</string>
+    <string name="subtitle_settings_position">Position</string>
+    <string name="subtitle_settings_sample_note">A sample at the size it has on a widescreen film.</string>
+    <string name="subtitle_settings_styled_note">For files that carry their own fonts and colours, such as fansubs.</string>
+    <string name="subtitle_settings_styled_covered">My style only covers these files too. This applies to shows with another look chosen in the player.</string>
     <string name="subtitle_settings_sounds">Sound descriptions</string>
     <string name="subtitle_sounds_auto">Hidden, dimmed on hearing-impaired tracks</string>
     <string name="subtitle_sounds_show">Shown</string>

@@ -75,6 +75,7 @@ import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.width
+import dev.nitrate.tv.ui.rows.rowLookItems
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -226,6 +227,16 @@ class TvScreenshotTest {
             dev.nitrate.tv.ui.effects.PageThemeChoices("Movies", dev.nitrate.core.effects.PageTheme.POETRY, onPick = { picked = it })
         }
     }
+
+    /** The picker opens on the few recommended themes; More themes adds the rest and focuses the first of them. */
+    @Test fun themePickerMore() = shoot("tv-theme-picker-more", act = {
+        check(!shows("Haunted")) { "the rest wait under More" }
+        repeat(8) { if (!focusedHasText("More themes")) press("down") }
+        check(focusedHasText("More themes")) { "focused: ${focusedNodes()}" }
+        press("ok")
+        settle(400)
+        check(focusedHasText("Wild safari")) { "the first theme added has focus; focused: ${focusedNodes()}" }
+    }) { _ -> dev.nitrate.tv.ui.effects.PageThemeChoices("Movies", dev.nitrate.core.effects.PageTheme.NONE, onPick = {}) }
 
     /** Home in each app theme (Display → Theme): the same rows and cards, drawn in the theme's colours, fonts, corners and focus. */
     private fun themedHome(theme: dev.nitrate.core.look.AppTheme, arrangement: dev.nitrate.core.pages.PageArrangement) =
@@ -4705,17 +4716,31 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities)
     }
 
+    /** Your equipment: how it's connected first, then the TV, the speakers and the receiver; reached from Picture & Sound's end. */
+    @Test fun yourEquipment() = shoot("tv-your-equipment", act = {
+        check(focusedHasText("Connected")) { "the connection comes first; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.EQUIPMENT) }
+
+    /** Picture & Sound's own end: the picture's lines, then the ways to Your equipment and Advanced. */
+    @Test fun pictureAndSoundMore() {
+        var opened = false
+        shoot("tv-picture-and-sound-more", act = {
+            repeat(30) { if (!focusedHasText("Your equipment")) press("down") }
+            check(focusedHasText("Your equipment")) { "focused: ${focusedNodes()}" }
+            press("ok")
+            check(opened) { "OK opens it" }
+        }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, onEquipment = { opened = true }) }
+    }
+
     /**
-     * Drift: "Keep audio in sync" (on by default); DTS's own line (here Decode here, as the drift
+     * Drift: DTS's own line in Your equipment (here Decode here, as the drift
      * fix sets it) cycles to Pass through DTS-HD, then Core only; another format chosen to decode
      * here can go back to the receiver.
      */
     @Test fun driftSettings() = shoot("tv-drift-settings", setup = { c ->
         c.playbackSettings.update { it.copy(decodeHere = setOf("dts", "eac3")) }
     }, act = {
-        repeat(30) { if (!focusedHasText("Keep audio in sync")) press("down") }
-        check(focusedHasText("Keep audio in sync")) { "the drift line is in Picture & Sound; focused: ${focusedNodes()}" }
-        press("down")
+        repeat(30) { if (!focusedHasText("Decode here")) press("down") }
         check(focusedHasText("Decode here")) { "DTS has its own line; focused: ${focusedNodes()}" }
         press("ok")
         // The choice is saved to the device's settings and read back: give it a few frames.
@@ -4724,7 +4749,7 @@ class TvScreenshotTest {
         press("ok")
         repeat(20) { if (!focusedHasText("Core only")) { Thread.sleep(25); settle(100) } }
         check(focusedHasText("Core only")) { "then the core alone; focused: ${focusedNodes()}" }
-    }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities) }
+    }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.EQUIPMENT) }
 
     /**
      * Formats: the summary, and each sound format's choice with what will happen on Normal and with
@@ -4776,6 +4801,17 @@ class TvScreenshotTest {
         press("ok")
         repeat(20) { if (focusedHasText("drifted in 3 of 4")) { Thread.sleep(25); settle(100) } }
         check(!focusedHasText("drifted in 3 of 4")) { "taken, the offer goes; focused: ${focusedNodes()}" }
+    }) { c ->
+        dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(
+            c.playbackSettings, c.capabilities,
+            receiverOffers = { listOf(dev.nitrate.core.playback.ReceiverOffer("truehd", 1, dev.nitrate.core.words.plural("rfix_others_decode", 1, 1, "DENON-AVR", "Dolby TrueHD"))) },
+        )
+    }
+
+    /** Your equipment with a receiver on the network: what it plays is on its line. */
+    @Test fun yourEquipmentReceiver() = shoot("tv-your-equipment-receiver", setup = { c ->
+        c.playbackSettings.update { dev.nitrate.core.playback.PlaybackSettings(receiver = dev.nitrate.core.receiver.ReceiverLink(dev.nitrate.core.receiver.ReceiverBrand.DENON, "192.168.1.40", "Living Room")) }
+    }, act = {
         repeat(40) { if (!focusedHasText("Receiver on the network")) press("down") }
         check(focusedHasText("Now: DTS HD MSTR")) { "the receiver says what it plays; focused: ${focusedNodes()}" }
     }) { c ->
@@ -4783,11 +4819,7 @@ class TvScreenshotTest {
             override suspend fun signal(link: dev.nitrate.core.receiver.ReceiverLink) = dev.nitrate.core.receiver.ReceiverSignals.signal("DTS HD MSTR")
             override suspend fun find() = emptyList<dev.nitrate.core.receiver.ReceiverLink>()
         }
-        dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(
-            c.playbackSettings, c.capabilities,
-            receiverOffers = { listOf(dev.nitrate.core.playback.ReceiverOffer("truehd", 1, dev.nitrate.core.words.plural("rfix_others_decode", 1, 1, "DENON-AVR", "Dolby TrueHD"))) },
-            receivers = reader,
-        )
+        dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.EQUIPMENT, receivers = reader)
     }
 
     /** Receiver brand: found from the HDMI name, or chosen from a short list; the model typed or left out. */
@@ -5079,14 +5111,37 @@ class TvScreenshotTest {
         check(shows("Your own HE-AAC and profile 7 files")) { "the library's own files have their section" }
     }) { c -> dev.nitrate.tv.ui.settings.PlaybackTestScreen(c.playbackSettings, c.capabilities, c.server) }
 
-    /** Settings → Subtitles: "Server burns it in" for each kind, VobSub on (the playback test found it isn't drawn). */
+    /** Picture & Sound → Advanced: "Server burns it in" for each kind but styled files, VobSub on (the playback test found it isn't drawn). */
     @Test fun subtitleSettingsBurnIn() = shoot("tv-subtitle-settings-burn-in", setup = { c ->
         c.playbackSettings.update { it.copy(burnInSubtitles = setOf("vobsub")) }
     }, act = {
         compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("burn-vobsub")
         settle(300)
-        check(shows("Server burns it in")) { "the section's heading" }
+        check(!shows("ASS/SSA (styled)")) { "styled files have their one choice in Subtitles" }
         check(shows("VobSub (DVD pictures)")) { "each kind has its switch" }
+    }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED) }
+
+    /** Settings → Subtitles: the look first, the sample beside it; styled files say My style only covers them. */
+    @Test fun subtitleSettings() = shoot("tv-subtitle-settings", setup = { c -> c.playbackSettings.update { dev.nitrate.core.playback.PlaybackSettings() } }, act = {
+        check(focusedHasText("Subtitle look")) { "the look comes first" }
+        check(shows("Smart styling")) { "with its name" }
+    }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.SUBTITLES) }
+
+    /** A typeface is chosen from a list, each name in its own letters; picking closes it and keeps the page's place. */
+    @Test fun subtitleSettingsTypeface() = shoot("tv-subtitle-settings-typeface", setup = { c ->
+        c.playbackSettings.update { dev.nitrate.core.playback.PlaybackSettings(subtitleStyle = dev.nitrate.core.playback.SubtitleStyle(font = dev.nitrate.core.playback.SubtitleFont.PERIOD, sounds = dev.nitrate.core.playback.SoundDescriptions.DIM)) }
+    }, act = {
+        repeat(12) { if (!focusedHasText("Typeface")) press("down") }
+        check(focusedHasText("Typeface")) { "the typeface is reached; focused: ${focusedNodes()}" }
+        press("ok"); settle(500)
+        check(focusedHasText("Book serif (EB Garamond)")) { "the list opens on the one in use" }
+    }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.SUBTITLES) }
+
+    /** My style only, in yellow on a box: the sample draws every line alike, and one choice covers the server's burn-in of styled files. */
+    @Test fun subtitleSettingsMine() = shoot("tv-subtitle-settings-mine", setup = { c ->
+        c.playbackSettings.update { it.copy(burnInSubtitles = setOf("ass"), subtitleStyle = it.subtitleStyle.copy(look = dev.nitrate.core.playback.SubtitleLook.MINE, textColor = 0xFFFFE680, scale = 1.5f, background = dev.nitrate.core.playback.SubtitleBackground.SHADED)) }
+    }, act = {
+        check(shows("Drawn into the picture by the server")) { "the playback test's burn-in reads as this choice" }
     }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.SUBTITLES) }
 
     /** Up Next on TV, one small strip: the next episode with its countdown (the show's picture: not seen yet), the next film in a collection without. */
@@ -6672,6 +6727,26 @@ class TvScreenshotTest {
         val long = listOf("Dexter: Resurrection", "The Pendragon Cycle", "A Very Long Title for the Second Line")
         dev.nitrate.tv.ui.rows.LightningRow(r.copy(items = r.items.mapIndexed { i, it -> it.copy(name = long[i % long.size]) }), s, a)
     }
+    /** Cressida's designs in a row's settings: a few as chips, More designs adding the rest with the first of them focused. */
+    @Test fun rowSettingsInkMore() = shoot("tv-row-settings-ink", act = {
+        repeat(12) { if (!focusedHasText("Ivy")) press("down") }
+        check(focusedHasText("Ivy")) { "the designs are chips; focused: ${focusedNodes()}" }
+        repeat(4) { if (!focusedHasText("Songbird") && !focusedHasText("More designs")) press("down") }
+        repeat(4) { if (!focusedHasText("More designs")) press("right") }
+        check(focusedHasText("More designs")) { "focused: ${focusedNodes()}" }
+        press("ok")
+        settle(400)
+        check(focusedHasText("Tribal")) { "the first design added has focus; focused: ${focusedNodes()}" }
+    }) { c ->
+        val row = androidx.compose.runtime.produceState<List<dev.nitrate.core.rows.MediaRow>>(emptyList()) { value = c.server.homeRows() }.value.firstOrNull() ?: return@shoot
+        var display by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(dev.nitrate.core.rows.RowDisplay(style = dev.nitrate.core.rows.RowStyle.CRESSIDA)) }
+        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.foundation.layout.Box(Modifier.padding(48.dp).width(420.dp)) {
+            androidx.compose.foundation.lazy.LazyColumn { rowLookItems(row, display, { display = it }, first) }
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos {}; runCatching { first.requestFocus() } }
+    }
+
     @Test fun cressidaRow() = artRow("tv-row-cressida") { r, s, a -> dev.nitrate.tv.ui.rows.CressidaRow(r, s, a) }
 
     @Test fun cressidaDragonRow() = shoot("tv-row-cressida-dragon") { c ->

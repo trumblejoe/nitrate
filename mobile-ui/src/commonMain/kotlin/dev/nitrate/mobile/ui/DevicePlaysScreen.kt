@@ -75,7 +75,7 @@ fun DevicePlaysScreen(
             items(inGroup, key = { it.id }) { r ->
                 ListItem(
                     modifier = Modifier.clickable {
-                        if (r.fix == null) openSettings(if (r.group == DevicePlays.Group.SUBTITLES) SettingsPage.SUBTITLES else SettingsPage.ADVANCED)
+                        if (r.fix == null) openSettings(if (DevicePlays.setInSubtitles(r)) SettingsPage.SUBTITLES else SettingsPage.ADVANCED)
                     },
                     headlineContent = { Text((if (r.disagreement != null) "⚠ " else "") + r.name.text()) },
                     supportingContent = {

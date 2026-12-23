@@ -46,6 +46,9 @@ object DevicePlays {
     fun rows(caps: DeviceCapabilities, settings: PlaybackSettings): List<Row> =
         picture(caps, settings) + listOfNotNull(h264Profiles(caps, settings), interlaced(caps, settings)) + hdr(caps, settings) + sound(caps, settings) + subtitles(caps, settings)
 
+    /** Whether [row]'s choice is on the Subtitles page (styled files); the other kinds the server draws in are under Advanced. */
+    fun setInSubtitles(row: Row): Boolean = row.id == subtitleId(SubtitleKind.ASS)
+
     /** A subtitle row's id ("sub:pgs"). */
     fun subtitleId(kind: SubtitleKind) = "sub:${kind.id}"
 

@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
 @Serializable object SettingsRoute
 @Serializable object SettingsHubRoute
 @Serializable object AdvancedPlaybackRoute
+@Serializable object EquipmentRoute
 @Serializable object SubtitleSettingsRoute
 @Serializable object WhileWatchingRoute
 @Serializable object PrerollSettingsRoute

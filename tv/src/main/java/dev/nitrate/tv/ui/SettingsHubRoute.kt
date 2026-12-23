@@ -186,6 +186,7 @@ internal fun androidx.navigation.NavHostController.openSettingsPlace(place: dev.
     val nav = this
     when (place) {
         dev.nitrate.core.settings.SettingsPlace.SOUND -> nav.navigate(SettingsRoute)
+        dev.nitrate.core.settings.SettingsPlace.SOUND_EQUIPMENT -> nav.navigate(EquipmentRoute)
         dev.nitrate.core.settings.SettingsPlace.SOUND_ADVANCED -> nav.navigate(AdvancedPlaybackRoute)
         dev.nitrate.core.settings.SettingsPlace.SUBTITLES -> nav.navigate(SubtitleSettingsRoute)
         dev.nitrate.core.settings.SettingsPlace.DISPLAY, dev.nitrate.core.settings.SettingsPlace.DISPLAY_LAYOUT -> nav.navigate(DisplaySettingsRoute)

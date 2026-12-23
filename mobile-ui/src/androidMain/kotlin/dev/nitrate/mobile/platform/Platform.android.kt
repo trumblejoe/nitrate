@@ -213,3 +213,16 @@ actual fun rememberScreenReaderOn(): Boolean {
     }
     return on.value
 }
+
+@androidx.compose.runtime.Composable
+actual fun subtitleFont(font: dev.nitrate.core.playback.SubtitleFont?): androidx.compose.ui.text.font.FontFamily? {
+    val assets = androidx.compose.ui.platform.LocalContext.current.assets
+    return androidx.compose.runtime.remember(font) {
+        val files = font?.files.orEmpty().takeIf { it.size == 2 } ?: return@remember null
+        fun face(name: String, style: androidx.compose.ui.text.font.FontStyle) =
+            androidx.compose.ui.text.font.Font("${dev.nitrate.core.playback.SubtitleFont.FOLDER}/$name", assets, style = style)
+        runCatching {
+            androidx.compose.ui.text.font.FontFamily(face(files[0], androidx.compose.ui.text.font.FontStyle.Normal), face(files[1], androidx.compose.ui.text.font.FontStyle.Italic))
+        }.getOrNull()
+    }
+}

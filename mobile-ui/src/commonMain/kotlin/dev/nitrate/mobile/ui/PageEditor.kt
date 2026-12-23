@@ -309,7 +309,7 @@ private fun EntryDialog(
                 if (style == RowStyle.CRESSIDA) {
                     Text(stringResource(Res.string.page_editor_ink), style = MaterialTheme.typography.titleSmall)
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        dev.nitrate.core.rows.CressidaInk.entries.forEach { i -> FilterChip(selected = ink == i, onClick = { ink = i }, label = { Text(i.label.text()) }) }
+                        ShortChips(dev.nitrate.core.rows.CressidaInk.entries, dev.nitrate.core.rows.CressidaInk.RECOMMENDED, ink, { it.label.text() }) { ink = it }
                     }
                     TextButton(onClick = { colouring = true }) { Text(stringResource(Res.string.page_editor_ink_colour, inkColours.inkColourLabel())) }
                 }

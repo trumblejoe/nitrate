@@ -466,7 +466,7 @@
     <string name="first_run_setup_done_copy">Copying another device's settings</string>
     <string name="first_run_setup_done_copy_where">Settings → Device backup</string>
     <string name="first_run_setup_done_speakers">Your speakers</string>
-    <string name="first_run_setup_done_speakers_where">Settings → Picture &amp; Sound</string>
+    <string name="first_run_setup_done_speakers_where">Settings → Picture &amp; Sound → Your equipment</string>
     <string name="first_run_setup_done_checks">Checks, and when to run them again</string>
     <string name="first_run_setup_done_checks_where">Settings → Tools → Checkup</string>
     <string name="first_run_setup_done_setup">This setup</string>

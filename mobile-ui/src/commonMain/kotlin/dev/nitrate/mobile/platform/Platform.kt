@@ -197,3 +197,7 @@ expect val playsThemeVideos: Boolean
 /** A theme video playing silently on a loop, cropped to fill [modifier]; [onShown] at its first frame, [onFailed] when it can't play. */
 @androidx.compose.runtime.Composable
 expect fun ThemeVideoSurface(video: dev.nitrate.android.themes.ThemeVideo, modifier: androidx.compose.ui.Modifier, onShown: () -> Unit, onFailed: () -> Unit)
+
+/** A subtitle typeface as this app ships it, for showing it in Settings; null where it has none of its own (or it can't be read). */
+@Composable
+expect fun subtitleFont(font: dev.nitrate.core.playback.SubtitleFont?): androidx.compose.ui.text.font.FontFamily?

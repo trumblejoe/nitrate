@@ -74,9 +74,10 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Writing** | Settings → Your watching → Writing; the offline screen; the player's "Write" | Writing tab; the player's "Write beside the video"; the offline screen |
 | **Switch user** | Menu stop "Switch user"; the account panel (Switch user, and each other user in one press); Settings "Switch user"; hold OK on Switch user → quick switch (a shortcut) | Settings "Switch user"; startup "Who's watching?" |
 | **Server addresses** | Settings "Server addresses"; offline screen "Server addresses" | Settings "Server addresses"; offline screen "Server addresses" |
-| **Picture & Sound** | Settings; Checkup's "Speakers" and audio output lines | Settings; Checkup's "Speakers" |
+| **Picture & Sound** | Settings; Checkup's audio output lines | Settings |
+| **Your equipment** (connection, TV, speakers, receiver) | Picture & Sound → "Your equipment"; Checkup's "Speakers" | The same two |
 | **Advanced playback** | Picture & Sound → "Advanced"; What this device plays → a format | The same two |
-| **Speakers** | The start-up prompt; Picture & Sound; the player's More → Speakers; Checkup "Speakers" | The prompt; Picture & Sound; Checkup |
+| **Speakers** | The start-up prompt; Picture & Sound → Your equipment; the player's More → Speakers; Checkup "Speakers" | The prompt; Picture & Sound → Your equipment; Checkup |
 | **Subtitle look** | Settings → Subtitles (everything); player More → "Subtitle look for this show" | The same |
 | **Checkup** (every check of this device) | Settings → Tools; the dot on Settings and the avatar while checks are due | Settings → Tools |
 | **Your setup** | Checkup's "Your setup" line | — |

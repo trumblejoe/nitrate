@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,9 +127,19 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                 item { captionChoice(display, onChange) }
                 if (display.style == RowStyle.CRESSIDA) {
                     item {
-                        ChoiceItem(stringResource(R.string.row_settings_dialog_ink), display.ink.label.text()) {
-                            val inks = dev.nitrate.core.rows.CressidaInk.entries
-                            onChange(display.copy(ink = inks[(display.ink.ordinal + 1) % inks.size]))
+                        androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.row_settings_dialog_ink))
+                            // Coming from another line, focus goes to the design in use.
+                            val inUse = remember { FocusRequester() }
+                            androidx.compose.foundation.layout.FlowRow(
+                                modifier = Modifier.focusRestorer(inUse).focusGroup(),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                            ) {
+                                dev.nitrate.tv.ui.library.ShortChoices(
+                                    dev.nitrate.core.rows.CressidaInk.entries, dev.nitrate.core.rows.CressidaInk.RECOMMENDED, display.ink,
+                                    stringResource(R.string.row_settings_dialog_ink_more), inUse, { it.label.text() },
+                                ) { onChange(display.copy(ink = it)) }
+                            }
                         }
                     }
                     item {

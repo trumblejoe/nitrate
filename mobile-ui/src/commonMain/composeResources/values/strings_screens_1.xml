@@ -4,13 +4,16 @@
     <string name="settings_pages_back">Back</string>
     <string name="settings_pages_heading_suggestions">Suggestions</string>
     <string name="settings_pages_heading_audio">Audio</string>
-    <string name="settings_pages_heading_sync">Sync</string>
+    <string name="settings_pages_heading_speakers">Speakers and receiver</string>
+    <string name="settings_pages_heading_more">More</string>
+    <string name="settings_pages_equipment_detail">Speakers · receiver · display</string>
     <string name="settings_pages_heading_player">Player</string>
-    <string name="settings_pages_heading_streaming">Streaming</string>
+    <string name="settings_pages_heading_streaming">Streaming quality</string>
     <string name="settings_pages_heading_picture">Picture</string>
     <string name="settings_pages_heading_troubleshooting">Troubleshooting</string>
     <string name="settings_pages_heading_formats">Formats</string>
     <string name="settings_pages_heading_burn_in">Server burns it in</string>
+    <string name="settings_pages_burn_in_note">For a kind of subtitles this device does not draw. Styled files (ASS/SSA) are set in Subtitles.</string>
     <string name="settings_pages_heading_server_account">Your server account</string>
     <string name="settings_pages_heading_all_devices">All your devices</string>
     <string name="settings_pages_heading_this_device">This device only</string>
@@ -152,7 +155,6 @@
     <string name="settings_pages_remote_none_detail">Open Nitrate or Jellyfin on your TV</string>
     <string name="settings_pages_remote_device">Device</string>
     <string name="settings_pages_remote_playing">Playing %1$s</string>
-    <string name="settings_pages_subtitle_preview">This is how subtitles will look.</string>
     <string name="settings_pages_subtitle_size">Size</string>
     <string name="settings_pages_subtitle_colour">Colour</string>
     <string name="settings_pages_subtitle_background">Background</string>
@@ -779,6 +781,7 @@
 
     <!-- Each Settings page's heading (SettingsPage.title). -->
     <string name="settings_page_title_sound">Picture &amp; Sound</string>
+    <string name="settings_page_title_equipment">Your equipment</string>
     <string name="settings_page_title_advanced">Picture &amp; Sound: Advanced</string>
     <string name="settings_page_title_subtitles">Subtitles</string>
     <string name="settings_page_title_display">Display</string>

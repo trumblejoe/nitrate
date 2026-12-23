@@ -319,3 +319,15 @@ actual fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplayS
 // The JVM has no portable way to ask, so it is taken as on: the desktop's pages never hide their words.
 @Composable
 actual fun rememberScreenReaderOn(): Boolean = true
+
+@androidx.compose.runtime.Composable
+actual fun subtitleFont(font: dev.nitrate.core.playback.SubtitleFont?): androidx.compose.ui.text.font.FontFamily? = androidx.compose.runtime.remember(font) {
+    val files = font?.files.orEmpty().takeIf { it.size == 2 } ?: return@remember null
+    val loader = dev.nitrate.mobile.ui.DesktopSubtitleFonts::class.java.classLoader
+    runCatching {
+        fun face(name: String, style: androidx.compose.ui.text.font.FontStyle) = androidx.compose.ui.text.platform.Font(
+            name, loader.getResourceAsStream("${dev.nitrate.core.playback.SubtitleFont.FOLDER}/$name")!!.use { it.readBytes() }, style = style,
+        )
+        androidx.compose.ui.text.font.FontFamily(face(files[0], androidx.compose.ui.text.font.FontStyle.Normal), face(files[1], androidx.compose.ui.text.font.FontStyle.Italic))
+    }.getOrNull()
+}

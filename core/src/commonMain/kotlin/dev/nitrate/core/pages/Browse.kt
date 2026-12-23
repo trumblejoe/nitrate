@@ -59,7 +59,7 @@ enum class BrowseView(val label: Words, val tvOnly: Boolean = false, val columnC
 
         /** The views to choose from, the recommended ones first: until [all] are asked for, only those and the [current] one. */
         fun choices(tv: Boolean, current: BrowseView?, all: Boolean): List<BrowseView> =
-            (RECOMMENDED + entries.filter { it !in RECOMMENDED && (all || it == current) }).filter { tv || !it.tvOnly }
+            shortList(entries.filter { tv || !it.tvOnly }, RECOMMENDED, current, all)
     }
 
     /** The grid's own column count (album covers are square, so fit more). */

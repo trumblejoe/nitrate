@@ -101,7 +101,7 @@ fun CheckupScreen(actions: AppActions) {
         if (items.isNotEmpty()) group(groupThisDevice)
         items(items, key = { it.part.id }) { item ->
             ListItem(
-                modifier = Modifier.clickable { if (item.part == CheckupPart.SPEAKERS) openSettings(SettingsPage.SOUND) },
+                modifier = Modifier.clickable { if (item.part == CheckupPart.SPEAKERS) openSettings(SettingsPage.EQUIPMENT) },
                 headlineContent = { Text(item.part.title.text()) },
                 supportingContent = { Text(item.reasons.ifEmpty { listOf(item.part.covers) }.joined().text()) },
                 trailingContent = { Text(if (item.due) item.state.label.text() else "›", color = MaterialTheme.colorScheme.primary) },

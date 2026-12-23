@@ -448,7 +448,7 @@
     <string name="first_run_what_connected">What is connected to %1$s?</string>
     <string name="first_run_wiring_found">Found %1$s: %2$s</string>
     <string name="first_run_wiring_choose">Choose how this box is plugged in</string>
-    <string name="first_run_no_hdr_warning">Warning: no HDR reaches the TV right now · fix it in Settings → Picture &amp; Sound → How to set it up</string>
+    <string name="first_run_no_hdr_warning">Warning: no HDR reaches the TV right now · fix it in Settings → Picture &amp; Sound → Your equipment → How to set it up</string>
     <string name="first_run_hdr_reaches">%1$s reaches the TV · choose how this box is plugged in</string>
     <string name="first_run_timing_intro">Audio sent untouched to a receiver drifts out of sync on some devices.</string>
     <string name="first_run_timing_detail">%1$s · about %2$d min · plays audio from your library</string>
@@ -459,7 +459,7 @@
     <string name="first_run_tidy_up">Tidy up</string>
     <string name="first_run_keep_as_is">Keep it as it is</string>
     <string name="first_run_your_setup">Your setup</string>
-    <string name="first_run_change_later">Change any of it later: Settings → Picture &amp; Sound → Your setup · this setup: Settings → Set up this device again</string>
+    <string name="first_run_change_later">Change any of it later: Settings → Picture &amp; Sound → Your equipment · this setup: Settings → Set up this device again</string>
     <string name="first_run_with_phone">With your phone: fewer questions, and audio sync is timed · Settings → Tools → Checkup → %1$s</string>
     <string name="first_run_run_checks">Run the checks now (%1$d, about %2$d min)</string>
     <string name="first_run_later">Later</string>

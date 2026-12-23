@@ -18,10 +18,9 @@ import dev.nitrate.mobile.ui.res.settings_pages_look_play
 import dev.nitrate.mobile.ui.res.settings_pages_row_titles
 import dev.nitrate.mobile.ui.res.settings_pages_row_titles_detail
 import dev.nitrate.mobile.ui.res.settings_pages_show_layout
-import dev.nitrate.mobile.ui.res.settings_pages_subtitle_in_bars
-import dev.nitrate.mobile.ui.res.settings_pages_subtitle_in_bars_note
 import dev.nitrate.mobile.ui.res.settings_pages_home_opens
 import dev.nitrate.mobile.ui.res.settings_pages_season_layout
+import dev.nitrate.mobile.ui.res.settings_pages_burn_in_note
 import dev.nitrate.mobile.ui.res.settings_pages_theme
 import dev.nitrate.mobile.ui.res.settings_pages_theme_detail
 import dev.nitrate.mobile.ui.res.settings_theme_glass
@@ -34,30 +33,6 @@ import dev.nitrate.mobile.ui.res.settings_theme_signal
 import dev.nitrate.mobile.ui.res.settings_theme_drench
 import dev.nitrate.mobile.ui.res.settings_theme_velvet
 import dev.nitrate.mobile.ui.res.settings_theme_poster_board
-import dev.nitrate.mobile.ui.res.subtitle_settings_smart_note
-import dev.nitrate.mobile.ui.res.subtitle_speakers_hide
-import dev.nitrate.mobile.ui.res.subtitle_speakers_show
-import dev.nitrate.mobile.ui.res.subtitle_settings_speakers
-import dev.nitrate.mobile.ui.res.subtitle_sounds_hide
-import dev.nitrate.mobile.ui.res.subtitle_sounds_dim
-import dev.nitrate.mobile.ui.res.subtitle_sounds_auto
-import dev.nitrate.mobile.ui.res.subtitle_sounds_show
-import dev.nitrate.mobile.ui.res.subtitle_settings_sounds
-import dev.nitrate.mobile.ui.res.subtitle_font_typewriter
-import dev.nitrate.mobile.ui.res.subtitle_font_condensed
-import dev.nitrate.mobile.ui.res.subtitle_font_rounded
-import dev.nitrate.mobile.ui.res.subtitle_font_technical
-import dev.nitrate.mobile.ui.res.subtitle_font_period
-import dev.nitrate.mobile.ui.res.subtitle_font_serif
-import dev.nitrate.mobile.ui.res.subtitle_font_sans
-import dev.nitrate.mobile.ui.res.subtitle_font_auto
-import dev.nitrate.mobile.ui.res.subtitle_settings_font
-import dev.nitrate.mobile.ui.res.subtitle_settings_look_note
-import dev.nitrate.mobile.ui.res.subtitle_look_smart_mine
-import dev.nitrate.mobile.ui.res.subtitle_look_mine
-import dev.nitrate.mobile.ui.res.subtitle_look_file
-import dev.nitrate.mobile.ui.res.subtitle_look_smart
-import dev.nitrate.mobile.ui.res.subtitle_settings_look
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.selection.toggleable
@@ -193,7 +168,10 @@ import dev.nitrate.mobile.ui.res.settings_pages_heading_player
 import dev.nitrate.mobile.ui.res.settings_pages_heading_server_account
 import dev.nitrate.mobile.ui.res.settings_pages_heading_streaming
 import dev.nitrate.mobile.ui.res.settings_pages_heading_suggestions
-import dev.nitrate.mobile.ui.res.settings_pages_heading_sync
+import dev.nitrate.mobile.ui.res.settings_pages_heading_speakers
+import dev.nitrate.mobile.ui.res.settings_pages_heading_more
+import dev.nitrate.mobile.ui.res.settings_page_title_equipment
+import dev.nitrate.mobile.ui.res.settings_pages_equipment_detail
 import dev.nitrate.mobile.ui.res.settings_pages_heading_this_device
 import dev.nitrate.mobile.ui.res.settings_pages_heading_troubleshooting
 import dev.nitrate.mobile.ui.res.settings_pages_hide_spoilers
@@ -287,13 +265,6 @@ import dev.nitrate.mobile.ui.res.settings_pages_sound
 import dev.nitrate.mobile.ui.res.settings_pages_spot_missing_episodes
 import dev.nitrate.mobile.ui.res.settings_pages_still_watching
 import dev.nitrate.mobile.ui.res.settings_pages_still_watching_detail
-import dev.nitrate.mobile.ui.res.settings_pages_subtitle_background
-import dev.nitrate.mobile.ui.res.settings_pages_subtitle_colour
-import dev.nitrate.mobile.ui.res.settings_pages_subtitle_edges
-import dev.nitrate.mobile.ui.res.settings_pages_subtitle_height
-import dev.nitrate.mobile.ui.res.settings_pages_subtitle_preview
-import dev.nitrate.mobile.ui.res.settings_pages_subtitle_size
-import dev.nitrate.mobile.ui.res.settings_pages_subtitle_styled
 import dev.nitrate.mobile.ui.res.settings_pages_swipe_controls
 import dev.nitrate.mobile.ui.res.settings_pages_swipe_controls_detail
 import dev.nitrate.mobile.ui.res.settings_pages_sync_scripts_with
@@ -343,7 +314,8 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
     val pane = LocalSettingsPane.current
     val headingSuggestions = stringResource(Res.string.settings_pages_heading_suggestions)
     val headingAudio = stringResource(Res.string.settings_pages_heading_audio)
-    val headingSync = stringResource(Res.string.settings_pages_heading_sync)
+    val headingSpeakers = stringResource(Res.string.settings_pages_heading_speakers)
+    val headingMore = stringResource(Res.string.settings_pages_heading_more)
     val headingPlayer = stringResource(Res.string.settings_pages_heading_player)
     val headingStreaming = stringResource(Res.string.settings_pages_heading_streaming)
     val headingPicture = stringResource(Res.string.settings_pages_heading_picture)
@@ -370,8 +342,6 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
         when (page) {
             SettingsPage.SOUND -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
-                // On a computer that reads the display's HDMI report: Your setup's verdicts first.
-                item { YourSetupSection(c, playback, updatePlayback) }
                 // Suggestions first, only when there are some: what real plays showed (PlayTrouble), a fix
                 // offered, never applied by itself.
                 val troubles = dev.nitrate.core.playback.PlayTrouble.suggestions(playback, caps.nitrateDecodes)
@@ -429,31 +399,6 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     )
                 }
                 item {
-                    // A computer knows its output only through the HDMI report (its receiver or TV).
-                    SpeakersSettings(playback, rememberOutputOrHdmi(c), updatePlayback)
-                }
-                // The receiver or soundbar's model, on outputs that can carry surround (HDMI, USB…).
-                item {
-                    val output = rememberOutputOrHdmi(c)
-                    output?.takeIf { !it.kind.stereoOnly }?.let { ReceiverModelLine(playback, it, updatePlayback, found = { c.receivers.devices() }) }
-                }
-                item {
-                    // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
-                    ListItem(
-                        headlineContent = { Text(stringResource(Res.string.settings_pages_music_loudness)) },
-                        supportingContent = {
-                            Column {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    dev.nitrate.core.music.Levelling.entries.forEach { l ->
-                                        FilterChip(playback.levelling == l, { updatePlayback { it.copy(levelling = l) } }, label = { Text(l.label.text()) })
-                                    }
-                                }
-                            }
-                        },
-                    )
-                }
-                heading(headingSync)
-                item {
                     ListItem(
                         headlineContent = { Text(stringResource(Res.string.settings_pages_audio_sync)) },
                         supportingContent = {
@@ -472,6 +417,63 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     )
                 }
                 item { Toggle(stringResource(Res.string.settings_pages_keep_audio_in_sync), null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
+                item {
+                    // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
+                    ListItem(
+                        headlineContent = { Text(stringResource(Res.string.settings_pages_music_loudness)) },
+                        supportingContent = {
+                            Column {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    dev.nitrate.core.music.Levelling.entries.forEach { l ->
+                                        FilterChip(playback.levelling == l, { updatePlayback { it.copy(levelling = l) } }, label = { Text(l.label.text()) })
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+                heading(headingStreaming)
+                item {
+                    Choice(stringResource(Res.string.settings_pages_quality_home), formatBitrate(playback.maxBitrate).text()) {
+                        val list = PlaybackSettings.BITRATES
+                        updatePlayback { it.copy(maxBitrate = list[(list.indexOf(it.maxBitrate) + 1).mod(list.size)]) }
+                    }
+                }
+                item {
+                    Choice(stringResource(Res.string.settings_pages_quality_away), formatBitrate(playback.awayMaxBitrate).text(), stringResource(Res.string.settings_pages_quality_away_detail)) {
+                        val list = PlaybackSettings.AWAY_BITRATES
+                        updatePlayback { it.copy(awayMaxBitrate = list[(list.indexOf(it.awayMaxBitrate) + 1).mod(list.size)]) }
+                    }
+                }
+                if (dev.nitrate.mobile.platform.hasMobileData) item {
+                    Choice(stringResource(Res.string.settings_pages_quality_mobile), formatBitrate(playback.mobileMaxBitrate).text()) {
+                        val list = PlaybackSettings.MOBILE_BITRATES
+                        updatePlayback { it.copy(mobileMaxBitrate = list[(list.indexOf(it.mobileMaxBitrate) + 1).mod(list.size)]) }
+                    }
+                }
+                item { Toggle(stringResource(Res.string.settings_pages_auto_lower_quality), null, playback.autoLowerQuality) { v -> updatePlayback { it.copy(autoLowerQuality = v) } } }
+                heading(headingPlayer)
+                item { Toggle(stringResource(Res.string.settings_pages_background_audio), null, playback.backgroundAudio) { v -> updatePlayback { it.copy(backgroundAudio = v) } } }
+                item { Toggle(stringResource(Res.string.settings_pages_picture_in_picture), null, playback.pictureInPicture) { v -> updatePlayback { it.copy(pictureInPicture = v) } } }
+                item { Toggle(stringResource(Res.string.settings_pages_swipe_controls), stringResource(Res.string.settings_pages_swipe_controls_detail), playback.swipeControls) { v -> updatePlayback { it.copy(swipeControls = v) } } }
+                heading(headingMore)
+                item { Link(stringResource(Res.string.settings_page_title_equipment), stringResource(Res.string.settings_pages_equipment_detail)) { pane?.invoke(SettingsPage.EQUIPMENT) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.EQUIPMENT.name)) } }
+                item { Link(stringResource(Res.string.settings_pages_advanced), stringResource(Res.string.settings_pages_advanced_detail)) { pane?.invoke(SettingsPage.ADVANCED) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.ADVANCED.name)) } }
+            }
+            SettingsPage.EQUIPMENT -> {
+                item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
+                // On a computer that reads the display's HDMI report: Your setup's verdicts first.
+                item { YourSetupSection(c, playback, updatePlayback) }
+                heading(headingSpeakers)
+                item {
+                    // A computer knows its output only through the HDMI report (its receiver or TV).
+                    SpeakersSettings(playback, rememberOutputOrHdmi(c), updatePlayback)
+                }
+                // The receiver or soundbar's model, on outputs that can carry surround (HDMI, USB…).
+                item {
+                    val output = rememberOutputOrHdmi(c)
+                    output?.takeIf { !it.kind.stereoOnly }?.let { ReceiverModelLine(playback, it, updatePlayback, found = { c.receivers.devices() }) }
+                }
                 // What the HDMI device or display says of itself, where this device can read its EDID (computers; some boxes).
                 item {
                     val platform = c.platform
@@ -494,31 +496,6 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     val o = playback.dtsOutput
                     Choice("DTS", o.label.text()) { updatePlayback { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
                 }
-                heading(headingPlayer)
-                item { Toggle(stringResource(Res.string.settings_pages_background_audio), null, playback.backgroundAudio) { v -> updatePlayback { it.copy(backgroundAudio = v) } } }
-                item { Toggle(stringResource(Res.string.settings_pages_picture_in_picture), null, playback.pictureInPicture) { v -> updatePlayback { it.copy(pictureInPicture = v) } } }
-                item { Toggle(stringResource(Res.string.settings_pages_swipe_controls), stringResource(Res.string.settings_pages_swipe_controls_detail), playback.swipeControls) { v -> updatePlayback { it.copy(swipeControls = v) } } }
-                heading(headingStreaming)
-                item {
-                    Choice(stringResource(Res.string.settings_pages_quality_home), formatBitrate(playback.maxBitrate).text()) {
-                        val list = PlaybackSettings.BITRATES
-                        updatePlayback { it.copy(maxBitrate = list[(list.indexOf(it.maxBitrate) + 1).mod(list.size)]) }
-                    }
-                }
-                item {
-                    Choice(stringResource(Res.string.settings_pages_quality_away), formatBitrate(playback.awayMaxBitrate).text(), stringResource(Res.string.settings_pages_quality_away_detail)) {
-                        val list = PlaybackSettings.AWAY_BITRATES
-                        updatePlayback { it.copy(awayMaxBitrate = list[(list.indexOf(it.awayMaxBitrate) + 1).mod(list.size)]) }
-                    }
-                }
-                if (dev.nitrate.mobile.platform.hasMobileData) item {
-                    Choice(stringResource(Res.string.settings_pages_quality_mobile), formatBitrate(playback.mobileMaxBitrate).text()) {
-                        val list = PlaybackSettings.MOBILE_BITRATES
-                        updatePlayback { it.copy(mobileMaxBitrate = list[(list.indexOf(it.mobileMaxBitrate) + 1).mod(list.size)]) }
-                    }
-                }
-                item { Toggle(stringResource(Res.string.settings_pages_auto_lower_quality), null, playback.autoLowerQuality) { v -> updatePlayback { it.copy(autoLowerQuality = v) } } }
-                item { Link(stringResource(Res.string.settings_pages_advanced), stringResource(Res.string.settings_pages_advanced_detail)) { pane?.invoke(SettingsPage.ADVANCED) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.ADVANCED.name)) } }
             }
             SettingsPage.ADVANCED -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
@@ -550,6 +527,14 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         updatePlayback { it.copy(convertSize = all[(it.convertSize.ordinal + 1) % all.size]) }
                     }
                 }
+                // A kind this device doesn't draw: the server draws it into the picture (the TV's playback test offers it).
+                heading(headingBurnIn)
+                item(key = "burn-note") { Text(stringResource(Res.string.settings_pages_burn_in_note), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(dev.nitrate.core.playback.SubtitleKind.entries.filter { it != dev.nitrate.core.playback.SubtitleKind.ASS }, key = { "burn-${it.id}" }) { kind ->
+                    Toggle(kind.label, null, kind.id in playback.burnInSubtitles) { on ->
+                        updatePlayback { it.copy(burnInSubtitles = if (on) it.burnInSubtitles + kind.id else it.burnInSubtitles - kind.id) }
+                    }
+                }
                 heading(headingFormats)
                 val pictureCaps = CapabilityRules.videoCodecs(caps, playback) + listOfNotNull(CapabilityRules.h264Profiles(caps, playback)) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback))
                 val audioCaps = CapabilityRules.audioCodecs(caps, playback)
@@ -574,14 +559,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
             }
             SettingsPage.SUBTITLES -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
-                item { SubtitleStyleEditor(playback.subtitleStyle) { st -> updatePlayback { it.copy(subtitleStyle = st) } } }
-                // A kind this device doesn't draw: the server draws it into the picture (the TV's playback test offers it).
-                heading(headingBurnIn)
-                items(dev.nitrate.core.playback.SubtitleKind.entries, key = { "burn-${it.id}" }) { kind ->
-                    Toggle(kind.label, null, kind.id in playback.burnInSubtitles) { on ->
-                        updatePlayback { it.copy(burnInSubtitles = if (on) it.burnInSubtitles + kind.id else it.burnInSubtitles - kind.id) }
-                    }
-                }
+                subtitleSettings(playback, updatePlayback)
             }
             SettingsPage.DISPLAY -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profile) }
@@ -1152,96 +1130,6 @@ internal fun RemoteTargets(actions: AppActions) {
                 )
             }
         }
-    }
-}
-
-/** Size, colour, background, edges and position of subtitles, with a preview. */
-@Composable
-internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle, onChange: (dev.nitrate.core.playback.SubtitleStyle) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.fillMaxWidth().height(90.dp).clip(MaterialTheme.shapes.medium).background(Color(0xFF2B3240)), Alignment.BottomCenter) {
-            val bg = when (style.background) {
-                dev.nitrate.core.playback.SubtitleBackground.NONE -> Color.Transparent
-                dev.nitrate.core.playback.SubtitleBackground.SHADED -> Color(0x99000000)
-                dev.nitrate.core.playback.SubtitleBackground.SOLID -> Color.Black
-            }
-            Text(
-                stringResource(Res.string.settings_pages_subtitle_preview),
-                color = Color(style.textColor),
-                fontSize = (16 * style.scale).sp,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    shadow = if (style.edge != dev.nitrate.core.playback.SubtitleEdge.NONE) androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(2f, 2f), if (style.edge == dev.nitrate.core.playback.SubtitleEdge.OUTLINE) 2f else 6f) else null,
-                ),
-                modifier = Modifier.padding(bottom = (style.bottomMargin * 90).dp).background(bg).padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-        }
-        Text(stringResource(Res.string.settings_pages_subtitle_size), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.playback.SubtitleStyle.SCALES.forEach { sc -> FilterChip(selected = style.scale == sc, onClick = { onChange(style.copy(scale = sc)) }, label = { Text("${(sc * 100).toInt()}%") }) }
-        }
-        Text(stringResource(Res.string.settings_pages_subtitle_colour), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.playback.SubtitleStyle.COLORS.forEach { (c, name) ->
-                FilterChip(selected = style.textColor == c, onClick = { onChange(style.copy(textColor = c)) }, label = { Text(name.text()) },
-                    leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(c))) })
-            }
-        }
-        Text(stringResource(Res.string.settings_pages_subtitle_background), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.playback.SubtitleBackground.entries.forEach { b -> FilterChip(selected = style.background == b, onClick = { onChange(style.copy(background = b)) }, label = { Text(b.label.text()) }) }
-        }
-        Text(stringResource(Res.string.settings_pages_subtitle_edges), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.playback.SubtitleEdge.entries.forEach { e -> FilterChip(selected = style.edge == e, onClick = { onChange(style.copy(edge = e)) }, label = { Text(e.label.text()) }) }
-        }
-        Text(stringResource(Res.string.settings_pages_subtitle_height), style = MaterialTheme.typography.titleSmall)
-        androidx.compose.material3.Slider(value = style.bottomMargin, onValueChange = { onChange(style.copy(bottomMargin = it)) }, valueRange = 0f..0.3f)
-        Toggle(stringResource(Res.string.settings_pages_subtitle_in_bars), stringResource(Res.string.settings_pages_subtitle_in_bars_note), style.inBars) { onChange(style.copy(inBars = it)) }
-        Text(stringResource(Res.string.settings_pages_subtitle_styled), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.playback.StyledSubtitles.entries.forEach { s -> FilterChip(selected = style.styled == s, onClick = { onChange(style.copy(styled = s)) }, label = { Text(s.label.text()) }) }
-        }
-        // Smart styling: the default look, the typeface, and what the smart looks do with sound descriptions and names.
-        Text(stringResource(Res.string.subtitle_settings_look), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                dev.nitrate.core.playback.SubtitleLook.SMART to Res.string.subtitle_look_smart,
-                dev.nitrate.core.playback.SubtitleLook.FILE to Res.string.subtitle_look_file,
-                dev.nitrate.core.playback.SubtitleLook.MINE to Res.string.subtitle_look_mine,
-                dev.nitrate.core.playback.SubtitleLook.SMART_MINE to Res.string.subtitle_look_smart_mine,
-            ).forEach { (look, name) -> FilterChip(selected = style.look == look, onClick = { onChange(style.copy(look = look)) }, label = { Text(stringResource(name)) }) }
-        }
-        Text(stringResource(Res.string.subtitle_settings_look_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(Res.string.subtitle_settings_font), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                dev.nitrate.core.playback.SubtitleFont.AUTO to Res.string.subtitle_font_auto,
-                dev.nitrate.core.playback.SubtitleFont.SANS to Res.string.subtitle_font_sans,
-                dev.nitrate.core.playback.SubtitleFont.SERIF to Res.string.subtitle_font_serif,
-                dev.nitrate.core.playback.SubtitleFont.PERIOD to Res.string.subtitle_font_period,
-                dev.nitrate.core.playback.SubtitleFont.TECHNICAL to Res.string.subtitle_font_technical,
-                dev.nitrate.core.playback.SubtitleFont.ROUNDED to Res.string.subtitle_font_rounded,
-                dev.nitrate.core.playback.SubtitleFont.CONDENSED to Res.string.subtitle_font_condensed,
-                dev.nitrate.core.playback.SubtitleFont.TYPEWRITER to Res.string.subtitle_font_typewriter,
-            ).forEach { (font, name) -> FilterChip(selected = style.font == font, onClick = { onChange(style.copy(font = font)) }, label = { Text(stringResource(name)) }) }
-        }
-        Text(stringResource(Res.string.subtitle_settings_sounds), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                dev.nitrate.core.playback.SoundDescriptions.AUTO to Res.string.subtitle_sounds_auto,
-                dev.nitrate.core.playback.SoundDescriptions.SHOW to Res.string.subtitle_sounds_show,
-                dev.nitrate.core.playback.SoundDescriptions.DIM to Res.string.subtitle_sounds_dim,
-                dev.nitrate.core.playback.SoundDescriptions.HIDE to Res.string.subtitle_sounds_hide,
-            ).forEach { (v, name) -> FilterChip(selected = style.sounds == v, onClick = { onChange(style.copy(sounds = v)) }, label = { Text(stringResource(name)) }) }
-        }
-        Text(stringResource(Res.string.subtitle_settings_speakers), style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                dev.nitrate.core.playback.SpeakerNames.SHOW to Res.string.subtitle_speakers_show,
-                dev.nitrate.core.playback.SpeakerNames.HIDE to Res.string.subtitle_speakers_hide,
-            ).forEach { (v, name) -> FilterChip(selected = style.speakers == v, onClick = { onChange(style.copy(speakers = v)) }, label = { Text(stringResource(name)) }) }
-        }
-        Text(stringResource(Res.string.subtitle_settings_smart_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

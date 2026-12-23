@@ -449,7 +449,11 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         }
         composable<SettingsHubRoute> { TvSettingsHub(container, nav, scope) }
         composable<SettingsRoute> {
-            PlaybackSettingsScreen(container.playbackSettings, container.capabilities, onAdvanced = { nav.navigate(AdvancedPlaybackRoute) }, receiverOffers = container::receiverOffers, receivers = container.receivers, detectWiring = { container.detectWiring() },
+            PlaybackSettingsScreen(container.playbackSettings, container.capabilities, onAdvanced = { nav.navigate(AdvancedPlaybackRoute) }, onEquipment = { nav.navigate(EquipmentRoute) },
+                receiverOffers = container::receiverOffers, detectWiring = { container.detectWiring() })
+        }
+        composable<EquipmentRoute> {
+            PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.EQUIPMENT, receivers = container.receivers, detectWiring = { container.detectWiring() },
                 hdmiReport = { container.platform.hdmiReport() }, sendLog = { container.server.sendClientLog(it) })
         }
         composable<AdvancedPlaybackRoute> { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED) }
@@ -577,7 +581,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onYourSetup = { nav.navigate(YourSetupRoute) },
                 onOpen = { part ->
                     when (part) {
-                        dev.nitrate.core.setup.CheckupPart.SPEAKERS -> nav.navigate(SettingsRoute)
+                        dev.nitrate.core.setup.CheckupPart.SPEAKERS -> nav.navigate(EquipmentRoute)
                         dev.nitrate.core.setup.CheckupPart.PLAYBACK_TEST -> nav.navigate(PlaybackTestRoute)
                         dev.nitrate.core.setup.CheckupPart.TV_CHECK -> nav.navigate(TvCheckRoute())
                         dev.nitrate.core.setup.CheckupPart.SOUND_TIMING -> nav.navigate(SoundTimingRoute())

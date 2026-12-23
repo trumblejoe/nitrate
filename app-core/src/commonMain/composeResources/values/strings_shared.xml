@@ -1860,6 +1860,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="subs_colour_yellow">Yellow</string>
     <string name="subs_colour_cyan">Cyan</string>
     <string name="subs_colour_green">Green</string>
+    <string name="subs_sample_line">Where have you been?</string>
+    <string name="subs_sample_named">MARA: Where have you been?</string>
+    <string name="subs_sample_sound">[door slams]</string>
+    <string name="subs_sample_song">♪ Take the long way home ♪</string>
     <string name="subs_styled_file">As the file styles them</string>
     <string name="subs_styled_file_detail">Exactly as styled, with the file's fonts, outlines, karaoke and effects, drawn on this device (libass)</string>
     <string name="subs_styled_simple">Simpler</string>
@@ -2038,6 +2042,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="tagchange_line">%1$s: %2$s</string>
     <!-- Settings search: pages, setting names and the other words each is found by -->
     <string name="splace_sound">Picture &amp; Sound</string>
+    <string name="splace_sound_equipment">Picture &amp; Sound › Your equipment</string>
     <string name="splace_sound_advanced">Picture &amp; Sound › Advanced</string>
     <string name="splace_subtitles">Subtitles</string>
     <string name="splace_display">Display</string>
@@ -2100,6 +2105,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_dts_find">dts-hd dts:x core passthrough receiver decode drift out of sync master audio</string>
     <string name="ssearch_receiver_model">Receiver brand and model</string>
     <string name="ssearch_receiver_model_find">brand maker receiver soundbar avr amplifier model denon marantz yamaha sony sonos samsung lg</string>
+    <string name="ssearch_your_equipment">Your equipment</string>
+    <string name="ssearch_your_equipment_find">connection tv television soundbar receiver speakers hdmi setup</string>
     <string name="ssearch_your_setup">Your setup</string>
     <string name="ssearch_your_setup_find">setup summary picture hdr sound verdict working nothing to fix 4k lossless receiver tv straight in test</string>
     <string name="ssearch_what_the_tv_tells">What the TV tells the box</string>
@@ -2906,7 +2913,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="guide_open_nitrate_tv_sit">Open Nitrate on the TV, sit where you watch, and point the phone's camera at the screen.</string>
     <string name="guide_choose_start_each_format">Choose Start. Each format plays for about half a minute, and the first is timed again at the end: Save is offered only when the two agree.</string>
     <string name="guide_also_listens_each_speaker">It also listens: each speaker in turn, and a few seconds of a film you have watched for the formats no clip can test. A format that played nothing gets a button to decode it on the TV instead.</string>
-    <string name="guide_choose_save_your_tv">Choose Save on your TV. The TV adds each correction whenever its sound goes out that way; Picture &amp; Sound there shows them, with Clear.</string>
+    <string name="guide_choose_save_your_tv">Choose Save on your TV. The TV adds each correction whenever its sound goes out that way; Picture &amp; Sound → Your equipment there shows them, with Clear.</string>
     <string name="guide_results_speakers_use_receiver">The results are for the speakers in use (a receiver, a soundbar, Bluetooth headphones): check again with each one you watch with. With Tunneled playback on, it's checked that way, and kept apart.</string>
     <string name="guide_tv_flashes_bright_white">The TV flashes bright white and beeps for several minutes: do not run it with anyone in the room who has photosensitive epilepsy or is sensitive to flashing light or loud sound.</string>
     <string name="guide_dts_hd_ma_dts">DTS-HD MA, DTS:X and Dolby Digital Plus with Atmos cannot be timed: no test clip can be made for them, so they get no correction. The check says which of yours these are.</string>

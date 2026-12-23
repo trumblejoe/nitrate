@@ -355,3 +355,7 @@ actual fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplayS
 // Read as the page opens; VoiceOver is rarely switched while a page is open.
 @Composable
 actual fun rememberScreenReaderOn(): Boolean = remember { platform.UIKit.UIAccessibilityIsVoiceOverRunning() }
+
+/** The iPhone app ships no subtitle typefaces of its own: the sample is drawn in the system's. */
+@androidx.compose.runtime.Composable
+actual fun subtitleFont(font: dev.nitrate.core.playback.SubtitleFont?): androidx.compose.ui.text.font.FontFamily? = null

@@ -672,7 +672,7 @@
     <string name="tv_check_ask_picture">Did the TV show it?</string>
     <string name="tv_check_ask_receiver">Did the receiver show it?</string>
     <string name="tv_check_where_to_look">The TV\'s own badge or picture info (its remote\'s Info or Display button) · not the clip\'s words or the label in the corner</string>
-    <string name="tv_check_box_no_hdr">This box reports that the TV accepts no HDR: it shows HDR as an ordinary picture, so the TV shows SDR · for a TV that supports HDR: Settings → Picture &amp; Sound → How to set it up</string>
+    <string name="tv_check_box_no_hdr">This box reports that the TV accepts no HDR: it shows HDR as an ordinary picture, so the TV shows SDR · for a TV that supports HDR: Settings → Picture &amp; Sound → Your equipment → How to set it up</string>
     <string name="tv_check_box_accepts">This box reports that the TV accepts %1$s: it is sent as %1$s · no badge on this TV? Not sure is fine</string>
     <string name="tv_check_box_accepts_other">This box reports that the TV accepts %1$s, not %2$s: it is sent as %3$s</string>
     <string name="tv_check_ordinary_picture">an ordinary picture</string>
@@ -780,6 +780,11 @@
 
     <!-- Settings: Picture and Sound, Subtitles, Updates -->
     <string name="playback_settings_title">Picture &amp; Sound</string>
+    <string name="playback_settings_title_equipment">Your equipment</string>
+    <string name="playback_settings_equipment_detail">Connection · TV · speakers · receiver</string>
+    <string name="playback_settings_speakers_receiver">Speakers and receiver</string>
+    <string name="playback_settings_streaming">Streaming quality</string>
+    <string name="playback_settings_more">More</string>
     <string name="playback_settings_title_advanced">Picture &amp; Sound: Advanced</string>
     <string name="playback_settings_title_subtitles">Subtitles</string>
     <string name="playback_settings_device_line">%1$s · display %2$s×%3$s</string>
@@ -795,7 +800,6 @@
     <string name="playback_settings_sound_decoded">Decoded here · no Atmos</string>
     <string name="playback_settings_hdmi_report">HDMI device report</string>
     <string name="playback_settings_music_loudness">Music loudness</string>
-    <string name="playback_settings_sync">Sync</string>
     <string name="playback_settings_audio_sync">Audio sync</string>
     <string name="playback_settings_keep_in_sync">Keep audio in sync</string>
     <string name="playback_settings_processed_as_dolby">Send processed audio as Dolby Digital</string>
@@ -869,7 +873,7 @@
     <string name="playback_settings_sub_in_bars_note">On widescreen films, subtitles sit in the black bar below the picture. Turn this off for projection screens that mask the bars.</string>
     <string name="playback_settings_sub_styled">Styled subtitles (ASS/SSA)</string>
     <string name="playback_settings_burn_in">Server burns it in</string>
-    <string name="playback_settings_burn_in_detail">For a kind this TV does not draw · the playback test checks each</string>
+    <string name="playback_settings_burn_in_detail">For a kind of subtitles this TV does not draw · the playback test checks each · styled files (ASS/SSA) are set in Subtitles</string>
     <string name="playback_settings_updates">Updates</string>
     <string name="playback_settings_checking">Checking…</string>
     <string name="playback_settings_restarting">Restarting the server…</string>

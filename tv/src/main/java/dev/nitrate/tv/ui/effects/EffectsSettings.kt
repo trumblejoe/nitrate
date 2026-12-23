@@ -89,6 +89,7 @@ fun EffectsSettingsScreen(container: AppContainer) {
     }
     val today = remember { todayDay() }
     var previewing by remember { mutableStateOf<Pair<PageTheme?, Occasion?>?>(null) }
+    var everyTheme by remember { mutableStateOf(false) }
     var editingDates by remember { mutableStateOf<Occasion?>(null) }
 
     @Composable
@@ -145,14 +146,23 @@ fun EffectsSettingsScreen(container: AppContainer) {
         item {
             Text(stringResource(R.string.effects_settings_page_themes), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
         }
-        items(PageTheme.entries.filter { it != PageTheme.NONE }, key = { "theme-" + it.name }) { t ->
+        val themes = dev.nitrate.core.pages.shortList(PageTheme.entries, PageTheme.RECOMMENDED, null, everyTheme).filter { it != PageTheme.NONE }
+        itemsIndexed(themes, key = { _, t -> "theme-" + t.name }) { i, t ->
+            // The first theme More adds takes the focus the button had.
+            val added = remember { FocusRequester() }
+            val firstAdded = everyTheme && i == PageTheme.RECOMMENDED.size - 1
+            if (firstAdded) LaunchedEffect(Unit) { kotlinx.coroutines.android.awaitFrame(); runCatching { added.requestFocus() } }
             ListItem(
+                modifier = if (firstAdded) Modifier.focusRequester(added) else Modifier,
                 selected = false,
                 onClick = { previewing = t to null },
                 headlineContent = { Text(t.label.text()) },
                 supportingContent = { Text(t.detail.text()) },
                 trailingContent = { Text(stringResource(R.string.effects_settings_preview_more), color = dev.nitrate.tv.ui.theme.accentText()) },
             )
+        }
+        if (!everyTheme) item(key = "themes-more") {
+            ListItem(selected = false, onClick = { everyTheme = true }, headlineContent = { Text(stringResource(R.string.effects_settings_more_themes)) })
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -302,7 +312,11 @@ internal fun PageThemeChoices(pageName: String, current: PageTheme, onPick: (Pag
     // Open scrolled to the theme in use: the list only builds the rows on screen, and focus can only
     // go to a row that's built (themes far down the list used to leave the picker with no focus, so
     // nothing could be chosen until the page was set back to None).
-    val currentIndex = PageTheme.entries.indexOf(current) + 1
+    // The recommended few and the one in use; More themes puts the rest in its place.
+    var everything by remember { mutableStateOf(false) }
+    val themes = dev.nitrate.core.pages.shortList(PageTheme.entries, PageTheme.RECOMMENDED, current, everything)
+    val currentIndex = remember { themes.indexOf(current) + 1 }
+    val added = remember { FocusRequester() }
     val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (currentIndex - 2).coerceAtLeast(0))
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1C2230), Color(0xFF0B0D12))))) {
         StandInPage()
@@ -314,20 +328,27 @@ internal fun PageThemeChoices(pageName: String, current: PageTheme, onPick: (Pag
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item { Text(stringResource(R.string.effects_settings_page_theme_title, pageName), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp)) }
-            itemsIndexed(PageTheme.entries) { _, t ->
+            itemsIndexed(themes, key = { _, t -> t.name }) { i, t ->
+                val firstAdded = everything && i == PageTheme.RECOMMENDED.size + (if (themes[PageTheme.RECOMMENDED.size] == current) 1 else 0)
                 ListItem(
                     selected = t == current,
                     onClick = { onPick(t) },
                     headlineContent = { Text(t.label.text()) },
                     supportingContent = { Text(t.detail.text()) },
                     modifier = Modifier.onFocusChanged { if (it.isFocused) focused = t }
-                        .then(if (t == current) Modifier.focusRequester(focus) else Modifier),
+                        .then(if (t == current) Modifier.focusRequester(focus) else Modifier)
+                        .then(if (firstAdded) Modifier.focusRequester(added) else Modifier),
                 )
+                // The first theme More adds takes the focus the button had.
+                if (firstAdded) LaunchedEffect(Unit) { kotlinx.coroutines.android.awaitFrame(); runCatching { added.requestFocus() } }
                 // The row in use takes focus itself once it's built and placed (asking from outside
                 // the list could come before it exists, and that leaves the picker with no focus).
                 if (t == current) LaunchedEffect(Unit) {
                     if (!focusTaken) { kotlinx.coroutines.android.awaitFrame(); runCatching { focus.requestFocus() }; focusTaken = true }
                 }
+            }
+            if (!everything) item(key = "more") {
+                ListItem(selected = false, onClick = { everything = true }, headlineContent = { Text(stringResource(R.string.effects_settings_more_themes)) })
             }
         }
     }

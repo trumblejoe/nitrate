@@ -58,6 +58,12 @@ enum class PageTheme(val label: Words, val detail: Words) {
     ARENA_DUSK(words("fx_arena_dusk"), words("fx_forest_smoke_under_burning")),
     HIGH_KINGDOM(words("fx_high_kingdom"), words("fx_castle_above_mist_sunrise")),
     SPELLBOUND(words("fx_spellbound"), words("fx_floating_candles_under_starry")),
+    ;
+
+    companion object {
+        /** The themes offered first wherever one is chosen, the calmer ones; the rest are under More themes. */
+        val RECOMMENDED = listOf(NONE, DEEP_SPACE, UNDERWATER, SNOWY_FOREST, THUNDERSTORM, FLOWERS)
+    }
 }
 
 /** How much of each effect there is. */

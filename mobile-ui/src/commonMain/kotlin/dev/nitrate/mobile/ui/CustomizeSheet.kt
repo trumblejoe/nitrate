@@ -294,7 +294,7 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
                     if (display.style == RowStyle.CRESSIDA) {
                         Text(stringResource(Res.string.customize_sheet_ink), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            dev.nitrate.core.rows.CressidaInk.entries.forEach { i -> FilterChip(selected = display.ink == i, onClick = { save(display.copy(ink = i)) }, label = { Text(i.label.text()) }) }
+                            ShortChips(dev.nitrate.core.rows.CressidaInk.entries, dev.nitrate.core.rows.CressidaInk.RECOMMENDED, display.ink, { it.label.text() }) { save(display.copy(ink = it)) }
                         }
                         TextButton(onClick = { colouring = true }) { Text(stringResource(Res.string.customize_sheet_ink_colour, display.inkColourLabel())) }
                     }
