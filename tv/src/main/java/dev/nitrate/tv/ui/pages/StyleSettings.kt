@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -170,7 +169,7 @@ internal fun StylePicker(current: AppStyle?, theme: AppTheme, onPick: (AppStyle)
     androidx.activity.compose.BackHandler(onBack = onClose)
     var shown by remember { mutableStateOf(current ?: AppStyle.GLASS) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { repeat(10) { if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect; kotlinx.coroutines.delay(30) } }
+    TakeFocus(first)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxSize().padding(58.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
             Column(Modifier.weight(0.36f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
