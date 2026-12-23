@@ -81,8 +81,9 @@ fun SettingsRepairPrompt(repairs: SettingsRepairs) {
         Text(stringResource(R.string.settings_repair_title), style = MaterialTheme.typography.headlineSmall)
         lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         ListItem(selected = false, onClick = done, headlineContent = { Text(stringResource(R.string.device_backup_ok)) }, modifier = Modifier.focusRequester(ok))
+        // Inside the panel: it's a window of its own, and OK is only there once that is drawn.
+        LaunchedEffect(Unit) { runCatching { ok.requestFocus() } }
     }
-    LaunchedEffect(Unit) { runCatching { ok.requestFocus() } }
 }
 
 @Composable

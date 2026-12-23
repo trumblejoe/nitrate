@@ -1433,6 +1433,7 @@ class TvScreenshotTest {
         val repairs = dev.nitrate.android.backup.SettingsRepairs(dev.nitrate.android.AppStores(stores[0], stores[1], stores[2], stores[3], stores[4], stores[5], stores[6]))
         shoot("tv-settings-repaired", act = {
             check(shows("Settings repaired") && shows("Profile PINs")) { "what happened is said" }
+            check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("OK")).fetchSemanticsNodes().isNotEmpty()) { "OK takes focus" }
         }) { _ -> dev.nitrate.tv.ui.settings.SettingsRepairPrompt(repairs) }
     }
 
