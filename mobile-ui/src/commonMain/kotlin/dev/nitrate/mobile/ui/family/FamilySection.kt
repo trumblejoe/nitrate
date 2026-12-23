@@ -188,7 +188,7 @@ fun FamilySection(container: dev.nitrate.android.AppContainer, onLeave: () -> Un
             text = { Text(stringResource(Res.string.family_section_easy_text)) },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch { userId?.let { u -> container.displaySettings.savePrefs(u, container.displaySettings.prefs(u).first().withEasyMode(true)) }; suggestEasy = null }
+                    container.changePrefs { it.withEasyMode(true) }; suggestEasy = null
                 }) { Text(stringResource(Res.string.family_section_easy_use)) }
             },
             dismissButton = { TextButton(onClick = { suggestEasy = null }) { Text(stringResource(Res.string.family_section_not_now)) } },

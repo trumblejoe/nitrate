@@ -234,8 +234,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
     val user = container.server.userId
     val profileName by remember(user) { user?.let { container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(null)
     fun update(change: (DisplayPrefs) -> DisplayPrefs) {
-        val u = container.server.userId ?: return
-        scope.launch { container.displaySettings.savePrefs(u, change(prefs)) }
+        container.changePrefs(change)
     }
     val shown: List<PrefToggle> = listOf(
         Triple(stringResource(R.string.pages_shown_community_rating), { p -> p.communityRating }, { p, v -> p.copy(communityRating = v) }),

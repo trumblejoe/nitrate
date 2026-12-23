@@ -157,7 +157,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
             Text(stringResource(R.string.family_easy_mode_title, name), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.family_easy_mode_detail), style = MaterialTheme.typography.bodyMedium)
             ListItem(selected = false, onClick = {
-                scope.launch { userId?.let { u -> container.displaySettings.savePrefs(u, container.displaySettings.prefs(u).first().withEasyMode(true)) }; suggestEasy = null }
+                container.changePrefs { it.withEasyMode(true) }; suggestEasy = null
             }, headlineContent = { Text(stringResource(R.string.family_use_easy_mode)) }, modifier = Modifier.focusRequester(yes))
             ListItem(selected = false, onClick = { suggestEasy = null }, headlineContent = { Text(stringResource(R.string.family_not_now)) })
         }

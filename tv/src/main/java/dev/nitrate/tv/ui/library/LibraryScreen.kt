@@ -305,7 +305,7 @@ private fun CollectionsGrid(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun save(change: (dev.nitrate.core.pages.BrowseOptions) -> dev.nitrate.core.pages.BrowseOptions) {
         val user = userId ?: return
-        scope.launch { displaySettings.saveView(user, key, change(options)) }
+        scope.launch { displaySettings.updateView(user, key, start, change) }
     }
     val view = options.view
     // Posters: the user's count, else Automatic (null).

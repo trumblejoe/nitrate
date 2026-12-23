@@ -248,10 +248,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         )
     }
     // A playlist's page: on its own (PlaylistRoute) or as a section of Home (pinned), with pinning in its More.
-    fun savePrefs(change: (dev.nitrate.core.pages.DisplayPrefs) -> dev.nitrate.core.pages.DisplayPrefs) {
-        val user = userId ?: return
-        scope.launch { container.displaySettings.savePrefs(user, change(container.displaySettings.prefs(user).first())) }
-    }
+    fun savePrefs(change: (dev.nitrate.core.pages.DisplayPrefs) -> dev.nitrate.core.pages.DisplayPrefs) = container.changePrefs(change)
     val playlistPage: @Composable (playlistId: String, header: (@Composable () -> Unit)?, at: String?, onDeleted: () -> Unit) -> Unit = { playlistId, header, at, onDeleted ->
             // Entered from a watch group (PlaylistRoute.group): its parts open in the group.
             val openGroup = LocalOpenGroup.current
@@ -869,7 +866,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     LaunchedEffect(Unit) { container.updater.checkIfDue() }
     // Back in the app: look again if it's been a while. Gone to the background with nothing playing
     // (music included): an update downloaded quietly installs then.
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { container.updater.checkIfDue() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { container.updater.checkIfDue(); container.settingsSync.returned() }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { if (!container.busyPlaying()) container.updater.backgrounded() }
     // The Checkup's mark on Settings, worked out again whenever this device's playback settings change
     // (a check finished, a new TV or receiver noted).

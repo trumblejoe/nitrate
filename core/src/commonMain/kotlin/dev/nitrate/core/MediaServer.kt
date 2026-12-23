@@ -290,7 +290,8 @@ interface MediaServer {
     suspend fun forgetAccount(key: String): Unit = unsupported()
 
     // ---- Per-user storage on the server (display preferences) ----
-    suspend fun loadCustomPrefs(prefsId: String = DEFAULT_PREFS): Map<String, String>
+    /** [fresh]: read from the server now, never an answer kept from a moment ago (before writing back what's built on it). */
+    suspend fun loadCustomPrefs(prefsId: String = DEFAULT_PREFS, fresh: Boolean = false): Map<String, String>
     suspend fun saveCustomPrefs(prefs: Map<String, String>, prefsId: String = DEFAULT_PREFS)
 
     // ---- Browsing ----

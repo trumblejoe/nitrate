@@ -232,9 +232,10 @@ data class DisplayPrefs(
         fun decode(json: kotlinx.serialization.json.Json, raw: String): DisplayPrefs {
             val obj = json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject
                 ?: return json.decodeFromString(serializer(), raw)
+            // (What this version can't read costs only itself.)
             val fixed = if ("tvMenu" in obj) obj
             else kotlinx.serialization.json.JsonObject(obj + ("tvMenu" to kotlinx.serialization.json.JsonPrimitive(TvMenuStyle.LEFT.name)))
-            return json.decodeFromJsonElement(serializer(), fixed)
+            return dev.nitrate.core.settings.SettingsJson.decode(json, serializer(), fixed.toString()) ?: json.decodeFromJsonElement(serializer(), fixed)
         }
     }
 }

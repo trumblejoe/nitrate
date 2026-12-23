@@ -22,7 +22,7 @@ class BackupCloud(private val server: MediaServer) {
     /** Saves [backup] as its device's entry and lists it (re-reading the list so other devices' entries stay). */
     suspend fun save(backup: DeviceBackup) {
         server.saveCustomPrefs(mapOf(DeviceBackups.BACKUP_KEY to json.encodeToString(DeviceBackup.serializer(), backup)), DeviceBackups.prefsId(backup.deviceId))
-        val index = server.loadCustomPrefs(DeviceBackups.INDEX_PREFS)
+        val index = server.loadCustomPrefs(DeviceBackups.INDEX_PREFS, fresh = true)
         server.saveCustomPrefs(index + (backup.deviceId to json.encodeToString(BackupSummary.serializer(), backup.summary)), DeviceBackups.INDEX_PREFS)
     }
 
@@ -34,14 +34,14 @@ class BackupCloud(private val server: MediaServer) {
     /** Keeps [backup] in its profile's slot (re-reading the profile's entry so its other slots stay). */
     suspend fun save(backup: SavedBackup) {
         val id = SavedBackups.prefsId(backup.profileId)
-        val now = server.loadCustomPrefs(id)
+        val now = server.loadCustomPrefs(id, fresh = true)
         server.saveCustomPrefs(now + (backup.slot.toString() to json.encodeToString(SavedBackup.serializer(), backup)), id)
     }
 
     /** Removes a saved backup (the app only offers this once it's unlocked). */
     suspend fun delete(backup: SavedBackup) {
         val id = SavedBackups.prefsId(backup.profileId)
-        server.saveCustomPrefs(server.loadCustomPrefs(id) - backup.slot.toString(), id)
+        server.saveCustomPrefs(server.loadCustomPrefs(id, fresh = true) - backup.slot.toString(), id)
     }
 
     /**

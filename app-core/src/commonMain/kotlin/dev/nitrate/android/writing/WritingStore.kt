@@ -326,7 +326,7 @@ class WritingStore(filesDir: String, private val repository: MediaServer) {
         val queued = withContext(Dispatchers.IO) { pending() }.let { p -> p.copy(upload = p.upload.filter { ownerOf(it) == mine || ownerOf(it) == null }.toSet()) }
         if (queued.upload.isEmpty() && queued.delete.isEmpty()) return@withLock pendingCount == 0
         val ok = runCatching {
-            val current = repository.loadCustomPrefs(PREFS_ID)
+            val current = repository.loadCustomPrefs(PREFS_ID, fresh = true)
             val uploads = withContext(Dispatchers.IO) {
                 queued.upload.mapNotNull { id ->
                     file(id).takeIf { it.exists() }?.let { f ->

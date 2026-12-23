@@ -62,8 +62,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
     val profileName by remember(user) { user?.let { container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(null)
     val shipped = remember { shippedClips(context) }
     fun update(change: (PrerollPrefs) -> PrerollPrefs) {
-        val u = container.server.userId ?: return
-        scope.launch { container.displaySettings.savePrefs(u, prefs.copy(prerolls = change(prefs.prerolls))) }
+        container.changePrefs { it.copy(prerolls = change(it.prerolls)) }
     }
     var preview by remember { mutableStateOf<PrerollStep?>(null) }
     var choosingVideos by remember { mutableStateOf(false) }

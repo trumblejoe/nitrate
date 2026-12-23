@@ -163,16 +163,6 @@ class CustomizeHost {
     fun openPage() { request = CustomizeRequest(lastRow, lastRows, CustomizeSection.PAGE) }
 }
 
-/**
- * Saves the stored display settings changed by [change] (never a page's own view of them), on the
- * app's own scope: a picker closes on the press that chose, and a save tied to it would sometimes
- * be cancelled before it was written (a theme that "sometimes doesn't change").
- */
-internal fun AppContainer.changePrefs(change: (DisplayPrefs) -> DisplayPrefs) {
-    val u = server.userId ?: return
-    saveScope.launch { displaySettings.savePrefs(u, change(displaySettings.prefs(u).first())) }
-}
-
 /** The stored display settings, as they change (not a page's own view of them). */
 @Composable
 internal fun rememberStoredPrefs(container: AppContainer): DisplayPrefs {

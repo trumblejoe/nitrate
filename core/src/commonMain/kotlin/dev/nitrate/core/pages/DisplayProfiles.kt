@@ -56,6 +56,9 @@ object DisplayProfiles {
     /** The old records' entries, removed wherever they're found. */
     const val OLD_PLAYLIST_RECORD = "plrec:"
 
+    /** Entries holding many choices of their own: display settings, each row's look, shared settings, each show's languages. */
+    private val MADE_OF_CHOICES = setOf(PREFS, ROWS, SHARED, TRACKS)
+
     fun isBuiltIn(id: String) = BUILT_IN.any { it.id == id }
 
     /**
@@ -105,14 +108,21 @@ object DisplayProfiles {
     /**
      * Three-way merge of a user's settings, entry by entry: what changed here since the last sync
      * ([base]) wins, everything else comes from the server. So two devices changing different
-     * settings never undo each other. A null value is "removed".
+     * settings never undo each other. An entry both changed merges choice by choice where it's made of
+     * choices ([MADE_OF_CHOICES]). A null value is "removed".
      */
     fun merge(base: Map<String, String>, local: Map<String, String>, remote: Map<String, String>): Map<String, String> {
         val out = remote.toMutableMap()
         for (key in base.keys + local.keys) {
             val mine = local[key]
             if (mine == base[key]) continue
-            if (mine == null) out.remove(key) else out[key] = mine
+            val theirs = remote[key]
+            out[key] = when {
+                mine == null -> { out.remove(key); continue }
+                theirs != null && theirs != base[key] && key.substringAfterLast(':') in MADE_OF_CHOICES ->
+                    dev.nitrate.core.settings.SettingsJson.merge(base[key], mine, theirs) ?: mine
+                else -> mine
+            }
         }
         // The profile list merges profile by profile too: added on either side, removed on either
         // side, renamed here or there.

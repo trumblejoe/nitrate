@@ -17,9 +17,13 @@ import dev.nitrate.core.pages.PageKeys
 import dev.nitrate.core.pages.PageLayout
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
+import dev.nitrate.core.settings.SettingsJson
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
@@ -46,6 +50,12 @@ class DisplaySettingsStore(
 
     /** Called after any local change, with the user whose settings changed. */
     var onChanged: (userId: String) -> Unit = {}
+
+    /** One change to what's stored, in the order asked for, finished even when the page it was made on closes at once. */
+    @PublishedApi
+    internal suspend fun change(edit: suspend (MutablePreferences) -> Unit) {
+        withContext(NonCancellable) { store.edit(edit) }
+    }
 
     private fun prefix(userId: String) = "u_$userId::"
     private fun prefKey(userId: String, name: String) = stringPreferencesKey(prefix(userId) + name)
@@ -89,13 +99,13 @@ class DisplaySettingsStore(
 
     /** This device uses [profileId] from now on (only here). */
     suspend fun useProfile(userId: String, profileId: String) {
-        store.edit { it[activeKey(userId)] = profileId }
+        change { it[activeKey(userId)] = profileId }
     }
 
     /** Starts a profile called [name] as a copy of [from] (a built-in one starts from the defaults), and uses it here. */
     suspend fun createProfile(userId: String, name: String, from: String): String {
         val id = newId()
-        store.edit { prefs ->
+        change { prefs ->
             val copies = DisplayProfiles.copy(entries(prefs, userId), from, id)
             copies.forEach { (n, raw) -> prefs[prefKey(userId, n)] = raw }
             prefs[prefKey(userId, DisplayProfiles.PROFILES)] = DisplayProfiles.profilesJson(customProfiles(prefs, userId) + DisplayProfile(id, name.trim()))
@@ -106,7 +116,7 @@ class DisplaySettingsStore(
     }
 
     suspend fun renameProfile(userId: String, profileId: String, name: String) {
-        store.edit { prefs ->
+        change { prefs ->
             prefs[prefKey(userId, DisplayProfiles.PROFILES)] =
                 DisplayProfiles.profilesJson(customProfiles(prefs, userId).map { if (it.id == profileId) it.copy(name = name.trim()) else it })
         }
@@ -116,7 +126,7 @@ class DisplaySettingsStore(
     /** Deletes one of the user's profiles everywhere; devices using it go back to their built-in one. */
     suspend fun deleteProfile(userId: String, profileId: String) {
         if (DisplayProfiles.isBuiltIn(profileId)) return
-        store.edit { prefs ->
+        change { prefs ->
             entries(prefs, userId).keys.filter { it.startsWith(DisplayProfiles.prefix(profileId)) }.forEach { prefs.remove(prefKey(userId, it)) }
             val left = customProfiles(prefs, userId).filterNot { it.id == profileId }
             if (left.isEmpty()) prefs.remove(prefKey(userId, DisplayProfiles.PROFILES)) else prefs[prefKey(userId, DisplayProfiles.PROFILES)] = DisplayProfiles.profilesJson(left)
@@ -156,9 +166,9 @@ class DisplaySettingsStore(
     suspend fun migrateLocal(userId: String): Boolean {
         var migrated = false
         val name = dev.nitrate.core.words.words("profile_migrated_name").string()
-        store.edit { prefs ->
+        change { prefs ->
             val current = entries(prefs, userId)
-            if (!DisplayProfiles.isLegacy(current)) return@edit
+            if (!DisplayProfiles.isLegacy(current)) return@change
             val next = DisplayProfiles.migrate(current, name) { old -> sharedFromLegacy(old[PREFS]) }
             current.keys.forEach { prefs.remove(prefKey(userId, it)) }
             next.forEach { (n, raw) -> prefs[prefKey(userId, n)] = raw }
@@ -175,13 +185,13 @@ class DisplaySettingsStore(
     // ---- Rows ----
 
     fun overrides(userId: String): Flow<Map<String, RowDisplay>> =
-        store.data.map { prefs -> decodeRows(prefs[resolve(prefs, userId, ROWS)]) }
+        store.data.map { prefs -> decodeRows(prefs[resolve(prefs, userId, ROWS)]) }.distinctUntilChanged()
 
     suspend fun save(userId: String, row: MediaRow, display: RowDisplay) {
-        store.edit { prefs ->
+        change { prefs ->
             val current = decodeRows(prefs[resolve(prefs, userId, ROWS)])
             val updated = if (display == row.defaultDisplay) current - row.key else current + (row.key to display)
-            if (updated == current) return@edit
+            if (updated == current) return@change
             prefs[prefKey(userId, DisplayProfiles.scoped(writableProfile(prefs, userId, ROWS), ROWS))] = json.encodeToString(updated)
         }
         onChanged(userId)
@@ -199,6 +209,14 @@ class DisplaySettingsStore(
     suspend inline fun <reified T> saveView(userId: String, pageKey: String, value: T) =
         saveRaw(userId, VIEW + pageKey, json.encodeToString(value))
 
+    /** Changes a page's saved view options as they're stored at that moment ([default] when none are). */
+    suspend inline fun <reified T> updateView(userId: String, pageKey: String, default: T, noinline change: (T) -> T) =
+        updateStored(userId, VIEW + pageKey, default, change)
+
+    @PublishedApi
+    internal suspend inline fun <reified T> updateStored(userId: String, name: String, default: T, noinline change: (T) -> T) =
+        updateRaw(userId, name) { raw -> json.encodeToString(change(raw?.let { runCatching { json.decodeFromString<T>(it) }.getOrNull() } ?: default)) }
+
     /**
      * The views chosen in each library, by its id (its All list and its other lists alike; `browse/<library>…`),
      * in the profile this device uses. A library where nothing was chosen isn't there: it follows the style.
@@ -210,7 +228,7 @@ class DisplaySettingsStore(
     /** Shows [libraries]' lists in [view]; their sort, filters and columns stay. */
     suspend fun useLibraryView(userId: String, libraries: Set<String>, view: dev.nitrate.core.pages.BrowseView) {
         libraryLists(store.data.first(), userId).forEach { (key, options) ->
-            if (key.removePrefix(LIBRARY_LISTS).substringBefore('/') in libraries) saveView(userId, key, options.copy(view = view))
+            if (key.removePrefix(LIBRARY_LISTS).substringBefore('/') in libraries) updateView(userId, key, options) { it.copy(view = view) }
         }
     }
 
@@ -230,14 +248,21 @@ class DisplaySettingsStore(
 
     @PublishedApi
     internal fun rawFlow(userId: String, name: String): Flow<String?> =
-        store.data.map { it[resolve(it, userId, name)] }
+        store.data.map { it[resolve(it, userId, name)] }.distinctUntilChanged()
 
     @PublishedApi
-    internal suspend fun saveRaw(userId: String, name: String, raw: String) {
+    internal suspend fun saveRaw(userId: String, name: String, raw: String) = updateRaw(userId, name) { raw }
+
+    /** Changes one entry from what's stored at that moment (null: nothing) to what [next] makes of it (null: removed). */
+    @PublishedApi
+    internal suspend fun updateRaw(userId: String, name: String, next: (String?) -> String?) {
         var changed = false
-        store.edit { prefs ->
-            if (prefs[resolve(prefs, userId, name)] == raw) return@edit
-            prefs[prefKey(userId, DisplayProfiles.scoped(writableProfile(prefs, userId, name), name))] = raw
+        change { prefs ->
+            val key = resolve(prefs, userId, name)
+            val now = prefs[key]
+            val raw = next(now)
+            if (raw == now) return@change
+            if (raw == null) prefs.remove(key) else prefs[prefKey(userId, DisplayProfiles.scoped(writableProfile(prefs, userId, name), name))] = raw
             changed = true
         }
         if (changed) onChanged(userId)
@@ -247,6 +272,12 @@ class DisplaySettingsStore(
 
     /** A page's row layout (Home, a library, or a custom page). */
     fun layout(userId: String, pageKey: String): Flow<PageLayout> = stored(userId, LAYOUT + pageKey, PageLayout())
+
+    /** Changes a page's row layout as it's stored at that moment, so moves made close together are all kept. */
+    suspend fun updateLayout(userId: String, pageKey: String, change: (PageLayout) -> PageLayout) = updateRaw(userId, LAYOUT + pageKey) { raw ->
+        val now = raw?.let { runCatching { json.decodeFromString<PageLayout>(it) }.getOrNull() } ?: PageLayout()
+        change(now).takeIf { it.entries.isNotEmpty() }?.let { json.encodeToString(it) }
+    }
 
     suspend fun saveLayout(userId: String, pageKey: String, layout: PageLayout) =
         if (layout.entries.isEmpty()) removeRaw(userId, LAYOUT + pageKey) else saveRaw(userId, LAYOUT + pageKey, json.encodeToString(layout))
@@ -273,22 +304,44 @@ class DisplaySettingsStore(
      * user's own spoiler rules ("follow my own progress") are the user's on every device and profile,
      * kept apart from the display profile ([SharedPrefs]), as are the playlists marked for recaps.
      */
-    fun prefs(userId: String): Flow<DisplayPrefs> = store.data.map { prefs ->
+    fun prefs(userId: String): Flow<DisplayPrefs> = store.data.map { readPrefs(it, userId) }.distinctUntilChanged()
+
+    private fun readPrefs(prefs: Preferences, userId: String): DisplayPrefs {
         val own = prefs[resolve(prefs, userId, PREFS)]?.let { runCatching { DisplayPrefs.decode(json, it) }.getOrNull() } ?: DisplayPrefs()
-        val shared = prefs[prefKey(userId, DisplayProfiles.SHARED)]?.let { runCatching { json.decodeFromString<SharedPrefs>(it) }.getOrNull() }
-        if (shared != null) own.copy(hideSpoilers = shared.hideSpoilers, spoilersAsked = shared.spoilersAsked, recapPlaylists = shared.recapPlaylists, ownSpoilerShows = shared.ownSpoilerShows)
+        val shared = prefs[prefKey(userId, DisplayProfiles.SHARED)]?.let { SettingsJson.decode(json, SharedPrefs.serializer(), it) }
+        return if (shared != null) own.copy(hideSpoilers = shared.hideSpoilers, spoilersAsked = shared.spoilersAsked, recapPlaylists = shared.recapPlaylists, ownSpoilerShows = shared.ownSpoilerShows)
         else own.copy(spoilersAsked = false, recapPlaylists = emptySet(), ownSpoilerShows = emptySet())
     }
 
-    suspend fun savePrefs(userId: String, prefs: DisplayPrefs) {
-        val before = prefs(userId).first()
-        if (before.hideSpoilers != prefs.hideSpoilers || before.spoilersAsked != prefs.spoilersAsked || before.recapPlaylists != prefs.recapPlaylists || before.ownSpoilerShows != prefs.ownSpoilerShows) {
-            saveRaw(userId, DisplayProfiles.SHARED, json.encodeToString(SharedPrefs(hideSpoilers = prefs.hideSpoilers, spoilersAsked = prefs.spoilersAsked, recapPlaylists = prefs.recapPlaylists, ownSpoilerShows = prefs.ownSpoilerShows)))
-        }
+    /** Saves [prefs] whole; a change to one setting goes through [updatePrefs]. */
+    suspend fun savePrefs(userId: String, prefs: DisplayPrefs) = updatePrefs(userId) { prefs }
+
+    /**
+     * Changes [prefs] as they're stored at that moment (never as a page last drew them), so changes made
+     * close together are all kept; only what changed is written.
+     */
+    suspend fun updatePrefs(userId: String, change: (DisplayPrefs) -> DisplayPrefs) {
+        fun shared(p: DisplayPrefs) = SharedPrefs(hideSpoilers = p.hideSpoilers, spoilersAsked = p.spoilersAsked, recapPlaylists = p.recapPlaylists, ownSpoilerShows = p.ownSpoilerShows)
         // Only a change to the profile's own settings is saved to it (so turning spoilers on or
         // off, or marking a playlist, doesn't start a profile from a built-in one).
         fun own(p: DisplayPrefs) = p.copy(hideSpoilers = false, spoilersAsked = false, recapPlaylists = emptySet(), ownSpoilerShows = emptySet())
-        if (own(before) != own(prefs)) saveRaw(userId, PREFS, json.encodeToString(own(prefs)))
+        var changed = false
+        change { prefs ->
+            val before = readPrefs(prefs, userId)
+            val after = change(before)
+            if (shared(before) != shared(after)) {
+                val key = prefKey(userId, DisplayProfiles.SHARED)
+                prefs[key] = SettingsJson.patch(json, SharedPrefs.serializer(), prefs[key], shared(before), shared(after))
+                changed = true
+            }
+            if (own(before) != own(after)) {
+                val raw = prefs[resolve(prefs, userId, PREFS)]
+                prefs[prefKey(userId, DisplayProfiles.scoped(writableProfile(prefs, userId, PREFS), PREFS))] =
+                    SettingsJson.patch(json, DisplayPrefs.serializer(), raw, own(before), own(after))
+                changed = true
+            }
+        }
+        if (changed) onChanged(userId)
     }
 
     /** Audio and subtitle languages remembered per show, as a [TrackMemoryStore] for [userId]. */
@@ -298,8 +351,7 @@ class DisplaySettingsStore(
 
         override suspend fun set(seriesId: String, choice: LanguageChoice) {
             val user = userId() ?: return
-            val all = stored<Map<String, LanguageChoice>>(user, TRACKS, emptyMap()).first()
-            if (all[seriesId] != choice) saveRaw(user, TRACKS, json.encodeToString(all + (seriesId to choice)))
+            updateStored<Map<String, LanguageChoice>>(user, TRACKS, emptyMap()) { it + (seriesId to choice) }
         }
 
         override suspend fun all(): Map<String, LanguageChoice> =
@@ -319,23 +371,14 @@ class DisplaySettingsStore(
     }
 
     @PublishedApi
-    internal suspend fun removeRaw(userId: String, name: String) {
-        var changed = false
-        store.edit { prefs ->
-            // Nothing stored here (e.g. on a built-in profile): nothing to remove.
-            if (prefs[resolve(prefs, userId, name)] == null) return@edit
-            prefs.remove(resolve(prefs, userId, name))
-            changed = true
-        }
-        if (changed) onChanged(userId)
-    }
+    internal suspend fun removeRaw(userId: String, name: String) = updateRaw(userId, name) { null }
 
     /** The last copy agreed with the server, for merging setting by setting ([SettingsSync]). */
     suspend fun syncBase(userId: String): Map<String, String>? =
         store.data.first()[stringPreferencesKey("base_$userId")]?.let { runCatching { json.decodeFromString<Map<String, String>>(it) }.getOrNull() }
 
     suspend fun setSyncBase(userId: String, base: Map<String, String>) {
-        store.edit { it[stringPreferencesKey("base_$userId")] = json.encodeToString(base) }
+        change { it[stringPreferencesKey("base_$userId")] = json.encodeToString(base) }
     }
 
     /** [profileId]'s own settings, names without the profile's prefix: a saved backup's display part. */
@@ -350,7 +393,7 @@ class DisplaySettingsStore(
      * Shared settings (custom pages, languages…) are left as they are.
      */
     suspend fun restoreProfile(userId: String, profile: Map<String, String>) {
-        store.edit { prefs ->
+        change { prefs ->
             val id = writableProfile(prefs, userId, PREFS)
             val prefix = DisplayProfiles.prefix(id)
             entries(prefs, userId).keys.filter { it.startsWith(prefix) }.forEach { prefs.remove(prefKey(userId, it)) }
@@ -365,9 +408,19 @@ class DisplaySettingsStore(
     /** Replaces a user's entries with [entries]. Does not trigger [onChanged]. */
     suspend fun import(userId: String, entries: Map<String, String>) {
         val prefix = prefix(userId)
-        store.edit { prefs ->
+        change { prefs ->
             prefs.asMap().keys.filter { it.name.startsWith(prefix) }.forEach { prefs.remove(it) }
             entries.forEach { (name, raw) -> prefs[prefKey(userId, name)] = raw }
+        }
+    }
+
+    /** A sync's outcome: [merged] with whatever changed here since [local] was read. Does not trigger [onChanged]. */
+    suspend fun applySync(userId: String, local: Map<String, String>, merged: Map<String, String>) {
+        change { prefs ->
+            val now = entries(prefs, userId)
+            val next = DisplayProfiles.merge(local, now, merged)
+            (now.keys - next.keys).forEach { prefs.remove(prefKey(userId, it)) }
+            next.forEach { (name, raw) -> if (now[name] != raw) prefs[prefKey(userId, name)] = raw }
         }
     }
 

@@ -39,7 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 fun ArrangeLibrariesSheet(actions: AppActions, libraries: List<MediaItem>, prefs: DisplayPrefs, onDismiss: () -> Unit) {
     val user = actions.server.userId ?: return onDismiss()
     val scope = rememberCoroutineScope()
-    fun save(change: (DisplayPrefs) -> DisplayPrefs) { scope.launch { actions.container.displaySettings.savePrefs(user, change(prefs)) } }
+    fun save(change: (DisplayPrefs) -> DisplayPrefs) { actions.container.changePrefs(change) }
     val arranged = LibraryOrder.arranged(libraries, prefs.mobileLibraryOrder) { it.id }
     val ids = arranged.map { it.id }
     NitrateSheet(onDismissRequest = onDismiss) {

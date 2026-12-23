@@ -153,6 +153,17 @@ class RowsViewModel(
                 loadCustom(layout.value.entries.filter { it.isCustom })
             }
         }
+        // A built-in row shown again (here, on another page or device, or by another display profile) was never
+        // loaded while hidden: load the page now.
+        userId?.let { id ->
+            viewModelScope.launch {
+                var hidden: Set<String>? = null
+                store.layout(id, pageKey).map { l -> l.entries.filter { it.hidden && !it.isCustom }.map { it.rowKey }.toSet() }.distinctUntilChanged().collect { now ->
+                    if (hidden.orEmpty().any { it !in now }) refresh(checked = true)
+                    hidden = now
+                }
+            }
+        }
         // Load custom rows whenever the page's custom entries change.
         viewModelScope.launch {
             layout.map { l -> l.entries.filter { it.isCustom } }.collect { loadCustom(it) }
@@ -361,18 +372,13 @@ class RowsViewModel(
 
     fun updateEntries(change: (List<RowEntry>) -> List<RowEntry>) {
         val user = userId ?: return
-        viewModelScope.launch { store.saveLayout(user, pageKey, PageLayout(change(entries.value))) }
+        val appRows = builtIn.value?.getOrNull().orEmpty().map { it.key }
+        // From the layout as it's stored then, so rows moved quickly one after the other all move.
+        viewModelScope.launch { store.updateLayout(user, pageKey) { PageLayout(change(PageComposer.entries(appRows, it))) } }
     }
 
     fun move(id: String, delta: Int) = updateEntries { PageComposer.move(it, id, delta) }
-    fun setHidden(id: String, hidden: Boolean) {
-        val user = userId ?: return
-        viewModelScope.launch {
-            store.saveLayout(user, pageKey, PageLayout(entries.value.map { if (it.id == id) it.copy(hidden = hidden) else it }))
-            // Shown again: it was never loaded while hidden, so load the page (built-in rows) now.
-            if (!hidden) refresh()
-        }
-    }
+    fun setHidden(id: String, hidden: Boolean) = updateEntries { list -> list.map { if (it.id == id) it.copy(hidden = hidden) else it } }
     fun rename(id: String, title: String?) = updateEntries { list -> list.map { if (it.id == id) it.copy(title = title?.takeIf(String::isNotBlank)) else it } }
     fun remove(id: String) = updateEntries { list -> list.filterNot { it.id == id && it.isCustom } }
     fun add(entry: RowEntry, atTop: Boolean = false) = updateEntries { if (atTop) listOf(entry) + it else it + entry }

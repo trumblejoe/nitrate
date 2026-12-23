@@ -882,9 +882,9 @@ class JellyfinClient(
     private val prefsKept = mutableMapOf<String, Pair<kotlin.time.TimeMark, Map<String, String>>>()
     private val prefsLock = kotlinx.coroutines.sync.Mutex()
 
-    override suspend fun loadCustomPrefs(prefsId: String): Map<String, String> {
+    override suspend fun loadCustomPrefs(prefsId: String, fresh: Boolean): Map<String, String> {
         val key = "${accountKey ?: baseUrl}|$prefsId"
-        prefsLock.withLock { prefsKept[key]?.takeIf { it.first.elapsedNow().inWholeMilliseconds < PREFS_KEPT_MS }?.let { return it.second } }
+        if (!fresh) prefsLock.withLock { prefsKept[key]?.takeIf { it.first.elapsedNow().inWholeMilliseconds < PREFS_KEPT_MS }?.let { return it.second } }
         val prefs = get("DisplayPreferences", prefsId, query = mapOf("client" to PREFS_CLIENT)).decode<JsonObject>()
         val custom = prefs["CustomPrefs"] as? JsonObject ?: return emptyMap<String, String>().also { keepPrefs(key, it) }
         return custom.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.takeIf { it.isString }?.let { k to it.content } }.toMap().also { keepPrefs(key, it) }

@@ -69,6 +69,12 @@ class AppContainer(
      */
     val saveScope: kotlinx.coroutines.CoroutineScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
 
+    /** Changes the signed-in user's display settings, as they're stored at that moment; finishes even when the page closes at once. */
+    fun changePrefs(change: (dev.nitrate.core.pages.DisplayPrefs) -> dev.nitrate.core.pages.DisplayPrefs) {
+        val user = server.userId ?: return
+        saveScope.launch { displaySettings.updatePrefs(user, change) }
+    }
+
     /** Audiobook bookmarks, synced with the user's display settings (the same on every device). */
     val bookmarks: dev.nitrate.core.music.BookmarkStore by lazy { displaySettings.bookmarks { server.userId } }
 
@@ -86,7 +92,7 @@ class AppContainer(
     val capabilities: DeviceCapabilities by lazy { platform.probeCapabilities() }
 
     /** Each page's rows as last loaded, so pages open with them while fresh ones load. */
-    val dataCache: dev.nitrate.android.storage.DataCache by lazy { dev.nitrate.android.storage.DataCache(platform.cacheDir) }
+    val dataCache: dev.nitrate.android.storage.DataCache by lazy { dev.nitrate.android.storage.DataCache(platform.cacheDir, version = platform.identity.version) }
 
     /** Video playlists in their own order: where each was left, what plays next, Home's "Continue your playlists". */
     val playlists: dev.nitrate.android.playlists.PlaylistPlaying by lazy {
@@ -633,8 +639,7 @@ class AppContainer(
     /** Marks a playlist "in story order" (Catch up then goes by it), or not. Shared on every device. */
     suspend fun setRecapPlaylist(playlistId: String, on: Boolean) {
         val user = server.userId ?: return
-        val prefs = displaySettings.prefs(user).first()
-        displaySettings.savePrefs(user, prefs.copy(recapPlaylists = if (on) prefs.recapPlaylists + playlistId else prefs.recapPlaylists - playlistId))
+        displaySettings.updatePrefs(user) { it.copy(recapPlaylists = if (on) it.recapPlaylists + playlistId else it.recapPlaylists - playlistId) }
     }
 
     /** Watching shows with partners (see [dev.nitrate.core.partners.WatchPartnersPlugin]). */
@@ -826,9 +831,7 @@ class AppContainer(
                 is dev.nitrate.core.partners.TogetherChoice.RemoveTitle -> server.removeGroupTitle(choice.group.id, choice.titleId)
                 is dev.nitrate.core.partners.TogetherChoice.OwnSpoilers -> {
                     val user = server.userId ?: return null
-                    val prefs = displaySettings.prefs(user).first()
-                    val shows = if (choice.on) prefs.ownSpoilerShows + choice.seriesId else prefs.ownSpoilerShows - choice.seriesId
-                    displaySettings.savePrefs(user, prefs.copy(ownSpoilerShows = shows))
+                    displaySettings.updatePrefs(user) { it.copy(ownSpoilerShows = if (choice.on) it.ownSpoilerShows + choice.seriesId else it.ownSpoilerShows - choice.seriesId) }
                 }
                 is dev.nitrate.core.partners.TogetherChoice.Leave -> server.leaveGroup(choice.group.id)
                 is dev.nitrate.core.partners.TogetherChoice.WatchNow -> startWatchingNow(choice)

@@ -95,8 +95,7 @@ fun HomeSetupScreen(container: AppContainer) {
         // Playlists pinned to Home from their page's More: unpinned here too.
         items(stored.homePlaylists.entries.toList(), key = { "playlist-" + it.key }) { (id, name) ->
             TabItem(name, stringResource(R.string.page_setup_playlist), shown = true) {
-                val u = user ?: return@TabItem
-                scope.launch { container.displaySettings.savePrefs(u, stored.copy(homePlaylists = stored.homePlaylists - id)) }
+                container.changePrefs { it.copy(homePlaylists = it.homePlaylists - id) }
             }
         }
         item { AddTabItem { adding = true } }

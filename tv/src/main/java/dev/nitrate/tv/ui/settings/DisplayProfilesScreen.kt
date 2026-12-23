@@ -197,7 +197,7 @@ private fun DialImport(container: AppContainer, user: String, others: List<Displ
             differences = dialDifferences(mineDial, pick.second, catalog, stringResource(R.string.display_profiles_empty_spot), stringResource(R.string.display_profiles_radial_menu)) { spotName(resources, it, dial = true) },
             onApply = {
                 scope.launch {
-                    store.savePrefs(user, store.prefs(user).first().copy(tvDialStops = pick.second))
+                    store.updatePrefs(user) { it.copy(tvDialStops = pick.second) }
                     onDone(context.getString(R.string.display_profiles_imported, pick.first.name))
                 }
             },

@@ -57,12 +57,24 @@ class SettingsSync(
         }
     }
 
+    private var lastSync: Long = 0
+
+    /** Back in the app after a while: what changed on other devices meanwhile, and anything that couldn't be sent. */
+    fun returned() {
+        if (dev.nitrate.android.nowMs() - lastSync > AWAY_MS) pull()
+    }
+
     private suspend fun sync(userId: String) = lock.withLock {
+        // The server answers for whoever is signed in now: a change made just before switching account
+        // stays here, and goes out when its own user is back.
+        if (repository.userId != userId) return@withLock
         // Settings from before profiles become "My settings"; that's not a change to send over
         // another device's, so it becomes the base too.
         store.migrateLocal(userId)
         if (store.syncBase(userId) == null) store.export(userId).takeIf { it.isNotEmpty() }?.let { store.setSyncBase(userId, it) }
-        val remote = runCatching { repository.loadCustomPrefs(PREFS_ID) }.getOrNull() ?: return@withLock
+        val remote = runCatching { repository.loadCustomPrefs(PREFS_ID, fresh = true) }.getOrNull() ?: return@withLock
+        if (repository.userId != userId) return@withLock
+        lastSync = dev.nitrate.android.nowMs()
         var local = store.export(userId)
         if (remote.isEmpty()) {
             // First device on profiles: start from this device's settings, or the old shared set.
@@ -83,13 +95,14 @@ class SettingsSync(
         val merged = DisplayProfiles.merge(base, local, remote)
         if (merged != remote && runCatching { repository.saveCustomPrefs(merged, PREFS_ID) }.isFailure) return@withLock
         // Anything changed here while the server was being asked is kept too.
-        val now = store.export(userId)
-        store.import(userId, DisplayProfiles.merge(local, now, merged))
+        store.applySync(userId, local, merged)
         store.setSyncBase(userId, merged)
     }
 
     private companion object {
         const val PUSH_DELAY_MS = 1_500L
+        /** Coming back to the app looks again after this long. */
+        const val AWAY_MS = 60_000L
         /** Display profiles (older versions use [MediaServer.DEFAULT_PREFS] for the single set). */
         const val PREFS_ID = "nitrate-display"
     }

@@ -58,7 +58,6 @@ import dev.nitrate.core.setup.SetupFacts
 import dev.nitrate.core.setup.SetupLook
 import dev.nitrate.core.setup.SetupStep
 import dev.nitrate.tv.ui.home.MenuCatalog
-import dev.nitrate.tv.ui.pages.changePrefs
 import dev.nitrate.tv.ui.pages.libraries
 import dev.nitrate.tv.ui.pages.styleName
 import dev.nitrate.tv.ui.pages.useLibraryView

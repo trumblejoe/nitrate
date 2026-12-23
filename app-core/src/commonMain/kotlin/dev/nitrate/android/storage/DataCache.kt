@@ -21,6 +21,8 @@ data class CachedPage(
     val stamps: String? = null,
     /** Each custom row's change counters and source when it was loaded (`RowChanges.stampOf`), by entry id. */
     val customStamps: Map<String, String> = emptyMap(),
+    /** The app version that loaded it: another one may ask for more, or make its rows differently. */
+    val madeBy: String? = null,
 )
 
 /**
@@ -29,7 +31,7 @@ data class CachedPage(
  * loads. Android may clear the folder; screens then just load as before. Only ever a head start:
  * fresh data always replaces it.
  */
-class DataCache(cacheDir: String, private val fs: FileSystem = FileSystem.SYSTEM, private val maxBytes: Long = MAX_BYTES) {
+class DataCache(cacheDir: String, private val fs: FileSystem = FileSystem.SYSTEM, private val maxBytes: Long = MAX_BYTES, private val version: String? = null) {
     private val dir: Path = cacheDir.toPath() / "data"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; coerceInputValues = true }
 
@@ -116,7 +118,9 @@ class DataCache(cacheDir: String, private val fs: FileSystem = FileSystem.SYSTEM
     }
 
     /** A page's rows (see [dev.nitrate.android.viewmodel.RowsViewModel]). */
-    suspend fun read(account: String, pageKey: String): CachedPage? = read(account, "page/$pageKey", CachedPage.serializer())
+    suspend fun read(account: String, pageKey: String): CachedPage? = 
+        // After an update the kept rows are only the head start: without their counters, every one is loaded again.
+        read(account, "page/$pageKey", CachedPage.serializer())?.let { if (it.madeBy == version) it else it.copy(stamps = null, customStamps = emptyMap()) }
 
-    suspend fun write(account: String, pageKey: String, page: CachedPage) = write(account, "page/$pageKey", page, CachedPage.serializer())
+    suspend fun write(account: String, pageKey: String, page: CachedPage) = write(account, "page/$pageKey", page.copy(madeBy = version), CachedPage.serializer())
 }

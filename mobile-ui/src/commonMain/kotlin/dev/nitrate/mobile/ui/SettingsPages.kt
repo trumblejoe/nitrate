@@ -307,7 +307,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
     val playback by c.playbackSettings.settings.collectAsState(PlaybackSettings())
     val updatePlayback: ((PlaybackSettings) -> PlaybackSettings) -> Unit = { f -> scope.launch { c.playbackSettings.update(f) } }
     val prefs = LocalDisplayPrefs.current
-    val updatePrefs: ((DisplayPrefs) -> DisplayPrefs) -> Unit = { change -> actions.server.userId?.let { u -> scope.launch { c.displaySettings.savePrefs(u, change(prefs)) } } }
+    val updatePrefs: ((DisplayPrefs) -> DisplayPrefs) -> Unit = { change -> c.changePrefs(change) }
     val user = actions.server.userId
     val profile by remember(user) { user?.let { c.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(null)
     val caps = c.capabilities

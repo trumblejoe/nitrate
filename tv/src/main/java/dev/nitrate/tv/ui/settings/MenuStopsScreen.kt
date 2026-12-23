@@ -75,15 +75,11 @@ private val SpokeNames = listOf(R.string.menu_spot_ring_up, R.string.menu_spot_r
 fun MenuStopsScreen(container: AppContainer) {
     // The stored settings (not a page's view of them), since they're saved back.
     val prefs = dev.nitrate.tv.ui.pages.rememberStoredPrefs(container)
-    val scope = rememberCoroutineScope()
     val libraries = dev.nitrate.tv.ui.home.rememberLibraries(container)
     val pages = rememberCustomPages(container)
     val resources = androidx.compose.ui.platform.LocalContext.current.resources
     val catalog = remember(libraries, pages, prefs.menuPlaylists) { menuCatalog(resources, libraries, pages, MenuActions(), current = "", playlists = prefs.menuPlaylists) }
-    MenuStopsEditor(prefs, catalog) { change ->
-        val user = container.server.userId ?: return@MenuStopsEditor
-        scope.launch { container.displaySettings.savePrefs(user, change(prefs)) }
-    }
+    MenuStopsEditor(prefs, catalog) { change -> container.changePrefs(change) }
 }
 
 @Composable

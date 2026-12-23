@@ -63,8 +63,10 @@ class SessionStore(private val store: DataStore<Preferences>) : SessionStorage {
     private fun Preferences.currentKey(): String? =
         this[Keys.current] ?: if (this[Keys.accounts] == null) sessions().firstOrNull()?.key else null
 
-    private suspend fun write(sessions: List<StoredSession>, current: String?) {
+    /** Changes the accounts and which is current, as they're stored at that moment (null: nothing to change). */
+    private suspend fun change(next: (sessions: List<StoredSession>, current: String?) -> Pair<List<StoredSession>, String?>?) {
         store.edit { prefs ->
+            val (sessions, current) = next(prefs.sessions(), prefs.currentKey()) ?: return@edit
             prefs[Keys.accounts] = JsonArray(
                 sessions.map { s ->
                     JsonObject(
@@ -98,28 +100,22 @@ class SessionStore(private val store: DataStore<Preferences>) : SessionStorage {
     override suspend fun all(): List<StoredSession> = store.data.first().sessions()
 
     override suspend fun save(session: StoredSession) {
-        val sessions = all().filterNot { it.key == session.key } + session
-        write(sessions, session.key)
+        change { sessions, _ -> (sessions.filterNot { it.key == session.key } + session) to session.key }
     }
 
     override suspend fun update(session: StoredSession) {
-        val prefs = store.data.first()
-        val sessions = prefs.sessions()
-        if (sessions.none { it.key == session.key }) return
-        // In place, and whichever account was current stays current.
-        write(sessions.map { if (it.key == session.key) session else it }, prefs.currentKey())
+        // In place, and whichever account is current stays current.
+        change { sessions, current -> if (sessions.none { it.key == session.key }) null else sessions.map { if (it.key == session.key) session else it } to current }
     }
 
     override suspend fun select(key: String): StoredSession? {
         val found = all().firstOrNull { it.key == key } ?: return null
-        write(all(), key)
+        change { sessions, current -> sessions to if (sessions.any { it.key == key }) key else current }
         return found
     }
 
     override suspend fun remove(key: String) {
-        val prefs = store.data.first()
-        val current = prefs.currentKey().takeIf { it != key }
-        write(prefs.sessions().filterNot { it.key == key }, current)
+        change { sessions, current -> sessions.filterNot { it.key == key } to current.takeIf { it != key } }
     }
 
     override suspend fun clear() {

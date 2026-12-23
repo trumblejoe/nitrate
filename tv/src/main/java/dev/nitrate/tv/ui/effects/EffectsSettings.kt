@@ -84,8 +84,7 @@ fun EffectsSettingsScreen(container: AppContainer) {
     val user = container.server.userId
     val profileName by remember(user) { user?.let { container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(null)
     fun update(change: (EffectsPrefs) -> EffectsPrefs) {
-        val u = container.server.userId ?: return
-        scope.launch { container.displaySettings.savePrefs(u, prefs.copy(effects = change(prefs.effects))) }
+        container.changePrefs { it.copy(effects = change(it.effects)) }
     }
     val today = remember { todayDay() }
     var previewing by remember { mutableStateOf<Pair<PageTheme?, Occasion?>?>(null) }

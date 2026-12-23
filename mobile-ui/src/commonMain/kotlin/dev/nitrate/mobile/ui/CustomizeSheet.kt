@@ -173,14 +173,11 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
 @Composable
 private fun HomeOpens(actions: AppActions) {
     val now = LocalDisplayPrefs.current.mobileHome
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Text(stringResource(Res.string.customize_sheet_home_opens), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         dev.nitrate.core.pages.MobileHome.entries.forEach { h ->
             FilterChip(selected = now == h, label = { Text(h.label.text()) }, onClick = {
-                val user = actions.server.userId ?: return@FilterChip
-                val settings = actions.container.displaySettings
-                scope.launch { settings.savePrefs(user, settings.prefs(user).first().copy(mobileHome = h)) }
+                actions.container.changePrefs { it.copy(mobileHome = h) }
             })
         }
     }
@@ -212,11 +209,8 @@ private fun PageRows(panel: PagePanel, onRow: (MediaRow) -> Unit, onEdit: () -> 
 private fun TitleThemeSwitch(pageKey: String, actions: AppActions) {
     val owner = dev.nitrate.core.pages.PageLooks.ownerOf(pageKey)
     val on = dev.nitrate.core.themes.TitleThemes.on(LocalDisplayPrefs.current, owner)
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Toggle(stringResource(Res.string.customize_sheet_title_theme), stringResource(Res.string.customize_sheet_title_theme_detail), on) { v ->
-        val user = actions.server.userId ?: return@Toggle
-        val settings = actions.container.displaySettings
-        scope.launch { settings.savePrefs(user, dev.nitrate.core.themes.TitleThemes.set(settings.prefs(user).first(), owner, v)) }
+        actions.container.changePrefs { dev.nitrate.core.themes.TitleThemes.set(it, owner, v) }
     }
 }
 

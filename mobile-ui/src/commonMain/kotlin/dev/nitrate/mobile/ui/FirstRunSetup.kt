@@ -202,23 +202,21 @@ private fun SetupIntro(text: String) = Text(text, style = MaterialTheme.typograp
 /** How Nitrate looks: Easy mode, then a few styles as pictures (a tap uses one and goes on), the rest under More styles. */
 @Composable
 private fun PhoneLookStep(container: AppContainer, onNext: () -> Unit) {
-    val scope = rememberCoroutineScope()
     val user = container.server.userId
     val prefs by remember(user) { user?.let { container.displaySettings.prefs(it) } ?: kotlinx.coroutines.flow.flowOf(DisplayPrefs()) }.collectAsState(LocalDisplayPrefs.current)
     val current = SetupLook.current(prefs, tv = false)
     var more by remember { mutableStateOf(false) }
     var suggestEasy by remember { mutableStateOf(false) }
-    suspend fun save(change: (DisplayPrefs) -> DisplayPrefs) { if (user != null) container.displaySettings.savePrefs(user, change(container.displaySettings.prefs(user).first())) }
-    fun pick(style: AppStyle) { scope.launch { save { Styles.pick(it, style) }; onNext() } }
+    fun pick(style: AppStyle) { container.changePrefs { Styles.pick(it, style) }; onNext() }
     SetupIntro(stringResource(Res.string.first_run_setup_look_later))
     Toggle(stringResource(Res.string.settings_pages_easy_mode), stringResource(Res.string.settings_pages_easy_mode_detail), prefs.easyMode) { on ->
         if (easyStyleDue(prefs, on)) suggestEasy = true
-        scope.launch { save { it.withEasyMode(on) } }
+        container.changePrefs { it.withEasyMode(on) }
     }
     SetupLook.styles(prefs, tv = false).forEach { StyleCard(it, inUse = it == current, theme = prefs.appTheme) { pick(it) } }
     PillButton(stringResource(Res.string.first_run_setup_look_more), null, primary = false, onClick = { more = true }, modifier = Modifier.fillMaxWidth())
     if (more) StyleSheet(current, prefs.appTheme, onPick = { more = false; pick(it) }, onDismiss = { more = false })
-    if (suggestEasy) EasyStyleSuggestion { take -> suggestEasy = false; scope.launch { save { StyleSuggestion.answer(it, take) } } }
+    if (suggestEasy) EasyStyleSuggestion { take -> suggestEasy = false; container.changePrefs { StyleSuggestion.answer(it, take) } }
 }
 
 /** Subtitles' look, size and colour, each change shown on the sample at once; everything else is in Settings → Subtitles. */
@@ -235,7 +233,6 @@ private fun PhoneSubtitlesStep(container: AppContainer, onNext: () -> Unit) {
 /** Whether to hide what gives unwatched titles away, each answer with what it means and the one in use marked. */
 @Composable
 private fun PhoneSpoilersStep(container: AppContainer, onNext: () -> Unit) {
-    val scope = rememberCoroutineScope()
     val now = LocalDisplayPrefs.current.hideSpoilers
     listOf(
         Triple(true, Res.string.first_run_setup_spoilers_hide, Res.string.first_run_setup_spoilers_hide_detail),
@@ -246,10 +243,8 @@ private fun PhoneSpoilersStep(container: AppContainer, onNext: () -> Unit) {
             supportingContent = { Text(stringResource(detail)) },
             trailingContent = if (hide == now) ({ Text("✓", color = accentColor()) }) else null,
             modifier = Modifier.pressable({
-                scope.launch {
-                    container.server.userId?.let { u -> container.displaySettings.savePrefs(u, container.displaySettings.prefs(u).first().copy(hideSpoilers = hide, spoilersAsked = true)) }
-                    onNext()
-                }
+                container.changePrefs { it.copy(hideSpoilers = hide, spoilersAsked = true) }
+                onNext()
             }),
         )
     }

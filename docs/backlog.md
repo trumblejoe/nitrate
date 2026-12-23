@@ -3,6 +3,8 @@
 Open work only, one line each, newest at the bottom of its section. When something is done it is removed from here (git history and the feature docs record what was done). Search it rather than reading it whole.
 
 ## To try on real devices
+- Settings across devices: a different setting changed on the TV and on the phone while both use one display profile, both kept after coming back to each app; and a setting surviving an app update on the Fire TV.
+- Settings files, not built: a settings file damaged on the device (power lost while writing) still stops the app from reading it; decide whether to start again from the server's copy (display settings) and the device backup (playback settings).
 - The setup's "Choose your look" on the TV (Settings → Set up this device again): picking a style changes the setup's own colours at once, and Home has the look when it opens.
 - Settings → Subtitles on the TV: whether the sample's size and place match what plays on a widescreen film, in Smart styling and in My style only; ▲▼ through Picture & Sound, Your equipment and Subtitles.
 - Catch up on a real TV and phone: how soon the sharp picture follows while flipping (array spun down too), an HDR and a Dolby Vision film's pictures (colours neither grey nor dark), a playlist in story order, and how long Play takes to open the page. With the Companion updated: that finishing an episode keeps its pictures (`nitrate-companion/stills`), how large a set really is, and that Catch up then opens with the array spun down.

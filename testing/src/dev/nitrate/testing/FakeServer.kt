@@ -100,7 +100,7 @@ class FakeServer : MediaServer {
     override suspend fun logout() = Unit
     /** Per-user storage, kept in memory: display-preferences id → its custom prefs. */
     val customPrefs = mutableMapOf<String, Map<String, String>>()
-    override suspend fun loadCustomPrefs(prefsId: String) = customPrefs[prefsId].orEmpty()
+    override suspend fun loadCustomPrefs(prefsId: String, fresh: Boolean) = customPrefs[prefsId].orEmpty()
     override suspend fun saveCustomPrefs(prefs: Map<String, String>, prefsId: String) { customPrefs[prefsId] = prefs }
     override suspend fun views() = listOf(movies, shows)
     override fun castPlay(play: dev.nitrate.core.cast.CastPlay) = "play ${play.items.getOrNull(play.startIndex)?.id} at ${play.startMs}"
