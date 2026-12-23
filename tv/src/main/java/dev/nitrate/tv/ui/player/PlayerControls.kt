@@ -87,7 +87,7 @@ internal class ControlFocus {
     /** Back to the button focused last (it may have gone, e.g. "Why converting?"): else play/pause. */
     fun restore() {
         val key = last ?: return playPause()
-        runCatching { of(key).requestFocus() }.onFailure { playPause() }
+        if (!runCatching { of(key).requestFocus() }.getOrDefault(false)) playPause()
     }
 
     companion object {

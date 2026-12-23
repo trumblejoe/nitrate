@@ -161,11 +161,14 @@ fun PlaylistScreen(
             focusOn == null -> { runCatching { playFocus.requestFocus() }; placed = true }
             target >= 0 -> {
                 listState.scrollToItem(target + lookShift)
-                // Asked over the next frames until the entry is laid out.
-                for (frame in 0 until 10) {
+                // Asked over the next frames until the entry is laid out and takes it; else the page's first button.
+                var took = false
+                for (frame in 0 until 20) {
                     androidx.compose.runtime.withFrameNanos { }
-                    if (runCatching { targetFocus.requestFocus() }.isSuccess) break
+                    took = runCatching { targetFocus.requestFocus() }.getOrDefault(false)
+                    if (took) break
                 }
+                if (!took) runCatching { playFocus.requestFocus() }
                 placed = true
             }
             // Not in it (any more): the page's first button.
