@@ -50,7 +50,7 @@ class MobileBaselineProfile {
             repeat(2) { swipe(on = true) }
             repeat(2) { swipe(on = false) }
             tap(title)
-            await("$title's page") { shows("Play") || shows("Resume", exactly = false) }
+            await("$title's page") { shows("Favourite") }
             repeat(3) { swipe(on = true) }
             repeat(3) { swipe(on = false) }
             // Back to the list of libraries, however many pages that is.
@@ -70,8 +70,8 @@ class MobileBaselineProfile {
             type("Password", arg("password"))
         }
         await("Home") {
-            // The first-run setup opens a moment after signing in, over Home.
-            if (shows(SKIP)) { tap(SKIP); Thread.sleep(1_500) }
+            // The first-run setup opens a moment after signing in, over Home; its way out may be below the screen.
+            if (shows(SETUP, exactly = false)) { Thread.sleep(1_500); tap(SKIP, patience = 0) }
             val here = { BEFORE_HOME.none { shows(it, exactly = false) } && shows("Home") && shows("Library") }
             here() && run { Thread.sleep(4_000); here() }
         }
@@ -89,10 +89,10 @@ class MobileBaselineProfile {
     }
 
     /** Taps what says [words] (or more than that, as a card with its year), moving down the page to find it. */
-    private fun MacrobenchmarkScope.tap(words: String) {
+    private fun MacrobenchmarkScope.tap(words: String, patience: Long = 15_000) {
         var at: Point? = null
         fun look() = (place(words) ?: place(words, exactly = false))?.also { at = it } != null
-        if (!waitFor(15_000, ::look)) (1..5).firstOrNull { swipe(on = true); look() }
+        if (!waitFor(patience, ::look)) (1..5).firstOrNull { swipe(on = true); look() }
         val point = at ?: lost("\"$words\"")
         device.click(point.x, point.y)
         Thread.sleep(1_500)
@@ -146,6 +146,7 @@ class MobileBaselineProfile {
         const val APP = "dev.nitrate.app"
         const val CONNECT = "Connect to your Jellyfin server"
         const val SKIP = "Skip the rest"
-        val BEFORE_HOME = listOf(CONNECT, "Username", SKIP, "Getting ready")
+        const val SETUP = "Step 1 of"
+        val BEFORE_HOME = listOf(CONNECT, "Username", SETUP, SKIP, "Getting ready")
     }
 }
