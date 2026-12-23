@@ -564,7 +564,7 @@ private fun PlaylistLook(
                                 // Group or Individual: the playlist's pill (in one of the user's groups).
                                 dev.nitrate.tv.ui.partners.ViewingPill(playlist)
                                 dev.nitrate.showviews.look.LookButtonBar(dev.nitrate.tv.ui.components.LocalCentred.current, choices = {}) {
-                                    dev.nitrate.showviews.look.LookWrapping(gap = 6.dp) {
+                                    dev.nitrate.showviews.look.LookWrapping(gap = dev.nitrate.tv.ui.details.ButtonGap) {
                                         if (editing) dev.nitrate.tv.ui.details.BrightButton(stringResource(R.string.playlist_screen_done_editing), null, focus = playFocus, onClick = onDoneEditing)
                                         else if (main != null) dev.nitrate.tv.ui.details.BrightButton(main.first, null, focus = playFocus, onClick = main.second)
                                         else dev.nitrate.tv.ui.details.BrightButton(playAll.first, null, focus = playFocus, onClick = playAll.second)

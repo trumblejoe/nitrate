@@ -338,7 +338,7 @@ private fun CollectionLook(
                             // Group or Individual: the collection's pill (in one of the user's groups).
                             dev.nitrate.tv.ui.partners.ViewingPill(collection)
                             dev.nitrate.showviews.look.LookButtonBar(dev.nitrate.tv.ui.components.LocalCentred.current, choices = {}) {
-                                dev.nitrate.showviews.look.LookWrapping(gap = 6.dp) {
+                                dev.nitrate.showviews.look.LookWrapping(gap = ButtonGap) {
                                     if (canContinue && next != null) BrightButton(
                                         stringResource(R.string.collection_page_continue, dev.nitrate.core.recap.CatchUps.label(next).text()),
                                         dev.nitrate.core.details.LookPages.left(next, next.user.positionMs)?.text(), focus = playFocus,

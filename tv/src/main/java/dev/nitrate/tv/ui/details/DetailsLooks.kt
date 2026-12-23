@@ -285,12 +285,12 @@ internal fun LookFrame(
     below: @Composable () -> Unit,
     /** Steady: how far what's under the header comes up beneath the buttons, when it has room of its own above it (a season's bar). */
     tuck: androidx.compose.ui.unit.Dp = 0.dp,
-) {
+) = androidx.compose.runtime.CompositionLocalProvider(LocalLookType provides lookTypeFor(style.top)) {
     when (style.top) {
         DetailsTop.POSTER -> Column(Modifier.fillMaxWidth().padding(start = PagePadding + 12.dp, end = PagePadding, top = 32.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                 PosterCard(poster, repository, LocalTint.current)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { words(false) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { words(false) }
             }
             actions()
             below()
@@ -314,7 +314,7 @@ internal fun LookFrame(
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
             ) {
                 Column(Modifier.fillMaxWidth(0.8f), verticalArrangement = Arrangement.spacedBy(8.dp)) { words(false) }
-                actions()
+                Column(Modifier.padding(top = ActionsGap - 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { actions() }
             }
             below()
         }
@@ -331,13 +331,58 @@ internal fun LookFrame(
                 Column(Modifier.padding(top = frame.Gap + 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { actions(); below() }
             }
         }
-        else -> Column(Modifier.padding(start = PagePadding, end = PagePadding, top = 56.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Column(Modifier.fillMaxWidth(0.62f), verticalArrangement = Arrangement.spacedBy(14.dp)) { words(false) }
-            actions()
-            Column(Modifier.fillMaxWidth(0.62f), verticalArrangement = Arrangement.spacedBy(14.dp)) { below() }
+        else -> Column(Modifier.padding(start = PagePadding, end = PagePadding, top = 48.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.fillMaxWidth(0.66f), verticalArrangement = Arrangement.spacedBy(8.dp)) { words(false) }
+            Column(Modifier.padding(top = ActionsGap - 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { actions() }
+            Column(Modifier.fillMaxWidth(0.7f), verticalArrangement = Arrangement.spacedBy(14.dp)) { below() }
         }
     }
 }
+
+/**
+ * The sizes of a look's words, one step apart under the title: the story, the facts (credits, history and what
+ * Play starts with alike), then the file's details; and the facts' and details' strengths of the page's one ink.
+ */
+internal class LookType(
+    val story: androidx.compose.ui.text.TextStyle,
+    val fact: androidx.compose.ui.text.TextStyle,
+    val file: androidx.compose.ui.text.TextStyle,
+    val quiet: Color,
+    val faint: Color,
+)
+
+/** Set by [LookFrame]; null on Classic and on Steady, whose words keep the sizes of its page of rows. */
+internal val LocalLookType = androidx.compose.runtime.compositionLocalOf<LookType?> { null }
+
+/** The sizes in use here: the look's, else the theme's own. */
+internal val lookType: LookType
+    @Composable get() = LocalLookType.current ?: MaterialTheme.typography.let {
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        LookType(it.bodyLarge, it.titleSmall, it.bodySmall, quiet, quiet)
+    }
+
+@Composable
+private fun lookTypeFor(top: DetailsTop): LookType? = if (top == DetailsTop.STEADY) null else MaterialTheme.typography.let {
+    val ink = MaterialTheme.colorScheme.onBackground
+    LookType(
+        story = it.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+        fact = it.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
+        file = it.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
+        quiet = ink.copy(alpha = 0.82f), faint = ink.copy(alpha = 0.66f),
+    )
+}
+
+/** Between the buttons: room for the focused one to grow without touching the next. */
+internal val ButtonGap = 12.dp
+
+/** Every button's height, Play's included. */
+private val ButtonHeight = 48.dp
+
+/** The arrows either side of an episode's title: smaller than the page's buttons, so the title leads. */
+private val NeighbourSize = 40.dp
+
+/** How far the words stand from what there is to do under them: more than between any two lines of words. */
+private val ActionsGap = 22.dp
 
 /** How much of the first screen a Steady page leaves for what's under it: the page's gap and the next section's heading. */
 private val SteadyPeek = 76.dp
@@ -419,9 +464,9 @@ private class LookParts(
         // An episode: the ones either side beside its name, so moving through a season turns pages.
         val (before, after) = if (prefs.shows(DetailsPart.NEIGHBOURS)) DetailsFacts.neighbours(item, state.allEpisodes) else null to null
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            before?.let { b -> RoundAction(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.details_looks_previous_episode, DetailsFacts.label(b).text())) { onOpen(b) } }
+            before?.let { b -> RoundAction(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.details_looks_previous_episode, DetailsFacts.label(b).text()), size = NeighbourSize) { onOpen(b) } }
             Box(Modifier.weight(1f, fill = false)) { LookTitle(item, name, style.title, null, studio, null) }
-            after?.let { a -> RoundAction(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.details_looks_next_episode, DetailsFacts.label(a).text())) { onOpen(a) } }
+            after?.let { a -> RoundAction(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.details_looks_next_episode, DetailsFacts.label(a).text()), size = NeighbourSize) { onOpen(a) } }
         }
     }
 
@@ -434,7 +479,7 @@ private class LookParts(
         val safe = if (item.kind == ItemKind.EPISODE) dev.nitrate.tv.ui.partners.spoilerSafe(item) else null
         val lead = safe?.takeIf { !it.spoiler }?.indexNumber?.let { LookWords.episodeNumber(it).text() }
         ItemMetaLine(item, showRatings = !rings, withGenres = !steady || item.kind == ItemKind.EPISODE, lead = lead,
-            color = if (steady) dev.nitrate.tv.ui.components.steadyQuiet else MaterialTheme.colorScheme.onSurfaceVariant)
+            color = if (steady) dev.nitrate.tv.ui.components.steadyQuiet else lookType.quiet, style = lookType.fact, separator = if (steady) "   ·   " else "  ·  ")
     }
 
     @Composable
@@ -444,8 +489,13 @@ private class LookParts(
         if (season != null) return
         if (item.kind == ItemKind.SERIES) ShowFacts(item, state)
         else if (item.isPlayable) {
-            if (!style.has(DetailsTouch.BILLING_BLOCK)) CreditsLine(item)
-            HistoryLine(item, state.watches)
+            // Close together: both are quiet lines about the title.
+            val lines = @Composable {
+                if (!style.has(DetailsTouch.BILLING_BLOCK)) CreditsLine(item)
+                HistoryLine(item, state.watches)
+            }
+            if (steady) lines()
+            else Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = if (LocalCentred.current) Alignment.CenterHorizontally else Alignment.Start) { lines() }
         }
     }
 
@@ -477,14 +527,18 @@ private class LookParts(
         dev.nitrate.tv.ui.partners.ViewingPill(item)
         LookButtonBar(
             centred,
+            // Steady's page is its own dark ground beside the buttons, with its room under them spoken for; on every
+            // other look a line beside them would run out over the artwork.
+            beside = steady, gap = if (steady) 16.dp else 24.dp,
+            choicesInset = 12.dp,
             choices = {
                 // What Play starts with, in the same glass as the buttons; a show's finish time last.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     StartsWithLine(item, target, trackSetup, pickTrack, chat, removeMadeTrack, asButtons = true)
                 }
             },
         ) {
-            LookWrapping(gap = 6.dp) {
+            LookWrapping(gap = if (steady) 8.dp else ButtonGap) {
                 val play = { target?.let { onPlay(it, false) }; Unit }
                 if (frame) ResumeFrame(target, item, resumeMs, repository, playFocus, play)
                 else ResumeButton(item, target, resumeMs, playFocus, play)
@@ -555,7 +609,7 @@ internal fun LookTitle(item: MediaItem, name: String, style: DetailsTitleStyle, 
             tagline?.let { Text(it, style = MaterialTheme.typography.titleLarge.copy(fontStyle = FontStyle.Italic, fontWeight = FontWeight.Light), color = LookColours.TitleCardTagline, modifier = Modifier.padding(top = 6.dp)) }
         }
         DetailsTitleStyle.SERIF -> Text(
-            name, style = MaterialTheme.typography.displayMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 60.sp, lineHeight = 62.sp, letterSpacing = (-0.01).em),
+            name, style = MaterialTheme.typography.displayMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = 52.sp, lineHeight = 56.sp, letterSpacing = (-0.01).em),
             maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align,
         )
         DetailsTitleStyle.BILLING -> Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
@@ -573,7 +627,7 @@ private val Condensed: FontFamily by lazy {
     FontFamily(androidx.compose.ui.text.font.Typeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL)))
 }
 
-/** Play or Resume as the page's one bright button, with the time left under its name. */
+/** Play or Resume as the page's one bright button, with the time left beside its name. */
 @Composable
 private fun ResumeButton(item: MediaItem, target: MediaItem?, resumeMs: Long, focus: FocusRequester, onClick: () -> Unit) {
     val label = when {
@@ -582,18 +636,20 @@ private fun ResumeButton(item: MediaItem, target: MediaItem?, resumeMs: Long, fo
         resumeMs > 0 -> LookWords.resume.text()
         else -> stringResource(R.string.details_header_play)
     }
-    // Under its name: the time left, or for a show when what it starts would end.
+    // Beside its name: the time left, or for a show when what it starts would end.
     val left = LookPages.left(target, resumeMs)?.text() ?: finishText(target).takeIf { item.kind == ItemKind.SERIES }
     BrightButton(label, left, enabled = target != null && (item.kind == ItemKind.SERIES || item.isPlayable), focus = focus, onClick = onClick)
 }
 
-/** The page's one bright button (docs/design.md): [label], with [sub] (the time left) under it. */
+/** The page's one bright button (docs/design.md): [label], with [sub] (the time left) beside it. */
 @Composable
 internal fun BrightButton(label: String, sub: String?, enabled: Boolean = true, focus: FocusRequester? = null, onClick: () -> Unit) {
     Button(
         onClick = onClick, enabled = enabled,
-        modifier = (if (focus != null) Modifier.focusRequester(focus) else Modifier).height(48.dp),
+        modifier = (if (focus != null) Modifier.focusRequester(focus) else Modifier).height(ButtonHeight),
         contentPadding = PaddingValues(start = 14.dp, end = 20.dp),
+        // It is wide: the usual tenth would carry its ends into its neighbour.
+        scale = androidx.tv.material3.ButtonDefaults.scale(focusedScale = 1.04f),
         // The page's one bright button, light whether or not it has focus (focus grows it and rings it).
         colors = androidx.tv.material3.ButtonDefaults.colors(
             containerColor = BrightFace.copy(alpha = 0.9f), contentColor = BrightInk,
@@ -603,12 +659,13 @@ internal fun BrightButton(label: String, sub: String?, enabled: Boolean = true, 
             focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, BrightFace.copy(alpha = 0.45f)), inset = (-5).dp),
         ),
     ) {
-        // Centred in the pill whether or not the time left takes a second line.
         Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp).align(Alignment.CenterVertically))
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
-            sub?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f)) }
+        // As tall as the button, so everything in the line centres on its middle.
+        Spacer(Modifier.fillMaxHeight().width(8.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
+        sub?.let {
+            Text(it, style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, letterSpacing = 0.sp), color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.72f), maxLines = 1,
+                modifier = Modifier.padding(start = 10.dp).align(Alignment.CenterVertically))
         }
     }
 }
@@ -663,29 +720,29 @@ private val BrightInk = LookColours.BrightInk
 @Composable
 internal fun PillAction(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
     dev.nitrate.tv.ui.theme.OutlinedButton(
-        onClick = onClick, modifier = Modifier.height(44.dp),
-        contentPadding = PaddingValues(start = 11.dp, end = 14.dp),
+        onClick = onClick, modifier = Modifier.height(ButtonHeight),
+        contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
         // Filled with dark glass, never see-through: the name stays clear over busy, bright artwork.
         colors = androidx.tv.material3.OutlinedButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
         border = dev.nitrate.tv.ui.theme.glassEdge(),
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp).align(Alignment.CenterVertically),
+        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp).align(Alignment.CenterVertically),
             tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current)
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp), maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
     }
 }
 
 /** A round button for what everyone knows by its mark (Watched, Favourite, More); its name is spoken, [active] in the accent. */
 @Composable
-internal fun RoundAction(icon: ImageVector, label: String, active: Boolean = false, at: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, onClick: () -> Unit) {
+internal fun RoundAction(icon: ImageVector, label: String, active: Boolean = false, at: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, size: androidx.compose.ui.unit.Dp = ButtonHeight, onClick: () -> Unit) {
     OutlinedIconButton(
         onClick = onClick,
-        modifier = Modifier.size(44.dp).then(if (at != null) Modifier.onGloballyPositioned { at(it.boundsInWindow()) } else Modifier),
+        modifier = Modifier.size(size).then(if (at != null) Modifier.onGloballyPositioned { at(it.boundsInWindow()) } else Modifier),
         colors = androidx.tv.material3.OutlinedIconButtonDefaults.colors(containerColor = ButtonGlass, contentColor = Color.White),
         shape = dev.nitrate.tv.ui.theme.themedIconShape(),
         border = dev.nitrate.tv.ui.theme.glassEdge(icon = true),
-    ) { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp), tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
+    ) { Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp), tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current) }
 }
 
 /**

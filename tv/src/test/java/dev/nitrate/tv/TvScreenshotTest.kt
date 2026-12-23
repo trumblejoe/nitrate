@@ -3287,6 +3287,41 @@ class TvScreenshotTest {
     @Test fun detailsLookShow() = lookShot("tv-details-look-show", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "series-1")
     @Test fun detailsLookEpisode() = lookShot("tv-details-look-episode", dev.nitrate.core.details.DetailsLook.POSTER.style, id = "s1e2")
 
+    /** Artwork with the serif title and the title's colour: an episode's page and a film part-way through, with everything Play starts with. */
+    private fun artworkSerif(name: String, id: String, act: () -> Unit = {}) = shoot(name, setup = { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsStyle(
+            top = dev.nitrate.core.details.DetailsTop.ARTWORK, touches = setOf(dev.nitrate.core.details.DetailsTouch.DRENCH),
+        )))
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads")
+        c.refreshCompanionForTests()
+    }, act = act) { c ->
+        dev.nitrate.tv.ui.details.DetailsScreen(c.server, id, null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) }, chat = c.detailsChat("g1"))
+    }
+    @Test fun detailsArtworkEpisode() {
+        artworkSerif("tv-details-artwork-episode", "s1e2")
+        startsWithUnderTheButtons("Play")
+    }
+    @Test fun detailsArtworkFilm() {
+        artworkSerif("tv-details-artwork-film", "m1")
+        startsWithUnderTheButtons("Resume")
+        compose.onAllNodesWithText("★ 7.8", substring = true).onFirst().assertExists()
+    }
+
+    /** Every button the same height and clear of its neighbour, Play focused; Audio on a line of its own under them, its words starting where Play does. */
+    private fun startsWithUnderTheButtons(main: String) {
+        fun of(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m and androidx.compose.ui.test.hasClickAction()).onFirst().fetchSemanticsNode()
+        val play = of(androidx.compose.ui.test.hasText(main))
+        val more = of(androidx.compose.ui.test.hasContentDescription("More"))
+        check(play.size.height == more.size.height) { "Play is ${play.size.height} high, More ${more.size.height}" }
+        val next = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+            .filter { it.id != play.id && it.boundsInRoot.center.y in play.boundsInRoot.top..play.boundsInRoot.bottom && it.boundsInRoot.left > play.boundsInRoot.center.x }.minOf { it.boundsInRoot.left }
+        check(next - play.boundsInRoot.right >= 8f) { "Play, focused, is ${next - play.boundsInRoot.right}px from the next button" }
+        val audio = compose.onAllNodesWithText("Audio", useUnmergedTree = true).onFirst().fetchSemanticsNode()
+        check(audio.boundsInRoot.top >= more.boundsInRoot.bottom) { "Audio is beside the buttons, over the artwork" }
+        val facts = compose.onAllNodesWithText("Directed by", substring = true).onFirst().fetchSemanticsNode()
+        check(kotlin.math.abs(audio.boundsInRoot.left - facts.boundsInRoot.left) < 3f) { "Audio starts at ${audio.boundsInRoot.left}, the words at ${facts.boundsInRoot.left}" }
+    }
+
     /** A Japanese original's page: the line under the title says the audio and subtitles Play starts with. */
     @Test fun detailsTrackLine() = shoot("tv-details-track-line", setup = { c -> ways(c); c.refreshCompanionForTests() }) { c ->
         dev.nitrate.tv.ui.details.DetailsScreen(
