@@ -233,6 +233,7 @@
     <string name="comic_reader_panel_by_panel">Panel by panel</string>
 
     <!-- Library: playlists -->
+    <string name="playlists_library_groups">Groups</string>
     <string name="playlists_library_view_options">View options</string>
     <string name="playlists_library_all_watched">All watched</string>
     <string name="playlists_library_tiles">Tiles</string>

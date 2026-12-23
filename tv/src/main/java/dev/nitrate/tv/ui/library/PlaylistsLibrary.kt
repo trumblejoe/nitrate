@@ -148,7 +148,12 @@ fun PlaylistsLibrary(
     LaunchedEffect(state.items.isEmpty(), view.groupByTag) {
         repeat(12) { if (runCatching { pageFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(40) }
     }
-    Box(Modifier.fillMaxSize().focusRequester(pageFocus).focusGroup()) {
+    // Steady (the libraries' view, core `Steady.listView`): the focused playlist's words and artwork down one side, the playlists beside.
+    val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
+    if (dev.nitrate.core.pages.Steady.listView(prefs) == dev.nitrate.core.pages.BrowseView.STEADY) SteadyPlaylists(
+        repository, library.name.orEmpty(), state.items, view, pageFocus, vm::loadMore, onOptions = { showOptions = true }, onOpen, onPlay,
+    )
+    else Box(Modifier.fillMaxSize().focusRequester(pageFocus).focusGroup()) {
     if (view.groupByTag) {
         GroupedGrid(repository, view, groupByTag(state.items), header, onOpen, onPlay)
     } else {
@@ -172,6 +177,106 @@ fun PlaylistsLibrary(
     }
 
     if (showOptions) PlaylistViewOptions(view, save) { showOptions = false }
+}
+
+/**
+ * The playlists in the Steady frame ([SteadySide], as every library's list): the focused one's words and artwork in
+ * their fixed place, View options under them, and the playlists beside. Grouped by tag, each group has its heading
+ * among the playlists; Groups (and ⏩ ⏪) goes straight to one.
+ */
+@Composable
+private fun SteadyPlaylists(
+    repository: MediaServer,
+    name: String,
+    items: List<MediaItem>,
+    view: PlaylistLibraryView,
+    first: FocusRequester,
+    onMore: () -> Unit,
+    onOptions: () -> Unit,
+    onOpen: (MediaItem) -> Unit,
+    onPlay: (MediaItem) -> Unit,
+) {
+    val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
+    val wordsEnd = dev.nitrate.core.pages.Steady.listWordsEnd(prefs)
+    val groups = remember(items, view.groupByTag) { if (view.groupByTag) groupByTag(items) else emptyList() }
+    val grid = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    // The playlist in front (its group and place): kept as focus goes to the buttons, so the words stay.
+    var chosen by remember(view.groupByTag) { mutableStateOf<Pair<String?, Int>>(null to 0) }
+    val group = groups.firstOrNull { it.name == chosen.first } ?: groups.firstOrNull()
+    val list = group?.items ?: items
+    val place = chosen.second.coerceIn(0, maxOf(list.lastIndex, 0))
+    val shown = list.getOrNull(place)
+    val label = group?.name ?: name
+    var choosingGroup by remember { mutableStateOf(false) }
+
+    LaunchedEffect(grid, items.size) {
+        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { last -> if (last >= items.size - 20) onMore() }
+    }
+    val firstTiles = remember(groups) { groups.map { FocusRequester() } }
+    fun jumpTo(to: Int) {
+        val g = to.coerceIn(0, maxOf(groups.lastIndex, 0))
+        if (groups.isEmpty()) return
+        scope.launch {
+            grid.scrollToItem(groups.take(g).sumOf { it.items.size + 1 })
+            repeat(10) { if (runCatching { firstTiles[g].requestFocus() }.getOrDefault(false)) return@launch; kotlinx.coroutines.delay(32) }
+        }
+    }
+    val side: @Composable () -> Unit = {
+        SteadySide(
+            repository, shown, if (shown != null) dev.nitrate.tv.ui.components.rowCaptionLabel(label, place + 1, list.size) else null, wordsEnd,
+            header = { Text(name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = if (wordsEnd) 0.dp else PagePadding, top = 24.dp)) },
+        ) {
+            ButtonsWrapped(if (items.isEmpty()) Modifier.focusRequester(first).focusGroup() else Modifier) {
+                OutlinedButton(onClick = onOptions) { Text(stringResource(R.string.playlists_library_view_options)) }
+                if (groups.size > 1) OutlinedButton(onClick = { choosingGroup = true }) { Text(stringResource(R.string.playlists_library_groups)) }
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        SteadyCorner(shown?.let { repository.backdropUrl(it) ?: repository.imageUrl(it, ImageKind.THUMB, 800) ?: repository.imageUrl(it, ImageKind.PRIMARY, 800) }, wordsEnd)
+        Row(Modifier.fillMaxSize()) {
+            if (!wordsEnd) side()
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(if (view.image == PlaylistTileImage.WIDE) 3 else 4),
+                state = grid,
+                contentPadding = PaddingValues(
+                    top = if (dev.nitrate.tv.ui.components.LocalClockRoom.current > 0.dp && !wordsEnd) SteadyClockRoom else 24.dp, bottom = 48.dp,
+                    start = if (wordsEnd) PagePadding else SteadyPostersSide, end = if (wordsEnd) SteadyPostersSide else PagePadding,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight().then(if (items.isNotEmpty()) Modifier.focusRequester(first).focusGroup() else Modifier).onPreviewKeyEvent { event ->
+                    val by = when (event.key) { Key.MediaFastForward -> 1; Key.MediaRewind -> -1; else -> 0 }
+                    if (by == 0 || group == null) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyUp) jumpTo(groups.indexOf(group) + by)
+                    true
+                },
+            ) {
+                if (view.groupByTag) groupedItems(groups, repository, view, onOpen, onPlay, firstTiles) { g, index -> chosen = g to index }
+                else items(items.size, key = { items[it].id }) { i ->
+                    PlaylistTile(items[i], repository, view, onOpen, onPlay, Modifier.onFocusChanged { if (it.hasFocus) chosen = null to i })
+                }
+            }
+            if (wordsEnd) side()
+        }
+    }
+    if (choosingGroup) dev.nitrate.tv.ui.lists.TvDialog({ choosingGroup = false }, width = 460) {
+        Text(stringResource(R.string.playlists_library_groups), style = MaterialTheme.typography.headlineSmall)
+        val current = remember { FocusRequester() }
+        LazyColumn(Modifier.fillMaxWidth()) {
+            itemsIndexed(groups, key = { _, g -> g.name }) { i, g ->
+                ListItem(
+                    selected = g == group,
+                    onClick = { choosingGroup = false; jumpTo(i) },
+                    headlineContent = { Text(g.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingContent = { Text("${g.items.size}") },
+                    modifier = if (g == group) Modifier.focusRequester(current) else Modifier,
+                )
+            }
+        }
+        LaunchedEffect(Unit) { runCatching { current.requestFocus() } }
+    }
 }
 
 @Composable

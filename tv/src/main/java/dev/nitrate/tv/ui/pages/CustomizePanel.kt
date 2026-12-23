@@ -418,10 +418,7 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (choice.rows != null) FilterChip(selected = choice.rows, onClick = choice.onRows, modifier = if (choice.rows) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.customize_panel_rows)) }
-            dev.nitrate.core.pages.BrowseView.entries.forEach { v ->
-                val on = choice.rows != true && v == choice.view
-                FilterChip(selected = on, onClick = { choice.onView(v) }, modifier = if (on) Modifier.focusRequester(first) else Modifier) { Text(v.label.text()) }
-            }
+            dev.nitrate.tv.ui.library.ViewChoices(choice.view.takeIf { choice.rows != true }, first, choice.onView)
         }
     }
     // Composition's pattern and Collage's lines: this tab's own, as its columns.

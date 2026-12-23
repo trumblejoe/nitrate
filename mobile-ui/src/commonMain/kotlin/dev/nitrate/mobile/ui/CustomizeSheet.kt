@@ -38,8 +38,6 @@ import dev.nitrate.core.rows.RowDisplay
 import dev.nitrate.core.rows.RowSize
 import dev.nitrate.core.rows.RowStyle
 import dev.nitrate.mobile.ui.res.Res
-import dev.nitrate.mobile.ui.res.customize_sheet_display_profile
-import dev.nitrate.mobile.ui.res.customize_sheet_display_profile_named
 import dev.nitrate.mobile.ui.res.customize_sheet_ink_colour
 import org.jetbrains.compose.resources.stringResource
 import dev.nitrate.mobile.ui.res.cancel
@@ -47,14 +45,14 @@ import androidx.compose.foundation.clickable
 import dev.nitrate.mobile.ui.res.customize_sheet_edit_rows
 import dev.nitrate.mobile.ui.res.customize_sheet_home_opens
 import dev.nitrate.mobile.ui.res.customize_sheet_rows
-import dev.nitrate.mobile.ui.res.customize_sheet_everywhere
+import dev.nitrate.mobile.ui.res.customize_sheet_every_page
+import dev.nitrate.mobile.ui.res.customize_sheet_more_views
 import dev.nitrate.mobile.ui.res.customize_sheet_full_list
 import dev.nitrate.mobile.ui.res.customize_sheet_hide_row
 import dev.nitrate.mobile.ui.res.customize_sheet_ink
 import dev.nitrate.mobile.ui.res.customize_sheet_lines_join
 import dev.nitrate.mobile.ui.res.customize_sheet_move_down
 import dev.nitrate.mobile.ui.res.customize_sheet_move_up
-import dev.nitrate.mobile.ui.res.customize_sheet_on_every_page
 import dev.nitrate.mobile.ui.res.customize_sheet_pattern
 import dev.nitrate.mobile.ui.res.customize_sheet_rename
 import dev.nitrate.mobile.ui.res.customize_sheet_rename_row
@@ -75,7 +73,6 @@ import dev.nitrate.mobile.ui.res.customize_sheet_this_section
 import dev.nitrate.mobile.ui.res.customize_sheet_title
 import dev.nitrate.mobile.ui.res.customize_sheet_titles_under
 import dev.nitrate.mobile.ui.res.customize_sheet_view
-import dev.nitrate.mobile.ui.res.customize_sheet_what_is_shown
 
 /** The page a row is on, for the Customize sheet: its name, its rows, and the library it's in. */
 class PagePanel(val title: String, val vm: RowsViewModel, val libraryId: String?)
@@ -90,10 +87,10 @@ val LocalPagePanel = compositionLocalOf<PagePanel?> { null }
 class ListPanel(val title: String, val libraryId: String, val vm: dev.nitrate.android.viewmodel.BrowseViewModel)
 
 /**
- * Customize, from a page's bar: This page (how Home opens, each row's look, its rows) and Everywhere. On one row ([row]:
+ * Customize, from a page's bar: this page (how Home opens, each row's look, its rows). On one row ([row]:
  * chosen there, or its title held): This row (its look, where it sits, its name, hiding it) too. From a library's full
- * list ([row] and [panel] null, [list] set) This page, with the list's View, and Everywhere: every library's choices and the display
- * profile's What's shown.
+ * list ([row] and [panel] null, [list] set), the list's View and how it scrolls. At the foot, the way to what every page
+ * shares ([EveryPage]).
  * The page shows the changes as they're made.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -105,25 +102,17 @@ fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDis
     val one = row ?: chosen
     if (one != null && panel != null) RowCustomizeSheet(one, panel, actions, onDismiss = { if (row == null) chosen = null else onDismiss() })
     else NitrateSheet(onDismissRequest = onDismiss) {
-        var tab by remember { mutableIntStateOf(0) }
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text(stringResource(Res.string.customize_sheet_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(if (tab == 0) list?.title ?: panel?.title.orEmpty() else stringResource(Res.string.customize_sheet_on_every_page), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-            // A library's list (a section of the library) is This section; any other page, This page.
-            TaskTabs(
-                listOf(if (list != null) stringResource(Res.string.customize_sheet_this_section) else stringResource(Res.string.customize_sheet_this_page), stringResource(Res.string.customize_sheet_everywhere)),
-                tab, onSelect = { tab = it },
-            )
+            Text(list?.title ?: panel?.title.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (tab == 0) {
-                    ListSections(list, actions, divider = false)
-                    if (list == null && panel != null) {
-                        if (panel.vm.pageKey == dev.nitrate.core.pages.PageKeys.HOME) HomeOpens(actions)
-                        PageRows(panel, onRow = { chosen = it }, onEdit = { editingRows = true })
-                        TitleThemeSwitch(panel.vm.pageKey, actions)
-                    }
+                ListSections(list, actions, divider = false)
+                if (list == null && panel != null) {
+                    if (panel.vm.pageKey == dev.nitrate.core.pages.PageKeys.HOME) HomeOpens(actions)
+                    PageRows(panel, onRow = { chosen = it }, onEdit = { editingRows = true })
+                    TitleThemeSwitch(panel.vm.pageKey, actions)
                 }
-                else EverywhereSection(actions, onDismiss)
+                EveryPage(actions, onDismiss)
             }
         }
     }
@@ -140,13 +129,15 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
     if (list == null) return
     val state by list.vm.state.collectAsStateWithLifecycle()
     // TV-only views (Bouncing box…) show as Posters here, as the list draws them.
+    var all by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val view = state.options.view.let { if (it.tvOnly) dev.nitrate.core.pages.BrowseView.GRID else it }
     if (divider) HorizontalDivider()
     Text(stringResource(Res.string.customize_sheet_view), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        dev.nitrate.core.pages.BrowseView.entries.filterNot { it.tvOnly }.forEach { v ->
+        dev.nitrate.core.pages.BrowseView.choices(tv = false, view, all).forEach { v ->
             FilterChip(selected = view == v, onClick = { list.vm.update { it.copy(view = v) } }, label = { Text(v.label.text()) })
         }
+        if (!all) FilterChip(selected = false, onClick = { all = true }, label = { Text(stringResource(Res.string.customize_sheet_more_views)) })
     }
     // This list's own pattern and lines, as its view.
     if (view == dev.nitrate.core.pages.BrowseView.COMPOSITION) {
@@ -229,19 +220,12 @@ private fun TitleThemeSwitch(pageKey: String, actions: AppActions) {
     }
 }
 
-/**
- * Everywhere: what reaches past this page: your display profile's What's shown (its settings page).
- * Everything about a library's list (view, pattern, lines, Full list) is that list's own, on This page.
- */
+/** The way to what every page shares (Settings → Display), as on the TV: it has one home there, never a second copy here. */
 @Composable
-private fun EverywhereSection(actions: AppActions, onDismiss: () -> Unit) {
-    val user = actions.server.userId
-    val profile by remember(user) { user?.let { actions.container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
-    Text(profile?.let { stringResource(Res.string.customize_sheet_display_profile_named, it) } ?: stringResource(Res.string.customize_sheet_display_profile), style = MaterialTheme.typography.titleMedium, color = accentTextColor())
+private fun EveryPage(actions: AppActions, onDismiss: () -> Unit) {
     val openSettings = rememberOpenSettingsPage(actions)
-    TextButton(onClick = { onDismiss(); openSettings(SettingsPage.SHOWN) }) {
-        Text(stringResource(Res.string.customize_sheet_what_is_shown))
-    }
+    HorizontalDivider()
+    TextButton(onClick = { onDismiss(); openSettings(SettingsPage.DISPLAY) }) { Text(stringResource(Res.string.customize_sheet_every_page)) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -274,13 +258,12 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text(stringResource(Res.string.customize_sheet_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(when (tab) { 0 -> row.title.text(); 1 -> panel.title; else -> stringResource(Res.string.customize_sheet_on_every_page) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text(if (tab == 0) row.title.text() else panel.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             // A library's rows are one of its sections: their page is This section there.
             TaskTabs(
                 listOf(
                     stringResource(Res.string.customize_sheet_this_row),
                     if (panel.libraryId != null) stringResource(Res.string.customize_sheet_this_section) else stringResource(Res.string.customize_sheet_this_page),
-                    stringResource(Res.string.customize_sheet_everywhere),
                 ),
                 tab, onSelect = { tab = it },
             )
@@ -325,11 +308,10 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
                         TextButton(onClick = { vm.setHidden(entry.id, true); onDismiss() }) { Text(stringResource(Res.string.customize_sheet_hide_row)) }
                     }
                     if (display != row.defaultDisplay.normalized()) TextButton(onClick = { save(row.defaultDisplay.normalized()) }) { Text(stringResource(Res.string.customize_sheet_reset_row)) }
-                } else if (tab == 1) {
-                    TextButton(onClick = { editingRows = true }) { Text(stringResource(Res.string.customize_sheet_edit_rows)) }
                 } else {
-                    EverywhereSection(actions, onDismiss)
+                    TextButton(onClick = { editingRows = true }) { Text(stringResource(Res.string.customize_sheet_edit_rows)) }
                 }
+                EveryPage(actions, onDismiss)
             }
         }
     }

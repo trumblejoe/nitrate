@@ -231,6 +231,7 @@ fun ItemsGrid(actions: AppActions, key: String, square: Boolean = false, empty: 
     val items by produceState<List<MediaItem>?>(null, key) { value = runCatching { load() }.getOrDefault(emptyList()) }
     val shape = if (square) CardShape.SQUARE else CardShape.POSTER
     val list = items
+    val prefs = LocalDisplayPrefs.current
     when {
         list == null -> GridPlaceholder(minWidth = if (square) 150.dp else POSTER_MIN, aspect = if (square) 1f else 2f / 3f)
         list.isEmpty() -> Text(empty, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding))
@@ -241,7 +242,10 @@ fun ItemsGrid(actions: AppActions, key: String, square: Boolean = false, empty: 
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(list, key = { it.id }) { item ->
+            // Steady where the libraries are (core `Steady.listView`): the first large, as in the library's own list.
+            val steady = !square && dev.nitrate.core.pages.Steady.listView(prefs) == dev.nitrate.core.pages.BrowseView.STEADY
+            if (steady) item(key = "large", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SteadyFirst(list.first(), actions, onOpen = { actions.open(list.first()) }, playing = true) }
+            items(if (steady) list.drop(1) else list, key = { it.id }) { item ->
                 MediaCard(item = item, imageUrl = actions.server.cardImage(item, shape), shape = shape, title = item.name, onClick = { actions.open(item) }, onPlay = actions.cardPlay(item))
             }
         }

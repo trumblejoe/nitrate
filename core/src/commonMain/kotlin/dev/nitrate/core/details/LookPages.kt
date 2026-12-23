@@ -122,7 +122,7 @@ object LookPages {
         val FULL_FRAME_SIDE = listOf(0f to 0.5f, 0.5f to 0f)
 
         /** Artwork: dark under the text column (to about half across), the picture clear beyond. */
-        val ARTWORK_SIDE = listOf(0f to 0.95f, 0.4f to 0.86f, 0.56f to 0.55f, 0.78f to 0f)
+        val ARTWORK_SIDE = listOf(0f to 0.95f, 0.4f to 0.86f, 0.56f to 0.68f, 0.8f to 0f)
 
         /** Artwork: the bottom fading into the page, where the rows begin. */
         val ARTWORK_BOTTOM = listOf(0.42f to 0f, 1f to 1f)

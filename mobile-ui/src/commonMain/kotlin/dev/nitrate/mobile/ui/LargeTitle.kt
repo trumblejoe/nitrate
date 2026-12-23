@@ -6,6 +6,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,6 +58,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -163,6 +166,63 @@ internal fun LargeTitle(titles: List<Pair<MediaItem, MediaRow>>, rowActions: App
 }
 
 /**
+ * The first title of a library's list in Steady (core `BrowseView.STEADY`): its artwork fading into the page, and its
+ * name, facts and buttons in the same place whatever it is. On a narrow screen the artwork runs edge to edge, past the
+ * list's own margins, with the words at its foot; on a wide one it's in the far top corner with the words beside it.
+ * [playing] off (picking titles to edit): no buttons, and a tap anywhere is [onOpen].
+ */
+@Composable
+internal fun SteadyFirst(item: MediaItem, actions: AppActions, onOpen: () -> Unit, playing: Boolean) {
+    val words = titleWords(listOf(item), actions).first()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        val wide = maxWidth >= 600.dp
+        val url = actions.server.largeTitleImage(item)
+        // A title without artwork: just its words, with no empty space held over them.
+        val picture = if (url == null) 0.dp else if (wide) 300.dp else (maxWidth + ScreenPadding * 2) * 9f / 16f
+        if (url != null) Box(
+            Modifier.align(Alignment.TopEnd).then(if (wide) Modifier.fillMaxWidth(0.62f).offset(x = ScreenPadding) else Modifier.pastMargins(ScreenPadding)).height(picture)
+                .focusProperties { canFocus = false }.pressable(onOpen).semantics { contentDescription = item.spokenTitle }.fadeAround(side = wide),
+        ) {
+            AsyncImage(
+                url, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().spoilerBlur(item),
+            )
+        }
+        Column(
+            Modifier.align(if (wide) Alignment.BottomStart else Alignment.TopStart).fillMaxWidth(if (wide) 0.46f else 1f).padding(top = if (url == null) 8.dp else if (wide) 96.dp else picture * 0.76f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(item.displayTitle, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = onPage(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (words.line.isNotEmpty()) Text(words.line, style = MaterialTheme.typography.bodyMedium, color = onPage().copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // On a light page the bright button would be lost: the accent there.
+            val light = pageGround().luminance() >= 0.5f
+            if (playing) Box(Modifier.padding(top = 4.dp)) {
+                TitleButtons(
+                    words, true, onPlay = { actions.playOrOpen(item) }, onDetails = onOpen,
+                    face = if (light) accentColor() else LookColours.BrightFace, ink = if (light) contentOn(accentColor()) else LookColours.BrightInk,
+                )
+            }
+        }
+    }
+}
+
+/** As wide as the screen from inside a list with [margin] either side. */
+private fun Modifier.pastMargins(margin: Dp): Modifier = layout { measurable, constraints ->
+    val extra = margin.roundToPx()
+    val placed = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra * 2, maxWidth = constraints.maxWidth + extra * 2))
+    layout(constraints.maxWidth, placed.height) { placed.place(-extra, 0) }
+}
+
+/** The picture itself fading out where the words are (its foot; with [side] its near side too), so it meets any page with no line. */
+private fun Modifier.fadeAround(side: Boolean): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        fun kept(alpha: Float) = Color.Black.copy(alpha = alpha)
+        drawRect(Brush.verticalGradient(0f to kept(0f), 0.1f to kept(1f), 0.5f to kept(0.95f), 0.72f to kept(0.4f), 0.88f to kept(0.1f), 1f to kept(0f)), blendMode = BlendMode.DstIn)
+        if (side) drawRect(Brush.horizontalGradient(0f to kept(0f), 0.25f to kept(0.3f), 0.55f to kept(1f), 1f to kept(1f)), blendMode = BlendMode.DstIn)
+    }
+
+/**
  * Which large title this is, as dots ([dot], lit for the one in front) [dotsUp] from the foot, when there's more than
  * one. A finger swipes; a mouse can't, so a click on a dot goes to its title and, while the pointer ([pointer], the
  * picture's own hover) is over the picture, an arrow at each side goes to the one before or after. Not stops for the
@@ -239,15 +299,15 @@ internal fun titleWords(items: List<MediaItem>, rowActions: AppActions): List<Ti
 
 /** A large title's bright main button and its round Details; [focusable] only on the title in front. */
 @Composable
-internal fun TitleButtons(words: TitleWords, focusable: Boolean, onPlay: () -> Unit, onDetails: () -> Unit) {
+internal fun TitleButtons(words: TitleWords, focusable: Boolean, onPlay: () -> Unit, onDetails: () -> Unit, face: Color = LookColours.BrightFace, ink: Color = LookColours.BrightInk) {
     val focus = Modifier.focusProperties { canFocus = focusable }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            focus.weight(1f, fill = false).heightIn(min = 48.dp).clip(pillShape()).background(LookColours.BrightFace).pressable(onPlay).padding(start = 20.dp, end = 26.dp),
+            focus.weight(1f, fill = false).heightIn(min = 48.dp).clip(pillShape()).background(face).pressable(onPlay).padding(start = 20.dp, end = 26.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.PlayArrow, null, tint = LookColours.BrightInk, modifier = Modifier.padding(end = 8.dp).size(24.dp))
-            Text(words.button, color = LookColours.BrightInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Default.PlayArrow, null, tint = ink, modifier = Modifier.padding(end = 8.dp).size(24.dp))
+            Text(words.button, color = ink, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(
             focus.size(48.dp).clip(pillShape()).background(LookColours.ButtonGlass).pressable(onDetails).semantics { contentDescription = words.details },

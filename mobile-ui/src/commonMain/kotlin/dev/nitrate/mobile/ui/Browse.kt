@@ -208,6 +208,8 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, vm: BrowseViewModel =
     // Artwork view: wide pictures (backdrops and thumbs) instead of posters.
     val artwork = options.view == BrowseView.ARTWORK && !square
     val cardShape = if (artwork) CardShape.WIDE else shape
+    // Steady: the list's first title large over the rest, its artwork fading into the page (album covers stay a grid).
+    val steady = options.view == BrowseView.STEADY && !square
 
     // Load the next page near the end.
     LaunchedEffect(grid, list, options.view) {
@@ -297,7 +299,15 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, vm: BrowseViewModel =
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize().fadeUnderBar { grid.canScrollBackward },
                 ) {
-                    items(safeItems, key = { it.id }) { item ->
+                    // The large title is the list's first, in its place: every place after it is as in Posters, so jumping to a letter lands right.
+                    if (steady) item(key = "large", span = { GridItemSpan(maxLineSpan) }) {
+                        val first = safeItems.first()
+                        Box {
+                            SteadyFirst(first, actions, onOpen = { tap(first) }, playing = !selecting)
+                            if (selecting) SelectMark(first.id in selected, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                        }
+                    }
+                    items(if (steady) safeItems.drop(1) else safeItems, key = { it.id }) { item ->
                         Box(if (item.id == jumpedTo) Modifier.border(2.dp, accentColor(), MaterialTheme.shapes.medium) else Modifier) {
                             // Home's card: the same titles, marks and progress, and the same hold.
                             MediaCard(

@@ -672,7 +672,7 @@ private fun IdleTitle(item: MediaItem, modifier: Modifier) {
         Text(
             dev.nitrate.core.details.LookWords.idlePress.text(),
             style = MaterialTheme.typography.bodyMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), blurRadius = 10f)),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp),
+            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f), modifier = Modifier.padding(bottom = 6.dp),
         )
     }
 }

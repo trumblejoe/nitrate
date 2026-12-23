@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,8 +66,9 @@ fun ArtCaption(
     val textAlign = if (centred) TextAlign.Center else if (end) TextAlign.End else TextAlign.Start
     // The caption box (`DisplayPrefs.tvCaptionBox`): the words on a dark, rounded box instead of a shade.
     val boxed = LocalDisplayPrefs.current.tvCaptionBox
+    val pool = dev.nitrate.tv.ui.theme.scrim()
     Column(
-        modifier.then(if (boxed) Modifier.background(CaptionBoxColor, MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 12.dp) else Modifier)
+        modifier.then(if (boxed) Modifier.background(CaptionBoxColor, MaterialTheme.shapes.large).padding(horizontal = 18.dp, vertical = 12.dp) else if (!steady) Modifier.wordsPool(pool) else Modifier)
             .widthIn(max = if (steady) SteadyFrame.WordsWidth else captionWidth(compact)),
         horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
@@ -86,7 +89,7 @@ fun ArtCaption(
                 maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = textAlign)
         }
         item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        if (showDetails) { if (steady) ItemMetaLine(item, showRatings = showRatings, color = steadyQuiet) else ItemMetaLine(item, showRatings = showRatings) }
+        if (showDetails) { if (steady) ItemMetaLine(item, showRatings = showRatings, color = steadyQuiet) else ItemMetaLine(item, showRatings = showRatings, color = Color.White.copy(alpha = 0.88f)) }
         groupStanding(item, inTogetherRow)?.let { st ->
             // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind").
             Text(
@@ -116,10 +119,11 @@ fun captionWidth(compact: Boolean): Dp = if (compact) 260.dp else 340.dp
 /**
  * The screensaver's shade under a caption: along the bottom of a full-screen picture by default, or
  * along the [top]; [side] (start/end, null = the whole width) adds a shade from that edge for a caption
- * set beside a column of cards.
+ * set beside a column of cards. [cards]: that column is on this side, its names on the picture, so the shade is
+ * even across it.
  */
 @Composable
-fun ArtCaptionShade(modifier: Modifier = Modifier, top: Boolean = false, side: Boolean? = null) {
+fun ArtCaptionShade(modifier: Modifier = Modifier, top: Boolean = false, side: Boolean? = null, cards: Boolean = false) {
     // With the caption box the words carry their own contrast: the picture stays whole.
     if (LocalDisplayPrefs.current.tvCaptionBox) return
     val dark = dev.nitrate.tv.ui.theme.scrim(0.75f)
@@ -136,12 +140,39 @@ fun ArtCaptionShade(modifier: Modifier = Modifier, top: Boolean = false, side: B
         Box(Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(reach).background(brush))
         // From the side: clear across 60% of the width, then darkening to the edge.
         side?.let { end ->
-            val b = if (end) Brush.horizontalGradient(0f to Color.Transparent, 1f to dark.copy(alpha = 0.6f))
+            val b = if (cards) Brush.horizontalGradient(*(if (end) listOf(0f to Color.Transparent, 0.22f to dark, 1f to dark) else listOf(0f to dark, 0.78f to dark, 1f to Color.Transparent)).toTypedArray())
+            else if (end) Brush.horizontalGradient(0f to Color.Transparent, 1f to dark.copy(alpha = 0.6f))
             else Brush.horizontalGradient(0f to dark.copy(alpha = 0.6f), 1f to Color.Transparent)
             Box(Modifier.align(if (end) Alignment.CenterEnd else Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.4f).background(b))
         }
     }
 }
+
+/**
+ * A soft pool of shade just behind a caption's words, over the page's own shade, so they read over white or busy
+ * artwork while the picture around them stays clear. It eases off past the words, so no edge shows.
+ */
+private fun Modifier.wordsPool(dark: Color): Modifier = drawBehind {
+    val across = size.width * 0.72f + 48.dp.toPx()
+    val down = size.height * 0.72f + 36.dp.toPx()
+    val brush = Brush.radialGradient(*WordsPool.map { (out, alpha) -> out to dark.copy(alpha = alpha) }.toTypedArray(), center = center, radius = across)
+    withTransform({ scale(1f, down / across, center) }) { drawCircle(brush, across, center) }
+}
+
+private val WordsPool = listOf(0f to 0.6f, 0.5f to 0.55f, 0.72f to 0.36f, 0.88f to 0.12f, 1f to 0f)
+
+/**
+ * The shade over the picture behind rows stacked down the page ([ArtCaptionShade] is for one caption): the summary's
+ * at the top as ever, then an even one, as every row below has its own heading and names to read.
+ */
+@Composable
+fun StackedRowsShade() {
+    if (LocalDisplayPrefs.current.tvCaptionBox) return
+    val stops = StackedShade.map { (at, alpha) -> at to dev.nitrate.tv.ui.theme.scrim(alpha) }.toTypedArray()
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(*stops)))
+}
+
+private val StackedShade = listOf(0f to 0.75f, 0.3f to 0.62f, 0.5f to 0.56f, 1f to 0.68f)
 
 /** The caption box's colour: dark enough for white words over any picture, the picture still seen through it. */
 /** The caption box (Display → Caption box): the theme's ground, see-through, with the theme's large corners. */

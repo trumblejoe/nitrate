@@ -753,6 +753,7 @@
     <string name="customize_panel_tab_page">This page</string>
     <string name="customize_panel_rename_row">Rename row</string>
     <string name="customize_panel_title">Customize</string>
+    <string name="view_choices_more">More views  ›</string>
     <string name="customize_panel_every_page">Every page  ›</string>
     <string name="customize_panel_page_home">Home</string>
     <string name="customize_panel_page_more_from">More from… pages</string>

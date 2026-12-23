@@ -425,13 +425,10 @@
     <string name="auth_screens_checking">Checking…</string>
 
     <!-- CustomizeSheet.kt: Customize -->
-    <string name="customize_sheet_display_profile">Your display profile</string>
-    <string name="customize_sheet_display_profile_named">Your display profile “%1$s”</string>
     <string name="customize_sheet_ink_colour">Ink colour: %1$s</string>
 
     <!-- CustomizeSheet.kt: Customize, labels -->
     <string name="customize_sheet_title">Customize</string>
-    <string name="customize_sheet_on_every_page">On every page</string>
     <string name="customize_sheet_this_section">This section</string>
     <string name="customize_sheet_this_page">This page</string>
     <string name="collection_page_continue">Continue: %1$s</string>
@@ -452,12 +449,12 @@
     </plurals>
     <string name="customize_sheet_title_theme">Title theme</string>
     <string name="customize_sheet_title_theme_detail">In a row shown full screen, the title's own cutout artwork stands in its picture.</string>
-    <string name="customize_sheet_everywhere">Everywhere</string>
+    <string name="customize_sheet_every_page">Every page  ›</string>
+    <string name="customize_sheet_more_views">More views  ›</string>
     <string name="customize_sheet_view">View</string>
     <string name="customize_sheet_pattern">Pattern</string>
     <string name="customize_sheet_lines_join">Lines join</string>
     <string name="customize_sheet_full_list">Full list</string>
-    <string name="customize_sheet_what_is_shown">What's shown</string>
     <string name="customize_sheet_rename_row">Rename row</string>
     <string name="customize_sheet_save">Save</string>
     <string name="customize_sheet_this_row">This row</string>

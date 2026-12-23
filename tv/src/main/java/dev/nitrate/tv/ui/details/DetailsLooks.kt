@@ -184,7 +184,7 @@ internal fun LookBackdrop(style: DetailsStyle, item: MediaItem, repository: Medi
                         .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                         .drawWithContent {
                             drawContent()
-                            drawRect(Brush.horizontalGradient(0.22f to Color.Transparent, 0.62f to Color.Black.copy(alpha = 0.5f), 1f to Color.Black.copy(alpha = 0.9f)), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                            drawRect(Brush.horizontalGradient(0.3f to Color.Transparent, 0.6f to Color.Black.copy(alpha = 0.24f), 0.78f to Color.Black.copy(alpha = 0.6f), 1f to Color.Black.copy(alpha = 0.9f)), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                             drawRect(Brush.verticalGradient(0.35f to Color.Black, 0.92f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                         },
                 )

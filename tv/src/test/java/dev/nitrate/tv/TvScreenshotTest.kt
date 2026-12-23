@@ -1662,7 +1662,12 @@ class TvScreenshotTest {
             check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("View: Posters")).fetchSemanticsNodes().isNotEmpty()) { "the bar has the view's button, named for it (⏪ ⏩ on screen)" }
             openCustomize()
             check(focusedHasText("Posters")) { "Customize → View should open on Posters; focused: ${focusedNodes()}" }
-            repeat(3) { press("right") }
+            press("down")
+            repeat(4) { if (!focusedHasText("More views")) press("right") }
+            check(focusedHasText("More views")) { "a few views, then More views; focused: ${focusedNodes()}" }
+            check(!shows("Bouncing box")) { "the rest wait under More views" }
+            press("ok")
+            settle(600)
             check(focusedHasText("Bouncing box")) { "should reach Bouncing box; focused: ${focusedNodes()}" }
             press("ok")
             fun stored() = runBlocking { container.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
@@ -1685,8 +1690,8 @@ class TvScreenshotTest {
         }, act = {
             openCustomize()
             check(shows("Columns")) { "Posters offers its columns" }
-            press("right")
-            check(focusedHasText("Artwork")) { "Artwork is next to Posters; focused: ${focusedNodes()}" }
+            press("right", "right")
+            check(focusedHasText("Artwork")) { "Artwork is two along from Posters; focused: ${focusedNodes()}" }
             press("ok")
             fun stored() = runBlocking { container.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
             waitFor { stored().view == dev.nitrate.core.pages.BrowseView.ARTWORK }
@@ -3050,9 +3055,9 @@ class TvScreenshotTest {
         return busy.path
     }
 
-    private fun busyLook(name: String, style: dev.nitrate.core.details.DetailsStyle) {
+    private fun busyLook(name: String, style: dev.nitrate.core.details.DetailsStyle, act: () -> Unit = {}) {
         val busy = busyArt()
-        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = style)) }) { c ->
+        shoot(name, setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = style)) }, act = act) { c ->
             val server = androidx.compose.runtime.remember {
                 object : dev.nitrate.core.MediaServer by c.server {
                     override fun backdropUrl(item: MediaItem): String? = busy
@@ -3097,6 +3102,21 @@ class TvScreenshotTest {
             }
             WithMenu(c) { HomeScreen(server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
         }
+
+    /** Every other layout over the brightest, busiest artwork: the words must read. */
+    private fun brightHome(name: String, arrangement: dev.nitrate.core.pages.PageArrangement, corner: dev.nitrate.core.pages.CaptionCorner, change: (dev.nitrate.core.pages.DisplayPrefs) -> dev.nitrate.core.pages.DisplayPrefs = { it }) =
+        steadyRows("tv-bright-$name", change(dev.nitrate.core.pages.DisplayPrefs(tvArrangement = arrangement, tvCaptionCorner = corner)), art = busyArt())
+    @Test fun brightFullArt() = brightHome("full-art", dev.nitrate.core.pages.PageArrangement.FULL_ART, dev.nitrate.core.pages.CaptionCorner.BOTTOM_LEFT)
+    @Test fun brightFullArtTop() = brightHome("full-art-top", dev.nitrate.core.pages.PageArrangement.FULL_ART, dev.nitrate.core.pages.CaptionCorner.TOP_RIGHT)
+    @Test fun brightFullArtCentre() = brightHome("full-art-centre", dev.nitrate.core.pages.PageArrangement.FULL_ART, dev.nitrate.core.pages.CaptionCorner.BOTTOM_CENTRE)
+    @Test fun brightRows() = brightHome("rows", dev.nitrate.core.pages.PageArrangement.ROWS, dev.nitrate.core.pages.CaptionCorner.BOTTOM_LEFT)
+    @Test fun brightRowsTop() = brightHome("rows-top", dev.nitrate.core.pages.PageArrangement.ROWS, dev.nitrate.core.pages.CaptionCorner.TOP_LEFT)
+    @Test fun brightRowsSide() = brightHome("rows-side", dev.nitrate.core.pages.PageArrangement.ROWS, dev.nitrate.core.pages.CaptionCorner.BOTTOM_LEFT) { it.copy(tvRowPlace = dev.nitrate.core.pages.RowPlace.RIGHT) }
+    @Test fun brightStacked() = brightHome("stacked", dev.nitrate.core.pages.PageArrangement.STACKED, dev.nitrate.core.pages.CaptionCorner.TOP_LEFT)
+    @Test fun brightDetailsClassic() = busyLook("tv-bright-details-classic", dev.nitrate.core.details.DetailsLook.CLASSIC.style)
+    @Test fun brightDetailsPoster() = busyLook("tv-bright-details-poster", dev.nitrate.core.details.DetailsLook.POSTER.style)
+    @Test fun brightDetailsCredits() = busyLook("tv-bright-details-credits", dev.nitrate.core.details.DetailsLook.CREDITS.style)
+    @Test fun brightDetailsFullFrame() = busyLook("tv-bright-details-full-frame", dev.nitrate.core.details.DetailsLook.FULL_FRAME.style, act = { press("down"); settle(1_200) })
 
     private fun topOf(words: String) = with(compose.density) { compose.onAllNodesWithText(words).onFirst().fetchSemanticsNode().boundsInRoot.top.toDp().value }
 
@@ -6373,6 +6393,24 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.search.PersonScreen(c.server, dev.nitrate.core.model.Person("", "Lena Frame"), onOpen = {}, year = 2023, displaySettings = c.displaySettings)
     }
     @Test fun steadyPageSearch() = steadyPage("search") { c -> dev.nitrate.tv.ui.search.SearchScreen(c.server, c.searchHistory, initialQuery = "re", onOpen = {}, onPerson = {}) }
+    /** On a result: its words and artwork in their place at the top, the search still there. */
+    @Test fun steadyPageSearchResult() = steadyPage("search-result", act = {
+        repeat(4) { press("down") }
+        press("right"); settle(1_000)
+        check(shows("Search")) { "the search stays at the top" }
+        onFirstScreen("Episodes, the row in use,", androidx.compose.ui.test.hasText("Episodes"))
+    }) { c -> dev.nitrate.tv.ui.search.SearchScreen(c.server, c.searchHistory, initialQuery = "re", onOpen = {}, onPerson = {}) }
+    private fun steadyPlaylists(name: String, view: dev.nitrate.core.rows.PlaylistLibraryView, act: () -> Unit) = steadyPage(name, act = act) { c ->
+        val lib = dev.nitrate.core.model.MediaItem("lib-playlists", "Playlists", dev.nitrate.core.model.ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.PLAYLISTS)
+        androidx.compose.runtime.LaunchedEffect(Unit) { c.displaySettings.saveView("user-1", "library/lib-playlists", view) }
+        dev.nitrate.tv.ui.library.PlaylistsLibrary(c.server, c.displaySettings, lib, onOpen = {}, onPlay = {})
+    }
+    @Test fun steadyPagePlaylists() = steadyPlaylists("playlists", dev.nitrate.core.rows.PlaylistLibraryView()) {
+        check(somethingFocused()) { "opens on a playlist" }; press("right"); settle(800)
+    }
+    @Test fun steadyPagePlaylistGroups() = steadyPlaylists("playlist-groups", dev.nitrate.core.rows.PlaylistLibraryView(image = dev.nitrate.core.rows.PlaylistTileImage.SQUARE, groupByTag = true)) {
+        settle(800); press("right"); settle(600)
+    }
     @Test fun steadyPageLiveTv() = steadyPage("live-tv") { c ->
         dev.nitrate.tv.ui.livetv.LiveTvScreen(c.server, header = { androidx.tv.material3.Text("Live TV", style = androidx.tv.material3.MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 58.dp, top = 24.dp)) }, onPlay = {})
     }

@@ -9,14 +9,18 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -126,8 +131,17 @@ fun SearchScreen(
         onOpen(item)
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        item {
+    // Steady (Home's layout): the search stays at the top, the focused title's words and artwork under it, the results below.
+    val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
+    val wordsEnd = dev.nitrate.core.pages.Steady.wordsEnd(prefs)
+    // The title in front: the one focused (or last focused), else the first found.
+    var front by remember(query) { mutableStateOf<MediaItem?>(null) }
+    val found = results?.run { movies + shows + episodes + collections + playlists + artists + albums + songs + audiobooks + books + videos + channels }?.firstOrNull()
+    // The search itself stays put as results come and go, so typing is never interrupted.
+    val steady = wordsEnd != null
+    val shown = if (!steady) null else dev.nitrate.tv.ui.partners.spoilerSafe(listOfNotNull(front ?: found)).firstOrNull()
+
+    val top: @Composable () -> Unit = {
             Column(Modifier.padding(horizontal = PagePadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.search_screen_title), style = MaterialTheme.typography.headlineMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -150,14 +164,43 @@ fun SearchScreen(
                     results?.isEmpty == true && lines.isEmpty() -> Text(stringResource(R.string.search_screen_nothing_found, query.trim()), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+    }
+    Box(Modifier.fillMaxSize()) {
+    if (steady) dev.nitrate.tv.ui.components.SteadyBackdrop(shown?.let { repository.backdropUrl(it) }, wordsEnd == true)
+    Column(Modifier.fillMaxSize()) {
+    if (steady) {
+        Box(Modifier.padding(top = 24.dp)) { top() }
+        if (shown != null) Box(
+            Modifier.fillMaxWidth().padding(horizontal = PagePadding).padding(top = 10.dp).height(SteadySearchWords),
+            contentAlignment = if (wordsEnd == true) Alignment.TopEnd else Alignment.TopStart,
+        ) {
+            dev.nitrate.tv.ui.components.ArtCaption(
+                shown, label = null, end = wordsEnd == true, logoUrl = null, compact = true, steady = true,
+            )
         }
+    }
+    // In Steady the row in use sits right under the words, its heading in sight: the list goes to it, rather than a card pulling it up partway.
+    val rows = rememberLazyListState()
+    // The rows' keys in the order they're listed: a row ▼ reaches may not be on screen yet.
+    val order = remember { mutableListOf<String>() }
+    val sideways = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+    fun inPlace(key: String): Modifier = if (!steady) Modifier else Modifier.onFocusChanged { focus ->
+        if (focus.hasFocus && key in order) scope.launch { rows.animateScrollToItem(order.indexOf(key)) }
+    }
+    @Composable
+    fun Sideways(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides sideways, content = content)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides if (steady) dev.nitrate.tv.ui.rows.RowStaysPut else sideways) {
+    LazyColumn(Modifier.fillMaxWidth().weight(1f), state = rows, contentPadding = PaddingValues(top = if (steady) 12.dp else 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        order.clear()
+        if (!steady) item { top() }
         val r = results ?: return@LazyColumn
         fun row(title: String, list: List<MediaItem>, wide: Boolean = false, square: Boolean = false, key: String = title, onClick: (MediaItem) -> Unit = ::open) {
             if (list.isEmpty()) return
+            order += key
             item(key = key) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(inPlace(key), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
-                    LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Sideways { LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         items(list, key = { it.id }) { item ->
                             val episode = item.kind == dev.nitrate.core.model.ItemKind.EPISODE
                             MediaCard(
@@ -175,21 +218,23 @@ fun SearchScreen(
                                     else -> dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.yearOf(item)
                                 },
                                 onClick = { onClick(item) },
+                                modifier = Modifier.onFocusChanged { if (it.hasFocus) front = item },
                             )
                         }
-                    }
+                    } }
                 }
             }
         }
         // Lines said, first when the search reads like a quote.
         val quoteFirst = dev.nitrate.core.lines.SpokenLines.looksLikeQuote(query)
         fun saidIn() {
+            if (lines.isNotEmpty()) order += "lines"
             if (lines.isNotEmpty()) item(key = "lines") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(inPlace("lines"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.search_screen_said_in), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
-                    LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Sideways { LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(lines, key = { "${it.itemId}-${it.startMs}" }) { line -> SaidInCard(line) { scope.launch { history.add(query) }; onPlayLine(line) } }
-                    }
+                    } }
                 }
             }
         }
@@ -215,18 +260,25 @@ fun SearchScreen(
         row(context.getString(R.string.search_screen_videos), r.videos, wide = true, key = "Videos")
         row(context.getString(R.string.search_screen_channels), r.channels, wide = true, key = "Channels") { ch -> scope.launch { history.add(query) }; onPlay(ch) }
         if (!quoteFirst) saidIn()
+        if (r.people.isNotEmpty()) order += "people"
         if (r.people.isNotEmpty()) item(key = "people") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(inPlace("people"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.search_screen_people), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
-                LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Sideways { LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(r.people, key = { it.id }) { p ->
                         FilterChip(selected = false, onClick = { scope.launch { history.add(query) }; onPerson(p) }) { Text(p.name) }
                     }
-                }
+                } }
             }
         }
     }
+    }
+    }
+    }
 }
+
+/** The room for the words about the title in front, in Steady: whatever they are, the results never move. */
+private val SteadySearchWords = 104.dp
 
 /**
  * Everything a person appears in (or, with [studio] or [year], everything from that studio or year):

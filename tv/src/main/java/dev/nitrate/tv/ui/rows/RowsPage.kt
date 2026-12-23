@@ -364,7 +364,7 @@ fun RowsPage(
             cutoutAtStart = steadyEnd == true, cutoutBottom = if (oneAtATime) 1f else RowsCutoutBottom,
             // A row with its cards hidden has the whole screen for its picture, as ever.
             steadyEnd = steadyEnd.takeIf { artKey == null })
-        if (!oneAtATime && activeShowcase == null) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
+        if (!oneAtATime && activeShowcase == null) dev.nitrate.tv.ui.components.StackedRowsShade()
         androidx.compose.animation.AnimatedVisibility(
             visible = styleNote != null, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = RowPadding).zIndex(2f),
@@ -648,7 +648,7 @@ fun RowsPage(
                                 ) { CompositionLocalProvider(LocalRowTitle provides false) { cards() } }
                                 else Box(Modifier.alpha(if (hidden) 0f else 1f).fillMaxWidth().height(with(density) { viewport.toDp() })) {
                                     // From the caption's side too, as full art shades it (rows down a side: from that side).
-                                    dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (place.horizontal) capEnd else place == dev.nitrate.core.pages.RowPlace.RIGHT)
+                                    dev.nitrate.tv.ui.components.ArtCaptionShade(top = capTop, side = if (place.horizontal) capEnd else place == dev.nitrate.core.pages.RowPlace.RIGHT, cards = !place.horizontal)
                                     if (place.horizontal && capTop != (place == dev.nitrate.core.pages.RowPlace.TOP)) dev.nitrate.tv.ui.components.ArtCaptionShade(top = !capTop)
                                     CompositionLocalProvider(LocalRowTitle provides false) {
                                         if (place.horizontal) {
@@ -755,7 +755,7 @@ private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.n
  * jumping the list to it (`placeRow` in [RowsPage]), and a card's own request (focus landing on it)
  * would only pull the row up the screen (art cards report their design size, larger than drawn).
  */
-private object RowStaysPut : androidx.compose.foundation.gestures.BringIntoViewSpec {
+internal object RowStaysPut : androidx.compose.foundation.gestures.BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
 

@@ -47,11 +47,20 @@ enum class BrowseView(val label: Words, val tvOnly: Boolean = false, val columnC
     PAVEMENT(words("bv_pavement"), shared = true),
     /** A page of titles laid out on a composition ([BrowseOptions.composition], per list), sizes following the sort. */
     COMPOSITION(words("bv_composition"), shared = true),
-    /** Posters down one side, the focused title's words and artwork always in the same place on the other (core `Steady`). A grid, on the TV only. */
-    STEADY(words("bv_steady"), tvOnly = true, columnChoices = 3..7);
+    /** Posters down one side, the focused title's words and artwork always in the same place on the other (core `Steady`); on a phone, the first title large over the rest. A grid. */
+    STEADY(words("bv_steady"), columnChoices = 3..7);
 
     /** One title chosen at a time (not a grid, which has columns to choose): a TV-only or a shared view. */
     val isShow: Boolean get() = (tvOnly || shared) && columnChoices.isEmpty()
+
+    companion object {
+        /** The views offered first wherever one is chosen; the rest are a press away, under More views. */
+        val RECOMMENDED = listOf(GRID, STEADY, ARTWORK, LIST, COLLAGE)
+
+        /** The views to choose from, the recommended ones first: until [all] are asked for, only those and the [current] one. */
+        fun choices(tv: Boolean, current: BrowseView?, all: Boolean): List<BrowseView> =
+            (RECOMMENDED + entries.filter { it !in RECOMMENDED && (all || it == current) }).filter { tv || !it.tvOnly }
+    }
 
     /** The grid's own column count (album covers are square, so fit more). */
     fun defaultColumns(music: Boolean): Int = when (this) {

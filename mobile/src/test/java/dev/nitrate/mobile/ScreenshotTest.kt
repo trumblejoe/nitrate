@@ -135,9 +135,10 @@ class ScreenshotTest {
         act: () -> Unit = {},
         /** Picture every window (a sheet or dialog [act] left open), not only the page's. */
         wholeScreen: Boolean = false,
+        server: dev.nitrate.core.MediaServer = FakeServer(),
         content: @Composable (AppActions) -> Unit,
     ) {
-        val container = AppContainer(compose.activity, "test", "0", serverOverride = FakeServer(), downloadStoreOverride = MemoryDownloadStore(downloads))
+        val container = AppContainer(compose.activity, "test", "0", serverOverride = server, downloadStoreOverride = MemoryDownloadStore(downloads))
         kotlinx.coroutines.runBlocking {
             // Stored settings outlive a test in the same process: start each one clean.
             container.displaySettings.import("user-1", emptyMap())
@@ -2110,19 +2111,39 @@ class ScreenshotTest {
         compose.onNodeWithText("Full list").performScrollTo().assertExists()
     }
 
-    /** Customize's Everywhere tab: only the display profile's What's shown; a list's view, pattern, lines and Full list are its own, on This page. */
-    @Test fun libraryAllCustomizeEverywhere() {
-        shoot("phone-library-all-customize-everywhere", act = {
+    /** Customize ends with Every page, the way to Settings → Display: what every page shares has one home there. */
+    @Test fun libraryAllCustomizeEveryPage() {
+        shoot("phone-library-all-customize-every-page", act = {
             openListCustomize()
-            compose.onNodeWithText("Everywhere").performClick()
+            compose.onNodeWithText("Every page", substring = true).performScrollTo()
             settle(400)
         }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
-        check(compose.onAllNodesWithText("Every library").fetchSemanticsNodes().isEmpty()) { "nothing about a library's list is everywhere" }
-        check(compose.onAllNodesWithText("Pattern", substring = true).fetchSemanticsNodes().isEmpty()) { "a view's pattern is its list's own, on This page" }
-        check(compose.onAllNodesWithText("Full list").fetchSemanticsNodes().isEmpty()) { "Full list is this list's own" }
-        compose.onNodeWithText("Your display profile", substring = true).assertExists()
-        compose.onNodeWithText("What's shown").assertExists()
+        compose.onNodeWithText("Every page", substring = true).assertExists()
+        check(compose.onAllNodesWithText("Everywhere").fetchSemanticsNodes().isEmpty()) { "no second copy of Settings in Customize" }
     }
+
+    /** View offers a few first; More views adds the rest, none lost. */
+    @Test fun libraryAllCustomizeMoreViews() {
+        shoot("phone-library-all-customize-more-views", act = {
+            openListCustomize()
+            check(compose.onAllNodesWithText("Vortex").fetchSemanticsNodes().isEmpty()) { "the recommended views first" }
+            compose.onNodeWithText("More views", substring = true).performScrollTo().performClick()
+            settle(400)
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+        dev.nitrate.core.pages.BrowseView.entries.filterNot { it.tvOnly }.forEach { compose.onAllNodesWithText(it.label.let(dev.nitrate.testing.sayEnglish)).onFirst().assertExists() }
+    }
+
+    /** The Steady style's libraries: the first title large, its artwork fading into the page, the rest as posters under it. */
+    private fun steadyLibrary(name: String) = shoot(name, setup = { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.Styles.pick(dev.nitrate.core.pages.DisplayPrefs(), dev.nitrate.core.pages.AppStyle.STEADY))
+    }, wholeScreen = true, server = object : dev.nitrate.core.MediaServer by FakeServer() {
+        // The list's first title has artwork, as nearly every title in a real library does.
+        override fun backdropUrl(item: MediaItem): String? = FakeServer().let { fake -> fake.backdropUrl(item) ?: fake.backdropUrl(item.copy(id = "m2")) }
+        override fun backdropUrl(item: MediaItem, maxWidth: Int): String? = backdropUrl(item)
+    }) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+    @Test fun librarySteady() = steadyLibrary("phone-library-steady")
+    @Test @Config(qualifiers = "w411dp-h891dp-notnight-xxhdpi") fun librarySteadyLight() = steadyLibrary("phone-library-steady-light")
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun librarySteadyTablet() = steadyLibrary("tablet-library-steady")
 
     /** Artwork picked in Customize: the All tab shows wide artwork at once, saved under the library's own key. */
     @Test fun libraryAllCustomizeArtwork() {

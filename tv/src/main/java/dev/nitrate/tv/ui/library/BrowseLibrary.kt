@@ -673,16 +673,14 @@ private fun LetterKey(stop: dev.nitrate.core.pages.JumpStop, lit: Boolean, modif
     }
 }
 
-/** The view, as ⏪ ⏩ change it: every one in a list, the one showing chosen. */
+/** The view, as ⏪ ⏩ change it: the one showing chosen. */
 @Composable
 private fun ViewDialog(current: BrowseView, onPick: (BrowseView) -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 460) {
         Text(stringResource(R.string.browse_library_view), style = MaterialTheme.typography.headlineSmall)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BrowseView.entries.forEach { v ->
-                FilterChip(selected = v == current, onClick = { onPick(v) }, modifier = if (v == current) Modifier.focusRequester(first) else Modifier) { Text(v.label.text()) }
-            }
+            ViewChoices(current, first, onPick)
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }

@@ -46,13 +46,23 @@ class SteadyTest {
         assertTrue(LayoutPreset.matching(LayoutPreset.STEADY.look) == LayoutPreset.STEADY)
     }
 
-    @Test fun aListInTheFrameIsAGridOnTheTvOnly() {
+    @Test fun aListInTheFrameIsAGrid() {
         assertEquals(false, BrowseView.STEADY.isShow)
-        assertEquals(true, BrowseView.STEADY.tvOnly)
+        assertEquals(false, BrowseView.STEADY.tvOnly)
         assertEquals(5, BrowseView.STEADY.defaultColumns(music = false))
         // The drawn views are still shown one title at a time.
         assertEquals(true, BrowseView.COMPOSITION.isShow)
         assertEquals(true, BrowseView.BOUNCE.isShow)
+    }
+
+    @Test fun aFewViewsAreOfferedFirstAndNoneIsLost() {
+        assertEquals(BrowseView.RECOMMENDED, BrowseView.choices(tv = true, current = BrowseView.LIST, all = false))
+        // The view in use is always among them, and More views adds every other one.
+        assertEquals(BrowseView.RECOMMENDED + BrowseView.VORTEX, BrowseView.choices(tv = true, current = BrowseView.VORTEX, all = false))
+        assertEquals(BrowseView.entries.toSet(), BrowseView.choices(tv = true, current = null, all = true).toSet())
+        assertEquals(BrowseView.entries.filterNot { it.tvOnly }.toSet(), BrowseView.choices(tv = false, current = null, all = true).toSet())
+        // Named for the TV's own views only: a phone is never offered one it can't draw.
+        assertTrue(BrowseView.choices(tv = false, current = BrowseView.BOUNCE, all = false).none { it.tvOnly })
     }
 
     @Test fun aListsWordsFollowTheCaptionsSide() {
