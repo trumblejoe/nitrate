@@ -41,7 +41,7 @@ object MenuStops {
 
     /**
      * In the profile corner (top right of every page): Search, Settings and Switch user. They keep
-     * their ids and places in the arrangement, but the overlay and the rail don't show them as stops.
+     * their ids and places in the arrangement, but the overlay, the rail and the top bar don't show them as stops.
      */
     val IN_CORNER = setOf(SEARCH, SETTINGS, PROFILES)
 

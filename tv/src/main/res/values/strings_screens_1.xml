@@ -92,6 +92,15 @@
     <string name="menu_popup_here_now">Here now</string>
     <string name="menu_popup_ok_opens">OK opens %1$s</string>
     <string name="menu_popup_in_section">In %1$s</string>
+    <string name="menu_about_home">What to watch next, and everything pinned to Home.</string>
+    <string name="menu_about_tonight">Say who is watching and how long you have, and Nitrate suggests a film for everyone.</string>
+    <string name="menu_about_watch_groups">Titles you are watching with other people, and how far each group has got.</string>
+    <string name="menu_about_channels">Channels made from your own library, always playing.</string>
+    <string name="menu_about_pages">Pages you have made from rows you chose.</string>
+    <string name="menu_about_comics">Browse comic catalogs and add to your library.</string>
+    <string name="menu_about_profiles">Switch to another user or server.</string>
+    <string name="menu_about_now_playing">Return to the music or audiobook that is playing.</string>
+    <string name="menu_about_customize">Change this page\'s layout, rows and background while you watch it update.</string>
     <string name="menu_popup_you_are_here">You are here</string>
     <string name="menu_popup_showing_now">Showing now</string>
     <plurals name="menu_popup_rows">

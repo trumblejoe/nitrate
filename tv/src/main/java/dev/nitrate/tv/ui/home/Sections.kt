@@ -344,14 +344,9 @@ private fun Modifier.onGloballyPositionedBounds(onBounds: (androidx.compose.ui.g
 private fun LabelStyle() = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp)
 
 /**
- * The sections the rail, the top bar and the dial show under [entry]: the open page's always (when
+ * The sections the rail and the dial show under [entry]: the open page's always (when
  * it has more than one), every page's only with "Show every library's sections" (core
  * `PageSections.shownInMenu`).
  */
 fun menuSections(entry: NavEntry, prefs: dev.nitrate.core.pages.DisplayPrefs): List<NavSection> =
     entry.sections.takeIf { dev.nitrate.core.pages.PageSections.shownInMenu(prefs, entry.selected, it.size) }.orEmpty()
-
-/** The current page's entry among [stops] (a group's member when it's in a group), with its sections showing, if any. */
-fun currentWithSections(stops: List<NavEntry>, prefs: dev.nitrate.core.pages.DisplayPrefs): NavEntry? =
-    stops.firstNotNullOfOrNull { e -> (if (e.children.isNotEmpty()) e.children.firstOrNull { it.selected } else e.takeIf { it.selected }) }
-        ?.takeIf { menuSections(it, prefs).isNotEmpty() }

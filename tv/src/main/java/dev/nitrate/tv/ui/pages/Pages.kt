@@ -914,9 +914,10 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.menuSettingItems(
                 trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = on, onCheckedChange = null) },
             )
         }
-        // The pop-up shows the sections of whichever page is in focus anyway; the rail, bar and dial
-        // show the open page's, or every page's with this. Not in easy mode.
-        if (now != TvMenuStyle.OVERLAY && !prefs.easyMode) item {
+        // The pop-up shows the sections of whichever page is in focus anyway, and the bar shows none
+        // (the page's own switcher has them); the rail and dial show the open page's, or every page's
+        // with this. Not in easy mode.
+        if ((now.rail || now == TvMenuStyle.RADIAL) && !prefs.easyMode) item {
             ListItem(
                 selected = false,
                 onClick = { update { it.copy(tvMenuShowAllSections = !it.tvMenuShowAllSections) } },

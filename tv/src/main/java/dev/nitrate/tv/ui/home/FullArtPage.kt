@@ -97,7 +97,7 @@ fun FullArtPage(
     var longPressHandled by remember { mutableStateOf(false) }
     val reachMenu = LocalMenuEdge.current
     val reportRows = LocalMenuRows.current
-    LaunchedEffect(rowIndex, shown.size) { reportRows(rowIndex == 0, rowIndex >= shown.lastIndex) }
+    LaunchedEffect(rowIndex) { reportRows(rowIndex == 0) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val row = shown[rowIndex]

@@ -36,13 +36,13 @@ class MenuStopsTest {
         assertEquals(listOf("search", "settings"), MenuStops.linear(MenuStops.remove(slots, 1)))
     }
 
-    @Test fun cornerStopsLeaveOverlayAndRailOnly() {
+    @Test fun cornerStopsStayOnTheDialOnly() {
         val ids = listOf("search", "home", "library:m", "more", "settings", "profiles")
         assertEquals(listOf("home", "library:m", "more"), MenuStops.shownIn(ids, TvMenuStyle.OVERLAY))
         assertEquals(listOf("home", "library:m", "more"), MenuStops.shownIn(ids, TvMenuStyle.LEFT))
         assertEquals(listOf("home", "library:m", "more"), MenuStops.shownIn(ids, TvMenuStyle.RIGHT))
-        // The bar and the dial keep them.
-        assertEquals(ids, MenuStops.shownIn(ids, TvMenuStyle.TOP))
+        assertEquals(listOf("home", "library:m", "more"), MenuStops.shownIn(ids, TvMenuStyle.TOP))
+        // The dial keeps them.
         assertEquals(ids, MenuStops.shownIn(ids, TvMenuStyle.RADIAL))
     }
 

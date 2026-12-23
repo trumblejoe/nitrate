@@ -276,13 +276,13 @@ fun menuCatalog(
         add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_more), NavIcons.more, id = MenuStops.MORE, onClick = actions.onMore))
         add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_settings), NavIcons.settings, id = MenuStops.SETTINGS, onClick = actions.onSettings))
         add(NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_profiles), NavIcons.profile, id = MenuStops.PROFILES, onLongClick = actions.onQuickSwitch, onClick = actions.onProfiles))
-    }.map { if (it.id == current) it.copy(selected = true) else it }.map { it.withSections() }
+    }.map { e -> aboutStop(e.id)?.let { e.copy(about = res.getString(it)) } ?: e }.map { if (it.id == current) it.copy(selected = true) else it }.map { it.withSections() }
     val listsLike = libraries.filter { it.collection == CollectionKind.BOX_SETS || it.collection == CollectionKind.PLAYLISTS }.map { it.id }.toSet()
     return MenuCatalog(
         list.associateBy { it.id },
         // Pinned pages are Home's sections, so they aren't stops by default (they can still be added in Menu stops).
         MenuStops.defaults(libraries.map { it.id }, emptyList()) + playlists.keys.map(MenuStops::playlist),
-        nowPlaying = NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_now_playing), NavIcons.music, id = NOW_PLAYING_STOP, onClick = actions.onNowPlaying),
+        nowPlaying = NavEntry(res.getString(dev.nitrate.tv.R.string.menu_stop_now_playing), NavIcons.music, id = NOW_PLAYING_STOP, about = res.getString(dev.nitrate.tv.R.string.menu_about_now_playing), onClick = actions.onNowPlaying),
         moreDefaults = MenuStops.defaultMore(list.map { it.id }) { it in listsLike },
         signOut = actions.onSignOut,
         you = actions.onYou,
@@ -290,6 +290,18 @@ fun menuCatalog(
         playTitle = actions.onPlayTitle,
         wantPreview = actions.onPreviewWanted,
     )
+}
+
+/** What a page is for, for the overlay to say where it has no titles to show; null for libraries, pages and lists, which speak for themselves. */
+private fun aboutStop(id: String): Int? = when (id) {
+    MenuStops.HOME -> dev.nitrate.tv.R.string.menu_about_home
+    MenuStops.TONIGHT -> dev.nitrate.tv.R.string.menu_about_tonight
+    MenuStops.WATCH_GROUPS -> dev.nitrate.tv.R.string.menu_about_watch_groups
+    MenuStops.CHANNELS -> dev.nitrate.tv.R.string.menu_about_channels
+    MenuStops.PAGES -> dev.nitrate.tv.R.string.menu_about_pages
+    MenuStops.COMICS -> dev.nitrate.tv.R.string.menu_about_comics
+    MenuStops.PROFILES -> dev.nitrate.tv.R.string.menu_about_profiles
+    else -> null
 }
 
 /**

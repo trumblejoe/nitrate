@@ -176,17 +176,17 @@ class TvScreenshotTest {
 
     /** Left from the page opens the overlay (the default menu) on Home; Right goes back to the page. */
     /**
-     * Pinned pages are Home's sections, in the menu: Menu opens the pop-up with focus on the section
-     * showing (Home), ▶ reaches Kids, and choosing it shows Kids with focus on the page.
+     * Pinned pages are Home's sections, in the menu: Menu opens the pop-up with focus on Home's
+     * line, ▶ goes to the section showing (Home), ▶ again reaches Kids, and choosing it shows Kids with focus on the page.
      */
     @Test fun homeSections() = shoot("tv-home-sections", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
         settle(500)
         press("menu")
         settle(400)
-        check(focusedHasText("Home")) { "the pop-up should open on the section showing; focused: ${focusedNodes()}" }
+        check(focusedHasText("Home")) { "the pop-up should open on Home's line; focused: ${focusedNodes()}" }
         check(shows("Kids") && shows("4K films")) { "Home's sections should be on the right" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-popup-home-sections.png")
-        press("right")
+        press("right", "right")
         check(focusedHasText("Kids")) { "▶ should reach Kids; focused: ${focusedNodes()}" }
         press("ok")
         settle(1_200)
@@ -608,31 +608,38 @@ class TvScreenshotTest {
         repeat(50) { if (done()) return; Thread.sleep(50); settle(200) }
     }
 
-    /** Up from the first row opens the menu (nothing on the page above it), on the library's section showing. */
+    /** Up from the first row opens the menu (after the page's own switcher), on the library's line. */
     @Test fun libraryUpToMenu() = libraryShot("tv-library-up-to-menu", rowsLibrary) {
         settle(500)
-        repeat(3) { if (!focusedHasText("Recommended")) press("up") }
-        check(focusedHasText("Recommended")) { "Up past the page's top should open the menu on Recommended; focused: ${focusedNodes()}" }
+        repeat(3) { if (!menuOpen()) press("up") }
+        check(focusedHasText("Movies")) { "Up past the page's top should open the menu on the library's line; focused: ${focusedNodes()}" }
         check(shows("All")) { "the library's other sections should be beside it" }
     }
 
     /**
-     * The pop-up's two columns on a library: Menu opens on the section showing (Recommended), the
-     * library's sections beside it; ◀ goes to the library's line in the list, ▶ back into its
-     * sections, and choosing All shows All with focus on the page.
+     * The pop-up's two columns on a library: Menu opens on the library's line in the list, its
+     * sections beside it, so ▼ reaches the next library at once; ▶ goes to the section showing
+     * (Recommended), the line it belongs to keeping its mark, ◀ comes back; OK on the page you're on
+     * leaves it as it is; choosing All shows All with focus on the page.
      */
     @Test fun menuPopupSections() = libraryShot("tv-menu-popup-sections", rowsLibrary) {
         settle(500)
         press("menu")
         settle(400)
-        check(focusedHasText("Recommended")) { "the pop-up should open on the section showing; focused: ${focusedNodes()}" }
+        check(focusedHasText("Movies")) { "the pop-up should open on the library's line; focused: ${focusedNodes()}" }
         check(shows("All")) { "the library's sections should be on the right" }
+        press("down")
+        check(focusedHasText("Shows")) { "▼ goes straight to the next library; focused: ${focusedNodes()}" }
+        press("up", "right")
         press("left")
         check(focusedHasText("Movies")) { "◀ from the first section should reach the library's line; focused: ${focusedNodes()}" }
         press("right")
         check(focusedHasText("Recommended")) { "▶ should go back into its sections; focused: ${focusedNodes()}" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-popup-sections-open.png")
-        press("right", "ok")
+        press("left", "ok")
+        settle(500)
+        check(!menuOpen() && labelSays("Movies, Recommended") && somethingFocused()) { "OK on the page you're on closes the menu; focused: ${focusedNodes()}" }
+        press("menu", "right", "right", "ok")
         settle(1_000)
         check(labelSays("Movies, All")) { "choosing All should show it" }
         check(somethingFocused() && !shows("Recommended")) { "the pop-up should close with focus on the page; focused: ${focusedNodes()}" }
@@ -650,7 +657,7 @@ class TvScreenshotTest {
         press("menu")
         settle(800)
         check(shows("In Recommended".uppercase())) { "the preview row should be headed by the section in focus" }
-        press("right")
+        press("right", "right")
         settle(600)
         check(shows("In All".uppercase())) { "the preview row should follow focus to All" }
         press("down")
@@ -788,21 +795,19 @@ class TvScreenshotTest {
     }
 
     /**
-     * The top bar's two rows: Up from the page reaches the sections row (on the one showing), Up
-     * again the stops, Down back to the sections; choosing All shows it.
+     * The top bar on a library: one line, the page's sections left to its own switcher. Up from the
+     * page reaches the switcher, Up again the library's stop, Down goes back to the page.
      */
     @Test fun menuBarSections() = libraryShot("tv-menu-bar-sections", rowsLibrary.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP)) {
         settle(500)
-        repeat(3) { if (!focusedHasText("Recommended")) press("up") }
-        check(focusedHasText("Recommended")) { "Up should reach the sections row; focused: ${focusedNodes()}" }
+        check(!shows("Recommended")) { "the bar doesn't repeat the page's sections" }
+        repeat(3) { if (!focusedHasText("Movies")) press("up") }
+        check(focusedHasText("Movies")) { "Up should reach the library's stop; focused: ${focusedNodes()}" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-bar-sections-open.png")
         press("up")
-        check(focusedHasText("Movies")) { "Up again should reach the library's stop; focused: ${focusedNodes()}" }
+        check(focusedHasText("Movies")) { "there's nothing above the bar; focused: ${focusedNodes()}" }
         press("down")
-        check(focusedHasText("Recommended")) { "Down should come back to the section showing; focused: ${focusedNodes()}" }
-        press("right", "ok")
-        settle(1_000)
-        check(labelSays("Movies, All")) { "choosing All should show it" }
+        check(somethingFocused() && !focusedHasText("Movies")) { "Down goes back to the page; focused: ${focusedNodes()}" }
     }
 
     /** The dial: the library's spoke says how many sections it has, and OK lists them at the one showing. */
@@ -1272,7 +1277,7 @@ class TvScreenshotTest {
 
     @Test fun homeSetup() = shoot("tv-home-setup", { c -> c.displaySettings.saveCustomPages("user-1", listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids"), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = false))) }) { c -> dev.nitrate.tv.ui.pages.HomeSetupScreen(c) }
 
-    /** Up from a cards-hidden row opens the menu on the library's section showing. */
+    /** Up from a cards-hidden row opens the menu on the library's line. */
     @Test fun libraryCardsHiddenUpToMenu() = shoot("tv-library-cards-hidden-up-to-menu", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary)
         val lib = c.server.views().first { it.id == "lib-movies" }
@@ -1280,8 +1285,8 @@ class TvScreenshotTest {
         c.displaySettings.save("user-1", rows[0], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false))
     }, act = {
         settle(500)
-        repeat(3) { if (!focusedHasText("Recommended")) press("up") }
-        check(focusedHasText("Recommended")) { "Up from the row should open the menu on Recommended; focused: ${focusedNodes()}" }
+        repeat(3) { if (!menuOpen()) press("up") }
+        check(focusedHasText("Movies")) { "Up from the row should open the menu on the library's line; focused: ${focusedNodes()}" }
     }) { c -> MoviesWithMenu(c) }
 
     /** The All view as a bouncing box: posters flying round it; Down from the bar catches one. */
@@ -3962,18 +3967,16 @@ class TvScreenshotTest {
             WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {}) }
         }
 
-    /** Top/Bottom: the bar is at the top on the first row and at the bottom on the last; towards the page goes back. */
-    @Test fun topBottomBar() = menuShot("tv-home-bottom-bar", dev.nitrate.core.pages.TvMenuStyle.TOP) {
+    /** Over full-screen artwork the bar shows on the first row only: never on the last one, and Down there stays on the page. */
+    @Test fun topBarFirstRowOnly() = menuShot("tv-home-bar-last-row", dev.nitrate.core.pages.TvMenuStyle.TOP) {
         press("up")
-        org.junit.Assert.assertTrue("Up from the first row reaches the bar\n" + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.config.toString() } + "\n" + compose.onAllNodes(androidx.compose.ui.test.hasText("Home")).fetchSemanticsNodes().joinToString { it.config.toString() }, focusedHasText("Home"))
+        check(focusedHasText("Home")) { "Up from the first row reaches the bar; focused: ${focusedNodes()}" }
         press("down")
-        org.junit.Assert.assertFalse("Down goes back to the page", focusedHasText("Home"))
-        // Middle rows have no bar; the last row has it at the bottom.
+        check(!focusedHasText("Home")) { "Down goes back to the page" }
         press("down")
-        compose.onNodeWithText("Search").assertDoesNotExist()
-        press("down", "down", "down")
-        org.junit.Assert.assertTrue("Down from the last row reaches the bottom bar", focusedHasText("Home"))
-        press("left")
+        check(!menuOpen()) { "the other rows have no bar" }
+        press("down", "down", "down", "down")
+        check(!menuOpen() && somethingFocused()) { "Down on the last row stays on the page; focused: ${focusedNodes()}" }
     }
 
     /** Menu on a middle row brings the bar in at the top. */
@@ -6605,12 +6608,14 @@ class TvScreenshotTest {
         check(focusedHasText("Your pages") || focusedHasText("Comic catalogs")) { "OK on More goes to its first stop; focused: ${focusedNodes()}" }
     }
 
-    /** A page kept in More (Your pages): the pop-up opens on its tile in the More section, marked. */
+    /** A page kept in More (Your pages): the pop-up opens on More's line, and ▶ goes to the page's own button. */
     @Test fun overlayOpensOnMoreStop() = shoot("tv-overlay-more-current", act = {
         check(focusedHasText("New page")) { "Your pages should open on its first tile" }
         press("menu")
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle()
-        check(focusedHasText("Your pages")) { "the pop-up opens on Your pages, in More; focused: ${focusedNodes()}" }
+        check(focusedHasText("More")) { "the pop-up opens on More, which holds Your pages; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedHasText("Your pages")) { "▶ goes to the page you're on; focused: ${focusedNodes()}" }
     }) { c ->
         val catalog = dev.nitrate.tv.ui.home.menuCatalog(org.robolectric.RuntimeEnvironment.getApplication().resources, groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(onPages = {}), current = "")
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
@@ -6947,12 +6952,45 @@ class TvScreenshotTest {
         check(!signedOut)
     }
 
-    /** Top bar: the corner sits at the bar's end, reached with Up from the bar. */
+    /**
+     * Top bar: Search and the avatar are the end of the same line, each there once; ▶ past the last
+     * stop reaches them, ◀ comes back, ▼ goes to the page, and Back from the account panel to the avatar.
+     */
     @Test fun topBarCorner() = menuHome("tv-top-bar-corner", rowsHome.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP)) {
         press("up")
         check(focusedHasText("Home")) { "Up from the first row reaches the bar" }
-        press("up")
-        check(focusedSays("Joe, account")) { "Up from the bar reaches the corner; focused: ${focusedNodes()}" }
+        check(!shows("Search") && !shows("Settings") && !shows("Switch user")) { "Search, Settings and Switch user are at the bar's end, not stops too" }
+        val stop = focusedBounds()
+        repeat(12) { if (!focusedHasText("Customize this page")) press("right") }
+        check(focusedHasText("Customize this page")) { "the last stop; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedSays("Search")) { "▶ past the last stop reaches Search; focused: ${focusedNodes()}" }
+        check(kotlin.math.abs(focusedBounds().center.y - stop.center.y) < 2f) { "Search is level with the stops: ${focusedBounds()} vs $stop" }
+        press("right")
+        check(focusedSays("Joe, account")) { "▶ again reaches the avatar; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-top-bar-avatar.png")
+        press("right")
+        check(focusedSays("Joe, account")) { "▶ past the avatar goes nowhere; focused: ${focusedNodes()}" }
+        press("left", "left")
+        settle(200)
+        check(focusedHasText("Customize this page")) { "◀ from Search comes back to the last stop; focused: ${focusedNodes()}" }
+        press("right", "down")
+        check(somethingFocused() && !focusedSays("Search")) { "▼ from the bar's end goes to the page; focused: ${focusedNodes()}" }
+    }
+
+    /** Brought in by Menu on a later row over full-screen artwork, the bar stays while its account panel is open, and Back comes back to the avatar. */
+    @Test fun topBarAccountMidPage() = menuShot("tv-top-bar-account-mid-page", dev.nitrate.core.pages.TvMenuStyle.TOP) {
+        press("down", "menu")
+        repeat(14) { if (!focusedSays("Joe, account")) press("right") }
+        check(focusedSays("Joe, account")) { "▶ along the bar reaches the avatar; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(500)
+        check(shows("Switch user")) { "the avatar opens the account panel" }
+        press("back")
+        settle(500)
+        check(focusedSays("Joe, account")) { "Back comes back to the avatar; focused: ${focusedNodes()}" }
+        press("back")
+        check(!menuOpen() && somethingFocused()) { "Back again leaves the bar; focused: ${focusedNodes()}" }
     }
 }
 

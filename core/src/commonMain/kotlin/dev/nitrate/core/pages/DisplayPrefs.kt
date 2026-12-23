@@ -197,7 +197,7 @@ data class DisplayPrefs(
     val homePlaylists: Map<String, String> = emptyMap(),
     /** Playlists added to the menu as stops `playlist:<id>` (TV), id → name. */
     val menuPlaylists: Map<String, String> = emptyMap(),
-    /** TV rail, top bar and dial: show every page's sections, not only the open page's ([PageSections.shownInMenu]). */
+    /** TV rail and dial: show every page's sections, not only the open page's ([PageSections.shownInMenu]). */
     val tvMenuShowAllSections: Boolean = false,
 ) {
     /**
@@ -385,9 +385,9 @@ enum class TvMenuStyle(val label: Words, val detail: Words) {
     /**
      * Search, Settings and Switch user leave the menu's stops: on the rail they live in the profile
      * corner (top right of every page), on the overlay in the pop-up's top row (Search and the
-     * avatar, whose panel has Switch user and Settings). The bar and the dial keep them.
+     * avatar, whose panel has Switch user and Settings), on the bar at its end. The dial keeps them.
      */
-    val cornerStops: Boolean get() = this == OVERLAY || rail
+    val cornerStops: Boolean get() = this != RADIAL
 }
 
 /**

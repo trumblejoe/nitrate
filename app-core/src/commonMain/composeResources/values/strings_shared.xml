@@ -2660,14 +2660,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dp_stacked_rows">Stacked rows</string>
     <string name="dp_every_row_down_page">Every row down the page, the focused title's summary above them</string>
     <string name="dp_overlay">Overlay</string>
-    <string name="dp_nothing_screen_while_you">Nothing on screen while you browse; Menu, or the arrow you choose at the page's edge, opens a pop-up of big tiles in the middle</string>
+    <string name="dp_nothing_screen_while_you">Nothing on screen while you browse; Menu, or Up past the top of the page, opens a pop-up in the middle</string>
     <string name="dp_side_rail">Side rail</string>
     <string name="dp_hidden_until_you_move">Hidden until you move off the page's left edge or press Menu; then icons and words down the left</string>
     <string name="dp_hidden_until_you_move_2">Hidden until you move off the page's right edge or press Menu; then icons and words down the right</string>
     <string name="dp_top_bar">Top bar</string>
-    <string name="dp_bar_top_while_you">A bar at the top while you are on the first row, and at the bottom on the last row</string>
+    <string name="dp_bar_top_while_you">A bar at the top of the page; over full-screen artwork, only on the first row</string>
     <string name="dp_fade">Fade in</string>
-    <string name="dp_top_bottom_hidden_until">Top/Bottom, hidden until you reach it</string>
+    <string name="dp_top_bottom_hidden_until">A top bar, hidden until you reach it</string>
     <string name="dp_dial">Dial</string>
     <string name="dp_rings_destinations_straight_up">Rings of destinations straight up, right, down and left; move up past the top or press Menu</string>
     <string name="dp_left">Left</string>

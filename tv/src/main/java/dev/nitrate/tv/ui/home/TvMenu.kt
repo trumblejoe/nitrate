@@ -119,6 +119,8 @@ data class NavEntry(
     val art: String? = null,
     /** A short readout about the page known without asking the server ("412 titles · 3 in progress"). */
     val readout: String? = null,
+    /** What the page is for, in a sentence: the overlay shows it where the page has no titles to show. */
+    val about: String? = null,
     /** Titles from across the page's cached rows, for a section with none of its own (the pop-up's preview row). */
     val preview: dev.nitrate.core.pages.MenuPreview.Pool = dev.nitrate.core.pages.MenuPreview.Pool(),
     val onClick: () -> Unit,
@@ -240,17 +242,14 @@ val LocalMenuSide = androidx.compose.runtime.staticCompositionLocalOf<(Key) -> B
 
 /**
  * Pages that step through rows themselves (the full-screen Home) report whether they're on the
- * first and last row, so the Top/Bottom bar can sit where you can reach it.
+ * first row: the Top bar shows over it, and leaves the artwork clear on the rest.
  */
-val LocalMenuRows = androidx.compose.runtime.staticCompositionLocalOf<(first: Boolean, last: Boolean) -> Unit> { { _, _ -> } }
-
-internal enum class Edge { TOP, BOTTOM }
-
+val LocalMenuRows = androidx.compose.runtime.staticCompositionLocalOf<(first: Boolean) -> Unit> { { } }
 
 /**
  * The TV's main menu in the user's chosen [style], around [content]. [stops] are the menu in the
  * user's order; [dial] the dial's spots (`ring * 4 + spoke`, null = empty). [overlay] draws the
- * Top/Bottom bar over the content (full-screen art) instead of above it; [content] gets the space
+ * Top bar over the content (full-screen art) instead of above it; [content] gets the space
  * the menu keeps clear at each edge.
  *
  * The overlay (the default) and the side rail show nothing while you browse: moving off the page's
@@ -258,13 +257,13 @@ internal enum class Edge { TOP, BOTTOM }
  * Menu key opens them over the page, focus on the current page's stop, and Back or Menu close them
  * (the rail also towards the page), focus going back where it was on the page. The overlay is a
  * pop-up card in the middle ([MenuPopup]) with Search and the avatar in its top row and More's
- * stops ([more]) below the menu's own. The fade-in bar and the dial wait at the top edge, and the Top/Bottom bar is at
- * the top on the first row and at the bottom on the last. The remote's Menu key opens and closes the
+ * stops ([more]) below the menu's own. The fade-in bar and the dial wait at the top edge; the Top bar over
+ * full-screen artwork shows on the first row, and Menu brings it in on the others. The remote's Menu key opens and closes the
  * menu from anywhere, and Back from the menu returns to the page. Back on the page is never taken over.
  *
  * With [corner], the profile corner sits top right (Search and the avatar, [ProfileCorner]): Up from
- * the page's top reaches it (on the Top bar and the dial, Up from the bar or past the dial's top).
- * The overlay shows no corner: its pop-up holds Search and the avatar itself.
+ * the page's top reaches it (on the dial, Up past the dial's top). The overlay and the Top bar show no
+ * corner of their own: the pop-up's top row and the bar's end hold Search and the avatar.
  */
 @Composable
 fun TvMenu(
@@ -298,16 +297,17 @@ fun TvMenu(
     val panel = style == TvMenuStyle.OVERLAY || style.rail
     // The overlay is a pop-up in the middle, which holds Search and the account itself: no corner.
     val popup = style == TvMenuStyle.OVERLAY
-    val showCorner = corner != null && !popup
+    // The Top bar holds them at its own end, on the same line as its stops.
+    val bar = style == TvMenuStyle.TOP || style == TvMenuStyle.FADE
+    val showCorner = corner != null && !popup && !bar
     val contentFocus = remember { FocusRequester() }
     val menuFocus = remember { FocusRequester() }
     var inMenu by remember { mutableStateOf(false) }
     var dialOpen by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
     var focusPanel by remember { mutableStateOf(0) }
-    // Top/Bottom: which rows the page is on, and where the bar is (kept while you're in it).
+    // Top bar: whether the page is on its first row, and whether Menu brought the bar in on another.
     var onFirst by remember { mutableStateOf(true) }
-    var onLast by remember { mutableStateOf(true) }
     var forcedTop by remember { mutableStateOf(false) }
     var focusBar by remember { mutableStateOf(0) }
     // The profile corner and its account panel.
@@ -327,8 +327,8 @@ fun TvMenu(
     val toMenu: () -> Unit = {
         when (style) {
             TvMenuStyle.RADIAL -> dialOpen = true
-            // On the first or last row the bar is already there; elsewhere Menu brings it to the top first.
-            TvMenuStyle.TOP, TvMenuStyle.FADE -> if (onFirst || onLast) runCatching { menuFocus.requestFocus() } else { forcedTop = true; focusBar++ }
+            // On the first row the bar is already there; elsewhere it's brought in first.
+            TvMenuStyle.TOP, TvMenuStyle.FADE -> { forcedTop = true; focusBar++ }
             // Shown at once, focus on the current page's stop as soon as it's there.
             else -> { panelOpen = true; focusPanel++ }
         }
@@ -338,7 +338,12 @@ fun TvMenu(
         if (!runCatching { avatarFocus.requestFocus() }.getOrDefault(false)) focusAvatar++
     }
     // The bar may only just have been placed: focus it once it's there.
-    LaunchedEffect(focusBar) { if (focusBar > 0) runCatching { kotlinx.coroutines.delay(16); menuFocus.requestFocus() } }
+    LaunchedEffect(focusBar) {
+        if (focusBar > 0) repeat(10) {
+            if (runCatching { menuFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            kotlinx.coroutines.delay(16)
+        }
+    }
     // The panel's stops are composed when it opens: focus the current one at once (asked again for a
     // few frames in case the column isn't placed yet; nothing waits on an animation).
     LaunchedEffect(focusPanel) {
@@ -365,8 +370,6 @@ fun TvMenu(
             TvMenuStyle.OVERLAY -> key == opensWith
             TvMenuStyle.LEFT -> key == Key.DirectionLeft
             TvMenuStyle.RIGHT -> key == Key.DirectionRight
-            // With one row the bar is only at the top.
-            TvMenuStyle.TOP, TvMenuStyle.FADE -> (key == Key.DirectionUp && onFirst) || (key == Key.DirectionDown && onLast && !onFirst)
             else -> key == Key.DirectionUp
         }
     }
@@ -380,7 +383,7 @@ fun TvMenu(
             else -> false
         }
     }
-    val rows: (Boolean, Boolean) -> Unit = { first, last -> onFirst = first; onLast = last }
+    val rows: (Boolean) -> Unit = { first -> onFirst = first }
 
     // Leaving the page towards the menu always lands on the menu (its current stop, or the dial),
     // and leaving it upwards elsewhere on the profile corner, whatever the page is (rows, a grid, a
@@ -416,7 +419,8 @@ fun TvMenu(
         CompositionLocalProvider(
             LocalMenuEdge provides reach, LocalMenuSide provides side, LocalMenuRows provides rows,
             dev.nitrate.tv.ui.rows.LocalFocusReturn provides focusReturn,
-            LocalCornerRoom provides if (showCorner) CornerRoom else 0.dp,
+            // A bar that fades in over the page needs its end kept clear too (the clock sits beside it).
+            LocalCornerRoom provides if (showCorner || (bar && autoHide && corner != null)) CornerRoom else 0.dp,
         ) { content(insets) }
     }
     val shown by animateFloatAsState(if (!autoHide || inMenu) 1f else 0f, label = "menu-fade")
@@ -458,33 +462,29 @@ fun TvMenu(
                 EdgeCatcher(stringResource(R.string.tv_menu_menu), catcher, enabled = !panelOpen, arrows, catchKey, onFocus = toMenu, elsewhere = toContent)
                 if (showCorner) EdgeCatcher(stringResource(R.string.tv_menu_account_search), Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp), enabled = !panelOpen, arrows, Key.DirectionUp, onFocus = toCorner, elsewhere = toContent)
             }
-            TvMenuStyle.TOP, TvMenuStyle.FADE -> if (overlay) {
-                // At the top on the first row (and when there's only one), at the bottom on the last.
-                var edge by remember { mutableStateOf<Edge?>(Edge.TOP) }
-                if (!inMenu) edge = when {
-                    forcedTop || onFirst -> Edge.TOP
-                    onLast -> Edge.BOTTOM
-                    else -> null
+            TvMenuStyle.TOP, TvMenuStyle.FADE -> {
+                val barCorner: (@Composable (() -> Unit) -> Unit)? = if (corner == null || account == null) null else { toStops ->
+                    ProfileCorner(
+                        account, onSearch = corner.onSearch, onAvatar = { accountOpen = true },
+                        searchFocus = searchFocus, avatarFocus = avatarFocus,
+                        onKey = { key -> if (key == Key.DirectionDown) toContent() else if (key == Key.DirectionLeft) toStops() },
+                    )
                 }
-                val barRoom = barHeight(stops)
-                Box(Modifier.fillMaxSize()) {
-                    page(when {
-                        autoHide || edge == null -> MenuInsets()
-                        edge == Edge.TOP -> MenuInsets(top = barRoom)
-                        else -> MenuInsets(bottom = barRoom)
-                    })
-                    edge?.let { e ->
-                        MenuBar(
-                            stops, e, overlay = true, menuFocus, toContent, Modifier.align(if (e == Edge.TOP) Alignment.TopStart else Alignment.BottomStart).then(trackMenu),
-                            endRoom = if (e == Edge.TOP && corner != null) CornerRoom else 0.dp, toCorner = toCorner.takeIf { corner != null },
-                        )
+                val cornerFocus = if (corner?.onSearch != null) searchFocus else avatarFocus
+                if (overlay) {
+                    // Over full-screen artwork: on the first row, or brought in by Menu; kept while it (or
+                    // the account panel it opened) is in use.
+                    val barShown = onFirst || forcedTop || inMenu || accountOpen
+                    Box(Modifier.fillMaxSize()) {
+                        page(if (autoHide || !barShown) MenuInsets() else MenuInsets(top = BarHeight))
+                        if (barShown) MenuBar(stops, overlay = true, menuFocus, toContent, Modifier.align(Alignment.TopStart).then(trackMenu), barCorner, cornerFocus)
                     }
-                }
-            } else {
-                // The classic rows scroll on their own, so the bar stays at the top.
-                Column(Modifier.fillMaxSize()) {
-                    MenuBar(stops, Edge.TOP, overlay = false, menuFocus, toContent, trackMenu, endRoom = if (corner != null) CornerRoom else 0.dp, toCorner = toCorner.takeIf { corner != null })
-                    Box(Modifier.weight(1f)) { page(MenuInsets()) }
+                } else {
+                    // The classic rows scroll on their own, so the bar stays at the top.
+                    Column(Modifier.fillMaxSize()) {
+                        MenuBar(stops, overlay = false, menuFocus, toContent, trackMenu, barCorner, cornerFocus)
+                        Box(Modifier.weight(1f)) { page(MenuInsets()) }
+                    }
                 }
             }
             TvMenuStyle.RADIAL -> Box(Modifier.fillMaxSize()) {
@@ -522,7 +522,8 @@ fun TvMenu(
             onChosen = if (popup) ({ accountOpen = false; toContent() }) else null,
         ) {
             accountOpen = false
-            // Back on the avatar (the corner's or the pop-up's) once the panel's window has gone.
+            // Back on the avatar (the corner's, the bar's or the pop-up's) once the panel's window has gone.
+            if (bar) forcedTop = true
             focusAvatar++
         }
         if (popup && panelOpen) {
@@ -575,7 +576,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     // "Customize" (a pencil) just before Settings (at the end where Settings is in the corner) on
     // every page with a layout of its own: the way to change the page without knowing to hold OK
     // on a row. Not in easy mode.
-    val customizeStop = if (pageKey != null && !prefs.easyMode) NavEntry(stringResource(R.string.tv_menu_customize_page), NavIcons.customize, id = CUSTOMIZE_STOP, onClick = { customize.openPage() }) else null
+    val customizeStop = if (pageKey != null && !prefs.easyMode) NavEntry(stringResource(R.string.tv_menu_customize_page), NavIcons.customize, id = CUSTOMIZE_STOP, about = stringResource(R.string.menu_about_customize), onClick = { customize.openPage() }) else null
     // The overlay's pop-up shows More's stops in a section of their own, so it has no More stop.
     val popup = style == TvMenuStyle.OVERLAY
     // The open page's sections, as the page tells them (which shows, switching in place), over the

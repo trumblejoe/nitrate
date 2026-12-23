@@ -65,9 +65,10 @@ object PageSections {
         sections.firstOrNull { it.id == current } ?: sections.firstOrNull()
 
     /**
-     * Whether the rail, the top bar and the dial show a stop's sections: a page with more than one,
+     * Whether the rail and the dial show a stop's sections: a page with more than one,
      * when it's the page open, or every such page with "Show every library's sections" (not in easy
-     * mode). The overlay's two columns show the focused stop's sections whatever this says.
+     * mode). The overlay's two columns show the focused stop's sections whatever this says; the
+     * top bar shows none (the page's own switcher has them).
      */
     fun shownInMenu(prefs: DisplayPrefs, isCurrentPage: Boolean, count: Int): Boolean =
         count > 1 && (isCurrentPage || (prefs.tvMenuShowAllSections && !prefs.easyMode))

@@ -87,16 +87,18 @@ private val ListWidth = 280.dp
  * On the left, one list: Search and the avatar ([onAvatar]: the account panel with Switch user,
  * Settings, the display profile and Sign out), then the menu's [stops] in the user's order, then
  * More as one line like the rest, its stops ([more]) on the right as a group's are: every line the
- * same size, the page you're on marked by its dot and brighter words (only focus fills a line). On the right, the stop in
+ * same size, the page you're on marked by its dot and brighter words. Focus fills a line; while focus
+ * is on the right, the line it belongs to keeps a quiet fill, so what's shown there is never in doubt. On the right, the stop in
  * focus: its picture faded into the card, its name and a readout (known without asking the server),
  * its sections as tiles of one size (a group's members likewise), and a row of a few titles from the
  * section in focus, from what was last loaded. Moving down the list shows each stop's sections.
  *
- * Focus starts on the section showing when the page has sections, else on the current page's line
- * ([menuFocus]). ▶ goes from a line into its tiles, ◀ from the tiles' first column back to the line,
+ * Focus always starts on the current page's line ([menuFocus]; its group's when it's in one), so ▲▼
+ * and OK reach any other page. ▶ goes from a line into its tiles (the page you're on: the section
+ * showing), ◀ from the tiles' first column back to the line,
  * Back in the tiles steps back to the line (Back on the list is the menu's: it closes). Nothing past
  * the card's edges leaves it (only moves are held, so closing can hand focus back to the page). OK on
- * a group's line goes into its members; on any other line it goes there; on a tile it goes there.
+ * a group's line goes into its members; on any other line it goes there; on a tile it goes there. OK on the page you're on closes the menu, leaving the page as it was.
  * Choosing closes the card first ([onClose]), then goes.
  */
 @Composable
@@ -128,10 +130,10 @@ internal fun MenuPopup(
     }
     val all = stops + listOfNotNull(moreEntry)
     val current = all.firstOrNull { it.selected }
-    // Focus starts on a tile when there's one for where you are: the section showing (a page with
-    // sections), or the page's tile among its group's members; else on the current page's line.
+    // The tile for where you are, which ▶ from the current page's line goes to: the section showing (a
+    // page with sections), or the page's own among its group's members.
     val startTile: String? = current?.let { c ->
-        if (c.children.isNotEmpty()) c.children.firstOrNull { it.selected }?.let { m -> groupTileId(m, m.sections.firstOrNull { it.selected }) }
+        if (c.children.isNotEmpty()) c.children.firstOrNull { it.selected }?.let { m -> groupTileId(m, null) }
         else c.sections.firstOrNull { it.selected }?.id
     }
     // The stop in focus on the left: the right side shows it.
@@ -150,27 +152,32 @@ internal fun MenuPopup(
     val lines = remember { mutableMapOf<String, FocusRequester>() }
     fun line(id: String) = lines.getOrPut(id) { FocusRequester() }
     val firstTile = remember { FocusRequester() }
+    val showingTile = remember { FocusRequester() }
+    // Where ▶ (and OK on a group) goes from a line with buttons.
+    fun tilesOf(e: NavEntry) = if (e == current && startTile != null) showingTile else firstTile
     val choose: (NavEntry) -> Unit = { e ->
-        if (e.children.isNotEmpty()) runCatching { firstTile.requestFocus() } else { onClose(); e.onClick() }
+        when {
+            e.children.isNotEmpty() -> runCatching { tilesOf(e).requestFocus() }
+            // Already here: the menu closes and the page stays as it was.
+            e.selected -> onClose()
+            else -> { onClose(); e.onClick() }
+        }
     }
     val held: (NavEntry) -> (() -> Unit)? = { e -> e.onLongClick?.let { l -> { onClose(); l() } } }
     // The first title in the pane's row (its titles, when it has no buttons: Home without sections).
     val firstTitle = remember { FocusRequester() }
-    // ▶ from a line: its pane's first button (a group's first page), never whichever button is nearest;
+    // ▶ from a line: its pane's first button (the one showing, on the page you're on), never whichever button is nearest;
     // without buttons, its first title; else nowhere.
     val toPane: (NavEntry) -> Modifier = { e ->
         Modifier.focusProperties {
             right = when {
-                e.sections.isNotEmpty() || e.children.isNotEmpty() -> firstTile
+                e.sections.isNotEmpty() || e.children.isNotEmpty() -> tilesOf(e)
                 !e.preview.isEmpty && openTitle != null -> firstTitle
                 else -> FocusRequester.Cancel
             }
         }
     }
     var inTiles by remember { mutableStateOf(false) }
-    // Back in the tiles steps back to the list only once the list has been used: opened on a tile
-    // (the section showing), the first Back closes the menu, as everywhere else.
-    var listUsed by remember { mutableStateOf(false) }
     // Picked once per opening: the preview rows show a different handful of titles next time.
     val shuffle = remember { kotlin.random.Random.nextInt() }
     val searchFocus = remember { FocusRequester() }
@@ -198,7 +205,7 @@ internal fun MenuPopup(
                 .then(if (black) Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), shape) else Modifier.surfaceEdge(dev.nitrate.tv.ui.theme.LocalThemeTokens.current, shape, dev.nitrate.core.look.DarkGlass.EDGE.map { Color(it) }))
                 // Back in the tiles steps back to their line (the menu's own Back closes it from the list).
                 .onPreviewKeyEvent { e ->
-                    if (e.key != Key.Back || !inTiles || !listUsed) return@onPreviewKeyEvent false
+                    if (e.key != Key.Back || !inTiles) return@onPreviewKeyEvent false
                     if (e.type == KeyEventType.KeyUp) paneId?.let { runCatching { line(it).requestFocus() } }
                     true
                 }
@@ -229,21 +236,21 @@ internal fun MenuPopup(
                     ) { Avatar(account, 26.dp) }
                 }
                 all.forEach { entry ->
-                    StopLine(entry, onClick = { choose(entry) }, onLongClick = held(entry),
+                    StopLine(entry, paneShown = inTiles && entry.id == paneId, onClick = { choose(entry) }, onLongClick = held(entry),
                         modifier = Modifier.focusRequester(line(entry.id)).then(toPane(entry))
-                            .then(if (entry == current && startTile == null) Modifier.focusRequester(menuFocus) else Modifier)
-                            .onFocusChanged { if (it.isFocused) { paneId = entry.id; inTiles = false; listUsed = true; tileId = entry.sections.firstOrNull { s -> s.selected }?.id } }
+                            .then(if (entry == current) Modifier.focusRequester(menuFocus) else Modifier)
+                            .onFocusChanged { if (it.isFocused) { paneId = entry.id; inTiles = false; tileId = entry.sections.firstOrNull { s -> s.selected }?.id } }
                             // Up from the first line: Search (not whichever of the two pills is nearer).
                             .then(if (entry == all.first() && onSearch != null) Modifier.focusProperties { up = searchFocus } else Modifier))
                 }
             }
             // ---- The stop in focus ----
             // Anywhere on the right (buttons or titles): Back steps back to the line.
-            Box(Modifier.weight(1f).fillMaxHeight().onFocusChanged { if (it.hasFocus) inTiles = true }) {
+            Box(Modifier.weight(1f).fillMaxHeight().onFocusChanged { inTiles = it.hasFocus }) {
                 if (pane != null) StopPane(
                     pane, cardColour, startTile.takeIf { pane == current },
                     tileId,
-                    firstTile = firstTile, menuFocus = menuFocus,
+                    firstTile = firstTile, showingTile = showingTile,
                     lineFocus = line(pane.id),
                     onTile = { id -> tileId = id; inTiles = true },
                     onChoose = { action -> onClose(); action() },
@@ -269,7 +276,7 @@ internal fun MenuPopup(
  *   at random), from what was last loaded for the page or section in focus. Down from the buttons
  *   reaches them; OK opens the title's page ([openTitle]; without it they only show), Play plays it ([playTitle]).
  *
- * [showing] is the section the page shows (focus starts there); [focusedTile] the button in focus.
+ * [showing] is the section the page shows (▶ from its line goes there); [focusedTile] the button in focus.
  */
 @Composable
 private fun StopPane(
@@ -278,7 +285,7 @@ private fun StopPane(
     showing: String?,
     focusedTile: String?,
     firstTile: FocusRequester,
-    menuFocus: FocusRequester,
+    showingTile: FocusRequester,
     lineFocus: FocusRequester,
     onTile: (String) -> Unit,
     onChoose: (() -> Unit) -> Unit,
@@ -353,7 +360,7 @@ private fun StopPane(
                             onLongClick = t.onLongClick,
                             modifier = Modifier
                                 .then(if (t == allTiles.first()) Modifier.focusRequester(firstTile) else Modifier)
-                                .then(if (t.id == showing) Modifier.focusRequester(menuFocus) else Modifier)
+                                .then(if (t.id == showing) Modifier.focusRequester(showingTile) else Modifier)
                                 .onFocusChanged { if (it.isFocused) { onTile(t.id); cardFocus = null } }
                                 // Down from the last row of buttons: into the titles, at their start.
                                 .then(if (toRow && canOpen) Modifier.focusProperties { down = rowFocus } else Modifier),
@@ -362,23 +369,24 @@ private fun StopPane(
                 }
             }
             if (group) pills(pages, sections.isEmpty())
-            // A group's second row keeps its place while the page in focus has no sections, so nothing moves.
-            if (sections.isNotEmpty()) pills(sections, true) else if (group) Spacer(Modifier.height(PillHeight + 8.dp))
+            // A group's second row keeps its place while the page in focus has no sections, so nothing moves (none kept where no page has any: More).
+            if (sections.isNotEmpty()) pills(sections, true) else if (entry.children.any { it.sections.isNotEmpty() }) Spacer(Modifier.height(PillHeight + 8.dp))
         }
         Spacer(Modifier.height(10.dp))
 
         // ---- The picture, with nothing over it ----
-        // A page with no picture and no titles (Tonight) keeps the space empty.
-        if (picture == null) Spacer(Modifier.weight(1f))
-        else Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.04f))) {
-            androidx.compose.animation.Crossfade(picture to pictureItem, animationSpec = tween(300), label = "menuPicture") { (url, item) ->
-                if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (item != null) Modifier.spoilerBlur(item) else Modifier))
+        // Nothing to picture (a page without titles, or none loaded yet): the same band says what's
+        // there, with its icon and a line of words, so the card never stands empty.
+        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.04f))) {
+            if (picture == null) AboutStop(entry, member.takeIf { focusedTile != null })
+            else androidx.compose.animation.Crossfade(picture to pictureItem, animationSpec = tween(300), label = "menuPicture") { (url, item) ->
+                AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (item != null) Modifier.spoilerBlur(item) else Modifier))
             }
         }
-        Spacer(Modifier.height(12.dp))
 
         // ---- What's waiting there ----
         if (picks.isNotEmpty() && server != null) {
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val label = if (focusedPick != null) {
                     val p = picks[focusedPick]
@@ -425,6 +433,30 @@ private fun StopPane(
         }
     }
 }
+
+/**
+ * What a stop is, where it has no picture and no titles to show: its icon (a group's, those of the
+ * pages in it, or the one in focus, [member]) over a line of words ([NavEntry.about]).
+ */
+@Composable
+private fun AboutStop(entry: NavEntry, member: NavEntry?) {
+    val about = member ?: entry
+    val icons = if (member == null && entry.children.isNotEmpty()) entry.children.take(AboutIcons) else listOf(about)
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            icons.forEach { StopIcon(it, Modifier.size(if (icons.size == 1) 72.dp else 48.dp), tint = Color.White.copy(alpha = 0.3f)) }
+        }
+        about.about?.let {
+            Text(it, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.7f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+}
+
+/** How many of a group's pages [AboutStop] draws. */
+private const val AboutIcons = 6
 
 /** A title's wide picture for the preview row: an episode's still, else its thumb or backdrop, else its poster. */
 private fun dev.nitrate.core.MediaServer.imageUrlWide(item: dev.nitrate.core.model.MediaItem): String? =
@@ -476,21 +508,24 @@ private fun Mono() = MaterialTheme.typography.labelMedium.copy(fontFamily = Font
 /** More's line in the pop-up (not a stop of its own: it stands for the stops kept in More). */
 private const val POPUP_MORE = "popup:more"
 
-/** One line of the menu: icon and words (never the icon alone), the current page marked by its dot; a group (and More) an arrow. */
+/**
+ * One line of the menu: icon and words (never the icon alone), the current page marked by its dot; a
+ * group (and More) an arrow. [paneShown]: focus is on the right, among this line's own buttons.
+ */
 @Composable
-private fun StopLine(entry: NavEntry, onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun StopLine(entry: NavEntry, paneShown: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.secondary
     val hereState = stringResource(R.string.menu_popup_you_are_here)
     val inside = if (entry.children.isNotEmpty()) stringResource(R.string.menu_popup_inside_count, entry.children.size) else null
     val state = listOfNotNull(hereState.takeIf { entry.selected }, inside).joinToString(", ").ifEmpty { null }
-    // Only focus fills a line: the page you're on is the dot and brighter words, so one thing looks chosen.
+    // Focus fills a line brightly; the line whose buttons have focus, quietly. The page you're on is only the dot and brighter words.
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
         shape = ClickableSurfaceDefaults.shape(dev.nitrate.tv.ui.theme.pillShape()),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = if (entry.selected) Color.White else Color.White.copy(alpha = 0.78f),
+            containerColor = if (paneShown) Color.White.copy(alpha = 0.16f) else Color.Transparent,
+            contentColor = if (entry.selected || paneShown) Color.White else Color.White.copy(alpha = 0.78f),
             focusedContainerColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseSurface,
             focusedContentColor = androidx.tv.material3.MaterialTheme.colorScheme.inverseOnSurface,
         ),
