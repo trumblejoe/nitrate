@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
@@ -154,7 +154,7 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, repository: MediaServer, li
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 
     editing?.let { e ->
         val row = loaded.firstOrNull { it.key == e.rowKey }
@@ -229,7 +229,7 @@ private fun EntryDialog(
             Button(onClick = { onRename(name); onDismiss() }) { Text(stringResource(R.string.page_editor_save)) }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
     if (look && row != null && display != null) {
         RowSettingsDialog(row = row, display = display, onChange = { onDisplay(row, it) }, onDismiss = { look = false })
     }
@@ -381,7 +381,7 @@ fun RowBuilder(
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

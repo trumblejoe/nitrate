@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.FilterChip
@@ -146,7 +147,7 @@ internal fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, o
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }
 
 /** A custom page: its rows, plus edit, rename, pin and delete. */

@@ -19,6 +19,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.android.family.FamilyLock
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.profiles.PinPad
@@ -60,7 +61,7 @@ fun UnlockChoice(onChoose: (FamilyLock.Unlock?) -> Unit) {
         ListItem(selected = false, onClick = { onChoose(FamilyLock.Unlock.EVERYTHING) }, headlineContent = { Text(stringResource(R.string.parent_unlock_everything)) },
             supportingContent = { Text(stringResource(R.string.parent_unlock_everything_detail)) })
     }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }
 
 /**

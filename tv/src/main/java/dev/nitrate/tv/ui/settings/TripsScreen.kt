@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -234,7 +235,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                     )
                 }
             }
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            TakeFocus(focus)
         }
     }
     pickOpen?.let { open ->
@@ -267,7 +268,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                 headlineContent = { Text(stringResource(R.string.trips_screen_remove)) },
                 modifier = if (pick.kind != PickKind.SHOW && trip.devices.size <= 1) Modifier.focusRequester(focus) else Modifier,
             )
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            TakeFocus(focus)
         }
     }
     if (adding) AddToTripPanel(container, onDismiss = { adding = false }) { item ->
@@ -284,7 +285,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
             OutlinedButton(onClick = { confirmDelete = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.trips_screen_cancel)) }
             Button(onClick = { scope.launch { trips.delete(trip.id); onDone() } }) { Text(stringResource(R.string.trips_screen_delete)) }
         }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 }
 
@@ -319,6 +320,6 @@ private fun AddToTripPanel(container: AppContainer, onDismiss: () -> Unit, onPic
                 },
             )
         }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 }

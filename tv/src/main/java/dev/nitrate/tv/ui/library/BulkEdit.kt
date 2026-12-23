@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
@@ -137,5 +137,5 @@ fun BulkEditDialog(server: MediaServer, items: List<MediaItem>, libraryGenres: L
             }
         }
     }
-    LaunchedEffect(step) { kotlinx.coroutines.delay(50); runCatching { first.requestFocus() } }
+    TakeFocus(first, step)
 }

@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -247,7 +248,7 @@ private fun TabActions(
         }
         if (onRename != null) OutlinedButton(onClick = onRename, modifier = first()) { Text(stringResource(R.string.page_setup_rename)) }
         if (onRemove != null) OutlinedButton(onClick = onRemove, modifier = first()) { Text(removeLabel) }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 }
 
@@ -422,7 +423,7 @@ internal fun BackgroundChoice(container: AppContainer, pageKey: String, name: St
             )
         }
     }
-    LaunchedEffect(Unit) { kotlinx.coroutines.android.awaitFrame(); runCatching { focus.requestFocus() } }
+    TakeFocus(focus)
 }
 
 /** A page's layout from its setup: the same choices as the Customize panel's Layout. */
@@ -442,6 +443,6 @@ internal fun LayoutItem(container: AppContainer, pageKey: String) {
             Text(stringResource(R.string.page_setup_layout), style = MaterialTheme.typography.headlineSmall)
             LazyColumn(Modifier.heightIn(max = 520.dp)) { layoutItems(container, pageKey, focus) }
         }
-        LaunchedEffect(Unit) { kotlinx.coroutines.android.awaitFrame(); runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 }

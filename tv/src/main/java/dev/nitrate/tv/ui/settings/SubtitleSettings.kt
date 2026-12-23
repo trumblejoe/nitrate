@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +34,7 @@ import dev.nitrate.core.playback.sample
 import dev.nitrate.core.playback.styledFiles
 import dev.nitrate.core.playback.withStyledFiles
 import dev.nitrate.showviews.look.SubtitleSampleView
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 
 /** A choice in a [ChoiceDialog]: its name, a line about it, and the typeface to show the name in. */
@@ -96,7 +96,7 @@ private fun ChoiceDialog(title: String, options: List<Choice>, chosen: Int, onDi
                 modifier = if (i == chosen) Modifier.focusRequester(focus) else Modifier,
             )
         }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 }
 

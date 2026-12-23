@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +24,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.core.playback.TrackChoice
 import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 
 @Composable
@@ -70,7 +70,7 @@ fun TrackDialog(
             }
         }
         // Inside the panel: its window composes after the caller, so asked from outside, focus has nothing to land on.
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 }
 

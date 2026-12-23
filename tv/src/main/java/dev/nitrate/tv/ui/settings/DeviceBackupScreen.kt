@@ -29,6 +29,7 @@ import dev.nitrate.android.backup.DeviceBackupManager
 import dev.nitrate.android.backup.RestorePreview
 import dev.nitrate.android.backup.SettingsRepairs
 import dev.nitrate.core.backup.BackupSummary
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.lists.TvDialog
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
@@ -82,7 +83,7 @@ fun SettingsRepairPrompt(repairs: SettingsRepairs) {
         lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         ListItem(selected = false, onClick = done, headlineContent = { Text(stringResource(R.string.device_backup_ok)) }, modifier = Modifier.focusRequester(ok))
         // Inside the panel: it's a window of its own, and OK is only there once that is drawn.
-        LaunchedEffect(Unit) { runCatching { ok.requestFocus() } }
+        TakeFocus(ok)
     }
 }
 
@@ -119,8 +120,7 @@ internal fun RestoreChooser(
             )
         }
         ListItem(selected = false, onClick = onDismiss, headlineContent = { Text(dismissLabel) })
-        // Inside the dialog, a window of its own: from outside, its choices aren't there yet to take focus.
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -163,8 +163,7 @@ internal fun DifferencesPanel(intro: String, differences: List<dev.nitrate.core.
                 )
             }
         }
-        // Inside the dialog, a window of its own: from outside, its choices aren't there yet to take focus.
-        LaunchedEffect(Unit) { runCatching { apply.requestFocus() } }
+        TakeFocus(apply)
     }
 }
 

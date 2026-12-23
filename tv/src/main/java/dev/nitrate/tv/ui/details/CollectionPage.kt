@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +59,7 @@ import dev.nitrate.core.model.formatRuntime
 import dev.nitrate.core.pages.PageKeys
 import dev.nitrate.core.themes.TitleThemes
 import dev.nitrate.core.themes.themeOwnerId
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.Backdrop
 import dev.nitrate.tv.ui.components.ItemMetaLine
@@ -205,7 +205,7 @@ internal fun CollectionPage(
                 modifier = Modifier.focusRequester(firstItem),
             )
             if (onManage != null) ListItem(selected = false, onClick = { more = false; onManage(collection.id) }, headlineContent = { Text(stringResource(R.string.collection_page_manage)) })
-            LaunchedEffect(Unit) { runCatching { firstItem.requestFocus() } }
+            TakeFocus(firstItem)
         }
     }
     entryMenu?.let { item ->
@@ -216,7 +216,7 @@ internal fun CollectionPage(
                 modifier = Modifier.focusRequester(firstItem).ignoreHeldSelect())
             ListItem(selected = false, onClick = { entryMenu = null; onOpen(item) }, headlineContent = { Text(stringResource(R.string.collection_page_open)) })
             if (canCollect) ListItem(selected = false, onClick = { entryMenu = null; removing = item }, headlineContent = { Text(stringResource(R.string.collection_page_remove)) })
-            LaunchedEffect(Unit) { runCatching { firstItem.requestFocus() } }
+            TakeFocus(firstItem)
         }
     }
     removing?.let { member ->
@@ -227,7 +227,7 @@ internal fun CollectionPage(
                 OutlinedButton(onClick = { removing = null }, modifier = Modifier.focusRequester(keep)) { Text(stringResource(R.string.details_screen_keep_it)) }
                 Button(onClick = { vm.removeFromCollection(member); removing = null }) { Text(stringResource(R.string.details_screen_remove)) }
             }
-            LaunchedEffect(Unit) { runCatching { keep.requestFocus() } }
+            TakeFocus(keep)
         }
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -151,7 +152,7 @@ fun ChannelsScreen(
                 if (admin) OutlinedButton(onClick = { chosen = null; onEdit(g.channel.id) }) { Text(stringResource(R.string.channels_screen_edit_this)) }
                 OutlinedButton(onClick = { chosen = null }) { Text(stringResource(R.string.channels_screen_close)) }
             }
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            TakeFocus(focus)
         }
     }
     if (pickingEdit) {
@@ -167,7 +168,7 @@ fun ChannelsScreen(
                 )
             }
         }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 }
 

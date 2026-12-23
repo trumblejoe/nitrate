@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
@@ -197,7 +198,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                 OutlinedButton(onClick = { confirmTags = null }) { Text(stringResource(R.string.cancel)) }
             }
         }
-        LaunchedEffect(list) { runCatching { go.requestFocus() } }
+        TakeFocus(go, list)
     }
     confirmSigns?.let { f ->
         val files = f.signsFrom.size
@@ -219,7 +220,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                 OutlinedButton(onClick = { confirmSigns = null }) { Text(stringResource(R.string.cancel)) }
             }
         }
-        LaunchedEffect(f) { runCatching { go.requestFocus() } }
+        TakeFocus(go, f)
     }
     if (showChanges) {
         val close = remember { FocusRequester() }
@@ -277,7 +278,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                 OutlinedButton(onClick = { showChanges = false }, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.close)) }
             }
         }
-        LaunchedEffect(Unit) { runCatching { close.requestFocus() } }
+        TakeFocus(close)
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 }

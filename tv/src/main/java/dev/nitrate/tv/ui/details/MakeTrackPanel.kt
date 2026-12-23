@@ -22,6 +22,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -202,5 +203,5 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
             }
         }
     }
-    LaunchedEffect(sources == null, result == null, preview == null) { runCatching { first.requestFocus() } }
+    TakeFocus(first, sources == null, result == null, preview == null)
 }

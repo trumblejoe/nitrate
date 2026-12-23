@@ -26,6 +26,7 @@ import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
 import dev.nitrate.core.family.TitleLock
 import dev.nitrate.core.family.TitleLockSettings
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.profiles.PinPad
 import dev.nitrate.tv.ui.settings.ScopeTag
@@ -137,7 +138,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
                     modifier = if (age == lock.aboveAge || (i == 0 && choices.none { it == lock.aboveAge })) Modifier.focusRequester(top) else Modifier)
             }
         }
-        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { top.requestFocus() } }
+        TakeFocus(top)
     }
     editing?.let { p ->
         val key = userId?.let { container.childKey(it, p.id) } ?: return@let
@@ -161,7 +162,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
             }, headlineContent = { Text(stringResource(R.string.family_use_easy_mode)) }, modifier = Modifier.focusRequester(yes))
             ListItem(selected = false, onClick = { suggestEasy = null }, headlineContent = { Text(stringResource(R.string.family_not_now)) })
         }
-        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { yes.requestFocus() } }
+        TakeFocus(yes)
     }
     refused?.let { why ->
         val ok = remember { FocusRequester() }
@@ -169,7 +170,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
             Text(why, style = MaterialTheme.typography.titleMedium)
             ListItem(selected = false, onClick = { refused = null }, headlineContent = { Text(stringResource(R.string.family_ok)) }, modifier = Modifier.focusRequester(ok))
         }
-        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { ok.requestFocus() } }
+        TakeFocus(ok)
     }
     if (removing) {
         val no = remember { FocusRequester() }
@@ -178,7 +179,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
             ListItem(selected = false, onClick = { removing = false }, headlineContent = { Text(stringResource(R.string.family_keep_it)) }, modifier = Modifier.focusRequester(no))
             ListItem(selected = false, onClick = { scope.launch { family.setParentPin(null); removing = false; onBack() } }, headlineContent = { Text(stringResource(R.string.family_remove_confirm)) })
         }
-        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { no.requestFocus() } }
+        TakeFocus(no)
     }
 }
 
@@ -210,5 +211,5 @@ fun ChildLimitsDialog(name: String, limits: dev.nitrate.core.family.ChildLimits?
                 trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = limits.windDown, onCheckedChange = null) })
         }
     }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }

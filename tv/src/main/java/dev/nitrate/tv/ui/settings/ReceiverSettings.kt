@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -24,6 +23,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.core.playback.Equipment
@@ -98,7 +98,7 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
                 headlineContent = { Text(stringResource(R.string.receiver_settings_none)) },
             )
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -204,7 +204,7 @@ private fun BrandRow(
                 )
             }
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -243,7 +243,7 @@ private fun ModelRow(
             else NearbyDevices(nearby) { onDevice(it); open = false }
             if (chosen != null) ListItem(selected = false, onClick = { choose("") }, headlineContent = { Text(stringResource(R.string.receiver_settings_none)) })
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -356,7 +356,7 @@ internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, 
                 )
             }
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -382,7 +382,7 @@ internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -
                 open = false
             }
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -518,6 +518,6 @@ internal fun ScreenSheetRow(
                 )
             }
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -55,6 +54,7 @@ import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.Person
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 
@@ -117,7 +117,7 @@ fun PersonDialog(server: MediaServer, person: Person, current: MediaItem?, onDis
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }
 
 /** The biography, focusable so Up/Down scroll it with the remote. */

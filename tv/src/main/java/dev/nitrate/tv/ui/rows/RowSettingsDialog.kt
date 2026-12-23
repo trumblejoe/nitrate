@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +36,7 @@ import dev.nitrate.core.rows.RowSize
 import dev.nitrate.core.rows.RowStyle
 import dev.nitrate.core.rows.ShowcaseOptions
 import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 
 /**
@@ -95,7 +95,7 @@ fun RowSettingsDialog(
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }
 
 /**

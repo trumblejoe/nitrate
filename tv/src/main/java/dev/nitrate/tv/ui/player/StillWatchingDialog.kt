@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
@@ -41,8 +42,8 @@ fun StillWatchingDialog(
     onNoAnswer: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
+    TakeFocus(focus, next.id)
     LaunchedEffect(next.id) {
-        runCatching { focus.requestFocus() }
         delay(StillWatching.PROMPT_MS)
         onNoAnswer()
     }

@@ -45,6 +45,7 @@ import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 
 /** When the remote was last pressed (any key, anywhere in the app), and whether the app is on screen. */
@@ -75,7 +76,7 @@ fun AmbientScreen(slides: List<AmbientSlide>, server: MediaServer, onOpen: (Medi
         }
     }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    TakeFocus(focus)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(
             Modifier.fillMaxSize().background(Color.Black)

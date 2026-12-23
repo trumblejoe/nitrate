@@ -53,6 +53,26 @@ import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 
 /**
+ * Puts focus on [on] as a dialog opens, and again whenever one of [keys] changes. A dialog is a window
+ * of its own, drawn a moment after the page asks for it: asked once from the page, nothing is there yet
+ * and the dialog opens with nothing focused. So it's asked every 20 ms until it takes, and once more a
+ * moment later, since the window can place its own first focus as it appears.
+ */
+@Composable
+fun TakeFocus(on: FocusRequester, vararg keys: Any?) {
+    androidx.compose.runtime.LaunchedEffect(on, *keys) {
+        repeat(40) {
+            if (runCatching { on.requestFocus() }.getOrDefault(false)) {
+                kotlinx.coroutines.delay(60)
+                runCatching { on.requestFocus() }
+                return@LaunchedEffect
+            }
+            kotlinx.coroutines.delay(20)
+        }
+    }
+}
+
+/**
  * A solid panel down the right edge of the screen, full height, the page still in view beside it (a light
  * shade over it, no more): choices, confirmations and short forms. It slides in, holds focus until it
  * closes, and Back closes it. [width] is the panel's width (never more than the screen less a margin);
@@ -278,7 +298,7 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                         }
                     }
                     Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.lists_done)) }
-                    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+                    TakeFocus(first)
                 }
                 reviewing -> {
                     Text(stringResource(R.string.lists_review_title, item.displayTitle, dev.nitrate.core.lists.AddToLists.summary(selected)), style = MaterialTheme.typography.headlineSmall)
@@ -298,7 +318,7 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                         }, modifier = Modifier.focusRequester(first)) { Text(if (working) stringResource(R.string.lists_adding) else stringResource(R.string.lists_add)) }
                         OutlinedButton(enabled = !working, onClick = { reviewing = false }) { Text(stringResource(R.string.lists_back)) }
                     }
-                    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+                    TakeFocus(first)
                 }
                 naming != null -> {
                     val kind = naming!!
@@ -314,7 +334,7 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                         }) { Text(stringResource(R.string.lists_add_to_selection)) }
                         OutlinedButton(onClick = { naming = null }) { Text(stringResource(R.string.lists_cancel)) }
                     }
-                    LaunchedEffect(kind) { runCatching { first.requestFocus() } }
+                    TakeFocus(first, kind)
                 }
                 else -> {
                     Text(stringResource(R.string.lists_choose_title, item.displayTitle), style = MaterialTheme.typography.headlineSmall)
@@ -359,7 +379,7 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                         }
                         OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.lists_cancel)) }
                     }
-                    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+                    TakeFocus(first)
                 }
             }
         }
@@ -391,7 +411,7 @@ fun PlaylistEntryDialog(
             ListItem(selected = false, onClick = { onMark(true) }, headlineContent = { Text(stringResource(R.string.lists_mark_watched)) })
             ListItem(selected = false, onClick = { onMark(false) }, headlineContent = { Text(stringResource(R.string.lists_mark_unwatched)) })
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -430,6 +450,6 @@ fun ScrollBox(maxHeight: Int = 400, takeFocus: Boolean = false, content: @Compos
         if (scroll.maxValue > 0) Text(stringResource(R.string.lists_scroll_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         content()
     }
-    if (takeFocus) androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    if (takeFocus) TakeFocus(focus)
 }
 

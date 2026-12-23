@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
@@ -173,7 +174,7 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
                     }, headlineContent = { Text("${o.name} (${o.code})") })
                 }
             }
-            LaunchedEffect(Unit) { delay(80); runCatching { top.requestFocus() } }
+            TakeFocus(top)
         }
     }
 }

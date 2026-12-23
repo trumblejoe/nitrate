@@ -49,6 +49,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
@@ -378,7 +379,7 @@ fun ScheduleChangeDialog(container: AppContainer, group: dev.nitrate.core.partne
             OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.watch_partners_cancel)) }
         }
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
+    TakeFocus(focus)
 }
 
 /**
@@ -502,7 +503,7 @@ fun LeaveGroupDialog(container: AppContainer, g: dev.nitrate.core.partners.Watch
             OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(stay)) { Text(stringResource(R.string.watch_partners_stay)) }
             Button(onClick = { scope.launch { container.runTogether(dev.nitrate.core.partners.TogetherChoice.Leave(g)); onLeft() } }) { Text(stringResource(R.string.watch_partners_leave)) }
         }
-        LaunchedEffect(Unit) { delay(50); runCatching { stay.requestFocus() } }
+        TakeFocus(stay)
     }
 }
 
@@ -561,7 +562,7 @@ fun InviteAnswerDialog(container: AppContainer, r: dev.nitrate.core.partners.Inc
             OutlinedButton(onClick = { answer(dev.nitrate.core.partners.TogetherChoice.Decline(r)) }) { Text(stringResource(R.string.watch_partners_decline), color = MaterialTheme.colorScheme.error) }
         }
     }
-    LaunchedEffect(Unit) { delay(50); runCatching { focus.requestFocus() } }
+    TakeFocus(focus)
 }
 
 /** Holding OK on a "Watching together" card: [dev.nitrate.core.partners.TogetherRow.choices], then Customize this row. */
@@ -629,7 +630,7 @@ fun TogetherChoicesDialog(
             Text(text)
             val ok = remember { FocusRequester() }
             Button(onClick = onDismiss, modifier = Modifier.focusRequester(ok)) { Text(stringResource(R.string.watch_partners_ok)) }
-            LaunchedEffect(text) { delay(60); runCatching { ok.requestFocus() } }
+            TakeFocus(ok, text)
         }
         return
     }
@@ -657,7 +658,7 @@ fun TogetherChoicesDialog(
         }
         if (onCustomize != null) OutlinedButton(onClick = { onDismiss(); onCustomize() }, modifier = if (choices.isEmpty()) Modifier.focusRequester(focus) else Modifier) { Text(stringResource(R.string.watch_partners_customize_row)) }
     }
-    LaunchedEffect(choices.size, leaving, inviting) { delay(60); runCatching { focus.requestFocus() } }
+    TakeFocus(focus, choices.size, leaving, inviting)
     leaving?.let { g -> LeaveGroupDialog(container, g, onDismiss = { leaving = null }, onLeft = { leaving = null; onDismiss() }) }
     inviting?.let { groupId ->
         val name = info?.groups?.firstOrNull { it.id == groupId }?.seriesName ?: item.seriesName ?: item.name
@@ -1042,7 +1043,7 @@ fun AddTitlesDialog(container: AppContainer, group: dev.nitrate.core.partners.Wa
             OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.watch_partners_cancel)) }
         }
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
+    TakeFocus(focus)
 }
 
 /**
@@ -1067,7 +1068,7 @@ fun CountingDialog(ask: dev.nitrate.core.partners.CountAsk, onAnswer: (all: Bool
         Button(onClick = { onAnswer(false) }, modifier = Modifier.focusRequester(focus)) { Text(dev.nitrate.core.partners.CountAsk.JUST_THIS.text()) }
         OutlinedButton(onClick = { onAnswer(true) }) { Text(dev.nitrate.core.partners.CountAsk.ALL.text()) }
     }
-    LaunchedEffect(ask) { delay(60); runCatching { focus.requestFocus() } }
+    TakeFocus(focus, ask)
 }
 
 
@@ -1084,5 +1085,5 @@ fun AskWhenDialog(ask: dev.nitrate.core.partners.TogetherChoice.AskToWatch, erro
             Button(onClick = { onWhen(m) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(dev.nitrate.core.partners.WatchAsk.whenLabel(m).text()) }
         }
     }
-    LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }

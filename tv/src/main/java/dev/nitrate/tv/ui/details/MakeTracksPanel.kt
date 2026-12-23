@@ -19,6 +19,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -112,7 +113,7 @@ internal fun MakeTracksPanel(container: AppContainer, item: MediaItem, onDismiss
             }
         }
     }
-    LaunchedEffect(episodes == null, batch == null) { runCatching { first.requestFocus() } }
+    TakeFocus(first, episodes == null, batch == null)
 }
 
 /** Whether More offers making tracks for a whole [item] (a show or a season). */

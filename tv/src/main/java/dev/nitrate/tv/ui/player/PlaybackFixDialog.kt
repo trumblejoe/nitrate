@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -30,6 +29,7 @@ import dev.nitrate.core.playback.PlaybackFix
 import dev.nitrate.core.playback.PlaybackQuality
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 
 /**
@@ -133,10 +133,5 @@ fun PlaybackFixDialog(
             }
         }
     }
-    LaunchedEffect(diagnosis, error) {
-        if (diagnosis != null || error != null) {
-            kotlinx.coroutines.delay(50)
-            runCatching { focus.requestFocus() }
-        }
-    }
+    if (diagnosis != null || error != null) TakeFocus(focus, diagnosis, error)
 }

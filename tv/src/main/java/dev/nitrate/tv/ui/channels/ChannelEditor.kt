@@ -3,6 +3,7 @@ package dev.nitrate.tv.ui.channels
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.android.words.string
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.components.fadingEdges
 
 import androidx.compose.foundation.layout.Arrangement
@@ -176,7 +177,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
                     scope.launch { runCatching { server.deleteChannel(c.id) }.onSuccess { onDone() }.onFailure { error = it.said() } }
                 }) { Text(stringResource(R.string.channel_editor_delete)) }
             }
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            TakeFocus(focus)
         }
     }
 }
@@ -224,7 +225,7 @@ private fun BlockDialog(server: MediaServer, block: ChannelBlock, onChange: (Cha
             item { LineupEditor(server, block.sources) { onChange(block.copy(sources = it)) } }
         }
     }
-    LaunchedEffect(Unit) { delay(50); runCatching { focus.requestFocus() } }
+    TakeFocus(focus)
 }
 
 /** A lineup: each entry with move, shuffle and remove; then find shows, movies and collections, or pick a library or playlist. */

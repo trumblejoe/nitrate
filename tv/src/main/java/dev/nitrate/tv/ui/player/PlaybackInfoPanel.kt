@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -112,7 +112,7 @@ fun PlaybackInfoPanel(
         }
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    TakeFocus(focus)
 }
 
 @Composable

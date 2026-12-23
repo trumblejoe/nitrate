@@ -26,6 +26,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
@@ -117,7 +118,7 @@ fun SpeakersQuestionDialog(
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    TakeFocus(focus)
 }
 
 /**

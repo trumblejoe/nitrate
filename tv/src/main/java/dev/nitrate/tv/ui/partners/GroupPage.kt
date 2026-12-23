@@ -70,6 +70,7 @@ import dev.nitrate.core.companion.ReactionCount
 import dev.nitrate.core.companion.Reply
 import dev.nitrate.core.companion.TimelineNote
 import dev.nitrate.core.words.words
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.ItemKind
@@ -455,7 +456,7 @@ internal fun MessageChoices(
         }
         if (reply) OutlinedButton(onClick = onReply, modifier = if (!reactions) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.group_page_reply)) }
     }
-    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }
 
 @Composable

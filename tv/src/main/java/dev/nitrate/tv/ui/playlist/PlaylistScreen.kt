@@ -1,6 +1,7 @@
 package dev.nitrate.tv.ui.playlist
 
 import dev.nitrate.android.words.text
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.partners.spoilerBlur
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -368,7 +369,7 @@ fun PlaylistScreen(
             ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_rename)) })
             ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_delete_playlist)) }, supportingContent = { Text(stringResource(R.string.playlist_screen_delete_playlist_detail)) })
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 
     fun change(block: suspend () -> Unit) {
@@ -425,7 +426,7 @@ fun PlaylistScreen(
                 OutlinedButton(onClick = { deleting = false }, modifier = Modifier.focusRequester(confirm)) { Text(stringResource(R.string.playlist_screen_keep_it)) }
                 Button(onClick = { deleting = false; scope.launch { runCatching { repository.deleteList(id) }.onSuccess { onDeleted() } } }) { Text(stringResource(R.string.playlist_screen_delete)) }
             }
-            LaunchedEffect(Unit) { runCatching { confirm.requestFocus() } }
+            TakeFocus(confirm)
         }
     }
 }
@@ -443,7 +444,7 @@ private fun EntryMenu(item: MediaItem, onPlay: () -> Unit, onOpen: () -> Unit, o
             ListItem(selected = false, onClick = { onMark(true) }, headlineContent = { Text(stringResource(R.string.playlist_screen_mark_watched)) })
             ListItem(selected = false, onClick = { onMark(false) }, headlineContent = { Text(stringResource(R.string.playlist_screen_mark_unwatched)) })
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 

@@ -48,6 +48,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.nitrate.core.pages.DisplayProfiles
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 
@@ -203,7 +204,7 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                     dev.nitrate.tv.ui.theme.Button(onClick = { asking = false }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.profile_corner_cancel)) }
                     dev.nitrate.tv.ui.theme.OutlinedButton(onClick = then(actions.onSignOut)) { Text(stringResource(R.string.profile_corner_sign_out)) }
                 }
-                LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+                TakeFocus(first)
                 return@Column
             }
             Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {

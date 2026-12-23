@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import dev.nitrate.core.playback.audioChoices
 import dev.nitrate.core.playback.subtitleChoices
 import androidx.compose.runtime.rememberCoroutineScope
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.android.viewmodel.DetailsState
 import dev.nitrate.android.viewmodel.DetailsViewModel
@@ -554,7 +555,7 @@ fun DetailsScreen(
                                 OutlinedButton(onClick = { removing = null }, modifier = Modifier.focusRequester(keep)) { Text(stringResource(R.string.details_screen_keep_it)) }
                                 Button(onClick = { vm.removeFromCollection(member); removing = null }) { Text(stringResource(R.string.details_screen_remove)) }
                             }
-                            LaunchedEffect(Unit) { runCatching { keep.requestFocus() } }
+                            TakeFocus(keep)
                         }
                     }
                 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
@@ -30,7 +30,6 @@ import dev.nitrate.core.comics.ComicListing
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.lists.TvDialog
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
@@ -48,7 +47,7 @@ fun ComicInfoDialog(server: MediaServer, item: MediaItem, onDone: () -> Unit) {
     val l = listing
     val editable = l?.getOrNull()?.format == "zip"
     val couldNotSave = stringResource(R.string.comic_info_editor_could_not_save)
-    LaunchedEffect(l) { delay(80); runCatching { first.requestFocus() } }
+    TakeFocus(first, l)
     TvDialog(onDone, width = 820) {
         Text(stringResource(R.string.comic_info_editor_title), style = MaterialTheme.typography.headlineSmall)
         when {

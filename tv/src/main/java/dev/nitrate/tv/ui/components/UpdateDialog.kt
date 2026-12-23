@@ -51,6 +51,7 @@ import dev.nitrate.android.update.AppUpdater
 import dev.nitrate.android.update.UpdateState
 import dev.nitrate.core.update.AppRelease
 import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 
 /** Offers a newer Nitrate from the releases and shows the download until Android's installer takes over. */
@@ -177,7 +178,6 @@ private fun Panel(title: String, onDismiss: () -> Unit, choices: List<Choice>, u
                 }
             }
         }
-        // Inside the dialog, a window of its own: from outside, its choices aren't there yet to take focus.
-        LaunchedEffect(title, choices.size) { if (choices.isNotEmpty()) runCatching { first.requestFocus() } }
+        if (choices.isNotEmpty()) TakeFocus(first, title, choices.size)
     }
 }

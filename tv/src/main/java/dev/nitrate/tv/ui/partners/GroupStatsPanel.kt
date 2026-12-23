@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.android.AppContainer
 import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
@@ -33,7 +34,6 @@ import dev.nitrate.showviews.UseKey
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.settings.Stop
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 
 /** A watch group's own numbers in a side panel: each part takes focus, so the D-pad scrolls through them; Back closes it. */
 @Composable
@@ -100,7 +100,7 @@ internal fun GroupStatsPanel(container: AppContainer, groupId: String) {
         }
     }
     // Again once the numbers take the reading line's place, so focus is never left nowhere.
-    LaunchedEffect(s != null) { delay(80); runCatching { first.requestFocus() } }
+    TakeFocus(first, s != null)
 }
 
 @Composable

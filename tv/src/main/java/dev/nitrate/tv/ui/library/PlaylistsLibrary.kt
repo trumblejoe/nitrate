@@ -62,6 +62,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Card
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
@@ -275,7 +276,7 @@ private fun SteadyPlaylists(
                 )
             }
         }
-        LaunchedEffect(Unit) { runCatching { current.requestFocus() } }
+        TakeFocus(current)
     }
 }
 

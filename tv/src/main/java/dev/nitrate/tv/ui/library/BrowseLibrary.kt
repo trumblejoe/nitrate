@@ -1,6 +1,7 @@
 package dev.nitrate.tv.ui.library
 
 import dev.nitrate.android.words.text
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.partners.spoilerBlur
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -682,7 +683,7 @@ private fun ViewDialog(current: BrowseView, onPick: (BrowseView) -> Unit, onDism
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ViewChoices(current, first, onPick)
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -703,7 +704,7 @@ private fun PickDialog(title: String, choices: List<Pair<String, String>>, curre
             }
         }
         Text(choices.getOrNull(focused)?.second.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -1072,7 +1073,7 @@ internal fun FilterDialog(
                     }
                 }
             }
-            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+            TakeFocus(first)
         }
     }
 }
@@ -1114,12 +1115,14 @@ internal fun TagPanel(all: List<String>, chosen: List<String>, counts: suspend (
     val shown = if (typed) dev.nitrate.core.pages.TagChoices.matches(all, query, tagCounts, limit = 24) else dev.nitrate.core.pages.TagChoices.page(ranked, page)
     val done = remember { FocusRequester() }
     val firstTag = remember { FocusRequester() }
+    val box = remember { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 860) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(if (chosen.isEmpty()) stringResource(R.string.browse_library_tags) else stringResource(R.string.browse_library_tags_chosen, chosen.size), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 if (chosen.isNotEmpty()) OutlinedButton(onClick = onClear) { Text(stringResource(R.string.browse_library_clear_tags)) }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(done)) { Text(stringResource(R.string.browse_library_done)) }
+                // ▼ to the box below, not past it to the tag nearest underneath.
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(done).focusProperties { down = box }) { Text(stringResource(R.string.browse_library_done)) }
             }
             // ▼ from the box: the first tag (the best match, or the most used), not whichever is nearest.
             Box(Modifier.onPreviewKeyEvent { e ->
@@ -1128,7 +1131,7 @@ internal fun TagPanel(all: List<String>, chosen: List<String>, counts: suspend (
                     true
                 } else false
             }) {
-                dev.nitrate.tv.ui.components.TvTextField(query, { query = it; page = 0 }, placeholder = stringResource(R.string.browse_library_find_tag), modifier = Modifier.width(380.dp))
+                dev.nitrate.tv.ui.components.TvTextField(query, { query = it; page = 0 }, placeholder = stringResource(R.string.browse_library_find_tag), modifier = Modifier.focusRequester(box).width(380.dp))
             }
             Text(
                 when {
@@ -1154,7 +1157,7 @@ internal fun TagPanel(all: List<String>, chosen: List<String>, counts: suspend (
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { done.requestFocus() } }
+    TakeFocus(done)
     // A new page: focus on its first tag (the buttons that turned it stay where they are otherwise).
     var turned by remember { mutableStateOf(false) }
     LaunchedEffect(page) { if (turned) runCatching { firstTag.requestFocus() } else turned = true }

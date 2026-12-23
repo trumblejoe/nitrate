@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -106,7 +107,7 @@ internal fun Goodnight(s: ChildTime.State, onAsk: () -> Unit) {
             }
         }
     }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { focus.requestFocus() } }
+    TakeFocus(focus)
 }
 
 @Composable
@@ -144,5 +145,5 @@ internal fun AskGrownUp(child: ChildTime, family: FamilyLock, ask: ChildTime.Ask
             }
         }
     }
-    if (step != "pin") LaunchedEffect(ask, step) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    if (step != "pin") TakeFocus(first, ask, step)
 }

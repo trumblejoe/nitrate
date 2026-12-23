@@ -47,6 +47,7 @@ import dev.nitrate.core.admin.SpaceTitle
 import dev.nitrate.core.admin.bytesLabel
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.theme.Button
@@ -173,7 +174,7 @@ fun FreeSpaceScreen(container: AppContainer, onOpen: (String) -> Unit) {
         val cancel = remember { FocusRequester() }
         TvDialog({ confirming = null }, width = 560) {
             // Asked for inside the dialog: its window has to be there first.
-            LaunchedEffect(t.id) { runCatching { cancel.requestFocus() } }
+            TakeFocus(cancel, t.id)
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(stringResource(R.string.free_space_confirm_title, t.title.text()), style = MaterialTheme.typography.headlineSmall)
                 Text(pluralStringResource(R.plurals.free_space_confirm_text, t.files, t.files, bytesLabel(t.bytes).text()), color = MaterialTheme.colorScheme.onSurfaceVariant)

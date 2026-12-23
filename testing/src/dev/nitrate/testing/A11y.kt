@@ -35,6 +35,19 @@ object A11y {
         return out
     }
 
+    /**
+     * The dialog in front, when it has things to focus and none of them is: on a TV the remote's OK
+     * would then do nothing. Returns what it offers, or nothing when all is well.
+     */
+    fun unfocusedDialog(compose: SemanticsNodeInteractionsProvider): List<String> {
+        fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::all)
+        val front = compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().map(::all)
+            .lastOrNull { nodes -> nodes.any { it.config.contains(SemanticsProperties.IsDialog) } } ?: return emptyList()
+        val focusable = front.filter { it.config.contains(SemanticsProperties.Focused) }
+        if (focusable.any { it.config[SemanticsProperties.Focused] }) return emptyList()
+        return focusable.map { n -> all(n).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.joinToString(" ") { it.text }.ifBlank { "(no words)" } }
+    }
+
     private fun actionable(n: SemanticsNode) =
         n.config.contains(SemanticsActions.OnClick) || n.config.contains(SemanticsProperties.Focused)
 

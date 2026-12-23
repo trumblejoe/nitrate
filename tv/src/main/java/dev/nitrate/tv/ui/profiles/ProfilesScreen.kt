@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -206,7 +207,7 @@ private fun ManageProfile(container: AppContainer, account: SavedAccount, hasPin
                     ListItem(selected = false, onClick = { step = "confirm" }, headlineContent = { Text(stringResource(R.string.profiles_remove_from_tv)) })
                 }
             }
-            LaunchedEffect(step) { runCatching { focus.requestFocus() } }
+            TakeFocus(focus, step)
         }
     }
 }
@@ -270,7 +271,7 @@ fun PinPad(
                     }
                 }
             }
-            LaunchedEffect(Unit) { runCatching { five.requestFocus() } }
+            TakeFocus(five)
         }
     }
 }
@@ -337,6 +338,6 @@ fun QuickSwitchDialog(container: AppContainer, onOpened: () -> Unit, onSignInAga
         }
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
-    LaunchedEffect(others?.size) { runCatching { first.requestFocus() } }
+    TakeFocus(first, others?.size)
 }
 

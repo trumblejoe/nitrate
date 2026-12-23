@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -305,7 +306,7 @@ private fun LookStep(container: AppContainer, primary: FocusRequester, keep: Foc
             Text(stringResource(R.string.first_run_look_later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (current == null) LaunchedEffect(Unit) { kotlinx.coroutines.delay(120); runCatching { keep.requestFocus() } }
+    if (current == null) TakeFocus(keep)
     if (more) Dialog(onDismissRequest = { more = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         dev.nitrate.tv.ui.pages.StylePicker(current, prefs.appTheme, onPick = { pick(it) }, onClose = { more = false })
     }

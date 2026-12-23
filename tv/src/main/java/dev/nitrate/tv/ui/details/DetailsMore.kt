@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import dev.nitrate.core.playback.audioChoices
 import dev.nitrate.core.playback.subtitleChoices
 import androidx.compose.runtime.rememberCoroutineScope
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.android.viewmodel.DetailsState
 import dev.nitrate.android.viewmodel.DetailsViewModel
@@ -48,7 +49,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -201,7 +201,7 @@ internal fun MorePanel(
                 }
             }
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
     when (open) {
         "maketrack" -> if (container != null) MakeTrackPanel(container, item, onDismiss)
@@ -279,5 +279,5 @@ private fun TitleThemeDialog(current: dev.nitrate.core.themes.TitleThemeChoice, 
             )
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }

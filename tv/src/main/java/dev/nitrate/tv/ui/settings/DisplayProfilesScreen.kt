@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -138,7 +139,7 @@ fun DisplayProfilesScreen(container: AppContainer) {
             ListItem(selected = false, onClick = { deleting = false }, headlineContent = { Text(stringResource(R.string.display_profiles_keep)) }, modifier = Modifier.focusRequester(confirm))
             ListItem(selected = false, onClick = { val n = activeName; scope.launch { store.deleteProfile(user, active); deleting = false; status = context.getString(R.string.display_profiles_deleted, n) } }, headlineContent = { Text(stringResource(R.string.display_profiles_delete)) })
         }
-        LaunchedEffect(Unit) { runCatching { confirm.requestFocus() } }
+        TakeFocus(confirm)
     }
     if (importing) {
         DialImport(container, user, mine.filter { it.id != active }, onDone = { msg -> importing = false; msg?.let { status = it } })
@@ -171,7 +172,7 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
             OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.display_profiles_cancel)) }
         }
     }
-    LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
+    TakeFocus(field)
 }
 
 /** Picks a profile, shows how its radial menu differs from this one's, and copies just that. */
@@ -223,5 +224,5 @@ private fun DialImport(container: AppContainer, user: String, others: List<Displ
         }
         ListItem(selected = false, onClick = { onDone(null) }, headlineContent = { Text(stringResource(R.string.display_profiles_cancel)) }, modifier = if (others.isEmpty()) Modifier.focusRequester(first) else Modifier)
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }

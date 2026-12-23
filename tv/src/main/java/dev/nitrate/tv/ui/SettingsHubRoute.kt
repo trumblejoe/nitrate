@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.rememberCoroutineScope
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.admin.ServerAdminScreen
 import dev.nitrate.tv.ui.admin.ManageItemScreen
 import dev.nitrate.tv.ui.pages.rememberCustomPages
@@ -26,7 +27,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -177,7 +177,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { askSignOut = false; signOut() }) { Text(stringResource(R.string.settings_hub_sign_out)) }
                 }
             }
-            LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }
+            TakeFocus(yes)
         }
 }
 

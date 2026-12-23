@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 import dev.nitrate.core.playback.audioChoices
@@ -474,7 +475,7 @@ internal fun StartsWithLine(
             if (chatFor != null) ListItem(selected = false, onClick = { open = false; picking = "chat" }, headlineContent = { Text(stringResource(R.string.details_header_chat)) }, supportingContent = { Text(chatName) },
                 modifier = if (!above && !versions) Modifier.focusRequester(first) else Modifier)
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
     when (picking) {
         "audio", "subtitles" -> if (s != null && playTarget != null) {
@@ -587,7 +588,7 @@ internal fun StartsWithLine(
                     }
                 }
             } }
-            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+            TakeFocus(first)
             asking?.let { g ->
                 dev.nitrate.tv.ui.lists.TvDialog({ asking = null }) {
                     Text(stringResource(R.string.details_header_start_group_thread), style = MaterialTheme.typography.headlineSmall)
@@ -596,7 +597,7 @@ internal fun StartsWithLine(
                         dev.nitrate.tv.ui.theme.Button(onClick = { asking = null; scope.launch { runCatching { chat.startThread(chatFor, g.groupId) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.details_header_start)) }
                         dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { asking = null }) { Text(stringResource(R.string.details_header_cancel)) }
                     }
-                    LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }
+                    TakeFocus(yes)
                 }
             }
             if (askingSolo) dev.nitrate.tv.ui.lists.TvDialog({ askingSolo = false }) {
@@ -606,7 +607,7 @@ internal fun StartsWithLine(
                     dev.nitrate.tv.ui.theme.Button(onClick = { askingSolo = false; scope.launch { runCatching { chat.startSolo(chatFor) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.details_header_start)) }
                     dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { askingSolo = false }) { Text(stringResource(R.string.details_header_cancel)) }
                 }
-                LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }
+                TakeFocus(yes)
             }
             choicesFor?.let { t ->
                 IndividualChatChoices(
@@ -629,7 +630,7 @@ internal fun StartsWithLine(
                     )
                 }
             } }
-            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+            TakeFocus(first)
         }
     }
 }
@@ -755,7 +756,7 @@ private fun IndividualChatChoices(
             }
         }
     }
-    LaunchedEffect(page) { kotlinx.coroutines.delay(50); runCatching { first.requestFocus() } }
+    TakeFocus(first, page)
 }
 
 /**
@@ -799,6 +800,6 @@ internal fun Description(text: String, title: String) {
             Text(text, style = MaterialTheme.typography.bodyLarge)
             Button(onClick = { open = false }, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.details_header_close)) }
         }
-        LaunchedEffect(Unit) { runCatching { close.requestFocus() } }
+        TakeFocus(close)
     }
 }

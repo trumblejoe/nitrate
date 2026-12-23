@@ -3,7 +3,6 @@ package dev.nitrate.tv.ui.partners
 import dev.nitrate.android.words.text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
@@ -31,7 +31,6 @@ import dev.nitrate.core.partners.GroupMarks
 import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.tv.R
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** People (Material "Group", Apache 2.0; the core icon set has none): a watch group's own mark. */
@@ -134,7 +133,7 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier) {
                 }
             }
         }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 
@@ -169,5 +168,5 @@ private fun GroupMarkQuestion(marks: TvGroupMarks) {
         Button(onClick = { answer(false) }, modifier = Modifier.focusRequester(focus)) { Text(dev.nitrate.core.partners.CountAsk.JUST_THIS.text()) }
         OutlinedButton(onClick = { answer(true) }) { Text(dev.nitrate.core.partners.CountAsk.ALL.text()) }
     }
-    LaunchedEffect(item.id) { delay(60); runCatching { focus.requestFocus() } }
+    TakeFocus(focus, item.id)
 }

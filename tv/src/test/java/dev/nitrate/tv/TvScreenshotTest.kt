@@ -135,6 +135,9 @@ class TvScreenshotTest {
         // Everything that can be focused or pressed says what it is.
         val silent = dev.nitrate.testing.A11y.silent(compose)
         check(silent.isEmpty()) { "$name: a screen reader would say nothing for:\n" + silent.joinToString("\n") }
+        // A dialog left open has something focused, so the remote's OK answers it.
+        val unfocused = dev.nitrate.testing.A11y.unfocusedDialog(compose)
+        check(unfocused.isEmpty()) { "$name: the dialog in front has nothing focused, of:\n" + unfocused.joinToString("\n") }
         // Every word on screen was read from the strings file.
         val unread = dev.nitrate.testing.A11y.unread(compose)
         check(unread.isEmpty()) { "$name: words shown before they were read:\n" + unread.joinToString("\n") }

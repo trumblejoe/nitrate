@@ -37,6 +37,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
@@ -214,7 +215,7 @@ internal fun OccasionDatesDialog(o: Occasion, current: OccasionDates?, today: Da
             OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.effects_settings_cancel)) }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }
 
 /** "From  « ‹ 18 Dec › »": a day of the year stepped by days (‹ ›) or months (« »). */

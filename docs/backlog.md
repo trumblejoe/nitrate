@@ -52,7 +52,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Device tests: the first run on the real Fire TV (whether system pop-ups or the launcher confuse the checks, how long a run takes, whether waking it turns the television on).
 
 ## Ideas offered, not yet chosen
-- TV dialogs opening with nothing focused: about 40 more ask for focus from outside the dialog's window (a `LaunchedEffect` after the `TvDialog`/`Dialog` block), which the update, "Set this TV up like…" and Differences dialogs showed doesn't work in tests; move each inside the block, with the screenshot tests' `focusOn`.
 - Device tests: the Windows app on the same PC (a long play, media keys, the installer), then the phone app over the same connection.
 - Baseline profiles: the TV journey stops at the sign-in page (it taps the address field, and the TV's fields answer only the remote's OK), so the TV profile covers start-up only; walk to the fields with the arrows as `devicecheck`'s `Remote.reach` does. The phone journey stops at the library.
 - Watch group pages: an older thread's conversation on the page.

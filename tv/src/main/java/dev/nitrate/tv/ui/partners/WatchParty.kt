@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
@@ -93,7 +94,8 @@ fun WatchPartyPrompt(container: AppContainer, inPlayer: Boolean, easy: Boolean, 
             Text(text)
             Button(onClick = { note = null }, modifier = Modifier.focusRequester(ok)) { Text(stringResource(R.string.watch_party_ok)) }
         }
-        LaunchedEffect(text) { delay(50); runCatching { ok.requestFocus() }; delay(6_000); note = null }
+        TakeFocus(ok, text)
+        LaunchedEffect(text) { delay(6_000); note = null }
     }
     val n = news ?: return
     // Over the player too ([inPlayer]), taking focus: it plays on meanwhile, and closing the prompt gives focus back to the player.
@@ -132,7 +134,7 @@ fun WatchPartyDialog(prompt: PartyPrompt, onDismiss: () -> Unit, onChoose: (Part
             if (prompt.choices.none { it == PartyChoice.Ok }) OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         }
     }
-    LaunchedEffect(prompt) { delay(60); runCatching { first.requestFocus() } }
+    TakeFocus(first, prompt)
 }
 
 /**
@@ -178,7 +180,7 @@ fun ScheduleAskDialog(prompt: dev.nitrate.core.partners.SchedulePrompt, error: S
             } else Button(onClick = onLater, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.watch_party_ok)) }
         }
     }
-    LaunchedEffect(prompt) { delay(60); runCatching { first.requestFocus() } }
+    TakeFocus(first, prompt)
 }
 
 
@@ -218,7 +220,7 @@ fun SessionJoinDialog(prompt: dev.nitrate.core.partners.SessionPrompt, problem: 
             }
         }
     }
-    LaunchedEffect(prompt.sessionId) { delay(60); runCatching { first.requestFocus() } }
+    TakeFocus(first, prompt.sessionId)
 }
 
 /**
@@ -248,7 +250,7 @@ fun WatchAskPrompt(container: AppContainer, onPlay: (dev.nitrate.core.model.Medi
             Text(text.text())
             val ok = remember { FocusRequester() }
             Button(onClick = { said = null }, modifier = Modifier.focusRequester(ok)) { Text(stringResource(R.string.watch_party_ok)) }
-            LaunchedEffect(text) { delay(60); runCatching { ok.requestFocus() } }
+            TakeFocus(ok, text)
         }
         LaunchedEffect(text) { delay(8_000); said = null }
         return
@@ -281,5 +283,5 @@ fun AskDialog(key: String, title: String, text: String, problem: String?, yes: S
             if (onNo != null) OutlinedButton(onClick = onNo) { Text(stringResource(R.string.watch_party_not_now)) }
         }
     }
-    LaunchedEffect(key) { delay(60); runCatching { first.requestFocus() } }
+    TakeFocus(first, key)
 }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.components.fadingEdges
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -474,7 +475,7 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                     scope.launch { runCatching { repository.deleteImage(item.id, img.type, img.index) }.onSuccess { notify(context.getString(R.string.admin_deleted)); reload++ }.onFailure { notify("${it.said()}") } }
                 }) { Text(stringResource(R.string.admin_delete)) }
             }
-            LaunchedEffect(Unit) { kotlinx.coroutines.delay(80); runCatching { keep.requestFocus() } }
+            TakeFocus(keep)
         }
     }
     browsing?.let { type ->
@@ -551,7 +552,7 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                 }
             }
         }
-        LaunchedEffect(type) { runCatching { first.requestFocus() } }
+        TakeFocus(first, type)
         previewing?.let { img ->
             LogoPreview(repository, item, type, img, episode, onUse = { previewing = null; pick(img) }, onBack = { previewing = null })
         }
@@ -564,7 +565,7 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                         headlineContent = { Text(p.label.text()) }, supportingContent = { Text(p.note.text()) })
                 }
                 OutlinedButton(onClick = { placing = null }, modifier = Modifier.focusRequester(cancel)) { Text(stringResource(R.string.cancel)) }
-                LaunchedEffect(Unit) { kotlinx.coroutines.delay(80); runCatching { cancel.requestFocus() } }
+                TakeFocus(cancel)
             }
         }
     }
@@ -763,7 +764,7 @@ private fun DevicesTab(repository: MediaServer, notify: (String) -> Unit) {
                 }
             }
         }
-        LaunchedEffect(s.id) { runCatching { first.requestFocus() } }
+        TakeFocus(first, s.id)
     }
 }
 
@@ -913,7 +914,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
                 }
             }
         }
-        LaunchedEffect(e.id) { runCatching { confirm.requestFocus() } }
+        TakeFocus(confirm, e.id)
     }
 }
 
@@ -950,7 +951,7 @@ internal fun LogoPreview(repository: MediaServer, item: MediaItem, type: ImageTy
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { use.requestFocus() } }
+    TakeFocus(use)
 }
 
 /**
@@ -991,7 +992,7 @@ private fun FromLink(repository: MediaServer, item: MediaItem, type: ImageType, 
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }
 
 /** Where a fix run is: "Fixing 3 of 24 · Show · S1E2", and Skip to move on without picking. */

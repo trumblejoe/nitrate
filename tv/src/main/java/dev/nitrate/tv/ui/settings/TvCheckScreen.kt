@@ -47,6 +47,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
@@ -592,7 +593,7 @@ fun TvCheckScreen(
                 Text(if (PhoneWatch.isOwnQuestion(clip)) stringResource(R.string.tv_check_skip_it) else stringResource(R.string.tv_check_answer_myself))
             }
             if (queue.isNotEmpty()) Text(pluralStringResource(R.plurals.tv_check_more_to_go, queue.size, queue.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
-            LaunchedEffect(Unit) { runCatching { mine.requestFocus() } }
+            TakeFocus(mine)
         }
     }
 
@@ -638,7 +639,7 @@ fun TvCheckScreen(
                 OutlinedButton(onClick = { asking = null; play(clip) }) { Text(stringResource(R.string.tv_check_play_again)) }
             }
             if (queue.isNotEmpty()) Text(pluralStringResource(R.plurals.tv_check_more_to_go, queue.size, queue.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
-            LaunchedEffect(Unit) { runCatching { firstAnswer.requestFocus() } }
+            TakeFocus(firstAnswer)
         }
     }
 }

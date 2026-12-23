@@ -75,6 +75,7 @@ import dev.nitrate.core.companion.TimelineNote
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.WithChip
 import dev.nitrate.core.words.code
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.lists.TvDialog
@@ -291,7 +292,7 @@ fun ChatColumn(
         Text(optionsLabel, style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(onClick = { options = false; returnTo = null; onTurn(false) }, modifier = Modifier.focusRequester(top)) { Text(stringResource(R.string.chat_strip_turn_off)) }
         if (missed.isNotEmpty()) OutlinedButton(onClick = { options = false; chat.showMissed() }) { Text(stringResource(R.string.chat_strip_show_missed, missed.size)) }
-        LaunchedEffect(Unit) { delay(50); runCatching { top.requestFocus() } }
+        TakeFocus(top)
     }
     choosing?.let { line ->
         MessageChoices(

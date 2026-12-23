@@ -12,6 +12,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
@@ -46,5 +47,5 @@ fun WatchInvitePrompt(container: dev.nitrate.android.AppContainer) {
             OutlinedButton(onClick = { scope.launch { container.dismissInvite(invite) } }) { Text(stringResource(R.string.watch_together_not_now)) }
         }
     }
-    LaunchedEffect(invite.id) { kotlinx.coroutines.delay(50); runCatching { focus.requestFocus() } }
+    TakeFocus(focus, invite.id)
 }

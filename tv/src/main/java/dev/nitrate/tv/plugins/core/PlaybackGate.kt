@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +31,7 @@ import dev.nitrate.core.plugins.GuardAction
 import dev.nitrate.core.plugins.GuardDecision
 import dev.nitrate.core.plugins.PluginRegistry
 import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 
 /**
@@ -154,5 +154,5 @@ fun PlaybackGateDialog(gate: PlaybackGate) {
         }
     }
     // The dialog's window comes up a frame later: focus its first choice once it's there (a refusal's only choice, OK).
-    LaunchedEffect(ask) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    TakeFocus(first, ask)
 }

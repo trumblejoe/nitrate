@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -271,7 +272,7 @@ fun CheckupScreen(
             }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.checkup_screen_updated)) }
             OutlinedButton(onClick = { confirmUpdated = false }) { Text(stringResource(R.string.checkup_screen_cancel)) }
         }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 
     phoneWait?.let { plan ->
@@ -304,7 +305,7 @@ fun CheckupScreen(
             }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.checkup_screen_put_back)) }
             OutlinedButton(onClick = { confirmUndo = false }) { Text(stringResource(R.string.checkup_screen_keep)) }
         }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 }
 

@@ -41,6 +41,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
@@ -265,7 +266,7 @@ private fun StopChoices(
             }
             OutlinedButton(onClick = { members = false }) { Text(stringResource(R.string.menu_stops_done)) }
         }
-        LaunchedEffect(Unit) { runCatching { inner.requestFocus() } }
+        TakeFocus(inner)
         return
     }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss) {
@@ -311,7 +312,7 @@ private fun StopChoices(
             ListItem(selected = false, onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.split(p, group.id) }; onDismiss() }, headlineContent = { Text(stringResource(R.string.menu_stops_ungroup)) })
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }
 
 /** The dial with every spot visible (empty ones as +), one more ring than is used. */
@@ -410,5 +411,5 @@ private fun StopPicker(
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    TakeFocus(first)
 }

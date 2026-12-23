@@ -30,6 +30,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
@@ -71,7 +72,7 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
                 Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.send_report_panel_ok)) }
                 if (done.isFailure) OutlinedButton(onClick = { sent = null }) { Text(stringResource(R.string.send_report_panel_try_again)) }
             }
-            LaunchedEffect(done) { runCatching { first.requestFocus() } }
+            TakeFocus(first, done)
             return@TvDialog
         }
         Text(stringResource(R.string.send_report_panel_title), style = MaterialTheme.typography.headlineSmall)
@@ -91,7 +92,7 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
             OutlinedButton(enabled = !sending, onClick = onDismiss) { Text(stringResource(R.string.send_report_panel_cancel)) }
         }
         shown?.let { ReportLines(it) }
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+        TakeFocus(first)
     }
 }
 

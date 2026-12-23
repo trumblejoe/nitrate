@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -171,7 +172,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
                 }) { Text(stringResource(R.string.preroll_settings_add)) }
                 OutlinedButton(onClick = { addingLine = false }) { Text(stringResource(R.string.preroll_settings_cancel)) }
             }
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            TakeFocus(focus)
         }
     }
     if (choosingVideos) {
@@ -195,7 +196,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
                     supportingContent = { Text(if (src.playlist) stringResource(R.string.preroll_settings_playlist) else stringResource(R.string.preroll_settings_collection)) },
                 )
             }
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            TakeFocus(focus)
         }
     }
 }

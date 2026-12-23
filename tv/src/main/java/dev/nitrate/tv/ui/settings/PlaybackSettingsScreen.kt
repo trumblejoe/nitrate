@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -569,7 +570,7 @@ private fun CompanionUpdateRows(container: dev.nitrate.android.AppContainer) {
             dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { confirming = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.playback_settings_not_now)) }
             dev.nitrate.tv.ui.theme.Button(onClick = { confirming = false; scope.launch { note = container.restartForCompanionUpdate() ?: restartingNote } }) { Text(stringResource(R.string.playback_settings_restart)) }
         }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        TakeFocus(focus)
     }
 }
 
@@ -775,5 +776,5 @@ internal fun RefreshRateInfo(onDismiss: () -> Unit) {
             stringResource(R.string.playback_settings_refresh_fire_tv_body),
         )
     }
-    LaunchedEffect(Unit) { runCatching { close.requestFocus() } }
+    TakeFocus(close)
 }

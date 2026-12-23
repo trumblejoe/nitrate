@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.MaterialTheme
@@ -160,7 +161,7 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
                     Text(c.url, style = MaterialTheme.typography.bodySmall)
                     val close = remember { FocusRequester() }
                     Button(onClick = { qr = false }, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.catalogs_done)) }
-                    LaunchedEffect(Unit) { delay(80); runCatching { close.requestFocus() } }
+                    TakeFocus(close)
                 }
                 if (page?.searchable == true) TvTextField(
                     query, { query = it }, stringResource(R.string.catalogs_search, c.name), Modifier.width(640.dp),

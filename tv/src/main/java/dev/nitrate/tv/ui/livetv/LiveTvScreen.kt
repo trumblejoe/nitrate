@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -129,7 +130,7 @@ fun LiveTvScreen(repository: MediaServer, header: @Composable () -> Unit, onPlay
                 Button(onClick = { vm.toggleRecording(p); chosen = null }, modifier = Modifier.focusRequester(focus)) { Text(if (p.timerId != null) stringResource(R.string.live_tv_cancel_recording) else stringResource(R.string.live_tv_record)) }
                 OutlinedButton(onClick = { chosen = null }) { Text(stringResource(R.string.live_tv_close)) }
             }
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            TakeFocus(focus)
         }
     }
 }

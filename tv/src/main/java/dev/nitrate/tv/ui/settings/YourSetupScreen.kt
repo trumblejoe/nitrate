@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -194,6 +195,6 @@ private fun StraightInTest(
                 OutlinedButton(onClick = save) { Text(stringResource(R.string.your_setup_save_anyway)) }
             }
         }
-        LaunchedEffect(saved) { runCatching { first.requestFocus() } }
+        TakeFocus(first, saved)
     }
 }

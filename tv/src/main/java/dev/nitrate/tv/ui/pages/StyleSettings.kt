@@ -41,6 +41,7 @@ import dev.nitrate.core.pages.PageKeys
 import dev.nitrate.core.pages.StyleChange
 import dev.nitrate.core.pages.StyleSetting
 import dev.nitrate.core.pages.Styles
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.theme.themeName
 import kotlinx.coroutines.launch
@@ -140,7 +141,7 @@ internal fun StyleEverywhere(container: AppContainer, style: AppStyle, changes: 
             dev.nitrate.tv.ui.theme.Button(onClick = { onAnswer(true) }, modifier = Modifier.focusRequester(use)) { Text(stringResource(R.string.style_own_use, styleName(style))) }
             dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.style_own_keep)) }
         }
-        LaunchedEffect(Unit) { runCatching { use.requestFocus() } }
+        TakeFocus(use)
     }
 }
 
@@ -213,6 +214,6 @@ internal fun EasyStyleSuggestion(onAnswer: (take: Boolean) -> Unit) {
             dev.nitrate.tv.ui.theme.Button(onClick = { onAnswer(true) }, modifier = Modifier.focusRequester(use)) { Text(stringResource(R.string.style_easy_use, styleName(easy))) }
             dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.style_easy_not_now)) }
         }
-        LaunchedEffect(Unit) { runCatching { use.requestFocus() } }
+        TakeFocus(use)
     }
 }

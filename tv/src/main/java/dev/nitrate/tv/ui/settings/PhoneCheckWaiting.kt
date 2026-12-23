@@ -21,6 +21,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.theme.Button
 import androidx.tv.material3.MaterialTheme
 import dev.nitrate.tv.ui.theme.OutlinedButton
@@ -94,7 +95,7 @@ fun PhoneCheckWaiting(container: AppContainer, plan: PhoneCheckPlan, onWithout: 
                     OutlinedButton(onClick = onClose, modifier = Modifier.focusRequester(primary)) { Text(stringResource(R.string.cancel)) }
                 }
             }
-            LaunchedEffect(Unit) { runCatching { primary.requestFocus() } }
+            TakeFocus(primary)
             // A phone saying Not now: Ask again takes focus.
             LaunchedEffect(answer) { if (answer != null && answer != PhoneCheck.CHOICE_OPEN) runCatching { again.requestFocus() } }
         }
