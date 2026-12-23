@@ -258,6 +258,9 @@ fun DetailsScreen(
         val mix = androidx.compose.runtime.produceState<dev.nitrate.core.playback.MixReport?>(null, item.id, mixWanted) {
             value = if (mixWanted) runCatching { repository.mixReport(item.id) }.getOrNull() else null
         }.value
+        val steadyBelow = look?.top == dev.nitrate.core.details.DetailsTop.STEADY && !seasonPage &&
+            when (item.kind) { ItemKind.SERIES -> true; ItemKind.EPISODE -> item.seriesId != null; else -> people.isNotEmpty() }
+        val steadyHas = steadyBelow && hasSteadyDetails(item, state)
         val currentSeason = state.nextUp?.seasonId ?: (seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull())?.seasonId
         // The page moves by whole sections (SectionScroll), never to the TV's fixed "pivot", which left the
         // buttons half off the top and a panel cut off at the bottom; while focus is among List with preview's
@@ -272,6 +275,11 @@ fun DetailsScreen(
             contentPadding = PaddingValues(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
+            // Steady keeps its first screen to one line under the buttons: the rest goes under the page's first row
+            // (a film's cast, a show's seasons, an episode's season); a title with no such row keeps it by the buttons.
+            fun steadyDetails() {
+                if (steadyBelow && steadyHas) section("steady-details", pageScroll) { SteadyDetails(item, state, Modifier.padding(horizontal = PagePadding)) }
+            }
             fun castSection() {
                 if (people.isEmpty() || tabbed) return
                 // Cast as faces: a row of faces in the cast's place, under the bar (docs/design.md: read above, act below).
@@ -286,7 +294,7 @@ fun DetailsScreen(
                     }
                     if (look != null) androidx.compose.runtime.CompositionLocalProvider(LocalTint provides tint) {
                         LookHeader(look, item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat, removeMadeTrack, people,
-                            season = if (seasonPage) state.seasons.getOrNull(state.selectedSeason) else null)
+                            season = if (seasonPage) state.seasons.getOrNull(state.selectedSeason) else null, detailsBelow = steadyBelow)
                     } else when (showLayout) {
                         // Cinematic: the artwork has the screen's top to itself; the title sits low on it.
                         dev.nitrate.core.pages.ShowLayout.CINEMATIC -> Column { Spacer(Modifier.height(36.dp)); header(0.55f, PagePadding) }
@@ -375,6 +383,7 @@ fun DetailsScreen(
             // A film's cast comes straight under its buttons, before chapters, Mix and the collection: who's in
             // it is what people look for first (a show's comes after its seasons, an episode's after the season).
             if (filmCastFirst) castSection()
+            if (item.kind != ItemKind.EPISODE) steadyDetails()
             // A film's or episode's chapters (Display → Details pages → Chapters).
             if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.nitrate.core.details.DetailsPart.CHAPTERS)) {
                 section("chapters", pageScroll) { if (look?.has(dev.nitrate.core.details.DetailsTouch.FILMSTRIP) == true) Filmstrip(item, repository, onPlayFrom) else ChaptersRow(item, repository, onPlayFrom) }
@@ -435,6 +444,8 @@ fun DetailsScreen(
                     }
                 }
             }
+
+            if (item.kind == ItemKind.EPISODE) steadyDetails()
 
             // A film's collection (its saga), in release order, this one marked.
             if (state.collection.isNotEmpty()) {

@@ -269,17 +269,26 @@ fun PersonScreen(
             dev.nitrate.android.viewmodel.RowsViewModel(dev.nitrate.core.pages.PageKeys.MORE_FROM, { emptyList() }, store, repository)
         }
     }
+    // Focus starts on the first title (coming back, on the one left): with nothing focused there's no picture, and
+    // the remote has nothing to move from.
+    val page = remember { FocusRequester() }
+    LaunchedEffect(items?.isNotEmpty()) {
+        if (items?.isNotEmpty() == true) repeat(12) { if (runCatching { page.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; delay(40) }
+    }
     dev.nitrate.tv.ui.home.ThemedPage(dev.nitrate.core.pages.PageKeys.MORE_FROM) {
         val list = items
         when {
             list == null -> Column { header(); Text(stringResource(R.string.search_screen_loading), Modifier.padding(start = PagePadding)) }
             list.isEmpty() -> Column { header(); Text(stringResource(R.string.search_screen_no_titles), Modifier.padding(start = PagePadding)) }
             else -> androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalPageRows provides moreFromRows) {
+                val named = MORE_FROM_ROW in overrides || dev.nitrate.core.pages.Steady.wordsEnd(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current) == null
                 dev.nitrate.tv.ui.rows.RowsPage(
                     rows = listOf(dev.nitrate.core.rows.MediaRow(MORE_FROM_ROW, dev.nitrate.core.words.Words.plain(person.name), list, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))),
                     overrides = overrides, repository = repository, onOpen = onOpen, onPlay = onPlay,
                     onSaveDisplay = { row, display -> if (user != null && displaySettings != null) scope.launch { displaySettings.save(user, row, display) } },
-                    header = header,
+                    modifier = Modifier.focusRequester(page),
+                    // In the Steady frame the name is the quiet line over each title already.
+                    header = header.takeIf { named }, startOnRows = true,
                 )
             }
         }

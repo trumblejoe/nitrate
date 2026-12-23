@@ -59,4 +59,10 @@ class SteadyTest {
         assertEquals(false, Steady.listWordsEnd(DisplayPrefs()))
         assertEquals(true, Steady.listWordsEnd(DisplayPrefs(tvCaptionCorner = CaptionCorner.BOTTOM_RIGHT)))
     }
+
+    @Test fun aLibrarysOtherTabsMatchItsView() {
+        assertEquals(BrowseView.STEADY, Steady.listView(AppStyle.STEADY.settings))
+        // Any other view stays with the All list.
+        assertEquals(BrowseView.GRID, Steady.listView(DisplayPrefs(libraryView = BrowseView.LIST)))
+    }
 }

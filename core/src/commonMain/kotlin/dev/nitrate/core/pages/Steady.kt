@@ -39,6 +39,12 @@ object Steady {
     val CORNER_DOWN = listOf(0f to 0.3f, 0.3f to 0.9f, 0.5f to 0.85f, 0.8f to 0.16f, 1f to 0f)
     val CORNER_ACROSS = listOf(0f to 0.85f, 0.4f to 1f, 0.75f to 0.4f, 0.92f to 0f)
 
+    /**
+     * The view a library's other lists (Collections, music playlists) open in until one is chosen there: posters, or
+     * Steady where the libraries themselves are ([DisplayPrefs.libraryView]), so the tabs of one library match.
+     */
+    fun listView(prefs: DisplayPrefs): BrowseView = if (prefs.libraryView == BrowseView.STEADY) BrowseView.STEADY else BrowseView.GRID
+
     /** The side a list of titles keeps its words on (true: the right, as the page's caption corner says). */
     fun listWordsEnd(prefs: DisplayPrefs): Boolean = prefs.tvCaptionCorner == CaptionCorner.BOTTOM_RIGHT || prefs.tvCaptionCorner == CaptionCorner.TOP_RIGHT
 

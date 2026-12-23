@@ -462,6 +462,7 @@
     <string name="playlist_screen_continue">Continue: %1$s</string>
     <string name="playlist_screen_play_from_start">Play from the start</string>
     <string name="playlist_screen_play_all">Play all</string>
+    <string name="playlist_screen_kind">Playlist</string>
     <string name="playlist_screen_shuffle">Shuffle</string>
     <string name="playlist_screen_more">More</string>
     <string name="playlist_screen_done_editing">Done editing</string>
@@ -974,6 +975,7 @@
     <string name="collection_page_remove">Remove from this collection</string>
     <string name="collection_page_next_badge">NEXT</string>
     <string name="collection_page_watched">Watched</string>
+    <string name="collection_page_kind">Collection</string>
     <plurals name="collection_page_titles">
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>

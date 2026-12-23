@@ -234,12 +234,12 @@ internal fun CollectionPage(
 
 /** How much of the collection is watched: a slim bar and "3 of 8 watched". */
 @Composable
-internal fun WatchedBar(share: Float, line: String) {
+internal fun WatchedBar(share: Float, line: String, short: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.width(320.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.22f))) {
+        Box(Modifier.width(if (short) 200.dp else 320.dp).height(if (short) 4.dp else 6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.22f))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0f, 1f)).background(MaterialTheme.colorScheme.primary))
         }
-        Text(line, style = MaterialTheme.typography.titleSmall)
+        Text(line, style = MaterialTheme.typography.titleSmall, maxLines = 1)
     }
 }
 
@@ -309,6 +309,7 @@ private fun CollectionLook(
     onEntryMenu: (MediaItem) -> Unit,
 ) {
     val next = status.next
+    val steady = look.top == dev.nitrate.core.details.DetailsTop.STEADY
     val first = ordered.firstOrNull { !it.isMissing }
     val art = dev.nitrate.core.details.LookPages.listArt(collection, ordered.filter { !it.isMissing }, next) { repository.backdropUrl(it) != null }
     val tint = dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(art))
@@ -322,13 +323,15 @@ private fun CollectionLook(
                         look, poster = dev.nitrate.core.details.LookPages.listPoster(collection, ordered.filter { !it.isMissing }, next), letterbox = art, repository = repository,
                         title = { LookTitle(collection, collection.name, look.title, repository.logoUrl(collection), null, null) },
                         words = { inBand ->
+                            if (steady) dev.nitrate.tv.ui.components.SteadyKicker(stringResource(R.string.collection_page_kind))
                             if (!inBand) LookTitle(collection, collection.name, look.title, repository.logoUrl(collection), null, null)
                             val runtime = ordered.sumOf { it.runtimeMs ?: 0L }
                             Text(
                                 listOfNotNull(pluralStringResource(R.plurals.collection_page_titles, ordered.size, ordered.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
-                                style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.78f),
+                                style = if (steady) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                                color = if (steady) dev.nitrate.tv.ui.components.steadyQuiet else Color.White.copy(alpha = 0.78f),
                             )
-                            if (status.total > 0) WatchedBar(status.share, status.line.text())
+                            if (status.total > 0) WatchedBar(status.share, status.line.text(), short = steady)
                             collection.overview?.takeIf { it.isNotBlank() && LocalDisplayPrefs.current.overview }?.let { Box(Modifier.widthIn(max = 640.dp)) { Description(it, collection.name) } }
                         },
                         actions = {

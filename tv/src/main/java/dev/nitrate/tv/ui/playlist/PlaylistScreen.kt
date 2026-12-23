@@ -261,7 +261,7 @@ fun PlaylistScreen(
                         listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString(" · "),
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    status?.takeIf { it.total > 0 }?.let { WatchedBar(it.share, it.line.text()) }
+                    status?.takeIf { it.total > 0 }?.let { dev.nitrate.tv.ui.details.WatchedBar(it.share, it.line.text()) }
                 } else {
                     shown.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                     ItemMetaLine(shown)
@@ -430,17 +430,6 @@ fun PlaylistScreen(
     }
 }
 
-/** How much of the playlist is watched: a slim bar and "12 of 40 watched". */
-@Composable
-internal fun WatchedBar(share: Float, line: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.width(320.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.22f))) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0f, 1f)).background(MaterialTheme.colorScheme.primary))
-        }
-        Text(line, style = MaterialTheme.typography.titleSmall)
-    }
-}
-
 /** Holding OK on a video playlist's entry. */
 @Composable
 private fun EntryMenu(item: MediaItem, onPlay: () -> Unit, onOpen: () -> Unit, onMark: ((Boolean) -> Unit)?, onDismiss: () -> Unit) {
@@ -545,6 +534,7 @@ private fun PlaylistLook(
     playFocus: FocusRequester,
     entries: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
+    val steady = look.top == dev.nitrate.core.details.DetailsTop.STEADY
     val tint = dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(art))
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.details.LocalTint provides tint, dev.nitrate.tv.ui.lists.LocalDialogTint provides tint) {
         Box(Modifier.fillMaxSize()) {
@@ -557,9 +547,13 @@ private fun PlaylistLook(
                             look, poster = poster, letterbox = art, repository = repository,
                             title = { dev.nitrate.tv.ui.details.LookTitle(playlist, playlist.name, look.title, null, null, null) },
                             words = { inBand ->
+                                if (steady) dev.nitrate.tv.ui.components.SteadyKicker(stringResource(R.string.playlist_screen_kind))
                                 if (!inBand) dev.nitrate.tv.ui.details.LookTitle(playlist, playlist.name, look.title, null, null, null)
-                                Text(facts, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.78f))
-                                status?.takeIf { it.total > 0 }?.let { WatchedBar(it.share, it.line.text()) }
+                                Text(
+                                    facts, style = if (steady) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                                    color = if (steady) dev.nitrate.tv.ui.components.steadyQuiet else Color.White.copy(alpha = 0.78f),
+                                )
+                                status?.takeIf { it.total > 0 }?.let { dev.nitrate.tv.ui.details.WatchedBar(it.share, it.line.text(), short = steady) }
                                 playlist.overview?.takeIf { it.isNotBlank() }?.let { Box { dev.nitrate.tv.ui.details.Description(it, playlist.name) } }
                             },
                             actions = {

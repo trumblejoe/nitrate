@@ -39,6 +39,9 @@ object SteadyFrame {
     val WordsHeight = 172.dp
     val WordsWidth = 420.dp
 
+    /** The quiet line over the title. */
+    val KickerHeight = 22.dp
+
     /** Under the words, before the cards or buttons. */
     val Gap = 6.dp
 
@@ -78,7 +81,7 @@ val steadyQuiet: androidx.compose.ui.graphics.Color @Composable get() = Material
 /** The quiet line over the title (the row's name, a film's genres); its room is kept when there's nothing to say, so the title never moves. */
 @Composable
 fun SteadyKicker(text: String?) {
-    Box(Modifier.heightIn(min = 22.dp), Alignment.CenterStart) {
+    Box(Modifier.heightIn(min = SteadyFrame.KickerHeight), Alignment.CenterStart) {
         if (!text.isNullOrBlank()) Text(
             text, style = MaterialTheme.typography.titleMedium, color = steadyQuiet, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )

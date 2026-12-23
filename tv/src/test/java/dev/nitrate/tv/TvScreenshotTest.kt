@@ -6338,6 +6338,52 @@ class TvScreenshotTest {
         check(focusedHasText("Next episode") && focusedHasText("4. Episode title 4")) { "coming down should land on episode 4, Next up; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
 
+    /** Every other page with the Steady style picked. */
+    private fun steadyPage(name: String, id: String? = null, seasonId: String? = null, act: () -> Unit = {}, page: (@Composable (AppContainer) -> Unit)? = null) =
+        shoot("tv-steady-page-$name", settleMs = 2_000, setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.Styles.pick(rowsHome, dev.nitrate.core.pages.AppStyle.STEADY))
+        }, act = act) { c ->
+            if (page != null) WithMenu(c) { page(c) } else dev.nitrate.tv.ui.details.DetailsScreen(c.server, id!!, seasonId, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
+        }
+    /** A heading (or a row's part) whole on the first screen. */
+    private fun onFirstScreen(what: String, node: androidx.compose.ui.test.SemanticsMatcher) =
+        check(compose.onAllNodes(node).fetchSemanticsNodes().any { it.positionInRoot.y + it.size.height <= 1080f }) { "$what shows at the foot of the first screen" }
+    @Test fun steadyPageShow() = steadyPage("show", "series-1", act = {
+        onFirstScreen("Seasons", androidx.compose.ui.test.hasText("Seasons"))
+        check(shows("10 of 19 watched")) { "how far through is under the buttons" }
+    })
+    @Test fun steadyPageFilmFile() = steadyPage("film-file") { c ->
+        val server = androidx.compose.runtime.remember {
+            object : dev.nitrate.core.MediaServer by c.server {
+                override suspend fun getItem(itemId: String) = c.server.getItem(itemId).let { if (itemId == "m1") it.copy(facts = c.server.getItem("s1e2").facts) else it }
+            }
+        }
+        dev.nitrate.tv.ui.details.DetailsScreen(server, "m1", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
+    }
+    @Test fun steadyPageShowDown() = steadyPage("show-down", "series-1", act = { press("down"); settle(800); check(shows("Nitrate Pictures")) { "the network is under the seasons" } })
+    @Test fun steadyPageSeason() = steadyPage("season", "series-1", "season-2", act = { onFirstScreen("the seasons bar", androidx.compose.ui.test.hasContentDescription("Season 3")) })
+    @Test fun steadyPageSeasonDown() = steadyPage("season-down", "series-1", "season-2", act = { press("down", "down"); settle(800) })
+    @Test fun steadyPageEpisode() = steadyPage("episode", "s1e2")
+    @Test fun steadyPageEpisodeDown() = steadyPage("episode-down", "s1e2", act = { press("down", "down"); settle(800); check(shows("Technical details")) { "the file is under the season" } })
+    @Test fun steadyPageCollection() = steadyPage("collection", "c1")
+    @Test fun steadyPagePlaylist() = steadyPage("playlist") { c ->
+        dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "p1", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists)
+    }
+    @Test fun steadyPagePerson() = steadyPage("person", act = { check(somethingFocused()) { "a person's page opens on its first title" }; press("right"); settle(800) }) { c ->
+        dev.nitrate.tv.ui.search.PersonScreen(c.server, dev.nitrate.core.model.Person("", "Lena Frame"), onOpen = {}, year = 2023, displaySettings = c.displaySettings)
+    }
+    @Test fun steadyPageSearch() = steadyPage("search") { c -> dev.nitrate.tv.ui.search.SearchScreen(c.server, c.searchHistory, initialQuery = "re", onOpen = {}, onPerson = {}) }
+    @Test fun steadyPageLiveTv() = steadyPage("live-tv") { c ->
+        dev.nitrate.tv.ui.livetv.LiveTvScreen(c.server, header = { androidx.tv.material3.Text("Live TV", style = androidx.tv.material3.MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 58.dp, top = 24.dp)) }, onPlay = {})
+    }
+    private fun steadyTab(name: String, kind: dev.nitrate.core.pages.LibraryTabKind, act: () -> Unit = {}) =
+        shoot("tv-steady-page-$name", settleMs = 2_000, setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.Styles.pick(rowsLibrary, dev.nitrate.core.pages.AppStyle.STEADY))
+            c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab(name, kind), dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
+        }, act = act) { c -> MoviesWithMenu(c) }
+    @Test fun steadyPageGenres() = steadyTab("genres", dev.nitrate.core.pages.LibraryTabKind.GENRES)
+    @Test fun steadyPageCollections() = steadyTab("collections", dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS) { check(shows("Collections  ·  1 / 2")) { "Collections follows the libraries' Steady view" } }
+
     /** Customize's show-page arrangements: Cinematic and Poster and tabs put the rows under tabs, Magazine adds the numbers. */
     @Test fun showCinematic() = showLayout("tv-show-cinematic", dev.nitrate.core.pages.ShowLayout.CINEMATIC) { compose.onAllNodesWithText("Season 2").onFirst().assertExists() }
     @Test fun showPosterTabs() = showLayout("tv-show-poster", dev.nitrate.core.pages.ShowLayout.POSTER) { compose.onAllNodesWithText("Seasons").onFirst().assertExists() }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.unit.em
@@ -228,6 +230,8 @@ internal fun LookHeader(
     people: List<Person>,
     /** The season a show's page was opened at (a season's page): its name is the title, the show a quiet link above it. */
     season: MediaItem? = null,
+    /** Steady: the page has a row under this for the file's details to go below ([SteadyDetails]), so its heading shows on the first screen. */
+    detailsBelow: Boolean = false,
 ) {
     val prefs = LocalDisplayPrefs.current
     // What Play starts: the film or episode itself, a show's next episode, a season's first unwatched.
@@ -237,7 +241,7 @@ internal fun LookHeader(
     val moreAt = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val parts = LookParts(
         style, item, target, repository, state, vm, playFocus, onPlay, onOpen, people, season,
-        openMore = { moreOpen = true }, moreAt = moreAt, trackSetup = trackSetup, pickTrack = pickTrack, chat = chat, removeMadeTrack = removeMadeTrack,
+        openMore = { moreOpen = true }, moreAt = moreAt, trackSetup = trackSetup, pickTrack = pickTrack, chat = chat, removeMadeTrack = removeMadeTrack, detailsBelow = detailsBelow,
     )
     // Every look reads the same way: the words above, everything to do in one glass bar under them
     // (docs/design.md).
@@ -258,6 +262,7 @@ internal fun LookHeader(
         },
         actions = { parts.Actions() },
         below = { parts.Below() },
+        tuck = if (season != null) SteadySeasonTuck else 0.dp,
     )
     if (moreOpen) MorePanel(item, repository, target, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) },
         onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }, places = placesOf(item, season, state, onOpen), anchor = moreAt.value) { moreOpen = false }
@@ -278,6 +283,8 @@ internal fun LookFrame(
     words: @Composable (inBand: Boolean) -> Unit,
     actions: @Composable () -> Unit,
     below: @Composable () -> Unit,
+    /** Steady: how far what's under the header comes up beneath the buttons, when it has room of its own above it (a season's bar). */
+    tuck: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     when (style.top) {
         DetailsTop.POSTER -> Column(Modifier.fillMaxWidth().padding(start = PagePadding + 12.dp, end = PagePadding, top = 32.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -316,7 +323,10 @@ internal fun LookFrame(
         DetailsTop.STEADY -> {
             val frame = dev.nitrate.tv.ui.components.SteadyFrame
             val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
-            Column(Modifier.fillMaxWidth().heightIn(min = screen - SteadyPeek).padding(start = PagePadding, end = PagePadding, top = frame.WordsTop)) {
+            Column(Modifier.fillMaxWidth().layout { measurable, limits ->
+                val placed = measurable.measure(limits)
+                layout(placed.width, (placed.height - tuck.roundToPx()).coerceAtLeast(0)) { placed.place(0, 0) }
+            }.heightIn(min = screen - SteadyPeek - tuck).padding(start = PagePadding, end = PagePadding, top = frame.WordsTop)) {
                 Column(Modifier.widthIn(max = frame.WordsWidth).heightIn(min = frame.WordsHeight), verticalArrangement = Arrangement.spacedBy(4.dp)) { words(false) }
                 Column(Modifier.padding(top = frame.Gap + 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { actions(); below() }
             }
@@ -331,6 +341,9 @@ internal fun LookFrame(
 
 /** How much of the first screen a Steady page leaves for what's under it: the page's gap and the next section's heading. */
 private val SteadyPeek = 76.dp
+
+/** A season's bar has 24 dp above it for when it's at the top of the screen: most of that goes under the buttons. */
+private val SteadySeasonTuck = 20.dp
 
 /** The title's colour, for the poster's glow (set by the page). */
 internal val LocalTint = androidx.compose.runtime.compositionLocalOf<Color?> { null }
@@ -358,14 +371,15 @@ private class LookParts(
     val pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup,
     val chat: dev.nitrate.android.playback.DetailsChat?,
     val removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)?,
+    val detailsBelow: Boolean,
 ) {
     /** The title, facts, rings and description, top to bottom. */
     @Composable
     fun Words() {
         // An episode: where it belongs in a quiet line above, its own name as the title; a season: its show
         // above its name (docs/design.md).
-        if (item.kind == ItemKind.EPISODE) EpisodePlace(item, state, onOpen)
-        if (season != null) Box(Modifier.offset(x = (-12).dp)) { QuietLink(item.displayTitle) { onOpen(item) } }
+        if (item.kind == ItemKind.EPISODE) Above { EpisodePlace(item, state, onOpen) }
+        if (season != null) Above { Box(Modifier.offset(x = (-12).dp)) { QuietLink(item.displayTitle) { onOpen(item) } } }
         // Steady: the genres in the quiet line every page has over its title.
         if (steady && item.kind != ItemKind.EPISODE && season == null)
             dev.nitrate.tv.ui.components.SteadyKicker(item.genres.orEmpty().take(3).takeIf { LocalDisplayPrefs.current.genres }?.joinToString(", "))
@@ -377,6 +391,12 @@ private class LookParts(
         Overview()
         // Steady keeps the words to the frame's room: who made it goes under the buttons.
         if (!steady) MoreFacts()
+    }
+
+    /** The links above a title: on Steady in the quiet line's own room, so the title is where every page has it. */
+    @Composable
+    private fun Above(links: @Composable () -> Unit) {
+        if (steady) Box(Modifier.height(dev.nitrate.tv.ui.components.SteadyFrame.KickerHeight).wrapContentHeight(unbounded = true)) { links() } else links()
     }
 
     private val steady: Boolean get() = style.top == DetailsTop.STEADY
@@ -501,8 +521,8 @@ private class LookParts(
     @Composable
     fun Below() {
         // On one line where they fit, so the next section's heading still shows at the foot of the first screen.
-        if (steady) LookWrapping(gap = 28.dp) { MoreFacts() }
-        if (item.isPlayable) TechnicalLines(item)
+        if (steady && season == null) { if (item.kind == ItemKind.SERIES) SteadyShowLine(item, state) else LookWrapping(gap = 28.dp) { MoreFacts() } }
+        if (item.isPlayable && !(steady && detailsBelow)) TechnicalLines(item)
         val partners = dev.nitrate.tv.ui.partners.LocalPartnerProgress.current
         val notStarted = stringResource(R.string.details_header_not_started)
         partners.groupBy { it.groupId }.values.forEach { group ->

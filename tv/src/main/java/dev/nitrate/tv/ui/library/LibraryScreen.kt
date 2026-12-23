@@ -297,9 +297,11 @@ private fun CollectionsGrid(
 ) {
     val collections by produceState<List<MediaItem>?>(null, key) { value = runCatching { load() }.getOrDefault(emptyList()) }
     val userId = repository.userId
-    val options by remember(userId, key) {
-        userId?.let { displaySettings.view(it, key, dev.nitrate.core.pages.BrowseOptions()) } ?: kotlinx.coroutines.flow.flowOf(dev.nitrate.core.pages.BrowseOptions())
-    }.collectAsStateWithLifecycle(dev.nitrate.core.pages.BrowseOptions())
+    // Until a view is chosen here: posters, or Steady where the libraries are.
+    val start = dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.Steady.listView(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current))
+    val options by remember(userId, key, start) {
+        userId?.let { displaySettings.view(it, key, start) } ?: kotlinx.coroutines.flow.flowOf(start)
+    }.collectAsStateWithLifecycle(start)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun save(change: (dev.nitrate.core.pages.BrowseOptions) -> dev.nitrate.core.pages.BrowseOptions) {
         val user = userId ?: return

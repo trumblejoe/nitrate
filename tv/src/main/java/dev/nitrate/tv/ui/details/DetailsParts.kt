@@ -39,6 +39,7 @@ import dev.nitrate.android.viewmodel.DetailsState
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.details.DetailsFacts
 import dev.nitrate.core.details.DetailsPart
+import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatClock
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
@@ -83,11 +84,7 @@ internal fun ShowFacts(show: MediaItem, state: DetailsState) {
     QuietParts(about)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (line.isNotEmpty()) Quiet(line.joinToString("   ·   "))
-        if (prefs.shows(DetailsPart.PROGRESS) && progress.watched in 1 until progress.total) {
-            Box(Modifier.width(260.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))) {
-                Box(Modifier.fillMaxWidth(progress.share).height(4.dp).background(MaterialTheme.colorScheme.primary))
-            }
-        }
+        if (prefs.shows(DetailsPart.PROGRESS) && progress.watched in 1 until progress.total) ProgressLine(progress.share, 260.dp)
     }
 }
 
@@ -105,6 +102,61 @@ private fun QuietParts(parts: List<String>) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         parts.forEachIndexed { i, part -> Quiet(if (i < parts.lastIndex) "$part   ·   " else part) }
+    }
+}
+
+/**
+ * A show's one line under a Steady page's buttons: how far through it (its bar, how many, how long is left), then
+ * when there's more. One line, so Seasons still shows at the foot of the first screen; the rest is [SteadyDetails].
+ */
+@Composable
+internal fun SteadyShowLine(show: MediaItem, state: DetailsState) {
+    val prefs = LocalDisplayPrefs.current
+    val progress = DetailsFacts.progress(state.allEpisodes)
+    val parts = listOfNotNull(
+        progress?.let { DetailsFacts.progressLine(it) }?.takeIf { prefs.shows(DetailsPart.PROGRESS) },
+        progress?.takeIf { it.watched > 0 && prefs.shows(DetailsPart.TIME_LEFT) }?.let { DetailsFacts.leftLine(it.leftMs) },
+        DetailsFacts.nextAiringLine(state.nextAiring).takeIf { prefs.shows(DetailsPart.AIRING) },
+        DetailsFacts.airingLine(show, state.seasons).takeIf { prefs.shows(DetailsPart.AIRING) },
+    ).map { it.text() }.filter { it.isNotBlank() }
+    if (parts.isEmpty()) return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (progress != null && prefs.shows(DetailsPart.PROGRESS) && progress.watched in 1 until progress.total) ProgressLine(progress.share, 90.dp)
+        Text(parts.joinToString("   ·   "), style = MaterialTheme.typography.titleSmall, color = dev.nitrate.tv.ui.components.steadyQuiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun ProgressLine(share: Float, width: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.width(width).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))) {
+        Box(Modifier.fillMaxWidth(share).height(4.dp).background(MaterialTheme.colorScheme.primary))
+    }
+}
+
+/** Whether a Steady page has anything for [SteadyDetails]. */
+@Composable
+internal fun hasSteadyDetails(item: MediaItem, state: DetailsState): Boolean {
+    val prefs = LocalDisplayPrefs.current
+    return if (item.kind == ItemKind.SERIES) steadyShowDetails(item, state).isNotEmpty()
+    else item.isPlayable && prefs.shows(DetailsPart.TECHNICAL) && item.facts?.let(DetailsFacts::technical).orEmpty().isNotEmpty()
+}
+
+@Composable
+private fun steadyShowDetails(show: MediaItem, state: DetailsState): List<String> {
+    val prefs = LocalDisplayPrefs.current
+    return listOfNotNull(
+        DetailsFacts.networkLine(show).takeIf { prefs.shows(DetailsPart.NETWORK) },
+        DetailsFacts.progress(state.allEpisodes)?.takeIf { prefs.shows(DetailsPart.HISTORY) }?.let { DetailsFacts.lastWatchedLine(it.lastWatchedMs, System.currentTimeMillis(), offset()) },
+    ).map { it.text() }.filter { it.isNotBlank() }
+}
+
+/** What a Steady page keeps off its first screen, under its first row: a show's network and creators and when it was last watched, a film's or episode's file. */
+@Composable
+internal fun SteadyDetails(item: MediaItem, state: DetailsState, modifier: Modifier = Modifier) {
+    if (item.kind == ItemKind.SERIES) { Quiet(steadyShowDetails(item, state).joinToString("   ·   "), modifier.fillMaxWidth(), maxLines = 2); return }
+    Column(modifier) {
+        Text(stringResource(R.string.details_parts_technical), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
+        TechnicalLines(item)
     }
 }
 
