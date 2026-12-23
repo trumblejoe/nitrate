@@ -1,89 +1,80 @@
 package dev.nitrate.baselineprofile
 
-import android.util.Log
+import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
+import dev.nitrate.devicecheck.Door
+import dev.nitrate.devicecheck.Remote
+import dev.nitrate.devicecheck.ScreenWords
+import dev.nitrate.devicecheck.Ways
+import dev.nitrate.devicecheck.objects
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /**
- * The tv app's baseline profile: start-up, then (when CI passes a server) signing in to
- * tools/live-server.sh's Jellyfin and moving through Home, a library and a details page.
- * Every step waits for what it needs on screen and stops the journey when it isn't there, so a
- * changed screen still leaves a start-up profile and the log says where it stopped.
- * Run by .github/workflows/baseline-profiles.yml (server, user and password as instrumentation
- * arguments: `server`, `user`, `password`).
+ * The TV app's baseline profile, recorded with the remote's keys on tools/live-server.sh's Jellyfin
+ * (.github/workflows/baseline-profiles.yml passes `server`, `user` and `password`): [startup] is opening
+ * the app to Home, [pages] moving through Home, the libraries and the details pages. The way there is the
+ * device checks' own (devicecheck/src/shared). A page that can't be reached fails the run: stopping
+ * quietly there once left a profile of the sign-in page alone, and nobody noticed for weeks.
  */
 @RunWith(AndroidJUnit4::class)
 class TvBaselineProfile {
     @get:Rule val rule = BaselineProfileRule()
 
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val args = InstrumentationRegistry.getArguments()
-    private val server: String? = args.getString("server")
+    private fun arg(name: String) = args.getString(name) ?: error("The profile needs the argument $name")
+
+    /** Only this goes into the start-up profile too, which decides what is laid out first in the app's file. */
+    @Test
+    fun startup() = rule.collect(packageName = APP, maxIterations = 6, includeInStartupProfile = true) { openHome() }
 
     @Test
-    fun generate() = rule.collect(packageName = "dev.nitrate.tv", includeInStartupProfile = true) {
+    fun pages() = rule.collect(packageName = APP, maxIterations = 5, includeInStartupProfile = false) {
+        val (remote, ways) = openHome()
+        val titles = Door(APP, remote::shell).ask("titles")
+        walk(remote, down = 5, right = 6)
+        val libraries = titles.optJSONArray("libraries").objects().filter { it.getString("kind") in setOf("MOVIES", "TV_SHOWS") }
+        check(libraries.isNotEmpty()) { "The server has no film or show library" }
+        libraries.forEach { library ->
+            val name = library.getString("name")
+            ways.fromMenu(name)?.let { error("$name couldn't be found in the menu (focus ended on \"$it\")") }
+            walk(remote, down = 4, right = 4)
+        }
+        listOf("film", "show", "season").forEach { kind ->
+            val title = titles.optJSONObject(kind) ?: error("The server has no $kind")
+            remote.open("nitrate://item/${title.getString("id")}")
+            Thread.sleep(3_000)
+            walk(remote, down = 6, right = 2)
+            remote.back()
+        }
+    }
+
+    /** The app opened, signed in the first time (it keeps its session between passes), and Home settled. */
+    private fun MacrobenchmarkScope.openHome(): Pair<Remote, Ways> {
         pressHome()
         // A TV app: only a TV launcher entry (LEANBACK_LAUNCHER), so its launch intent is that one.
-        val context = InstrumentationRegistry.getInstrumentation().context
-        startActivityAndWait(context.packageManager.getLeanbackLaunchIntentForPackage(packageName)!!)
-        val d = device
-        if (server == null) return@collect
-        // Signed in already (the profile runs several times; the app keeps its session)?
-        if (!d.has("Connect to your Jellyfin server", 5_000)) { browse(d); return@collect }
-        if (!d.typeInto("e.g. 192.168.1.20:8096 or jellyfin.example.com", server)) return@collect
-        d.pressEnter()
-        if (!d.has("Sign in", 20_000)) return@collect stop("sign-in page")
-        if (!d.typeInto("Username", args.getString("user") ?: "nitrate")) return@collect
-        if (!d.typeInto("Password", args.getString("password") ?: "")) return@collect
-        d.pressEnter()
-        // First run asks a few things; skip them.
-        if (d.has("Skip the rest", 20_000)) d.findObject(By.text("Skip the rest"))?.click()
-        browse(d)
+        startActivityAndWait(instrumentation.context.packageManager.getLeanbackLaunchIntentForPackage(packageName)!!)
+        val remote = Remote(packageName, instrumentation, File(instrumentation.context.cacheDir, "profile").apply { mkdirs() })
+        val ways = Ways(remote)
+        if (remote.waitFor(5_000) { remote.shows(ScreenWords.connect) }) ways.signIn(arg("server"), arg("user"), arg("password"))
+        ways.home(answerSetup = true)
+        return remote to ways
     }
 
-    /** Home's rows, a library and a details page. */
-    private fun browse(d: UiDevice) {
-        if (!d.atHome(30_000)) return stop("Home")
-        // Down the rows and along them, as a remote would.
-        repeat(4) { d.pressDPadDown(); d.waitForIdle() }
-        repeat(6) { d.pressDPadRight(); d.waitForIdle() }
-        d.pressDPadCenter()
-        if (!d.has("Play", 15_000)) return stop("details page")
-        repeat(3) { d.pressDPadDown(); d.waitForIdle() }
-        d.pressBack(); d.waitForIdle()
-        repeat(4) { d.pressDPadUp(); d.waitForIdle() }
+    /** Down the page, along what's there, and back up, as someone browsing would. */
+    private fun walk(remote: Remote, down: Int, right: Int) {
+        remote.focus(20_000) ?: error("Nothing on the page took focus within 20 seconds")
+        repeat(down) { remote.down() }
+        repeat(right) { remote.right() }
+        repeat(down) { remote.up() }
     }
 
-    /** Home is up once the sign-in and setup screens have gone and the page has settled. */
-    private fun UiDevice.atHome(ms: Long): Boolean {
-        val gone = listOf("Connect to your Jellyfin server", "Sign in", "Skip the rest", "Getting ready")
-        val until = System.currentTimeMillis() + ms
-        while (System.currentTimeMillis() < until) {
-            if (gone.none { hasObject(By.textContains(it)) }) { waitForIdle(); Thread.sleep(3_000); return true }
-            Thread.sleep(500)
-        }
-        return false
-    }
-
-    private fun stop(where: String) { Log.w("BaselineProfile", "Journey stopped at: $where") }
-
-    private fun UiDevice.has(text: String, ms: Long): Boolean = wait(Until.hasObject(By.textContains(text)), ms) == true
-
-    /** Types into the field showing [hint]: a tap (or OK on a TV) to edit it, then the shell's input. */
-    private fun UiDevice.typeInto(hint: String, text: String): Boolean {
-        val field = wait(Until.findObject(By.text(hint)), 10_000) ?: return false.also { stop("field $hint") }
-        field.click()
-        waitForIdle()
-        if (findObject(By.focused(true).clazz("android.widget.EditText")) == null) pressDPadCenter()
-        waitForIdle()
-        executeShellCommand("input text " + text.replace(" ", "%s"))
-        waitForIdle()
-        return true
+    private companion object {
+        const val APP = "dev.nitrate.tv"
     }
 }

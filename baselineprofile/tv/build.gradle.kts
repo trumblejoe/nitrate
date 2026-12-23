@@ -17,6 +17,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // The device checks' remote and ways through the app, so both find their way alike.
+    sourceSets.getByName("main").kotlin.directories.add("../../devicecheck/src/shared/java")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

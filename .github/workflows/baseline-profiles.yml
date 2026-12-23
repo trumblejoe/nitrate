@@ -6,26 +6,23 @@
 name: Baseline profiles
 on:
   workflow_dispatch:
+    inputs:
+      app:
+        description: Which app's profile
+        type: choice
+        options: [both, tv, mobile]
+        default: both
 jobs:
   profiles:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
+    env:
+      # Above every release's, so no update is offered over the pages.
+      NITRATE_VERSION_CODE: "9999999"
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # API 34's TV image (32-bit x86): API 36's crash-loops its own system UI on the runners.
-          - app: tv
-            api: 34
-            target: android-tv
-            arch: x86
-            # A TV's hardware: the TV image on the default (phone) hardware can't start its own system UI.
-            profile: tv_1080p
-          - app: mobile
-            api: 34
-            target: google_apis
-            arch: x86_64
-            profile: pixel_6
+        app: ${{ fromJSON(inputs.app == 'both' && '["tv","mobile"]' || format('["{0}"]', inputs.app)) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -45,10 +42,12 @@ jobs:
       - name: Generate on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
-          target: ${{ matrix.target }}
-          arch: ${{ matrix.arch }}
-          profile: ${{ matrix.profile }}
+          # API 34's TV image (32-bit x86): API 36's crash-loops its own system UI on the runners. On a TV's
+          # hardware: on the default (phone) hardware it can't start its own system UI.
+          api-level: 34
+          target: ${{ matrix.app == 'tv' && 'android-tv' || 'google_apis' }}
+          arch: ${{ matrix.app == 'tv' && 'x86' || 'x86_64' }}
+          profile: ${{ matrix.app == 'tv' && 'tv_1080p' || 'pixel_6' }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           # The emulator reaches the runner's Jellyfin at 10.0.2.2.

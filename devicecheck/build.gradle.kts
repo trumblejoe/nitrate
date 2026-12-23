@@ -30,6 +30,9 @@ android {
         }
     }
 
+    // What the TV's baseline profile uses too (baselineprofile/tv): the remote, the ways through the app, its words.
+    sourceSets.getByName("main").kotlin.directories.add("src/shared/java")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

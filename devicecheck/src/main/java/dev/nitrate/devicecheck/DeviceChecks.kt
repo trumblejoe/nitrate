@@ -24,6 +24,7 @@ class DeviceChecks {
     private val app = arg("app")
     private val folder = File(instrumentation.context.getExternalFilesDir(null), "run").apply { deleteRecursively(); mkdirs() }
     private val remote = Remote(app, instrumentation, folder)
+    private val ways = Ways(remote)
     private val door = Door(app, remote::shell)
     private val playerLog = File(folder, "player.log")
     private lateinit var report: Report
@@ -121,40 +122,15 @@ class DeviceChecks {
         // On the owner's TV Nitrate is signed in already; only the emulator's fresh install signs in here.
         if (fresh && args.getString("server") == null) error("Nitrate isn't signed in on this TV. Sign in there, then start the checks again")
         if (fresh) {
-            remote.type(ScreenWords.address, arg("server"))
-            submitted(ScreenWords.connectButton, ScreenWords.connect)
-            if (!remote.waitFor(30_000) { remote.shows(ScreenWords.username) }) error("The sign-in page didn't appear for ${arg("server")}")
-            remote.type(ScreenWords.username, arg("user"))
-            remote.type(ScreenWords.password, arg("password"))
-            submitted(ScreenWords.signIn, ScreenWords.password)
+            ways.signIn(arg("server"), arg("user"), arg("password"))
         } else if (remote.shows(ScreenWords.whosWatching)) error("Nitrate asks who's watching. Choose on the TV, or turn that question off, then start the checks again")
         atHome()
         if (!door.ask("about").getBoolean("signedIn")) error("Nitrate opened without anyone signed in")
         return Finding("", Outcome.PASSED, if (fresh) "Signed in afresh" else "", pictures = listOf(remote.picture("home")))
     }
 
-    /** The keyboard's Enter sends a page off by itself; where [page] is still there after it, its [button] is pressed. */
-    private fun submitted(button: String, page: String) {
-        if (!remote.waitFor(8_000) { !remote.shows(page) }) remote.choose(button)
-    }
-
-    /** Waits for Home, past the first-run setup (the emulator's; on the owner's TV its questions are theirs to answer). */
-    private fun atHome() {
-        val before = listOf(ScreenWords.connect, ScreenWords.username, ScreenWords.gettingReady)
-        fun setup() = listOf(ScreenWords.skipRest, ScreenWords.later, ScreenWords.startWatching).firstOrNull(remote::shows)
-            .takeIf { it == ScreenWords.skipRest || remote.shows(ScreenWords.yourSetup) }
-        var asking = false
-        // The setup opens a moment after signing in, over Home, with its last page after "Skip the rest" or alone.
-        val settled = remote.waitFor(90_000) {
-            setup()?.let { way ->
-                if (args.getString("server") == null) asking = true else { remote.choose(way); Thread.sleep(1_500) }
-            }
-            val here = { before.none(remote::shows) && setup() == null && remote.focus(0) != null }
-            asking || here() && run { Thread.sleep(4_000); here() }
-        }
-        if (asking) error("Nitrate's setup is open on the TV. Finish it there, then start the checks again")
-        if (!settled) error("Home didn't appear within a minute and a half")
-    }
+    /** Home, past the first-run setup on the emulator (on the owner's TV its questions are theirs to answer). */
+    private fun atHome() = ways.home(answerSetup = args.getString("server") != null)
 
     private fun page(id: String, name: String): Finding {
         remote.open("nitrate://item/$id")
@@ -165,51 +141,14 @@ class DeviceChecks {
     }
 
     /**
-     * Opens a page from the menu: up its list, down it, then in More; null once it's open. Menus can be
-     * arranged in many ways, so not finding it on the owner's TV is something to look at, not a failure.
+     * Opens a page from the menu; null once it's open. Menus can be arranged in many ways, so not
+     * finding it on the owner's TV is something to look at, not a failure.
      */
-    private fun fromMenu(label: String, again: Boolean = true): Finding? {
-        val page = remote.focus()
-        remote.menu()
-        remote.waitFor(6_000) { remote.focus(0).let { it != null && it != page } }
-        // Presses [step] until [stop], or until it no longer moves anything.
-        fun along(step: () -> Unit, times: Int, stop: () -> Boolean): Boolean {
-            var still = 0
-            repeat(times) {
-                if (stop()) return true
-                val before = remote.focus()
-                step()
-                still = if (remote.focus() == before) still + 1 else 0
-                if (still == 2) return stop()
-            }
-            return stop()
-        }
-        // The menu may open on a page's section, beside its line: over to the list.
-        along(remote::left, 4) { false }
-        fun found() = remote.focus()?.let { it == label || it.startsWith("$label ") || it.startsWith("$label,") } == true
-        fun along(step: () -> Unit, times: Int) = along(step, times, ::found)
-        if (!along(remote::up, 14) && !along(remote::down, 22)) {
-            // Settings is in the account panel where the menu has one: the button beside Search, at the top. (OK only
-            // there, and in the panel only on Settings: Sign out is in it too.)
-            val inAccount = label == ScreenWords.settings && along(remote::up, 22) { remote.focus() == ScreenWords.search } && run {
-                remote.right()
-                remote.focus() != ScreenWords.search && run { remote.ok(); Thread.sleep(1_500); remote.reach(label) }
-            }
-            // Else focus is at the foot of the list, where More is.
-            val inMore = !inAccount && remote.focus()?.startsWith(ScreenWords.more) == true && run { remote.ok(); along(remote::right, 3) || along(remote::down, 3) || along(remote::left, 3) }
-            if (!inAccount && !inMore) {
-                val picture = remote.picture("menu for $label")
-                val at = remote.focus()
-                remote.back()
-                // Moving up off a page opens the menu, and the Menu key then closed it: from the page this time.
-                if (again) return fromMenu(label, again = false)
-                val expected = args.getString("server") != null // A fresh install has the menu as it comes.
-                return Finding("", if (expected) Outcome.FAILED else Outcome.WARNING, "It couldn't be found in the menu with the arrows (focus ended on \"$at\")", pictures = listOf(picture))
-            }
-        }
-        remote.ok()
-        Thread.sleep(3_000)
-        return null
+    private fun fromMenu(label: String): Finding? {
+        var picture: String? = null
+        val at = ways.fromMenu(label) { picture = remote.picture("menu for $label") } ?: return null
+        val expected = args.getString("server") != null // A fresh install has the menu as it comes.
+        return Finding("", if (expected) Outcome.FAILED else Outcome.WARNING, "It couldn't be found in the menu with the arrows (focus ended on \"$at\")", pictures = listOfNotNull(picture))
     }
 
     /** Presses [keys] on the page showing; after every one something must have focus. */
