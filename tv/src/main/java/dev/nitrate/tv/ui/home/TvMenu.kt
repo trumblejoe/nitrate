@@ -490,10 +490,9 @@ fun TvMenu(
             TvMenuStyle.RADIAL -> Box(Modifier.fillMaxSize()) {
                 page(MenuInsets())
                 // Moving up past the top lands here and opens the dial.
-                Box(
-                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp)
-                        .onFocusChanged { if (it.isFocused) { if (arrows.just(Key.DirectionUp)) dialOpen = true else toContent() } }
-                        .focusable(enabled = !dialOpen),
+                EdgeCatcher(
+                    stringResource(R.string.tv_menu_menu), Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp), enabled = !dialOpen,
+                    arrows, Key.DirectionUp, onFocus = { dialOpen = true }, elsewhere = toContent,
                 )
             }
         }
@@ -639,13 +638,27 @@ internal class ArrowPress {
  * An invisible sliver at the screen's edge that moving off the page can land on, named for where
  * it leads. Only [key] pressed just now leads there ([onFocus]): focus landing on it any other way
  * (a page swapped for another before it has anything to focus, which made the pop-up open by
- * itself after choosing a page) goes back to the page ([elsewhere]).
+ * itself after choosing a page) goes back to the page ([elsewhere]), asked again until something there
+ * takes it: Home may still be loading. Nor do the arrows find their own way off it (full art fills the
+ * screen, this edge included, so it is never "below"): [key] leads where it does, the others to the page.
  */
 @Composable
 private fun EdgeCatcher(name: String, modifier: Modifier, enabled: Boolean, arrows: ArrowPress, key: Key, onFocus: () -> Unit, elsewhere: () -> Unit) {
+    var astray by remember { mutableStateOf(false) }
+    val back by androidx.compose.runtime.rememberUpdatedState(elsewhere)
+    LaunchedEffect(astray) { while (astray) { kotlinx.coroutines.delay(150); if (astray) back() } }
     Box(
         modifier
-            .onFocusChanged { if (it.isFocused) { if (arrows.just(key)) onFocus() else elsewhere() } }
+            .onFocusChanged {
+                val led = it.isFocused && arrows.just(key)
+                astray = it.isFocused && !led
+                if (led) onFocus() else if (it.isFocused) elsewhere()
+            }
+            .onKeyEvent { e ->
+                if (e.key != Key.DirectionUp && e.key != Key.DirectionDown && e.key != Key.DirectionLeft && e.key != Key.DirectionRight) return@onKeyEvent false
+                if (e.type == KeyEventType.KeyDown) { if (e.key == key) { astray = false; onFocus() } else elsewhere() }
+                true
+            }
             .semantics { contentDescription = name }
             .focusable(enabled = enabled),
     )
