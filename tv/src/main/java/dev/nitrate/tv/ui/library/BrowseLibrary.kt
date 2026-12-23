@@ -3,6 +3,7 @@ package dev.nitrate.tv.ui.library
 import dev.nitrate.android.words.text
 import dev.nitrate.tv.ui.partners.spoilerBlur
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -205,13 +207,20 @@ fun BrowseLibrary(
     val prefs = LocalDisplayPrefs.current
     // Fixed: the focused title's details held at the top (as on Home), the posters scrolling beneath.
     // Posters first (the default): the posters have the page, the focused title's name and facts on one line above them.
-    val details = options.gridDetails ?: prefs.tvGridDetails
+    // Steady: the words and artwork down one side in the same place as Home's, the posters beside them.
+    val steady = options.view == BrowseView.STEADY
+    val wordsEnd = dev.nitrate.core.pages.Steady.listWordsEnd(prefs)
+    val details = !steady && (options.gridDetails ?: prefs.tvGridDetails)
     val hurry = rememberHurry()
     // The page opens on a title, never on the letters (left of the titles or above them, they'd be found first).
     val afterTitles = Modifier.notOnEntering()
     // The jump bar follows the sort (letters, decades, rating bands, how recently added); the Bouncing box keeps its own A–Z.
     val stops = remember(options.sort, options.descending) { dev.nitrate.core.pages.JumpBar.stops(options) }
-    val letterPlace = if (stops.isNotEmpty() && options.view != BrowseView.BOUNCE) prefs.tvLetterBar.resolve(prefs.tvMenu) else null
+    val letterPlace = (if (stops.isNotEmpty() && options.view != BrowseView.BOUNCE) prefs.tvLetterBar.resolve(prefs.tvMenu) else null)
+        // Steady has the posters up to the top: letters above them go down the side.
+        ?.let { if (steady && it == dev.nitrate.core.pages.LetterBarPlace.TOP) dev.nitrate.core.pages.LetterBarPlace.AUTO.resolve(prefs.tvMenu) else it }
+    // Beside the titles all the time (details and artwork; Steady when they're as narrow as letters), else over the page while moving.
+    val lettersBeside = details || (steady && stops.all { it.short })
     val lettersOnTop = letterPlace == dev.nitrate.core.pages.LetterBarPlace.TOP
     // The grid's items before the titles: the A–Z row above them (posters first keeps it over the grid, so the rows are sized to what's left).
     val leading = if (lettersOnTop && details) 1 else 0
@@ -291,17 +300,25 @@ fun BrowseLibrary(
     val buttons: @Composable () -> Unit = {
         val viewDescription = stringResource(R.string.browse_library_view_description, options.view.label.text())
         val patternDescription = stringResource(R.string.browse_library_pattern_description, options.composition.label.text())
-        Row(
+        val line: @Composable (Modifier, @Composable () -> Unit) -> Unit = { m, content ->
+            if (steady) ButtonsWrapped(m, content)
+            else Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+        }
+        // Steady: the page's name is above the first line's buttons, so ▲ goes to it, then to the menu.
+        val upToName = Modifier.onPreviewKeyEvent { e ->
+            steady && e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp && tabFocus == null &&
+                (sectionHost?.toSwitcher() == true || sectionHost?.pastSwitcher(reachMenu) == true)
+        }
+        line(
             Modifier.focusProperties { if (tabFocus != null) up = tabFocus }.onPreviewKeyEvent { e ->
-                e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp && tabFocus == null && sectionHost?.pastSwitcher(reachMenu) == true
-            },
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                !steady && e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp && tabFocus == null && sectionHost?.pastSwitcher(reachMenu) == true
+            }.then(if (steady && (state.loading || state.items.isNotEmpty())) afterTitles else Modifier),
         ) {
-            BarButton(stringResource(R.string.browse_library_sort_filter), glass = !details, modifier = Modifier.focusRequester(sortButton).onPreviewKeyEvent { e ->
-                e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && sectionHost?.toSwitcher() == true
+            BarButton(stringResource(R.string.browse_library_sort_filter), glass = !details, modifier = upToName.focusRequester(sortButton).onPreviewKeyEvent { e ->
+                !steady && e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && sectionHost?.toSwitcher() == true
             }, accented = options.filterCount > 0) { dialog = "filters" }
             // The view, as ⏪ ⏩ change it: here for remotes without those keys.
-            BarButton(options.view.label.text(), Modifier.semantics { contentDescription = viewDescription }, glass = !details) { dialog = "view" }
+            BarButton(options.view.label.text(), upToName.semantics { contentDescription = viewDescription }, glass = !details) { dialog = "view" }
             // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
             if (options.view == BrowseView.COMPOSITION) BarButton(options.composition.label.text(), Modifier.semantics { contentDescription = patternDescription }) { dialog = "pattern" }
             if (options.view == BrowseView.COLLAGE) BarButton(stringResource(R.string.browse_library_lines, options.collageLines.label.text())) { dialog = "lines" }
@@ -414,7 +431,10 @@ fun BrowseLibrary(
         cutoutBottom = dev.nitrate.tv.ui.effects.GridCutoutBottom, plain = !details)
     // The picture whole behind the details; darker under the posters so their words read.
     val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK.takeIf { details }
-    if (backdropChoice?.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)
+    val wholeArtwork = backdropChoice?.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null
+    if (wholeArtwork) GridShade(details)
+    // The user's own choice of artwork across the page has the picture already.
+    if (steady && !wholeArtwork) SteadyCorner(backdropUrl, wordsEnd)
     Row(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val deep = focusedIndex >= columns
         if (!details && focusedIndex >= 0 && e.type == KeyEventType.KeyDown && (e.key == Key.DirectionDown || e.key == Key.DirectionUp || e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) hurry.pressed(held = e.nativeKeyEvent.repeatCount > 0, at = e.nativeKeyEvent.eventTime)
@@ -431,6 +451,12 @@ fun BrowseLibrary(
                 if (e.nativeKeyEvent.repeatCount == 0) toBar()
                 true
             }
+            // Steady: off the posters' side towards the words, to the buttons under them (not up to the page's name).
+            steady && focusedIndex >= 0 && e.type == KeyEventType.KeyDown && letterPlace.let { it == null || !lettersBeside || (it == dev.nitrate.core.pages.LetterBarPlace.RIGHT) != wordsEnd } &&
+                (if (wordsEnd) e.key == Key.DirectionRight && (focusedIndex % columns == columns - 1 || focusedIndex == state.items.size - 1) else e.key == Key.DirectionLeft && focusedIndex % columns == 0) -> {
+                if (e.nativeKeyEvent.repeatCount == 0) toBar()
+                true
+            }
             // ▼ on the last line (everything loaded): stay put, not off sideways to the A–Z bar's last letters.
             e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && focusedIndex >= 0 && state.items.size >= state.total &&
                 focusedIndex / columns == (state.items.size - 1) / columns -> true
@@ -440,9 +466,26 @@ fun BrowseLibrary(
             else -> false
         }
     }) {
-    if (details && letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, afterTitles.padding(start = 36.dp))
-    Column(Modifier.weight(1f).fillMaxHeight()) {
-    bar()
+    val side: @Composable () -> Unit = {
+        val at = if (shown != null && state.total > 0) dev.nitrate.tv.ui.components.rowCaptionLabel(tabName, shownIndex + 1, state.total) else tabName
+        SteadySide(repository, shown, at, wordsEnd, header = { Box(Modifier.focusProperties { down = sortButton }) { header() } }, buttons = {
+            // Off the buttons towards the posters, or down past the last line: back to the title last used, not whichever is level with them.
+            Box(Modifier.focusProperties {
+                onExit = { if ((requestedFocusDirection == FocusDirection.Down || requestedFocusDirection == (if (wordsEnd) FocusDirection.Left else FocusDirection.Right)) && state.items.isNotEmpty()) gridEntry.requestFocus() }
+            }.focusGroup()) { buttons() }
+        })
+    }
+    if (steady && !wordsEnd) side()
+    if (lettersBeside && letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, afterTitles.padding(start = if (steady && !wordsEnd) 14.dp else 36.dp))
+    Column(Modifier.weight(1f).fillMaxHeight().then(
+        if (steady) Modifier.padding(
+            // Clear of the clock, and of the screen's edge where no letters stand.
+            top = if (clockRoom > 0.dp && !wordsEnd) SteadyClockRoom else SteadyPostersFoot, bottom = SteadyPostersFoot,
+            start = if (wordsEnd && !(lettersBeside && letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT)) PagePadding - SteadyPostersSide else 0.dp,
+            end = if (!wordsEnd && !(lettersBeside && letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT)) PagePadding - SteadyPostersSide else 0.dp,
+        ) else Modifier,
+    )) {
+    if (!steady) bar()
     if (details) {
         val tall = prefs.tvCaptionSize == dev.nitrate.core.pages.CaptionSize.NORMAL
         Box(Modifier.fillMaxWidth().height(if (tall) 156.dp else 112.dp).padding(start = PagePadding, end = PagePadding, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
@@ -455,9 +498,9 @@ fun BrowseLibrary(
     if (lettersOnTop && !details) Box(Modifier.padding(start = PagePadding, top = 4.dp).then(afterTitles).focusProperties { up = sortButton }) { JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo) }
     val aspect = if (options.view == BrowseView.LIST) null else if (music) 1f else if (options.view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
     WholeRows(
-        grid, prefs.tvCardSpacing.dp, chosenColumns, options.columnsFor(options.view, music), aspect, PagePadding,
+        grid, prefs.tvCardSpacing.dp, chosenColumns, options.columnsFor(options.view, music), aspect, if (steady) SteadyPostersSide else PagePadding,
         // Posters first: two big rows and the top of the next.
-        peek = if (details) 0.dp else NextRowPeek,
+        peek = if (details || steady) 0.dp else NextRowPeek,
         autoRows = if (options.view == BrowseView.GRID && !details) 2 else null, choices = options.view.columnChoices,
         onColumns = { columns = it },
     ) { spacing, gridSize, side, gridColumns, foot, across ->
@@ -495,7 +538,7 @@ fun BrowseLibrary(
                 if (options.view != BrowseView.LIST) {
                     val artwork = options.view == BrowseView.ARTWORK && !music
                     // As Home's rows: posters bare (the line or details above name the focused one), artwork and album covers with their words.
-                    val words = ticked != null || artwork || music
+                    val words = ticked != null || artwork || (music && !steady)
                     MediaCard(
                         item = item,
                         title = ticked ?: item.displayTitle.takeIf { words },
@@ -524,9 +567,10 @@ fun BrowseLibrary(
     }
     }
 
-    if (details && letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, afterTitles.padding(end = 36.dp))
+    if (lettersBeside && letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, afterTitles.padding(end = if (steady && wordsEnd) 14.dp else 36.dp, top = if (steady && !wordsEnd && clockRoom > 0.dp) SteadyClockRoom else 0.dp))
+    if (steady && wordsEnd) side()
     }
-    if (!details && letterPlace != null && !lettersOnTop) JumpOverlay(letterPlace, hurry, stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, afterTitles)
+    if (!lettersBeside && letterPlace != null && !lettersOnTop) JumpOverlay(letterPlace, hurry, stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, afterTitles)
     }
     // What ⏪ ⏩ (or a number key) just did, for a moment.
     note?.let { (text, at) ->

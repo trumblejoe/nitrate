@@ -109,7 +109,9 @@ internal fun TitleGrid(
     gridDetails: Boolean? = null,
 ) {
     val prefs = LocalDisplayPrefs.current
-    val details = gridDetails ?: prefs.tvGridDetails
+    val steady = view == BrowseView.STEADY
+    val wordsEnd = dev.nitrate.core.pages.Steady.listWordsEnd(prefs)
+    val details = !steady && (gridDetails ?: prefs.tvGridDetails)
     var columns by remember { androidx.compose.runtime.mutableIntStateOf(chosenColumns ?: view.defaultColumns(music)) }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -146,8 +148,22 @@ internal fun TitleGrid(
             cutout = shown?.takeIf { details }?.let(repository::clearArtUrl), cutoutOwner = shown?.takeIf { it.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART }?.let { dev.nitrate.core.themes.themeOwnerId(it) },
             cutoutBottom = dev.nitrate.tv.ui.effects.GridCutoutBottom, plain = !details)
         val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK.takeIf { details }
-        if (backdropChoice?.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)
-        Column(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+        val wholeArtwork = backdropChoice?.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null
+        if (wholeArtwork) GridShade(details)
+        if (steady && !wholeArtwork) SteadyCorner(backdropUrl, wordsEnd)
+        // Steady: the words and artwork down one side, the page's name over them, the posters beside.
+        val side: @Composable () -> Unit = {
+            SteadySide(repository, shown, if (shown != null) dev.nitrate.tv.ui.components.rowCaptionLabel(label, shownIndex + 1, list.size) else label, wordsEnd, header = wrappedBar, buttons = {})
+        }
+        val clockRoom = dev.nitrate.tv.ui.components.LocalClockRoom.current
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+        if (steady && !wordsEnd) side()
+        Column(Modifier.weight(1f).fillMaxHeight().then(
+            if (steady) Modifier.padding(
+                top = if (clockRoom > 0.dp && !wordsEnd) SteadyClockRoom else SteadyPostersFoot, bottom = SteadyPostersFoot,
+                start = if (wordsEnd) PagePadding - SteadyPostersSide else 0.dp, end = if (wordsEnd) 0.dp else PagePadding - SteadyPostersSide,
+            ) else Modifier,
+        ).onPreviewKeyEvent { e ->
             when {
                 // ▲ from the first row: to the bar's buttons (scrolled back into sight first), not whichever tab is above.
                 upTo != null && e.key == Key.DirectionUp && e.type == KeyEventType.KeyDown && focusedIndex in 0 until columns -> {
@@ -164,7 +180,7 @@ internal fun TitleGrid(
                 else -> false
             }
         }) {
-            wrappedBar()
+            if (!steady) wrappedBar()
             if (details) {
                 val tall = prefs.tvCaptionSize == dev.nitrate.core.pages.CaptionSize.NORMAL
                 Box(Modifier.fillMaxWidth().height(if (tall) 156.dp else 112.dp).padding(start = PagePadding, end = PagePadding, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
@@ -176,8 +192,8 @@ internal fun TitleGrid(
             } else if (view == BrowseView.GRID && !music) FocusedTitleLine(shown, PagePadding)
             val aspect = if (view == BrowseView.LIST) null else if (music) 1f else if (view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
             WholeRows(
-                grid, prefs.tvCardSpacing.dp, chosenColumns, view.defaultColumns(music), aspect, PagePadding,
-                peek = if (details) 0.dp else NextRowPeek,
+                grid, prefs.tvCardSpacing.dp, chosenColumns, view.defaultColumns(music), aspect, if (steady) SteadyPostersSide else PagePadding,
+                peek = if (details || steady) 0.dp else NextRowPeek,
                 autoRows = if (view == BrowseView.GRID && !details) 2 else null, choices = view.columnChoices,
                 onColumns = { columns = it },
             ) { spacing, gridSize, side, gridColumns, foot, across ->
@@ -201,7 +217,7 @@ internal fun TitleGrid(
                             else {
                                 val artwork = view == BrowseView.ARTWORK && !music
                                 // As the All tab: posters bare under the line or details; artwork and album covers with their words.
-                                val words = artwork || music
+                                val words = artwork || (music && !steady)
                                 MediaCard(
                                     item = item,
                                     title = item.displayTitle.takeIf { words },
@@ -219,6 +235,8 @@ internal fun TitleGrid(
                     }
                 }
             }
+        }
+        if (steady && wordsEnd) side()
         }
     }
 }

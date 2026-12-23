@@ -1034,6 +1034,92 @@ class TvScreenshotTest {
                 }
             }
         }
+    /** The All list in the Steady frame: opens on its first title, three whole rows beside the words, and everything reachable: the buttons, the page's name, the letters. */
+    private fun steadyList(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs = rowsLibrary, options: dev.nitrate.core.pages.BrowseOptions = dev.nitrate.core.pages.BrowseOptions(), rows: Int = 3, art: String? = null, act: () -> Unit = {}) =
+        shoot("tv-steady-list$name", setup = { c ->
+            c.displaySettings.savePrefs("user-1", prefs)
+            c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(
+                dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL), dev.nitrate.core.pages.LibraryTab("recommended", dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED),
+            ))
+            c.displaySettings.saveView("user-1", "browse/lib-movies", options.copy(view = dev.nitrate.core.pages.BrowseView.STEADY))
+        }, act = {
+            settle(1_500)
+            check(focusedHasText("Arclight")) { "the page opens on its first title; focused: ${focusedNodes()}" }
+            val posters = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+                .map { it.boundsInRoot }.filter { it.width in 110f..400f && it.height > it.width * 1.3f && it.bottom <= 1080f }
+            check(posters.map { it.top.toInt() / 20 }.distinct().size == rows) { "$rows whole rows of posters: $posters" }
+            act()
+        }) { c ->
+            val server = androidx.compose.runtime.remember {
+                if (art == null) c.server else object : dev.nitrate.core.MediaServer by c.server { override fun backdropUrl(item: MediaItem): String? = art }
+            }
+            WithMenu(c) {
+                dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-movies"), overlay = false) { insets ->
+                    dev.nitrate.tv.ui.library.LibraryScreen(server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}, insets = insets)
+                }
+            }
+        }
+    @Test fun librarySteady() = steadyList("") {
+        press("right", "right", "down"); settle(600)
+        check(shows("Matte Box")) { "the words follow focus" }
+    }
+    @Test fun librarySteadyKeys() = steadyList("-keys") {
+        press("left"); settle(500)
+        check(focusedHasText("Sort & filter")) { "Left off the posters reaches the buttons; focused: ${focusedNodes()}" }
+        press("right"); settle(300)
+        check(focusedHasText("Steady")) { "then the view; focused: ${focusedNodes()}" }
+        press("up"); settle(600)
+        check(focusedNodes().toString().contains("Movies, All")) { "Up from the buttons is the page's name; focused: ${focusedNodes()}" }
+        press("down"); settle(600)
+        check(focusedHasText("Sort & filter")) { "Down from it, the buttons; focused: ${focusedNodes()}" }
+        press("right", "right"); settle(500)
+        check(focusedHasText("Arclight")) { "Right again, back on the poster left; focused: ${focusedNodes()}" }
+        press("up"); settle(500)
+        check(focusedHasText("Sort & filter")) { "Up from the top row reaches the buttons too; focused: ${focusedNodes()}" }
+        press("right", "right", "back"); settle(500)
+        check(focusedHasText("A") && !focusedHasText("Arclight")) { "Back goes to the letters; focused: ${focusedNodes()}" }
+    }
+    @Test fun librarySteadyRight() = steadyList("-right", rowsLibrary.copy(tvCaptionCorner = dev.nitrate.core.pages.CaptionCorner.BOTTOM_RIGHT))
+    /** Bright, busy artwork in the corner: the page's name and the words still read. */
+    @Test fun librarySteadyBright() = steadyList("-bright", art = busyArt())
+    @Test fun librarySteadyEasy() = steadyList("-easy", rowsLibrary.copy(easyMode = true))
+    @Test fun librarySteadyPaper() = steadyList("-paper", rowsLibrary.copy(appTheme = dev.nitrate.core.look.AppTheme.PAPER, tvLetterBar = dev.nitrate.core.pages.LetterBarPlace.LEFT))
+    @Test fun librarySteadyClock() = steadyList("-clock", rowsLibrary.copy(tvClock = true, tvLetterBar = dev.nitrate.core.pages.LetterBarPlace.TOP))
+    @Test fun librarySteadyDateAdded() = steadyList("-added", options = dev.nitrate.core.pages.BrowseOptions(sort = dev.nitrate.core.pages.QuerySort.DATE_ADDED, descending = true))
+
+    /** With filters on, and ▼ off the buttons. */
+    @Test fun librarySteadyFilters() = steadyList("-filters", options = dev.nitrate.core.pages.BrowseOptions(
+        watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, genres = listOf("Drama"), tags = listOf("noir"),
+    )) {
+        press("left"); settle(400)
+        check(focusedHasText("Sort & filter")) { "focused: ${focusedNodes()}" }
+        press("down"); settle(400)
+        check(focusedHasText("Arclight")) { "Down past the buttons goes back to the poster left, not across to the letters; focused: ${focusedNodes()}" }
+    }
+    /** ⏩ in and out of Steady: the titles stay, and focus is never lost. */
+    @Test fun librarySteadyChangesView() = steadyList("-changes") {
+        press("ff"); settle(1_500)
+        check(somethingFocused()) { "the next view has focus" }
+        press("rw"); settle(1_500)
+        check(shows("Steady") && somethingFocused()) { "and back; focused: ${focusedNodes()}" }
+    }
+    /** Another tab (Collections) in the same frame. */
+    @Test fun librarySteadyCollections() {
+        val tab = dev.nitrate.core.pages.LibraryTab("collections", dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS)
+        shoot("tv-steady-list-collections", setup = { c ->
+            c.displaySettings.savePrefs("user-1", rowsLibrary)
+            c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(tab, dev.nitrate.core.pages.LibraryTab("recommended", dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED)))
+            c.displaySettings.saveView("user-1", "browse/lib-movies/collections", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.STEADY))
+        }, act = {
+            press("down"); settle(500)
+            press("left"); settle(300); press("up"); settle(400)
+            check(focusedHasDescription("Movies, Collections")) { "the page's name is reachable; focused: ${focusedNodes()}" }
+            press("down"); settle(500)
+            check(shows("Collections  ·  1 / 2")) { "the quiet line names the tab" }
+            check(!focusedHasDescription("Movies, Collections") && somethingFocused()) { "and Down goes back; focused: ${focusedNodes()}" }
+        }) { c -> MoviesWithMenu(c) }
+    }
+
     @Test fun postersFirstEasy() = postersFirstShot("easy", rowsLibrary.copy(easyMode = true))
     @Test fun postersFirstPaper() = postersFirstShot("paper", rowsLibrary.copy(appTheme = dev.nitrate.core.look.AppTheme.PAPER))
     @Test fun postersFirstLettersLeft() = postersFirstShot("letters-left", rowsLibrary.copy(tvLetterBar = dev.nitrate.core.pages.LetterBarPlace.LEFT))

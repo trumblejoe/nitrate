@@ -2709,6 +2709,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="bv_panes">Panes</string>
     <string name="bv_pavement">Pavement</string>
     <string name="bv_composition">Composition</string>
+    <string name="bv_steady">Steady</string>
     <!-- Library filters and sorts -->
     <string name="pg_favorites">Favourites</string>
     <string name="pg_year_from">%1$s on</string>

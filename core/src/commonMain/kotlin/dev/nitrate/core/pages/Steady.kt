@@ -30,6 +30,19 @@ object Steady {
     const val WORDS_SHADE_AT = 0.6f
 
     /**
+     * A list of titles in the frame ([BrowseView.STEADY]): its artwork is small, in the corner over the words, as
+     * the posters have the rest: its share of the screen, and how much of it is kept (where, how much) down and across.
+     * It's fainter along the top, under the page's name, and nearly gone where the words start.
+     */
+    const val CORNER_WIDE = 0.44f
+    const val CORNER_TALL = 0.5f
+    val CORNER_DOWN = listOf(0f to 0.3f, 0.3f to 0.9f, 0.5f to 0.85f, 0.8f to 0.16f, 1f to 0f)
+    val CORNER_ACROSS = listOf(0f to 0.85f, 0.4f to 1f, 0.75f to 0.4f, 0.92f to 0f)
+
+    /** The side a list of titles keeps its words on (true: the right, as the page's caption corner says). */
+    fun listWordsEnd(prefs: DisplayPrefs): Boolean = prefs.tvCaptionCorner == CaptionCorner.BOTTOM_RIGHT || prefs.tvCaptionCorner == CaptionCorner.TOP_RIGHT
+
+    /**
      * The side a page of rows keeps its words on (true: the right), or null where the page isn't in the Steady
      * frame: another arrangement, or a caption corner or row position chosen that the frame has no room for
      * (it's then laid out as rows one at a time, the caption keeping to one side).

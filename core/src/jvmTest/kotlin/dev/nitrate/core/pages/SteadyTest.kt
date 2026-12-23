@@ -45,4 +45,18 @@ class SteadyTest {
         assertEquals(PageArrangement.FULL_ART, DisplayPrefs().tvArrangement)
         assertTrue(LayoutPreset.matching(LayoutPreset.STEADY.look) == LayoutPreset.STEADY)
     }
+
+    @Test fun aListInTheFrameIsAGridOnTheTvOnly() {
+        assertEquals(false, BrowseView.STEADY.isShow)
+        assertEquals(true, BrowseView.STEADY.tvOnly)
+        assertEquals(5, BrowseView.STEADY.defaultColumns(music = false))
+        // The drawn views are still shown one title at a time.
+        assertEquals(true, BrowseView.COMPOSITION.isShow)
+        assertEquals(true, BrowseView.BOUNCE.isShow)
+    }
+
+    @Test fun aListsWordsFollowTheCaptionsSide() {
+        assertEquals(false, Steady.listWordsEnd(DisplayPrefs()))
+        assertEquals(true, Steady.listWordsEnd(DisplayPrefs(tvCaptionCorner = CaptionCorner.BOTTOM_RIGHT)))
+    }
 }

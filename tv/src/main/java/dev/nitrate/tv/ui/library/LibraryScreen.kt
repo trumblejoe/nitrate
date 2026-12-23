@@ -337,7 +337,7 @@ private fun CollectionsGrid(
     }
     // As the All tab: the page theme and the focused collection behind, Home's cards, the same grid.
     TitleGrid(
-        list, view, columns, repository, lib.name,
+        list, view, columns, repository, tabName,
         bar = { Box(Modifier.fillMaxWidth()) { tabs() } },
         upTo = null, onOpen = onOpen, onPlay = onPlay, empty = empty, gridDetails = options.gridDetails,
     )

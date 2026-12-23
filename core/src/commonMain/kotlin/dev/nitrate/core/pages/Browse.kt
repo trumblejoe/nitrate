@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 /**
  * How a library's All view lays titles out. [tvOnly] views need the TV's own screen (the phone shows
  * its grid instead); [shared] ones are drawn by the shared `:show-views` module on every app. Both are
- * show views ([isShow]): one title chosen at a time, not a grid. New entries go at the end (saved by name;
+ * show views ([isShow]): one title chosen at a time, not a grid (but [STEADY], a grid). New entries go at the end (saved by name;
  * an older app reads one it doesn't know as Posters).
  */
 enum class BrowseView(val label: Words, val tvOnly: Boolean = false, val columnChoices: IntRange = IntRange.EMPTY, val shared: Boolean = false) {
@@ -46,16 +46,19 @@ enum class BrowseView(val label: Words, val tvOnly: Boolean = false, val columnC
     /** Posters lying in a street in low sun; each peels up as you reach it and blows away as you pass. */
     PAVEMENT(words("bv_pavement"), shared = true),
     /** A page of titles laid out on a composition ([BrowseOptions.composition], per list), sizes following the sort. */
-    COMPOSITION(words("bv_composition"), shared = true);
+    COMPOSITION(words("bv_composition"), shared = true),
+    /** Posters down one side, the focused title's words and artwork always in the same place on the other (core `Steady`). A grid, on the TV only. */
+    STEADY(words("bv_steady"), tvOnly = true, columnChoices = 3..7);
 
-    /** One title chosen at a time (not a grid): a TV-only or a shared view. */
-    val isShow: Boolean get() = tvOnly || shared
+    /** One title chosen at a time (not a grid, which has columns to choose): a TV-only or a shared view. */
+    val isShow: Boolean get() = (tvOnly || shared) && columnChoices.isEmpty()
 
     /** The grid's own column count (album covers are square, so fit more). */
     fun defaultColumns(music: Boolean): Int = when (this) {
         GRID -> if (music) 6 else 7
         ARTWORK -> if (music) 6 else 4
         LIST -> 2
+        STEADY -> 5
         else -> 7
     }
 }

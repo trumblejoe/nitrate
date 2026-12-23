@@ -456,7 +456,7 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
     }
     // The plain grids: posters first, or details and artwork (this section's own, else the Default Layout's).
     val details = choice.onGridDetails
-    if (choice.rows != true && !choice.view.isShow && details != null) item {
+    if (choice.rows != true && !choice.view.isShow && choice.view != dev.nitrate.core.pages.BrowseView.STEADY && details != null) item {
         val default = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvGridDetails
         val on = choice.gridDetails ?: default
         val chosen = if (on) stringResource(R.string.customize_panel_layout_details) else stringResource(R.string.customize_panel_layout_posters)
