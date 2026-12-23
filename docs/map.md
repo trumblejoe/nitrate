@@ -51,7 +51,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Customize a page** (on the page only; Display says so) | Menu stop "Customize this page"; hold OK on any card | The sliders at the top of Home, a library or your own page (on a full list: Sort & filter → View); "Edit sections"; Library tab "Arrange" (the libraries' order) |
 | **Saved layouts** | Customize → This page → "Save this layout as…"; Look → "Your layouts"; Settings → Display → Default layout → Look | (No page layouts) |
 | **Row editor** ("Edit rows" everywhere) | Customize → "Edit rows"; a row's dialog → "Edit rows"; a section's choices → "Edit rows" | Customize → "Edit rows"; a section's "Edit rows" in Edit sections |
-| **Menu stops** | Settings → Display → Menu stops; Customize → Main menu | (No menu) |
+| **Menu stops** | Settings → Display → Menu stops | (No menu) |
 | **Movie night** | Menu stop "Movie night" | Library tab card "Movie night" or "Movie night with …"; the "asked" prompt |
 | **Browse more** | Movie night → Browse more | Movie night → Browse more |
 | **Watch groups list** (with "Watch something with someone" and "Invites and privacy") | Menu stop "Watch groups" (two or more groups) | Home's Watching together heading → "Group pages" (two or more) |

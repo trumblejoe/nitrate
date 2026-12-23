@@ -2239,34 +2239,32 @@ class TvScreenshotTest {
      * box), none of which is on This page. Composition's pattern is this list's own, on This page
      * under the view.
      */
-    @Test fun customizeEverywhere() {
+    @Test fun customizeLinksToEveryPage() {
         var picked: dev.nitrate.core.pages.Composition? = null
+        var opened: dev.nitrate.core.settings.SettingsPlace? = null
+        var closed = false
         shoot("tv-customize-everywhere", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
         settle(800)
         check(!shows("Your display profile") && !shows("Clock")) { "This page holds only this page's choices" }
         check(shows("Pattern") && shows(dev.nitrate.testing.sayEnglish(dev.nitrate.core.pages.Composition.SPIRAL.label))) { "Composition's pattern sits under the view, for this list" }
         compose.onNode(androidx.compose.ui.test.hasText(dev.nitrate.testing.sayEnglish(dev.nitrate.core.pages.Composition.SPIRAL.label)).and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.runOnIdle { check(picked == dev.nitrate.core.pages.Composition.SPIRAL) { "choosing a pattern saves it for this list" } }
-        // Up to the tabs (it opened on This section, the list's view), then along them to Everywhere, the last.
-        check(shows("This section")) { "a library's page has This section" }
-        val tabs = listOf("This section", "This page", "Main menu", "Everywhere")
+        // Up to the tabs (it opened on This section, the list's view), then along them to the way to Settings.
+        val tabs = listOf("This section", "This page", "Every page")
         repeat(8) { if (tabs.none { focusedHasText(it) }) press("up") }
         check(tabs.any { focusedHasText(it) }) { "up reaches the tabs; focused: ${focusedNodes()}" }
-        repeat(4) { if (!focusedHasText("Everywhere")) press("right") }
+        repeat(4) { if (!focusedHasText("Every page")) press("right") }
         settle(400)
-        check(focusedHasText("Everywhere")) { "Everywhere is the last tab, after This page and Main menu; focused: ${focusedNodes()}" }
-        // The tabs slide sideways: Everywhere keeps its size (it was squeezed into a sliver) and is in sight.
-        val tab = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
-        check(tab.width > tab.height && tab.right <= 1920f) { "Everywhere is a whole, wide tab in sight: $tab" }
-        press("ok")
-        settle(600)
-        check(!shows("Every library") && !shows("Composition's pattern")) { "nothing about a library's views is everywhere" }
-        repeat(12) { if (!shows("Clock")) { press("down"); settle(150) } }
-        check(shows("Your display profile") && shows("What's shown") && shows("Clock")) { "the display profile's choices" }
+        check(focusedHasText("Every page")) { "Every page comes last; focused: ${focusedNodes()}" }
+        check(!shows("Main menu") && !shows("Everywhere")) { "what every page shares is in Settings only" }
+        press("ok"); settle(600)
+        check(opened == dev.nitrate.core.settings.SettingsPlace.DISPLAY && closed) { "it closes the panel and opens Settings → Display: $opened" }
     }) { c ->
         val view = dev.nitrate.tv.ui.pages.TabViewChoice("All", rows = null, view = dev.nitrate.core.pages.BrowseView.COMPOSITION, columns = null, onRows = {}, onView = {}, onColumns = {}, onComposition = { picked = it })
         WithMenu(c) {
-            dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.library("lib-movies"), dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE), view = view) {}
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalOpenSettings provides { opened = it }) {
+                dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.library("lib-movies"), dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE), view = view) { closed = true }
+            }
         }
     }
     }
@@ -2293,25 +2291,6 @@ class TvScreenshotTest {
                 gridDetails = details, onGridDetails = { saved = it; details = it })
             WithMenu(c) {
                 dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.library("lib-movies"), dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE), view = view) {}
-            }
-        }
-    }
-
-    /** Customize → Main menu: the menu's kind, side, black menu and Menu stops, the same as Settings → Display's. */
-    @Test fun customizeMainMenu() {
-        lateinit var container: AppContainer
-        shoot("tv-customize-main-menu", setup = { c -> container = c; c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
-            settle(800)
-            check(shows("Black menu") && shows("Menu stops")) { "the main menu's settings" }
-            repeat(8) { if (!focusedHasText("Black menu")) { press("down"); settle(150) } }
-            press("ok")
-            var stored = runBlocking { container.displaySettings.prefs("user-1").first() }
-            repeat(30) { if (!stored.tvMenuBlack) { settle(200); stored = runBlocking { container.displaySettings.prefs("user-1").first() } } }
-            check(stored.tvMenuBlack) { "Black menu is saved from Customize" }
-        }) { c ->
-            WithMenu(c) {
-                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
-                dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.MENU)) {}
             }
         }
     }
@@ -4644,6 +4623,35 @@ class TvScreenshotTest {
         check(shows("A film magazine.")) { "the focused style is described beside its preview" }
     }) { c -> DisplaySettingsScreen(c) }
 
+    /** Steady from the picker: Home and a library set up on their own are asked about; saying yes gives them it, keeping the theme, the menu and the library's sort. */
+    @Test fun stylePickSteadyEverywhere() {
+        lateinit var c0: AppContainer
+        shoot("tv-style-steady-ask", { c ->
+            c0 = c
+            c.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER, tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT,
+                pageLooks = mapOf(PageKeys.HOME to dev.nitrate.core.pages.PageLook(arrangement = dev.nitrate.core.pages.PageArrangement.STACKED))))
+            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(sort = dev.nitrate.core.pages.QuerySort.DATE_ADDED, view = dev.nitrate.core.pages.BrowseView.LIST))
+        }, act = {
+            press("ok"); settle(400)
+            repeat(12) { if (!focusedHasText("Steady")) press("down") }
+            check(focusedHasText("Steady")) { "Steady is among the styles; focused: ${focusedNodes()}" }
+            check(shows("Your theme and menu stay as they are")) { "and says what it keeps" }
+            compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-style-picker-steady.png")
+            press("ok"); settle(800)
+            check(shows("Use Steady on these too?") && shows("Home · Movies")) { "Home and Movies are asked about" }
+            compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-style-steady-question.png")
+            check(focusedHasText("Use Steady everywhere")) { "focused: ${focusedNodes()}" }
+            press("ok")
+            fun now() = runBlocking { c0.displaySettings.prefs("user-1").first() to c0.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
+            waitFor { now().let { (p, v) -> p.pageLooks.isEmpty() && v.view == dev.nitrate.core.pages.BrowseView.STEADY } }
+            val (p, v) = now()
+            check(p.style == dev.nitrate.core.pages.AppStyle.STEADY && p.appTheme == dev.nitrate.core.look.AppTheme.PAPER && p.tvMenu == dev.nitrate.core.pages.TvMenuStyle.LEFT) { "theme and menu kept: $p" }
+            check(v.sort == dev.nitrate.core.pages.QuerySort.DATE_ADDED) { "the library keeps its sort" }
+            settle(400)
+            check(focusedHasText("Steady") && !focusedHasText("change")) { "the Style line has focus and lists no changes; focused: ${focusedNodes()}" }
+        }) { c -> DisplaySettingsScreen(c) }
+    }
+
     /** Turning Easy mode on suggests Soft, once, with its preview; it never switches by itself. */
     @Test fun easyModeSuggestsSoft() = shoot("tv-style-easy-suggestion", { c ->
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.Styles.pick(DisplayPrefs(), dev.nitrate.core.pages.AppStyle.GLASS))
@@ -6462,6 +6470,25 @@ class TvScreenshotTest {
         }
         compose.onAllNodesWithText("How it plays").onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-details-more.png")
+    }
+
+    /** More says how details pages look and leads to where that's chosen; not in Easy mode. */
+    @Test fun detailsMorePageLook() {
+        var opened: dev.nitrate.core.settings.SettingsPlace? = null
+        shoot("tv-details-more-look", setup = { c -> c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.STEADY.style)) }, act = {
+            compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("More")), useUnmergedTree = true)
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(500)
+            repeat(8) { if (!focusedHasText("Look of details pages")) press("down") }
+            check(focusedHasText("Look of details pages") && focusedHasText("Steady")) { "the look in use is said; focused: ${focusedNodes()}" }
+            compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-details-more-look-list.png")
+            press("ok"); settle(400)
+            check(opened == dev.nitrate.core.settings.SettingsPlace.DISPLAY_DETAILS) { "it opens the details pages' settings: $opened" }
+        }) { c ->
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalOpenSettings provides { opened = it }) {
+                dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) })
+            }
+        }
     }
 
     /**

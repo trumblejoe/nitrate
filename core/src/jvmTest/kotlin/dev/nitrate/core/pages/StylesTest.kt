@@ -17,8 +17,8 @@ class StylesTest {
     }
 
     @Test fun `every style is its own theme and differs from the others`() {
-        AppStyle.entries.forEach { assertEquals(it.theme, it.settings.appTheme) }
-        assertEquals(AppTheme.entries.toSet(), AppStyle.entries.map { it.theme }.toSet())
+        AppStyle.entries.filter { it != AppStyle.STEADY }.forEach { assertEquals(it.theme, it.settings.appTheme) }
+        assertEquals(AppTheme.entries.toSet(), AppStyle.entries.mapNotNull { it.theme }.toSet())
         val looks = AppStyle.entries.map { s -> StyleSetting.entries.map { it.read(s.settings) } }
         assertEquals(looks.size, looks.toSet().size)
     }
@@ -70,6 +70,26 @@ class StylesTest {
         val row = dev.nitrate.core.rows.MediaRow("home/latest/a", dev.nitrate.core.words.Words.plain("Latest"), emptyList(), dev.nitrate.core.rows.RowDisplay())
         assertEquals(dev.nitrate.core.rows.RowStyle.POSTER, MobileHome.LARGE_TITLE.display(row).style)
         assertEquals(dev.nitrate.core.rows.RowStyle.WIDE, MobileHome.ARTWORK_ROWS.display(row).style)
+    }
+
+    @Test fun `Steady sets Home, libraries and details pages, and keeps the theme and menu`() {
+        val mine = DisplayPrefs(appTheme = AppTheme.PAPER, tvMenu = TvMenuStyle.LEFT, tvRailStays = true)
+        val picked = Styles.pick(mine, AppStyle.STEADY)
+        assertEquals(PageArrangement.STEADY, picked.tvArrangement)
+        assertEquals(DetailsLook.STEADY.style, picked.detailsStyle)
+        assertEquals(BrowseView.STEADY, picked.libraryView)
+        assertEquals(AppTheme.PAPER, picked.appTheme)
+        assertEquals(TvMenuStyle.LEFT, picked.tvMenu)
+        assertTrue(picked.tvRailStays)
+        // Another theme or menu later is no change against it, and its layout is the Look of the same name.
+        assertTrue(Styles.state(picked.copy(appTheme = AppTheme.SOFT, tvMenu = TvMenuStyle.TOP), tv = true).changes.isEmpty())
+        assertEquals(LayoutPreset.STEADY.look, PageLooks.defaults(picked, "home"))
+    }
+
+    @Test fun `a library shown in a view of its own is a change, on the TV`() {
+        val picked = Styles.pick(DisplayPrefs(), AppStyle.STEADY)
+        val views = mapOf("films" to setOf(BrowseView.GRID, BrowseView.STEADY), "shows" to setOf(BrowseView.STEADY))
+        assertEquals(listOf<StyleChange>(StyleChange.Library("films")), Styles.state(picked, tv = true, views).changes)
     }
 
     @Test fun `any Classic details page is Classic, whatever parts it keeps for later`() {

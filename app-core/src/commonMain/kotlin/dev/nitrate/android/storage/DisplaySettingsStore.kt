@@ -199,6 +199,28 @@ class DisplaySettingsStore(
     suspend inline fun <reified T> saveView(userId: String, pageKey: String, value: T) =
         saveRaw(userId, VIEW + pageKey, json.encodeToString(value))
 
+    /**
+     * The views chosen in each library, by its id (its All list and its other lists alike; `browse/<library>…`),
+     * in the profile this device uses. A library where nothing was chosen isn't there: it follows the style.
+     */
+    fun libraryViews(userId: String): Flow<Map<String, Set<dev.nitrate.core.pages.BrowseView>>> = store.data.map { prefs ->
+        libraryLists(prefs, userId).entries.groupBy({ it.key.removePrefix(LIBRARY_LISTS).substringBefore('/') }, { it.value.view }).mapValues { it.value.toSet() }
+    }
+
+    /** Shows [libraries]' lists in [view]; their sort, filters and columns stay. */
+    suspend fun useLibraryView(userId: String, libraries: Set<String>, view: dev.nitrate.core.pages.BrowseView) {
+        libraryLists(store.data.first(), userId).forEach { (key, options) ->
+            if (key.removePrefix(LIBRARY_LISTS).substringBefore('/') in libraries) saveView(userId, key, options.copy(view = view))
+        }
+    }
+
+    private fun libraryLists(prefs: Preferences, userId: String): Map<String, dev.nitrate.core.pages.BrowseOptions> {
+        val start = DisplayProfiles.scoped(activeId(prefs, userId), VIEW + LIBRARY_LISTS)
+        return entries(prefs, userId).filterKeys { it.startsWith(start) }.mapNotNull { (name, raw) ->
+            runCatching { json.decodeFromString<dev.nitrate.core.pages.BrowseOptions>(raw) }.getOrNull()?.let { LIBRARY_LISTS + name.removePrefix(start) to it }
+        }.toMap()
+    }
+
     /** Entries whose names start with [start] (shared ones, such as trips), by name. */
     fun entriesStartingWith(userId: String, start: String): Flow<Map<String, String>> =
         store.data.map { prefs -> entries(prefs, userId).filterKeys { it.startsWith(start) } }
@@ -356,6 +378,7 @@ class DisplaySettingsStore(
     internal companion object {
         const val ROWS = "rows"
         const val VIEW = "view:"
+        private const val LIBRARY_LISTS = "browse/"
         const val LAYOUT = "layout:"
         const val PAGES = "pages"
         const val TABS = "tabs:"

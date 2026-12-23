@@ -14,12 +14,13 @@ import kotlinx.serialization.Serializable
 /**
  * A complete look (`docs/features/styles.md`): one choice that sets the theme and every layout that goes
  * with it, so the pages look the way the theme was designed. One per theme, named after it (each app words
- * the name as it words the theme). Picking one sets only [StyleSetting]s; what pages show, spoilers, chat,
+ * the name as it words the theme), and [STEADY], a layout with a name of its own ([label]) that goes with any
+ * theme: it leaves the user's theme, accent and menu alone ([sets]). Picking one sets only [StyleSetting]s; what pages show, spoilers, chat,
  * effects and Easy mode are never touched, and pages with a layout of their own ([DisplayPrefs.pageLooks])
  * keep it, listed among the changes. [GLASS] is exactly the settings' defaults.
  */
 @Serializable
-enum class AppStyle(val theme: AppTheme, val detail: Words) {
+enum class AppStyle(val theme: AppTheme?, val detail: Words, val label: Words? = null) {
     GLASS(AppTheme.GLASS, words("style_glass_detail")),
     MARQUEE(AppTheme.MARQUEE, words("style_marquee_detail")),
     EDITORIAL(AppTheme.EDITORIAL, words("style_editorial_detail")),
@@ -29,10 +30,14 @@ enum class AppStyle(val theme: AppTheme, val detail: Words) {
     VELVET(AppTheme.VELVET, words("style_velvet_detail")),
     ARCHIVE(AppTheme.ARCHIVE, words("style_archive_detail")),
     POSTER_BOARD(AppTheme.POSTER_BOARD, words("style_poster_board_detail")),
-    SOFT(AppTheme.SOFT, words("style_soft_detail"));
+    SOFT(AppTheme.SOFT, words("style_soft_detail")),
+    STEADY(null, words("style_steady_detail"), label = words("style_steady"));
+
+    /** Whether this style has a say in [setting] (else it stays the user's, and is never a change). */
+    fun sets(setting: StyleSetting): Boolean = theme != null || setting !in THEME_AND_MENU
 
     /** The style's own settings, on top of [prefs] (everything a style leaves alone stays as it is). */
-    fun settle(prefs: DisplayPrefs): DisplayPrefs = StyleSetting.entries.fold(prefs) { p, s -> s.write(p, settings) }
+    fun settle(prefs: DisplayPrefs): DisplayPrefs = StyleSetting.entries.filter { sets(it) }.fold(prefs) { p, s -> s.write(p, settings) }
 
     /** Every [StyleSetting] as this style has it (on the defaults, so [GLASS] is exactly them). */
     val settings: DisplayPrefs by lazy {
@@ -88,12 +93,16 @@ enum class AppStyle(val theme: AppTheme, val detail: Words) {
                 tvCaptionCorner = CaptionCorner.BOTTOM_LEFT, tvCardSpacing = CardSpacing.ROOMY, cardTitles = CardTitles.ALWAYS,
                 seasonLayout = SeasonLayout.TIMELINE,
             )
-        }.copy(appTheme = theme)
+            // Home's layout as the Look of the same name has it, so Look reads Steady too.
+            STEADY -> PageLooks.applyEverywhere(d, LayoutPreset.STEADY).copy(detailsStyle = DetailsLook.STEADY.style, libraryView = BrowseView.STEADY)
+        }.let { if (theme != null) it.copy(appTheme = theme) else it }
     }
 
     companion object {
         /** The style Easy mode suggests (once: [StyleSuggestion]). */
         val EASY = SOFT
+
+        private val THEME_AND_MENU = setOf(StyleSetting.THEME, StyleSetting.ACCENT, StyleSetting.MENU, StyleSetting.RAIL_STAYS)
     }
 }
 
@@ -201,10 +210,11 @@ enum class StyleSetting(val label: Words, val tvOnly: Boolean = false, val mobil
     fun on(tv: Boolean): Boolean = if (tv) !mobileOnly else !tvOnly
 }
 
-/** Something changed since the style was picked: a setting, or a page with a layout of its own ([pageKey]). */
+/** Something changed since the style was picked: a setting, a page with a layout of its own ([Page.pageKey]), or a library shown in a view of its own. */
 sealed interface StyleChange {
     data class Setting(val setting: StyleSetting) : StyleChange
     data class Page(val pageKey: String) : StyleChange
+    data class Library(val libraryId: String) : StyleChange
 }
 
 /** Where the user stands: their style and what they've changed since, or [style] null for "Your own". */
@@ -214,12 +224,16 @@ object Styles {
     /** [prefs] with [style] picked: its settings, and pages with a layout of their own kept (listed as changes). */
     fun pick(prefs: DisplayPrefs, style: AppStyle): DisplayPrefs = style.settle(prefs).copy(style = style)
 
-    /** The user's style and what differs from it on this app ([tv]: the TV's own settings count too). */
-    fun state(prefs: DisplayPrefs, tv: Boolean): StyleState {
+    /**
+     * The user's style and what differs from it on this app ([tv]: the TV's own settings count too).
+     * [libraryViews]: the views chosen in each library (by its id), kept apart from [prefs].
+     */
+    fun state(prefs: DisplayPrefs, tv: Boolean, libraryViews: Map<String, Set<BrowseView>> = emptyMap()): StyleState {
         val style = prefs.style ?: return StyleState(null, emptyList())
-        val settings = StyleSetting.entries.filter { it.on(tv) && it.read(prefs) != it.read(style.settings) }.map { StyleChange.Setting(it) }
+        val settings = StyleSetting.entries.filter { style.sets(it) && it.on(tv) && it.read(prefs) != it.read(style.settings) }.map { StyleChange.Setting(it) }
         val pages = if (tv) prefs.pageLooks.filterValues { !it.isEmpty }.keys.sorted().map { StyleChange.Page(it) } else emptyList()
-        return StyleState(style, settings + pages)
+        val libraries = libraryViews.filterValues { views -> views.any { it != style.settings.libraryView } }.keys.sorted().map { StyleChange.Library(it) }
+        return StyleState(style, settings + pages + libraries)
     }
 
     /** [change] put back as the style has it. */
@@ -228,6 +242,8 @@ object Styles {
         return when (change) {
             is StyleChange.Setting -> change.setting.write(prefs, style.settings)
             is StyleChange.Page -> prefs.copy(pageLooks = prefs.pageLooks - change.pageKey)
+            // Kept with the library, not here: `DisplaySettingsStore.useLibraryView`.
+            is StyleChange.Library -> prefs
         }
     }
 

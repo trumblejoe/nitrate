@@ -9,16 +9,19 @@ theme. A style sets them together.
 
 - Settings → Display opens on Style (both apps). Picking one shows it first: a small Home and a small film
   page drawn in it (show-views `look/StylePreview`, pictures only), with its name and what it's like. On TV the
-  picker takes the screen (the ten down the left, the focused one previewed on the right; OK uses it, Back
-  leaves unchanged); on the phone, tablet, iPhone and Windows the ten are a sheet, a tap uses one.
+  picker takes the screen (the styles down the left, the focused one previewed on the right; OK uses it, Back
+  leaves unchanged); on the phone, tablet, iPhone and Windows they are a sheet, a tap uses one.
 - Any setting a style sets can still be changed afterwards. The Style line then reads "Glass, with 3
   changes"; the changes are listed under it ("Changed since you picked Glass": each setting with what it is
   now, each with its own Undo), and "Back to Glass" undoes them all. The phone counts only the settings it has
   (the TV's own layouts are set on the TV).
-- Pages with a layout of their own (TV Customize, `DisplayPrefs.pageLooks`) keep it when a style is picked,
-  and are listed among the changes ("Home has its own layout", with Undo); Back to the style clears them too.
-- A library's first view is set by the style only where no view has been chosen in that library
-  (`DisplayPrefs.libraryView`, read by `BrowseViewModel` until the library has saved options of its own).
+- Pages with a layout of their own (TV Customize, `DisplayPrefs.pageLooks`) and libraries with a view of their own
+  keep them when a style is picked, and are listed among the changes ("Home has its own layout", "Movies has its own
+  view", each with Undo); Back to the style clears them too. On TV, picking a style names them and asks at once: Use
+  the style everywhere, or Keep them as they are (`StyleEverywhere`).
+- A library's first view is set by the style (`DisplayPrefs.libraryView`, read by `BrowseViewModel` until the library
+  has saved options of its own; `DisplaySettingsStore.libraryViews`/`useLibraryView` for those that have, their sort,
+  filters and columns kept).
 - Turning Easy mode on suggests Soft once, with its preview (Use Soft / Not now); it never switches by itself,
   and isn't asked again either way (`DisplayPrefs.easyStyleAsked`).
 - Settings a style doesn't set (below) are never touched by picking one.
@@ -30,7 +33,7 @@ Code: core `pages/Styles` (`AppStyle`: each style's settings on the defaults; `S
 sets, read, written back and worded; `Styles.pick`/`state`/`undo`/`reset`; `StyleSuggestion`), held to this
 page by `StylesTest` (Glass is exactly the defaults, every style differs, pages kept, undo, suggestion). TV
 `ui/pages/StyleSettings.kt`, phone mobile-ui `StyleSettings.kt`; screenshot tests TV `styleChanges`,
-`stylePicker`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`, `styleSheet`.
+`stylePicker`, `stylePickSteadyEverywhere`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`, `styleSheet`.
 
 ## What a style sets
 
@@ -57,7 +60,9 @@ Those are about what you want to see, not how it looks.
 
 ## The styles
 
-One per theme, named after it, so there's a single name to learn. Glass, the first and the default, is
+One per theme, named after it, so there's a single name to learn, and Steady, a layout that goes with any theme
+(`AppStyle.theme` null, a `label` of its own): it leaves the theme, accent and menu as they are (`AppStyle.sets`), so
+changing those is never a change against it, and its previews are drawn in the user's theme. Glass, the first and the default, is
 exactly today's defaults: nobody who never changed anything sees a difference.
 
 ### TV pages
@@ -74,6 +79,7 @@ exactly today's defaults: nobody who never changed anything sees a difference.
 | Archive | Stacked rows | Top left, Compact | Along the bottom | Square, Tight spacing, titles always | Bar | Side rail, kept in view |
 | Poster board | Rows one at a time | Top left, Minimal | Along the bottom | Square, Roomy spacing, titles never | Bar | Top bar |
 | Soft | Full art | Bottom left, Normal | Along the bottom | Rounded, Roomy spacing, titles always | Bar | Overlay |
+| Steady | Steady | Bottom left, Normal | Along the bottom | Rounded, Normal spacing, titles by row, Outline focus | Bar | the user's own |
 
 ### Details, show and season pages (every app)
 
@@ -89,6 +95,7 @@ exactly today's defaults: nobody who never changed anything sees a difference.
 | Archive | Classic, with the Catalogue layout (the file's technical details beside the title) | Classic | Classic | List |
 | Poster board | Poster top, Billing title, ratings as rings, cast as faces | Poster and tabs | Poster and grid | Posters |
 | Soft | Drenched poster | Classic | Timeline (large episode pictures) | Posters |
+| Steady | Steady | Classic | Classic | Steady (Posters on the phone) |
 
 ### Why each one
 
@@ -106,10 +113,12 @@ exactly today's defaults: nobody who never changed anything sees a difference.
   the menu always in view, libraries as lists.
 - **Poster board**: pasted-up posters. Posters large, square and spaced out, titles in condensed capitals.
 - **Soft**: gentle, for families and Easy mode. Big pictures, titles always shown, nothing that hides itself.
+- **Steady**: the same calm frame everywhere. The title, its artwork and what to press stay in one place on Home, in
+  libraries and on film pages, in whatever theme the user has.
 
 ## Decided
 
-1. Pages customised by hand keep their own layout when a style is picked, listed as changes.
-2. A style sets a library's first view, only where none has been chosen there.
+1. Pages customised by hand keep their own layout when a style is picked, listed as changes, unless the user says otherwise when asked.
+2. A style sets a library's first view; one chosen there stays unless the user says otherwise when asked.
 3. The pairings above, as drafted.
 4. Easy mode suggests Soft, once; it never switches by itself.

@@ -207,6 +207,7 @@
     <!-- Details: More -->
     <string name="details_more_from_year">From %1$s</string>
     <string name="details_more_how_it_plays">How it plays</string>
+    <string name="details_more_page_look">Look of details pages</string>
     <string name="details_more_group_notes">Group notes</string>
     <string name="details_more_watch_group">Watch group…</string>
     <string name="details_more_add_to_list">Add to a playlist or collection</string>
@@ -1094,10 +1095,15 @@
     <string name="style_changes_heading">Changed since you picked %1$s</string>
     <string name="style_change_line">%1$s: %2$s</string>
     <string name="style_change_page">%1$s has its own layout</string>
+    <string name="style_change_library">%1$s has its own view</string>
+    <string name="style_own_title">Use %1$s on these too?</string>
+    <string name="style_own_detail">You have set these up yourself. They can take the new style, or stay as they are.</string>
+    <string name="style_own_use">Use %1$s everywhere</string>
+    <string name="style_own_keep">Keep them as they are</string>
     <string name="style_undo">Undo</string>
     <string name="style_back_to">Back to %1$s</string>
     <string name="style_pick_heading">Choose a style</string>
-    <string name="style_pick_hint">OK uses this style. Pages you have customised keep their own layout, listed as changes.</string>
+    <string name="style_pick_hint">OK uses this style. You are asked before pages and libraries you have customised change.</string>
     <string name="style_in_use">In use</string>
     <string name="style_easy_title">Use the %1$s style?</string>
     <string name="style_easy_detail">%1$s is made for Easy mode: large pictures, titles always shown and nothing that hides itself. Everything else stays as it is.</string>

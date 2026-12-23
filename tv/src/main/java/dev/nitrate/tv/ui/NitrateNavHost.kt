@@ -292,7 +292,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     }
     ProvideDisplayPrefs(container, userId) {
     NitrateTheme {
-    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides menuCatalog, dev.nitrate.tv.ui.home.LocalStartSection provides startSection, dev.nitrate.tv.ui.home.LocalSwitchTo provides { a -> switchTo = a }) {
+    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalOpenSettings provides { place -> nav.openSettingsPlace(place, container) }, dev.nitrate.tv.ui.home.LocalMenuCatalog provides menuCatalog, dev.nitrate.tv.ui.home.LocalStartSection provides startSection, dev.nitrate.tv.ui.home.LocalSwitchTo provides { a -> switchTo = a }) {
     NavHost(
         navController = nav,
         startDestination = startRoute,

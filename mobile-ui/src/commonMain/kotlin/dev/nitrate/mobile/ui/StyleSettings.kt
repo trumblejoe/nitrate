@@ -45,9 +45,9 @@ import dev.nitrate.mobile.ui.res.style_your_own
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** A style's name: its theme's. */
+/** A style's name: its own, else its theme's. */
 @Composable
-internal fun styleName(style: AppStyle): String = stringResource(themeName(style.theme))
+internal fun styleName(style: AppStyle): String = style.label?.text() ?: stringResource(themeName(style.theme ?: dev.nitrate.core.look.AppTheme.GLASS))
 
 /**
  * Display's Style line (`docs/features/styles.md`): the style and how many changes since (only those this
@@ -68,7 +68,7 @@ internal fun LazyListScope.styleSettings(prefs: DisplayPrefs, update: ((DisplayP
             supportingContent = { Text(stringResource(Res.string.style_detail)) },
             trailingContent = { Text(now, color = MaterialTheme.colorScheme.primary) },
         )
-        if (choosing) StyleSheet(prefs.style, onPick = { s -> update { Styles.pick(it, s) }; choosing = false }, onDismiss = { choosing = false })
+        if (choosing) StyleSheet(prefs.style, prefs.appTheme, onPick = { s -> update { Styles.pick(it, s) }; choosing = false }, onDismiss = { choosing = false })
     }
     val style = state.style ?: return
     if (state.changes.isEmpty()) return
@@ -97,10 +97,10 @@ internal fun LazyListScope.styleSettings(prefs: DisplayPrefs, update: ((DisplayP
     }
 }
 
-/** The ten styles, each its preview (a small Home and film page in it), name and what it's like; a tap uses it. */
+/** The styles, each its preview (a small Home and film page in it), name and what it's like; a tap uses it. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun StyleSheet(current: AppStyle?, onPick: (AppStyle) -> Unit, onDismiss: () -> Unit) {
+private fun StyleSheet(current: AppStyle?, theme: dev.nitrate.core.look.AppTheme, onPick: (AppStyle) -> Unit, onDismiss: () -> Unit) {
     NitrateSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text(stringResource(Res.string.style_pick_heading), style = MaterialTheme.typography.titleLarge)
@@ -110,7 +110,7 @@ private fun StyleSheet(current: AppStyle?, onPick: (AppStyle) -> Unit, onDismiss
                     Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(s) },
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    dev.nitrate.showviews.look.StylePreview(s, Modifier.fillMaxWidth(), gap = 8.dp)
+                    dev.nitrate.showviews.look.StylePreview(s, Modifier.fillMaxWidth(), gap = 8.dp, own = theme)
                     Text(
                         if (s == current) "${styleName(s)} · ${stringResource(Res.string.style_in_use)}" else styleName(s),
                         style = MaterialTheme.typography.titleMedium,

@@ -751,11 +751,9 @@
     <string name="customize_panel_tab_row">This row</string>
     <string name="customize_panel_tab_section">This section</string>
     <string name="customize_panel_tab_page">This page</string>
-    <string name="customize_panel_tab_menu">Main menu</string>
-    <string name="customize_panel_tab_everywhere">Everywhere</string>
     <string name="customize_panel_rename_row">Rename row</string>
     <string name="customize_panel_title">Customize</string>
-    <string name="customize_panel_every_page">On every page</string>
+    <string name="customize_panel_every_page">Every page  ›</string>
     <string name="customize_panel_page_home">Home</string>
     <string name="customize_panel_page_more_from">More from… pages</string>
     <string name="customize_panel_this_page">This page</string>
@@ -783,13 +781,6 @@
     <string name="customize_panel_default_layouts">%1$s · the default layout\'s</string>
     <string name="customize_panel_columns">Columns</string>
     <string name="customize_panel_automatic">Automatic</string>
-    <string name="customize_panel_your_profile">Your display profile</string>
-    <string name="customize_panel_profile_name">“%1$s”</string>
-    <string name="customize_panel_whats_shown">What\'s shown</string>
-    <string name="customize_panel_whats_shown_detail">What is written about titles everywhere: ratings, year, runtime, end time, plots, logos…</string>
-    <string name="customize_panel_row_marker">Row position</string>
-    <string name="customize_panel_clock">Clock</string>
-    <string name="customize_panel_caption_box">Caption box</string>
     <string name="customize_panel_own_layout">Its own layout</string>
     <string name="customize_panel_uses_default">Uses the default layout</string>
     <string name="customize_panel_own_layout_note">Changes here apply to this page only</string>

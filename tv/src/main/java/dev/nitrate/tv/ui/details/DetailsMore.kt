@@ -136,6 +136,9 @@ internal fun MorePanel(
     val themeChoices = container?.titleThemes?.takeIf { !easyMode && dev.nitrate.core.themes.TitleThemes.on(prefs, dev.nitrate.core.pages.PageKeys.DETAILS) && item.kind in dev.nitrate.core.themes.TitleThemes.WITH_ART && repository.clearArtUrl(item) != null }
     val themeChoice = themeChoices?.let { remember(it, themeOwner) { it.choice(themeOwner) }.collectAsState(dev.nitrate.core.themes.TitleThemeChoice()).value }
     val themeChoiceLabel = themeChoice?.label?.text()
+    val openSettings = dev.nitrate.tv.ui.pages.LocalOpenSettings.current
+    val pageLookLabel = stringResource(R.string.details_more_page_look)
+    val pageLookNow = dev.nitrate.core.details.DetailsLook.matching(prefs.detailsStyle)?.label?.text() ?: stringResource(R.string.pages_your_own)
     if (open == null) {
         val first = remember { FocusRequester() }
         // Beside More when it's known (the details looks), else the side panel. What each entry opens is a
@@ -160,6 +163,10 @@ internal fun MorePanel(
                 if (together) add(MoreChoice(dev.nitrate.core.details.MoreEntry.WATCH_GROUP, dev.nitrate.tv.ui.partners.GroupIcon, stringResource(R.string.details_more_watch_group), null, { open = "together" }))
                 if (item.isPlayable || item.kind == ItemKind.SERIES) add(MoreChoice(dev.nitrate.core.details.MoreEntry.ADD_TO_LIST, Icons.Filled.Add, stringResource(R.string.details_more_add_to_list), null, { open = "add" }))
                 if (themeChoiceLabel != null) add(MoreChoice(dev.nitrate.core.details.MoreEntry.TITLE_THEME, Icons.Filled.Star, stringResource(R.string.details_more_title_theme), themeChoiceLabel, { open = "ttheme" }))
+                // How film, show and episode pages look (every one of them), said with the look in use.
+                if (openSettings != null && !easyMode && item.kind in dev.nitrate.core.details.DetailsStyle.KINDS) {
+                    add(MoreChoice(dev.nitrate.core.details.MoreEntry.PAGE_LOOK, Icons.Filled.Settings, pageLookLabel, pageLookNow, { onDismiss(); openSettings(dev.nitrate.core.settings.SettingsPlace.DISPLAY_DETAILS) }))
+                }
                 studio?.let { add(MoreChoice(dev.nitrate.core.details.MoreEntry.MORE_FROM_STUDIO, Icons.Filled.Search, stringResource(R.string.details_more_more_from, it), null, { onDismiss(); onBrowse(it, it, null) })) }
                 year?.let { add(MoreChoice(dev.nitrate.core.details.MoreEntry.MORE_FROM_YEAR, Icons.Filled.DateRange, stringResource(R.string.details_more_more_from, it.toString()), null, { onDismiss(); onBrowse(fromYear.orEmpty(), null, it) })) }
                 if (onManage != null) add(MoreChoice(dev.nitrate.core.details.MoreEntry.MANAGE, Icons.Filled.Settings, stringResource(R.string.details_more_manage), null, { onDismiss(); onManage(item.id) }))

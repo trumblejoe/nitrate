@@ -28,6 +28,8 @@ enum class MoreEntry(val group: MoreGroup) {
     GROUP_NOTES(MoreGroup.SAVE_AND_SHARE),
     HOW_IT_PLAYS(MoreGroup.LOOK_AND_SOUND),
     TITLE_THEME(MoreGroup.LOOK_AND_SOUND),
+    /** How this kind of page looks: its settings (TV). */
+    PAGE_LOOK(MoreGroup.LOOK_AND_SOUND),
     MORE_FROM_STUDIO(MoreGroup.FIND_MORE),
     MORE_FROM_YEAR(MoreGroup.FIND_MORE),
     MANAGE(MoreGroup.ADMIN),

@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.details.DetailsTop
 import dev.nitrate.core.details.DetailsTouch
+import dev.nitrate.core.look.AppTheme
 import dev.nitrate.core.look.ThemeTokens
 import dev.nitrate.core.pages.AppStyle
 import dev.nitrate.core.pages.CaptionCorner
@@ -33,11 +34,11 @@ import dev.nitrate.core.pages.TvMenuStyle
  * A style shown before it's picked (`docs/features/styles.md`): a small Home and a small film page side by
  * side, drawn in the style's theme (its dark tokens, as the TV and pages over artwork use) and laid out as
  * its settings say: Home's arrangement, captions, cards and menu; the film page's look. Pictures only, no
- * words: the style's name and description sit beside it, so a screen reader reads those.
+ * words ([own]: the user's theme, for a style that keeps it): the style's name and description sit beside it, so a screen reader reads those.
  */
 @Composable
-fun StylePreview(style: AppStyle, modifier: Modifier = Modifier, gap: Dp = 12.dp) {
-    val t = style.theme.darkTokens
+fun StylePreview(style: AppStyle, modifier: Modifier = Modifier, gap: Dp = 12.dp, own: AppTheme = AppTheme.GLASS) {
+    val t = (style.theme ?: own).darkTokens
     val p = style.settings
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
         Canvas(Modifier.weight(1f).aspectRatio(16f / 9f)) { screen(t) { home(p, t) } }

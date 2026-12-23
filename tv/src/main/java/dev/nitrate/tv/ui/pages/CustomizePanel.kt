@@ -70,6 +70,9 @@ import dev.nitrate.tv.R
 /** The app's container, for screens deep in a page that save settings (the Customize panel). */
 val LocalTvContainer = staticCompositionLocalOf<AppContainer?> { null }
 
+/** Opens a page of Settings from wherever something points to it (Customize, a details page's More); null where there is nowhere to go. */
+val LocalOpenSettings = staticCompositionLocalOf<((dev.nitrate.core.settings.SettingsPlace) -> Unit)?> { null }
+
 /** The rows of the page (or tab) showing, provided by whoever owns them, for the Customize panel. */
 val LocalPageRows = compositionLocalOf<RowsViewModel?> { null }
 
@@ -79,9 +82,8 @@ val LocalLayoutPage = staticCompositionLocalOf<String?> { null }
 /** Where the Customize panel opens from: the page frame ([dev.nitrate.tv.ui.home.ThemedPage]) holds it. */
 val LocalCustomizeHost = staticCompositionLocalOf<CustomizeHost?> { null }
 
-/** The panel's tabs, by how far a change reaches: this row, this page, or every library and the display profile. */
 /** How far a change in Customize reaches, nearest first. This section only on pages with sections (Home, libraries). */
-enum class CustomizeSection(val label: Int) { ROW(R.string.customize_panel_tab_row), SECTION(R.string.customize_panel_tab_section), PAGE(R.string.customize_panel_tab_page), MENU(R.string.customize_panel_tab_menu), EVERYWHERE(R.string.customize_panel_tab_everywhere) }
+enum class CustomizeSection(val label: Int) { ROW(R.string.customize_panel_tab_row), SECTION(R.string.customize_panel_tab_section), PAGE(R.string.customize_panel_tab_page) }
 
 /**
  * The view of the tab showing (a library's All, Unwatched, Collections, Genres, Studios, Decades or
@@ -190,7 +192,7 @@ fun CustomizeLayer(host: CustomizeHost, pageKey: String) {
 /**
  * Customize: a panel down the right with the page live beside it, so every change shows at once.
  * This row (its look, place, name, hide), this page (the tab's [view], rows, tabs, theme, background)
- * and its layout (this page only, or every page). Back closes it.
+ * and its layout. What every page shares is in Settings → Display, linked after the tabs. Back closes it.
  */
 @Composable
 fun CustomizePanel(
@@ -220,6 +222,7 @@ fun CustomizePanel(
         val id = owner.removePrefix("library/").takeIf { owner.startsWith("library/") } ?: owner.removePrefix("custom/").takeIf { owner.startsWith("custom/") }
         if (id != null) value = pageName(context, owner, runCatching { container.server.getItem(id).name }.getOrNull())
     }
+    val openSettings = LocalOpenSettings.current
     val first = remember { FocusRequester() }
     val chips = remember { CustomizeSection.entries.associateWith { FocusRequester() } }
     // The row's look as it's saved now (it changes as choices are made).
@@ -229,18 +232,6 @@ fun CustomizePanel(
     val entries by (request.vm?.entries ?: emptyEntries).collectAsState()
     var renaming by remember { mutableStateOf(false) }
     var listFocused by remember { mutableStateOf(false) }
-    // Main menu: the stored settings it changes, and Menu stops opened over the panel.
-    val storedPrefs = rememberStoredPrefs(container)
-    var menuStops by remember { mutableStateOf(false) }
-    if (menuStops) androidx.compose.ui.window.Dialog(
-        onDismissRequest = { menuStops = false },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        // A fixed size: the stops page is a lazy list, which can't sit in an endlessly tall column.
-        Box(Modifier.size(width = 1000.dp, height = 640.dp).background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium)) {
-            dev.nitrate.tv.ui.settings.MenuStopsScreen(container)
-        }
-    }
     val entry = request.row?.let { r -> entries.firstOrNull { it.rowKey == r.key } }
     if (renaming && entry != null && request.vm != null) NameDialog(stringResource(R.string.customize_panel_rename_row), request.vm.titleOf(entry).text(), onDismiss = { renaming = false }) { request.vm.rename(entry.id, it); renaming = false }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -262,17 +253,17 @@ fun CustomizePanel(
                         CustomizeSection.ROW -> request.row?.title?.text().orEmpty()
                         CustomizeSection.SECTION -> listOfNotNull(name, sectionName).joinToString(" · ")
                         CustomizeSection.PAGE -> name
-                        CustomizeSection.MENU -> stringResource(R.string.customize_panel_every_page)
-                        CustomizeSection.EVERYWHERE -> stringResource(R.string.customize_panel_every_page)
                     },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                // Up to five tabs: wider than the panel, so they slide sideways (the focused one comes into
+                // The tabs and the way to Settings: wider than the panel, so they slide sideways (the focused one comes into
                 // sight) rather than squeezing the last into a sliver.
                 Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     sections.forEach { s ->
                         FilterChip(selected = s == section, onClick = { section = s }, modifier = Modifier.focusRequester(chips.getValue(s))) { Text(stringResource(s.label)) }
                     }
+                    // What every page shares (theme, menu, clock, What's shown) has one home, in Settings: the way there.
+                    if (openSettings != null && only == null) FilterChip(selected = false, onClick = { onClose(); openSettings(dev.nitrate.core.settings.SettingsPlace.DISPLAY) }) { Text(stringResource(R.string.customize_panel_every_page)) }
                 }
                 LazyColumn(Modifier.weight(1f).onFocusChanged { listFocused = it.hasFocus }) {
                     when (section) {
@@ -282,8 +273,6 @@ fun CustomizePanel(
                         )
                         CustomizeSection.SECTION -> sectionSection(container, owner, name, sectionName, view, request.vm, first)
                         CustomizeSection.PAGE -> pageSection(container, owner, name, request.vm.takeIf { !hasSections }, first)
-                        CustomizeSection.MENU -> menuSettingItems(storedPrefs, { change -> container.changePrefs(change) }, onMenuStops = { menuStops = true }, first = first)
-                        CustomizeSection.EVERYWHERE -> everywhereSection(container, first)
                     }
                 }
             }
@@ -329,7 +318,7 @@ private fun LazyListScope.rowSection(
 /**
  * This page, by what's being changed: what's on it (rows, tabs), how it looks (theme, background,
  * tab style) and how it's laid out (with "Use this layout on every page"). What reaches further is
- * in Everywhere ([everywhereSection]).
+ * in Settings → Display, a press away at the end of the tabs.
  */
 private fun LazyListScope.pageSection(container: AppContainer, owner: String, name: String, vm: RowsViewModel?, first: FocusRequester) {
     val libraryId = owner.removePrefix("library/").takeIf { owner.startsWith("library/") }
@@ -478,45 +467,6 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
                 if (choice.view == dev.nitrate.core.pages.BrowseView.GRID) FilterChip(selected = choice.columns == null, onClick = { choice.onColumns(null) }) { Text(stringResource(R.string.customize_panel_automatic)) }
                 choice.view.columnChoices.forEach { n -> FilterChip(selected = n == choice.columns, onClick = { choice.onColumns(n) }) { Text("$n") } }
             }
-        }
-    }
-}
-
-/**
- * Everywhere: what reaches past this page, under your display profile: What's shown, and the
- * marker, clock and caption box on every page.
- */
-private fun LazyListScope.everywhereSection(container: AppContainer, first: FocusRequester) {
-    item {
-        val user = container.server.userId
-        val profile by remember(user) { user?.let { container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(null)
-        Heading(stringResource(R.string.customize_panel_your_profile), profile?.let { stringResource(R.string.customize_panel_profile_name, it) })
-    }
-    item {
-        var shown by remember { mutableStateOf(false) }
-        ListItem(
-            selected = false, onClick = { shown = true },
-            headlineContent = { Text(stringResource(R.string.customize_panel_whats_shown)) },
-            supportingContent = { Text(stringResource(R.string.customize_panel_whats_shown_detail)) },
-            trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
-            modifier = Modifier.focusRequester(first),
-        )
-        if (shown) androidx.compose.ui.window.Dialog(
-            onDismissRequest = { shown = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            androidx.compose.foundation.layout.Box(
-                Modifier.size(width = 820.dp, height = 600.dp)
-                    .background(MaterialTheme.colorScheme.surface, androidx.tv.material3.MaterialTheme.shapes.medium).padding(8.dp),
-            ) { DisplaySettingsScreen(container, page = DisplayPage.SHOWN) }
-        }
-    }
-    item {
-        val prefs = rememberStoredPrefs(container)
-        Column {
-            dev.nitrate.tv.ui.rows.ToggleItem(stringResource(R.string.customize_panel_row_marker), prefs.tvRowMarker) { on -> container.changePrefs { it.copy(tvRowMarker = on) } }
-            dev.nitrate.tv.ui.rows.ToggleItem(stringResource(R.string.customize_panel_clock), prefs.tvClock) { on -> container.changePrefs { it.copy(tvClock = on) } }
-            dev.nitrate.tv.ui.rows.ToggleItem(stringResource(R.string.customize_panel_caption_box), prefs.tvCaptionBox) { on -> container.changePrefs { it.copy(tvCaptionBox = on) } }
         }
     }
 }

@@ -251,8 +251,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         Triple(stringResource(R.string.pages_shown_watched_ticks), { p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) }),
         Triple(stringResource(R.string.pages_shown_unwatched_counts), { p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) }),
         Triple(stringResource(R.string.pages_shown_logos), { p -> p.logos }, { p, v -> p.copy(logos = v) }),
-        // Full art and rows one at a time: "3 / 9" by the row marker and after the row's name in the caption.
-        Triple(stringResource(R.string.pages_row_marker), { p -> p.tvRowMarker }, { p, v -> p.copy(tvRowMarker = v) }),
         Triple(stringResource(R.string.pages_shown_cast), { p -> p.cast }, { p, v -> p.copy(cast = v) }),
         Triple(stringResource(R.string.pages_shown_similar), { p -> p.similar }, { p, v -> p.copy(similar = v) }),
     )
@@ -271,11 +269,24 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         scope?.let { dev.nitrate.tv.ui.settings.ScopeTag(it, profileName) }
     }
     // Choosing a style takes the screen (its preview needs the room); Back returns here unchanged.
+    val libraryViews by remember(user) { user?.let { container.displaySettings.libraryViews(it) } ?: kotlinx.coroutines.flow.flowOf(emptyMap()) }.collectAsState(emptyMap())
+    var askEverywhere by remember { mutableStateOf<Pair<dev.nitrate.core.pages.AppStyle, List<dev.nitrate.core.pages.StyleChange>>?>(null) }
     var pickingStyle by remember { mutableStateOf(false) }
     var suggestEasyStyle by remember { mutableStateOf(false) }
     if (pickingStyle) {
-        StylePicker(prefs.style, onPick = { s -> update { dev.nitrate.core.pages.Styles.pick(it, s) } }, onClose = { pickingStyle = false })
+        StylePicker(prefs.style, prefs.appTheme, onPick = { s ->
+            update { dev.nitrate.core.pages.Styles.pick(it, s) }
+            // Pages and libraries set up on their own don't follow: offered, never done unasked.
+            val own = dev.nitrate.core.pages.Styles.state(dev.nitrate.core.pages.Styles.pick(prefs, s), tv = true, libraryViews).changes
+            if (own.isNotEmpty()) askEverywhere = s to own
+        }, onClose = { pickingStyle = false })
         return
+    }
+    askEverywhere?.let { (style, own) ->
+        StyleEverywhere(container, style, own) { everywhere ->
+            askEverywhere = null
+            if (everywhere) { update { dev.nitrate.core.pages.Styles.reset(it) }; container.useLibraryView(own.libraries(), style) }
+        }
     }
     if (suggestEasyStyle) EasyStyleSuggestion { take -> suggestEasyStyle = false; update { dev.nitrate.core.pages.StyleSuggestion.answer(it, take) } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(PagePadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -288,8 +299,8 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     }
                 }
                 // The style first: one choice for the whole look, what's changed since listed under it.
-                item(key = "style") { StyleLine(prefs, Modifier.focusRequester(first)) { pickingStyle = true } }
-                styleChanges(prefs, container, ::update)
+                item(key = "style") { StyleLine(prefs, libraryViews, Modifier.focusRequester(first)) { pickingStyle = true } }
+                styleChanges(prefs, libraryViews, container, ::update)
                 item {
                     Toggle(stringResource(R.string.pages_easy_mode), stringResource(R.string.pages_easy_mode_detail), prefs.easyMode) {
                         val after = prefs.withEasyMode(!prefs.easyMode)
@@ -469,7 +480,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 modifier = Modifier.semantics { stateDescription = chosen },
             )
         }
-        // The menu: its kind, side, fading, sections, black, and its stops (the same as Customize → Main menu).
+        // The menu: its kind, side, fading, sections, black, and its stops (only here: Customize links to this page).
         item {
             Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
                 Text(stringResource(R.string.pages_main_menu), style = MaterialTheme.typography.titleMedium)
@@ -859,8 +870,7 @@ internal fun menuKindName(style: TvMenuStyle): String = when (style) {
 
 /**
  * The main menu's settings: its kind (overlay, side rail, top bar, dial), the rail's side, fading in,
- * every library's sections, a black menu, and Menu stops ([onMenuStops]). Settings → Display and
- * Customize → Main menu both show these.
+ * every library's sections, a black menu, and Menu stops ([onMenuStops]). Shown in Settings → Display.
  */
 internal fun androidx.compose.foundation.lazy.LazyListScope.menuSettingItems(
     prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit, onMenuStops: () -> Unit, first: FocusRequester? = null,

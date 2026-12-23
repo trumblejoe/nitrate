@@ -2167,7 +2167,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_display">Display</string>
     <string name="ssearch_display_find">look appearance</string>
     <string name="ssearch_style">Style</string>
-    <string name="ssearch_style_find">look appearance layout preset glass marquee editorial paper signal drench velvet archive poster board soft</string>
+    <string name="ssearch_style_find">look appearance layout preset glass marquee editorial paper signal drench velvet archive poster board soft steady</string>
     <string name="ssearch_easy_mode">Easy mode</string>
     <string name="ssearch_easy_mode_find">simple bigger text accessibility elderly</string>
     <string name="ssearch_true_black">True black</string>
@@ -4925,6 +4925,8 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="style_archive_detail">A catalogue for people who care about files. Dense rows, technical details on every film, the menu always in view and libraries as lists.</string>
     <string name="style_poster_board_detail">Pasted-up posters. Large square posters with space around them and titles in condensed capitals.</string>
     <string name="style_soft_detail">Gentle, for families and Easy mode. Large pictures, titles always shown and nothing that hides itself.</string>
+    <string name="style_steady">Steady</string>
+    <string name="style_steady_detail">The title, its artwork and what to press in the same place on Home, in libraries and on film pages. Your theme and menu stay as they are.</string>
     <string name="style_set_theme">Theme</string>
     <string name="style_set_accent">Accent colour</string>
     <string name="style_set_home">Home arrangement</string>
