@@ -4,7 +4,6 @@ import dev.nitrate.android.words.text
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import dev.nitrate.core.pages.TvMenuStyle
-import dev.nitrate.core.pages.applyToPage
 import dev.nitrate.core.pages.applyEverywhere
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -324,16 +323,15 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         item {
             // A named look for the Default Layout (the pages using it change, pages with their own keep
             // it); the choices below fine-tune it.
-            val preset = dev.nitrate.core.pages.LayoutPreset.matching(dev.nitrate.core.pages.PageLooks.defaults(prefs, dev.nitrate.core.pages.PageKeys.HOME))
+            val look = dev.nitrate.core.pages.PageLooks.defaults(prefs, dev.nitrate.core.pages.PageKeys.HOME)
+            var picking by remember { mutableStateOf(false) }
             ListItem(
                 selected = false,
-                onClick = {
-                    val next = dev.nitrate.core.pages.LayoutPreset.entries.let { all -> all[((preset?.ordinal ?: -1) + 1) % all.size] }
-                    update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) }
-                },
+                onClick = { picking = true },
                 headlineContent = { Text(stringResource(R.string.pages_look)) },
-                trailingContent = { Text("${preset?.label?.text() ?: stringResource(R.string.pages_your_own)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${layoutName(rememberSavedLayouts(container), look)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
+            if (picking) LayoutPicker(container, look, onPick = { picked -> update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, picked) } }) { picking = false }
         }
         item {
             ListItem(

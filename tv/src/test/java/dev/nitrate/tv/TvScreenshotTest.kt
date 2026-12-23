@@ -2031,6 +2031,80 @@ class TvScreenshotTest {
     }
 
     /**
+     * Named layouts: Home's own is saved under a name, shows it in Look, is in the list beside the built-in
+     * ones to go back to, and can be renamed and deleted (asking first) without changing the page.
+     */
+    @Test fun customizeNamedLayouts() {
+        lateinit var container: AppContainer
+        fun look() = runBlocking { dev.nitrate.core.pages.PageLooks.resolved(container.displaySettings.prefs("user-1").first(), PageKeys.HOME) }
+        fun saved() = runBlocking { dev.nitrate.core.pages.SavedLayouts.read(container.displaySettings.entriesStartingWith("user-1", dev.nitrate.core.pages.SavedLayouts.PREFIX).first()) }
+        fun picture(name: String) = compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { roots -> roots[roots.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/$name.png")
+        // Exact words: the panel behind a dialog keeps its own focused "Save this layout as…".
+        fun on(text: String) = compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        fun go(text: String, key: String = "down") {
+            repeat(30) { if (!on(text)) { press(key); settle(150) } }
+            check(on(text)) { "$key reaches $text; focused: ${focusedNodes()}" }
+        }
+        // OK opens the box for typing, as on the TV.
+        fun type(text: String) {
+            if (compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isEmpty()) { press("ok"); settle(300) }
+            compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextReplacement(text)
+        }
+        shoot("tv-customize-named-layouts", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", rowsHome.copy(pageLooks = mapOf(
+                PageKeys.HOME to dev.nitrate.core.pages.PageLook(arrangement = dev.nitrate.core.pages.PageArrangement.STACKED, cardSpacing = dev.nitrate.core.pages.CardSpacing.ROOMY),
+            )))
+        }, act = {
+            settle(800)
+            val mine = look()
+            go("Save this layout as…"); press("ok"); settle(600)
+            type("Cinematic"); settle(300)
+            check(shows("A built-in look has this name")) { "a built-in look's name is refused" }
+            type("Movie wall"); settle(300)
+            picture("tv-layout-save")
+            go("Save"); press("ok")
+            settleUntil("it is saved whole: ${saved()}") { saved().singleOrNull()?.let { it.name == "Movie wall" && it.look == mine } == true }
+            settleUntil("the panel says so") { shows("Saved as “Movie wall”") }
+            check(somethingFocused()) { "focus stays on the panel" }
+            // The Look list: another look, then back to the saved one.
+            repeat(30) { if (!(focusedHasText("Look") && focusedHasText("Movie wall"))) { press("up"); settle(150) } }
+            press("ok"); settle(800)
+            check(shows("Your layouts") && shows("Built-in") && focusedHasText("Movie wall")) { "the list opens on the one in use; focused: ${focusedNodes()}" }
+            go("Steady"); press("ok")
+            settleUntil("Home takes Steady") { look() == dev.nitrate.core.pages.LayoutPreset.STEADY.look }
+            settle(400)
+            check(focusedHasText("Steady")) { "the list stays open where it was; focused: ${focusedNodes()}" }
+            go("Movie wall", "up"); press("ok")
+            settleUntil("and the saved layout back") { look() == mine }
+            settle(400)
+            picture("tv-layout-picker")
+            // Renamed, then deleted: the page keeps its layout.
+            go("Save this layout as…"); press("right"); settle(200)
+            check(focusedHasText("Rename or delete…")) { "beside Save; focused: ${focusedNodes()}" }
+            press("ok"); settle(600); press("ok"); settle(600)
+            type("Calm"); settle(300); go("Save"); press("ok")
+            settleUntil("renamed: ${saved()}") { saved().singleOrNull()?.name == "Calm" }
+            settle(600)
+            check(on("Rename or delete…")) { "focus is back in the list, where it was; focused: ${focusedNodes()}" }
+            press("ok"); settle(600); press("ok"); settle(600)
+            go("Save"); press("right"); check(focusedHasText("Delete…")) { "Delete is beside Save; focused: ${focusedNodes()}" }
+            press("ok"); settle(600)
+            check(focusedHasText("Cancel")) { "it asks first; focused: ${focusedNodes()}" }
+            press("right"); press("ok")
+            settleUntil("deleted") { saved().isEmpty() }
+            settle(600)
+            check(look() == mine) { "the page stays as it was" }
+            check(somethingFocused() && !shows("Your layouts")) { "the list has focus with only the built-in looks" }
+        }) { c ->
+            WithMenu(c) {
+                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSignOut = {})
+                dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE)) {}
+            }
+        }
+    }
+
+    /**
      * The page layout panel says where the page's layout comes from, and "Save as Default Layout…" asks
      * first, naming the pages using the Default Layout (they change too) and those keeping their own:
      * Cancel (focused) changes nothing; saving makes it the Default Layout, Home uses it, Movies keeps its own.

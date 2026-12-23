@@ -60,9 +60,10 @@ object DisplayProfiles {
 
     /**
      * Stays the same on every device: custom pages (and their rows), per-series languages,
-     * audiobook bookmarks, the profile list and shared settings. Everything else belongs to a profile.
+     * audiobook bookmarks, saved layouts, the profile list and shared settings. Everything else belongs to a profile.
      */
     fun isShared(name: String) = name == PAGES || name == TRACKS || name == PROFILES || name == SHARED || name.startsWith(BOOKMARKS) || name.startsWith(TRIP) || name.startsWith(PACKER) || name.startsWith(PLAYLIST_RECORD) || name.startsWith(WRITING) ||
+        name.startsWith(SavedLayouts.PREFIX) ||
         name.startsWith(LAYOUT + PageKeys.custom(""))
 
     /** Where [name] is stored for [profileId]. */

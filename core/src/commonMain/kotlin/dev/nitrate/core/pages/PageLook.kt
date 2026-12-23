@@ -185,22 +185,22 @@ enum class LayoutPreset(val label: Words, val detail: Words, val look: PageLook)
     }
 }
 
-/** The Default Layout takes [preset]; pages with a layout of their own keep it. */
-fun PageLooks.applyEverywhere(prefs: DisplayPrefs, preset: LayoutPreset): DisplayPrefs {
-    val look = preset.look
-    return prefs.copy(
-        tvArrangement = look.arrangement!!,
-        tvCaptionCorner = look.captionCorner!!,
-        tvCaptionSize = look.captionSize!!,
-        tvRowPlace = look.rowPlace!!,
-        tvRowExtent = look.rowExtent!!,
-        tvUpDownAlong = look.upDownAlong!!,
-        tvFocusStyle = look.focusStyle!!,
-        tvCardCorners = look.cardCorners!!,
-        tvCardSpacing = look.cardSpacing!!,
-    )
-}
+/** The Default Layout takes [look]; pages with a layout of their own keep it. */
+fun PageLooks.applyEverywhere(prefs: DisplayPrefs, look: PageLook): DisplayPrefs = prefs.copy(
+    tvArrangement = look.arrangement ?: prefs.tvArrangement,
+    tvCaptionCorner = look.captionCorner ?: prefs.tvCaptionCorner,
+    tvCaptionSize = look.captionSize ?: prefs.tvCaptionSize,
+    tvRowPlace = look.rowPlace ?: prefs.tvRowPlace,
+    tvRowExtent = look.rowExtent ?: prefs.tvRowExtent,
+    tvUpDownAlong = look.upDownAlong ?: prefs.tvUpDownAlong,
+    tvFocusStyle = look.focusStyle ?: prefs.tvFocusStyle,
+    tvCardCorners = look.cardCorners ?: prefs.tvCardCorners,
+    tvCardSpacing = look.cardSpacing ?: prefs.tvCardSpacing,
+)
 
-/** Just [pageKey]'s page takes [preset] (kept as what differs from the Default Layout). */
-fun PageLooks.applyToPage(prefs: DisplayPrefs, pageKey: String, preset: LayoutPreset): DisplayPrefs =
-    change(prefs, pageKey) { preset.look }
+fun PageLooks.applyEverywhere(prefs: DisplayPrefs, preset: LayoutPreset): DisplayPrefs = applyEverywhere(prefs, preset.look)
+
+/** Just [pageKey]'s page takes [look] (kept as what differs from the Default Layout). */
+fun PageLooks.applyToPage(prefs: DisplayPrefs, pageKey: String, look: PageLook): DisplayPrefs = change(prefs, pageKey) { look }
+
+fun PageLooks.applyToPage(prefs: DisplayPrefs, pageKey: String, preset: LayoutPreset): DisplayPrefs = applyToPage(prefs, pageKey, preset.look)

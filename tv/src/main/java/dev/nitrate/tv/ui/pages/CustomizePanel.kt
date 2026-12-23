@@ -545,6 +545,7 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
         fun set(change: (PageLook) -> PageLook) = container.changePrefs { PageLooks.change(it, owner, change) }
         val arrangement = look.arrangement ?: PageArrangement.ROWS
         var asking by remember { mutableStateOf<String?>(null) }
+        val saved = rememberSavedLayouts(container)
         Column {
             // Where this page's layout comes from, before any of its choices.
             // Words, not a stop: nothing to press here.
@@ -555,12 +556,8 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            // A named look sets everything below at once; the choices under it fine-tune it.
-            val preset = dev.nitrate.core.pages.LayoutPreset.matching(look)
-            ChoiceItem(stringResource(R.string.customize_panel_look), preset?.label?.text() ?: stringResource(R.string.customize_panel_your_own), first?.let { Modifier.focusRequester(it) } ?: Modifier) {
-                val next = dev.nitrate.core.pages.LayoutPreset.entries.let { all -> all[((preset?.ordinal ?: -1) + 1) % all.size] }
-                container.changePrefs { dev.nitrate.core.pages.PageLooks.applyToPage(it, owner, next) }
-            }
+            // A named look (built in, or saved by the user) sets everything below at once; the choices under it fine-tune it.
+            ChoiceItem(stringResource(R.string.customize_panel_look), layoutName(saved, look), first?.let { Modifier.focusRequester(it) } ?: Modifier) { asking = "look" }
             ChoiceItem(stringResource(R.string.customize_panel_arrangement), arrangement.label.text()) {
                 set { it.copy(arrangement = (it.arrangement ?: PageArrangement.ROWS).next()) }
             }
@@ -597,11 +594,18 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                 Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { asking = "save" }) { Text(stringResource(R.string.layout_save_more)) }
+                // Says so once it is saved (and still as it was saved).
+                dev.nitrate.core.pages.SavedLayouts.matching(saved, look)?.let {
+                    Text(stringResource(R.string.layout_saved_as, it.name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { asking = "every" }) { Text(stringResource(R.string.customize_panel_save_default_more)) }
                 if (own) dev.nitrate.tv.ui.theme.OutlinedButton(onClick = { asking = "back" }) { Text(stringResource(R.string.customize_panel_reset_default_more)) }
             }
         }
         when (asking) {
+            "look" -> LayoutPicker(container, look, onPick = { picked -> container.changePrefs { PageLooks.applyToPage(it, owner, picked) } }) { asking = null }
+            "save" -> SaveLayoutDialog(container, look, saved) { asking = null }
             "every" -> ConfirmChange(
                 stringResource(R.string.customize_panel_save_default_title),
                 listOf(stringResource(R.string.customize_panel_save_default_body)) + defaultLayoutLines(container, prefs, except = owner),

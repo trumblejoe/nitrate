@@ -62,6 +62,7 @@ owner's to make; until then, new work avoids both sides of them where it can.
 | **Switch user** | The page to change user or server | Switch account | `ProfilesRoute` |
 | **Server addresses** | A server's local, VPN and remote addresses, and which is tried first (Settings line, page and offline screen) | Servers | `ServerAddressesRoute` |
 | **Display profile** | A named set of display settings for one person sharing a user | Profile alone | `DisplayProfiles` |
+| **Saved layout** | A TV page layout kept under the user's own name ("Your layouts" in Look) | Preset, Template | `SavedLayouts` |
 | **Child's profile** | A display profile with a child's limits | | `ChildLimits` |
 | **Parent PIN** | The PIN that guards locked titles and children's profiles | | `parent_pin` |
 | **Server** | A Jellyfin server; its addresses are "Server addresses" | | |

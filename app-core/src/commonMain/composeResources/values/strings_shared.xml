@@ -2191,7 +2191,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="ssearch_page_themes_and_backgrounds">Page themes and backgrounds</string>
     <string name="ssearch_page_themes_and_backgrounds_find">theme scene background gradient colour roses poetry</string>
     <string name="ssearch_looks_layout_presets">Looks (layout presets)</string>
-    <string name="ssearch_looks_layout_presets_find">preset cinematic classic compact minimal style</string>
+    <string name="ssearch_looks_layout_presets_find">preset cinematic classic compact minimal steady style save my own named layout</string>
     <string name="ssearch_default_layout">Default layout</string>
     <string name="ssearch_default_layout_find">every page layout for every page arrangement full art rows one at a time stacked</string>
     <string name="ssearch_caption_corner_and_size">Caption corner and size</string>

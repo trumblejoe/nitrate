@@ -816,6 +816,27 @@
     <string name="customize_panel_reset_default_body">This page\'s own layout is removed, and it uses the default layout.</string>
     <string name="customize_panel_reset_default">Reset to the default layout</string>
 
+    <!-- LayoutPicker -->
+    <string name="layout_picker_yours">Your layouts</string>
+    <string name="layout_picker_built_in">Built-in</string>
+    <string name="layout_save_more">Save this layout as…</string>
+    <string name="layout_saved_as">Saved as “%1$s”</string>
+    <string name="layout_save_title">Save this layout</string>
+    <string name="layout_save_note">Saves the arrangement, captions, row position and card style. It can then be chosen for any page, in every display profile.</string>
+    <string name="layout_name_example">e.g. Movie wall</string>
+    <string name="layout_name_built_in">A built-in look has this name. Choose another.</string>
+    <string name="layout_name_taken">You already have a layout with this name. Choose another.</string>
+    <string name="layout_replace_title">Replace “%1$s”?</string>
+    <string name="layout_replace_body">The saved layout becomes this one. Pages already using it stay as they are.</string>
+    <string name="layout_replace">Replace</string>
+    <string name="layout_manage_more">Rename or delete…</string>
+    <string name="layout_manage_title">Rename or delete a layout</string>
+    <string name="layout_rename_title">Rename layout</string>
+    <string name="layout_delete_more">Delete…</string>
+    <string name="layout_delete_title">Delete “%1$s”?</string>
+    <string name="layout_delete_body">It is removed on every device. Pages already using it stay as they are.</string>
+    <string name="layout_delete">Delete</string>
+
     <!-- SettingsHubRoute -->
     <string name="settings_hub_server_update_waiting">Server update waiting</string>
     <string name="settings_hub_companion_waiting">Nitrate Companion %1$s</string>
