@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.nitrate.android.backup.DeviceBackupManager
 import dev.nitrate.android.backup.RestorePreview
+import dev.nitrate.android.backup.SettingsRepairs
 import dev.nitrate.core.backup.BackupSummary
 import dev.nitrate.core.backup.Difference
 import dev.nitrate.mobile.platform.rememberFilePickers
@@ -90,6 +91,7 @@ import dev.nitrate.mobile.ui.res.device_backup_this_device_saved_before
 import dev.nitrate.mobile.ui.res.device_backup_unlock
 import dev.nitrate.mobile.ui.res.device_backup_unlocked
 import dev.nitrate.mobile.ui.res.save_failed
+import dev.nitrate.mobile.ui.res.settings_repair_title
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -127,6 +129,20 @@ fun BackupPrompt(manager: DeviceBackupManager) {
         dismissLabel = stringResource(Res.string.device_backup_not_now),
         onDismiss = { scope.launch { manager.notNow() } },
         onApplied = {},
+    )
+}
+
+/** Said once after a settings file on this device was damaged: what became of it (`SettingsRepairs`). */
+@Composable
+fun SettingsRepairPrompt(repairs: SettingsRepairs) {
+    val lines = repairs.notice.collectAsState(null).value ?: return
+    val scope = rememberCoroutineScope()
+    val done: () -> Unit = { scope.launch { repairs.dismiss() } }
+    NitrateDialog(
+        onDismissRequest = done,
+        title = { Text(stringResource(Res.string.settings_repair_title)) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { lines.forEach { Text(it.text()) } } },
+        confirmButton = { TextButton(onClick = done) { Text(stringResource(Res.string.device_backup_ok)) } },
     )
 }
 

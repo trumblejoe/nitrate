@@ -2482,8 +2482,12 @@ class AppContainer(
             model = { capabilities.model },
             app = platform.appKind,
             version = version,
+            repairs = repairs,
         )
     }
+
+    /** Settings files that were damaged on this device, and what became of them. */
+    val repairs by lazy { dev.nitrate.android.backup.SettingsRepairs(platform.stores) }
 
     companion object {
         /** How long Play waits at most to find out whether Catch up comes first. */

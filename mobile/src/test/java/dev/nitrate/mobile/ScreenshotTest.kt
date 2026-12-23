@@ -2504,6 +2504,20 @@ class ScreenshotTest {
         check(saved.size == 1 && saved[0].slot == 1) { "one saved backup in slot 1: $saved" }
     }
 
+    /** A settings file that was damaged, with nothing to replace it: what became of it is said once. */
+    @Test fun settingsRepaired() {
+        val folder = java.io.File(compose.activity.cacheDir, "repair").apply { deleteRecursively(); mkdirs() }
+        val stores = listOf("display", "playback", "session", "search", "plugins", "profiles", "backup").map { name ->
+            val file = java.io.File(folder, "$name.preferences_pb")
+            if (name == "profiles" || name == "session") file.writeBytes(ByteArray(64) { 0xFF.toByte() })
+            dev.nitrate.android.storage.settingsFile(file.absolutePath)
+        }
+        val repairs = dev.nitrate.android.backup.SettingsRepairs(dev.nitrate.android.AppStores(stores[0], stores[1], stores[2], stores[3], stores[4], stores[5], stores[6]))
+        shoot("phone-settings-repaired", act = {
+            compose.onNodeWithText("Profile PINs", substring = true).assertExists()
+        }, wholeScreen = true) { _ -> dev.nitrate.mobile.ui.SettingsRepairPrompt(repairs) }
+    }
+
     /** Corridor, Panes and Pavement on the phone (held upright). */
     @Test fun browseCorridor() = shoot("phone-browse-corridor", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.CORRIDOR))

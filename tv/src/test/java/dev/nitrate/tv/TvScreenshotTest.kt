@@ -1422,6 +1422,20 @@ class TvScreenshotTest {
         }) { c -> dev.nitrate.tv.ui.settings.DeviceBackupScreen(c.backups) }
     }
 
+    /** A settings file that was damaged, with nothing to replace it: what became of it is said once. */
+    @Test fun settingsRepaired() {
+        val folder = java.io.File(compose.activity.cacheDir, "repair").apply { deleteRecursively(); mkdirs() }
+        val stores = listOf("display", "playback", "session", "search", "plugins", "profiles", "backup").map { name ->
+            val file = java.io.File(folder, "$name.preferences_pb")
+            if (name == "profiles" || name == "session") file.writeBytes(ByteArray(64) { 0xFF.toByte() })
+            dev.nitrate.android.storage.settingsFile(file.absolutePath)
+        }
+        val repairs = dev.nitrate.android.backup.SettingsRepairs(dev.nitrate.android.AppStores(stores[0], stores[1], stores[2], stores[3], stores[4], stores[5], stores[6]))
+        shoot("tv-settings-repaired", act = {
+            check(shows("Settings repaired") && shows("Profile PINs")) { "what happened is said" }
+        }) { _ -> dev.nitrate.tv.ui.settings.SettingsRepairPrompt(repairs) }
+    }
+
     /** A library's sections (opened from This page's Sections): only the sections, the first taking focus. */
     @Test fun libraryTabsSetup() = shoot("tv-library-tabs-setup", act = {
         settle(800)

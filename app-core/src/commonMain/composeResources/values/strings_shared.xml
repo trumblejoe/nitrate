@@ -4161,6 +4161,16 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="trip_kind_phone">phone</string>
     <string name="trip_kind_tablet">tablet</string>
     <string name="trip_kind_computer">computer</string>
+    <string name="repair_from_copy">A settings file on this device was damaged, most likely because the power was lost while it was being saved. Nitrate replaced it with the copy it keeps, so only your most recent change may be missing.</string>
+    <string name="repair_no_copy">A settings file on this device was damaged, most likely because the power was lost while it was being saved, and there was no usable copy on the device.</string>
+    <string name="repair_playback_restored">Playback settings were restored from this device's backup on your server.</string>
+    <string name="repair_playback_lost">Playback settings had no backup on your server and are back to their defaults.</string>
+    <string name="repair_plugins_restored">Plugin settings were restored from this device's backup on your server.</string>
+    <string name="repair_plugins_lost">Plugin settings had no backup on your server and are back to their defaults.</string>
+    <string name="repair_display">Display settings are being restored from your server.</string>
+    <string name="repair_accounts_lost">The other accounts signed in on this device were lost. Sign in to each of them again to bring it back.</string>
+    <string name="repair_pins_lost">Profile PINs, the parent PIN and locked titles were lost, so nothing is locked on this device until you set them again in Settings.</string>
+    <string name="repair_backup_waits">This device's settings are still waiting to be restored from your server, which could not be reached. Try again once it can be.</string>
     <string name="backup_not_signed_in">Not signed in.</string>
     <plurals name="trip_news_ready_detail">
         <item quantity="one">The title is on this %2$s: ready to go.</item>

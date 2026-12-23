@@ -1,13 +1,13 @@
 package dev.nitrate.desktop
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import dev.nitrate.android.AppPlatform
 import dev.nitrate.android.AppStores
 import dev.nitrate.android.notifications.NewEpisodeNotifier
 import dev.nitrate.android.playback.ThemeMusic
 import dev.nitrate.android.storage.KeyValues
+import dev.nitrate.android.storage.settingsFile
 import dev.nitrate.android.update.AppUpdater
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.downloads.DownloadScheduler
@@ -17,7 +17,6 @@ import dev.nitrate.core.playback.DesktopPlayback
 import dev.nitrate.core.playback.DeviceCapabilities
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
-import okio.Path.Companion.toPath
 import java.io.File
 import java.util.Properties
 
@@ -116,7 +115,7 @@ class DesktopPlatform(
     override val downloadDir: String = folders.downloads.absolutePath
 
     private fun store(name: String): DataStore<Preferences> =
-        PreferenceDataStoreFactory.createWithPath(produceFile = { File(folders.data, "datastore/$name.preferences_pb").absolutePath.toPath() })
+        settingsFile(File(folders.data, "datastore/$name.preferences_pb").absolutePath)
 
     override val stores = AppStores(
         display = store("display_settings"),

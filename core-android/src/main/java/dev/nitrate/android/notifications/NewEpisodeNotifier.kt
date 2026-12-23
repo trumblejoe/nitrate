@@ -15,7 +15,6 @@ import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -26,6 +25,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.nitrate.android.AppContainer
+import dev.nitrate.android.storage.androidSettingsFile
 import dev.nitrate.core.MediaServer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
-private val Context.notificationPrefs by preferencesDataStore(name = "notifications")
+private val Context.notificationPrefs by androidSettingsFile(name = "notifications")
 
 /**
  * Tells this device about new episodes of shows the signed-in user follows (favourites, or

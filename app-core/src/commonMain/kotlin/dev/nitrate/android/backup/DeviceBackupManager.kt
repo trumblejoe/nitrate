@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dev.nitrate.android.storage.PlaybackSettingsStore
 import dev.nitrate.android.storage.PluginStore
+import dev.nitrate.android.storage.Repair
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.backup.BackupCloud
 import dev.nitrate.core.backup.SavedBackup
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +34,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Offered after signing in on a device that hasn't backed up for this account yet. */
 data class SetupOffer(val accountKey: String, val backups: List<BackupSummary>)
@@ -65,6 +70,7 @@ class DeviceBackupManager(
     private val model: () -> String,
     private val app: String,
     private val version: String,
+    private val repairs: SettingsRepairs,
 ) {
     private val cloud = BackupCloud(server)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -98,6 +104,7 @@ class DeviceBackupManager(
     fun onSignedIn() {
         val key = server.currentAccountKey ?: return
         scope.launch {
+            restoreRepaired()
             if (isSettled(key)) { push(); return@launch }
             // Offline: ask next time instead of guessing.
             val backups = runCatching { cloud.list() }.getOrNull() ?: return@launch
@@ -189,6 +196,8 @@ class DeviceBackupManager(
 
     /** Applies [preview] to this device, then backs the result up. */
     suspend fun apply(preview: RestorePreview) {
+        // The user's own choice of backup: nothing is left to fetch for a file that was damaged.
+        repairs.settle(repairs.waiting(), Repair.SERVER)
         playback.update { preview.next.playback }
         preview.next.pluginsEnabled.forEach { (id, on) -> if (preview.current.pluginsEnabled[id] != on) plugins.setEnabled(id, on) }
         preview.next.pluginSettings.forEach { (id, raw) -> if (preview.current.pluginSettings[id] != raw) plugins.saveRaw(id, raw) }
@@ -212,6 +221,7 @@ class DeviceBackupManager(
     /** Backs up now, for the Settings button. */
     suspend fun backUpNow(): Result<Unit> {
         val key = server.currentAccountKey ?: return Result.failure(dev.nitrate.core.words.WordsException(dev.nitrate.core.words.words("backup_not_signed_in")))
+        if (!restoreRepaired()) return Result.failure(dev.nitrate.core.words.WordsException(words("repair_backup_waits")))
         settle(key)
         _offer.value = null
         return runCatching { cloud.save(backupOfThisDevice()) }.onSuccess { markSaved(key) }
@@ -235,8 +245,35 @@ class DeviceBackupManager(
 
     private suspend fun push() {
         val key = server.currentAccountKey ?: return
-        if (server.userId == null || !isSettled(key)) return
+        if (server.userId == null || !isSettled(key) || !restoreRepaired()) return
         runCatching { cloud.save(backupOfThisDevice()) }.onSuccess { markSaved(key) }
+    }
+
+    private val restoring = Mutex()
+
+    /**
+     * Settings that started again empty because their file was damaged take this device's own backup
+     * (the whole of it: the same device). False while the server can't be asked: nothing is backed
+     * up until then, or the defaults would replace the backup. Never stopped halfway: what it
+     * restores is itself a change, which starts the next [schedulePush].
+     */
+    private suspend fun restoreRepaired(): Boolean = withContext(NonCancellable) {
+        restoring.withLock {
+            val waiting = repairs.waiting()
+            if (waiting.isEmpty()) return@withLock true
+            val user = server.userId ?: return@withLock false
+            val backup = runCatching { cloud.load(deviceId) }.getOrElse { return@withLock false }?.settings
+            if (backup != null) {
+                if (SettingsRepairs.Part.PLAYBACK in waiting) playback.update { backup.playback }
+                if (SettingsRepairs.Part.PLUGINS in waiting) {
+                    backup.pluginsEnabled.forEach { (id, on) -> plugins.setEnabled(id, on) }
+                    backup.pluginSettings.forEach { (id, raw) -> plugins.saveRaw(id, raw) }
+                }
+                if (SettingsRepairs.Part.DISPLAY in waiting) backup.displayProfile?.let { display.useProfile(user, it) }
+            }
+            repairs.settle(waiting, if (backup != null) Repair.SERVER else Repair.LOST)
+            true
+        }
     }
 
     private suspend fun currentSettings() = DeviceSettings(

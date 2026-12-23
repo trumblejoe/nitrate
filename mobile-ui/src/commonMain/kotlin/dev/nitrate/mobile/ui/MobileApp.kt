@@ -870,6 +870,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         if (!setupActive) {
             UpdatePrompt(container.updater)
             BackupPrompt(container.backups)
+            SettingsRepairPrompt(container.repairs)
             SpeakersSetupPrompt(container)
             WatchInvitePrompt(actions)
             // Watch parties: what the Companion sends as it happens; waits while the player is open.

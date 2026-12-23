@@ -608,6 +608,7 @@
     <string name="device_backup_age_days">%1$d days ago</string>
     <string name="device_backup_this_tv_before">This TV (saved before)</string>
     <string name="device_backup_set_up_like">Set this TV up like…</string>
+    <string name="settings_repair_title">Settings repaired</string>
     <string name="device_backup_not_now">Not now</string>
     <string name="device_backup_unreadable">Could not read that backup</string>
     <string name="device_backup_backup_line">%1$s · %2$s · saved %3$s</string>

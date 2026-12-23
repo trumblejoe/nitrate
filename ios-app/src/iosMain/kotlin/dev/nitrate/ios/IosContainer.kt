@@ -1,7 +1,6 @@
 package dev.nitrate.ios
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import dev.nitrate.android.AppContainer
 import dev.nitrate.android.AppPlatform
@@ -9,13 +8,13 @@ import dev.nitrate.android.AppStores
 import dev.nitrate.android.notifications.NewEpisodeNotifier
 import dev.nitrate.android.playback.ThemeMusic
 import dev.nitrate.android.storage.KeyValues
+import dev.nitrate.android.storage.settingsFile
 import dev.nitrate.android.update.AppUpdater
 import dev.nitrate.android.update.NoUpdates
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.downloads.DownloadScheduler
 import dev.nitrate.core.pages.DeviceKind
 import io.ktor.client.engine.darwin.Darwin
-import okio.Path.Companion.toPath
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
@@ -38,7 +37,7 @@ class IosPlatform(private val version: String) : AppPlatform {
     override val downloadDir: String = "$filesDir/downloads"
 
     private fun store(name: String): DataStore<Preferences> =
-        PreferenceDataStoreFactory.createWithPath(produceFile = { "$filesDir/datastore/$name.preferences_pb".toPath() })
+        settingsFile("$filesDir/datastore/$name.preferences_pb")
 
     override val stores = AppStores(
         display = store("display_settings"),

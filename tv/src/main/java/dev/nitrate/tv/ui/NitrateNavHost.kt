@@ -837,6 +837,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     if (!setupActive) {
         dev.nitrate.tv.ui.components.UpdatePrompt(container.updater)
         dev.nitrate.tv.ui.settings.BackupPrompt(container.backups)
+        dev.nitrate.tv.ui.settings.SettingsRepairPrompt(container.repairs)
         dev.nitrate.tv.ui.player.SpeakersSetupPrompt(container)
     }
     if (companion?.features?.contains("together") == true) dev.nitrate.tv.ui.together.WatchInvitePrompt(container)

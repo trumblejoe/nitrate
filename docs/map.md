@@ -33,7 +33,7 @@ and Settings becomes two panes; from 1000 dp in landscape Home shows a hero. Win
 Search, Alt+Home Home, Ctrl+, Settings, F1 shortcuts.
 
 **Both.** A phone used as a remote, the server's own commands and tapped notifications open Home, Search, a
-library, a playlist, a details page or the player. Prompts can appear over any page: update, backup, speakers
+library, a playlist, a details page or the player. Prompts can appear over any page: update, backup, settings repaired, speakers
 setup, watch invite, Group Watch Session, watch request, movie night, schedule change, check with your phone.
 
 ## Features

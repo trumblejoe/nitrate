@@ -281,6 +281,7 @@
     </plurals>
     <string name="device_backup_this_device_saved_before">This device (saved before)</string>
     <string name="device_backup_set_up_like">Set this device up like…</string>
+    <string name="settings_repair_title">Settings repaired</string>
     <string name="device_backup_not_now">Not now</string>
     <string name="device_backup_read_failed">Could not read that backup</string>
     <string name="device_backup_backup_line">%1$s · %2$s · saved %3$s</string>

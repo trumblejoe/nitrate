@@ -27,6 +27,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.android.backup.DeviceBackupManager
 import dev.nitrate.android.backup.RestorePreview
+import dev.nitrate.android.backup.SettingsRepairs
 import dev.nitrate.core.backup.BackupSummary
 import dev.nitrate.tv.ui.lists.TvDialog
 import kotlinx.coroutines.launch
@@ -67,6 +68,21 @@ fun BackupPrompt(manager: DeviceBackupManager) {
         onDismiss = { scope.launch { manager.notNow() } },
         onApplied = {},
     )
+}
+
+/** Said once after a settings file on this TV was damaged: what became of it (`SettingsRepairs`). */
+@Composable
+fun SettingsRepairPrompt(repairs: SettingsRepairs) {
+    val lines = repairs.notice.collectAsState(null).value ?: return
+    val scope = rememberCoroutineScope()
+    val done: () -> Unit = { scope.launch { repairs.dismiss() } }
+    val ok = remember { FocusRequester() }
+    TvDialog(done) {
+        Text(stringResource(R.string.settings_repair_title), style = MaterialTheme.typography.headlineSmall)
+        lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        ListItem(selected = false, onClick = done, headlineContent = { Text(stringResource(R.string.device_backup_ok)) }, modifier = Modifier.focusRequester(ok))
+    }
+    LaunchedEffect(Unit) { runCatching { ok.requestFocus() } }
 }
 
 @Composable
