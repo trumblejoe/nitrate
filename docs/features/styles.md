@@ -25,6 +25,7 @@ theme. A style sets them together.
 - Turning Easy mode on suggests Soft once, with its preview (Use Soft / Not now); it never switches by itself,
   and isn't asked again either way (`DisplayPrefs.easyStyleAsked`).
 - Settings a style doesn't set (below) are never touched by picking one.
+- Someone new is offered a style by the first-run setup ("Choose your look", core `setup/SetupLook`; `settings.md` "First-run setup"), four first and the rest under More styles.
 - Everyone's settings stay as they are on the update: they read "Your own" until a style is picked.
 - Styles are per display profile and sync, like the settings they set. Found by settings search ("Style",
   "look", a style's name).
@@ -33,7 +34,7 @@ Code: core `pages/Styles` (`AppStyle`: each style's settings on the defaults; `S
 sets, read, written back and worded; `Styles.pick`/`state`/`undo`/`reset`; `StyleSuggestion`), held to this
 page by `StylesTest` (Glass is exactly the defaults, every style differs, pages kept, undo, suggestion). TV
 `ui/pages/StyleSettings.kt`, phone mobile-ui `StyleSettings.kt`; screenshot tests TV `styleChanges`,
-`stylePicker`, `stylePickSteadyEverywhere`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`, `styleSheet`.
+`stylePicker`, `stylePickSteadyEverywhere`, `easyModeSuggestsSoft`, `styleLibraryView`, phone `styleChanges`, `styleSheet`; in the setup, `setupLook` on both and TV `setupLookMore`, `setupLookOwn`.
 
 ## What a style sets
 

@@ -11,6 +11,8 @@ enum class SetupStep(val title: Words) {
     PROFILE(words("setup_step_profile")),
     /** Copy another device's settings (the backup offer), or start fresh. */
     COPY_SETTINGS(words("setup_step_copy")),
+    /** How Nitrate looks: a style ([SetupLook]) and Easy mode, for someone who hasn't chosen yet. */
+    LOOK(words("setup_step_look")),
     /** TV: how the box is wired to the TV and receiver ([dev.nitrate.core.playback.Wiring]), found or chosen. */
     WIRING(words("setup_step_wiring")),
     /** The speakers on the sound output in use (not for stereo-only outputs). */
@@ -38,6 +40,8 @@ data class SetupFacts(
     val soundTiming: Boolean = false,
     /** TV: plays over HDMI, so how it's wired matters. */
     val wiring: Boolean = false,
+    /** No look chosen yet, or the setup run again ([SetupLook.shouldAsk]). */
+    val askLook: Boolean = false,
 )
 
 object FirstRunSetup {
@@ -50,6 +54,7 @@ object FirstRunSetup {
     private fun all(facts: SetupFacts): List<SetupStep> = buildList {
         if (facts.profilesToAsk) add(SetupStep.PROFILE)
         if (facts.backupsOffered) add(SetupStep.COPY_SETTINGS)
+        if (facts.askLook) add(SetupStep.LOOK)
         if (facts.tv && facts.wiring) add(SetupStep.WIRING)
         if (facts.askSound) add(SetupStep.SOUND)
         if (facts.tv && facts.soundTiming) add(SetupStep.SOUND_TIMING)

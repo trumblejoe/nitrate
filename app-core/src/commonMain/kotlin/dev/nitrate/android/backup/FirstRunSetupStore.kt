@@ -23,6 +23,10 @@ class FirstRunSetupStore(private val store: DataStore<Preferences>) {
     /** While it shows: only these steps (the Checkup's "New since your setup"); null: every step that applies. */
     val only: StateFlow<Set<dev.nitrate.core.setup.SetupStep>?> = _only
 
+    /** Asked for from Settings ("Set up this device again"), so steps already answered elsewhere are asked too. */
+    var again: Boolean = false
+        private set
+
     /**
      * The steps this device's setup has seen; null when it hasn't finished a setup (nothing is "new
      * since" one). One finished before they were counted saw this version's steps.
@@ -56,6 +60,7 @@ class FirstRunSetupStore(private val store: DataStore<Preferences>) {
 
     /** Settings → "Set up this device again". */
     fun rerun() {
+        again = true
         _only.value = null
         _active.value = true
     }
@@ -64,6 +69,7 @@ class FirstRunSetupStore(private val store: DataStore<Preferences>) {
     suspend fun finish() {
         markDone()
         _only.value = null
+        again = false
         _active.value = false
     }
 

@@ -43,6 +43,18 @@ import dev.nitrate.core.playback.SpeakerLayout
 import dev.nitrate.core.playback.Speakers
 import dev.nitrate.core.setup.FirstRunSetup
 import dev.nitrate.core.setup.SetupFacts
+import dev.nitrate.core.setup.SetupLook
+import dev.nitrate.core.pages.AppStyle
+import dev.nitrate.core.pages.DisplayPrefs
+import dev.nitrate.core.pages.StyleSuggestion
+import dev.nitrate.core.pages.Styles
+import dev.nitrate.mobile.ui.res.first_run_setup_done_look
+import dev.nitrate.mobile.ui.res.first_run_setup_done_look_where
+import dev.nitrate.mobile.ui.res.first_run_setup_look_keep
+import dev.nitrate.mobile.ui.res.first_run_setup_look_later
+import dev.nitrate.mobile.ui.res.first_run_setup_look_more
+import dev.nitrate.mobile.ui.res.settings_pages_easy_mode
+import dev.nitrate.mobile.ui.res.settings_pages_easy_mode_detail
 import dev.nitrate.core.setup.SetupStep
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -112,6 +124,7 @@ fun FirstRunSetupHost(container: AppContainer) {
         val o = output
         val facts = SetupFacts(
             tv = false,
+            askLook = container.asksLook(tv = false),
             profilesToAsk = accounts.size > 1 || locked.isNotEmpty(),
             backupsOffered = backups.isNotEmpty(),
             askSound = settings.upmixStereo && Speakers.shouldAsk(o, settings.speakerLayouts, emptyMap(), dev.nitrate.android.nowMs()),
@@ -154,6 +167,7 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
     when (step) {
         SetupStep.PROFILE -> PhoneProfileStep(container, data) { next() }
         SetupStep.COPY_SETTINGS -> PhoneCopyStep(container, data) { next() }
+        SetupStep.LOOK -> PhoneLookStep(container) { next() }
         SetupStep.SOUND -> PhoneSoundStep(container, data.output) { next() }
         SetupStep.MENU, SetupStep.SOUND_TIMING, SetupStep.WIRING -> next()
         SetupStep.DONE -> PhoneDoneStep { finish() }
@@ -165,13 +179,35 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
             if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }
             if (step == SetupStep.SOUND) data.output?.let { o -> scope.launch { container.playbackSettings.update { it.copy(speakerAskLater = Speakers.askLater(it.speakerAskLater, o, dev.nitrate.android.nowMs())) } } }
             next()
-        }) { Text(stringResource(Res.string.first_run_setup_skip)) }
+        }) { Text(stringResource(if (step == SetupStep.LOOK) Res.string.first_run_setup_look_keep else Res.string.first_run_setup_skip)) }
         TextButton(onClick = { if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }; finish() }) { Text(stringResource(Res.string.first_run_setup_skip_rest)) }
     }
 }
 
 @Composable
 private fun SetupIntro(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** How Nitrate looks: Easy mode, then a few styles as pictures (a tap uses one and goes on), the rest under More styles. */
+@Composable
+private fun PhoneLookStep(container: AppContainer, onNext: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val user = container.server.userId
+    val prefs by remember(user) { user?.let { container.displaySettings.prefs(it) } ?: kotlinx.coroutines.flow.flowOf(DisplayPrefs()) }.collectAsState(LocalDisplayPrefs.current)
+    val current = SetupLook.current(prefs, tv = false)
+    var more by remember { mutableStateOf(false) }
+    var suggestEasy by remember { mutableStateOf(false) }
+    suspend fun save(change: (DisplayPrefs) -> DisplayPrefs) { if (user != null) container.displaySettings.savePrefs(user, change(container.displaySettings.prefs(user).first())) }
+    fun pick(style: AppStyle) { scope.launch { save { Styles.pick(it, style) }; onNext() } }
+    SetupIntro(stringResource(Res.string.first_run_setup_look_later))
+    Toggle(stringResource(Res.string.settings_pages_easy_mode), stringResource(Res.string.settings_pages_easy_mode_detail), prefs.easyMode) { on ->
+        if (easyStyleDue(prefs, on)) suggestEasy = true
+        scope.launch { save { it.withEasyMode(on) } }
+    }
+    SetupLook.styles(prefs, tv = false).forEach { StyleCard(it, inUse = it == current, theme = prefs.appTheme) { pick(it) } }
+    PillButton(stringResource(Res.string.first_run_setup_look_more), null, primary = false, onClick = { more = true }, modifier = Modifier.fillMaxWidth())
+    if (more) StyleSheet(current, prefs.appTheme, onPick = { more = false; pick(it) }, onDismiss = { more = false })
+    if (suggestEasy) EasyStyleSuggestion { take -> suggestEasy = false; scope.launch { save { StyleSuggestion.answer(it, take) } } }
+}
 
 @Composable
 private fun PhoneProfileStep(container: AppContainer, data: PhoneSetupData, onNext: () -> Unit) {
@@ -249,6 +285,7 @@ private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext
 private fun PhoneDoneStep(onFinish: () -> Unit) {
     SetupIntro(stringResource(Res.string.first_run_setup_change_later))
     listOf(
+        stringResource(Res.string.first_run_setup_done_look) to stringResource(Res.string.first_run_setup_done_look_where),
         stringResource(Res.string.first_run_setup_done_copy) to stringResource(Res.string.first_run_setup_done_copy_where),
         stringResource(Res.string.first_run_setup_done_speakers) to stringResource(Res.string.first_run_setup_done_speakers_where),
         stringResource(Res.string.first_run_setup_done_checks) to stringResource(Res.string.first_run_setup_done_checks_where),

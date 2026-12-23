@@ -100,25 +100,28 @@ internal fun LazyListScope.styleSettings(prefs: DisplayPrefs, update: ((DisplayP
 /** The styles, each its preview (a small Home and film page in it), name and what it's like; a tap uses it. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun StyleSheet(current: AppStyle?, theme: dev.nitrate.core.look.AppTheme, onPick: (AppStyle) -> Unit, onDismiss: () -> Unit) {
+internal fun StyleSheet(current: AppStyle?, theme: dev.nitrate.core.look.AppTheme, onPick: (AppStyle) -> Unit, onDismiss: () -> Unit) {
     NitrateSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text(stringResource(Res.string.style_pick_heading), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(Res.string.style_pick_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             AppStyle.entries.forEach { s ->
-                Column(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(s) },
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    dev.nitrate.showviews.look.StylePreview(s, Modifier.fillMaxWidth(), gap = 8.dp, own = theme)
-                    Text(
-                        if (s == current) "${styleName(s)} · ${stringResource(Res.string.style_in_use)}" else styleName(s),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(s.detail.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                StyleCard(s, inUse = s == current, theme) { onPick(s) }
             }
         }
+    }
+}
+
+/** A style as its preview, name and what it's like; a tap uses it. */
+@Composable
+internal fun StyleCard(style: AppStyle, inUse: Boolean, theme: dev.nitrate.core.look.AppTheme, onPick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onPick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        dev.nitrate.showviews.look.StylePreview(style, Modifier.fillMaxWidth(), gap = 8.dp, own = theme)
+        Text(
+            if (inUse) "${styleName(style)} · ${stringResource(Res.string.style_in_use)}" else styleName(style),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(style.detail.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

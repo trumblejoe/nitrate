@@ -458,7 +458,7 @@ class TvScreenshotTest {
     @Test fun prerollAnimals() = shoot("tv-preroll-animals") { dev.nitrate.tv.ui.preroll.SceneView(dev.nitrate.core.preroll.PrerollScene.WILD_ANIMALS, at = 8.5f) }
     @Test fun prerollSettings() = shoot("tv-preroll-settings") { c -> dev.nitrate.tv.ui.preroll.PrerollSettingsScreen(c) }
     /** The first-run setup, one step at a time (big text, Skip and Back on each, "Step n of N"). */
-    private fun setupShot(name: String, step: dev.nitrate.core.setup.SetupStep, check: () -> Unit = {}) = shoot(name, act = { settle(500); check() }) { c ->
+    private fun setupShot(name: String, step: dev.nitrate.core.setup.SetupStep, setup: suspend (AppContainer) -> Unit = {}, check: () -> Unit = {}) = shoot(name, setup = { setup(it) }, act = { settle(500); check() }) { c ->
         val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() }
         val catalog = dev.nitrate.tv.ui.home.menuCatalog(
             org.robolectric.RuntimeEnvironment.getApplication().resources,
@@ -469,7 +469,7 @@ class TvScreenshotTest {
             emptyList(), dev.nitrate.tv.ui.home.MenuActions(),
         )
         val data = dev.nitrate.tv.ui.setup.SetupData(
-            steps = dev.nitrate.core.setup.FirstRunSetup.steps(dev.nitrate.core.setup.SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true, soundTiming = true, wiring = true)),
+            steps = dev.nitrate.core.setup.FirstRunSetup.steps(dev.nitrate.core.setup.SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true, soundTiming = true, wiring = true, askLook = true)),
             accounts = listOf(
                 dev.nitrate.core.model.SavedAccount(c.server.currentAccountKey ?: "me", "http://demo", "Home server", "user-1", "Alex", null),
                 dev.nitrate.core.model.SavedAccount("other", "http://demo", "Home server", "user-2", "Sam", null),
@@ -500,7 +500,36 @@ class TvScreenshotTest {
 
     @Test fun setupProfile() = setupShot("tv-setup-profile", dev.nitrate.core.setup.SetupStep.PROFILE) { check(focusedHasText("Continue as")) { "Continue should take focus" } }
     @Test fun setupCopy() = setupShot("tv-setup-copy", dev.nitrate.core.setup.SetupStep.COPY_SETTINGS) {
-        compose.onAllNodesWithText("Start fresh").onFirst().assertExists(); compose.onAllNodesWithText("Step 2 of 6").onFirst().assertExists()
+        compose.onAllNodesWithText("Start fresh").onFirst().assertExists(); compose.onAllNodesWithText("Step 2 of 7").onFirst().assertExists()
+    }
+    /** The look: today's style marked and focused, ▼ previewing the next, OK using it and going on; More styles has them all. */
+    @Test fun setupLook() {
+        lateinit var c0: AppContainer
+        setupShot("tv-setup-look", dev.nitrate.core.setup.SetupStep.LOOK, setup = { c0 = it; it.displaySettings.savePrefs("user-1", DisplayPrefs()) }) {
+            check(focusedHasText("Glass")) { "the style in use takes focus; focused: ${focusedNodes()}" }
+            check(shows("Keep this look") && shows("Easy mode")) { "a way on without choosing, and Easy mode" }
+            press("down")
+            settle(300)
+            check(focusedHasText("Steady")) { "focused: ${focusedNodes()}" }
+        }
+        press("ok")
+        settle(600)
+        check(shows("How is it connected?")) { "OK uses the style and goes on" }
+        check(kotlinx.coroutines.runBlocking { c0.displaySettings.prefs("user-1").first() }.style == dev.nitrate.core.pages.AppStyle.STEADY)
+    }
+    @Test fun setupLookMore() = setupShot("tv-setup-look-more", dev.nitrate.core.setup.SetupStep.LOOK, setup = { it.displaySettings.savePrefs("user-1", DisplayPrefs()) }) {
+        press("down", "down", "down", "down")
+        check(focusedHasText("More styles")) { "focused: ${focusedNodes()}" }
+        press("ok")
+        settle(500)
+        check(shows("Poster board")) { "every style is under More" }
+        press("back")
+        settle(500)
+        check(focusedHasText("More styles")) { "Back returns to the step; focused: ${focusedNodes()}" }
+    }
+    /** A look built by hand, the setup run again: Keep this look takes focus, so one OK changes nothing. */
+    @Test fun setupLookOwn() = setupShot("tv-setup-look-own", dev.nitrate.core.setup.SetupStep.LOOK, setup = { it.displaySettings.savePrefs("user-1", DisplayPrefs(appTheme = dev.nitrate.core.look.AppTheme.PAPER)) }) {
+        check(focusedHasText("Keep this look")) { "focused: ${focusedNodes()}" }
     }
     /** How it's wired: the one found from HDMI marked and focused, each with what it means. */
     @Test fun setupWiring() = setupShot("tv-setup-wiring", dev.nitrate.core.setup.SetupStep.WIRING) {

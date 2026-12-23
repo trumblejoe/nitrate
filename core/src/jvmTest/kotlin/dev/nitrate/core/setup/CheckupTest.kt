@@ -176,7 +176,7 @@ class CheckupTest {
 
     @Test fun `setup steps an update added are offered alone`() {
         val seen = setOf("PROFILE", "COPY_SETTINGS", "SOUND", "DONE")
-        assertEquals(listOf(SetupStep.WIRING, SetupStep.MENU), Checkup.newSetupSteps(seen, SetupStep.entries))
+        assertEquals(listOf(SetupStep.LOOK, SetupStep.WIRING, SetupStep.MENU), Checkup.newSetupSteps(seen, SetupStep.entries))
         assertEquals(emptyList(), Checkup.newSetupSteps(SetupStep.entries.map { it.name }.toSet(), SetupStep.entries))
         // No setup finished here: nothing is new since one.
         assertEquals(emptyList(), Checkup.newSetupSteps(null, SetupStep.entries))

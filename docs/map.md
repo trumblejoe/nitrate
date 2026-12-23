@@ -78,6 +78,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Your equipment** (connection, TV, speakers, receiver) | Picture & Sound → "Your equipment"; Checkup's "Speakers" | The same two |
 | **Advanced playback** | Picture & Sound → "Advanced"; What this device plays → a format | The same two |
 | **Speakers** | The start-up prompt; Picture & Sound → Your equipment; the player's More → Speakers; Checkup "Speakers" | The prompt; Picture & Sound → Your equipment; Checkup |
+| **Style** (the whole look) | Settings → Display → Style; first-run setup "Choose your look" | The same |
 | **Subtitle look** | Settings → Subtitles (everything); player More → "Subtitle look for this show" | The same |
 | **Checkup** (every check of this device) | Settings → Tools; the dot on Settings and the avatar while checks are due | Settings → Tools |
 | **Your setup** | Checkup's "Your setup" line | — |

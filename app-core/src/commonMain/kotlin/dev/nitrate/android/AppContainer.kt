@@ -2251,6 +2251,12 @@ class AppContainer(
         childTime.start()
     }
 
+    /** Whether the first-run setup asks this user for a look (core `SetupLook`): none chosen yet, or the setup run again. */
+    suspend fun asksLook(tv: Boolean): Boolean {
+        val user = server.userId ?: return false
+        return dev.nitrate.core.setup.SetupLook.shouldAsk(displaySettings.prefs(user).first(), tv, setup.again)
+    }
+
     /**
      * After signing in or switching account, and as the app starts with a saved sign-in: settings,
      * account details and the live connection. [offerSetup] false (the phone apps' ordinary start)

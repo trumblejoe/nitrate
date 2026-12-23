@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -40,19 +41,26 @@ import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
 import dev.nitrate.android.backup.RestorePreview
 import dev.nitrate.core.backup.BackupSummary
+import dev.nitrate.core.pages.AppStyle
 import dev.nitrate.core.pages.DisplayPrefs
 import dev.nitrate.core.pages.GroupSuggestion
 import dev.nitrate.core.pages.MenuGroups
 import dev.nitrate.core.pages.MenuLayout
 import dev.nitrate.core.pages.MenuStops
+import dev.nitrate.core.pages.StyleSuggestion
+import dev.nitrate.core.pages.Styles
 import dev.nitrate.core.playback.SoundOutput
 import dev.nitrate.core.playback.SpeakerLayout
 import dev.nitrate.core.playback.Speakers
 import dev.nitrate.core.setup.FirstRunSetup
 import dev.nitrate.core.setup.SetupFacts
+import dev.nitrate.core.setup.SetupLook
 import dev.nitrate.core.setup.SetupStep
 import dev.nitrate.tv.ui.home.MenuCatalog
 import dev.nitrate.tv.ui.pages.changePrefs
+import dev.nitrate.tv.ui.pages.libraries
+import dev.nitrate.tv.ui.pages.styleName
+import dev.nitrate.tv.ui.pages.useLibraryView
 import dev.nitrate.tv.ui.pages.rememberStoredPrefs
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -128,6 +136,7 @@ internal suspend fun gather(container: AppContainer, catalog: MenuCatalog?, pref
     // How it's wired, worked out before the step shows (the networked receiver answers within a few seconds).
     runCatching { container.detectWiring() }
     val facts = SetupFacts(
+        askLook = container.asksLook(tv = true),
         wiring = o == null || o.kind == dev.nitrate.core.playback.OutputKind.HDMI || o.kind == dev.nitrate.core.playback.OutputKind.HDMI_ARC || o.kind == dev.nitrate.core.playback.OutputKind.HDMI_EARC,
         tv = true,
         profilesToAsk = accounts.size > 1 || locked.isNotEmpty(),
@@ -169,12 +178,15 @@ internal fun SetupSteps(
     fun finish() = scope.launch { container.setup.finish() }
     BackHandler(enabled = index > 0) { index-- }
     val primary = remember(step) { FocusRequester() }
+    // The look step's way on without choosing: takes focus when the look is the user's own.
+    val keep = remember(step) { FocusRequester() }
 
     FirstRunSetup.progress(data.steps, step)?.let { Text(it.text(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     Text(step.title.text(), style = MaterialTheme.typography.displaySmall)
     when (step) {
         SetupStep.PROFILE -> ProfileStep(container, data, primary, onSignInAgain) { next() }
         SetupStep.COPY_SETTINGS -> CopyStep(container, data, primary) { next() }
+        SetupStep.LOOK -> LookStep(container, primary, keep) { next() }
         SetupStep.WIRING -> WiringStep(container, primary) { next() }
         SetupStep.SOUND -> SoundStep(container, data.output, primary) { next() }
         SetupStep.SOUND_TIMING -> SoundTimingStep(data, primary, onCheck = { scope.launch { container.setup.finish(); onSoundTiming() } })
@@ -189,7 +201,7 @@ internal fun SetupSteps(
             if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }
             if (step == SetupStep.SOUND) data.output?.let { o -> scope.launch { container.playbackSettings.update { it.copy(speakerAskLater = Speakers.askLater(it.speakerAskLater, o, System.currentTimeMillis())) } } }
             next()
-        }) { Text(stringResource(R.string.first_run_skip)) }
+        }, modifier = Modifier.focusRequester(keep)) { Text(stringResource(if (step == SetupStep.LOOK) R.string.first_run_look_keep else R.string.first_run_skip)) }
         OutlinedButton(onClick = { if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }; finish() }) { Text(stringResource(R.string.first_run_skip_rest)) }
     }
     LaunchedEffect(step) { kotlinx.coroutines.delay(80); runCatching { primary.requestFocus() } }
@@ -230,6 +242,73 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
     Button(onClick = { scope.launch { container.backups.notNow(); onNext() } }) { Text(stringResource(R.string.first_run_start_fresh)) }
     preview?.let { p ->
         dev.nitrate.tv.ui.settings.DifferencesDialog(p, onApply = { scope.launch { container.backups.apply(p); preview = null; onNext() } }, onBack = { preview = null })
+    }
+}
+
+/**
+ * How Nitrate looks: a few styles down the left, the focused one drawn on the right; OK uses it and goes on. More
+ * styles opens the full picker, and Easy mode is offered under them.
+ */
+@Composable
+private fun LookStep(container: AppContainer, primary: FocusRequester, keep: FocusRequester, onNext: () -> Unit) {
+    val prefs = rememberStoredPrefs(container)
+    val current = SetupLook.current(prefs, tv = true)
+    val styles = SetupLook.styles(prefs, tv = true)
+    var shown by remember { mutableStateOf(current ?: AppStyle.GLASS) }
+    var more by remember { mutableStateOf(false) }
+    var suggestEasy by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf<Pair<AppStyle, List<dev.nitrate.core.pages.StyleChange>>?>(null) }
+    val user = container.server.userId
+    val views by remember(user) { user?.let { container.displaySettings.libraryViews(it) } ?: kotlinx.coroutines.flow.flowOf(emptyMap()) }.collectAsState(emptyMap())
+    fun pick(style: AppStyle) {
+        container.changePrefs { Styles.pick(it, style) }
+        // Pages and libraries set up on their own don't follow: asked about, as in Settings.
+        val own = Styles.state(Styles.pick(prefs, style), tv = true, views).changes
+        if (own.isEmpty()) onNext() else ask = style to own
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Column(Modifier.weight(0.38f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            styles.forEach { s ->
+                androidx.tv.material3.DenseListItem(
+                    selected = s == current,
+                    onClick = { pick(s) },
+                    modifier = Modifier.then(if (s == current) Modifier.focusRequester(primary) else Modifier).onFocusChanged { if (it.isFocused) shown = s },
+                    leadingContent = { dev.nitrate.tv.ui.theme.ThemeSwatch(s.theme ?: prefs.appTheme) },
+                    headlineContent = { Text(styleName(s)) },
+                    trailingContent = if (s == current) ({ Text(stringResource(R.string.style_in_use), style = MaterialTheme.typography.labelMedium) }) else null,
+                )
+            }
+            androidx.tv.material3.DenseListItem(selected = false, onClick = { more = true }, headlineContent = { Text(stringResource(R.string.first_run_look_more)) }, trailingContent = { Text("›") })
+            ListItem(
+                selected = false,
+                onClick = {
+                    if (StyleSuggestion.due(prefs, prefs.withEasyMode(!prefs.easyMode))) suggestEasy = true
+                    container.changePrefs { it.withEasyMode(!it.easyMode) }
+                },
+                headlineContent = { Text(stringResource(R.string.pages_easy_mode)) },
+                supportingContent = { Text(stringResource(R.string.pages_easy_mode_detail)) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = prefs.easyMode, onCheckedChange = null) },
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        Column(Modifier.weight(0.62f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            dev.nitrate.showviews.look.StylePreview(shown, Modifier.fillMaxWidth(), own = prefs.appTheme)
+            Text(styleName(shown), style = MaterialTheme.typography.titleLarge)
+            Text(shown.detail.text(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.first_run_look_later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (current == null) LaunchedEffect(Unit) { kotlinx.coroutines.delay(120); runCatching { keep.requestFocus() } }
+    if (more) Dialog(onDismissRequest = { more = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        dev.nitrate.tv.ui.pages.StylePicker(current, prefs.appTheme, onPick = { pick(it) }, onClose = { more = false })
+    }
+    if (suggestEasy) dev.nitrate.tv.ui.pages.EasyStyleSuggestion { take -> suggestEasy = false; container.changePrefs { StyleSuggestion.answer(it, take) } }
+    ask?.let { (style, own) ->
+        dev.nitrate.tv.ui.pages.StyleEverywhere(container, style, own) { everywhere ->
+            ask = null
+            if (everywhere) { container.changePrefs { Styles.reset(it) }; container.useLibraryView(own.libraries(), style) }
+            onNext()
+        }
     }
 }
 

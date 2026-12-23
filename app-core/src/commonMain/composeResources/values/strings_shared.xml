@@ -3844,6 +3844,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <!-- First-run setup and Check with your phone (core setup) -->
     <string name="setup_step_profile">Who's watching?</string>
     <string name="setup_step_copy">Copy settings from another device?</string>
+    <string name="setup_step_look">Choose your look</string>
     <string name="setup_step_wiring">How is it connected?</string>
     <string name="setup_step_sound">Your sound</string>
     <string name="setup_step_sound_timing">Check sound timing</string>

@@ -447,6 +447,11 @@
     <string name="first_run_setup_getting_ready">Getting ready…</string>
     <string name="first_run_setup_back">Back</string>
     <string name="first_run_setup_skip">Skip</string>
+    <string name="first_run_setup_look_keep">Keep this look</string>
+    <string name="first_run_setup_look_more">More styles</string>
+    <string name="first_run_setup_look_later">Tap a style to use it. Nothing is locked: change it, or any part of it, in Settings → Display.</string>
+    <string name="first_run_setup_done_look">How Nitrate looks</string>
+    <string name="first_run_setup_done_look_where">Settings → Display</string>
     <string name="first_run_setup_skip_rest">Skip the rest</string>
     <string name="first_run_setup_signed_in_as">Signed in as %1$s</string>
     <string name="first_run_setup_you">you</string>
