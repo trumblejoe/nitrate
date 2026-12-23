@@ -1,5 +1,12 @@
+using Jellyfin.Database.Implementations.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Library;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Nitrate.Companion.Diary;
+using Nitrate.Companion.Partners;
+using Nitrate.Companion.Playlists;
 using Xunit;
 
 namespace Nitrate.Companion.Tests;
@@ -30,6 +37,60 @@ public class DiaryTests
         Assert.Equal(playlist, diary.Finished(Ann, Film, null, playlist)!.PlaylistId);
         _time.Advance(TimeSpan.FromDays(1));
         Assert.Null(diary.Finished(Ann, Film)!.PlaylistId);
+    }
+
+    [Fact]
+    public void OnlyAPlaybackThatReachedTheEndIsAWatch()
+    {
+        var diary = new DiaryHub(_storage, _time);
+        var groups = new GroupPlays(null!, null!, null!, null!, _time);
+        var sittings = new PlaylistSittings(null!, null!, null!, null!, null!, _time);
+        var recorder = new DiaryRecorder(diary, null!, groups, sittings);
+        var ann = new User("ann", "p", "p");
+        var film = new Movie { Id = Guid.NewGuid(), Name = "Silver Screen" };
+        PlaybackStopEventArgs Stop(bool ended) => new() { Item = film, Users = new List<User> { ann }, PlayedToCompletion = ended };
+
+        // Opened and stopped (a title already Watched included): nothing.
+        recorder.Stopped(Stop(false));
+        Assert.Empty(diary.List(ann.Id, null, null));
+
+        recorder.Stopped(Stop(true));
+        Assert.Equal(1, diary.Watches(ann.Id, film.Id).Count);
+
+        // With a group: in the diary, as the group's.
+        _time.Advance(TimeSpan.FromDays(1));
+        var group = Guid.NewGuid();
+        groups.Playing(ann.Id, film.Id, new[] { group }, new OwnState(true, 0, 1, 10));
+        recorder.Stopped(Stop(true));
+        Assert.Equal(group, diary.List(ann.Id, null, null)[0].GroupIds!.Single());
+        Assert.Equal(1, diary.Watches(ann.Id, film.Id).Count);
+    }
+
+    [Fact]
+    public void TheRecorderHearsAStopBeforeWhomItWasForIsForgotten()
+    {
+        var services = new ServiceCollection();
+        Nitrate.Companion.Logic.LogicServices.Register(services, new ServiceCollection().BuildServiceProvider(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        var hosted = services.Where(s => s.ServiceType == typeof(IHostedService)).ToList();
+        // Group plays and playlist sittings are registered by a factory; the recorder by its type.
+        var recorder = hosted.FindIndex(s => s.ImplementationType == typeof(DiaryRecorder));
+        var groups = hosted.FindIndex(s => s.ImplementationFactory?.Method.ReturnType == typeof(GroupPlays));
+        var sittings = hosted.FindIndex(s => s.ImplementationFactory?.Method.ReturnType == typeof(PlaylistSittings));
+        Assert.InRange(recorder, 0, Math.Min(groups, sittings) - 1);
+    }
+
+    [Fact]
+    public void CountsTheirOwnWatchesOfATitle()
+    {
+        var diary = new DiaryHub(_storage, _time);
+        Assert.Equal(new DiaryWatches(0, null), diary.Watches(Ann, Film.ItemId));
+        diary.Log(Ann, Film, 100, null, null);
+        diary.Log(Ann, Film, 300, null, null);
+        diary.Finished(Ann, Film, new[] { Guid.NewGuid() });
+        _time.Advance(TimeSpan.FromDays(1));
+        diary.Finished(Ann, Film, null, Guid.NewGuid());
+        Assert.Equal(new DiaryWatches(2, 300), diary.Watches(Ann, Film.ItemId));
+        Assert.Equal(0, diary.Watches(Bob, Film.ItemId).Count);
     }
 
     [Fact]

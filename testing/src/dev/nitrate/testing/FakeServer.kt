@@ -1245,6 +1245,8 @@ class FakeServer : MediaServer {
         dev.nitrate.core.diary.DiaryEntry("d5", "m3", ItemKind.MOVIE, "Gate Weave", null, null, null, null, 2024, 6_300_000, listOf("Science Fiction"), 1_789_500_000_000, 6, "Gorgeous, a little long.", true),
     )
 
+    override suspend fun ownWatches(itemId: String) = diaryEntries.filter { it.itemId == itemId && !it.withGroup && it.playlistId == null }
+        .let { own -> dev.nitrate.core.diary.OwnWatches(own.size, own.maxOfOrNull { it.watchedAtMs }) }
     override suspend fun diary(fromMs: Long?, toMs: Long?) =
         diaryEntries.filter { (fromMs == null || it.watchedAtMs >= fromMs) && (toMs == null || it.watchedAtMs < toMs) }.sortedByDescending { it.watchedAtMs }
 

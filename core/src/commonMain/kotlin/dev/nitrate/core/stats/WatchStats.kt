@@ -31,9 +31,9 @@ data class WatchStats(
 }
 
 /**
- * Watching stats from the server's own record (what's been finished, when each was last played,
- * how many times). Jellyfin keeps only the last play date, so a title counts in the year it was
- * last watched; time counts every play of it.
+ * Watching stats from a history (what's been finished, when each was last played, how many times).
+ * A title counts in the year it was last watched; time counts every play given for it: the diary's
+ * finished watches, or one where only Jellyfin's record is known (`Diary.countedOnce`).
  */
 object WatchStatsBuilder {
     const val TOP = 5
@@ -134,7 +134,7 @@ object SplitStatsBuilder {
     ): SplitStats {
         val own = diary.orEmpty().filter { !it.withGroup }
         val withGroups = diary.orEmpty().filter { it.withGroup }
-        val ownHistory = if (own.isEmpty()) record else dev.nitrate.core.diary.Diary.asHistory(own, record)
+        val ownHistory = if (own.isEmpty()) dev.nitrate.core.diary.Diary.countedOnce(record) else dev.nitrate.core.diary.Diary.asHistory(own, record)
         val groupHistory = if (withGroups.isEmpty()) emptyList() else dev.nitrate.core.diary.Diary.asHistory(withGroups, emptyList())
         fun inYear(e: dev.nitrate.core.diary.DiaryEntry) = year == null || WatchStatsBuilder.civil(e.watchedAtMs + utcOffsetMs).first == year
         val perGroup = withGroups.filter(::inYear).flatMap { e -> e.groupIds.map { it to e } }.groupBy({ it.first }, { it.second })

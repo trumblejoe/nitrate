@@ -390,7 +390,7 @@ private class LookParts(
         if (item.kind == ItemKind.SERIES) ShowFacts(item, state)
         else if (item.isPlayable) {
             if (!style.has(DetailsTouch.BILLING_BLOCK)) CreditsLine(item)
-            HistoryLine(item)
+            HistoryLine(item, state.watches)
         }
     }
 

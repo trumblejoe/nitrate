@@ -61,6 +61,8 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Diary.DiaryHub(
             new Nitrate.Companion.Storage.DbDiaryStorage(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "diary")),
             sp.GetRequiredService<TimeProvider>()));
+        // Before the group plays and playlist sittings below, which forget whom a playback was for as it stops.
+        serviceCollection.AddHostedService<Nitrate.Companion.Diary.DiaryRecorder>();
         // A group watch kept out of the person's own history (their state put back when it stops).
         serviceCollection.AddSingleton<GroupPlays>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<GroupPlays>());
@@ -68,7 +70,6 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Playlists.PlaylistRecordBook(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton<Nitrate.Companion.Playlists.PlaylistSittings>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Playlists.PlaylistSittings>());
-        serviceCollection.AddHostedService<Nitrate.Companion.Diary.DiaryRecorder>();
         // Children's screen time across their devices (limits, minutes, extra time; never a PIN).
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Family.FamilyHub(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Lines.LineIndex(

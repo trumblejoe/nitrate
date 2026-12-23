@@ -34,6 +34,7 @@ import kotlinx.serialization.Serializable
     val groupIds: List<String>? = null,
     val playlistId: String? = null,
 )
+@Serializable internal data class DiaryWatchesDto(val count: Int = 0, val lastAt: Long? = null)
 @Serializable internal data class LinesStatusDto(val titles: Int = 0, val lines: Long = 0, val enabled: Boolean = true)
 @Serializable internal data class DiaryPostDto(val itemId: String, val watchedAt: Long?, val rating: Int?, val note: String?)
 @Serializable internal data class DiaryEditDto(val rating: Int?, val note: String?, val watchedAt: Long?)
@@ -61,6 +62,9 @@ internal class JellyfinDiary(private val client: JellyfinClient) {
     suspend fun diary(fromMs: Long?, toMs: Long?): List<DiaryEntry> =
         call { client.get("Nitrate", "Diary", query = listOfNotNull(fromMs?.let { "from" to "$it" }, toMs?.let { "to" to "$it" }).toMap()) }
             .decode<List<DiaryEntryDto>>().map { it.toModel() }
+
+    suspend fun watches(itemId: String): dev.nitrate.core.diary.OwnWatches =
+        call { client.get("Nitrate", "Diary", "Watches", itemId) }.decode<DiaryWatchesDto>().let { dev.nitrate.core.diary.OwnWatches(it.count, it.lastAt) }
 
     suspend fun log(itemId: String, watchedAtMs: Long?, rating: Int?, note: String?): DiaryEntry =
         call { client.http.post(client.url("Nitrate", "Diary")) { json(DiaryPostDto(itemId, watchedAtMs, rating, note)) } }.decode<DiaryEntryDto>().toModel()

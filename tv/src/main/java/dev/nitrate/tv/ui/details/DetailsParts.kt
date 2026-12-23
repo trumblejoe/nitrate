@@ -178,9 +178,9 @@ internal fun TechnicalPanel(item: MediaItem, modifier: Modifier = Modifier) {
 
 /** "Watched twice · last 12 Mar 2025" for a film or episode. */
 @Composable
-internal fun HistoryLine(item: MediaItem) {
+internal fun HistoryLine(item: MediaItem, watches: dev.nitrate.core.diary.OwnWatches?) {
     if (!LocalDisplayPrefs.current.shows(DetailsPart.HISTORY)) return
-    DetailsFacts.historyLine(item.user, System.currentTimeMillis(), offset())?.let { Quiet(it.text()) }
+    DetailsFacts.historyLine(item.user, watches, System.currentTimeMillis(), offset())?.let { Quiet(it.text()) }
 }
 
 /** "Ends 22:42" for what Play starts, from where it was left. */

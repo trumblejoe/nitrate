@@ -162,7 +162,7 @@ internal fun Header(
             if (item.kind == ItemKind.SERIES) ShowFacts(item, state)
             else if (item.isPlayable) {
                 CreditsLine(item)
-                HistoryLine(item)
+                HistoryLine(item, state.watches)
             }
         }
         val prefs = LocalDisplayPrefs.current

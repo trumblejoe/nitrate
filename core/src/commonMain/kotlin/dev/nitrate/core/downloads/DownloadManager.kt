@@ -711,7 +711,7 @@ class DownloadManager(
             }
             // Rewatching part of a watched item keeps it watched, as the server does.
             val user = r.item.user.copy(played = played || r.item.user.played, positionMs = position)
-            r.copy(item = r.item.copy(user = user), pendingSync = true, watchedAtMs = now())
+            r.copy(item = r.item.copy(user = user), pendingSync = true, watchedAtMs = now(), finishedAtMs = if (played) now() else r.finishedAtMs)
         }
         scheduler.scheduleSync()
     }
@@ -753,14 +753,14 @@ class DownloadManager(
                 val remote = server.userData(r.itemId)
                 val localAt = r.watchedAtMs ?: 0
                 if (remote.lastPlayedMs != null && remote.lastPlayedMs > localAt) {
-                    edit(r.key) { it.copy(item = it.item.copy(user = it.item.user.copy(played = remote.played, positionMs = remote.positionMs)), pendingSync = false) }
+                    edit(r.key) { it.copy(item = it.item.copy(user = it.item.user.copy(played = remote.played, positionMs = remote.positionMs)), pendingSync = false, finishedAtMs = null) }
                 } else {
                     server.saveUserData(r.itemId, r.item.user.positionMs, r.item.user.played, localAt)
                     // Finished offline: into the watch diary too (the server only records playback it saw).
-                    if (r.item.user.played && r.item.user.positionMs == 0L && localAt > 0) runCatching {
-                        if (server.companion()?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) server.logWatch(r.itemId, localAt)
-                    }
-                    edit(r.key) { it.copy(pendingSync = false) }
+                    r.finishedAtMs?.let { finished -> runCatching {
+                        if (server.companion()?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) server.logWatch(r.itemId, finished)
+                    } }
+                    edit(r.key) { it.copy(pendingSync = false, finishedAtMs = null) }
                 }
                 synced++
             } catch (e: CancellationException) {

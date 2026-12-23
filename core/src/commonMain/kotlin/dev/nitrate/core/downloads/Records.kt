@@ -50,6 +50,8 @@ data class DownloadRecord(
     val completedAtMs: Long? = null,
     /** Watch state changed on this device and not yet sent to the server. */
     val pendingSync: Boolean = false,
+    /** When it was last played to its end here on the user's own, until that's in their watch diary (the Watched mark can't say: it stays from before). */
+    val finishedAtMs: Long? = null,
     /** When the local watch state last changed. */
     val watchedAtMs: Long? = null,
     /** Added by a [SmartRule]; removed by it once watched. Manual downloads are never removed. */

@@ -1,5 +1,6 @@
 package dev.nitrate.core.details
 
+import dev.nitrate.core.diary.OwnWatches
 import dev.nitrate.core.words.english
 import dev.nitrate.core.model.Airing
 import dev.nitrate.core.model.AirDates
@@ -117,10 +118,16 @@ class DetailsFactsTest {
     }
 
     @Test fun historyAndFinishTime() {
-        assertEquals("Watched twice · last 3 days ago", DetailsFacts.historyLine(UserState(played = true, playCount = 2, lastPlayedMs = now - 3 * day), now)?.english())
-        assertEquals("Watched · last today", DetailsFacts.historyLine(UserState(played = true, playCount = 1, lastPlayedMs = now - 1000), now)?.english())
-        assertEquals("Watched 4 times · last 1 Mar 2025", DetailsFacts.historyLine(UserState(played = false, playCount = 4, lastPlayedMs = now - 11 * day), now)?.english())
-        assertNull(DetailsFacts.historyLine(UserState(), now)?.english())
+        assertEquals("Watched twice · last 3 days ago", DetailsFacts.historyLine(UserState(played = true, playCount = 5, lastPlayedMs = now - 3 * day), OwnWatches(2, now - 3 * day), now)?.english())
+        assertEquals("Watched · last today", DetailsFacts.historyLine(UserState(played = true, playCount = 1, lastPlayedMs = now - 1000), OwnWatches(1, now - 1000), now)?.english())
+        assertEquals("Watched 4 times · last 1 Mar 2025", DetailsFacts.historyLine(UserState(played = false, playCount = 9, lastPlayedMs = now), OwnWatches(4, now - 11 * day), now)?.english())
+        // Jellyfin's play count (each start) never gives the number, nor makes an unfinished title watched.
+        assertEquals("Watched · last 3 days ago", DetailsFacts.historyLine(UserState(played = true, playCount = 3, lastPlayedMs = now - 3 * day), null, now)?.english())
+        assertNull(DetailsFacts.historyLine(UserState(played = false, positionMs = 60_000, playCount = 3, lastPlayedMs = now), OwnWatches(0, null), now))
+        // Partway through again: the last date is the last finished watch's, or left out.
+        assertEquals("Watched · last 3 days ago", DetailsFacts.historyLine(UserState(played = true, positionMs = 60_000, lastPlayedMs = now), OwnWatches(1, now - 3 * day), now)?.english())
+        assertEquals("Watched", DetailsFacts.historyLine(UserState(played = true, positionMs = 60_000, lastPlayedMs = now), null, now)?.english())
+        assertNull(DetailsFacts.historyLine(UserState(), null, now)?.english())
         assertEquals(now + 30 * 60_000, DetailsFacts.endsAtMs(ep(1, 1, position = 15 * 60_000), now))
         assertNull(DetailsFacts.endsAtMs(show, now))
     }

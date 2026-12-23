@@ -930,6 +930,9 @@ interface MediaServer {
     suspend fun restartForCompanionUpdate(): Unit = unsupported()
 
     /** Whether this user is private (Companion feature "partners"). */
+    /** How often the user finished [itemId] on their own, from their diary (Companion feature `diarywatches`); null without it. */
+    suspend fun ownWatches(itemId: String): dev.nitrate.core.diary.OwnWatches? = null
+
     /** The user's watch diary between two moments (either open), newest first (Companion feature `diary`). */
     suspend fun diary(fromMs: Long? = null, toMs: Long? = null): List<dev.nitrate.core.diary.DiaryEntry> = unsupported()
 

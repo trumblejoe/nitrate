@@ -32,6 +32,9 @@ public record DiaryEntry(
 /// <summary>A change to an entry: a rating (null keeps it, 0 clears it), a note (null keeps it, "" clears it), or the date.</summary>
 public record DiaryEdit(int? Rating, string? Note, long? WatchedAt);
 
+/// <summary>How many times a person finished a title on their own, and when last (epoch ms; null: never).</summary>
+public record DiaryWatches(int Count, long? LastAt);
+
 /// <summary>Where each person's diary is kept.</summary>
 public interface IDiaryStorage
 {
@@ -158,6 +161,19 @@ public class DiaryHub
         {
             return Entries(userId).Where(e => (from is null || e.WatchedAt >= from) && (to is null || e.WatchedAt < to))
                 .OrderByDescending(e => e.WatchedAt).ToList();
+        }
+    }
+
+    /// <summary>
+    /// How often <paramref name="userId"/> finished <paramref name="itemId"/> as their own watching: watches for
+    /// a group and playlist sittings have their own records and aren't counted.
+    /// </summary>
+    public DiaryWatches Watches(Guid userId, Guid itemId)
+    {
+        lock (_lock)
+        {
+            var own = Entries(userId).Where(e => e.ItemId == itemId && e.GroupIds is not { Count: > 0 } && e.PlaylistId is null).ToList();
+            return new DiaryWatches(own.Count, own.Count == 0 ? null : own.Max(e => e.WatchedAt));
         }
     }
 

@@ -35,6 +35,11 @@ public class DiaryController : ControllerBase
     public ActionResult<IReadOnlyList<DiaryEntry>> List([FromQuery] long? from, [FromQuery] long? to) =>
         Me() is { } me ? Ok(_diary.List(me, from, to)) : Forbid();
 
+    /// <summary>How many times the caller finished a title on their own, and when last.</summary>
+    [HttpGet("Watches/{itemId}")]
+    public ActionResult<DiaryWatches> Watches([FromRoute] Guid itemId) =>
+        Me() is { } me ? _diary.Watches(me, itemId) : Forbid();
+
     /// <summary>Adds a watch by hand.</summary>
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

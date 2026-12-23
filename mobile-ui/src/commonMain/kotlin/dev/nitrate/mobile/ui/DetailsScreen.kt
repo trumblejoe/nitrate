@@ -353,7 +353,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     LookBillingBlock(style, item, centred = inBand)
                     about()
                     if (season == null && item.kind == ItemKind.SERIES) ShowFacts(item, state, inBand)
-                    if (item.isPlayable) { if (!style.has(dev.nitrate.core.details.DetailsTouch.BILLING_BLOCK)) CreditsLine(item); HistoryLine(item) }
+                    if (item.isPlayable) { if (!style.has(dev.nitrate.core.details.DetailsTouch.BILLING_BLOCK)) CreditsLine(item); HistoryLine(item, state.watches) }
                 },
                 actions = {
                     // Group or Individual, and where the others are.
@@ -448,7 +448,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     // The parts each user can turn off: a show's airing, network and progress; a film's or
                     // episode's credits and history.
                     if (item.kind == ItemKind.SERIES && season == null) ShowFacts(item, state, centred)
-                    if (item.isPlayable) { CreditsLine(item); HistoryLine(item) }
+                    if (item.isPlayable) { CreditsLine(item); HistoryLine(item, state.watches) }
                     val music = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
                     if (item.kind == ItemKind.MUSIC_ALBUM) item.albumArtist?.let { artist ->
                         val artistId = item.albumArtistId

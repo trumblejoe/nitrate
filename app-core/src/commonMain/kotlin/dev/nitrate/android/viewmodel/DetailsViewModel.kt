@@ -42,6 +42,8 @@ data class DetailsState(
     @kotlinx.serialization.Transient val nextAiring: MediaItem? = null,
     /** Who is in each of the show's episodes, for "Cast so far" (asked only with spoilers hidden). */
     @kotlinx.serialization.Transient val episodePeople: Map<String, List<dev.nitrate.core.model.Person>> = emptyMap(),
+    /** How often the user finished this film or episode on their own (the Companion's diary); null: not known. */
+    @kotlinx.serialization.Transient val watches: dev.nitrate.core.diary.OwnWatches? = null,
     /** Why the last change didn't happen ("Could not mark it watched: …"); the marks stay as the server has them. Not kept. */
     @kotlinx.serialization.Transient val actionError: String? = null,
 )
@@ -83,6 +85,8 @@ class DetailsViewModel(
             val item = runCatching { repository.getItem(itemId) }
                 .getOrElse { e -> val why = e.said() ?: words("rows_failed_to_load").string(); _state.update { it.copy(error = why) }; return@launch }
             _state.update { it.copy(item = item, error = null) }
+            // Beside the rest, so nothing on the page waits for it.
+            launch { loadWatches(item) }
 
             if (item.kind == ItemKind.SERIES) loadSeries(item.id)
             // An episode's page shows the rest of its season (and the show's other seasons) too.
@@ -126,6 +130,7 @@ class DetailsViewModel(
             val ids = (shown.episodes + shown.collection + shown.contents + shown.issues + shown.similar + shown.allEpisodes).map { it.id }.distinct()
             val states = if (ids.isEmpty()) emptyMap() else runCatching { repository.userStates(ids) }.getOrDefault(emptyMap())
             fun List<MediaItem>.fresh() = map { e -> states[e.id]?.let { e.copy(user = it) } ?: e }
+            launch { loadWatches(item) }
             // A show's next episode may have moved on.
             val nextUp = if (item.kind == ItemKind.SERIES) dev.nitrate.core.playback.PlayTargets.nextOf(repository, item.id) ?: shown.nextUp else shown.nextUp
             _state.update {
@@ -139,6 +144,14 @@ class DetailsViewModel(
         }
     }
 
+    /** The diary's count for the page's "Watched twice" line, asked only when it shows. */
+    private suspend fun loadWatches(item: MediaItem) {
+        if (item.kind != ItemKind.MOVIE && item.kind != ItemKind.EPISODE) return
+        if (!runCatching { wants(dev.nitrate.core.details.DetailsPart.HISTORY) }.getOrDefault(true)) return
+        val watches = runCatching { repository.ownWatches(item.id) }.getOrNull() ?: return
+        _state.update { it.copy(watches = watches) }
+    }
+
     /**
      * What the show's and episode's extra parts need, each only when it shows: the show's episodes in
      * viewing order (progress, time left, specials in their season, previous/next, cast so far), the
@@ -150,7 +163,10 @@ class DetailsViewModel(
      */
     fun partsChanged() {
         val item = _state.value.item ?: return
-        viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) { loadShowExtras(item) }
+        viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
+            if (_state.value.watches == null) launch { loadWatches(item) }
+            loadShowExtras(item)
+        }
     }
 
     private suspend fun loadShowExtras(item: MediaItem) {

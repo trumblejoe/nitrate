@@ -106,9 +106,9 @@ internal fun CreditsLine(item: MediaItem) {
 
 /** "Watched twice · last 12 Mar 2025" for a film or episode. */
 @Composable
-internal fun HistoryLine(item: MediaItem) {
+internal fun HistoryLine(item: MediaItem, watches: dev.nitrate.core.diary.OwnWatches?) {
     if (!LocalDisplayPrefs.current.shows(DetailsPart.HISTORY)) return
-    DetailsFacts.historyLine(item.user, dev.nitrate.android.nowMs(), offset())?.let { Quiet(it.text()) }
+    DetailsFacts.historyLine(item.user, watches, dev.nitrate.android.nowMs(), offset())?.let { Quiet(it.text()) }
 }
 
 /** "Ends 22:42" for what Play starts, from where it was left. */

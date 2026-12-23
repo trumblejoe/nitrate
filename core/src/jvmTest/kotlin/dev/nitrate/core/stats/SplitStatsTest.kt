@@ -15,6 +15,21 @@ class SplitStatsTest {
         jan2026, null, null, false, groups,
     )
 
+    private fun film(id: String, at: Long, plays: Int) = dev.nitrate.core.model.MediaItem(
+        id, "Film $id", ItemKind.MOVIE, runtimeMs = 120 * 60_000,
+        user = dev.nitrate.core.model.UserState(played = true, lastPlayedMs = at, playCount = plays),
+    )
+
+    @Test fun jellyfinsPlayCountNeverCounts() {
+        // Watched over four evenings: one watch, not four, without a diary and before one began.
+        val record = listOf(film("f", jan2026 - 86_400_000L, plays = 4))
+        for (diary in listOf(null, listOf(entry("a")))) {
+            val own = SplitStatsBuilder.build(diary, record, 2026, 0) { null }.own
+            assertEquals(120L + if (diary == null) 0 else 45, own.watchMinutes)
+            assertEquals(emptyList<Tally>(), own.rewatched)
+        }
+    }
+
     @Test fun groupWatchesNeverCountAsTheUsersOwn() {
         val diary = listOf(entry("a"), entry("b", listOf("ts")), entry("c", listOf("ts")), entry("d", listOf("k")))
         val s = SplitStatsBuilder.build(diary, emptyList(), 2026, 0) { if (it == "ts") "Tommy & Suzy" else null }

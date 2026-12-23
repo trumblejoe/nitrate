@@ -316,15 +316,21 @@ object DetailsFacts {
 
     // ---- History ----
 
-    /** "Watched twice · last 12 Mar 2025", "Watched · last yesterday"; null when never watched. */
-    fun historyLine(user: UserState, nowMs: Long, offsetMs: Long = 0): Words? {
-        if (!user.played && user.playCount == 0) return null
-        val times = when (user.playCount) {
+    /**
+     * "Watched twice · last 12 Mar 2025", "Watched · last yesterday"; null when never finished. The number
+     * is the diary's finished [watches] (null: no diary); never Jellyfin's play count, which goes up each
+     * time a playback starts. Jellyfin's last-played date is left out partway through, when it's this watch's.
+     */
+    fun historyLine(user: UserState, watches: dev.nitrate.core.diary.OwnWatches?, nowMs: Long, offsetMs: Long = 0): Words? {
+        val count = watches?.count ?: 0
+        if (!user.played && count == 0) return null
+        val last = listOfNotNull(watches?.lastMs, user.lastPlayedMs?.takeIf { user.played && user.positionMs == 0L }).maxOrNull()
+        val times = when (count) {
             0, 1 -> words("df_watched")
             2 -> words("df_watched_twice")
-            else -> words("df_watched_times", user.playCount)
+            else -> words("df_watched_times", count)
         }
-        return listOfNotNull(times, user.lastPlayedMs?.let { words("df_last", whenWas(it, nowMs, offsetMs)) }).joined()
+        return listOfNotNull(times, last?.let { words("df_last", whenWas(it, nowMs, offsetMs)) }).joined()
     }
 
     /** "Last watched 3 days ago" for a show; null when nothing in it has been. */

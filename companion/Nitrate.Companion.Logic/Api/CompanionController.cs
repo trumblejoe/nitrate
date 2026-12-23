@@ -197,6 +197,8 @@ public class CompanionController : ControllerBase
         if (Plugin.Instance?.Configuration.EnableDiary ?? true)
         {
             features.Add("diary");
+            // How many times the caller finished one title (GET /Nitrate/Diary/Watches/{itemId}).
+            features.Add("diarywatches");
         }
 
         if (Plugin.Instance?.Configuration.EnableComics ?? true)

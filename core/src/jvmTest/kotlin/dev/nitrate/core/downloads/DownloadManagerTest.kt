@@ -380,8 +380,18 @@ class DownloadManagerTest {
         manager.recordPlayback(ITEM_ID, positionMs = 2_000, durationMs = 60_000, ended = false)
         assertEquals(0, record().item.user.positionMs)
         assertFalse(record().item.user.played)
+        assertNull(record().finishedAtMs)
+        clock = 3_000_000L
         manager.recordPlayback(ITEM_ID, positionMs = 10_000, durationMs = 60_000, ended = true)
         assertTrue(record().item.user.played)
+        assertEquals(3_000_000L, record().finishedAtMs)
+        remoteUserData = """{"Played":false,"PlaybackPositionTicks":0}"""
+        assertEquals(1, manager.syncWatchState())
+        // Opened again and stopped at once: still watched, but not another finish for the diary.
+        clock = 9_000_000L
+        manager.recordPlayback(ITEM_ID, positionMs = 1_000, durationMs = 60_000, ended = false)
+        assertTrue(record().item.user.played)
+        assertNull(record().finishedAtMs)
     }
 
     @Test

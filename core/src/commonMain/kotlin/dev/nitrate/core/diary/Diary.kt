@@ -40,6 +40,9 @@ data class DiaryEntry(
     val episodeLabel: String? get() = if (kind == ItemKind.EPISODE) "S${season ?: "?"}:E${episode ?: "?"} · $name" else null
 }
 
+/** How many times the user finished a title on their own (not with a group, nor in a playlist), and when last. */
+data class OwnWatches(val count: Int, val lastMs: Long?)
+
 /**
  * The watch diary: every film and episode finished (in any app, kept by the server's Companion
  * plugin), with the date, plus a rating and note. Jellyfin alone keeps only the last time each
@@ -47,6 +50,9 @@ data class DiaryEntry(
  */
 object Diary {
     const val FEATURE = "diary"
+
+    /** The Companion counts one title's finished watches ([OwnWatches]). */
+    const val WATCHES = "diarywatches"
 
     /** "★★★½" for a rating of 7 (out of 10). */
     fun stars(rating: Int?): String {
@@ -79,11 +85,6 @@ object Diary {
         return (listOf("Title,Year,WatchedDate,Rating,Rewatch,Review") + rows).joinToString("\n") + "\n"
     }
 
-    /**
-     * The diary as "history" for watching stats: one item per title watched in the period, its
-     * plays counted and its last watch as the date. Titles finished before the diary began
-     * ([history] items last played before the first entry) are added as before.
-     */
     /** "With Tommy & Suzy" for an entry watched with groups ([groupName] names a group id; null: no longer in it), else null. */
     fun withLabel(entry: DiaryEntry, groupName: (String) -> String?): Words? =
         if (!entry.withGroup) null else words("diary_with", entry.groupIds.map { id -> groupName(id)?.let { Words.plain(it) } ?: words("diary_past_group") }.distinct().joined(words("words_comma")))
@@ -92,6 +93,20 @@ object Diary {
     fun inLabel(entry: DiaryEntry, playlistName: (String) -> String?): Words? =
         entry.playlistId?.let { id -> playlistName(id)?.let { words("diary_in", it) } ?: words("diary_in_playlist") }
 
+    /**
+     * Jellyfin's own [history] with each finished film and episode counted once: its play count goes
+     * up each time a playback starts (carrying on another evening, a stream restarted), so it can't
+     * say how often something was watched. Songs keep theirs.
+     */
+    fun countedOnce(history: List<MediaItem>): List<MediaItem> = history.map { h ->
+        if (h.kind == ItemKind.MOVIE || h.kind == ItemKind.EPISODE) h.copy(user = h.user.copy(playCount = 1)) else h
+    }
+
+    /**
+     * The diary as "history" for watching stats: one item per title watched in the period, its
+     * plays counted and its last watch as the date. Titles finished before the diary began
+     * ([history] items last played before the first entry) are added, each counted once ([countedOnce]).
+     */
     fun asHistory(entries: List<DiaryEntry>, history: List<MediaItem>): List<MediaItem> {
         val start = entries.minOfOrNull { it.watchedAtMs } ?: return history
         val fromDiary = entries.groupBy { it.itemId }.map { (_, plays) ->
@@ -104,7 +119,7 @@ object Diary {
             )
         }
         val inDiary = fromDiary.map { it.id }.toSet()
-        val before = history.filter { h ->
+        val before = countedOnce(history).filter { h ->
             val watched = h.kind == ItemKind.MOVIE || h.kind == ItemKind.EPISODE
             !watched || (h.id !in inDiary && (h.user.lastPlayedMs ?: 0) < start)
         }
