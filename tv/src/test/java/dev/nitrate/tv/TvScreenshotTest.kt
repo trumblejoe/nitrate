@@ -5441,7 +5441,14 @@ class TvScreenshotTest {
     /** The server converting: what it says it's doing with each part (the Companion's reading), in one row. */
     @Test fun playbackInfoConverting() = playbackInfo("tv-playback-info-converting", notes = false, converting = true)
 
-    private fun playbackInfo(name: String, notes: Boolean, converting: Boolean = false) = shoot(name) { c ->
+    /** The channel levels under the audio's rows: 5.1, its center loudest and its surrounds nearly still. */
+    @Test fun playbackInfoMeters() = playbackInfo("tv-playback-info-meters", notes = false) {
+        val levels = listOf(-24.0 to -15.0, -26.0 to -16.0, -18.0 to -9.0, -40.0 to -31.0, -52.0 to -44.0, -90.0 to -90.0)
+            .map { (rms, peak) -> dev.nitrate.core.playback.ChannelLevel(rms, peak) }
+        dev.nitrate.showviews.ChannelMeterBars(levels.size, { levels[it] }, dev.nitrate.tv.ui.player.channelMeterStyle())
+    }
+
+    private fun playbackInfo(name: String, notes: Boolean, converting: Boolean = false, meters: (@androidx.compose.runtime.Composable () -> Unit)? = null) = shoot(name) { c ->
         val plan = dev.nitrate.core.model.PlaybackPlan(
             itemId = "m1", url = "", method = if (converting) dev.nitrate.core.model.PlayMethod.TRANSCODE else dev.nitrate.core.model.PlayMethod.DIRECT_PLAY, playSessionId = null,
             source = dev.nitrate.core.model.MediaSource(
@@ -5470,6 +5477,7 @@ class TvScreenshotTest {
                     subtitles = dev.nitrate.core.words.words("subdraw_libass_file"), secondSubtitle = Words.plain("English"),
                     convertingTo = dev.nitrate.core.words.Words.plain("H.264 · up to 1080p · 8.0 Mbps").takeIf { converting }, serverReport = report,
                 ),
+                meters = meters,
             )
         }
     }

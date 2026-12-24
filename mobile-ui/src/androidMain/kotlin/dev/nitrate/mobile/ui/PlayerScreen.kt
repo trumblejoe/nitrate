@@ -670,6 +670,19 @@ actual fun PlayerScreen(
                         Text(stringResource(Res.string.player_screen_audio), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                         rows(sound)
                     }
+                    dev.nitrate.showviews.LiveChannelMeters(
+                        session.channelMeters::levels, { session.channelMeters.listening = it },
+                        dev.nitrate.showviews.MeterStyle(
+                            title = MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                            label = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                            value = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                            bar = accentColor(),
+                            track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                            peak = MaterialTheme.colorScheme.onSurface,
+                            labelWidth = 110.dp,
+                        ),
+                        channels = audioPath.outChannels, untouched = audioPath.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM,
+                    )
                     // Every decision from the file to what left the device, and who made it.
                     val trail by androidx.compose.runtime.produceState<dev.nitrate.core.playback.PlaybackTrail?>(null, session) {
                         while (true) {
