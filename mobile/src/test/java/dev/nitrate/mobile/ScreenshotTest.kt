@@ -3501,8 +3501,12 @@ class ScreenshotTest {
     @Config(qualifiers = "w411dp-h891dp-notnight-xxhdpi")
     fun lightDetails() = shoot("phone-movie-light") { DetailsScreen(it, "m1", null) }
 
-    /** The first-run setup, one step at a time (big text, Skip and Back on each, "Step n of N"). */
-    private fun setupShot(name: String, step: dev.nitrate.core.setup.SetupStep) = shoot(name) { a ->
+    /** The first-run setup, one step at a time (big text, "Step n of N"), its way on in view at the foot however tall the step. */
+    private fun setupShot(name: String, step: dev.nitrate.core.setup.SetupStep) = shoot(name, act = {
+        val done = step == dev.nitrate.core.setup.SetupStep.DONE
+        compose.onNode(androidx.compose.ui.test.hasText(if (done) "Start watching" else "Skip the rest")).assertIsDisplayed()
+        if (step == dev.nitrate.core.setup.SetupStep.SUBTITLES) compose.onNode(androidx.compose.ui.test.hasText("Next")).assertIsDisplayed()
+    }) { a ->
         val c = a.container
         val data = dev.nitrate.mobile.ui.PhoneSetupData(
             steps = dev.nitrate.core.setup.FirstRunSetup.steps(dev.nitrate.core.setup.SetupFacts(tv = false, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = false, askLook = true, askSubtitles = true, askSpoilers = true)),
@@ -3519,6 +3523,8 @@ class ScreenshotTest {
     @Test fun setupProfile() = setupShot("phone-setup-profile", dev.nitrate.core.setup.SetupStep.PROFILE)
     @Test fun setupCopy() = setupShot("phone-setup-copy", dev.nitrate.core.setup.SetupStep.COPY_SETTINGS)
     @Test fun setupLook() = setupShot("phone-setup-look", dev.nitrate.core.setup.SetupStep.LOOK)
+    @Test @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun setupLookSmallPhone() = setupShot("phone-setup-look-small", dev.nitrate.core.setup.SetupStep.LOOK)
     @Test fun setupSubtitles() = setupShot("phone-setup-subtitles", dev.nitrate.core.setup.SetupStep.SUBTITLES)
     @Test fun setupSpoilers() = setupShot("phone-setup-spoilers", dev.nitrate.core.setup.SetupStep.SPOILERS)
     @Test fun setupSound() = setupShot("phone-setup-sound", dev.nitrate.core.setup.SetupStep.SOUND)

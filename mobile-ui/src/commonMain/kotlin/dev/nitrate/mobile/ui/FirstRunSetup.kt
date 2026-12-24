@@ -143,7 +143,7 @@ fun FirstRunSetupHost(container: AppContainer) {
     }
     PhoneSetupFrame {
         val d = data
-        if (d == null) Text(stringResource(Res.string.first_run_setup_getting_ready), style = MaterialTheme.typography.headlineSmall)
+        if (d == null) Text(stringResource(Res.string.first_run_setup_getting_ready), Modifier.padding(24.dp), style = MaterialTheme.typography.headlineSmall)
         else PhoneSetupSteps(container, d)
     }
 }
@@ -153,14 +153,12 @@ fun FirstRunSetupHost(container: AppContainer) {
 fun PhoneSetupFrame(content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().fadingScroll().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) { content() }
+            Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) { content() }
         }
     }
 }
 
+/** The step, scrolling where it's taller than the screen, above its buttons, which stay in view at the foot. */
 @Composable
 fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: SetupStep? = null) {
     val scope = rememberCoroutineScope()
@@ -170,29 +168,41 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
     fun finish() = scope.launch { container.setup.finish() }
     dev.nitrate.mobile.platform.PlatformBackHandler(enabled = index > 0) { index-- }
 
-    Spacer(Modifier.height(24.dp))
-    FirstRunSetup.progress(data.steps, step)?.let { Text(it.text(), style = MaterialTheme.typography.labelLarge, color = accentColor()) }
-    Text(step.title.text(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-    when (step) {
-        SetupStep.PROFILE -> PhoneProfileStep(container, data) { next() }
-        SetupStep.COPY_SETTINGS -> PhoneCopyStep(container, data) { next() }
-        SetupStep.LOOK -> PhoneLookStep(container) { next() }
-        SetupStep.SUBTITLES -> PhoneSubtitlesStep(container) { next() }
-        SetupStep.SPOILERS -> PhoneSpoilersStep(container) { next() }
-        SetupStep.SOUND -> PhoneSoundStep(container, data.output) { next() }
-        SetupStep.MENU, SetupStep.SOUND_TIMING, SetupStep.WIRING -> next()
-        SetupStep.DONE -> PhoneDoneStep { finish() }
-    }
-    if (step != SetupStep.DONE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-        if (index > 0) TextButton(onClick = { index-- }) { Text(stringResource(Res.string.first_run_setup_back)) }
-        // Subtitles has its own Next: what's chosen there is already saved.
-        if (step != SetupStep.SUBTITLES) TextButton(onClick = {
-            // Skipping the backup offer answers it as "Start fresh": nothing is pushed until it's answered.
-            if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }
-            if (step == SetupStep.SOUND) data.output?.let { o -> scope.launch { container.playbackSettings.update { it.copy(speakerAskLater = Speakers.askLater(it.speakerAskLater, o, dev.nitrate.android.nowMs())) } } }
-            next()
-        }) { Text(stringResource(if (step == SetupStep.LOOK) Res.string.first_run_setup_look_keep else Res.string.first_run_setup_skip)) }
-        TextButton(onClick = { if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }; finish() }) { Text(stringResource(Res.string.first_run_setup_skip_rest)) }
+    Column(Modifier.fillMaxSize()) {
+        // Each step opens at its top.
+        androidx.compose.runtime.key(step) {
+            Column(Modifier.weight(1f).fillMaxWidth().fadingScroll().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Spacer(Modifier.height(24.dp))
+                FirstRunSetup.progress(data.steps, step)?.let { Text(it.text(), style = MaterialTheme.typography.labelLarge, color = accentColor()) }
+                Text(step.title.text(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                when (step) {
+                    SetupStep.PROFILE -> PhoneProfileStep(container, data) { next() }
+                    SetupStep.COPY_SETTINGS -> PhoneCopyStep(container, data) { next() }
+                    SetupStep.LOOK -> PhoneLookStep(container) { next() }
+                    SetupStep.SUBTITLES -> PhoneSubtitlesStep(container)
+                    SetupStep.SPOILERS -> PhoneSpoilersStep(container) { next() }
+                    SetupStep.SOUND -> PhoneSoundStep(container, data.output) { next() }
+                    SetupStep.MENU, SetupStep.SOUND_TIMING, SetupStep.WIRING -> next()
+                    SetupStep.DONE -> PhoneDoneStep()
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp)) {
+            // Where the step's choices don't lead on by themselves, the button that does.
+            if (step == SetupStep.SUBTITLES) PillButton(stringResource(Res.string.first_run_setup_next), null, primary = true, onClick = ::next, modifier = Modifier.fillMaxWidth())
+            if (step == SetupStep.DONE) PillButton(stringResource(Res.string.first_run_setup_start_watching), null, primary = true, onClick = { finish() }, modifier = Modifier.fillMaxWidth())
+            if (step != SetupStep.DONE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (index > 0) TextButton(onClick = { index-- }) { Text(stringResource(Res.string.first_run_setup_back)) }
+                // Subtitles has its own Next: what's chosen there is already saved.
+                if (step != SetupStep.SUBTITLES) TextButton(onClick = {
+                    // Skipping the backup offer answers it as "Start fresh": nothing is pushed until it's answered.
+                    if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }
+                    if (step == SetupStep.SOUND) data.output?.let { o -> scope.launch { container.playbackSettings.update { it.copy(speakerAskLater = Speakers.askLater(it.speakerAskLater, o, dev.nitrate.android.nowMs())) } } }
+                    next()
+                }) { Text(stringResource(if (step == SetupStep.LOOK) Res.string.first_run_setup_look_keep else Res.string.first_run_setup_skip)) }
+                TextButton(onClick = { if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }; finish() }) { Text(stringResource(Res.string.first_run_setup_skip_rest)) }
+            }
+        }
     }
 }
 
@@ -221,13 +231,12 @@ private fun PhoneLookStep(container: AppContainer, onNext: () -> Unit) {
 
 /** Subtitles' look, size and colour, each change shown on the sample at once; everything else is in Settings → Subtitles. */
 @Composable
-private fun PhoneSubtitlesStep(container: AppContainer, onNext: () -> Unit) {
+private fun PhoneSubtitlesStep(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val settings by container.playbackSettings.settings.collectAsState(null)
     val style = settings?.subtitleStyle ?: return
     SubtitleBasics(style) { f -> scope.launch { container.playbackSettings.update { it.copy(subtitleStyle = f(it.subtitleStyle)) } } }
     Text(stringResource(Res.string.first_run_setup_subtitles_later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    PillButton(stringResource(Res.string.first_run_setup_next), null, primary = true, onClick = onNext, modifier = Modifier.fillMaxWidth())
 }
 
 /** Whether to hide what gives unwatched titles away, each answer with what it means and the one in use marked. */
@@ -324,7 +333,7 @@ private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext
 }
 
 @Composable
-private fun PhoneDoneStep(onFinish: () -> Unit) {
+private fun PhoneDoneStep() {
     SetupIntro(stringResource(Res.string.first_run_setup_change_later))
     listOf(
         stringResource(Res.string.first_run_setup_done_look) to stringResource(Res.string.first_run_setup_done_look_where),
@@ -338,5 +347,4 @@ private fun PhoneDoneStep(onFinish: () -> Unit) {
             Text(where, style = MaterialTheme.typography.bodyLarge, color = accentColor())
         }
     }
-    PillButton(stringResource(Res.string.first_run_setup_start_watching), null, primary = true, onClick = onFinish, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
 }
