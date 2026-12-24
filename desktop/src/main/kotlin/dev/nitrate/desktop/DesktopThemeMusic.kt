@@ -109,11 +109,13 @@ class DesktopThemeMusic(
         playingSong = song.key
         level = 0.0
         p.command("change-list", "http-header-fields", "append", "Authorization: ${server.authorizationHeader()}")
-        // From after a service's logo it starts with, each time round.
+        // From after a service's logo it starts with, each time round: loop-file alone goes back to
+        // the file's very start, so an A-B loop, its end past any song's, takes the end instead.
         if (song.playFromMs > 0) {
             val from = LibMpvPlayer.formatSeconds(song.playFromMs / 1000.0)
             p.setProperty("start", from)
             p.setProperty("ab-loop-a", from)
+            p.setProperty("ab-loop-b", PAST_THE_END)
         }
         p.command("loadfile", song.url, "replace")
         fadeTo(LEVEL, FADE_IN_MS)
@@ -154,6 +156,8 @@ class DesktopThemeMusic(
         const val FADE_STEPS = 12
         const val FADE_IN_MS = 1_500L
         const val FADE_OUT_MS = 700L
+        /** In seconds: a day. */
+        const val PAST_THE_END = "86400"
         /** Long enough to open the next details page without the music stopping. */
         const val HANDOVER_MS = 700L
 

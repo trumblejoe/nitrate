@@ -48,6 +48,7 @@ class DesktopThemeMusicTest {
         assertEquals("wasapi", mpv.option("ao"))
         assertEquals("4.200", mpv.property("start"))
         assertEquals("4.200", mpv.property("ab-loop-a"))
+        assertEquals("86400", mpv.property("ab-loop-b"))
         // One entry, commas and all, and never in the address.
         assertTrue(listOf("change-list", "http-header-fields", "append", "Authorization: MediaBrowser Client=\"Nitrate\", Token=\"secret\"") in mpv.commands)
         assertEquals(listOf("loadfile", "http://server/song", "replace"), mpv.commands.last())
@@ -128,7 +129,8 @@ class DesktopThemeMusicTest {
         Thread.sleep(1_200)
         val rounds = seen.zipWithNext().count { (a, b) -> b < a - 0.5 }
         assertTrue(rounds >= 2, "went round $rounds times: $seen")
-        assertTrue(seen.min() > 2.3, "played from ${seen.min()}")
+        // The null output says it is up to 0.4 s behind; from the file's start would be below 0.
+        assertTrue(seen.min() > 1.9, "played from ${seen.min()}")
         assertNull(api!!.getString("path"))
     }
 }
