@@ -9,6 +9,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.decoder.CryptoConfig;
 import androidx.media3.decoder.VideoDecoderOutputBuffer;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
+import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.RendererCapabilities;
 import androidx.media3.exoplayer.video.DecoderVideoRenderer;
 import androidx.media3.exoplayer.video.VideoRendererEventListener;
@@ -25,6 +26,7 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   private static final int MAX_HEIGHT = 1088;
 
   private final PictureCounts counts;
+  private final ScreenHold<Surface> screen = ScreenHold.ofSurface();
   @Nullable private FfmpegVideoDecoder decoder;
 
   public FfmpegVideoRenderer(long allowedJoiningTimeMs, @Nullable Handler eventHandler,
@@ -124,11 +126,25 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
       throws FfmpegVideoDecoder.Error {
     long start = System.nanoTime();
     try {
-      FfmpegVideoDecoder.renderToSurface(outputBuffer, surface);
+      FfmpegVideoDecoder.renderToSurface(outputBuffer, screen.on(surface));
       counts.drawn(System.nanoTime() - start);
     } finally {
       outputBuffer.release();
     }
+  }
+
+  /** The player gave another screen, or took this one away: someone else may want it. */
+  @Override
+  public void handleMessage(int messageType, @Nullable Object message) throws ExoPlaybackException {
+    if (messageType == MSG_SET_VIDEO_OUTPUT) screen.letGo();
+    super.handleMessage(messageType, message);
+  }
+
+  /** Done with, whether for good or for another format: the device's own decoder may be next. */
+  @Override
+  protected void releaseDecoder() {
+    super.releaseDecoder();
+    screen.letGo();
   }
 
   @Override
