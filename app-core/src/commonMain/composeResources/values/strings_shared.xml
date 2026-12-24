@@ -3469,6 +3469,52 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">Leaves out %1$d title.</item>
         <item quantity="other">Leaves out %1$d titles.</item>
     </plurals>
+    <!-- Breaks an admin puts in a playlist, and Recommended (Companion playlistguides) -->
+    <string name="plguide_recommended">Recommended</string>
+    <string name="plguide_recommended_note">Marked for everyone who can see this playlist</string>
+    <string name="plbreak_stop">A good place to stop</string>
+    <string name="plbreak_over">Over</string>
+    <string name="plbreak_ahead">Starts when you finish the title before it</string>
+    <string name="plbreak_now">Break: %1$s</string>
+    <string name="plbreak_next">Next: %1$s</string>
+    <string name="plbreak_mark_watched">Mark as watched</string>
+    <string name="plbreak_mark_unwatched">Mark as unwatched</string>
+    <string name="plbreak_add_after">Break after this title</string>
+    <string name="plbreak_change">Change this break</string>
+    <string name="plbreak_remove">Remove this break</string>
+    <string name="plbreak_no_countdown">No countdown</string>
+    <string name="plbreak_unit_days">Days</string>
+    <string name="plbreak_unit_weeks">Weeks</string>
+    <string name="plbreak_unit_months">Months</string>
+    <string name="plbreak_shorter">Shorter</string>
+    <string name="plbreak_longer">Longer</string>
+    <string name="plbreak_save">Save</string>
+    <string name="plbreak_not_saved">The change could not be saved.</string>
+    <string name="plbreak_name">Break</string>
+    <plurals name="plbreak_days">
+        <item quantity="one">%1$d-day break</item>
+        <item quantity="other">%1$d-day break</item>
+    </plurals>
+    <plurals name="plbreak_weeks">
+        <item quantity="one">%1$d-week break</item>
+        <item quantity="other">%1$d-week break</item>
+    </plurals>
+    <plurals name="plbreak_months">
+        <item quantity="one">%1$d-month break</item>
+        <item quantity="other">%1$d-month break</item>
+    </plurals>
+    <plurals name="plbreak_left_days">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <plurals name="plbreak_left_hours">
+        <item quantity="one">%1$d hour left</item>
+        <item quantity="other">%1$d hours left</item>
+    </plurals>
+    <plurals name="plbreak_left_minutes">
+        <item quantity="one">%1$d minute left</item>
+        <item quantity="other">%1$d minutes left</item>
+    </plurals>
     <!-- Row styles: Artwork with its cards hidden -->
     <string name="rowstyle_cards_hidden">Artwork, cards hidden</string>
     <!-- App rows on offer for pages -->

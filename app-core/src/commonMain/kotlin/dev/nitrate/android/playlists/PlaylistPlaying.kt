@@ -39,6 +39,62 @@ class PlaylistPlaying(
     /** Records read or written this run, by account and playlist (for answers that can't wait: resume points, spoilers). */
     private val known = kotlinx.coroutines.flow.MutableStateFlow<Map<String, dev.nitrate.core.playlists.PlaylistRecord>>(emptyMap())
 
+    /** The records as they change, for pages to follow; read one with [watchedIn]. */
+    val recordsNow: kotlinx.coroutines.flow.StateFlow<Map<String, dev.nitrate.core.playlists.PlaylistRecord>> get() = known
+
+    /** What's marked watched in [playlistId]'s own record (its breaks too), as known this run. */
+    fun watchedIn(playlistId: String): Set<String> = known.value[knownKey(playlistId)]?.watched.orEmpty()
+
+    // ---- What admins said about playlists: Recommended and breaks (Companion `playlistguides`) ----
+
+    private val guidesKept = kotlinx.coroutines.flow.MutableStateFlow<Map<String, dev.nitrate.core.playlists.PlaylistGuide>>(emptyMap())
+    private val guidesLock = Mutex()
+    private var guidesFor: String? = null
+    private var guidesAtMs = 0L
+
+    /** By playlist id: only playlists something was said about. */
+    val guides: kotlinx.coroutines.flow.StateFlow<Map<String, dev.nitrate.core.playlists.PlaylistGuide>> get() = guidesKept
+
+    /** Reads [guides] when not read lately (or [fresh]); kept as they were when the server can't be asked. */
+    suspend fun loadGuides(fresh: Boolean = false): Map<String, dev.nitrate.core.playlists.PlaylistGuide> = guidesLock.withLock {
+        val account = server.currentAccountKey
+        if (guidesFor != account) {
+            guidesKept.value = emptyMap()
+            guidesFor = account
+            guidesAtMs = 0L
+        }
+        if (fresh || nowMs() - guidesAtMs >= GUIDES_MS) {
+            try {
+                guidesKept.value = if (server.keepsPlaylistGuides()) server.playlistGuides().associateBy { it.playlistId } else emptyMap()
+                guidesAtMs = nowMs()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline: as last read.
+            }
+        }
+        guidesKept.value
+    }
+
+    /** An admin changes what's said about [playlistId]: from what the server has now, so another admin's change stays. */
+    suspend fun changeGuide(playlistId: String, change: (dev.nitrate.core.playlists.PlaylistGuide) -> dev.nitrate.core.playlists.PlaylistGuide) {
+        val now = server.playlistGuides().associateBy { it.playlistId }
+        val next = change(now[playlistId] ?: dev.nitrate.core.playlists.PlaylistGuide(playlistId))
+        server.putPlaylistGuide(next)
+        guidesKept.value = now + (playlistId to next)
+    }
+
+    /** [playlistId]'s breaks as they stand now ([entries] by its own record). */
+    fun pausesOf(playlistId: String, entries: List<MediaItem>): dev.nitrate.core.playlists.PlaylistPauses =
+        dev.nitrate.core.playlists.PlaylistPauses(guidesKept.value[playlistId], entries, watchedIn(playlistId), nowMs())
+
+    /** Marks a break watched in the playlist's own record, so what follows is next; or not. */
+    suspend fun markBreak(playlistId: String, breakId: String, watched: Boolean) {
+        val raw = rawEntries(playlistId, fresherThanMs = STRUCTURE_MS)
+        val record = recordFor(playlistId, raw, fresh = true) ?: return
+        save(record.copy(watched = if (watched) record.watched + breakId else record.watched - breakId))
+    }
+
     private fun knownKey(playlistId: String) = "${server.currentAccountKey.orEmpty()}|$playlistId"
 
     /**
@@ -222,6 +278,8 @@ class PlaylistPlaying(
     }
 
     private suspend fun remember(playlistId: String, entries: List<MediaItem>, at: Int): PlaylistContext {
+        // A break comes next: playback stops there, and the playlist's page says how long it is.
+        if (dev.nitrate.core.playlists.PlaylistBreaks.stopsAfter(loadGuides()[playlistId], entries, at, watchedIn(playlistId))) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
         // Entries from the Companion's facts are ids and watch state only: the next one is read whole.
         val next = entries.getOrNull(at + 1)?.let { n -> if (n.name.isNotEmpty()) n else runCatching { server.getItem(n.id) }.getOrDefault(n) }
             ?.copy(playlistId = playlistId)
@@ -295,15 +353,30 @@ class PlaylistPlaying(
      */
     suspend fun continueRow(max: Int = 12): MediaRow? {
         val since = nowMs() - PlaylistPlaces.ACTIVE_MS
-        val active = loadRecords().filter { it.lastAtMs >= since && it.lastId != null }.sortedByDescending { it.lastAtMs }.take(LOOK_IN)
+        val (active, guides) = activeRecords(since)
         val items = active.mapNotNull { r ->
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
+            // On a break: back on Home when it's over (the Playlists page keeps it meanwhile, with how long is left).
+            if (rested(r, guides[r.playlistId], entries, place, since)) return@mapNotNull null
             // Opening the card opens the playlist at this entry; playing it is a sitting of it.
             PlaylistPlaces.continueFrom(entries, place)?.copy(playlistId = r.playlistId, playlistCard = true)
         }.distinctBy { it.id }.take(max)
         return if (items.isEmpty()) null else MediaRow(ROW_KEY, dev.nitrate.core.words.words("row_continue_playlists"), items, RowDisplay())
     }
+
+    /** The records sat in since [since], the latest first (with a break after it, counted from when that ends), and what admins said. */
+    private suspend fun activeRecords(since: Long): Pair<List<dev.nitrate.core.playlists.PlaylistRecord>, Map<String, dev.nitrate.core.playlists.PlaylistGuide>> {
+        val all = loadRecords().filter { it.lastId != null }
+        val guides = if (all.isEmpty()) emptyMap() else loadGuides()
+        fun longest(id: String) = guides[id]?.breaks.orEmpty().maxOfOrNull { it.lengthMs } ?: 0L
+        return all.filter { it.lastAtMs + longest(it.playlistId) >= since }.sortedByDescending { it.lastAtMs }.take(LOOK_IN) to guides
+    }
+
+    /** Whether [r]'s playlist is left out for now: on a break, or left (or its break over) before [since]. */
+    private fun rested(r: dev.nitrate.core.playlists.PlaylistRecord, guide: dev.nitrate.core.playlists.PlaylistGuide?, entries: List<MediaItem>, place: Int, since: Long): Boolean =
+        r.lastAtMs + dev.nitrate.core.playlists.PlaylistBreaks.restMs(guide, entries, place) < since ||
+            dev.nitrate.core.playlists.PlaylistBreaks.now(guide, entries, r.watched, nowMs()) != null
 
     /**
      * The playlists sat in lately and not finished (their own records), for a movie night's deal: each one's
@@ -312,10 +385,11 @@ class PlaylistPlaying(
      */
     suspend fun underWay(): List<dev.nitrate.core.nights.PlaylistUnderWay> {
         val since = nowMs() - PlaylistPlaces.ACTIVE_MS
-        val active = loadRecords().filter { it.lastAtMs >= since && it.lastId != null }.sortedByDescending { it.lastAtMs }.take(LOOK_IN)
+        val (active, guides) = activeRecords(since)
         return active.mapNotNull { r ->
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
+            if (rested(r, guides[r.playlistId], entries, place, since)) return@mapNotNull null
             val next = PlaylistPlaces.continueFrom(entries, place) ?: return@mapNotNull null
             val at = entries.indexOfFirst { it.id == next.id }
             val ahead = entries.drop(at + 1).filterNot { it.user.played }.map { it.id }.toSet()
@@ -332,7 +406,10 @@ class PlaylistPlaying(
         val raw = rawEntries(playlistId, fresherThanMs = 0)
         // Read as kept now (a sitting elsewhere may have moved it on since).
         val record = recordFor(playlistId, raw, fresh = true) ?: return
-        save(dev.nitrate.core.playlists.PlaylistRecords.markUpTo(record, raw, itemId, watched))
+        val marked = dev.nitrate.core.playlists.PlaylistRecords.markUpTo(record, raw, itemId, watched)
+        // Watched from here again: its breaks too.
+        val again = if (watched) emptySet() else dev.nitrate.core.playlists.PlaylistBreaks.from(loadGuides()[playlistId], raw, itemId)
+        save(marked.copy(watched = marked.watched - again))
     }
 
     companion object {
@@ -343,6 +420,8 @@ class PlaylistPlaying(
         const val STRUCTURE_MS = 6 * 60 * 60_000L
         /** How many video playlists are looked through for one being watched. */
         const val LOOK_IN = 20
+        /** How long what admins said about playlists is kept before it's read again (a playlist's page always reads it). */
+        const val GUIDES_MS = 10 * 60_000L
         /** How many playlists' contents are asked for at once for the Playlists page. */
         const val AT_ONCE = 3
         /** Titles remembered as about to play from a playlist (a queue started from one can be long). */

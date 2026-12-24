@@ -351,14 +351,14 @@ internal fun LookTitle(item: MediaItem, name: String, style: DetailsTitleStyle, 
  * far through a thin line along its foot (docs/design.md).
  */
 @Composable
-internal fun LookPlayButton(label: String, left: String?, progress: Float?, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun LookPlayButton(label: String, left: String?, progress: Float?, enabled: Boolean = true, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.PlayArrow, onClick: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     Box(
         Modifier.fillMaxWidth().height(56.dp).clip(shape).background(LookColours.BrightFace.copy(alpha = if (enabled) 1f else 0.5f))
             .then(if (enabled) Modifier.pressable(onClick) else Modifier),
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Icon(Icons.Default.PlayArrow, null, tint = LookColours.BrightInk, modifier = Modifier.size(26.dp))
+            Icon(icon, null, tint = LookColours.BrightInk, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = LookColours.BrightInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
             left?.let {

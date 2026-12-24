@@ -402,6 +402,23 @@ internal data class OwnStateDto(val played: Boolean, val positionMs: Long, val p
 @Serializable
 internal data class PlaylistSittingDto(val itemId: String, val playlistId: String?, val before: OwnStateDto?)
 
+/** What an admin said about a playlist (Companion `playlistguides`). */
+@Serializable
+internal data class PlaylistGuideDto(
+    /** Read only: a guide is sent to its playlist's own address. */
+    val playlistId: String? = null,
+    val recommended: Boolean = false,
+    val breaks: List<PlaylistBreakDto> = emptyList(),
+) {
+    fun toGuide() = dev.nitrate.core.playlists.PlaylistGuide(
+        normalizeId(playlistId.orEmpty()), recommended,
+        breaks.map { b -> dev.nitrate.core.playlists.PlaylistBreak(normalizeId(b.id), normalizeId(b.afterId), b.amount, dev.nitrate.core.playlists.BreakUnit.entries.firstOrNull { it.name == b.unit } ?: dev.nitrate.core.playlists.BreakUnit.DAY) },
+    )
+}
+
+@Serializable
+internal data class PlaylistBreakDto(val id: String, val afterId: String, val amount: Int = 0, val unit: String = "DAY")
+
 /** A playlist's own record as the Companion keeps it (GET/PUT /Nitrate/Playlists/Records). */
 @Serializable
 internal data class PlaylistRecordDto(

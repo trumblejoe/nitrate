@@ -1,4 +1,6 @@
 using System.Net.Mime;
+using Jellyfin.Data;
+using Jellyfin.Database.Implementations.Enums;
 using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -14,6 +16,11 @@ namespace Nitrate.Companion.Api;
 /// <param name="LastId">The entry last played from it.</param>
 /// <param name="LastAtMs">When, epoch ms.</param>
 public record PlaylistRecordPut(IReadOnlyList<Guid>? Watched, Dictionary<Guid, long>? Resume, Guid? LastId, long LastAtMs);
+
+/// <summary>What an admin says about a playlist.</summary>
+/// <param name="Recommended">Whether it's the one to watch.</param>
+/// <param name="Breaks">Its breaks.</param>
+public record PlaylistGuidePut(bool Recommended, IReadOnlyList<PlaylistBreak>? Breaks);
 
 /// <summary>A playback that's a sitting of a playlist, said as it starts.</summary>
 /// <param name="ItemId">What's playing.</param>
@@ -34,16 +41,20 @@ public class PlaylistsController : ControllerBase
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly PlaylistRecordBook _book;
     private readonly PlaylistSittings _sittings;
+    private readonly PlaylistGuideBook _guides;
+    private readonly ILibraryManager _library;
     private readonly IUserManager _users;
     private readonly Nitrate.Companion.Watched.WatchedQueue _watched;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistsController"/> class.</summary>
-    public PlaylistsController(PlaylistRecordBook book, PlaylistSittings sittings, IUserManager users, Nitrate.Companion.Watched.WatchedQueue watched, TimeProvider time)
+    public PlaylistsController(PlaylistRecordBook book, PlaylistGuideBook guides, ILibraryManager library, PlaylistSittings sittings, IUserManager users, Nitrate.Companion.Watched.WatchedQueue watched, TimeProvider time)
     {
         _watched = watched;
         _time = time;
         _book = book;
+        _guides = guides;
+        _library = library;
         _sittings = sittings;
         _users = users;
     }
@@ -73,6 +84,39 @@ public class PlaylistsController : ControllerBase
         try
         {
             return _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs));
+        }
+        catch (ArgumentException e)
+        {
+            return BadRequest(Said.It("request_not_valid", "The request is not valid: " + e.Message, e.Message).Body);
+        }
+    }
+
+    /// <summary>What admins said about the playlists the caller can see: Recommended, and breaks.</summary>
+    [HttpGet("Guides")]
+    public ActionResult<IReadOnlyList<PlaylistGuide>> Guides() =>
+        Me() is not { } me ? Unauthorized() : Ok(_guides.All().Where(g => VisibleTo(g.PlaylistId, me)).ToList());
+
+    /// <summary>Keeps what an admin says about a playlist, for everyone who can see it.</summary>
+    [HttpPut("Guides/{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult PutGuide([FromRoute] Guid id, [FromBody] PlaylistGuidePut body)
+    {
+        if (Me() is not { } me)
+        {
+            return Unauthorized();
+        }
+
+        if (!_users.GetUserById(me)!.HasPermission(PermissionKind.IsAdministrator))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            _guides.Put(new PlaylistGuide(id, body.Recommended, body.Breaks ?? Array.Empty<PlaylistBreak>()), _time.GetUtcNow().ToUnixTimeMilliseconds());
+            return NoContent();
         }
         catch (ArgumentException e)
         {
@@ -111,6 +155,11 @@ public class PlaylistsController : ControllerBase
         _sittings.Playing(me, body.ItemId, playlist, before);
         return NoContent();
     }
+
+    /// <summary>Whether [user] can see the playlist: everyone's, their own, or shared with them.</summary>
+    private bool VisibleTo(Guid playlistId, Guid user) =>
+        _library.GetItemById(playlistId) is MediaBrowser.Controller.Playlists.Playlist p
+        && (p.OpenAccess || p.OwnerUserId == user || p.Shares.Any(s => s.UserId == user));
 
     private Guid? Me()
     {

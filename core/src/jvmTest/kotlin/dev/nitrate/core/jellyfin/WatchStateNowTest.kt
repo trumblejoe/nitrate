@@ -56,6 +56,14 @@ class WatchStateNowTest {
                 if (companion) """{"Version":"1","Features":[$features]}""" else """{"Version":"1","Features":[]}""",
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
             )
+            path == "/Nitrate/Playlists/Guides" -> respond(
+                """[{"PlaylistId":"cccccccc-cccc-cccc-cccc-cccccccccccc","Recommended":true,"Breaks":[{"Id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","AfterId":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","Amount":2,"Unit":"WEEK"}]}]""",
+                HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+            path.startsWith("/Nitrate/Playlists/Guides/") -> {
+                synchronized(bodies) { bodies[path] = (request.body as io.ktor.http.content.OutgoingContent.ByteArrayContent).bytes().decodeToString() }
+                respond("", HttpStatusCode.NoContent)
+            }
             path == "/Nitrate/Playlists/Records/cccccccccccccccccccccccccccccccc" && request.method.value == "GET" -> respond("", HttpStatusCode.NotFound)
             path == "/Nitrate/Playlists/Records/cccccccccccccccccccccccccccccccc" -> respond(
                 """{"PlaylistId":"cccccccc-cccc-cccc-cccc-cccccccccccc","Watched":["bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"],"Resume":{},"LastId":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","LastAtMs":5}""",
@@ -189,6 +197,20 @@ class WatchStateNowTest {
         assertEquals(id, e.itemId)
         assertEquals(1_500_000L, e.positionMs)
         assertEquals(false, e.forGroup)
+    }
+
+    /** Recommended and breaks: read for everyone, and sent back by an admin as the Companion reads them. */
+    @Test fun guidesAreReadAndSent() = runBlocking {
+        companion = true
+        features = "\"playlistguides\""
+        val c = client()
+        assertTrue(c.keepsPlaylistGuides())
+        val guide = c.playlistGuides().single()
+        val week = dev.nitrate.core.playlists.PlaylistBreak("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", id, 2, dev.nitrate.core.playlists.BreakUnit.WEEK)
+        assertEquals(dev.nitrate.core.playlists.PlaylistGuide(playlist, recommended = true, breaks = listOf(week)), guide)
+        c.putPlaylistGuide(guide)
+        val sent = synchronized(bodies) { bodies.getValue("/Nitrate/Playlists/Guides/cccccccccccccccccccccccccccccccc") }
+        assertTrue(sent, "\"Recommended\":true" in sent && "\"Amount\":2" in sent && "\"Unit\":\"WEEK\"" in sent && "\"AfterId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"" in sent)
     }
 
     /** With the Companion, it keeps the sitting: it puts the own state back and moves the record on, not this app. */

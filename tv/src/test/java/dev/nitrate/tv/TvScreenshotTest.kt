@@ -6726,6 +6726,40 @@ class TvScreenshotTest {
             }
         }
     }
+    private fun playlistBreak(name: String, act: () -> Unit, server: dev.nitrate.testing.PlaylistsServer = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") }) =
+        shoot("tv-playlist-break$name", server = server, settleMs = 2_000, setup = { c ->
+            c.playlists.markUpTo("booth-timeline", "saga11", true)
+            c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+        }, act = act) { c ->
+            dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists, canGuide = true)
+        }
+
+    /** A break in a playlist stands in Continue's place; its details mark it watched, and what follows is next. */
+    @Test fun playlistBreak() = playlistBreak("", {
+        check(shows("Break: 7 days left") && shows("Recommended")) { "the break in Continue's place" }
+        press("ok"); settle(800)
+        check(shows("Next: Booth 9") && shows("Mark as watched")) { "its details" }
+        choose("Mark as watched")
+        check(shows("Continue: Booth 9") && !shows("7 days left")) { "passed: what follows is next" }
+    })
+    @Test fun playlistBreakDetails() = playlistBreak("-details", { press("ok"); settle(800) })
+    @Test fun playlistBreakInTheList() = playlistBreak("-list", { repeat(4) { press("down"); settle(300) }; check(shows("1-week break")) { "in the list, after its title" } })
+    @Test fun playlistBreakEditor() = playlistBreak("-editor", { press("ok"); settle(800); choose("Change this break"); check(shows("Break after this title") && shows("Remove this break")) { "an admin changes it" } })
+    /** On the Playlists page a playlist on a break says how long is left; OK there opens it. */
+    @Test fun playlistsOnABreak() {
+        val server = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") }
+        val opened = mutableListOf<String>()
+        shoot("tv-playlists-break", server = server, setup = { c ->
+            c.playlists.markUpTo("booth-timeline", "saga11", true)
+            c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+        }, act = {
+            check(shows("Break: 7 days left")) { "in Continue's place" }
+            press("left"); settle(300); press("ok"); settle(300)
+            check(opened == listOf("booth-timeline")) { "opens the playlist: $opened" }
+        }) { c ->
+            WithMenu(c) { dev.nitrate.tv.ui.library.PlaylistsLibrary(c.server, c.displaySettings, server.library, onOpen = { opened += it.id }, onPlay = {}, playlists = c.playlists, onPlayFrom = { _, _ -> }) }
+        }
+    }
     @Test fun playlistStacks() {
         val played = mutableListOf<String>()
         playlistStacks("page", played = played) {

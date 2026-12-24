@@ -270,6 +270,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 header = header,
                 pinning = pinning,
                 focusOn = at,
+                canGuide = run { container.account.collectAsState().value; container.companion.collectAsState().value; container.guidesPlaylists() },
                 onContinue = { pl, next, rest ->
                     scope.launch {
                         // Played through as a queue: each one a sitting of the playlist.

@@ -1,9 +1,12 @@
 package dev.nitrate.tv.ui.library
 
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.PlayArrow
 import dev.nitrate.android.words.text
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.focusGroup
+import dev.nitrate.android.playlists.PauseReader
 import dev.nitrate.android.viewmodel.LibraryGridViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -157,9 +160,12 @@ fun PlaylistsLibrary(
     fun tile(s: PlaylistStack) = PlaylistStackTile(s.card { repository.imageUrl(it, ImageKind.THUMB, 400) != null || repository.backdropUrl(it) != null || repository.imageUrl(it, ImageKind.PRIMARY, 400) != null }, s)
     val tiles = remember(stacks) { stacks.map(::tile) }
     val underWay = remember(stacks) { PlaylistStacks.underWay(stacks).map(::tile) }
+    val pauses = dev.nitrate.android.playlists.followPauses(playlists)
     val playVersion: (PlaylistVersion) -> Unit = { v ->
         val next = v.carryOn
-        if (next != null && onPlayFrom != null) onPlayFrom(v.playlist, next) else onPlay(v.playlist)
+        // On a break: its page, with how long is left and passing it.
+        if (pauses.of(v.playlist.id, v.entries).now != null) onOpen(v.playlist)
+        else if (next != null && onPlayFrom != null) onPlayFrom(v.playlist, next) else onPlay(v.playlist)
     }
 
     // The stack opened: a playlist in it, so it's found again coming back from that playlist's page.
@@ -168,7 +174,7 @@ fun PlaylistsLibrary(
     val open = opened?.let { id -> stacks.firstOrNull { it.several && it.holds(id) } }
     if (open != null) {
         androidx.activity.compose.BackHandler { backTo = opened; opened = null }
-        PlaylistVersionsPage(repository, open, view.progress, onOpen = { v -> opened = v.playlist.id; onOpen(v.playlist) }, onPlay = playVersion, openedAt = opened)
+        PlaylistVersionsPage(repository, open, view.progress, pauses, onOpen = { v -> opened = v.playlist.id; onOpen(v.playlist) }, onPlay = playVersion, openedAt = opened)
         return
     }
 
@@ -185,7 +191,7 @@ fun PlaylistsLibrary(
         runCatching { pageFocus.requestFocus() }
     }
     PlaylistsFrame(
-        repository, library.name, tiles, underWay, view, pageFocus, backFocus, backTo, onOptions = { showOptions = true },
+        repository, library.name, tiles, underWay, view, pauses, pageFocus, backFocus, backTo, onOptions = { showOptions = true },
         onOpen = { t -> if (t.stack.several) opened = t.stack.front.playlist.id else onOpen(t.stack.front.playlist) },
         onPlay = { t -> playVersion(t.stack.front) },
     )
@@ -211,6 +217,7 @@ private fun PlaylistsFrame(
     /** "Continue your playlists", the row the page begins with: each playlist being watched, the last played first. */
     underWay: List<PlaylistStackTile>,
     view: PlaylistLibraryView,
+    pauses: PauseReader,
     first: FocusRequester,
     /** Takes focus on the tile holding the playlist [backTo] (back from its stack's versions). */
     back: FocusRequester,
@@ -287,7 +294,11 @@ private fun PlaylistsFrame(
             val toTile = Modifier.focusProperties { onExit = { if (requestedFocusDirection == if (wordsEnd) FocusDirection.Left else FocusDirection.Right) runCatching { inFront.requestFocus() } } }
             ButtonsWrapped(if (items.isEmpty()) Modifier.focusRequester(first).focusGroup() else toTile.focusGroup()) {
                 shown?.stack?.watching?.carryOn?.let { next ->
-                    dev.nitrate.tv.ui.details.BrightButton(stringResource(R.string.playlists_library_continue, dev.nitrate.core.recap.CatchUps.short(next).text()), null) { onPlay(shown) }
+                    val onBreak = pauses.lineOf(shown.stack.watching!!)
+                    dev.nitrate.tv.ui.details.BrightButton(
+                        onBreak ?: stringResource(R.string.playlists_library_continue, dev.nitrate.core.recap.CatchUps.short(next).text()), null,
+                        icon = if (onBreak != null) androidx.compose.material.icons.Icons.Filled.DateRange else androidx.compose.material.icons.Icons.Filled.PlayArrow,
+                    ) { onPlay(shown) }
                 }
                 OutlinedButton(onClick = onOptions) { Text(stringResource(R.string.playlists_library_view_options)) }
                 if (groups.size > 1) OutlinedButton(onClick = { choosingGroup = true }) { Text(stringResource(R.string.playlists_library_groups)) }
@@ -328,7 +339,7 @@ private fun PlaylistsFrame(
                                 ) {
                                     items(underWay.size, key = { underWay[it].card.id }) { i ->
                                         PlaylistTile(
-                                            underWay[i], repository, view, onOpen, onPlay,
+                                            underWay[i], repository, view, pauses, onOpen, onPlay,
                                             Modifier.width(tileWidth).then(if (i == 0) Modifier.focusRequester(rowFirst) else Modifier)
                                                 .then(if (chosen == UNDER_WAY to i) Modifier.focusRequester(inFront) else Modifier).onFocusChanged { if (it.hasFocus) picked = UNDER_WAY to i },
                                             carryingOn = true,
@@ -340,10 +351,10 @@ private fun PlaylistsFrame(
                         if (!view.groupByTag) Text(stringResource(R.string.playlists_library_all), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
                     }
                 }
-                if (view.groupByTag) groupedItems(groups, repository, view, onOpen, onPlay, firstTiles, back, backKey, inFront, chosen) { g, index -> picked = g to index }
+                if (view.groupByTag) groupedItems(groups, repository, view, pauses, onOpen, onPlay, firstTiles, back, backKey, inFront, chosen) { g, index -> picked = g to index }
                 else items(items.size, key = { items[it].card.id }) { i ->
                     PlaylistTile(
-                        items[i], repository, view, onOpen, onPlay,
+                        items[i], repository, view, pauses, onOpen, onPlay,
                         Modifier.then(if (backKey == null to i) Modifier.focusRequester(back) else Modifier).then(if (chosen == null to i) Modifier.focusRequester(inFront) else Modifier).onFocusChanged { if (it.hasFocus) picked = null to i },
                     )
                 }
@@ -387,6 +398,10 @@ private fun PlaylistWords(stack: PlaylistStack, progress: PlaylistProgress) {
     }
 }
 
+/** "Break: 6 days left" while one counts down in it. */
+@Composable
+private fun PauseReader.lineOf(version: PlaylistVersion): String? = of(version.playlist.id, version.entries).nowLine?.text()
+
 /** "64 titles · 55h 30m"; null while what's in it isn't known. */
 @Composable
 private fun sizeOf(version: PlaylistVersion): String? {
@@ -414,6 +429,7 @@ private fun PlaylistVersionsPage(
     repository: MediaServer,
     stack: PlaylistStack,
     progress: PlaylistProgress,
+    pauses: PauseReader,
     onOpen: (PlaylistVersion) -> Unit,
     onPlay: (PlaylistVersion) -> Unit,
     /** The playlist to start on: the one being watched, or the one come back from. */
@@ -442,7 +458,7 @@ private fun PlaylistVersionsPage(
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
                 itemsIndexed(stack.versions, key = { _, v -> v.playlist.id }) { i, v ->
-                    VersionCard(v, progress, { onOpen(v) }, { onPlay(v) }, if (i == startAt) Modifier.focusRequester(focus) else Modifier)
+                    VersionCard(v, progress, pauses.recommended(v.playlist.id), { onOpen(v) }, { onPlay(v) }, if (i == startAt) Modifier.focusRequester(focus) else Modifier)
                 }
             }
         }
@@ -450,7 +466,7 @@ private fun PlaylistVersionsPage(
 }
 
 @Composable
-private fun VersionCard(version: PlaylistVersion, progress: PlaylistProgress, onOpen: () -> Unit, onPlay: () -> Unit, modifier: Modifier) {
+private fun VersionCard(version: PlaylistVersion, progress: PlaylistProgress, recommended: Boolean, onOpen: () -> Unit, onPlay: () -> Unit, modifier: Modifier) {
     Card(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().onPlayKey(onPlay),
@@ -463,7 +479,10 @@ private fun VersionCard(version: PlaylistVersion, progress: PlaylistProgress, on
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(version.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(version.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (recommended) dev.nitrate.tv.ui.playlist.RecommendedPill()
+                }
                 version.difference?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
             Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -482,6 +501,7 @@ private fun LazyGridScope.groupedItems(
     groups: List<PlaylistGroup>,
     repository: MediaServer,
     view: PlaylistLibraryView,
+    pauses: PauseReader,
     onOpen: (PlaylistStackTile) -> Unit,
     onPlay: (PlaylistStackTile) -> Unit,
     firstTiles: List<FocusRequester>,
@@ -500,7 +520,7 @@ private fun LazyGridScope.groupedItems(
         items(group.items.size, key = { "${group.name}-${group.items[it].card.id}" }) { i ->
             val item = group.items[i]
             PlaylistTile(
-                item, repository, view, onOpen, onPlay,
+                item, repository, view, pauses, onOpen, onPlay,
                 Modifier.then(if (i == 0) Modifier.focusRequester(firstTiles[g]) else Modifier).then(if (backKey == group.name to i) Modifier.focusRequester(back) else Modifier).then(if (chosen == group.name to i) Modifier.focusRequester(inFront) else Modifier).onFocusChanged { if (it.hasFocus) onFocus(group.name, i) },
             )
         }
@@ -513,6 +533,7 @@ private fun PlaylistTile(
     tile: PlaylistStackTile,
     repository: MediaServer,
     view: PlaylistLibraryView,
+    pauses: PauseReader,
     onOpen: (PlaylistStackTile) -> Unit,
     onPlay: (PlaylistStackTile) -> Unit,
     modifier: Modifier = Modifier,
@@ -524,8 +545,11 @@ private fun PlaylistTile(
     val wide = view.image == PlaylistTileImage.WIDE
     val versions = if (stack.several) pluralStringResource(R.plurals.playlists_library_versions, stack.versions.size, stack.versions.size) else null
     val status = stack.watching?.status.takeIf { view.progress != PlaylistProgress.NONE }
-    val next = if (!carryingOn) null else listOfNotNull(stack.front.name.takeIf { it != stack.name }, stack.front.carryOn?.let { dev.nitrate.core.recap.CatchUps.short(it).text() }).joinToString("  ·  ")
-    val said = listOfNotNull(item.spokenTitle, versions, next, status?.line?.text()).joinToString(", ")
+    // On a break, how long is left alone: a tile has no room for the version too.
+    val next = if (!carryingOn) null else pauses.lineOf(stack.front) ?: listOfNotNull(stack.front.name.takeIf { it != stack.name }, stack.front.carryOn?.let { dev.nitrate.core.recap.CatchUps.short(it).text() }).joinToString("  ·  ")
+    // A stack says it of the version, on its page.
+    val recommended = !stack.several && !carryingOn && pauses.recommended(stack.front.playlist.id)
+    val said = listOfNotNull(item.spokenTitle, if (recommended) dev.nitrate.core.playlists.PlaylistGuideWords.recommended.text() else null, versions, next, status?.line?.text()).joinToString(", ")
     Column(modifier.fillMaxWidth()) {
         // The card behind keeps its room on every tile, so a row's pictures line up.
         Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().height(5.dp).then(if (stack.several) Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f), RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)) else Modifier))
@@ -544,6 +568,7 @@ private fun PlaylistTile(
                     primary != null -> TileImage(primary)
                     else -> Text(item.name, Modifier.align(Alignment.Center).padding(12.dp), textAlign = TextAlign.Center)
                 }
+                if (recommended) dev.nitrate.tv.ui.playlist.RecommendedPill(Modifier.align(Alignment.TopStart).padding(8.dp))
                 if (item.user.isFavorite) {
                     Text("♥", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))

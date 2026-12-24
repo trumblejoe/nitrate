@@ -57,6 +57,21 @@ public class PlaylistRecordTests
     }
 
     [Fact]
+    public void AGuideIsKeptForEveryoneUntilItSaysNothing()
+    {
+        using var db = new CompanionDb(":memory:");
+        var book = new PlaylistGuideBook(db);
+        book.Put(new PlaylistGuide(Playlist, true, [new PlaylistBreak(Two, One, 2, "WEEK")]), 1);
+        var kept = Assert.Single(book.All());
+        Assert.True(kept.Recommended);
+        Assert.Equal(new PlaylistBreak(Two, One, 2, "WEEK"), Assert.Single(kept.Breaks));
+        Assert.Throws<ArgumentException>(() => book.Put(new PlaylistGuide(Playlist, true, [new PlaylistBreak(Two, One, 2, "YEAR")]), 2));
+        Assert.Throws<ArgumentException>(() => book.Put(new PlaylistGuide(Playlist, true, [new PlaylistBreak(Two, One, 31, "DAY")]), 2));
+        book.Put(new PlaylistGuide(Playlist, false, []), 3);
+        Assert.Empty(book.All());
+    }
+
+    [Fact]
     public void TheOldRecordsAreDropped()
     {
         // The old records started from each person's own watching: none is read, and they're gone.

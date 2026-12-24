@@ -683,7 +683,7 @@ private fun ResumeButton(item: MediaItem, target: MediaItem?, resumeMs: Long, fo
 
 /** The page's one bright button (docs/design.md): [label], with [sub] (the time left) beside it. [wide]: as wide as its column, [sub] at its far end and [progress] along its foot. */
 @Composable
-internal fun BrightButton(label: String, sub: String?, enabled: Boolean = true, focus: FocusRequester? = null, wide: Boolean = false, progress: Float? = null, onClick: () -> Unit) {
+internal fun BrightButton(label: String, sub: String?, enabled: Boolean = true, focus: FocusRequester? = null, wide: Boolean = false, progress: Float? = null, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.PlayArrow, onClick: () -> Unit) {
     Button(
         onClick = onClick, enabled = enabled,
         modifier = (if (focus != null) Modifier.focusRequester(focus) else Modifier).then(if (wide) Modifier.fillMaxWidth().height(ButtonHeight + 2.dp) else Modifier.height(ButtonHeight)),
@@ -716,7 +716,7 @@ internal fun BrightButton(label: String, sub: String?, enabled: Boolean = true, 
                     }.padding(start = 14.dp, end = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp))
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
                     Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, end = 8.dp).weight(1f))
                     // The name whole first: the time left goes a size down, or out, before "Play S2:E4" is cut short.
                     if (sub != null && subStyle != null) Text(sub, style = subStyle, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.72f), maxLines = 1)
@@ -724,7 +724,7 @@ internal fun BrightButton(label: String, sub: String?, enabled: Boolean = true, 
             }
             return@Button
         }
-        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp).align(Alignment.CenterVertically))
+        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp).align(Alignment.CenterVertically))
         // As tall as the button, so everything in the line centres on its middle.
         Spacer(Modifier.fillMaxHeight().width(8.dp))
         Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))

@@ -1465,6 +1465,15 @@ interface MediaServer {
      */
     suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord): dev.nitrate.core.playlists.PlaylistRecord = unsupported()
 
+    /** Whether the server keeps what admins say about playlists (Recommended and breaks; the Companion, feature `playlistguides`). */
+    suspend fun keepsPlaylistGuides(): Boolean = false
+
+    /** What admins said about the playlists the user can see (only when [keepsPlaylistGuides]). */
+    suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> = unsupported()
+
+    /** Keeps [guide] for everyone who can see its playlist; admins only. */
+    suspend fun putPlaylistGuide(guide: dev.nitrate.core.playlists.PlaylistGuide) { unsupported() }
+
     /** Every playback stop reported from this app, once it's been sent (for playlist records). */
     val playStops: kotlinx.coroutines.flow.Flow<dev.nitrate.core.model.PlayStop> get() = kotlinx.coroutines.flow.emptyFlow()
 

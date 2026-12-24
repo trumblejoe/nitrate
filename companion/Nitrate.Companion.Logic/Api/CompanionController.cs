@@ -164,6 +164,8 @@ public class CompanionController : ControllerBase
         // kept out of the person's own state, the record moved on as they stop (POST /Nitrate/Playlists/Sitting;
         // diary entries carry PlaylistId).
         features.Add("playlistrecords");
+        // Recommended and breaks, set by admins for everyone who sees the playlist (GET/PUT /Nitrate/Playlists/Guides).
+        features.Add("playlistguides");
         // Timing Watched/Unwatched and each watch-state listener for an admin (/Nitrate/WatchTiming).
         features.Add("watchtiming");
         // Watched/Unwatched answered at once and saved to Jellyfin a moment later (POST /Nitrate/Watched).

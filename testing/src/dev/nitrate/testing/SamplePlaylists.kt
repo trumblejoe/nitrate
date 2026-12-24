@@ -34,6 +34,22 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
 
     override suspend fun libraryPage(library: MediaItem, sort: LibrarySort, startIndex: Int, limit: Int, includeTags: Boolean) =
         (if (startIndex == 0) lists.map { (id, name, _) -> MediaItem(id, name, ItemKind.PLAYLIST, tags = if (id.startsWith("booth") || id.startsWith("reel")) listOf("Long watches") else emptyList()) } else emptyList()) to lists.size
+    /** What an admin said: the timeline is Recommended, and Halloween. */
+    var guides = listOf(
+        dev.nitrate.core.playlists.PlaylistGuide("booth-timeline", recommended = true),
+        dev.nitrate.core.playlists.PlaylistGuide("halloween", recommended = true),
+    )
+    override suspend fun keepsPlaylistGuides() = true
+    override suspend fun companion() = base.companion().let { it.copy(features = it.features + dev.nitrate.core.playlists.PlaylistGuide.FEATURE) }
+    override suspend fun playlistGuides() = guides
+    override suspend fun putPlaylistGuide(guide: dev.nitrate.core.playlists.PlaylistGuide) { guides = guides.filter { it.playlistId != guide.playlistId } + guide }
+
+    /** A week's break after [title] in [playlist]. */
+    fun breakAfter(playlist: String, title: String) {
+        val had = guides.firstOrNull { it.playlistId == playlist } ?: dev.nitrate.core.playlists.PlaylistGuide(playlist)
+        guides = guides.filter { it.playlistId != playlist } + had.with(dev.nitrate.core.playlists.PlaylistBreak("break-1", title, 1, dev.nitrate.core.playlists.BreakUnit.WEEK))
+    }
+
     override suspend fun playlistItems(playlistId: String) = lists.first { it.first == playlistId }.third
     override suspend fun getItem(itemId: String) = if (itemId == library.id) library else lists.firstOrNull { it.first == itemId }?.let { MediaItem(it.first, it.second, ItemKind.PLAYLIST) } ?: base.getItem(itemId)
     override fun imageUrl(item: MediaItem, kind: ImageKind, maxHeight: Int) = base.imageUrl(item.copy(id = art(item.id)), kind, maxHeight)

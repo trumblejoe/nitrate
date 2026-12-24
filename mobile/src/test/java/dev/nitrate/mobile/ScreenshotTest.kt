@@ -1872,6 +1872,43 @@ class ScreenshotTest {
         }, content = page)
     }
     private fun saysAny(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    /** A break in a playlist: it stands in Continue's place, opens its details, and marked watched, what follows is next. */
+    @Test fun playlistBreak() {
+        val server = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") }
+        shoot("phone-playlist-break", server = server, wholeScreen = true, setup = { c ->
+            c.refreshAccount(); c.refreshCompanionForTests()
+            c.playlists.markUpTo("booth-timeline", "saga11", true)
+            c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+        }, act = {
+            check(saysAny("1-week break") && saysAny("Break: 7 days left") && saysAny("Recommended")) { "the break in the list, and in Continue's place" }
+            compose.onAllNodesWithText("Break: 7 days left").onFirst().performClick(); settle(600)
+            check(saysAny("Next: Booth 9") && saysAny("Change this break")) { "its details" }
+            compose.onAllNodesWithText("Mark as watched").onFirst().performClick(); settle(800)
+            check(saysAny("Continue") && saysAny("Over") && !saysAny("7 days left")) { "passed: what follows is next" }
+            compose.onAllNodesWithText("1-week break").onFirst().performClick(); settle(600)
+        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
+    }
+    @Test fun playlistBreakEditor() {
+        val server = dev.nitrate.testing.PlaylistsServer()
+        shoot("phone-playlist-break-editor", server = server, wholeScreen = true, setup = { c -> c.refreshAccount(); c.refreshCompanionForTests() }, act = {
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More for", substring = true)).onFirst().performClick(); settle(600)
+            compose.onAllNodesWithText("Break after this title").onFirst().performClick(); settle(600)
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Longer")).onFirst().performClick(); settle(300)
+            check(saysAny("2-week break")) { "how long" }
+        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-release") }
+        compose.onAllNodesWithText("Save").onFirst().performClick(); settle(600)
+        check(server.guides.single { it.playlistId == "booth-release" }.breaks.single().let { it.amount == 2 && it.afterId == "saga1" }) { "kept: ${server.guides}" }
+        check(saysAny("2-week break")) { "and in the list" }
+    }
+    /** On the Playlists page a playlist on a break says how long is left where Continue was. */
+    @Test fun playlistsOnABreak() {
+        val server = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") }
+        shoot("phone-playlists-break", server = server, setup = { c ->
+            c.playlists.markUpTo("booth-timeline", "saga11", true)
+            c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+        }) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-playlists") }
+        check(saysAny("Break: 7 days left") && saysAny("Recommended")) { "how long is left, and the pill" }
+    }
     @Test fun playlistStacks() = playlists("phone-playlists") .also {
         check(saysAny("3 versions") && saysAny("You are watching: Sacred Timeline") && saysAny("3 of 8 watched")) { "what carries on, and the stacks" }
         check(!saysAny("Release Order")) { "versions aren't tiles of their own" }

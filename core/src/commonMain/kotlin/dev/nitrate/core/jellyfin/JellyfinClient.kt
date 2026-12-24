@@ -3198,6 +3198,24 @@ class JellyfinClient(
             )
         }.decode<PlaylistRecordDto>().toRecord(record.playlistId)
 
+    override suspend fun keepsPlaylistGuides(): Boolean = companionHas(PLAYLIST_GUIDES)
+
+    override suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> =
+        get("Nitrate", "Playlists", "Guides").decode<List<PlaylistGuideDto>>().map { it.toGuide() }
+
+    override suspend fun putPlaylistGuide(guide: dev.nitrate.core.playlists.PlaylistGuide) {
+        http.put(url("Nitrate", "Playlists", "Guides", dashless(listOf(guide.playlistId)))) {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(
+                PlaylistGuideDto(
+                    recommended = guide.recommended,
+                    breaks = guide.breaks.map { PlaylistBreakDto(dashless(listOf(it.id)), dashless(listOf(it.afterId)), it.amount, it.unit.name) },
+                ),
+            )
+        }
+    }
+
     override val playStops: kotlinx.coroutines.flow.Flow<dev.nitrate.core.model.PlayStop> get() = stopped
 
     private val stopped = kotlinx.coroutines.flow.MutableSharedFlow<dev.nitrate.core.model.PlayStop>(extraBufferCapacity = 16)
@@ -3339,6 +3357,8 @@ class JellyfinClient(
         const val GROUP_RESTORE_WAIT_MS = 2_500L
         /** The Companion keeps playlists' own records and sittings (POST /Nitrate/Playlists/Sitting). */
         const val PLAYLIST_RECORDS = "playlistrecords"
+        /** Recommended and breaks, set by admins (GET/PUT /Nitrate/Playlists/Guides). */
+        const val PLAYLIST_GUIDES = dev.nitrate.core.playlists.PlaylistGuide.FEATURE
         /** The Companion answers Watched/Unwatched at once and saves them a moment later (POST /Nitrate/Watched). */
         const val WATCHED_QUEUE = "watchedqueue"
         /** How long a press is laid over the state kept for a playback counted apart. */

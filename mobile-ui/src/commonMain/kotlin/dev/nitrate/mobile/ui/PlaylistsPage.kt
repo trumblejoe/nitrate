@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilterChip
@@ -58,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import dev.nitrate.android.playlists.PauseReader
+import dev.nitrate.android.playlists.followPauses
 import dev.nitrate.android.viewmodel.GridState
 import dev.nitrate.android.viewmodel.LibraryGridViewModel
 import dev.nitrate.android.words.text
@@ -67,6 +70,7 @@ import dev.nitrate.core.details.LookPages
 import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatRuntime
+import dev.nitrate.core.playlists.PlaylistGuideWords
 import dev.nitrate.core.playlists.PlaylistStack
 import dev.nitrate.core.playlists.PlaylistStacks
 import dev.nitrate.core.playlists.PlaylistVersion
@@ -104,6 +108,19 @@ private fun playlistsView(actions: AppActions, libraryId: String): PlaylistLibra
     return view
 }
 
+/** "Break: 6 days left" while one counts down in it. */
+@Composable
+private fun PauseReader.lineOf(version: PlaylistVersion): String? = of(version.playlist.id, version.entries).nowLine?.text()
+
+/** An admin's mark on the playlist to watch, for everyone. */
+@Composable
+internal fun RecommendedPill(modifier: Modifier = Modifier) {
+    Text(
+        PlaylistGuideWords.recommended.text(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = LookColours.BrightInk, maxLines = 1,
+        modifier = modifier.clip(RoundedCornerShape(50)).background(LookColours.BrightFace).padding(horizontal = 10.dp, vertical = 3.dp),
+    )
+}
+
 /** Carries on in [version] where it was left, as a sitting of it; one not under way opens. */
 private fun AppActions.carryOn(version: PlaylistVersion) {
     val next = version.carryOn ?: return open(version.playlist)
@@ -123,6 +140,7 @@ internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boo
     LaunchedEffect(state.sort) { vm.loadAll() }
     val view = playlistsView(actions, library.id)
     val stacks = playlistStacks(actions, library.id, state, view)
+    val pauses = followPauses(actions.container.playlists)
     val under = remember(stacks) { PlaylistStacks.underWay(stacks) }
     val grid = rememberLazyGridState()
     // The row can come after the tiles (what's in each is read once they're listed), and the grid would keep
@@ -139,9 +157,9 @@ internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boo
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        if (under.isNotEmpty()) item(key = "carry-on", span = { GridItemSpan(maxLineSpan) }) { CarryOnRow(actions, under, view.progress) }
+        if (under.isNotEmpty()) item(key = "carry-on", span = { GridItemSpan(maxLineSpan) }) { CarryOnRow(actions, under, view.progress, pauses) }
         items(stacks, key = { it.versions.minOf { v -> v.playlist.id } }) { stack ->
-            StackTile(actions.server, stack, view.progress) {
+            StackTile(actions.server, stack, view.progress, !stack.several && pauses.recommended(stack.front.playlist.id)) {
                 if (stack.several) actions.nav.navigate(PlaylistVersionsRoute(library.id, stack.front.playlist.id)) else actions.open(stack.front.playlist)
             }
         }
@@ -155,15 +173,15 @@ private fun artOf(server: MediaServer, version: PlaylistVersion): String? =
 
 /** "Continue your playlists": the last one played the page's width when it's the only one, else a row to swipe through. */
 @Composable
-private fun CarryOnRow(actions: AppActions, under: List<PlaylistStack>, progress: PlaylistProgress) {
+private fun CarryOnRow(actions: AppActions, under: List<PlaylistStack>, progress: PlaylistProgress, pauses: PauseReader) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(words("row_continue_playlists").text(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val room = maxWidth
-            if (under.size == 1) CarryOnCard(actions, under.single(), progress, Modifier.fillMaxWidth())
+            if (under.size == 1) CarryOnCard(actions, under.single(), progress, pauses, Modifier.fillMaxWidth())
             // The next card shows at the edge, so there's plainly more; the row runs to the screen's edges.
             else LazyRow(Modifier.requiredWidth(room + ScreenPadding * 2), contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(under, key = { it.front.playlist.id }) { CarryOnCard(actions, it, progress, Modifier.width(minOf(320.dp, room * 0.86f))) }
+                items(under, key = { it.front.playlist.id }) { CarryOnCard(actions, it, progress, pauses, Modifier.width(minOf(320.dp, room * 0.86f))) }
             }
         }
         Text(stringResource(Res.string.playlists_page_all), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
@@ -172,7 +190,7 @@ private fun CarryOnRow(actions: AppActions, under: List<PlaylistStack>, progress
 
 /** A playlist being watched, over its artwork, with Continue; a tap elsewhere on it opens the playlist. */
 @Composable
-private fun CarryOnCard(actions: AppActions, stack: PlaylistStack, progress: PlaylistProgress, modifier: Modifier) {
+private fun CarryOnCard(actions: AppActions, stack: PlaylistStack, progress: PlaylistProgress, pauses: PauseReader, modifier: Modifier) {
     val version = stack.watching ?: return
     val next = version.carryOn ?: return
     AlwaysDark {
@@ -190,12 +208,14 @@ private fun CarryOnCard(actions: AppActions, stack: PlaylistStack, progress: Pla
                     if (progress == PlaylistProgress.BAR) ProgressLine(st.share, Modifier.fillMaxWidth().padding(vertical = 4.dp))
                     Text(st.line.text(), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
                 }
+                // On a break: how long is left, and the playlist, where it can be passed.
+                val onBreak = pauses.lineOf(version)
                 Row(
-                    Modifier.padding(top = 8.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(LookColours.BrightFace).pressable({ actions.carryOn(version) }).padding(start = 14.dp, end = 20.dp),
+                    Modifier.padding(top = 8.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(LookColours.BrightFace).pressable({ if (onBreak != null) actions.open(version.playlist) else actions.carryOn(version) }).padding(start = 14.dp, end = 20.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Default.PlayArrow, null, tint = LookColours.BrightInk)
-                    Text(stringResource(Res.string.playlists_page_continue, CatchUps.short(next).text()), color = LookColours.BrightInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(if (onBreak != null) Icons.Default.DateRange else Icons.Default.PlayArrow, null, tint = LookColours.BrightInk)
+                    Text(onBreak ?: stringResource(Res.string.playlists_page_continue, CatchUps.short(next).text()), color = LookColours.BrightInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -204,7 +224,7 @@ private fun CarryOnCard(actions: AppActions, stack: PlaylistStack, progress: Pla
 
 /** A tile: a stack has the edge of another card behind it and says how many versions it holds. */
 @Composable
-private fun StackTile(server: MediaServer, stack: PlaylistStack, progress: PlaylistProgress, onOpen: () -> Unit) {
+private fun StackTile(server: MediaServer, stack: PlaylistStack, progress: PlaylistProgress, recommended: Boolean, onOpen: () -> Unit) {
     val item = remember(stack) { stack.card { server.imageUrl(it, ImageKind.THUMB, 400) != null || server.backdropUrl(it) != null || server.imageUrl(it, ImageKind.PRIMARY, 400) != null } }
     val picture = server.imageUrl(item, ImageKind.THUMB, 400) ?: server.backdropUrl(item, 640) ?: server.imageUrl(item, ImageKind.PRIMARY, 400)
     val status = stack.watching?.status.takeIf { progress != PlaylistProgress.NONE }
@@ -213,6 +233,7 @@ private fun StackTile(server: MediaServer, stack: PlaylistStack, progress: Playl
         Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().height(5.dp).then(if (stack.several) Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f), RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)) else Modifier))
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)) {
             if (picture != null) AsyncImage(picture, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (recommended) RecommendedPill(Modifier.align(Alignment.TopStart).padding(8.dp))
             if (item.user.isFavorite) Icon(Icons.Default.Favorite, null, tint = accentColor(), modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
             if (progress == PlaylistProgress.BAR && status != null) ProgressLine(status.share, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp))
         }
@@ -275,6 +296,7 @@ fun PlaylistVersionsScreen(actions: AppActions, libraryId: String, playlistId: S
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadAll() }
     val view = playlistsView(actions, libraryId)
+    val pauses = followPauses(actions.container.playlists)
     val stack = playlistStacks(actions, libraryId, state, view).firstOrNull { it.holds(playlistId) }
     BackScaffold(stack?.name.orEmpty(), onBack = { actions.nav.popBackStack() }) { padding ->
         when {
@@ -286,7 +308,7 @@ fun PlaylistVersionsScreen(actions: AppActions, libraryId: String, playlistId: S
                 artOf(actions.server, stack.front)?.let { url ->
                     item(key = "art") { AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(if (wideDetails()) 4f else 16f / 9f).clip(RoundedCornerShape(16.dp))) }
                 }
-                items(stack.versions, key = { it.playlist.id }) { VersionLine(it, view.progress) { actions.open(it.playlist) } }
+                items(stack.versions, key = { it.playlist.id }) { VersionLine(it, view.progress, pauses.recommended(it.playlist.id)) { actions.open(it.playlist) } }
             }
             state.error != null -> Box(Modifier.padding(padding)) { ErrorMessage(state.error!!, vm::loadMore) }
             else -> ListPlaceholder(Modifier.padding(padding))
@@ -295,13 +317,14 @@ fun PlaylistVersionsScreen(actions: AppActions, libraryId: String, playlistId: S
 }
 
 @Composable
-private fun VersionLine(version: PlaylistVersion, progress: PlaylistProgress, onOpen: () -> Unit) {
+private fun VersionLine(version: PlaylistVersion, progress: PlaylistProgress, recommended: Boolean, onOpen: () -> Unit) {
     val words = MaterialTheme.colorScheme.onSurface
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(words.copy(alpha = 0.08f)).pressable(onOpen).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(version.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = words, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (recommended) RecommendedPill(Modifier.padding(vertical = 2.dp))
         version.difference?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = words.copy(alpha = 0.8f)) }
         val status = version.status.takeIf { progress != PlaylistProgress.NONE }
         val started = version.lastPlayedMs != null || (version.status?.watched ?: 0) > 0

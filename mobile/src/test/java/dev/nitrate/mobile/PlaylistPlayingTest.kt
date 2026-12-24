@@ -80,6 +80,39 @@ class PlaylistPlayingTest {
         following.cancel()
     }
 
+    /** An admin's week off after S1 E3: playback stops there, Home leaves the playlist out until it's over, and marking it watched passes it. */
+    @Test
+    fun aBreakStopsPlaybackAndKeepsThePlaylistOffHomeUntilItIsOver() = runBlocking {
+        var clock = now
+        val week = dev.nitrate.core.playlists.PlaylistBreak("b1", "s1e3", 1, dev.nitrate.core.playlists.BreakUnit.WEEK)
+        val guided = object : MediaServer by server {
+            override suspend fun keepsPlaylistGuides() = true
+            override suspend fun playlistGuides() = listOf(dev.nitrate.core.playlists.PlaylistGuide("p1", breaks = listOf(week)))
+        }
+        val playing = PlaylistPlaying(guided, null, nowMs = { clock })
+        playing.startedFrom("p1", "s1e2")
+        assertEquals("s1e3", playing.contextOf(episode(1, 2, null))!!.next?.id)
+        playing.startedFrom("p1", "s1e3")
+        val there = playing.contextOf(episode(1, 3, null))!!
+        assertEquals("p1", there.playlistId)
+        assertEquals("nothing follows by itself", null, there.next)
+
+        playing.markUpTo("p1", "s1e3", true)
+        playing.stoppedOffline("p1", "s1e3", 1_200_000, 1_200_000, played = true)
+        assertEquals(null, playing.continueRow())
+        assertEquals("s1e4", playing.pausesOf("p1", playing.entries("p1")).now?.next?.id)
+        // Marked watched: what follows is on Home at once; and not after all.
+        playing.markBreak("p1", "b1", true)
+        assertEquals("s1e4", playing.continueRow()!!.items.single().id)
+        playing.markBreak("p1", "b1", false)
+        assertEquals(null, playing.continueRow())
+        // Run out: back by itself, for 60 days from then.
+        clock = now + 65 * day
+        assertEquals("s1e4", playing.continueRow()!!.items.single().id)
+        clock = now + 68 * day
+        assertEquals(null, playing.continueRow())
+    }
+
     @Test
     fun onlyAPlayStartedFromAPlaylistIsASittingOfIt() = runBlocking {
         val playing = PlaylistPlaying(server, null, nowMs = { now })

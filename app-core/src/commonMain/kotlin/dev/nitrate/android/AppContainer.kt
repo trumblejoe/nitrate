@@ -432,6 +432,9 @@ class AppContainer(
     }
 
     /** Movie nights on the Companion (votes from phones, guests by a QR code). */
+    /** Whether the user says which playlists are recommended and puts breaks in them (admins, with the Companion). */
+    fun guidesPlaylists(): Boolean = account.value?.isAdmin == true && companion.value?.features?.contains(dev.nitrate.core.playlists.PlaylistGuide.FEATURE) == true
+
     fun nightsAvailable(): Boolean = companion.value?.features?.contains(dev.nitrate.core.nights.ServerNight.FEATURE) == true
 
     /** The server takes asks to watch together (Companion feature `asks`). */

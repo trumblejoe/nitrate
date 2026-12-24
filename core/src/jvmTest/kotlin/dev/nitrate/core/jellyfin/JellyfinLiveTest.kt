@@ -1466,7 +1466,7 @@ class JellyfinLiveTest {
         assertNotNull("GET /Nitrate/Companion didn't answer", info)
         info!!
         println("Companion ${info.version}: ${info.features.sorted()}")
-        val expected = setOf("chat", "partners", "scripts", "metadata", "home", "changes", "formats", "watchedqueue", "playlistrecords", "diary", "lines", "comics")
+        val expected = setOf("chat", "partners", "scripts", "metadata", "home", "changes", "formats", "watchedqueue", "playlistrecords", "playlistguides", "diary", "lines", "comics")
         assertTrue("Missing: ${expected - info.features}", info.features.containsAll(expected))
         val group = client.serverSettings().groups.first { it.title.english() == "Nitrate Companion" }
         assertEquals("Installed and answering", group.settings.first { it.label.english() == "Plugin" }.value.english())
