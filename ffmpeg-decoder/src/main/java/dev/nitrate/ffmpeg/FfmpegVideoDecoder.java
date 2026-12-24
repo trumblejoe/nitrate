@@ -40,11 +40,14 @@ public final class FfmpegVideoDecoder
   private final int threads;
   private long handle;
   private volatile @C.VideoOutputMode int outputMode = C.VIDEO_OUTPUT_MODE_NONE;
-  private final int[] info = new int[3];
+  private final PictureCounts counts;
+  /** The frame just received: width, height, colour space, and 1 when coded as interlaced. */
+  private final int[] info = new int[4];
   private final long[] time = new long[1];
 
-  public FfmpegVideoDecoder(Format format, int threads) throws Error {
+  public FfmpegVideoDecoder(Format format, int threads, PictureCounts counts) throws Error {
     super(BUFFERS);
+    this.counts = counts;
     String name = codecName(format.sampleMimeType);
     if (name == null || !FfmpegLibrary.isAvailable()) throw new Error("No software decoder for " + format.sampleMimeType);
     codec = name;
@@ -130,6 +133,17 @@ public final class FfmpegVideoDecoder
   @Nullable
   @Override
   Error decode(DecoderInputBuffer input, VideoDecoderOutputBuffer output) {
+    long start = System.nanoTime();
+    info[0] = 0;
+    try {
+      return decodePacket(input, output);
+    } finally {
+      counts.busy(System.nanoTime() - start, info[0] > 0, info[3] != 0);
+    }
+  }
+
+  @Nullable
+  private Error decodePacket(DecoderInputBuffer input, VideoDecoderOutputBuffer output) {
     ByteBuffer data = input.data;
     if (data != null && data.limit() > 0) {
       int result = nativeSend(handle, data, data.limit(), input.timeUs);

@@ -24,11 +24,18 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   private static final int MAX_WIDTH = 1920;
   private static final int MAX_HEIGHT = 1088;
 
+  private final PictureCounts counts;
   @Nullable private FfmpegVideoDecoder decoder;
 
   public FfmpegVideoRenderer(long allowedJoiningTimeMs, @Nullable Handler eventHandler,
       @Nullable VideoRendererEventListener eventListener, int maxDroppedFramesToNotify) {
+    this(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify, new PictureCounts());
+  }
+
+  public FfmpegVideoRenderer(long allowedJoiningTimeMs, @Nullable Handler eventHandler,
+      @Nullable VideoRendererEventListener eventListener, int maxDroppedFramesToNotify, PictureCounts counts) {
     super(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify);
+    this.counts = counts;
   }
 
   @Override
@@ -54,7 +61,7 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   @Override
   protected FfmpegVideoDecoder createDecoder(Format format, @Nullable CryptoConfig cryptoConfig)
       throws FfmpegVideoDecoder.Error {
-    FfmpegVideoDecoder created = new FfmpegVideoDecoder(format, threads());
+    FfmpegVideoDecoder created = new FfmpegVideoDecoder(format, threads(), counts);
     decoder = created;
     return created;
   }
@@ -94,11 +101,31 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     return count;
   }
 
+  /** Late, but shown so that the screen isn't still for long: counted, as Media3 says nothing of it. */
+  @Override
+  protected boolean shouldForceRenderOutputBuffer(long earlyUs, long elapsedSinceLastRenderUs) {
+    boolean force = super.shouldForceRenderOutputBuffer(earlyUs, elapsedSinceLastRenderUs);
+    if (force) {
+      counts.late.incrementAndGet();
+      counts.behind(-earlyUs);
+    }
+    return force;
+  }
+
+  @Override
+  protected boolean shouldDropOutputBuffer(long earlyUs, long elapsedRealtimeUs) {
+    boolean drop = super.shouldDropOutputBuffer(earlyUs, elapsedRealtimeUs);
+    if (drop) counts.behind(-earlyUs);
+    return drop;
+  }
+
   @Override
   protected void renderOutputBufferToSurface(VideoDecoderOutputBuffer outputBuffer, Surface surface)
       throws FfmpegVideoDecoder.Error {
+    long start = System.nanoTime();
     try {
       FfmpegVideoDecoder.renderToSurface(outputBuffer, surface);
+      counts.drawn(System.nanoTime() - start);
     } finally {
       outputBuffer.release();
     }
