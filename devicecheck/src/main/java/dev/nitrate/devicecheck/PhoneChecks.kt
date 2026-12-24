@@ -109,7 +109,11 @@ class PhoneChecks {
         touch.typeHere(word)
         touch.await("\"$title\" in a search for \"$word\"", 20_000) { touch.shows(title) }
         Finding("", Outcome.PASSED, "", pictures = listOf(touch.picture("search")))
-    } finally { ways.backToTabs() }
+    } finally {
+        // The first Back only puts the keyboard away. On to Home, where nothing opens it again.
+        ways.backToTabs()
+        touch.tap(PhoneWords.home)
+    }
 
     private fun comesBack(): Finding {
         touch.leave()

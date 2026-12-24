@@ -29,7 +29,7 @@ class Report(private val folder: File, private val about: Map<String, String>) {
     }
 
     fun markdown(finished: Boolean) = buildString {
-        appendLine("# Nitrate on the TV: $summary")
+        appendLine("# Device tests: $summary")
         appendLine()
         if (!finished) appendLine("**The run stopped before the end.**\n")
         about.forEach { (k, v) -> appendLine("- $k: $v") }

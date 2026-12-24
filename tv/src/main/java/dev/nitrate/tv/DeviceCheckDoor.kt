@@ -12,6 +12,8 @@ import org.json.JSONObject
  * overview, never reported to the server, so nobody's history changes, and how they went.
  */
 class DeviceCheckDoor : CheckDoor(BuildConfig.VERSION_NAME) {
+    private val app get() = context!!.applicationContext as NitrateApp
+    override val container get() = app.container
     @Volatile private var askedAt = 0L
 
     override suspend fun answer(what: String?, id: String?): JSONObject? = when (what) {
@@ -22,7 +24,7 @@ class DeviceCheckDoor : CheckDoor(BuildConfig.VERSION_NAME) {
 
     private fun play(id: String): JSONObject {
         askedAt = System.currentTimeMillis()
-        (context!!.applicationContext as NitrateApp).requests.value = TvRequest.TestPlay(id)
+        app.requests.value = TvRequest.TestPlay(id)
         return JSONObject()
     }
 

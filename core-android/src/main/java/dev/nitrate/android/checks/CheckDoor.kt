@@ -27,7 +27,7 @@ import org.json.JSONObject
  * `content read --uri content://<app id>.devicecheck/<what>`. [version]: the app's own.
  */
 abstract class CheckDoor(private val version: String) : ContentProvider() {
-    protected val container: AppContainer get() = (context!!.applicationContext as AppContainer.Owner).container
+    protected abstract val container: AppContainer
 
     /** What only this app answers; null for anything it doesn't know. */
     protected open suspend fun answer(what: String?, id: String?): JSONObject? = null
