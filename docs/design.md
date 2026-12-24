@@ -63,7 +63,9 @@ never cut in half by the edge of the screen.
 
 Sizes step down evenly on the TV: the title (52 sp in the serif), the description and Play's name (18), the
 facts, credits and what Play starts with (16), the file's details (14); nothing smaller (`LookType`; Steady
-keeps the sizes of its page of rows). Credits and history sit close together, and the buttons stand further from
+keeps the sizes of its page of rows). The phone, tablet, iPhone and Windows step the same way: the description
+and Play's name (16), the places, facts, credits and what Play starts with (14), the file's details (12)
+(`LookPage.kt`'s `LookType`). Credits and history sit close together, and the buttons stand further from
 the words than any two lines do from each other.
 
 Text uses one colour in three strengths (the words, the facts, the quiet lines), not a new grey per line,

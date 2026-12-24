@@ -57,7 +57,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 private fun Quiet(text: String) =
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, style = LocalLookType.current?.fact ?: MaterialTheme.typography.labelLarge, color = LocalLookType.current?.quiet ?: MaterialTheme.colorScheme.onSurfaceVariant, textAlign = LocalLookAlign.current, maxLines = 2, overflow = TextOverflow.Ellipsis)
 
 /** The viewer's offset from UTC now, so "today" and "yesterday" are theirs. */
 private fun offset(): Long = dev.nitrate.mobile.platform.timeZoneOffsetMs()
@@ -69,7 +69,7 @@ internal fun ShowFacts(show: MediaItem, state: DetailsState, centred: Boolean = 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
         if (prefs.shows(DetailsPart.AIRING)) {
             DetailsFacts.airingLine(show, state.seasons)?.let { Quiet(it.text()) }
-            DetailsFacts.nextAiringLine(state.nextAiring)?.let { Text(it.text(), style = MaterialTheme.typography.labelLarge, color = accentTextColor(), fontWeight = FontWeight.SemiBold) }
+            DetailsFacts.nextAiringLine(state.nextAiring)?.let { Text(it.text(), style = LocalLookType.current?.fact ?: MaterialTheme.typography.labelLarge, color = accentTextColor(), fontWeight = FontWeight.SemiBold) }
         }
         if (prefs.shows(DetailsPart.NETWORK)) DetailsFacts.networkLine(show)?.let { Quiet(it.text()) }
         val progress = DetailsFacts.progress(state.allEpisodes) ?: return@Column
@@ -134,7 +134,7 @@ internal fun TechnicalLines(item: MediaItem) {
     val lines = item.facts?.let(DetailsFacts::technical).orEmpty()
     if (lines.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        lines.forEach { Text(it.text(), style = LocalLookType.current?.file ?: MaterialTheme.typography.bodySmall, color = LocalLookType.current?.faint ?: MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 

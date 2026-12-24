@@ -155,9 +155,42 @@ internal fun LookBackdrop(style: DetailsStyle, art: MediaItem, server: MediaServ
             // Shaded where the words sit, fading out with the picture so there's no edge where either ends.
             Box(Modifier.fillMaxWidth().height(520.dp).background(Brush.verticalGradient(0f to ground.copy(alpha = 0.15f), 0.6f to ground.copy(alpha = 0.45f), 1f to Color.Transparent)))
         }
-        content()
+        androidx.compose.runtime.CompositionLocalProvider(LocalLookType provides lookTypeOf()) { content() }
     }
 }
+
+/**
+ * The sizes of a look's words, one step apart under the title (docs/design.md, the TV's `LookType` at phone sizes):
+ * the story, the facts (places, credits, history and what Play starts with alike), then the file's details; and
+ * the facts' and details' strengths of the page's one ink.
+ */
+internal class LookType(
+    val story: androidx.compose.ui.text.TextStyle,
+    val fact: androidx.compose.ui.text.TextStyle,
+    val file: androidx.compose.ui.text.TextStyle,
+    val quiet: Color,
+    val faint: Color,
+)
+
+/** Set by [LookBackdrop]; null on Classic, whose words keep the theme's sizes. */
+internal val LocalLookType = compositionLocalOf<LookType?> { null }
+
+/** Centre under the letterbox's band, for a line that wraps; null elsewhere. */
+internal val LocalLookAlign = compositionLocalOf<TextAlign?> { null }
+
+@Composable
+private fun lookTypeOf(): LookType = MaterialTheme.typography.let {
+    LookType(
+        story = it.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+        fact = it.titleSmall.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
+        file = it.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
+        quiet = Color.White.copy(alpha = 0.82f), faint = Color.White.copy(alpha = 0.66f),
+    )
+}
+
+/** Between two of a look's lines, and the larger step from the words to everything to do. */
+private val WordsGap = 10.dp
+private val ActionsGap = 20.dp
 
 /** The title's colour, for the poster's glow (set by the page). */
 internal val LocalLookTint = compositionLocalOf<Color?> { null }
@@ -182,18 +215,21 @@ internal fun LookFrame(
     val shown = Modifier.graphicsLayer { alpha = 1f - faded() }
     val top = Modifier.windowInsetsPadding(WindowInsets.statusBars)
     when (style.top) {
-        DetailsTop.POSTER -> Column(Modifier.fillMaxWidth().then(top).padding(horizontal = ScreenPadding).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        DetailsTop.POSTER -> Column(Modifier.fillMaxWidth().then(top).padding(horizontal = ScreenPadding).padding(top = 56.dp)) {
             // The poster, glowing in the title's colour, centred over the words on a phone.
             Box(Modifier.fillMaxWidth(), Alignment.Center) { LookPoster(poster, server, LocalLookTint.current, if (wide) 200.dp else 170.dp) }
-            Spacer(Modifier.height(4.dp))
-            words(false)
-            actions()
+            Spacer(Modifier.height(18.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(WordsGap)) { words(false) }
+            Spacer(Modifier.height(ActionsGap))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { actions() }
         }
         DetailsTop.LETTERBOX -> Column(Modifier.fillMaxWidth().then(top).padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             LookLetterbox(art, server) { title() }
-            Column(Modifier.padding(horizontal = ScreenPadding), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                actions()
-                words(true)
+            Column(Modifier.padding(horizontal = ScreenPadding), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ActionsGap)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) { actions() }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(WordsGap)) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalLookAlign provides TextAlign.Center) { words(true) }
+                }
             }
         }
         // The whole first screen is the picture (drawn behind the page); the words and buttons sit along its bottom.
@@ -201,9 +237,9 @@ internal fun LookFrame(
             val screen = dev.nitrate.mobile.platform.windowSizeDp().height
             Column(
                 Modifier.fillMaxWidth().heightIn(min = if (wide) screen else screen - 24.dp).padding(horizontal = ScreenPadding).padding(top = 64.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+                verticalArrangement = Arrangement.spacedBy(ActionsGap, Alignment.Bottom),
             ) {
-                Column(shown, verticalArrangement = Arrangement.spacedBy(10.dp)) { words(false) }
+                Column(shown, verticalArrangement = Arrangement.spacedBy(WordsGap)) { words(false) }
                 Column(shown, verticalArrangement = Arrangement.spacedBy(12.dp)) { actions() }
             }
         }
@@ -236,9 +272,9 @@ internal fun LookFrame(
                     val rise = 64.dp.roundToPx()
                     layout(placed.width, (placed.height - rise).coerceAtLeast(0)) { placed.place(0, -rise) }
                 },
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(ActionsGap),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { words(false) }
+                Column(verticalArrangement = Arrangement.spacedBy(WordsGap)) { words(false) }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { actions() }
             }
         }

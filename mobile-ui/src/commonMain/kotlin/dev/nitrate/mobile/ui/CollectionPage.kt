@@ -248,7 +248,7 @@ private fun CollectionLook(
                                 val runtime = ordered.sumOf { it.runtimeMs ?: 0L }
                                 Text(
                                     listOfNotNull(pluralStringResource(Res.plurals.collection_page_titles, ordered.size, ordered.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
-                                    style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.72f),
+                                    style = LocalLookType.current?.fact ?: MaterialTheme.typography.titleSmall, color = LocalLookType.current?.quiet ?: Color.White.copy(alpha = 0.72f),
                                 )
                                 if (status.total > 0) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))) {
@@ -256,7 +256,7 @@ private fun CollectionLook(
                                     }
                                     Text(status.line.text(), style = MaterialTheme.typography.labelLarge, color = Color.White)
                                 }
-                                collection.overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 4, overflow = TextOverflow.Ellipsis) }
+                                collection.overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = LocalLookType.current?.story ?: MaterialTheme.typography.bodyMedium, color = Color.White, textAlign = LocalLookAlign.current, maxLines = 4, overflow = TextOverflow.Ellipsis) }
                             },
                             actions = {
                                 // Group or Individual: the collection's pill (in one of the user's groups).

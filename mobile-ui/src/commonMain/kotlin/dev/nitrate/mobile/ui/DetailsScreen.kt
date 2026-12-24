@@ -287,7 +287,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
         val about: @Composable () -> Unit = {
             (season?.overview?.takeIf { it.isNotBlank() } ?: item.overview)?.takeIf { prefs.overview }?.let { overview ->
                 var revealed by remember(item.id, season?.id) { mutableStateOf(false) }
-                if (!descriptionHidden(season ?: item) || revealed) ExpandableText(overview, align)
+                if (!descriptionHidden(season ?: item) || revealed) ExpandableText(overview, LocalLookAlign.current ?: align)
                 else QuietLink(stringResource(Res.string.details_screen_plot_hidden), NitrateIcons.Hidden) { revealed = true }
             }
         }
@@ -330,11 +330,14 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             val title: @Composable () -> Unit = {
                 if (item.kind != ItemKind.EPISODE) LookTitle(item, name, style.title, server.logoUrl(item).takeIf { own && prefs.logos }, item.studios.firstOrNull(), item.tagline?.takeIf { prefs.tagline && own }, centred = letterbox)
                 else {
-                    // An episode: the ones either side beside its name, so moving through a season turns pages.
+                    // An episode: the ones either side as a pair of arrows after its name, so moving through a season
+                    // turns pages and the name starts on the edge every other line does (no episode is drawn in the
+                    // letterbox's centred band, `LookPages.forPage`).
                     val (before, after) = if (prefs.shows(dev.nitrate.core.details.DetailsPart.NEIGHBOURS)) dev.nitrate.core.details.DetailsFacts.neighbours(item, state.allEpisodes) else null to null
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        before?.let { b -> RoundAction(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.details_looks_previous_episode, dev.nitrate.core.details.DetailsFacts.label(b).text()), iconOnly = true, onClick = { actions.open(b) }) }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1f, fill = false)) { LookTitle(item, name, style.title, null, item.studios.firstOrNull(), null, centred = letterbox) }
+                        if (before != null || after != null) Spacer(Modifier.width(4.dp))
+                        before?.let { b -> RoundAction(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.details_looks_previous_episode, dev.nitrate.core.details.DetailsFacts.label(b).text()), iconOnly = true, onClick = { actions.open(b) }) }
                         after?.let { a -> RoundAction(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.details_looks_next_episode, dev.nitrate.core.details.DetailsFacts.label(a).text()), iconOnly = true, onClick = { actions.open(a) }) }
                     }
                 }
@@ -353,7 +356,11 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     LookBillingBlock(style, item, centred = inBand)
                     about()
                     if (season == null && item.kind == ItemKind.SERIES) ShowFacts(item, state, inBand)
-                    if (item.isPlayable) { if (!style.has(dev.nitrate.core.details.DetailsTouch.BILLING_BLOCK)) CreditsLine(item); HistoryLine(item, state.watches) }
+                    // Credits and history sit close together, a step apart from the story.
+                    if (item.isPlayable) Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = if (inBand) Alignment.CenterHorizontally else Alignment.Start) {
+                        if (!style.has(dev.nitrate.core.details.DetailsTouch.BILLING_BLOCK)) CreditsLine(item)
+                        HistoryLine(item, state.watches)
+                    }
                 },
                 actions = {
                     // Group or Individual, and where the others are.
@@ -898,8 +905,8 @@ private fun ExpandableText(text: String, align: androidx.compose.ui.text.style.T
     var expanded by remember { mutableStateOf(false) }
     Text(
         text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.85f),
+        style = LocalLookType.current?.story ?: MaterialTheme.typography.bodyMedium,
+        color = if (LocalLookType.current != null) Color.White else Color.White.copy(alpha = 0.85f),
         maxLines = if (expanded) Int.MAX_VALUE else 4,
         overflow = TextOverflow.Ellipsis,
         textAlign = align,
@@ -1046,7 +1053,7 @@ private fun EpisodePlace(actions: AppActions, item: MediaItem, seasonName: Strin
 internal fun QuietLink(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     Row(Modifier.pressable(onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         icon?.let { Icon(it, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(20.dp).padding(end = 0.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = LocalLookType.current?.fact ?: MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = LocalLookType.current?.quiet ?: Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1064,7 +1071,7 @@ internal fun FactsLine(item: MediaItem, align: androidx.compose.ui.text.style.Te
     if (parts.isEmpty()) return
     Text(
         parts.joinToString("  ·  ") { it.replace(' ', '\u00A0') },
-        style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.72f), textAlign = align,
+        style = LocalLookType.current?.fact ?: MaterialTheme.typography.titleSmall, color = LocalLookType.current?.quiet ?: Color.White.copy(alpha = 0.72f), textAlign = align,
     )
 }
 

@@ -97,7 +97,7 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     var picking by remember { mutableStateOf<StreamKind?>(null) }
     var choosingChat by remember { mutableStateOf(false) }
     val easy = LocalDisplayPrefs.current.easyMode
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (quiet) 2.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (quiet) 0.dp else 8.dp)) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (quiet) 20.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (quiet) 0.dp else 8.dp)) {
         if (s != null) {
             TrackPill(stringResource(Res.string.track_line_audio), s.audioName.text(), quiet) { picking = StreamKind.AUDIO }
             TrackPill(stringResource(Res.string.track_line_subtitles), s.subtitleName.text(), quiet) { picking = StreamKind.SUBTITLE }
@@ -427,12 +427,13 @@ private fun ChatChoice(title: String, detail: String?, selected: Boolean, onClic
 fun TrackPill(label: String, value: String, quiet: Boolean = false, onClick: () -> Unit) {
     // Quiet (a page in a look): one line of words, the name faint, so the buttons above stay the page's actions.
     if (quiet) return Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).pressable(onClick).padding(horizontal = 8.dp, vertical = 10.dp),
+        // No padding at its sides: it starts on the edge the words above do.
+        Modifier.pressable(onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
+        Text(label, style = LocalLookType.current?.fact ?: MaterialTheme.typography.labelLarge, color = LocalLookType.current?.faint ?: Color.White.copy(alpha = 0.6f))
         Spacer(Modifier.width(6.dp))
-        Text(value, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(value, style = LocalLookType.current?.fact ?: MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.9f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
     Column(
         Modifier.clip(RoundedCornerShape(14.dp)).background(dev.nitrate.showviews.look.LookColours.ButtonGlass).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp),

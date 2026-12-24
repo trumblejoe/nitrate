@@ -508,7 +508,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                             val runtime = list.sumOf { it.runtimeMs ?: 0L }
                             Text(
                                 listOfNotNull(pluralStringResource(Res.plurals.library_screens_items, list.size, list.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
-                                style = MaterialTheme.typography.titleSmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
+                                style = LocalLookType.current?.fact ?: MaterialTheme.typography.titleSmall, color = LocalLookType.current?.quiet ?: androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
                             )
                             status?.takeIf { it.total > 0 }?.let { st ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -518,7 +518,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                                     Text(st.line.text(), style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White)
                                 }
                             }
-                            pl.overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), maxLines = 4, overflow = TextOverflow.Ellipsis) }
+                            pl.overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = LocalLookType.current?.story ?: MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White, textAlign = LocalLookAlign.current, maxLines = 4, overflow = TextOverflow.Ellipsis) }
                             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         },
                         actions = {

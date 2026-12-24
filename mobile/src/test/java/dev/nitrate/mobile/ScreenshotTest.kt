@@ -1406,6 +1406,13 @@ class ScreenshotTest {
     @Test fun detailsLookEpisode() {
         lookShot("phone-details-look-episode", dev.nitrate.core.details.DetailsLook.MOMENTS.style, id = "s1e2")
         compose.onNode(androidx.compose.ui.test.hasText("The Night Reel") and androidx.compose.ui.test.hasClickAction()).assertExists()
+        // The name starts where the words under it do, both arrows after it.
+        fun box(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m).onFirst().fetchSemanticsNode().boundsInRoot
+        val title = box(androidx.compose.ui.test.hasText("Episode title 2", ignoreCase = true))
+        val previous = box(androidx.compose.ui.test.hasContentDescription("Previous episode: S1:E1"))
+        val next = box(androidx.compose.ui.test.hasContentDescription("Next episode: S1:E3"))
+        check(kotlin.math.abs(title.left - box(androidx.compose.ui.test.hasText("Directed by", substring = true)).left) < 3f) { "the title starts at ${title.left}" }
+        check(title.right < previous.left && previous.right < next.left) { "title to ${title.right}, previous from ${previous.left}, next from ${next.left}" }
     }
     /** A season's page in the look: the show a link above the season's name, Play its first unwatched. */
     @Test fun detailsLookSeason() {
