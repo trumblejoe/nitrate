@@ -43,7 +43,12 @@ class TvBaselineProfile {
         libraries.forEach { library ->
             val name = library.getString("name")
             ways.fromMenu(name)?.let { error("$name couldn't be found in the menu (focus ended on \"$it\")") }
-            walk(remote, down = 4, right = 4)
+            // It opens on its recommended rows; the full list is the section beside them.
+            remote.focus(20_000) ?: error("Nothing in $name took focus within 20 seconds")
+            repeat(2) { remote.down() }
+            repeat(2) { remote.right() }
+            ways.allTitles(name)
+            walk(remote, down = 3, right = 3)
         }
         listOf("film", "show", "season").forEach { kind ->
             val title = titles.optJSONObject(kind) ?: error("The server has no $kind")

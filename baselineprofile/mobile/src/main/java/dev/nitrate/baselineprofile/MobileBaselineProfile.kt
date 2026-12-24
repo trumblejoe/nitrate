@@ -49,12 +49,18 @@ class MobileBaselineProfile {
             await("the $library library") { shows("Back") && !shows("Arrange") }
             repeat(2) { swipe(on = true) }
             repeat(2) { swipe(on = false) }
+            // It opens on its recommended rows; the full list is a section of its own, chosen from the library's name.
+            tap("$library, Recommended")
+            tap("All")
+            await("all of $library") { shows("$library, All") && shows(title, exactly = false) }
+            repeat(2) { swipe(on = true) }
+            repeat(2) { swipe(on = false) }
             tap(title)
             await("$title's page") { shows("Favourite") }
             repeat(3) { swipe(on = true) }
             repeat(3) { swipe(on = false) }
             // Back to the list of libraries, however many pages that is.
-            repeat(3) { if (!shows("Arrange")) { device.pressBack(); Thread.sleep(1_500) } }
+            repeat(5) { if (!shows("Arrange")) { device.pressBack(); Thread.sleep(1_500) } }
         }
     }
 

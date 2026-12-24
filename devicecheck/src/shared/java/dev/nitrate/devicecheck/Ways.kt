@@ -39,6 +39,18 @@ class Ways(private val remote: Remote) {
         if (!settled) error("Home didn't appear within a minute and a half")
     }
 
+    /** From an open library's page to its full list: up to the line of its sections, along that to All, and down into the list. */
+    fun allTitles(library: String) {
+        fun here() = remote.focus().orEmpty()
+        repeat(6) { if (!here().startsWith("$library, ")) remote.up() }
+        if (!here().startsWith("$library, ")) error("$library's sections couldn't be reached (focus is on \"${here()}\")")
+        val all = "$library, All"
+        repeat(4) { if (here() != all) remote.right() }
+        if (here() != all) error("$library has no section All (focus is on \"${here()}\")")
+        Thread.sleep(1_500)
+        remote.down()
+    }
+
     /**
      * Opens a page from the menu: up its list, down it, then in More. Null once it's open; else what focus
      * ended on, with [missing] called while the menu is still up.
