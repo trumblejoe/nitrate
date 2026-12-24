@@ -15,17 +15,24 @@ class PhonePlayer(private val touch: Touch, private val door: Door) {
         expect("The player didn't turn sideways", 10_000) { touch.width > touch.height }
     }
 
-    /** The controls up. While it plays they hide by themselves, and the tap that brings them back does nothing else. */
-    private fun controls() {
-        if (now().playing) {
-            expect("The controls didn't hide by themselves while playing", 12_000) { !controlsUp() }
-            touch.tapAt(touch.width / 2, touch.height / 2)
-        }
-        expect("The controls aren't showing") { controlsUp() }
+    /** While it plays the controls hide by themselves, and the tap that brings them back does nothing else. */
+    private fun bringControlsBack() {
+        expect("The controls didn't hide by themselves while playing", 12_000) { !controlsUp() }
+        touch.tapAt(touch.width / 2, touch.height / 2)
     }
 
+    /**
+     * The button [words], with the controls up. While it plays the button is looked for at once: a slow emulator needs
+     * seconds for one look, and the controls hide again after 5. Gone before it was found, they are brought back, three times at most.
+     */
     private fun press(words: String) {
-        controls()
+        repeat(2) {
+            if (now().playing) {
+                bringControlsBack()
+                if (runCatching { touch.tap(words, patience = 1_000, scroll = false) }.isSuccess) return
+            }
+        }
+        if (now().playing) bringControlsBack() else expect("The controls aren't showing") { controlsUp() }
         touch.tap(words, patience = 3_000, scroll = false)
     }
 
@@ -48,7 +55,7 @@ class PhonePlayer(private val touch: Touch, private val door: Door) {
     fun upNext(): String {
         val first = now()
         if (first.length < 200_000) error("The episode is too short for this check (${first.length / 1000} s)")
-        controls()
+        expect("The controls aren't showing") { controlsUp() }
         val bar = touch.boundsOf("android.widget.SeekBar") ?: error("The seek bar isn't on screen")
         val aim = first.upNextAt - 20_000
         touch.tapAt(bar.left + (bar.width() * aim / first.length).toInt(), bar.centerY())

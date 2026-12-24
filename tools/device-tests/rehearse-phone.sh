@@ -4,6 +4,9 @@
 set -euo pipefail
 results=phone-results
 mkdir -p "$results"
+# The emulator's own apps can freeze as it starts ("Pixel Launcher isn't responding"), and Android's message would cover
+# Nitrate. Nitrate freezing is still found: the checks read that from the device's log.
+adb shell settings put global hide_error_dialogs 1
 adb install -r -g dist/nitrate-phone.apk
 adb install -r -g dist/device-check-tests.apk
 # Signed with the dev key its id ends in .dev.
