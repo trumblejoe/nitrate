@@ -109,6 +109,9 @@ class PlaybackSession(
     @Volatile private var speakerLayouts: Map<String, dev.nitrate.core.playback.SpeakerLayout> = emptyMap()
     private val upmix = UpmixAudioProcessor { upmixLayout() }
 
+    /** What each channel carries as it goes out, for Info's channel levels; measures only while it's shown. */
+    val channelMeters = ChannelMeterTap()
+
     /** Where sound goes now (HDMI to a receiver, the TV, headphones...), as outputs come and go. */
     val soundOutput: StateFlow<dev.nitrate.core.playback.SoundOutput?> = SoundOutputs.current(context)
 
@@ -828,7 +831,7 @@ class PlaybackSession(
             }
 
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink {
-                val sink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(upmix, nightMode)).setEnableFloatOutput(enableFloatOutput)
+                val sink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(upmix, nightMode, channelMeters)).setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
                 // Audio sync: the player follows the audio clock, so moving the clock moves the
                 // picture against the sound (decoded or passed through to a receiver alike).
@@ -837,7 +840,7 @@ class PlaybackSession(
                 // are formats the user chose to decode here. DTS core only: see ChoosingAudioSink.
                 // Processed sound (dialogue, night mode) encoded to Dolby Digital where the user asked for it.
                 val encoding = DolbyEncodingSink(
-                    sink, listOf(upmix, nightMode),
+                    sink, listOf(upmix, nightMode, channelMeters),
                     wanted = { processedAsDolby && nightMode.active },
                     onEncoding = { channels, bitrate ->
                         if (channels != null) log("Sound out: Dolby Digital ${if (channels >= 6) "5.1" else if (channels == 2) "2.0" else "1.0"} at ${bitrate / 1000} kbps, encoded here after ${processingLine(saySource = false)}") // English on purpose: the playback log
@@ -850,9 +853,26 @@ class PlaybackSession(
                     },
                     coreOnly = { dtsCoreOnly },
                 ) {
+                    override fun configure(config: androidx.media3.exoplayer.audio.AudioSink.AudioSinkConfig) {
+                        // Sent untouched from here: nothing of it can be measured.
+                        if (config.format.sampleMimeType != MimeTypes.AUDIO_RAW) channelMeters.clear()
+                        super.configure(config)
+                    }
+
+                    override fun handleBuffer(buffer: java.nio.ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+                        channelMeters.arriving(presentationTimeUs)
+                        return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+                    }
+
+                    override fun flush() {
+                        super.flush()
+                        channelMeters.clear()
+                    }
+
                     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
                         val position = super.getCurrentPositionUs(sourceEnded)
                         if (position == androidx.media3.exoplayer.audio.AudioSink.CURRENT_POSITION_NOT_SET) return position
+                        channelMeters.heard(position)
                         return dev.nitrate.core.playback.AudioSync.shiftedPositionUs(position, audioDelayUs + outputDelayUs)
                     }
                 }

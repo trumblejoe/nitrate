@@ -50,6 +50,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - iPhone player's Chapters, Lyrics, Write, Find subtitles, Play on and Send a report (December 2026): compiled on Linux, not yet tried on a real iPhone.
 
 - Device tests: the first run on the real Fire TV (whether system pop-ups or the launcher confuse the checks, how long a run takes, whether waking it turns the television on).
+- Channel levels in the player's Info on the Fire TV and a phone: whether the meters move in step with what is heard (a 5.1 film decoded here, with processing sent on as Dolby Digital, and after seeking, pausing and changing track), and that playback stays smooth with Info open.
 
 ## Ideas offered, not yet chosen
 - Device tests: the Windows app on the same PC (a long play, media keys, the installer), then the phone app over the same connection.
@@ -60,7 +61,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - In-player chat beside the picture: on the Fire Stick, the smaller picture snapping in and out as the column opens and closes (a SurfaceView), focus through the column and its messages with the D-pad, and the column opening again on the next episode; on a phone, turning it upright and sideways with the chat open (the video view is rebuilt as the split changes), the keyboard over the pane, and on an iPhone and in Windows the same pane.
 
 - Requests through Jellyseerr / Overseerr (search shows "Request", a "Your requests" row; the Companion holds the address).
-- Photos and home videos: timeline, slideshow, photos as the screensaver.
 - Apple TV (tvOS) app from the shared code.
 - Trakt sync in the app, per person.
 - Android film-motion measurement through the camera's high-speed mode.
@@ -75,7 +75,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Try on the Fire TV (AFTKRT, Fire OS 8): DTS 5.1 with a Sound choice on, whether its decoder now gives 5.1 when asked (Info names the decoder) or the play goes to Nitrate's decoder, and that the receiver gets all six channels.
 - Try on the Fire TV (AFTKRT) and one other box: the playback test's new "decoded here" walks (DTS, Dolby Digital, Dolby Digital Plus, TrueHD), whether they offer Nitrate's decoder where the device folds or misplaces; Info's output row showing float with Nitrate's decoder and a Sound choice on; a Dolby Digital film's loud scenes through Nitrate's decoder now that its compression is off; whether any decoder logs an unusual speaker layout.
 - Fuller dialogue "always for this title" (a per-title Sound choice, synced like the subtitle look); and try it on real devices: the Alfred-leaves and Bane-and-Daggett conversations of The Dark Knight Rises on a 5.1 receiver and on TV speakers (stereo), and whether the desktop mpv approximation sounds like the Android processor.
-- Mix: a loudness strip under the seek bar and live channel meters in the player's Info while sound is decoded here; a scene-by-scene breakdown behind a reveal (spoilers), as in the owner's artifact "The Dark Knight Rises: the dialogue mix".
+- Mix: a scene-by-scene breakdown behind a reveal (spoilers), as in the owner's artifact "The Dark Knight Rises: the dialogue mix".
+- Channel levels in the player's Info on Windows (mpv's own level filter could give them; Android TV, phone and tablet have them).
 - Theme videos: trying them on real devices (4K HEVC files on low-end TVs, how long the first frame takes, the iPhone's Apple player view and Windows' software mpv picture at 4K, which costs CPU).
 - Clip drift on real devices: whether moving the texture each frame stays smooth on the Fire Stick behind Home's full art and on details pages, and whether the framing finds the right person in crowded scenes and letterboxed films.
 - Clip ranking on a real library: whether the tiers put the titles people care about first (how many titles land in "acclaimed" with ratings and box sets as Jellyfin fills them; a lower acclaimed bar or genre awards if too few), and how long the nightly rank takes on a library with many accounts.
