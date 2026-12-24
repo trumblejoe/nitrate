@@ -51,6 +51,18 @@ samples.ffmpeg.org/V-codecs/WVC1), and run a build with `--toolchain=gcc-tsan`. 
 damaged data may differ (`rtvc1.vc1`, and the last picture of `wrong-size-vc1.m2ts`): there the
 decoder uses what an earlier picture left behind.
 
+## Turning pictures into 8-bit 4:2:0
+
+The screen is drawn as 8-bit 4:2:0, so 10-bit, 4:2:2 and 4:4:4 pictures are converted first, on the
+one thread that hands pictures over. `picture_convert.h` does it (Nitrate's own, with NEON for both
+ARM kinds; 8 to 12 bits). FFmpeg's libswscale took about 180 million instructions for one 1440x1080
+4:2:2 10-bit picture on 32-bit ARM, more than decoding it, which is why those files stuttered; this
+takes about 3 million (1080p 4:2:0 10-bit: 21 million before, 4 now, with identical pictures).
+libswscale is still used for what's left: RGB, grey, and full-range 4:2:2 and 4:4:4.
+
+FFmpeg 6.0 has no NEON for 10-bit H.264 on 32-bit ARM (and only part of it on 64-bit), so decoding
+itself is the larger share now: the deblocking filter first, then motion compensation.
+
 ## The end of the stream
 
 FFmpeg gives pictures some packets late: one or two to put them in display order, and one more for

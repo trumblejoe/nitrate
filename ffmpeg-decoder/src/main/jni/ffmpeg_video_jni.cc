@@ -16,8 +16,11 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/opt.h>
+#include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
 }
+
+#include "picture_convert.h"
 
 #define LOG_TAG "NitrateFfmpegVideo"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -57,6 +60,22 @@ int colorspaceOf(const AVFrame *f) {
         case AVCOL_SPC_BT2020_CL: return kColorspaceBt2020;
         default: return f->height > 576 ? kColorspaceBt709 : kColorspaceBt601;
     }
+}
+
+// Copies the usual kinds of picture (planar YUV, 8 to 12 bits) as 8-bit 4:2:0; false for any other.
+bool convertPlanar(const AVFrame *f, uint8_t *const planes[3], const int strides[3]) {
+    const AVPixFmtDescriptor *kind = av_pix_fmt_desc_get(static_cast<AVPixelFormat>(f->format));
+    if (!kind || kind->nb_components != 3 || !(kind->flags & AV_PIX_FMT_FLAG_PLANAR) ||
+        kind->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_BE | AV_PIX_FMT_FLAG_HWACCEL)) return false;
+    // Full range by its format: only copied, never rescaled here.
+    if (f->format == AV_PIX_FMT_YUVJ422P || f->format == AV_PIX_FMT_YUVJ444P || f->format == AV_PIX_FMT_YUVJ440P) return false;
+    int depth = kind->comp[0].depth;
+    for (int i = 0; i < 3; i++) {
+        const AVComponentDescriptor &c = kind->comp[i];
+        if (c.plane != i || c.depth != depth || c.shift != 0 || c.offset != 0 || c.step != (depth > 8 ? 2 : 1)) return false;
+    }
+    return nitrate::toEightBit420(planes, strides, f->data, f->linesize, f->width, f->height,
+                                  kind->log2_chroma_w, kind->log2_chroma_h, depth);
 }
 
 // Receives every frame the decoder has ready into the queue.
@@ -190,13 +209,8 @@ VIDEO_FUNC(jboolean, nativeCopy, jlong handle, jobject out, jint yStride, jint u
     int w = f->width, h = f->height, uvh = (h + 1) / 2;
     uint8_t *planes[3] = {dst, dst + yStride * h, dst + yStride * h + uvStride * uvh};
     int strides[3] = {yStride, uvStride, uvStride};
-    if (f->format == AV_PIX_FMT_YUV420P || f->format == AV_PIX_FMT_YUVJ420P) {
-        for (int y = 0; y < h; y++) memcpy(planes[0] + y * yStride, f->data[0] + y * f->linesize[0], w);
-        for (int p = 1; p < 3; p++)
-            for (int y = 0; y < uvh; y++) memcpy(planes[p] + y * uvStride, f->data[p] + y * f->linesize[p], (w + 1) / 2);
-        return JNI_TRUE;
-    }
-    // 10-bit, 4:2:2, 4:4:4...: converted (the picture keeps its size).
+    if (convertPlanar(f, planes, strides)) return JNI_TRUE;
+    // Anything else (RGB, grey, full-range 4:2:2 and 4:4:4), converted by libswscale, slowly.
     d->sws = sws_getCachedContext(d->sws, w, h, static_cast<AVPixelFormat>(f->format), w, h, AV_PIX_FMT_YUV420P,
                                   SWS_BILINEAR, nullptr, nullptr, nullptr);
     if (!d->sws) return JNI_FALSE;
