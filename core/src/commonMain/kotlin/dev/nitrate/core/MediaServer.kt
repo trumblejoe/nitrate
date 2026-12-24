@@ -1006,6 +1006,9 @@ interface MediaServer {
      */
     suspend fun setGroupResume(groupId: String, itemId: String, positionMs: Long): Unit = unsupported()
 
+    /** Passes the break after [afterId] in one of group [groupId]'s playlists for everyone in it, or brings it back (Companion feature `groupbreaks`). */
+    suspend fun passGroupBreak(groupId: String, afterId: String, passed: Boolean): Unit = unsupported()
+
     /** Tells the server live (SyncPlay) session [sessionId] was started for group [groupId] ("Start a Group Watch Session"), so what it plays counts for the group. */
     suspend fun sessionForGroup(groupId: String, sessionId: String): Unit = unsupported()
 
@@ -1465,14 +1468,8 @@ interface MediaServer {
      */
     suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord): dev.nitrate.core.playlists.PlaylistRecord = unsupported()
 
-    /** Whether the server keeps what admins say about playlists (Recommended and breaks; the Companion, feature `playlistguides`). */
-    suspend fun keepsPlaylistGuides(): Boolean = false
-
-    /** What admins said about the playlists the user can see (only when [keepsPlaylistGuides]). */
-    suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> = unsupported()
-
-    /** Keeps [guide] for everyone who can see its playlist; admins only. */
-    suspend fun putPlaylistGuide(guide: dev.nitrate.core.playlists.PlaylistGuide) { unsupported() }
+    /** What the Watch Order Playlists plugin says about the playlists it keeps that the user can see (Recommended and breaks); none without the plugin. */
+    suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> = emptyList()
 
     /** Every playback stop reported from this app, once it's been sent (for playlist records). */
     val playStops: kotlinx.coroutines.flow.Flow<dev.nitrate.core.model.PlayStop> get() = kotlinx.coroutines.flow.emptyFlow()

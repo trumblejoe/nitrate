@@ -96,7 +96,7 @@ class AppContainer(
 
     /** Video playlists in their own order: where each was left, what plays next, Home's "Continue your playlists". */
     val playlists: dev.nitrate.android.playlists.PlaylistPlaying by lazy {
-        dev.nitrate.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords).also { p ->
+        dev.nitrate.android.playlists.PlaylistPlaying(server, dataCache, ::nowMs, playlistRecords, groups = { partners.value?.groups.orEmpty() }).also { p ->
             // A playlist sitting's stop goes to the playlist's own record; seen in a playlist isn't a spoiler.
             dev.nitrate.core.partners.Spoilers.seenInPlaylists = p::seenInPlaylists
             recordsScope.launch { p.followStops() }
@@ -162,9 +162,14 @@ class AppContainer(
      * playlist sitting is known as it starts (even one played from the start).
      */
     fun playStartMs(origin: dev.nitrate.core.partners.PlayOrigin?, item: dev.nitrate.core.model.MediaItem): Long? {
-        groupStartMs(origin, item)?.let { playlists.playsOnItsOwn(item.id); return it }
+        if (origin is dev.nitrate.core.partners.PlayOrigin.GroupCard) {
+            // The group's play, never a sitting; from a playlist of the group's, that playlist says what follows.
+            val from = groupPlaylistOf(origin.groupId, item)
+            if (from != null) playlists.startedForGroup(from, item.id, origin.groupId) else playlists.playsOnItsOwn(item.id)
+            return groupStartMs(origin, item)
+        }
         val playlistId = item.playlistId
-        if (playlistId == null || origin is dev.nitrate.core.partners.PlayOrigin.GroupCard) {
+        if (playlistId == null) {
             // Played on its own: not a sitting of any playlist, whatever was started before.
             playlists.playsOnItsOwn(item.id)
             return null
@@ -432,9 +437,6 @@ class AppContainer(
     }
 
     /** Movie nights on the Companion (votes from phones, guests by a QR code). */
-    /** Whether the user says which playlists are recommended and puts breaks in them (admins, with the Companion). */
-    fun guidesPlaylists(): Boolean = account.value?.isAdmin == true && companion.value?.features?.contains(dev.nitrate.core.playlists.PlaylistGuide.FEATURE) == true
-
     fun nightsAvailable(): Boolean = companion.value?.features?.contains(dev.nitrate.core.nights.ServerNight.FEATURE) == true
 
     /** The server takes asks to watch together (Companion feature `asks`). */
@@ -1152,6 +1154,29 @@ class AppContainer(
         refreshGroupStandings()
         pagesChanged()
         return done
+    }
+
+    /** The group's title [item] is watched from when that's a list rather than the item itself or its show (which decide by themselves what follows). */
+    private fun groupPlaylistOf(groupId: String, item: dev.nitrate.core.model.MediaItem): String? {
+        val group = partners.value?.groups?.firstOrNull { it.id == groupId } ?: return null
+        item.playlistId?.takeIf(group::holds)?.let { return it }
+        if (group.holds(item.id) || item.seriesId?.let(group::holds) == true) return null
+        return group.titles.firstOrNull { t -> groupStandings.value[t.id]?.order?.contains(item.id) == true }?.id
+    }
+
+    /** Passes a break in one of group [groupId]'s playlists for everyone in it ([afterId]: the title it comes after), or brings it back. */
+    suspend fun passGroupBreak(groupId: String, afterId: String, passed: Boolean): Result<Unit> {
+        val done = runCatching { server.passGroupBreak(groupId, afterId, passed) }
+        refreshPartners()
+        pagesChanged()
+        return done
+    }
+
+    /** [markForGroups] for a playlist's [entries] up to and including [itemId] (an entry, or a show or season put in whole), or, unwatched, from it on. */
+    suspend fun markUpToForGroup(groupId: String, entries: List<dev.nitrate.core.model.MediaItem>, itemId: String, watched: Boolean): Result<Unit> {
+        fun inside(e: dev.nitrate.core.model.MediaItem) = e.id == itemId || e.seriesId == itemId || e.seasonId == itemId
+        val ids = (if (watched) entries.take(entries.indexOfLast(::inside) + 1) else entries.dropWhile { !inside(it) }).map { it.id }.distinct()
+        return if (ids.isEmpty()) Result.success(Unit) else markForGroups(listOf(groupId), ids, watched)
     }
 
     /**

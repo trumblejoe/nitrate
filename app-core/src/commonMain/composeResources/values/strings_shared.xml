@@ -3469,27 +3469,19 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
         <item quantity="one">Leaves out %1$d title.</item>
         <item quantity="other">Leaves out %1$d titles.</item>
     </plurals>
-    <!-- Breaks an admin puts in a playlist, and Recommended (Companion playlistguides) -->
+    <!-- Breaks in a playlist, and Recommended (from the Watch Order Playlists plugin) -->
     <string name="plguide_recommended">Recommended</string>
-    <string name="plguide_recommended_note">Marked for everyone who can see this playlist</string>
     <string name="plbreak_stop">A good place to stop</string>
     <string name="plbreak_over">Over</string>
     <string name="plbreak_ahead">Starts when you finish the title before it</string>
     <string name="plbreak_now">Break: %1$s</string>
+    <string name="plbreak_ahead_group">Starts when everyone in the group finishes the title before it</string>
+    <string name="plbreak_waiting_for">Starts when %1$s finishes the title before it</string>
+    <string name="plbreak_now_waiting_for">Break: waiting for %1$s</string>
+    <string name="plbreak_group_note">Marks it for everyone in the group: you and %1$s</string>
     <string name="plbreak_next">Next: %1$s</string>
     <string name="plbreak_mark_watched">Mark as watched</string>
     <string name="plbreak_mark_unwatched">Mark as unwatched</string>
-    <string name="plbreak_add_after">Break after this title</string>
-    <string name="plbreak_change">Change this break</string>
-    <string name="plbreak_remove">Remove this break</string>
-    <string name="plbreak_no_countdown">No countdown</string>
-    <string name="plbreak_unit_days">Days</string>
-    <string name="plbreak_unit_weeks">Weeks</string>
-    <string name="plbreak_unit_months">Months</string>
-    <string name="plbreak_shorter">Shorter</string>
-    <string name="plbreak_longer">Longer</string>
-    <string name="plbreak_save">Save</string>
-    <string name="plbreak_not_saved">The change could not be saved.</string>
     <string name="plbreak_name">Break</string>
     <plurals name="plbreak_days">
         <item quantity="one">%1$d-day break</item>

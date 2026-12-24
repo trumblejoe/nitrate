@@ -1,6 +1,9 @@
 package dev.nitrate.core.playlists
 
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.partners.GroupMarks
+import dev.nitrate.core.partners.WatchGroup
+import dev.nitrate.core.partners.WatchPartners
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.words
@@ -8,7 +11,7 @@ import dev.nitrate.core.words.words
 enum class BreakUnit(val ms: Long) { DAY(86_400_000L), WEEK(7 * 86_400_000L), MONTH(30 * 86_400_000L) }
 
 /**
- * A break an admin put in a playlist, after the entry [afterId] (a title, or a show or season put in whole):
+ * A break the Watch Order Playlists plugin puts in a playlist, after the entry [afterId] (a title, or a show or season put in whole):
  * [amount] [unit]s to wait before what follows, counted from finishing that entry in the playlist; 0: a place
  * to stop, with no countdown. Recommended only: anything can be played meanwhile, and a break marked watched
  * (its [id] in the playlist's record) is passed.
@@ -24,44 +27,40 @@ data class PlaylistBreak(val id: String, val afterId: String, val amount: Int = 
         unit == BreakUnit.WEEK -> plural("plbreak_weeks", amount, amount)
         else -> plural("plbreak_months", amount, amount)
     }
-
-    companion object {
-        const val MAX_AMOUNT = 30
-    }
 }
 
-/** What an admin said about a playlist, for everyone who can see it: that it's the one to watch, and its breaks (Companion `playlistguides`). */
-data class PlaylistGuide(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreak> = emptyList()) {
-    /** With [to] in place of any break after the same entry. */
-    fun with(to: PlaylistBreak) = copy(breaks = breaks.filter { it.id != to.id && it.afterId != to.afterId } + to)
-    fun without(breakId: String) = copy(breaks = breaks.filter { it.id != breakId })
-    fun after(entryId: String): PlaylistBreak? = breaks.firstOrNull { it.afterId == entryId }
+/** What the Watch Order Playlists plugin says about a playlist it keeps: that it's the one to watch, and its breaks (`GET /WatchOrder/Guides`). */
+data class PlaylistGuide(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreak> = emptyList())
 
-    companion object {
-        /** The Companion keeps guides, and tells everyone who can see the playlist. */
-        const val FEATURE = "playlistguides"
-    }
-}
-
-/** Where someone is with a break: not there yet, waiting (until [Waiting.endsAtMs]; null: a place to stop, nothing to wait for), or past it. */
+/**
+ * Where someone is with a break: not there yet, waiting (until [Waiting.endsAtMs]; null: a place to stop,
+ * nothing to wait for), there before others in the watch group ([WaitingFor]: it starts once they've
+ * finished too), or past it.
+ */
 sealed interface BreakPlace {
     data object Ahead : BreakPlace
     data class Waiting(val endsAtMs: Long?) : BreakPlace
+    data class WaitingFor(val names: List<String>) : BreakPlace
     data object Past : BreakPlace
 }
 
-/** A break being waited out, and what follows it. */
-data class BreakNow(val pause: PlaylistBreak, val endsAtMs: Long, val next: MediaItem)
+/** A break being waited out ([endsAtMs]; null: it hasn't started, others in the group aren't there yet), and what follows it. */
+data class BreakNow(val pause: PlaylistBreak, val endsAtMs: Long?, val next: MediaItem)
 
-/** The rules for a playlist's breaks, by its own record ([PlaylistRecords.apply]d entries and the record's watched ids). */
+/**
+ * The rules for a playlist's breaks, by its own record ([PlaylistRecords.apply]d entries and the record's
+ * watched ids), or, watched in a [WatchGroup], by the group's ([GroupMarks.asGroupSees] entries): counted
+ * from when everyone in it finished what's before the break, and passed for all of them by any one.
+ */
 object PlaylistBreaks {
     /** The entry [pause] comes after: a show or season put in whole ends with its last episode. -1: no longer in the playlist. */
     fun anchor(entries: List<MediaItem>, pause: PlaylistBreak): Int =
         entries.indexOfLast { it.id == pause.afterId || it.seriesId == pause.afterId || it.seasonId == pause.afterId }
 
-    fun place(pause: PlaylistBreak, entries: List<MediaItem>, watched: Set<String>, nowMs: Long): BreakPlace {
+    fun place(pause: PlaylistBreak, entries: List<MediaItem>, watched: Set<String>, nowMs: Long, group: WatchGroup? = null): BreakPlace {
         val at = anchor(entries, pause)
         if (at < 0) return BreakPlace.Ahead
+        if (group != null) return placeIn(group, pause, entries, at, nowMs)
         if (pause.id in watched) return BreakPlace.Past
         val last = PlaylistPlaces.lastPlayed(entries)
         // Just finished what's before it: the break counts from then.
@@ -74,18 +73,34 @@ object PlaylistBreaks {
         return if (furthest > at) BreakPlace.Past else BreakPlace.Ahead
     }
 
-    /** The break counting down now, if any: what carrying on in the playlist comes to first. */
-    fun now(guide: PlaylistGuide?, entries: List<MediaItem>, watched: Set<String>, nowMs: Long): BreakNow? {
+    private fun placeIn(group: WatchGroup, pause: PlaylistBreak, entries: List<MediaItem>, at: Int, nowMs: Long): BreakPlace {
+        if (pause.afterId in group.breaksPassed) return BreakPlace.Past
+        val furthest = entries.indexOfLast { it.user.played }
+        if (furthest > at) return BreakPlace.Past
+        if (furthest < at) return BreakPlace.Ahead
+        if (!pause.timed) return BreakPlace.Waiting(null)
+        // Not among what was finished lately: long over.
+        val finished = group.finished[entries[at].id] ?: return BreakPlace.Past
+        if (finished.waitingFor.isNotEmpty()) return BreakPlace.WaitingFor(finished.waitingFor)
+        val ends = (finished.atMs ?: 0L) + pause.lengthMs
+        return if (nowMs < ends) BreakPlace.Waiting(ends) else BreakPlace.Past
+    }
+
+    /** The break counting down now (or, in a [group], waiting for the others to get there), if any: what carrying on in the playlist comes to first. */
+    fun now(guide: PlaylistGuide?, entries: List<MediaItem>, watched: Set<String>, nowMs: Long, group: WatchGroup? = null): BreakNow? {
         val next = PlaylistPlaces.nextUp(entries) ?: return null
         return guide?.breaks.orEmpty().firstNotNullOfOrNull { b ->
-            val ends = (place(b, entries, watched, nowMs) as? BreakPlace.Waiting)?.endsAtMs ?: return@firstNotNullOfOrNull null
-            BreakNow(b, ends, next)
+            when (val p = place(b, entries, watched, nowMs, group)) {
+                is BreakPlace.Waiting -> p.endsAtMs?.let { BreakNow(b, it, next) }
+                is BreakPlace.WaitingFor -> BreakNow(b, null, next)
+                else -> null
+            }
         }
     }
 
-    /** Whether playback stops after [entries]' [at] rather than rolling on: a break comes there, not marked watched. */
-    fun stopsAfter(guide: PlaylistGuide?, entries: List<MediaItem>, at: Int, watched: Set<String>): Boolean =
-        guide?.breaks.orEmpty().any { it.id !in watched && anchor(entries, it) == at }
+    /** Whether playback stops after [entries]' [at] rather than rolling on: a break comes there, not marked watched (in a [group], not passed for it). */
+    fun stopsAfter(guide: PlaylistGuide?, entries: List<MediaItem>, at: Int, watched: Set<String>, group: WatchGroup? = null): Boolean =
+        guide?.breaks.orEmpty().any { (if (group != null) it.afterId !in group.breaksPassed else it.id !in watched) && anchor(entries, it) == at }
 
     /** How long after [entries]' [at] was finished it's still being rested from (0: no break there). */
     fun restMs(guide: PlaylistGuide?, entries: List<MediaItem>, at: Int): Long =
@@ -113,24 +128,44 @@ object PlaylistBreaks {
     private const val DAY = 24 * HOUR
 }
 
-/** One playlist's breaks as they stand at [atMs], for its page and wherever it's carried on from: its guide, its entries and what's marked watched by its own record. */
-class PlaylistPauses(val guide: PlaylistGuide?, private val entries: List<MediaItem>, private val watched: Set<String>, private val atMs: Long) {
+/**
+ * One playlist's breaks as they stand at [atMs], for its page and wherever it's carried on from: its guide,
+ * its entries and what's marked watched by its own record; or, on a page watched in [group], by the group's.
+ */
+class PlaylistPauses(
+    val guide: PlaylistGuide?,
+    private val entries: List<MediaItem>,
+    private val watched: Set<String>,
+    private val atMs: Long,
+    val group: WatchGroup? = null,
+) {
     /** The break counting down, which carrying on comes to first. */
-    val now: BreakNow? = PlaylistBreaks.now(guide, entries, watched, atMs)
+    val now: BreakNow? = PlaylistBreaks.now(guide, entries, watched, atMs, group)
 
-    fun place(pause: PlaylistBreak): BreakPlace = PlaylistBreaks.place(pause, entries, watched, atMs)
+    fun place(pause: PlaylistBreak): BreakPlace = PlaylistBreaks.place(pause, entries, watched, atMs, group)
 
-    fun markedWatched(pause: PlaylistBreak) = pause.id in watched
+    fun markedWatched(pause: PlaylistBreak) = if (group != null) pause.afterId in group.breaksPassed else pause.id in watched
+
+    /** What marking it watched does, in a group: for everyone in it. Null on the user's own. */
+    val markNote: Words? get() = group?.let { words("plbreak_group_note", GroupMarks.caption(it)) }
 
     /** Where the user is with it: "6 days left", "Starts when you finish the title before it", "A good place to stop", "Over". */
     fun line(pause: PlaylistBreak): Words = when (val p = place(pause)) {
         is BreakPlace.Waiting -> p.endsAtMs?.let { PlaylistBreaks.left(it, atMs) } ?: words("plbreak_stop")
+        is BreakPlace.WaitingFor -> words("plbreak_waiting_for", WatchPartners.names(p.names))
         BreakPlace.Past -> words("plbreak_over")
-        BreakPlace.Ahead -> if (pause.timed) words("plbreak_ahead") else words("plbreak_stop")
+        BreakPlace.Ahead -> when {
+            !pause.timed -> words("plbreak_stop")
+            group != null -> words("plbreak_ahead_group")
+            else -> words("plbreak_ahead")
+        }
     }
 
-    /** "Break: 6 days left", in Continue's place while one counts down. */
-    val nowLine: Words? get() = now?.let { words("plbreak_now", PlaylistBreaks.left(it.endsAtMs, atMs)) }
+    /** "Break: 6 days left" (or "Break: waiting for Sam"), in Continue's place while one counts down. */
+    val nowLine: Words? get() = now?.let { n ->
+        val names = (place(n.pause) as? BreakPlace.WaitingFor)?.names
+        if (names != null) words("plbreak_now_waiting_for", WatchPartners.names(names)) else n.endsAtMs?.let { words("plbreak_now", PlaylistBreaks.left(it, atMs)) }
+    }
 
     companion object {
         val NONE = PlaylistPauses(null, emptyList(), emptySet(), 0)
@@ -140,24 +175,7 @@ class PlaylistPauses(val guide: PlaylistGuide?, private val entries: List<MediaI
 /** What both apps call Recommended, a break and what's done with them. */
 object PlaylistGuideWords {
     val recommended = words("plguide_recommended")
-    val recommendedNote = words("plguide_recommended_note")
     val markWatched = words("plbreak_mark_watched")
     val markUnwatched = words("plbreak_mark_unwatched")
-    val addAfter = words("plbreak_add_after")
-    val change = words("plbreak_change")
-    val remove = words("plbreak_remove")
-    val noCountdown = words("plbreak_no_countdown")
-    val days = words("plbreak_unit_days")
-    val weeks = words("plbreak_unit_weeks")
-    val months = words("plbreak_unit_months")
-    val shorter = words("plbreak_shorter")
-    val longer = words("plbreak_longer")
-    val save = words("plbreak_save")
-    val notSaved = words("plbreak_not_saved")
     fun next(title: Words) = words("plbreak_next", title)
-    fun unit(unit: BreakUnit) = when (unit) {
-        BreakUnit.DAY -> days
-        BreakUnit.WEEK -> weeks
-        BreakUnit.MONTH -> months
-    }
 }

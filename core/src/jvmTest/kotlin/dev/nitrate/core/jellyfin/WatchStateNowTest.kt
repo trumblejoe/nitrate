@@ -37,6 +37,7 @@ class WatchStateNowTest {
     @Volatile private var played = false
     @Volatile private var companion = false
     @Volatile private var features = "\"playlistrecords\""
+    @Volatile private var guides = true
     /** Holds the answer to marking watched until the test lets it go. */
     private val markGate = kotlinx.coroutines.CompletableDeferred<Unit>().also { it.complete(Unit) }.let { MutableStateFlow(it) }
 
@@ -56,14 +57,11 @@ class WatchStateNowTest {
                 if (companion) """{"Version":"1","Features":[$features]}""" else """{"Version":"1","Features":[]}""",
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
             )
-            path == "/Nitrate/Playlists/Guides" -> respond(
-                """[{"PlaylistId":"cccccccc-cccc-cccc-cccc-cccccccccccc","Recommended":true,"Breaks":[{"Id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","AfterId":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","Amount":2,"Unit":"WEEK"}]}]""",
+            path == "/WatchOrder/Guides" && !guides -> respond("", HttpStatusCode.NotFound)
+            path == "/WatchOrder/Guides" -> respond(
+                """[{"PlaylistId":"cccccccccccccccccccccccccccccccc","Recommended":true,"Breaks":[{"AfterId":"1bbbbbbbbbbbbbbbbbbbbbbbbbbbbbd0","Amount":2,"Unit":"Week"}]}]""",
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
             )
-            path.startsWith("/Nitrate/Playlists/Guides/") -> {
-                synchronized(bodies) { bodies[path] = (request.body as io.ktor.http.content.OutgoingContent.ByteArrayContent).bytes().decodeToString() }
-                respond("", HttpStatusCode.NoContent)
-            }
             path == "/Nitrate/Playlists/Records/cccccccccccccccccccccccccccccccc" && request.method.value == "GET" -> respond("", HttpStatusCode.NotFound)
             path == "/Nitrate/Playlists/Records/cccccccccccccccccccccccccccccccc" -> respond(
                 """{"PlaylistId":"cccccccc-cccc-cccc-cccc-cccccccccccc","Watched":["bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"],"Resume":{},"LastId":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","LastAtMs":5}""",
@@ -200,17 +198,20 @@ class WatchStateNowTest {
     }
 
     /** Recommended and breaks: read for everyone, and sent back by an admin as the Companion reads them. */
-    @Test fun guidesAreReadAndSent() = runBlocking {
-        companion = true
-        features = "\"playlistguides\""
+    @Test fun guidesAreReadFromTheWatchOrderPlugin() = runBlocking {
         val c = client()
-        assertTrue(c.keepsPlaylistGuides())
         val guide = c.playlistGuides().single()
-        val week = dev.nitrate.core.playlists.PlaylistBreak("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", id, 2, dev.nitrate.core.playlists.BreakUnit.WEEK)
-        assertEquals(dev.nitrate.core.playlists.PlaylistGuide(playlist, recommended = true, breaks = listOf(week)), guide)
-        c.putPlaylistGuide(guide)
-        val sent = synchronized(bodies) { bodies.getValue("/Nitrate/Playlists/Guides/cccccccccccccccccccccccccccccccc") }
-        assertTrue(sent, "\"Recommended\":true" in sent && "\"Amount\":2" in sent && "\"Unit\":\"WEEK\"" in sent && "\"AfterId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"" in sent)
+        // The break's own id is its title's backwards: the same every time, and never the title's.
+        val weeks = dev.nitrate.core.playlists.PlaylistBreak("0dbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1", "1bbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbd0", 2, dev.nitrate.core.playlists.BreakUnit.WEEK)
+        assertEquals(dev.nitrate.core.playlists.PlaylistGuide(playlist, recommended = true, breaks = listOf(weeks)), guide)
+    }
+
+    /** Without the plugin there are none, and it isn't asked again at every page. */
+    @Test fun withoutTheWatchOrderPluginThereAreNoGuides() = runBlocking {
+        guides = false
+        val c = client()
+        repeat(3) { assertEquals(emptyList<dev.nitrate.core.playlists.PlaylistGuide>(), c.playlistGuides()) }
+        assertEquals(1, synchronized(paths) { paths.count { "WatchOrder/Guides" in it } })
     }
 
     /** With the Companion, it keeps the sitting: it puts the own state back and moves the record on, not this app. */

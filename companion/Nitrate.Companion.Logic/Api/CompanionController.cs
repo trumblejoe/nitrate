@@ -97,6 +97,9 @@ public class CompanionController : ControllerBase
         features.Add("longgather");
         // Groups' own resume points (PUT /Nitrate/Partners/Groups/{id}/Resume, GroupView.Resume).
         features.Add("groupresume");
+        // When everyone in a group had finished a part, and breaks in its playlists passed for all of them
+        // (GroupView.Finished/BreaksPassed, PUT /Nitrate/Partners/Groups/{id}/Break).
+        features.Add("groupbreaks");
         features.Add("updates");
         features.Add("together");
         features.Add("credits");
@@ -164,8 +167,6 @@ public class CompanionController : ControllerBase
         // kept out of the person's own state, the record moved on as they stop (POST /Nitrate/Playlists/Sitting;
         // diary entries carry PlaylistId).
         features.Add("playlistrecords");
-        // Recommended and breaks, set by admins for everyone who sees the playlist (GET/PUT /Nitrate/Playlists/Guides).
-        features.Add("playlistguides");
         // Timing Watched/Unwatched and each watch-state listener for an admin (/Nitrate/WatchTiming).
         features.Add("watchtiming");
         // Watched/Unwatched answered at once and saved to Jellyfin a moment later (POST /Nitrate/Watched).

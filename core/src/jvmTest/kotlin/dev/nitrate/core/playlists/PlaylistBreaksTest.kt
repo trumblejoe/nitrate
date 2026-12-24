@@ -2,7 +2,15 @@ package dev.nitrate.core.playlists
 
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.partners.GroupFinish
+import dev.nitrate.core.partners.GroupMarks
+import dev.nitrate.core.partners.KeepUp
+import dev.nitrate.core.partners.PartnerProgress
+import dev.nitrate.core.partners.SharedShow
+import dev.nitrate.core.partners.TogetherRow
+import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.words.english
+import dev.nitrate.core.writing.UserRef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,7 +31,7 @@ class PlaylistBreaksTest {
         assertEquals(BreakPlace.Waiting(17 * day), PlaylistBreaks.place(week, there, w1, 11 * day))
         val now = PlaylistBreaks.now(guide, there, w1, 11 * day)
         assertEquals("f3", now?.next?.id)
-        assertEquals("6 days left", PlaylistBreaks.left(now!!.endsAtMs, 11 * day).english())
+        assertEquals("6 days left", PlaylistBreaks.left(now!!.endsAtMs!!, 11 * day).english())
         // Run out: what follows is next, with nothing to press.
         assertNull(PlaylistBreaks.now(guide, there, w1, 17 * day))
         assertEquals(BreakPlace.Past, PlaylistBreaks.place(week, there, w1, 17 * day))
@@ -61,13 +69,46 @@ class PlaylistBreaksTest {
         assertNull(PlaylistBreaks.now(end, done, w, 6))
     }
 
-    @Test fun oneBreakAfterEachEntryAndItsWords() {
-        val other = PlaylistBreak("c", "f2", 1, BreakUnit.MONTH)
-        assertEquals(listOf(other), guide.with(other).breaks)
+    @Test fun itsWords() {
         assertEquals("1-week break", week.name.english())
         assertEquals("3-day break", PlaylistBreak("d", "f1", 3).name.english())
         assertEquals("Break", PlaylistBreak("d", "f1").name.english())
         assertEquals("30 hours left", PlaylistBreaks.left(30 * 3_600_000L, 0).english())
         assertEquals("1 minute left", PlaylistBreaks.left(5, 0).english())
+    }
+
+    private fun group(vararg mine: String, finished: Map<String, GroupFinish> = emptyMap(), passed: Set<String> = emptySet()) =
+        WatchGroup("g", "p", "Films", listOf(UserRef("sam", "Sam")), 0, ownRecord = mine.toSet(), finished = finished, breaksPassed = passed)
+    private fun pauses(g: WatchGroup, atMs: Long) = PlaylistPauses(guide, GroupMarks.playlistAsGroupSees(g, films), emptySet(), atMs, g)
+
+    /** In a watch group the countdown starts when the last of them finishes what's before it, and anyone's pass is everyone's. */
+    @Test fun aGroupsBreakCountsFromTheLastOfThemAndAnyonePassesItForAll() {
+        assertEquals("Starts when everyone in the group finishes the title before it", pauses(group("f1"), 0).line(week).english())
+        // The user is there, Sam isn't: it stands in Continue's place, and hasn't started.
+        val waiting = pauses(group("f1", "f2", finished = mapOf("f2" to GroupFinish(null, listOf("Sam")))), 11 * day)
+        assertEquals("Break: waiting for Sam", waiting.nowLine!!.english())
+        assertEquals("Starts when Sam finishes the title before it", waiting.line(week).english())
+        assertEquals("f3", waiting.now?.next?.id)
+        val counting = group("f1", "f2", finished = mapOf("f2" to GroupFinish(12 * day)))
+        assertEquals("Break: 6 days left", pauses(counting, 13 * day).nowLine!!.english())
+        assertEquals("Marks it for everyone in the group: you and Sam", pauses(counting, 13 * day).markNote!!.english())
+        assertNull(pauses(counting, 19 * day).now)
+        // Passed by anyone, gone on past it, or finished so long ago the server no longer says: over.
+        val passed = pauses(counting.copy(breaksPassed = setOf("f2")), 13 * day)
+        assertNull(passed.now)
+        assertTrue(passed.markedWatched(week))
+        assertEquals(BreakPlace.Past, pauses(counting.copy(ownRecord = setOf("f1", "f2", "f3")), 13 * day).place(week))
+        assertEquals(BreakPlace.Past, pauses(group("f1", "f2"), 13 * day).place(week))
+        // The user's own record has no say in it.
+        assertTrue(PlaylistBreaks.stopsAfter(guide, films, 1, setOf("b"), counting))
+        assertFalse(PlaylistBreaks.stopsAfter(guide, films, 1, emptySet(), counting.copy(breaksPassed = setOf("f2"))))
+    }
+
+    /** On Home the group's card is the playlist itself while its break runs, not what follows it. */
+    @Test fun onABreakTheGroupsCardIsThePlaylist() {
+        val list = MediaItem("p", "Films", ItemKind.PLAYLIST)
+        val k = KeepUp.of("p", films, listOf(PartnerProgress("g", "sam", "Sam", setOf("f1", "f2"), "Film 2", "f3")), listOf(group("f1", "f2")))
+        assertEquals("p", TogetherRow.card(SharedShow(list, films, k, listOf("g"), setOf("g")))?.id)
+        assertEquals("f3", TogetherRow.card(SharedShow(list, films, k, listOf("g")))?.id)
     }
 }

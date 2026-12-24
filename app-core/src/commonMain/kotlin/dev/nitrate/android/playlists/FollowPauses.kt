@@ -8,12 +8,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.partners.WatchGroup
 import dev.nitrate.core.playlists.PlaylistPauses
 
-/** What admins said about playlists, and where the user is with their breaks, kept up as time passes and records change. */
+/** What the Watch Order Playlists plugin says about playlists, and where the user is with their breaks, kept up as time passes and records change. */
 class PauseReader(private val playing: PlaylistPlaying?) {
     fun recommended(playlistId: String): Boolean = playing?.guides?.value?.get(playlistId)?.recommended == true
-    fun of(playlistId: String, entries: List<MediaItem>?): PlaylistPauses = if (playing == null || entries == null) PlaylistPauses.NONE else playing.pausesOf(playlistId, entries)
+    fun of(playlistId: String, entries: List<MediaItem>?, group: WatchGroup? = null): PlaylistPauses =
+        if (playing == null || entries == null) PlaylistPauses.NONE else playing.pausesOf(playlistId, entries, group)
 }
 
 /** [fresh]: read again as the page opens (a playlist's own page); else as last read, a few minutes old at most. */

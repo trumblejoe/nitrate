@@ -2193,6 +2193,7 @@ class JellyfinClient(
     override suspend fun removeGroupTitle(groupId: String, titleId: String) = partnersApi.removeTitle(groupId, titleId)
     override suspend fun markForGroups(groupIds: List<String>, itemIds: List<String>, watched: Boolean) = partnersApi.mark(groupIds, itemIds, watched)
     override suspend fun sessionForGroup(groupId: String, sessionId: String) = partnersApi.sessionFor(groupId, sessionId)
+    override suspend fun passGroupBreak(groupId: String, afterId: String, passed: Boolean) = partnersApi.passBreak(groupId, afterId, passed)
     override suspend fun setGroupResume(groupId: String, itemId: String, positionMs: Long) = partnersApi.resume(groupId, itemId, positionMs)
     private val sessionsApi = JellyfinSessions(this)
     override suspend fun watchSessions() = sessionsApi.mine()
@@ -3198,21 +3199,18 @@ class JellyfinClient(
             )
         }.decode<PlaylistRecordDto>().toRecord(record.playlistId)
 
-    override suspend fun keepsPlaylistGuides(): Boolean = companionHas(PLAYLIST_GUIDES)
+    /** Until when the Watch Order Playlists plugin isn't asked again, by account: it answered that it isn't there. */
+    private var noGuidesUntil: Pair<String?, kotlin.time.TimeMark>? = null
 
-    override suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> =
-        get("Nitrate", "Playlists", "Guides").decode<List<PlaylistGuideDto>>().map { it.toGuide() }
-
-    override suspend fun putPlaylistGuide(guide: dev.nitrate.core.playlists.PlaylistGuide) {
-        http.put(url("Nitrate", "Playlists", "Guides", dashless(listOf(guide.playlistId)))) {
-            auth()
-            contentType(ContentType.Application.Json)
-            setBody(
-                PlaylistGuideDto(
-                    recommended = guide.recommended,
-                    breaks = guide.breaks.map { PlaylistBreakDto(dashless(listOf(it.id)), dashless(listOf(it.afterId)), it.amount, it.unit.name) },
-                ),
-            )
+    override suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> {
+        val account = accountKey
+        if (noGuidesUntil?.let { it.first == account && !it.second.hasPassedNow() } == true) return emptyList()
+        return try {
+            get("WatchOrder", "Guides").decode<List<PlaylistGuideDto>>().map { it.toGuide() }
+        } catch (e: io.ktor.client.plugins.ClientRequestException) {
+            if (e.response.status != HttpStatusCode.NotFound) throw e
+            noGuidesUntil = account to (kotlin.time.TimeSource.Monotonic.markNow() + kotlin.time.Duration.parse("10m"))
+            emptyList()
         }
     }
 
@@ -3358,7 +3356,6 @@ class JellyfinClient(
         /** The Companion keeps playlists' own records and sittings (POST /Nitrate/Playlists/Sitting). */
         const val PLAYLIST_RECORDS = "playlistrecords"
         /** Recommended and breaks, set by admins (GET/PUT /Nitrate/Playlists/Guides). */
-        const val PLAYLIST_GUIDES = dev.nitrate.core.playlists.PlaylistGuide.FEATURE
         /** The Companion answers Watched/Unwatched at once and saves them a moment later (POST /Nitrate/Watched). */
         const val WATCHED_QUEUE = "watchedqueue"
         /** How long a press is laid over the state kept for a playback counted apart. */

@@ -80,13 +80,12 @@ class PlaylistPlayingTest {
         following.cancel()
     }
 
-    /** An admin's week off after S1 E3: playback stops there, Home leaves the playlist out until it's over, and marking it watched passes it. */
+    /** A week off after S1 E3: playback stops there, Home leaves the playlist out until it's over, and marking it watched passes it. */
     @Test
     fun aBreakStopsPlaybackAndKeepsThePlaylistOffHomeUntilItIsOver() = runBlocking {
         var clock = now
         val week = dev.nitrate.core.playlists.PlaylistBreak("b1", "s1e3", 1, dev.nitrate.core.playlists.BreakUnit.WEEK)
         val guided = object : MediaServer by server {
-            override suspend fun keepsPlaylistGuides() = true
             override suspend fun playlistGuides() = listOf(dev.nitrate.core.playlists.PlaylistGuide("p1", breaks = listOf(week)))
         }
         val playing = PlaylistPlaying(guided, null, nowMs = { clock })
@@ -111,6 +110,27 @@ class PlaylistPlayingTest {
         assertEquals("s1e4", playing.continueRow()!!.items.single().id)
         clock = now + 68 * day
         assertEquals(null, playing.continueRow())
+    }
+
+    /** Played for a watch group from its playlist: the playlist's order follows, a break stops it unless the group passed it, and it's never the user's own sitting. */
+    @Test
+    fun aGroupsPlayFollowsThePlaylistWithoutBeingASitting() = runBlocking {
+        val guided = object : MediaServer by server {
+            override suspend fun playlistGuides() = listOf(dev.nitrate.core.playlists.PlaylistGuide("p1", breaks = listOf(dev.nitrate.core.playlists.PlaylistBreak("b1", "s1e3", 1))))
+        }
+        var group = dev.nitrate.core.partners.WatchGroup("g1", "p1", "Playlist 1", listOf(dev.nitrate.core.writing.UserRef("will", "Will")), 0)
+        val playing = PlaylistPlaying(guided, null, nowMs = { now }, groups = { listOf(group) })
+        // From the film into the show put in after it: the playlist's order, not the film's collection.
+        playing.startedForGroup("p1", "m1", "g1")
+        assertEquals("s1e1", playing.contextOf(MediaItem("m1", "Nitrate", ItemKind.MOVIE))!!.next?.id)
+        playing.startedForGroup("p1", "s1e3", "g1")
+        assertEquals("the break", null, playing.contextOf(episode(1, 3, null))!!.next)
+        group = group.copy(breaksPassed = setOf("s1e3"))
+        val on = playing.contextOf(episode(1, 3, null))!!.next!!
+        assertEquals("the next one is the group's too", listOf("s1e4", "p1", "g1"), listOf(on.id, on.playlistId, on.watchGroupId))
+        assertEquals("the user's own state isn't kept for it: the group's play does that", emptyList<String>(), kept)
+        playing.playsOnItsOwn("s1e3")
+        assertEquals(null, playing.contextOf(episode(1, 3, null)))
     }
 
     @Test

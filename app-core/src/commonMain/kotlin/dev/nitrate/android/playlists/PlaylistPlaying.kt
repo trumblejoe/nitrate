@@ -33,6 +33,8 @@ class PlaylistPlaying(
     private val nowMs: () -> Long,
     /** Each playlist's own record (watched entries, resume points, where it's at), apart from the user's own. */
     private val records: PlaylistRecordStore = PlaylistRecordStore.InMemory(),
+    /** The user's watch groups as last read, for what a group plays from a playlist. */
+    private val groups: () -> List<dev.nitrate.core.partners.WatchGroup> = { emptyList() },
 ) {
     // ---- Each playlist's own record ----
 
@@ -45,7 +47,7 @@ class PlaylistPlaying(
     /** What's marked watched in [playlistId]'s own record (its breaks too), as known this run. */
     fun watchedIn(playlistId: String): Set<String> = known.value[knownKey(playlistId)]?.watched.orEmpty()
 
-    // ---- What admins said about playlists: Recommended and breaks (Companion `playlistguides`) ----
+    // ---- What the Watch Order Playlists plugin says about playlists: Recommended and breaks ----
 
     private val guidesKept = kotlinx.coroutines.flow.MutableStateFlow<Map<String, dev.nitrate.core.playlists.PlaylistGuide>>(emptyMap())
     private val guidesLock = Mutex()
@@ -65,7 +67,7 @@ class PlaylistPlaying(
         }
         if (fresh || nowMs() - guidesAtMs >= GUIDES_MS) {
             try {
-                guidesKept.value = if (server.keepsPlaylistGuides()) server.playlistGuides().associateBy { it.playlistId } else emptyMap()
+                guidesKept.value = server.playlistGuides().associateBy { it.playlistId }
                 guidesAtMs = nowMs()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -76,17 +78,9 @@ class PlaylistPlaying(
         guidesKept.value
     }
 
-    /** An admin changes what's said about [playlistId]: from what the server has now, so another admin's change stays. */
-    suspend fun changeGuide(playlistId: String, change: (dev.nitrate.core.playlists.PlaylistGuide) -> dev.nitrate.core.playlists.PlaylistGuide) {
-        val now = server.playlistGuides().associateBy { it.playlistId }
-        val next = change(now[playlistId] ?: dev.nitrate.core.playlists.PlaylistGuide(playlistId))
-        server.putPlaylistGuide(next)
-        guidesKept.value = now + (playlistId to next)
-    }
-
-    /** [playlistId]'s breaks as they stand now ([entries] by its own record). */
-    fun pausesOf(playlistId: String, entries: List<MediaItem>): dev.nitrate.core.playlists.PlaylistPauses =
-        dev.nitrate.core.playlists.PlaylistPauses(guidesKept.value[playlistId], entries, watchedIn(playlistId), nowMs())
+    /** [playlistId]'s breaks as they stand now ([entries] by its own record, or by [group]'s on a page watched in it). */
+    fun pausesOf(playlistId: String, entries: List<MediaItem>, group: dev.nitrate.core.partners.WatchGroup? = null): dev.nitrate.core.playlists.PlaylistPauses =
+        dev.nitrate.core.playlists.PlaylistPauses(guidesKept.value[playlistId], entries, watchedIn(playlistId), nowMs(), group)
 
     /** Marks a break watched in the playlist's own record, so what follows is next; or not. */
     suspend fun markBreak(playlistId: String, breakId: String, watched: Boolean) {
@@ -256,7 +250,20 @@ class PlaylistPlaying(
     }
 
     /** [itemId] plays on its own after all (started elsewhere since): not a playlist sitting. */
-    fun playsOnItsOwn(itemId: String) = started.update { it - itemId }
+    fun playsOnItsOwn(itemId: String) {
+        started.update { it - itemId }
+        startedInGroup.update { it - itemId }
+    }
+
+    // Titles about to play for a watch group from one of its playlists (title id → playlist and group): the
+    // playlist's order says what follows, but the play is the group's, never a sitting in the user's own record.
+    private val startedInGroup = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Pair<String, String>>>(emptyMap())
+
+    /** [itemId] is being started for group [groupId], from its playlist [playlistId]. */
+    fun startedForGroup(playlistId: String, itemId: String, groupId: String) {
+        playsOnItsOwn(itemId)
+        startedInGroup.update { m -> if (m.size >= MAX_STARTED) mapOf(itemId to (playlistId to groupId)) else m + (itemId to (playlistId to groupId)) }
+    }
 
     /**
      * The playlist [item] is a sitting of, if any, and what follows it there: only when it was started
@@ -265,6 +272,11 @@ class PlaylistPlaying(
      * when it stops, and its stop counts in the playlist's own record.
      */
     suspend fun contextOf(item: MediaItem): PlaylistContext? {
+        startedInGroup.value[item.id]?.let { (playlistId, groupId) ->
+            val entries = runCatching { entries(playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return null
+            val at = entries.indexOfFirst { it.id == item.id }.takeIf { it >= 0 } ?: return null
+            return remember(playlistId, entries, at, groupId)
+        }
         val from = started.value[item.id] ?: return null
         val entries = runCatching { entries(from, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return null
         val at = PlaylistPlaces.placeIndex(entries, item.id).takeIf { it >= 0 } ?: return null
@@ -277,14 +289,15 @@ class PlaylistPlaying(
         return remember(from, entries, at)
     }
 
-    private suspend fun remember(playlistId: String, entries: List<MediaItem>, at: Int): PlaylistContext {
+    private suspend fun remember(playlistId: String, entries: List<MediaItem>, at: Int, groupId: String? = null): PlaylistContext {
         // A break comes next: playback stops there, and the playlist's page says how long it is.
-        if (dev.nitrate.core.playlists.PlaylistBreaks.stopsAfter(loadGuides()[playlistId], entries, at, watchedIn(playlistId))) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
+        val group = groupId?.let { id -> groups().firstOrNull { it.id == id } }
+        if (dev.nitrate.core.playlists.PlaylistBreaks.stopsAfter(loadGuides()[playlistId], entries, at, if (groupId == null) watchedIn(playlistId) else emptySet(), group)) return PlaylistContext(playlistId, at, entries.size, null, nameOf(playlistId))
         // Entries from the Companion's facts are ids and watch state only: the next one is read whole.
         val next = entries.getOrNull(at + 1)?.let { n -> if (n.name.isNotEmpty()) n else runCatching { server.getItem(n.id) }.getOrDefault(n) }
-            ?.copy(playlistId = playlistId)
-        // The next one rolls on as a sitting of this playlist too.
-        if (next != null) startedFrom(playlistId, next.id)
+            ?.copy(playlistId = playlistId, watchGroupId = groupId)
+        // The next one rolls on as a sitting of this playlist too (a group's is said as it starts, `playStartMs`).
+        if (next != null && groupId == null) startedFrom(playlistId, next.id)
         return PlaylistContext(playlistId, at, entries.size, next, nameOf(playlistId))
     }
 
@@ -365,7 +378,7 @@ class PlaylistPlaying(
         return if (items.isEmpty()) null else MediaRow(ROW_KEY, dev.nitrate.core.words.words("row_continue_playlists"), items, RowDisplay())
     }
 
-    /** The records sat in since [since], the latest first (with a break after it, counted from when that ends), and what admins said. */
+    /** The records sat in since [since], the latest first (with a break after it, counted from when that ends), and what the plugin says. */
     private suspend fun activeRecords(since: Long): Pair<List<dev.nitrate.core.playlists.PlaylistRecord>, Map<String, dev.nitrate.core.playlists.PlaylistGuide>> {
         val all = loadRecords().filter { it.lastId != null }
         val guides = if (all.isEmpty()) emptyMap() else loadGuides()
@@ -420,7 +433,7 @@ class PlaylistPlaying(
         const val STRUCTURE_MS = 6 * 60 * 60_000L
         /** How many video playlists are looked through for one being watched. */
         const val LOOK_IN = 20
-        /** How long what admins said about playlists is kept before it's read again (a playlist's page always reads it). */
+        /** How long what the plugin says about playlists is kept before it's read again (a playlist's page always reads it). */
         const val GUIDES_MS = 10 * 60_000L
         /** How many playlists' contents are asked for at once for the Playlists page. */
         const val AT_ONCE = 3

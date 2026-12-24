@@ -75,6 +75,12 @@ public class WatchGroup
     /// </summary>
     public List<GroupResume> Resume { get; set; } = new();
 
+    /// <summary>
+    /// Gets or sets the breaks in the group's playlists someone in it passed for everyone, each by
+    /// the part it comes after.
+    /// </summary>
+    public List<Guid> BreaksPassed { get; set; } = new();
+
     /// <summary>Whether <paramref name="titleId"/> is one of its titles.</summary>
     public bool HasTitle(Guid titleId) => Titles.Any(t => t.Id == titleId);
 

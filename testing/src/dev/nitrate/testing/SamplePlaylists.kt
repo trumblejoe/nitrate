@@ -34,20 +34,37 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
 
     override suspend fun libraryPage(library: MediaItem, sort: LibrarySort, startIndex: Int, limit: Int, includeTags: Boolean) =
         (if (startIndex == 0) lists.map { (id, name, _) -> MediaItem(id, name, ItemKind.PLAYLIST, tags = if (id.startsWith("booth") || id.startsWith("reel")) listOf("Long watches") else emptyList()) } else emptyList()) to lists.size
-    /** What an admin said: the timeline is Recommended, and Halloween. */
+    /** What the Watch Order Playlists plugin says: the timeline is Recommended, and Halloween. */
     var guides = listOf(
         dev.nitrate.core.playlists.PlaylistGuide("booth-timeline", recommended = true),
         dev.nitrate.core.playlists.PlaylistGuide("halloween", recommended = true),
     )
-    override suspend fun keepsPlaylistGuides() = true
-    override suspend fun companion() = base.companion().let { it.copy(features = it.features + dev.nitrate.core.playlists.PlaylistGuide.FEATURE) }
     override suspend fun playlistGuides() = guides
-    override suspend fun putPlaylistGuide(guide: dev.nitrate.core.playlists.PlaylistGuide) { guides = guides.filter { it.playlistId != guide.playlistId } + guide }
 
     /** A week's break after [title] in [playlist]. */
     fun breakAfter(playlist: String, title: String) {
         val had = guides.firstOrNull { it.playlistId == playlist } ?: dev.nitrate.core.playlists.PlaylistGuide(playlist)
-        guides = guides.filter { it.playlistId != playlist } + had.with(dev.nitrate.core.playlists.PlaylistBreak("break-1", title, 1, dev.nitrate.core.playlists.BreakUnit.WEEK))
+        guides = guides.filter { it.playlistId != playlist } + had.copy(breaks = listOf(dev.nitrate.core.playlists.PlaylistBreak("break-1", title, 1, dev.nitrate.core.playlists.BreakUnit.WEEK)))
+    }
+
+    /** Will's group watches [playlist] too: the user finished [mine] with it, the last of them as [finish] says. */
+    fun groupOn(playlist: String, mine: List<String>, finish: dev.nitrate.core.partners.GroupFinish) {
+        base.partnerInfo = dev.nitrate.core.partners.PartnersInfo(
+            groups = listOf(
+                dev.nitrate.core.partners.WatchGroup(
+                    "g1", playlist, "Booth Saga", listOf(dev.nitrate.core.writing.UserRef("will", "Will")), 0,
+                    ownRecord = mine.toSet(), finished = mapOf(mine.last() to finish),
+                ),
+            ),
+            incoming = emptyList(), outgoing = emptyList(),
+        )
+    }
+
+    /** Breaks passed for a whole group, as asked. */
+    val passed = mutableListOf<String>()
+    override suspend fun passGroupBreak(groupId: String, afterId: String, passed: Boolean) {
+        this.passed += "$groupId $afterId $passed"
+        base.partnerInfo = base.partnerInfo.copy(groups = base.partnerInfo.groups.map { if (it.id != groupId) it else it.copy(breaksPassed = if (passed) it.breaksPassed + afterId else it.breaksPassed - afterId) })
     }
 
     override suspend fun playlistItems(playlistId: String) = lists.first { it.first == playlistId }.third

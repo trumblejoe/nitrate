@@ -1,7 +1,5 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.mobile.ui.res.library_screens_recommended_on
-import dev.nitrate.mobile.ui.res.library_screens_recommended_off
 import androidx.compose.runtime.collectAsState
 import dev.nitrate.android.words.string
 import androidx.compose.material.icons.filled.DateRange
@@ -421,15 +419,14 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
             entries = runCatching { playing.entries(playlistId, fresherThanMs = if (refresh > 0) 0 else dev.nitrate.android.playlists.PlaylistPlaying.KEEP_MS) }.getOrNull() ?: entries
         }
     }
-    // Recommended and the breaks an admin put in (core `PlaylistGuide`); one counting down stands in Continue's place.
+    // Recommended and the breaks the Watch Order Playlists plugin puts in (core `PlaylistGuide`); one counting down stands in Continue's place.
     val reader = dev.nitrate.android.playlists.followPauses(actions.container.playlists, fresh = true)
-    val pauses = reader.of(playlistId, entries)
+    // Watched in a group: its marks say what's watched and what's next; else the playlist's own record.
+    val group = groupWatching(actions, playlistId)
+    val run = entries?.let { if (group != null) dev.nitrate.core.partners.GroupMarks.playlistAsGroupSees(group, it) else it }
+    val pauses = reader.of(playlistId, run, group)
     val recommended = reader.recommended(playlistId)
-    actions.container.account.collectAsState().value
-    actions.container.companion.collectAsState().value
-    val canGuide = actions.container.guidesPlaylists()
     var breakShown by remember { mutableStateOf<dev.nitrate.core.playlists.PlaylistBreak?>(null) }
-    var breakAfter by remember { mutableStateOf<MediaItem?>(null) }
     var menuFor by remember { mutableStateOf<MediaItem?>(null) }
     var editing by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -440,9 +437,6 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
             runCatching { block() }.onFailure { error = it.said() ?: getString(Res.string.library_screens_change_failed) }
             refresh++
         }
-    }
-    fun guide(to: (dev.nitrate.core.playlists.PlaylistGuide) -> dev.nitrate.core.playlists.PlaylistGuide) {
-        scope.launch { runCatching { actions.container.playlists.changeGuide(playlistId, to) }.onFailure { error = dev.nitrate.core.playlists.PlaylistGuideWords.notSaved.string() } }
     }
     // Display → Details pages → Look: the playlist drawn as titles are (core `LookPages`), Classic as before.
     val lookStyle = LocalDisplayPrefs.current.detailsStyle.takeIf { playlist != null && dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.PLAYLIST) }
@@ -458,13 +452,14 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         val video = list.any { it.mediaKind != MediaKind.AUDIO }
         fun playFrom(item: MediaItem) {
             scope.launch {
-                actions.container.playlists.startedFrom(playlistId, item.id)
+                // Watched in a group, the play is the group's (said as it starts, `playStartMs`).
+                if (group == null) actions.container.playlists.startedFrom(playlistId, item.id)
                 // A sitting of the playlist: at its own resume point, counted in its own record.
                 actions.play(item.copy(playlistId = playlistId), false)
             }
         }
         // Where the user is: how much is watched and what's next (carrying on from the entry played most recently, in any app).
-        val all = entries ?: list
+        val all = run ?: if (group != null) dev.nitrate.core.partners.GroupMarks.playlistAsGroupSees(group, list) else list
         val status = if (video) dev.nitrate.core.playlists.PlaylistPlaces.progress(all) else null
         val placeAt = if (video) dev.nitrate.core.playlists.PlaylistPlaces.lastPlayed(all) else null
         val videoNext = if (video) dev.nitrate.core.playlists.PlaylistPlaces.nextUp(all) else null
@@ -506,8 +501,6 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                 onStoryOrder = { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
                 apart = playlistId in prefs.apartPlaylists,
                 onApart = if (!video) null else { on -> actions.container.changePrefs { p -> p.copy(apartPlaylists = if (on) p.apartPlaylists + playlistId else p.apartPlaylists - playlistId) } },
-                recommended = recommended,
-                onRecommend = if (canGuide) ({ guide { it.copy(recommended = !recommended) } }) else null,
                 onEdit = { editing = true },
                 onRename = { renaming = true },
                 onDelete = { deleting = true },
@@ -661,28 +654,24 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
     breakShown?.let { b -> pauses.guide?.breaks?.firstOrNull { it.id == b.id } }?.let { b ->
         BreakSheet(
             b, pauses,
-            onWatched = { watched -> scope.launch { actions.container.playlists.markBreak(playlistId, b.id, watched) } },
-            onChange = if (canGuide) ({ breakAfter = items?.lastOrNull { it.id == b.afterId } }) else null,
+            onWatched = { watched ->
+                if (group != null) change { actions.container.passGroupBreak(group.id, b.afterId, watched).getOrThrow() }
+                else scope.launch { actions.container.playlists.markBreak(playlistId, b.id, watched) }
+            },
             onDismiss = { breakShown = null },
-        )
-    }
-    breakAfter?.let { item ->
-        val had = pauses.guide?.after(item.id)
-        BreakEditor(
-            item, had,
-            onSave = { b -> breakAfter = null; guide { it.with(b) } },
-            onRemove = had?.let { b -> { breakAfter = null; guide { it.without(b.id) } } },
-            onDismiss = { breakAfter = null },
         )
     }
     menuFor?.let { item ->
         val playing = actions.container.playlists
+        // In the group's record on its page, else the playlist's own.
+        suspend fun markUpTo(watched: Boolean) {
+            if (group != null) actions.container.markUpToForGroup(group.id, run ?: items.orEmpty(), item.id, watched).getOrThrow() else playing.markUpTo(playlistId, item.id, watched)
+        }
         ChoiceSheet(item.displayTitle, onDismiss = { menuFor = null }) { choice ->
-            choice(stringResource(Res.string.library_screens_play_from_here), null) { scope.launch { playing.startedFrom(playlistId, item.id); actions.play(item.copy(playlistId = playlistId), false) } }
+            choice(stringResource(Res.string.library_screens_play_from_here), null) { scope.launch { if (group == null) playing.startedFrom(playlistId, item.id); actions.play(item.copy(playlistId = playlistId), false) } }
             choice(stringResource(Res.string.library_screens_open), null) { actions.open(item.copy(playlistId = playlistId)) }
-            choice(stringResource(Res.string.library_screens_mark_watched_up_to), null) { change { playing.markUpTo(playlistId, item.id, true) } }
-            choice(stringResource(Res.string.library_screens_mark_unwatched_from), null) { change { playing.markUpTo(playlistId, item.id, false) } }
-            if (canGuide && items.orEmpty().let { l -> l.indexOfLast { it.id == item.id } < l.lastIndex }) choice(dev.nitrate.core.playlists.PlaylistGuideWords.addAfter.text(), null) { breakAfter = item }
+            choice(stringResource(Res.string.library_screens_mark_watched_up_to), null) { change { markUpTo(true) } }
+            choice(stringResource(Res.string.library_screens_mark_unwatched_from), null) { change { markUpTo(false) } }
         }
     }
     if (renaming) {
@@ -740,9 +729,6 @@ private fun PlaylistMoreSheet(
     /** Kept out of the Playlists page's stacks (core `PlaylistStacks`); null: music, which never stacks. */
     apart: Boolean,
     onApart: ((Boolean) -> Unit)?,
-    /** An admin's mark on the playlist to watch, for everyone; [onRecommend] null: not theirs to set. */
-    recommended: Boolean,
-    onRecommend: (() -> Unit)?,
     onEdit: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -752,7 +738,6 @@ private fun PlaylistMoreSheet(
         if (onCatchUp != null) choice(stringResource(Res.string.catch_up_screen_name), null, onCatchUp)
         choice(stringResource(Res.string.library_screens_edit_order), null, onEdit)
         choice(if (storyOrder) stringResource(Res.string.library_screens_story_order_on) else stringResource(Res.string.library_screens_story_order_off), null) { onStoryOrder(!storyOrder) }
-        if (onRecommend != null) choice(stringResource(if (recommended) Res.string.library_screens_recommended_on else Res.string.library_screens_recommended_off), dev.nitrate.core.playlists.PlaylistGuideWords.recommendedNote.text(), onRecommend)
         if (onApart != null) choice(if (apart) stringResource(Res.string.playlists_page_apart_on) else stringResource(Res.string.playlists_page_apart_off), null) { onApart(!apart) }
         choice(stringResource(Res.string.library_screens_rename), null, onRename)
         choice(stringResource(Res.string.library_screens_delete_playlist), null, onDelete)

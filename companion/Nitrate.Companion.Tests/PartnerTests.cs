@@ -318,6 +318,42 @@ public class PartnerTests
     }
 
     [Fact]
+    public void ABreakCountsFromWhenEveryoneFinishedAndAnyonePassesItForAll()
+    {
+        var hub = Hub();
+        hub.Request(Joe, Sam, null, Bear, "The Bear");
+        var group = hub.Accept(Sam, hub.Incoming(Sam).Single().Id);
+        hub.Mark(Joe, new[] { group.Id }, new[] { Ep1 });
+        // Joe has finished it, Sam hasn't: nothing counts down yet, and Sam's own list has nothing.
+        var joes = hub.Groups(Joe).Single().Finished.Single();
+        Assert.Equal((Ep1, (DateTimeOffset?)null), (joes.ItemId, joes.At));
+        Assert.Equal(new[] { "sam" }, joes.Waiting);
+        Assert.Empty(hub.Groups(Sam).Single().Finished);
+        _time.Advance(TimeSpan.FromDays(2));
+        var then = _time.GetUtcNow();
+        hub.Mark(Sam, new[] { group.Id }, new[] { Ep1 });
+        _time.Advance(TimeSpan.FromDays(1));
+        // From the last of them, the same for both.
+        foreach (var who in new[] { Joe, Sam })
+        {
+            var f = hub.Groups(who).Single().Finished.Single();
+            Assert.Equal(then, f.At);
+            Assert.Empty(f.Waiting);
+        }
+
+        hub.PassBreak(Sam, group.Id, Ep1, true);
+        Assert.Equal(new[] { Ep1 }, hub.Groups(Joe).Single().BreaksPassed);
+        hub.PassBreak(Joe, group.Id, Ep1, false);
+        Assert.Empty(hub.Groups(Sam).Single().BreaksPassed);
+        // Watched again from there: the break is back. Only members, only the group's titles.
+        hub.PassBreak(Joe, group.Id, Ep1, true);
+        hub.Mark(Joe, new[] { group.Id }, new[] { Ep1 }, false);
+        Assert.Empty(hub.Groups(Joe).Single().BreaksPassed);
+        Assert.Throws<PartnerException>(() => hub.PassBreak(Kid, group.Id, Ep1, true));
+        Assert.Throws<PartnerException>(() => hub.PassBreak(Joe, group.Id, Sv1, true));
+    }
+
+    [Fact]
     public void InvitesSentApartStillMakeSeparateGroups()
     {
         var hub = Hub();

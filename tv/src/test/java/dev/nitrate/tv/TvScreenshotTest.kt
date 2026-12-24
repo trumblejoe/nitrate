@@ -6726,12 +6726,13 @@ class TvScreenshotTest {
             }
         }
     }
-    private fun playlistBreak(name: String, act: () -> Unit, server: dev.nitrate.testing.PlaylistsServer = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") }) =
+    private fun playlistBreak(name: String, act: () -> Unit, over: Boolean = false, server: dev.nitrate.testing.PlaylistsServer = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") }) =
         shoot("tv-playlist-break$name", server = server, settleMs = 2_000, setup = { c ->
             c.playlists.markUpTo("booth-timeline", "saga11", true)
             c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+            if (over) c.playlists.stoppedOffline("booth-timeline", "saga9", 7_200_000, 7_200_000, played = true)
         }, act = act) { c ->
-            dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists, canGuide = true)
+            dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists)
         }
 
     /** A break in a playlist stands in Continue's place; its details mark it watched, and what follows is next. */
@@ -6744,7 +6745,39 @@ class TvScreenshotTest {
     })
     @Test fun playlistBreakDetails() = playlistBreak("-details", { press("ok"); settle(800) })
     @Test fun playlistBreakInTheList() = playlistBreak("-list", { repeat(4) { press("down"); settle(300) }; check(shows("1-week break")) { "in the list, after its title" } })
-    @Test fun playlistBreakEditor() = playlistBreak("-editor", { press("ok"); settle(800); choose("Change this break"); check(shows("Break after this title") && shows("Remove this break")) { "an admin changes it" } })
+    private fun groupBreak(name: String, finish: dev.nitrate.core.partners.GroupFinish, act: (dev.nitrate.testing.PlaylistsServer) -> Unit) {
+        val server = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10"); groupOn("booth-timeline", listOf("saga12", "saga11", "saga10"), finish) }
+        shoot("tv-playlist-group-break$name", server = server, settleMs = 2_000, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = { act(server) }) { c ->
+            dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, "g1", onSwitch = {}, onOpenGroup = { _, _ -> }) {
+                dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "booth-timeline", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists)
+            }
+        }
+    }
+
+    /** A group's playlist: the break counts from when the last of them finished, and marked watched it's passed for all of them. */
+    @Test fun playlistGroupBreak() = groupBreak("", dev.nitrate.core.partners.GroupFinish(System.currentTimeMillis() - 86_400_000L)) { server ->
+        check(shows("Break: 6 days left")) { "from when Will finished, with nothing in the user's own record" }
+        press("ok"); settle(800)
+        check(shows("Next: Booth 9") && shows("Marks it for everyone in the group: you and Will")) { "says who it's for" }
+        choose("Mark as watched")
+        check(server.passed == listOf("g1 saga10 true")) { "for the group: ${server.passed}" }
+        check(shows("Continue: Booth 9")) { "and what follows is next" }
+    }
+
+    /** Will isn't there yet: it says who it's waiting for, and hasn't started. */
+    @Test fun playlistGroupBreakWaiting() = groupBreak("-waiting", dev.nitrate.core.partners.GroupFinish(null, listOf("Will"))) {
+        check(shows("Break: waiting for Will")) { "who it's waiting for" }
+        press("ok"); settle(800)
+        check(shows("Starts when Will finishes the title before it")) { "when it starts" }
+    }
+
+    /** A break that's over: its details have something to press. */
+    @Test fun playlistBreakOver() = playlistBreak("-over", {
+        repeat(4) { press("down"); settle(300) }
+        compose.onAllNodesWithText("1-week break").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(800)
+        check(shows("Over") && shows("Close") && !shows("Mark as watched")) { "over" }
+    }, over = true)
+
     /** On the Playlists page a playlist on a break says how long is left; OK there opens it. */
     @Test fun playlistsOnABreak() {
         val server = dev.nitrate.testing.PlaylistsServer().apply { breakAfter("booth-timeline", "saga10") }

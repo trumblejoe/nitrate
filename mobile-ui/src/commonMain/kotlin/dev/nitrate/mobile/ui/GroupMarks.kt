@@ -106,6 +106,14 @@ fun GroupMarkToggle(actions: AppActions, item: MediaItem, marker: GroupMarker, m
 /** A page's viewing: Group ([groupId]) or Individual (null), and how its pill switches it. */
 class Viewing(val groupId: String?, val switch: (String?) -> Unit)
 
+/** The group this page is watched in, when [titleId] (a playlist) is one of its titles; null on Individual. */
+@Composable
+fun groupWatching(actions: AppActions, titleId: String): dev.nitrate.core.partners.WatchGroup? {
+    val info by actions.container.partners.collectAsState()
+    val viewing = LocalViewing.current?.groupId ?: return null
+    return info?.groups?.firstOrNull { it.id == viewing && it.holds(titleId) }
+}
+
 /** The page's viewing (null: a page with no pill). */
 val LocalViewing = androidx.compose.runtime.staticCompositionLocalOf<Viewing?> { null }
 

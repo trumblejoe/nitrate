@@ -475,6 +475,7 @@
     <string name="playlist_screen_kind">Playlist</string>
     <string name="playlist_screen_shuffle">Shuffle</string>
     <string name="playlist_screen_more">More</string>
+    <string name="playlist_screen_not_saved">The change could not be saved.</string>
     <string name="playlist_screen_done_editing">Done editing</string>
     <string name="playlist_screen_edit">Edit</string>
     <string name="playlist_screen_story_order">In story order</string>

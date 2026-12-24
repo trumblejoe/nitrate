@@ -38,7 +38,10 @@ import kotlin.time.Instant
     val party: PartyDto? = null,
     val titles: List<TitleDto>? = null,
     val resume: List<ResumeDto> = emptyList(),
+    val finished: List<FinishedDto> = emptyList(), val breaksPassed: List<String> = emptyList(),
 )
+@Serializable internal data class FinishedDto(val itemId: String, val at: String? = null, val waiting: List<String> = emptyList())
+@Serializable internal data class GroupBreakDto(val afterId: String, val passed: Boolean)
 @Serializable internal data class ResumeDto(val itemId: String, val positionMs: Long = 0, val at: String? = null)
 @Serializable internal data class ResumePutDto(val itemId: String, val positionMs: Long)
 @Serializable internal data class TitleDto(val id: String, val name: String = "", val lockedFromId: String? = null, val opensAt: String? = null, val opensDay: Int? = null, val togetherFromId: String? = null, val reach: List<ReachDto> = emptyList())
@@ -116,6 +119,11 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
     /** Where the user stopped [itemId] watching it for group [groupId] (0: clear). */
     suspend fun resume(groupId: String, itemId: String, positionMs: Long) {
         call { client.http.put(client.url("Nitrate", "Partners", "Groups", groupId, "Resume")) { json(ResumePutDto(itemId, positionMs)) } }
+    }
+
+    /** Passes the break after [afterId] in one of the group's playlists for everyone in it, or brings it back. */
+    suspend fun passBreak(groupId: String, afterId: String, passed: Boolean) {
+        call { client.http.put(client.url("Nitrate", "Partners", "Groups", groupId, "Break")) { json(GroupBreakDto(afterId, passed)) } }
     }
 
     /** Says live (SyncPlay) session [sessionId] was started for group [groupId]: what it plays to the end counts for the group. */
@@ -216,6 +224,8 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         ownRecord = if (record) mine.orEmpty().map(::normalizeId).toSet() else null,
         party = party?.toModel(),
         resume = resume.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupResume(it.positionMs, ms(it.at)) },
+        finished = finished.associate { normalizeId(it.itemId) to dev.nitrate.core.partners.GroupFinish(it.at?.let(::ms), it.waiting) },
+        breaksPassed = breaksPassed.map(::normalizeId).toSet(),
         titleList = titles.orEmpty().map {
             dev.nitrate.core.partners.GroupTitle(normalizeId(it.id), it.name, it.lockedFromId?.let(::normalizeId), it.opensAt?.let(::ms), it.opensDay, it.togetherFromId?.let(::normalizeId), it.reach.map { r -> dev.nitrate.core.partners.MemberReach(r.name, r.parts, r.of) })
         },

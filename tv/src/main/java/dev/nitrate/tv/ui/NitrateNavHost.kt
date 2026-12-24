@@ -270,7 +270,6 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 header = header,
                 pinning = pinning,
                 focusOn = at,
-                canGuide = run { container.account.collectAsState().value; container.companion.collectAsState().value; container.guidesPlaylists() },
                 onContinue = { pl, next, rest ->
                     scope.launch {
                         // Played through as a queue: each one a sitting of the playlist.
@@ -282,8 +281,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onStoryOrder = { id, on -> scope.launch { container.setRecapPlaylist(id, on) } },
                 onPlayFrom = { pl, item ->
                     scope.launch {
-                        container.playlists.startedFrom(pl.id, item.id)
-                        gate.play(item.copy(playlistId = pl.id))
+                        // Watched in a group: the play is the group's; else a sitting of the playlist (both said as it starts, `playStartMs`).
+                        if (openGroup == null) container.playlists.startedFrom(pl.id, item.id)
+                        gate.play(item.copy(playlistId = pl.id, watchGroupId = openGroup))
                     }
                 },
                 onApart = { id, on -> savePrefs { p -> p.copy(apartPlaylists = if (on) p.apartPlaylists + id else p.apartPlaylists - id) } },

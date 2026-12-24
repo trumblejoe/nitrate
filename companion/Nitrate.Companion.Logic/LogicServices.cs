@@ -67,7 +67,6 @@ public static class LogicServices
         serviceCollection.AddSingleton<GroupPlays>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<GroupPlays>());
         // Playlists' own records, and sittings of them kept out of the person's own state.
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Playlists.PlaylistGuideBook(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Playlists.PlaylistRecordBook(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton<Nitrate.Companion.Playlists.PlaylistSittings>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Playlists.PlaylistSittings>());

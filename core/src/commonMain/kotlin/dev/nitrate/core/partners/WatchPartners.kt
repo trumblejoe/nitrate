@@ -91,6 +91,10 @@ data class WatchGroup(
      * later solo play moves: the group's card resumes from here.
      */
     val resume: Map<String, GroupResume> = emptyMap(),
+    /** The parts the user finished lately in this group, each with when everyone in it had (Companion feature `groupbreaks`). */
+    val finished: Map<String, GroupFinish> = emptyMap(),
+    /** The breaks in the group's playlists passed for everyone in it, each by the part it comes after. */
+    val breaksPassed: Set<String> = emptySet(),
 ) {
     /** The group's titles, each with what the schedule holds back in it (older servers: the one title, from the fields above). */
     val titles: List<GroupTitle> get() = titleList.ifEmpty { listOf(GroupTitle(seriesId, seriesName, lockedFromId, opensAtMs, opensDay, togetherFromId)) }
@@ -1157,3 +1161,6 @@ class WatchPartnersPlugin : PlaybackGuard {
         fun unwatchedTitle(g: WatchGroup): Words = plural("partners_guard_unwatched_title", g.others.size, WithChip.nameOf(g))
     }
 }
+
+/** A part finished in a group: [atMs] when the last of them did (null while someone hasn't), [waitingFor] who hasn't yet. */
+data class GroupFinish(val atMs: Long?, val waitingFor: List<String> = emptyList())

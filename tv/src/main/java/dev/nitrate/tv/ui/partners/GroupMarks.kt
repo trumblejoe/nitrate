@@ -68,6 +68,14 @@ val LocalGroupMarks = staticCompositionLocalOf<TvGroupMarks?> { null }
 /** A page's viewing: Group ([groupId]) or Individual (null), how its pill switches it, and how its "Group page" opens a group's page (group id, title id). */
 class TvViewing(val container: AppContainer, val groupId: String?, val switch: ((String?) -> Unit)?, val openGroup: ((String, String?) -> Unit)? = null)
 
+/** The group this page is watched in, when [titleId] (a playlist) is one of its titles; null on Individual. */
+@Composable
+fun groupWatching(titleId: String): dev.nitrate.core.partners.WatchGroup? {
+    val viewing = LocalViewing.current ?: return null
+    val info by viewing.container.partners.collectAsState()
+    return info?.groups?.firstOrNull { it.id == viewing.groupId && it.holds(titleId) }
+}
+
 /** The page's viewing (null: a page with no pill, e.g. one shown alone in a test). */
 val LocalViewing = staticCompositionLocalOf<TvViewing?> { null }
 

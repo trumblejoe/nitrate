@@ -19,6 +19,8 @@ class SharedShow(
     val episodes: List<MediaItem>,
     val keepUp: KeepUp,
     val groupIds: List<String> = TogetherRow.groupsOf(keepUp),
+    /** The groups on a break in it (a playlist's, core `PlaylistBreaks`): their card is the title itself until it's over. */
+    val onBreak: Set<String> = emptySet(),
 )
 
 /**
@@ -176,7 +178,7 @@ object TogetherRow {
         show.groupIds.mapNotNull { g ->
             val turn = turnIn(show.keepUp, setOf(g))
             val mine = show.keepUp.mineIn(g)
-            val next = real(show.episodes).firstOrNull { it.id !in mine } ?: show.series?.takeIf { turn == Turn.WAITING }
+            val next = show.series?.takeIf { g in show.onBreak } ?: real(show.episodes).firstOrNull { it.id !in mine } ?: show.series?.takeIf { turn == Turn.WAITING }
             next?.let { TogetherCard(it.copy(watchGroupId = g), g, show.keepUp.seriesId, turn) }
         }.sortedBy { it.turn.ordinal }
 

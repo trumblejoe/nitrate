@@ -30,6 +30,9 @@ public record GroupTitlePost(Guid Id, string? Name);
 /// <summary>Where the caller stopped a part watching it for a group (0: clear).</summary>
 public record GroupResumePut(Guid ItemId, long PositionMs);
 
+/// <summary>A break in one of the group's playlists, by the part it comes after: passed for the whole group, or brought back.</summary>
+public record GroupBreakPut(Guid AfterId, bool Passed);
+
 public record GroupMarkPost(IReadOnlyList<Guid>? ItemIds, bool Watched = true, IReadOnlyList<Guid>? GroupIds = null);
 
 /// <summary>The groups it was marked in.</summary>
@@ -166,6 +169,10 @@ public class PartnersController : ControllerBase
     /// <summary>The caller's resume point in a group (a part stopped part-way while watching it for the group).</summary>
     [HttpPut("Partners/Groups/{id}/Resume")]
     public ActionResult GroupResume([FromRoute] Guid id, [FromBody] GroupResumePut body) => Done(me => _partners.SetResume(me, id, body.ItemId, body.PositionMs));
+
+    /// <summary>Passes a break in one of the group's playlists for everyone in the group, or brings it back.</summary>
+    [HttpPut("Partners/Groups/{id}/Break")]
+    public ActionResult GroupBreak([FromRoute] Guid id, [FromBody] GroupBreakPut body) => Done(me => _partners.PassBreak(me, id, body.AfterId, body.Passed));
 
     /// <summary>Marks parts watched or not for the caller in one group's own record only.</summary>
     [HttpPost("Partners/Groups/{id}/Mark")]

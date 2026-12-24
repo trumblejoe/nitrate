@@ -59,7 +59,19 @@ public record GroupView(
 {
     /// <summary>Gets the caller's resume points in this group (parts stopped part-way while watching for it), newest first.</summary>
     public IReadOnlyList<ResumeView> Resume { get; init; } = Array.Empty<ResumeView>();
+
+    /// <summary>Gets the parts the caller finished lately, each with when the whole group had: where a break in a playlist is counted from.</summary>
+    public IReadOnlyList<FinishedView> Finished { get; init; } = Array.Empty<FinishedView>();
+
+    /// <summary>Gets the breaks passed for the whole group, each by the part it comes after.</summary>
+    public IReadOnlyList<Guid> BreaksPassed { get; init; } = Array.Empty<Guid>();
 }
+
+/// <summary>
+/// A part the caller finished in a group: <paramref name="At"/> when the last of the group did
+/// (null while someone hasn't), <paramref name="Waiting"/> who hasn't yet.
+/// </summary>
+public record FinishedView(Guid ItemId, DateTimeOffset? At, IReadOnlyList<string> Waiting);
 
 /// <summary>Where the caller stopped <paramref name="ItemId"/> watching it for a group.</summary>
 public record ResumeView(Guid ItemId, long PositionMs, DateTimeOffset At);
@@ -870,6 +882,9 @@ public partial class PartnerHub
     /// <summary>How many resume points a member keeps per group (the oldest go first).</summary>
     public const int ResumeKept = 20;
 
+    /// <summary>How many of a member's latest parts say when the whole group had finished them.</summary>
+    private const int FinishedSent = 100;
+
     /// <summary>
     /// Where the caller stopped <paramref name="itemId"/> watching it for group
     /// <paramref name="groupId"/> (from the group's card): the group's own resume point, apart
@@ -962,6 +977,9 @@ public partial class PartnerHub
                 changed |= watched
                     ? CountIn(g, new[] { user }, itemIds)
                     : g.Watched.RemoveAll(w => w.Member == user && itemIds.Contains(w.ItemId)) > 0;
+
+                // Watched again from there: the breaks after them come back too.
+                changed |= !watched && g.BreaksPassed.RemoveAll(itemIds.Contains) > 0;
             }
 
             if (changed)
@@ -1310,7 +1328,66 @@ public partial class PartnerHub
             true, record.Where(w => w.Member == user).Select(w => w.ItemId).Distinct().ToList(), null, titles)
         {
             Resume = g.Resume.Where(r => r.Member == user).OrderByDescending(r => r.At).Select(r => new ResumeView(r.ItemId, r.PositionMs, r.At)).ToList(),
+            Finished = FinishedIn(g, user, record, Name),
+            BreaksPassed = g.BreaksPassed.ToList(),
         };
+    }
+
+    /// <summary>
+    /// The parts the caller finished last in the group (those counted from before the record are long
+    /// over), each with when everyone in it had. A break's app needs only the latest of a playlist.
+    /// </summary>
+    private static List<FinishedView> FinishedIn(WatchGroup g, Guid user, IReadOnlyList<GroupWatch> record, Func<Guid, string> name)
+    {
+        var parts = record.Where(w => w.Member == user && w.At is not null).OrderByDescending(w => w.At).Take(FinishedSent).Select(w => w.ItemId).ToList();
+        var by = record.ToLookup(w => w.ItemId);
+        return parts.Select(id =>
+        {
+            var done = by[id].Where(w => g.Members.Contains(w.Member)).ToList();
+            var waiting = g.Members.Where(m => done.All(w => w.Member != m)).Select(name).ToList();
+            return new FinishedView(id, waiting.Count > 0 ? null : done.Max(w => w.At), waiting);
+        }).ToList();
+    }
+
+    /// <summary>
+    /// Passes the break after <paramref name="afterId"/> in one of the group's playlists for everyone in
+    /// the group (any member may), or brings it back.
+    /// </summary>
+    public void PassBreak(Guid user, Guid groupId, Guid afterId, bool passed)
+    {
+        List<Guid> titles;
+        lock (_lock)
+        {
+            var g = _state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user))
+                ?? throw new PartnerException(PartnerError.NotFound, Said.It("partner_no_such_group", "No such group."));
+            titles = g.Titles.Select(t => t.Id).ToList();
+        }
+
+        // Outside the lock: it reads the library.
+        if (passed && !Holds(titles, afterId, user))
+        {
+            throw new PartnerException(PartnerError.Invalid, Said.It("partner_only_what_groups_titles_marked", "Only what is in the group's titles can be marked for it."));
+        }
+
+        lock (_lock)
+        {
+            if (_state.Groups.FirstOrDefault(x => x.Id == groupId && x.Members.Contains(user)) is not { } g)
+            {
+                return;
+            }
+
+            var changed = g.BreaksPassed.Remove(afterId);
+            if (passed)
+            {
+                g.BreaksPassed.Add(afterId);
+                changed = true;
+            }
+
+            if (changed)
+            {
+                _storage.Save(_state);
+            }
+        }
     }
 
     /// <summary>

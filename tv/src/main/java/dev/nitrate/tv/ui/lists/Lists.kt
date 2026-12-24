@@ -1,6 +1,5 @@
 package dev.nitrate.tv.ui.lists
 
-import dev.nitrate.android.words.text
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
@@ -410,8 +409,6 @@ fun PlaylistEntryDialog(
     onDismiss: () -> Unit,
     /** A video playlist's entry: marks everything up to it watched (true), or it and after unwatched (false). */
     onMark: ((Boolean) -> Unit)? = null,
-    /** An admin's break after it. */
-    onBreak: (() -> Unit)? = null,
 ) {
     val first = remember { FocusRequester() }
     TvDialog(onDismiss, width = 520) {
@@ -425,7 +422,6 @@ fun PlaylistEntryDialog(
             ListItem(selected = false, onClick = { onMark(true) }, headlineContent = { Text(stringResource(R.string.lists_mark_watched)) })
             ListItem(selected = false, onClick = { onMark(false) }, headlineContent = { Text(stringResource(R.string.lists_mark_unwatched)) })
         }
-        if (onBreak != null) ListItem(selected = false, onClick = onBreak, headlineContent = { Text(dev.nitrate.core.playlists.PlaylistGuideWords.addAfter.text()) })
         TakeFocus(first)
     }
 }

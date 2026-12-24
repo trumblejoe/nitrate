@@ -523,14 +523,18 @@ internal suspend fun JellyfinClient.togetherCards(): dev.nitrate.core.partners.T
     val invites = info.incoming.distinctBy { it.seriesId }.map { r -> async { title(r.seriesId, r.seriesName) } }
     // Each title once (a title can be in several groups), its cards one per group holding it.
     val titles = info.groups.flatMap { g -> g.titles }.distinctBy { it.id }
+    // Breaks in a group's playlists: only asked about where a group could have one.
+    val guides = async { if (GROUP_BREAKS !in features || titles.isEmpty()) emptyMap() else runCatching { playlistGuides() }.getOrDefault(emptyList()).associateBy { it.playlistId } }
     val shows = titles.map { t ->
         async {
             runCatching {
                 val items = titleItems(t.id)
                 val k = dev.nitrate.core.partners.KeepUp.of(t.id, items, partnerProgress(t.id), info.groups)
                 // The title itself only for a card with nothing of the user's left (waiting on the others), in any of their groups on it.
-                val needsTitle = dev.nitrate.core.partners.TogetherRow.needsTitle(items, k)
-                dev.nitrate.core.partners.SharedShow(if (needsTitle) title(t.id, t.name) else null, items, k, info.on(t.id).map { it.id })
+                val holding = info.on(t.id)
+                val resting = guides.await()[t.id]?.let { guide -> holding.filter { onBreak(guide, items, it) }.map { it.id }.toSet() }.orEmpty()
+                val needsTitle = resting.isNotEmpty() || dev.nitrate.core.partners.TogetherRow.needsTitle(items, k)
+                dev.nitrate.core.partners.SharedShow(if (needsTitle) title(t.id, t.name) else null, items, k, holding.map { it.id }, resting)
             }.getOrNull()
         }
     }
@@ -540,3 +544,10 @@ internal suspend fun JellyfinClient.togetherCards(): dev.nitrate.core.partners.T
     val byId = info.groups.associateBy { it.id }
     cards.copy(cards = cards.cards.map { c -> c.copy(item = dev.nitrate.core.partners.WatchPartners.withGroupResume(c.item, byId[c.groupId])) })
 }
+
+/** The Companion says when everyone in a group finished a part, and which breaks it passed. */
+private const val GROUP_BREAKS = "groupbreaks"
+
+/** Whether [group] is on one of [guide]'s breaks now. */
+private fun onBreak(guide: dev.nitrate.core.playlists.PlaylistGuide, items: List<MediaItem>, group: dev.nitrate.core.partners.WatchGroup): Boolean =
+    dev.nitrate.core.playlists.PlaylistBreaks.now(guide, dev.nitrate.core.partners.GroupMarks.playlistAsGroupSees(group, items), emptySet(), Clock.System.now().toEpochMilliseconds(), group) != null

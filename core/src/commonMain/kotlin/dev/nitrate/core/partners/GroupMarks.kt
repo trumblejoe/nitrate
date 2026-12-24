@@ -44,6 +44,10 @@ object GroupMarks {
         return item.copy(user = item.user.copy(played = played, positionMs = position, playedPercentage = percent))
     }
 
+    /** [playlistId]'s [entries] as [group] has them, for its page there: the group's marks alone say what's next, never the user's own sittings. */
+    fun playlistAsGroupSees(group: WatchGroup, entries: List<MediaItem>): List<MediaItem> =
+        entries.map { e -> asGroupSees(group, e).let { it.copy(user = it.user.copy(lastPlayedMs = null)) } }
+
     /** The mark's words: "Watched with Tommy & Suzy" / "Not watched with Tommy & Suzy" (said by screen readers too). */
     fun label(group: WatchGroup, item: MediaItem): Words =
         if (watched(group, item)) words("partners_mark_watched", Viewing.group(group)) else words("partners_mark_unwatched", Viewing.group(group))

@@ -1882,23 +1882,27 @@ class ScreenshotTest {
         }, act = {
             check(saysAny("1-week break") && saysAny("Break: 7 days left") && saysAny("Recommended")) { "the break in the list, and in Continue's place" }
             compose.onAllNodesWithText("Break: 7 days left").onFirst().performClick(); settle(600)
-            check(saysAny("Next: Booth 9") && saysAny("Change this break")) { "its details" }
+            check(saysAny("Next: Booth 9")) { "its details" }
             compose.onAllNodesWithText("Mark as watched").onFirst().performClick(); settle(800)
             check(saysAny("Continue") && saysAny("Over") && !saysAny("7 days left")) { "passed: what follows is next" }
             compose.onAllNodesWithText("1-week break").onFirst().performClick(); settle(600)
         }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline") }
     }
-    @Test fun playlistBreakEditor() {
-        val server = dev.nitrate.testing.PlaylistsServer()
-        shoot("phone-playlist-break-editor", server = server, wholeScreen = true, setup = { c -> c.refreshAccount(); c.refreshCompanionForTests() }, act = {
-            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More for", substring = true)).onFirst().performClick(); settle(600)
-            compose.onAllNodesWithText("Break after this title").onFirst().performClick(); settle(600)
-            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Longer")).onFirst().performClick(); settle(300)
-            check(saysAny("2-week break")) { "how long" }
-        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-release") }
-        compose.onAllNodesWithText("Save").onFirst().performClick(); settle(600)
-        check(server.guides.single { it.playlistId == "booth-release" }.breaks.single().let { it.amount == 2 && it.afterId == "saga1" }) { "kept: ${server.guides}" }
-        check(saysAny("2-week break")) { "and in the list" }
+    /** A group's playlist: the break counts from when the last of them finished, and marked watched it's passed for all of them. */
+    @Test fun playlistGroupBreak() {
+        val server = dev.nitrate.testing.PlaylistsServer().apply {
+            breakAfter("booth-timeline", "saga10")
+            groupOn("booth-timeline", listOf("saga12", "saga11", "saga10"), dev.nitrate.core.partners.GroupFinish(System.currentTimeMillis() - 86_400_000L))
+        }
+        shoot("phone-playlist-group-break", server = server, setup = { c -> c.refreshCompanionForTests(); c.refreshPartners() }, act = {
+            check(saysAny("Break: 6 days left")) { "from when Will finished, with nothing in the user's own record" }
+            compose.onAllNodesWithText("Break: 6 days left").onFirst().performClick(); settle(600)
+            check(saysAny("Marks it for everyone in the group: you and Will")) { "says who it's for" }
+        }) { dev.nitrate.mobile.ui.PlaylistScreen(it, "booth-timeline", group = "g1") }
+        compose.onAllNodesWithText("Mark as watched").onFirst().performClick(); settle(1_000)
+        check(server.passed == listOf("g1 saga10 true")) { "for the group: ${server.passed}" }
+        check(saysAny("Continue: Booth 9") || saysAny("Booth 9")) { "and what follows is next" }
+        check(!saysAny("days left")) { "passed" }
     }
     /** On the Playlists page a playlist on a break says how long is left where Continue was. */
     @Test fun playlistsOnABreak() {

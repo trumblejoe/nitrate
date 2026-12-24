@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.playlist
 
+import dev.nitrate.android.words.said
 import dev.nitrate.android.words.text
 import dev.nitrate.tv.ui.lists.TakeFocus
 import dev.nitrate.tv.ui.partners.spoilerBlur
@@ -59,7 +60,6 @@ import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.MediaKind
 import dev.nitrate.core.model.formatRuntime
-import dev.nitrate.core.playlists.PlaylistGuideWords
 import dev.nitrate.core.playlists.PlaylistPlaces
 import dev.nitrate.tv.ui.components.Backdrop
 import dev.nitrate.tv.ui.components.ItemMetaLine
@@ -117,8 +117,6 @@ fun PlaylistScreen(
     pinning: PlaylistPinning? = null,
     /** Opens at this title's entry (a "Continue your playlists" card): scrolled to and focused. Null: the page's first button. */
     focusOn: String? = null,
-    /** Says what's Recommended and puts breaks in (admins, with the Companion). */
-    canGuide: Boolean = false,
 ) {
     val id = remember(playlistId) { playlistId }
     var refresh by remember { mutableStateOf(0) }
@@ -154,7 +152,10 @@ fun PlaylistScreen(
     }
     // A video playlist plays as itself: from where it was left, carrying on in its order.
     val video = onPlayFrom != null && list.any { it.mediaKind != MediaKind.AUDIO }
-    val all = entries ?: list
+    // Watched in a group: its marks say what's watched and what's next; else the playlist's own record.
+    val group = dev.nitrate.tv.ui.partners.groupWatching(id).takeIf { video }
+    val viewing = dev.nitrate.tv.ui.partners.LocalViewing.current
+    val all = (entries ?: list).let { if (group != null) dev.nitrate.core.partners.GroupMarks.playlistAsGroupSees(group, it) else it }
     // Opened at a title (a "Continue your playlists" card): its entry, once the playlist's run is known
     // (an episode of a show put in whole is found through it).
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -184,12 +185,11 @@ fun PlaylistScreen(
         }
     }
     val status = if (video) PlaylistPlaces.progress(all) else null
-    // Recommended and the breaks an admin put in (core `PlaylistGuide`); one counting down stands in Continue's place.
+    // Recommended and the breaks the Watch Order Playlists plugin puts in (core `PlaylistGuide`); one counting down stands in Continue's place.
     val reader = dev.nitrate.android.playlists.followPauses(playlists, fresh = true)
-    val pauses = reader.of(id, if (video) entries else null)
+    val pauses = reader.of(id, all.takeIf { video && entries != null }, group)
     val recommended = reader.recommended(id)
     var breakShown by remember { mutableStateOf<dev.nitrate.core.playlists.PlaylistBreak?>(null) }
-    var breakAfter by remember { mutableStateOf<MediaItem?>(null) }
     val breakRow: @Composable (Int) -> Unit = { index ->
         pauses.guide?.breaks?.firstOrNull { b -> list.indexOfLast { it.id == b.afterId } == index }?.let { b ->
             BreakRow(b, pauses.line(b).text(), isNow = pauses.now?.pause?.id == b.id) { breakShown = b }
@@ -386,12 +386,6 @@ fun PlaylistScreen(
                 headlineContent = { Text(stringResource(R.string.playlist_screen_story_order)) },
                 trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = inOrder, onCheckedChange = null) },
             )
-            // For everyone who sees the playlist: the one to watch.
-            if (canGuide && playlists != null) ListItem(
-                selected = false, onClick = { scope.launch { runCatching { playlists.changeGuide(pl.id) { it.copy(recommended = !recommended) } }.onFailure { notSaved(context) } } },
-                headlineContent = { Text(PlaylistGuideWords.recommended.text()) }, supportingContent = { Text(PlaylistGuideWords.recommendedNote.text()) },
-                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = recommended, onCheckedChange = null) },
-            )
             pinning?.let { pin ->
                 ListItem(
                     selected = false, onClick = { pin.setHome(pl.id, pl.name.orEmpty(), !pin.onHome) },
@@ -422,13 +416,17 @@ fun PlaylistScreen(
             refresh++
         }
     }
+    // Up to an entry watched, or from it on not: in the group's record on its page, else the playlist's own.
+    suspend fun markUpTo(p: PlaylistPlaying, itemId: String, watched: Boolean) {
+        val g = group
+        if (g != null && viewing != null) viewing.container.markUpToForGroup(g.id, all, itemId, watched) else p.markUpTo(id, itemId, watched)
+    }
     entryMenu?.let { item ->
         EntryMenu(
             item,
             onPlay = { entryMenu = null; onPlayFrom?.invoke(pl, item) },
             onOpen = { entryMenu = null; onOpen(item) },
-            onMark = playlists?.let { p -> { watched: Boolean -> entryMenu = null; change { p.markUpTo(id, item.id, watched) } } },
-            onBreak = { entryMenu = null; breakAfter = item }.takeIf { canGuide && playlists != null && list.indexOfLast { it.id == item.id } < list.lastIndex },
+            onMark = playlists?.let { p -> { watched: Boolean -> entryMenu = null; change { markUpTo(p, item.id, watched) } } },
             onDismiss = { entryMenu = null },
         )
     }
@@ -437,18 +435,15 @@ fun PlaylistScreen(
         breakShown?.let { b -> pauses.guide?.breaks?.firstOrNull { it.id == b.id } }?.let { b ->
             BreakDialog(
                 b, pauses,
-                onWatched = { watched -> breakShown = null; scope.launch { playlists.markBreak(id, b.id, watched) } },
-                onChange = if (canGuide) ({ breakShown = null; breakAfter = list.lastOrNull { it.id == b.afterId } }) else null,
+                onWatched = { watched ->
+                    breakShown = null
+                    scope.launch {
+                        if (group != null && viewing != null) viewing.container.passGroupBreak(group.id, b.afterId, watched)
+                            .onFailure { android.widget.Toast.makeText(context, it.said() ?: context.getString(R.string.playlist_screen_not_saved), android.widget.Toast.LENGTH_LONG).show() }
+                        else playlists.markBreak(id, b.id, watched)
+                    }
+                },
                 onDismiss = { breakShown = null },
-            )
-        }
-        breakAfter?.let { item ->
-            val had = pauses.guide?.after(item.id)
-            BreakEditor(
-                item, had,
-                onSave = { b -> breakAfter = null; scope.launch { runCatching { playlists.changeGuide(id) { it.with(b) } }.onFailure { notSaved(context) } } },
-                onRemove = had?.let { b -> { breakAfter = null; scope.launch { runCatching { playlists.changeGuide(id) { it.without(b.id) } }.onFailure { notSaved(context) } } } },
-                onDismiss = { breakAfter = null },
             )
         }
     }
@@ -466,8 +461,7 @@ fun PlaylistScreen(
                 onRemove = { entryActions = null; change { repository.removeFromPlaylist(id, listOf(entry)) } },
                 onOpen = { entryActions = null; onOpen(item) },
                 // The visible way to what holding OK offers: marking watched up to here, or unwatched from here on.
-                onMark = playlists?.takeIf { item.mediaKind != MediaKind.AUDIO }?.let { p -> { watched: Boolean -> entryActions = null; change { p.markUpTo(id, item.id, watched) } } },
-                onBreak = { entryActions = null; breakAfter = item }.takeIf { canGuide && video && index < list.lastIndex },
+                onMark = playlists?.takeIf { item.mediaKind != MediaKind.AUDIO }?.let { p -> { watched: Boolean -> entryActions = null; change { markUpTo(p, item.id, watched) } } },
                 onDismiss = { entryActions = null },
             )
         }
@@ -499,7 +493,7 @@ fun PlaylistScreen(
 
 /** Holding OK on a video playlist's entry. */
 @Composable
-private fun EntryMenu(item: MediaItem, onPlay: () -> Unit, onOpen: () -> Unit, onMark: ((Boolean) -> Unit)?, onBreak: (() -> Unit)?, onDismiss: () -> Unit) {
+private fun EntryMenu(item: MediaItem, onPlay: () -> Unit, onOpen: () -> Unit, onMark: ((Boolean) -> Unit)?, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 520) {
         Text(item.displayTitle, style = MaterialTheme.typography.headlineSmall)
@@ -510,7 +504,6 @@ private fun EntryMenu(item: MediaItem, onPlay: () -> Unit, onOpen: () -> Unit, o
             ListItem(selected = false, onClick = { onMark(true) }, headlineContent = { Text(stringResource(R.string.playlist_screen_mark_watched)) })
             ListItem(selected = false, onClick = { onMark(false) }, headlineContent = { Text(stringResource(R.string.playlist_screen_mark_unwatched)) })
         }
-        if (onBreak != null) ListItem(selected = false, onClick = onBreak, headlineContent = { Text(PlaylistGuideWords.addAfter.text()) })
         TakeFocus(first)
     }
 }
