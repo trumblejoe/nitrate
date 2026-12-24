@@ -915,7 +915,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="predict_untouched">%1$s untouched</string>
     <string name="predict_decoded">%1$s decoded</string>
     <string name="predict_converted">%1$s, converted to %2$s</string>
-    <string name="predict_kept_server_converts_bit">%1$s kept: the server converts it to 10-bit %2$s, no tone-mapping</string>
+    <string name="predict_sdr_server_untoned">SDR: the server converts it to %1$s with its tone mapping off, so colours come out washed out</string>
     <string name="predict_dialogue_boost">dialogue boost</string>
     <string name="predict_fuller_dialogue">fuller dialogue</string>
     <string name="predict_night_mode">night mode</string>
@@ -955,12 +955,11 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="predict_hdr">HDR</string>
     <string name="predict_sound_route">%1$s: %2$s</string>
     <string name="predict_picture_on">%1$s (%2$s)</string>
-    <string name="predict_converted_kept">%1$s, converted to %2$s 10-bit, %3$s kept</string>
     <string name="predict_converted_sdr">%1$s, converted to %2$s SDR</string>
     <string name="predict_sdr_server_h264">Tone-mapped to SDR by the server: it converts to %1$s, which carries no HDR</string>
     <string name="predict_sdr_server_at_h264">Tone-mapped to SDR by the server %1$s: it converts to %2$s, which carries no HDR</string>
-    <string name="predict_sdr_server_8bit">Tone-mapped to SDR by the server: it converts to %1$s 8-bit here, which carries no HDR</string>
-    <string name="predict_sdr_server_at_8bit">Tone-mapped to SDR by the server %1$s: it converts to %2$s 8-bit here, which carries no HDR</string>
+    <string name="predict_sdr_server_8bit">Tone-mapped to SDR by the server: it converts to 8-bit %1$s, which carries no HDR</string>
+    <string name="predict_sdr_server_at_8bit">Tone-mapped to SDR by the server %1$s: it converts to 8-bit %2$s, which carries no HDR</string>
     <string name="predict_decoded_because">%1$s: %2$s</string>
     <string name="predict_sdr_server_see_above">Tone-mapped to SDR by the server (see why above)</string>
     <string name="predict_sdr_server_at_see_above">Tone-mapped to SDR by the server %1$s (see why above)</string>

@@ -49,8 +49,10 @@ film "Test Film (2020)" "Test Film" 2020 "<set><name>Test Saga</name></set>"
 film "Test Film II (2022)" "Test Film II" 2022 "<set><name>Test Saga</name></set>"
 film "Third Film (2021)" "Third Film" 2021 ""
 # A 10-bit HEVC HDR10 film (sorted last, so tests that take the first film are unchanged), for the
-# check that a conversion keeps HDR for a screen that takes it. Only where ffmpeg has libx265.
-if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx265; then
+# check of what a conversion makes of HDR. Only where ffmpeg has libx265.
+# (Read whole first: grep -q leaves early, which pipefail can take for ffmpeg failing.)
+encoders=$(ffmpeg -hide_banner -encoders 2>/dev/null)
+if grep -q libx265 <<< "$encoders"; then
   mkdir -p "$dir/movies/Zenith HDR (2023)"
   ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=10:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=10 \
     -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le \

@@ -716,12 +716,13 @@ class JellyfinLiveTest {
     }
 
     /**
-     * A conversion forced by something other than HDR (here the picture's size) keeps HDR10 in 10-bit HEVC
-     * for a screen that takes it, and asks for SDR only from a screen without HDR: the range types
-     * Jellyfin puts in the conversion's address decide whether it tone-maps.
+     * What Jellyfin really sends when it converts HDR10 for something other than HDR (here the
+     * picture's size), read from the video itself: 8-bit SDR, though 10-bit HEVC and HDR10 are asked
+     * for (and its playlist says Main 10). `PlaybackPredictor` says so before playing: when this
+     * fails because the server keeps 10-bit or HDR, the prediction must change with it.
      */
     @Test
-    fun `a conversion keeps HDR for a screen that takes it`() = runBlocking {
+    fun `a conversion comes out as 8-bit SDR even for an HDR screen`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         // A decoder that takes HEVC only up to 240 lines: the 360-line fixture is converted for its size, not its HDR.
         fun box(hdr: Set<String>) = dev.nitrate.core.playback.caps(video = listOf(dev.nitrate.core.playback.video("h264"), dev.nitrate.core.playback.video("hevc", maxHeight = 240)), hdr = hdr)
@@ -742,6 +743,51 @@ class JellyfinLiveTest {
         assertTrue("Converted to HEVC: ${hdr.url}", Regex("(?i)VideoCodec=hevc").containsMatchIn(hdr.url))
         assertTrue("HDR10 asked for from an HDR screen: ${ranges(hdr)}", ranges(hdr)?.contains("HDR10") == true)
         assertTrue("No HDR10 asked for from a screen without HDR: ${ranges(sdr)}", ranges(sdr)?.contains("HDR10") != true)
+        // The converted video itself, on the test server only (its HEVC encoding is turned on for this, then put back).
+        if (System.getenv("JELLYFIN_FIXTURE") == null) return@runBlocking
+        val admin = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-encoding", "Encoding"), MemorySessionStorage(), { box(emptySet()) }, settings)
+        admin.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        val before = http(admin, "$url/System/Configuration/encoding").decodeToString()
+        val allowed = Regex("\"AllowHevcEncoding\":(true|false)").replace(before, "\"AllowHevcEncoding\":true")
+        assertTrue("The server's HEVC encoding setting: $before", "\"AllowHevcEncoding\":true" in allowed)
+        try {
+            http(admin, "$url/System/Configuration/encoding", allowed)
+            val video = convertedVideo(admin, converted(setOf("HDR10", "HLG"))!!)
+            println("Converted video: $video")
+            assertEquals("HEVC: $video", "hevc", video["codec_name"])
+            assertEquals("8-bit: $video", "yuv420p", video["pix_fmt"])
+            assertEquals("SDR: $video", "bt709", video["color_transfer"])
+        } finally {
+            http(admin, "$url/System/Configuration/encoding", before)
+        }
+    }
+
+    /** [address] read as [client], or [body] posted to it. */
+    private fun http(client: JellyfinClient, address: String, body: String? = null): ByteArray =
+        (java.net.URL(address).openConnection() as java.net.HttpURLConnection).run {
+            connectTimeout = 10_000; readTimeout = 60_000
+            setRequestProperty("Authorization", client.authorizationHeader())
+            if (body != null) {
+                requestMethod = "POST"; doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                outputStream.use { it.write(body.encodeToByteArray()) }
+            }
+            inputStream.use { it.readBytes() }
+        }
+
+    /** The first piece of the video a conversion sends, as ffprobe reads it: codec_name, profile, pix_fmt, color_transfer. */
+    private fun convertedVideo(client: JellyfinClient, plan: dev.nitrate.core.model.PlaybackPlan): Map<String, String> {
+        // The address, then its first playlist, then that one's first piece.
+        fun next(playlist: String) = java.net.URI(playlist).resolve(http(client, playlist).decodeToString().lines().first { it.isNotBlank() && !it.startsWith("#") }).toString()
+        val piece = java.io.File.createTempFile("converted", ".ts")
+        try {
+            piece.writeBytes(http(client, next(next(plan.url))))
+            val probe = ProcessBuilder("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,profile,pix_fmt,color_transfer", "-of", "default=nw=1", piece.path)
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            return probe.inputStream.bufferedReader().readLines().filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=") }
+        } finally {
+            piece.delete()
+        }
     }
 
     @Test

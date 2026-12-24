@@ -133,13 +133,12 @@ object PlaybackPredictor {
             // A server that may not encode HEVC sends H.264 whatever the device takes.
             encoders?.encodesTo(deviceTakes == "hevc") ?: deviceTakes
         } else video?.codec?.lowercase()
-        // A converted HDR picture keeps its HDR only in 10-bit HEVC (or AV1) the device takes: H.264 carries none.
+        // Jellyfin 12.4 makes every conversion 8-bit SDR, 10-bit HEVC and HDR10 asked for or not
+        // (seen in what it sends: the live check inspects the converted video), so HDR is never kept.
         val hdrSource = video?.rangeType?.let { it != "SDR" && it != "Unknown" } == true
-        val keepsHdr = converted && hdrSource && !tonemapped(verdict) && outCodec != null && carriesHdr(outCodec, caps, settings)
-        val sdrOut = converted && hdrSource && (tonemapped(verdict) || !keepsHdr)
+        val sdrOut = converted && hdrSource
         val picture = video?.let { v ->
             if (converted) when {
-                keepsHdr -> words("predict_converted_kept", describe(v), codecLabel(outCodec), hdrName(v.rangeType))
                 sdrOut -> words("predict_converted_sdr", describe(v), codecLabel(outCodec))
                 else -> words("predict_converted", describe(v), codecLabel(outCodec))
             }
@@ -152,8 +151,8 @@ object PlaybackPredictor {
 
         val hdr = video?.let { v ->
             when {
-                converted && keepsHdr -> words("predict_kept_server_converts_bit", hdrName(v.rangeType), codecLabel(outCodec))
-                converted && sdrOut && !tonemapped(verdict) -> {
+                sdrOut && encoders?.toneMapping == "off" -> words("predict_sdr_server_untoned", codecLabel(outCodec))
+                sdrOut && !tonemapped(verdict) -> {
                     val place = encoders?.toneMapPlace
                     if (outCodec == "h264") place?.let { words("predict_sdr_server_at_h264", it, codecLabel(outCodec)) } ?: words("predict_sdr_server_h264", codecLabel(outCodec))
                     else place?.let { words("predict_sdr_server_at_8bit", it, codecLabel(outCodec)) } ?: words("predict_sdr_server_8bit", codecLabel(outCodec))
@@ -209,18 +208,6 @@ object PlaybackPredictor {
     }
 
     private fun tonemapped(verdict: DeliveryVerdict) = verdict.reasons.any { it.key.startsWith(dev.nitrate.core.jellyfin.ProfileCheck.TONE_MAPPED) }
-
-    /** Whether a conversion to [codec] can keep HDR here: HEVC or AV1, decoded in 10-bit on this device. */
-    private fun carriesHdr(codec: String, caps: DeviceCapabilities, settings: PlaybackSettings): Boolean =
-        codec in setOf("hevc", "av1") && CapabilityRules.videoLimits(caps, settings).firstOrNull { it.codec == codec }?.tenBit == true
-
-    /** "HDR10", "HLG"; Dolby Vision converted keeps its HDR10 or HLG base. */
-    private fun hdrName(range: String?): String = when {
-        range == null -> "HDR"
-        range.contains("HLG") -> "HLG"
-        range.startsWith("DOVI") || range.startsWith("HDR10") -> "HDR10"
-        else -> range
-    }
 
     /** Which decoder takes the picture: hardware first, then Android's software one, then Nitrate's. */
     private fun tier(codec: String?, video: MediaStream?, caps: DeviceCapabilities, settings: PlaybackSettings = PlaybackSettings()): Pair<DecoderTier, String?> {

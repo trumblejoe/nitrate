@@ -112,13 +112,16 @@ class PlaybackPredictionTest {
         kotlin.test.assertNull(ProfileCheck.predict(tv, PlaybackSettings(), film(), encoders = intel).conversion)
     }
 
-    /** Converted for another reason on a screen that takes HDR: 10-bit HEVC keeps it; 8-bit or H.264 can't. */
-    @Test fun aConversionKeepsHdrWhereTheDeviceTakesTenBitHevc() {
+    /** Converted for another reason on a screen that takes HDR: Jellyfin makes it 8-bit SDR, in HEVC as in H.264. */
+    @Test fun aConversionNeverKeepsHdr() {
         val small = tv.copy(video = mapOf("h264" to video("h264"), "hevc" to video("hevc", maxHeight = 1080)))
         val kept = ProfileCheck.predict(small, PlaybackSettings(), film())
         assertEquals(PredictedDelivery.CONVERTED, kept.delivery)
-        assertEquals("HDR10 kept: the server converts it to 10-bit HEVC, no tone-mapping", kept.hdr)
-        assertTrue(kept.picture!!.endsWith("converted to HEVC 10-bit, HDR10 kept"), kept.picture)
+        assertEquals("Tone-mapped to SDR by the server: it converts to 8-bit HEVC, which carries no HDR", kept.hdr)
+        assertTrue(kept.picture!!.endsWith("converted to HEVC SDR"), kept.picture)
+        // The server's tone mapping off: the colours aren't adjusted, and it says so.
+        val untoned = ProfileCheck.predict(small, PlaybackSettings(), film(), encoders = ServerEncoders(toneMapping = "off"))
+        assertEquals("SDR: the server converts it to HEVC with its tone mapping off, so colours come out washed out", untoned.hdr)
         // Only H.264 here: H.264 carries no HDR, so the server tone-maps.
         val h264 = tv.copy(video = mapOf("h264" to video("h264", maxHeight = 1080)))
         val sdr = ProfileCheck.predict(h264, PlaybackSettings(), film())
