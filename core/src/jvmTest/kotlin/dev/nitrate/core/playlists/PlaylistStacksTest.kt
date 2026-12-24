@@ -80,6 +80,19 @@ class PlaylistStacksTest {
         assertNull(stacks(Triple("a", "DC Release", dc), Triple("b", "DC Chronological", done)).single().watching?.playlist)
     }
 
+    @Test fun whatIsUnderWayIsEachVersionLastPlayedFirst() {
+        val day = 86_400_000L
+        fun sat(list: List<MediaItem>, at: Long, done: Boolean = false) = list.mapIndexed { i, e -> e.copy(user = UserState(played = done || i == 0, lastPlayedMs = if (i == 0) at else null)) }
+        val s = stacks(
+            Triple("a", "DC Release", sat(dc, 90 * day)), Triple("b", "DC Chronological", sat(dc.reversed(), 95 * day)),
+            Triple("c", "Marvel", sat(marvel, 99 * day)), Triple("d", "Rainy day", sat(listOf(film("r1", 1), film("r2", 2)), 98 * day, done = true)),
+            Triple("e", "Long ago", sat(listOf(film("l1", 1), film("l2", 2)), 1 * day)),
+        )
+        val under = PlaylistStacks.underWay(s, nowMs = 100 * day)
+        assertEquals(listOf("Marvel/Marvel", "DC/Chronological", "DC/Release"), under.map { "${it.name}/${it.front.name}" })
+        assertEquals(1, PlaylistStacks.underWay(s, nowMs = 100 * day, max = 1).size)
+    }
+
     @Test fun oneDateOutOfPlaceIsStillReleaseOrder() {
         val many = (1..60).map { film("x$it", it.toLong()) }
         assertTrue(PlaylistStacks.inReleaseOrder(many.toMutableList().also { it.add(30, it.removeAt(40)) }))

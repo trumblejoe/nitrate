@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -152,9 +154,9 @@ fun PlaylistsLibrary(
     val stacks = remember(state.items, contents, view.stacks, apart) {
         PlaylistStacks.of(state.items, contents, apart = if (view.stacks) apart else state.items.mapTo(HashSet()) { it.id })
     }
-    val tiles = remember(stacks) {
-        stacks.map { s -> PlaylistStackTile(s.card { repository.imageUrl(it, ImageKind.THUMB, 400) != null || repository.backdropUrl(it) != null || repository.imageUrl(it, ImageKind.PRIMARY, 400) != null }, s) }
-    }
+    fun tile(s: PlaylistStack) = PlaylistStackTile(s.card { repository.imageUrl(it, ImageKind.THUMB, 400) != null || repository.backdropUrl(it) != null || repository.imageUrl(it, ImageKind.PRIMARY, 400) != null }, s)
+    val tiles = remember(stacks) { stacks.map(::tile) }
+    val underWay = remember(stacks) { PlaylistStacks.underWay(stacks, dev.nitrate.android.nowMs()).map(::tile) }
     val playVersion: (PlaylistVersion) -> Unit = { v ->
         val next = v.carryOn
         if (next != null && onPlayFrom != null) onPlayFrom(v.playlist, next) else onPlay(v.playlist)
@@ -183,12 +185,15 @@ fun PlaylistsLibrary(
         runCatching { pageFocus.requestFocus() }
     }
     PlaylistsFrame(
-        repository, library.name, tiles, view, pageFocus, backFocus, backTo, onOptions = { showOptions = true },
+        repository, library.name, tiles, underWay, view, pageFocus, backFocus, backTo, onOptions = { showOptions = true },
         onOpen = { t -> if (t.stack.several) opened = t.stack.front.playlist.id else onOpen(t.stack.front.playlist) },
         onPlay = { t -> playVersion(t.stack.front) },
     )
     if (showOptions) PlaylistViewOptions(view, save) { showOptions = false }
 }
+
+/** The place in front is in the row "Continue your playlists", not a group (no tag has this name). */
+private const val UNDER_WAY = "\u0000under-way"
 
 /** A stack and the card it's drawn as. */
 private class PlaylistStackTile(val card: MediaItem, val stack: PlaylistStack)
@@ -203,6 +208,8 @@ private fun PlaylistsFrame(
     repository: MediaServer,
     name: String,
     items: List<PlaylistStackTile>,
+    /** "Continue your playlists", the row the page begins with: each playlist being watched, the last played first. */
+    underWay: List<PlaylistStackTile>,
     view: PlaylistLibraryView,
     first: FocusRequester,
     /** Takes focus on the tile holding the playlist [backTo] (back from its stack's versions). */
@@ -218,25 +225,51 @@ private fun PlaylistsFrame(
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     // The tile in front (its group and place): kept as focus goes to the buttons, so the words stay.
-    var chosen by remember(view.groupByTag) { mutableStateOf<Pair<String?, Int>>(null to 0) }
-    val group = groups.firstOrNull { it.name == chosen.first } ?: groups.firstOrNull()
-    val list = group?.items ?: items
+    var picked by remember(view.groupByTag) { mutableStateOf<Pair<String?, Int>?>(null) }
+    val chosen = picked?.takeIf { it.first != UNDER_WAY || underWay.isNotEmpty() } ?: ((if (underWay.isNotEmpty()) UNDER_WAY else groups.firstOrNull()?.name) to 0)
+    val group = groups.firstOrNull { it.name == chosen.first }
+    val list = if (chosen.first == UNDER_WAY) underWay else group?.items ?: items
     val shown = list.getOrNull(chosen.second.coerceIn(0, maxOf(list.lastIndex, 0)))
     var choosingGroup by remember { mutableStateOf(false) }
     val inFront = remember { FocusRequester() }
+
+    // The row can come after the tiles (what's in each playlist is read once they're listed): the page then
+    // still begins with it, unless the user has moved on by then.
+    val rowFirst = remember { FocusRequester() }
+    var onTiles by remember { mutableStateOf(false) }
+    val rowFromTheStart = remember { underWay.isNotEmpty() }
+    LaunchedEffect(underWay.isNotEmpty()) {
+        if (underWay.isEmpty() || rowFromTheStart || backTo != null) return@LaunchedEffect
+        if (picked != null && (picked?.second != 0 || picked?.first != groups.firstOrNull()?.name)) return@LaunchedEffect
+        grid.scrollToItem(0)
+        if (onTiles) repeat(10) { if (runCatching { rowFirst.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(32) }
+    }
+    // A card in the row stops short of its edges, where a focused one would be cut.
+    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { SteadyPostersSide.toPx() }
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    val rowEdges = remember(edge) {
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = when {
+                offset < edge -> offset - edge
+                offset + size > containerSize - edge -> offset + size - containerSize + edge
+                else -> 0f
+            }
+        }
+    }
+    val rowItems = if (underWay.isEmpty()) 0 else 1
 
     val firstTiles = remember(groups) { groups.map { FocusRequester() } }
     fun jumpTo(to: Int) {
         val g = to.coerceIn(0, maxOf(groups.lastIndex, 0))
         if (groups.isEmpty()) return
         scope.launch {
-            grid.scrollToItem(groups.take(g).sumOf { it.items.size + 1 })
+            grid.scrollToItem(rowItems + groups.take(g).sumOf { it.items.size + 1 })
             repeat(10) { if (runCatching { firstTiles[g].requestFocus() }.getOrDefault(false)) return@launch; kotlinx.coroutines.delay(32) }
         }
     }
     LaunchedEffect(backTo) {
         val at = items.indexOfFirst { t -> backTo != null && t.stack.holds(backTo) }
-        if (at >= 0 && !view.groupByTag) grid.scrollToItem(at)
+        if (at >= 0 && !view.groupByTag) grid.scrollToItem(rowItems + at)
     }
     // Back goes to the first tile holding it (one with several tags is in each group).
     val backKey = remember(items, groups, backTo) {
@@ -274,18 +307,44 @@ private fun PlaylistsFrame(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier.weight(1f).fillMaxHeight().then(if (items.isNotEmpty()) Modifier.focusRequester(first).focusGroup() else Modifier).onPreviewKeyEvent { event ->
+                modifier = Modifier.weight(1f).fillMaxHeight().onFocusChanged { onTiles = it.hasFocus }.then(if (items.isNotEmpty()) Modifier.focusRequester(first).focusGroup() else Modifier).onPreviewKeyEvent { event ->
                     val by = when (event.key) { Key.MediaFastForward -> 1; Key.MediaRewind -> -1; else -> 0 }
-                    if (by == 0 || group == null) return@onPreviewKeyEvent false
-                    if (event.type == KeyEventType.KeyUp) jumpTo(groups.indexOf(group) + by)
+                    if (by == 0 || groups.isEmpty()) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyUp) jumpTo(groups.indexOf(group) + by) // from the row above them (-1), the first
                     true
                 },
             ) {
-                if (view.groupByTag) groupedItems(groups, repository, view, onOpen, onPlay, firstTiles, back, backKey, inFront, chosen) { g, index -> chosen = g to index }
+                if (underWay.isNotEmpty()) item(key = "under-way", span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        Text(dev.nitrate.core.words.words("row_continue_playlists").text(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val across = if (view.image == PlaylistTileImage.WIDE) 3 else 4
+                            // As wide as the tiles under it; the row runs a little past them each side, so a focused tile's edge isn't cut.
+                            val tileWidth = (maxWidth - 20.dp * (across - 1)) / across
+                            CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides rowEdges) {
+                                androidx.compose.foundation.lazy.LazyRow(
+                                    Modifier.requiredWidth(maxWidth + SteadyPostersSide * 2),
+                                    contentPadding = PaddingValues(horizontal = SteadyPostersSide), horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                ) {
+                                    items(underWay.size, key = { underWay[it].card.id }) { i ->
+                                        PlaylistTile(
+                                            underWay[i], repository, view, onOpen, onPlay,
+                                            Modifier.width(tileWidth).then(if (i == 0) Modifier.focusRequester(rowFirst) else Modifier)
+                                                .then(if (chosen == UNDER_WAY to i) Modifier.focusRequester(inFront) else Modifier).onFocusChanged { if (it.hasFocus) picked = UNDER_WAY to i },
+                                            carryingOn = true,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (!view.groupByTag) Text(stringResource(R.string.playlists_library_all), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
+                    }
+                }
+                if (view.groupByTag) groupedItems(groups, repository, view, onOpen, onPlay, firstTiles, back, backKey, inFront, chosen) { g, index -> picked = g to index }
                 else items(items.size, key = { items[it].card.id }) { i ->
                     PlaylistTile(
                         items[i], repository, view, onOpen, onPlay,
-                        Modifier.then(if (backKey == null to i) Modifier.focusRequester(back) else Modifier).then(if (chosen.second == i) Modifier.focusRequester(inFront) else Modifier).onFocusChanged { if (it.hasFocus) chosen = null to i },
+                        Modifier.then(if (backKey == null to i) Modifier.focusRequester(back) else Modifier).then(if (chosen == null to i) Modifier.focusRequester(inFront) else Modifier).onFocusChanged { if (it.hasFocus) picked = null to i },
                     )
                 }
             }
@@ -317,7 +376,7 @@ private fun PlaylistWords(stack: PlaylistStack, progress: PlaylistProgress) {
         Text(stack.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val watching = stack.watching
         when {
-            stack.several && watching != null -> Text(stringResource(R.string.playlists_library_watching, watching.name), style = MaterialTheme.typography.titleSmall, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            watching != null && watching.name != stack.name -> Text(stringResource(R.string.playlists_library_watching, watching.name), style = MaterialTheme.typography.titleSmall, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
             stack.several -> Text(pluralStringResource(R.plurals.playlists_library_versions, stack.versions.size, stack.versions.size), style = MaterialTheme.typography.titleSmall, color = quiet)
             else -> sizeOf(stack.front)?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = quiet) }
         }
@@ -457,13 +516,16 @@ private fun PlaylistTile(
     onOpen: (PlaylistStackTile) -> Unit,
     onPlay: (PlaylistStackTile) -> Unit,
     modifier: Modifier = Modifier,
+    /** In "Continue your playlists": which version it is and what's next, in place of how much is in it. */
+    carryingOn: Boolean = false,
 ) {
     val item = tile.card
     val stack = tile.stack
     val wide = view.image == PlaylistTileImage.WIDE
     val versions = if (stack.several) pluralStringResource(R.plurals.playlists_library_versions, stack.versions.size, stack.versions.size) else null
     val status = stack.watching?.status.takeIf { view.progress != PlaylistProgress.NONE }
-    val said = listOfNotNull(item.spokenTitle, versions, status?.line?.text()).joinToString(", ")
+    val next = if (!carryingOn) null else listOfNotNull(stack.front.name.takeIf { it != stack.name }, stack.front.carryOn?.let { dev.nitrate.core.recap.CatchUps.short(it).text() }).joinToString("  ·  ")
+    val said = listOfNotNull(item.spokenTitle, versions, next, status?.line?.text()).joinToString(", ")
     Column(modifier.fillMaxWidth()) {
         // The card behind keeps its room on every tile, so a row's pictures line up.
         Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().height(5.dp).then(if (stack.several) Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f), RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)) else Modifier))
@@ -494,7 +556,7 @@ private fun PlaylistTile(
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
         )
         val under = listOfNotNull(
-            versions ?: stack.front.entries?.size?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.playlists_library_titles, it, it) },
+            next ?: versions ?: stack.front.entries?.size?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.playlists_library_titles, it, it) },
             status?.takeIf { view.progress == PlaylistProgress.COUNT }?.line?.text(),
         ).joinToString("  ·  ")
         // Its room is kept while what's in them is being read.

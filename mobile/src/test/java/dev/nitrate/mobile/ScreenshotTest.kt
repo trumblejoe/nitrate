@@ -1862,10 +1862,11 @@ class ScreenshotTest {
 
     /** A video playlist's page: how much is watched, Continue from where it was left, the entry you're up to marked NEXT. */
     /** The Playlists page: versions of one series share a tile, what carries on is first; and what View options hides. */
-    private fun playlists(name: String, view: dev.nitrate.core.rows.PlaylistLibraryView = dev.nitrate.core.rows.PlaylistLibraryView(), wholeScreen: Boolean = false, act: () -> Unit = {}, page: @Composable (AppActions) -> Unit = { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-playlists") }) {
+    private fun playlists(name: String, view: dev.nitrate.core.rows.PlaylistLibraryView = dev.nitrate.core.rows.PlaylistLibraryView(), wholeScreen: Boolean = false, several: Boolean = false, act: () -> Unit = {}, page: @Composable (AppActions) -> Unit = { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-playlists") }) {
         val server = dev.nitrate.testing.PlaylistsServer()
         shoot(name, server = server, wholeScreen = wholeScreen, act = act, setup = { c ->
             c.displaySettings.saveView("user-1", "library/lib-playlists", view)
+            if (several) for ((list, title) in listOf("reel-all" to "reel4", "rainy" to "m3")) { c.playlists.stoppedOffline(list, title, 6_000_000, 6_000_000, played = true); Thread.sleep(3) }
             c.playlists.markUpTo("booth-timeline", "saga11", true)
             c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
         }, content = page)
@@ -1875,7 +1876,12 @@ class ScreenshotTest {
         check(saysAny("3 versions") && saysAny("You are watching: Sacred Timeline") && saysAny("3 of 8 watched")) { "what carries on, and the stacks" }
         check(!saysAny("Release Order")) { "versions aren't tiles of their own" }
     }
-    @Test @Config(qualifiers = "w1280dp-h800dp-night-xhdpi") fun playlistStacksTablet() = playlists("tablet-playlists")
+    @Test fun playlistsUnderWayRow() = playlists("phone-playlists-under-way", several = true).also {
+        check(saysAny("Continue your playlists") && saysAny("All playlists") && saysAny("You are watching: Sacred Timeline")) { "every playlist being watched, in a row first" }
+        compose.onAllNodesWithText("Continue your playlists").onFirst().assertIsDisplayed()
+        check(compose.onAllNodesWithText("Rainy day").fetchSemanticsNodes().size >= 2) { "the next one shows at the edge" }
+    }
+    @Test @Config(qualifiers = "w1280dp-h800dp-night-xhdpi") fun playlistStacksTablet() = playlists("tablet-playlists", several = true)
     @Test fun playlistVersions() = playlists("phone-playlist-versions") { dev.nitrate.mobile.ui.PlaylistVersionsScreen(it, "lib-playlists", "booth-release") }.also {
         check(saysAny("Leaves out 4 films. In the order the story happens.") && saysAny("Not started")) { "how each differs and how far through it is" }
     }

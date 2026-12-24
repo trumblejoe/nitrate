@@ -3,6 +3,7 @@ package dev.nitrate.mobile.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,11 +15,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,9 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,8 +73,10 @@ import dev.nitrate.core.playlists.PlaylistVersion
 import dev.nitrate.core.recap.CatchUps
 import dev.nitrate.core.rows.PlaylistLibraryView
 import dev.nitrate.core.rows.PlaylistProgress
+import dev.nitrate.core.words.words
 import dev.nitrate.mobile.ui.res.*
 import dev.nitrate.showviews.look.LookColours
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -103,7 +112,7 @@ private fun AppActions.carryOn(version: PlaylistVersion) {
 }
 
 /**
- * The Playlists library: what carries on first, then a tile for each playlist, those that are versions of one
+ * The Playlists library: those being watched first ("Continue your playlists"), then a tile for each playlist, those that are versions of one
  * series sharing a stacked one, which opens its versions ([PlaylistVersionsScreen]).
  */
 @Composable
@@ -114,15 +123,23 @@ internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boo
     LaunchedEffect(state.sort) { vm.loadAll() }
     val view = playlistsView(actions, library.id)
     val stacks = playlistStacks(actions, library.id, state, view)
-    val under = stacks.filter { it.watching != null }.maxByOrNull { it.watching?.lastPlayedMs ?: 0L }
+    val under = remember(stacks) { PlaylistStacks.underWay(stacks, dev.nitrate.android.nowMs()) }
+    val grid = rememberLazyGridState()
+    // The row can come after the tiles (what's in each is read once they're listed), and the grid would keep
+    // to the first tile: until the page is scrolled, it's shown from its top.
+    val placed = remember { grid.firstVisibleItemIndex > 0 || under.isNotEmpty() }
+    var scrolled by remember { mutableStateOf(placed) }
+    LaunchedEffect(grid) { snapshotFlow { grid.isScrollInProgress }.first { it }; scrolled = true }
+    LaunchedEffect(under.isNotEmpty()) { if (under.isNotEmpty() && !scrolled) grid.scrollToItem(0) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
+        state = grid,
         contentPadding = screenListPadding(),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        if (under != null) item(key = "carry-on", span = { GridItemSpan(maxLineSpan) }) { CarryOnCard(actions, under, view.progress) }
+        if (under.isNotEmpty()) item(key = "carry-on", span = { GridItemSpan(maxLineSpan) }) { CarryOnRow(actions, under, view.progress) }
         items(stacks, key = { it.versions.minOf { v -> v.playlist.id } }) { stack ->
             StackTile(actions.server, stack, view.progress) {
                 if (stack.several) actions.nav.navigate(PlaylistVersionsRoute(library.id, stack.front.playlist.id)) else actions.open(stack.front.playlist)
@@ -136,19 +153,39 @@ internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boo
 private fun artOf(server: MediaServer, version: PlaylistVersion): String? =
     server.backdropUrl(LookPages.listArt(version.playlist, version.entries.orEmpty(), version.carryOn) { server.backdropUrl(it) != null })
 
-/** The playlist sat in last, over its artwork, with Continue as the page's one bright button. */
+/** "Continue your playlists": the last one played the page's width when it's the only one, else a row to swipe through. */
 @Composable
-private fun CarryOnCard(actions: AppActions, stack: PlaylistStack, progress: PlaylistProgress) {
+private fun CarryOnRow(actions: AppActions, under: List<PlaylistStack>, progress: PlaylistProgress) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(words("row_continue_playlists").text(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val room = maxWidth
+            if (under.size == 1) CarryOnCard(actions, under.single(), progress, Modifier.fillMaxWidth())
+            // The next card shows at the edge, so there's plainly more; the row runs to the screen's edges.
+            else LazyRow(Modifier.requiredWidth(room + ScreenPadding * 2), contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(under, key = { it.front.playlist.id }) { CarryOnCard(actions, it, progress, Modifier.width(minOf(320.dp, room * 0.86f))) }
+            }
+        }
+        Text(stringResource(Res.string.playlists_page_all), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** A playlist being watched, over its artwork, with Continue; a tap elsewhere on it opens the playlist. */
+@Composable
+private fun CarryOnCard(actions: AppActions, stack: PlaylistStack, progress: PlaylistProgress, modifier: Modifier) {
     val version = stack.watching ?: return
     val next = version.carryOn ?: return
     AlwaysDark {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LookColours.ButtonGlass)) {
+        Box(modifier.clip(RoundedCornerShape(16.dp)).background(LookColours.ButtonGlass).pressable({ actions.open(version.playlist) })) {
             artOf(actions.server, version)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize()) }
             // Dark only where the words are.
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.1f to Color.Transparent, 0.8f to Color.Black.copy(alpha = 0.85f))))
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 96.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stack.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (stack.several) Text(stringResource(Res.string.playlists_page_watching, version.name), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // A line on every card, so a row's cards are one height.
+                val which = if (version.name != stack.name) stringResource(Res.string.playlists_page_watching, version.name)
+                else version.entries.orEmpty().size.let { pluralStringResource(Res.plurals.playlists_page_titles, it, it) }
+                Text(which, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (progress != PlaylistProgress.NONE) version.status?.let { st ->
                     if (progress == PlaylistProgress.BAR) ProgressLine(st.share, Modifier.fillMaxWidth().padding(vertical = 4.dp))
                     Text(st.line.text(), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))

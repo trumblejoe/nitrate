@@ -69,6 +69,14 @@ object PlaylistStacks {
         return playlists.indices.groupBy { stack[it] }.toList().sortedBy { it.first }.map { (_, members) -> stackOf(members.map { playlists[it] }, contents) }
     }
 
+    /**
+     * The versions being watched, each on its own under its stack's name, the last played first: what the page
+     * begins with. As Home's "Continue your playlists": played from lately ([PlaylistPlaces.ACTIVE_MS]) and not finished.
+     */
+    fun underWay(stacks: List<PlaylistStack>, nowMs: Long, max: Int = 12): List<PlaylistStack> =
+        stacks.flatMap { s -> s.versions.filter { it.carryOn != null && (it.lastPlayedMs ?: 0L) >= nowMs - PlaylistPlaces.ACTIVE_MS }.map { PlaylistStack(s.name, listOf(it)) } }
+            .sortedByDescending { it.front.lastPlayedMs ?: 0L }.take(max)
+
     private fun together(baseA: String, baseB: String, firstA: String, firstB: String, a: Set<String>?, b: Set<String>?): Boolean {
         val sameName = baseA.isNotEmpty() && baseA == baseB
         // Not read yet: by their names alone.

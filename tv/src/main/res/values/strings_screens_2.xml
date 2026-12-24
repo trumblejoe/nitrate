@@ -239,6 +239,7 @@
     <string name="playlists_library_progress">Progress</string>
     <string name="playlists_library_group_by_tag">Group by tag</string>
     <string name="playlists_library_untagged_note">Untagged playlists go under \"%1$s\"</string>
+    <string name="playlists_library_all">All playlists</string>
     <string name="playlists_library_continue">Continue %1$s</string>
     <string name="playlists_library_watching">You are watching: %1$s</string>
     <string name="playlists_library_not_started">Not started</string>

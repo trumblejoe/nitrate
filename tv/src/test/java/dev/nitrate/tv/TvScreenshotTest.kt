@@ -6712,11 +6712,12 @@ class TvScreenshotTest {
         settle(800); press("right"); settle(600)
     }
     /** The Playlists page with real contents: versions of one series stacked, a stack opened, and progress hidden. */
-    private fun playlistStacks(name: String, view: dev.nitrate.core.rows.PlaylistLibraryView = dev.nitrate.core.rows.PlaylistLibraryView(), played: MutableList<String> = mutableListOf(), opened: MutableList<String> = mutableListOf(), prefs: DisplayPrefs = rowsHome, act: () -> Unit) {
+    private fun playlistStacks(name: String, view: dev.nitrate.core.rows.PlaylistLibraryView = dev.nitrate.core.rows.PlaylistLibraryView(), played: MutableList<String> = mutableListOf(), opened: MutableList<String> = mutableListOf(), prefs: DisplayPrefs = rowsHome, several: Boolean = false, act: () -> Unit) {
         val server = dev.nitrate.testing.PlaylistsServer()
         shoot("tv-playlist-stacks-$name", server = server, setup = { c ->
             c.displaySettings.savePrefs("user-1", prefs)
             c.displaySettings.saveView("user-1", "library/lib-playlists", view)
+            if (several) for ((list, title) in listOf("reel-all" to "reel4", "booth-release" to "saga1", "rainy" to "m3")) { c.playlists.stoppedOffline(list, title, 6_000_000, 6_000_000, played = true); Thread.sleep(3) }
             c.playlists.markUpTo("booth-timeline", "saga11", true)
             c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
         }, act = act) { c ->
@@ -6739,10 +6740,29 @@ class TvScreenshotTest {
             check(shows("You are watching: Sacred Timeline")) { "Right goes back to the tile the buttons are about" }
         }
     }
+    /** The page begins with every playlist being watched, the last played first, wherever it is in the library. */
+    @Test fun playlistsUnderWayRow() {
+        val opened = mutableListOf<String>()
+        val played = mutableListOf<String>()
+        playlistStacks("under-way", played = played, opened = opened, several = true) {
+            check(shows("Continue your playlists") && shows("All playlists")) { "the row, then the rest" }
+            check(shows("You are watching: Sacred Timeline")) { "opens on the one played last" }
+            press("right"); settle(300)
+            check(shows("Rainy day")) { "then the one before it" }
+            press("right"); settle(300)
+            check(shows("You are watching: Release Order")) { "another version of the same series is there on its own" }
+            press("ok"); settle(300)
+            check(opened == listOf("booth-release")) { "OK opens that playlist: $opened" }
+            press("right"); settle(500); check(shows("You are watching: Complete")) { "the row goes on past the screen's edge" }
+            press("left"); press("left"); press("left"); settle(300); press("left"); settle(300); press("ok"); settle(300)
+            check(played == listOf("booth-timeline/saga9")) { "Continue under the words: $played" }
+            press("right"); settle(500)
+        }
+    }
     @Test fun playlistStackOpened() {
         val opened = mutableListOf<String>()
         playlistStacks("versions", opened = opened) {
-            press("ok"); settle(1_000)
+            press("down"); settle(500); press("ok"); settle(1_000)
             check(shows("Leaves out 4 films. In the order the story happens.")) { "says how each version differs" }
             check(shows("3 of 8 watched") && shows("Not started")) { "and how far through each is" }
             press("down"); settle(300); press("ok"); settle(300)
@@ -6754,7 +6774,7 @@ class TvScreenshotTest {
     }
     @Test fun playlistStacksProgressHidden() = playlistStacks("no-progress", dev.nitrate.core.rows.PlaylistLibraryView(progress = dev.nitrate.core.rows.PlaylistProgress.NONE)) {
         check(!shows("3 of 8 watched")) { "no progress in the words" }
-        press("ok"); settle(1_000)
+        press("down"); settle(500); press("ok"); settle(1_000)
         check(shows("Sacred Timeline") && !shows("3 of 8 watched") && !shows("Not started")) { "nor on the versions" }
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }; settle(1_000)
     }

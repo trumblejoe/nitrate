@@ -333,6 +333,7 @@
     <string name="library_screens_no_collections">No collections on this server yet.</string>
     <string name="library_screens_no_music_playlists">No music playlists yet.</string>
     <string name="playlists_page_watching">You are watching: %1$s</string>
+    <string name="playlists_page_all">All playlists</string>
     <string name="playlists_page_continue">Continue %1$s</string>
     <string name="playlists_page_not_started">Not started</string>
     <string name="playlists_page_options">View options</string>
