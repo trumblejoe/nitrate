@@ -71,8 +71,8 @@ between groups, never the same gap everywhere.
 - One bright button per page: the main action (Resume or Play). Everything else is dark glass
   (`ButtonGlass`), never see-through, so it reads over any artwork.
 - Round, icon-only buttons only for what everyone knows by its mark: More, Watched, Favourite, Download,
-  From start, Shuffle, Play on (the TV mark) and an episode's previous and next (the arrows either side of its
-  title), on every look, Classic too (lit when on). Their names are still spoken, and whether they're on. Trailer
+  From start, Shuffle, Play on (the TV mark) and an episode's previous and next (the arrows, a
+  pair after its title so the title keeps the left edge; one each side where the page is centred), on every look, Classic too (lit when on). Their names are still spoken, and whether they're on. Trailer
   and Play in order keep their names.
 - What the bright button starts says what it needs beside its name: the time left, or for a show when what it
   starts would end ("Play S2:E4 · Ends 8:32 PM"), never a line of its own under the buttons.

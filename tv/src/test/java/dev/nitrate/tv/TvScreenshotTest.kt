@@ -3300,6 +3300,13 @@ class TvScreenshotTest {
     @Test fun detailsArtworkEpisode() {
         artworkSerif("tv-details-artwork-episode", "s1e2")
         startsWithUnderTheButtons("Play")
+        // The name starts where the words under it do, both arrows after it.
+        fun box(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m).onFirst().fetchSemanticsNode().boundsInRoot
+        val title = box(androidx.compose.ui.test.hasText("Episode title 2"))
+        val previous = box(androidx.compose.ui.test.hasContentDescription("Previous episode: S1:E1"))
+        val next = box(androidx.compose.ui.test.hasContentDescription("Next episode: S1:E3"))
+        check(kotlin.math.abs(title.left - box(androidx.compose.ui.test.hasText("Directed by", substring = true)).left) < 3f) { "the title starts at ${title.left}" }
+        check(title.right < previous.left && previous.right < next.left) { "title to ${title.right}, previous from ${previous.left}, next from ${next.left}" }
     }
     @Test fun detailsArtworkFilm() {
         artworkSerif("tv-details-artwork-film", "m1")

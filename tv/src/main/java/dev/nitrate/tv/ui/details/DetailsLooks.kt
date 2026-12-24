@@ -378,7 +378,7 @@ internal val ButtonGap = 12.dp
 /** Every button's height, Play's included. */
 private val ButtonHeight = 48.dp
 
-/** The arrows either side of an episode's title: smaller than the page's buttons, so the title leads. */
+/** The previous and next arrows beside an episode's title: smaller than the page's buttons, so the title leads. */
 private val NeighbourSize = 40.dp
 
 /** How far the words stand from what there is to do under them: more than between any two lines of words. */
@@ -461,11 +461,16 @@ private class LookParts(
         }
         val own = item.kind != ItemKind.EPISODE && season == null
         if (item.kind != ItemKind.EPISODE) { LookTitle(item, name, style.title, repository.logoUrl(item).takeIf { own }, studio, item.tagline?.takeIf { prefs.tagline && own }); return }
-        // An episode: the ones either side beside its name, so moving through a season turns pages.
+        // An episode: the ones either side as a pair after its name, so moving through a season turns pages and the
+        // name starts on the edge every other line does. Centred (the letterbox), one each side keeps it in the middle.
         val (before, after) = if (prefs.shows(DetailsPart.NEIGHBOURS)) DetailsFacts.neighbours(item, state.allEpisodes) else null to null
+        val previous = @Composable { before?.let { b -> RoundAction(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.details_looks_previous_episode, DetailsFacts.label(b).text()), size = NeighbourSize) { onOpen(b) } }; Unit }
+        val centred = LocalCentred.current
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            before?.let { b -> RoundAction(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.details_looks_previous_episode, DetailsFacts.label(b).text()), size = NeighbourSize) { onOpen(b) } }
+            if (centred) previous()
             Box(Modifier.weight(1f, fill = false)) { LookTitle(item, name, style.title, null, studio, null) }
+            if (!centred && (before != null || after != null)) Spacer(Modifier.width(4.dp))
+            if (!centred) previous()
             after?.let { a -> RoundAction(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.details_looks_next_episode, DetailsFacts.label(a).text()), size = NeighbourSize) { onOpen(a) } }
         }
     }
