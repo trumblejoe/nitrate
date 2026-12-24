@@ -57,6 +57,31 @@ class DetailsCacheTest {
         }
     }
 
+    /** A show's page counts a double episode as two, reading the show's episodes once, and keeps count when marks change. */
+    @Test
+    fun aShowsSeasonsCountADoubleEpisodeAsTwo() = runBlocking {
+        val fake = FakeServer()
+        val show = fake.allEpisodes("series-1").first().seriesId!!
+        var asked = 0
+        var states = emptyMap<String, dev.nitrate.core.model.UserState>()
+        val server = object : MediaServer by fake {
+            // Season 2's first file holds episodes 1 and 2 (the server counts six files, three watched).
+            override suspend fun allEpisodes(seriesId: String): List<MediaItem> {
+                asked++
+                return fake.allEpisodes(seriesId).filter { it.id != "s2e2" }.map { if (it.id == "s2e1") it.copy(indexNumberEnd = 2) else it }
+            }
+            override suspend fun userStates(ids: List<String>) = states
+        }
+        val vm = DetailsViewModel(server, show, null, cache = null)
+        fun season2() = vm.state.value.seasons.firstOrNull { it.id == "season-2" }?.let { dev.nitrate.core.details.ShowPages.watched(it) }
+        withTimeout(5_000) { vm.state.first { it.similar.isNotEmpty() } }
+        assertEquals(3 to 6, season2())
+        assertEquals(1, asked)
+        states = mapOf("s2e1" to dev.nitrate.core.model.UserState(played = false))
+        vm.refresh()
+        withTimeout(5_000) { while (season2() != 1 to 6) kotlinx.coroutines.delay(20) }
+    }
+
     /**
      * Coming back to a film page (from the player): only the title and the marks of what the page shows
      * are asked for, never its collection or similar titles again.

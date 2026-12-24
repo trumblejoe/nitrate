@@ -1,13 +1,10 @@
 package dev.nitrate.devicecheck
 
 import android.app.Instrumentation
-import android.os.Build
 import android.util.Log
 import android.view.KeyEvent
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.StaleObjectException
-import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import java.io.File
 import kotlin.math.abs
@@ -15,25 +12,11 @@ import kotlin.math.abs
 /** Someone is using the TV: the checks stop at once and leave it to them. */
 class TvInUse(other: String) : Exception("Another app came to the front ($other)")
 
-/** Nitrate isn't running any more. */
-class AppGone : Exception("Nitrate closed")
-
 /** Nitrate ([app], its id) worked from outside, as a person with the remote would. */
-class Remote(private val app: String, private val instrumentation: Instrumentation, private val folder: File) {
-    private val device = UiDevice.getInstance(instrumentation)
-    private var pictures = 0
+class Remote(app: String, instrumentation: Instrumentation, folder: File) : Screen(app, instrumentation, folder) {
+    override fun open() = open(null)
 
-    init {
-        // Artwork that drifts and a player's clock never let the screen go idle: read it as it is.
-        Configurator.getInstance().waitForIdleTimeout = 0
-        Configurator.getInstance().waitForSelectorTimeout = 0
-    }
-
-    fun shell(command: String): String = device.executeShellCommand(command)
-
-    fun pid(): String = shell("pidof $app").trim()
-
-    fun open(link: String? = null) {
+    fun open(link: String?) {
         shell("am start -W -n $app/dev.nitrate.tv.MainActivity" + if (link == null) " -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER" else " -a android.intent.action.VIEW -d $link")
         waitFor(10_000) { openActivity() == app }
     }
@@ -88,11 +71,6 @@ class Remote(private val app: String, private val instrumentation: Instrumentati
     private fun openActivity(): String? =
         Regex("ResumedActivity[:=].*? ([A-Za-z0-9_.]+)/").find(shell("dumpsys activity activities"))?.groupValues?.get(1)
 
-    fun shows(words: String): Boolean {
-        fresh()
-        return device.hasObject(By.pkg(app).textContains(words)) || device.hasObject(By.pkg(app).descContains(words))
-    }
-
     /** What has focus, in its own words ("" when it has none), or null when nothing does. */
     fun focus(ms: Long = 2_500): String? {
         var found: String? = null
@@ -103,13 +81,6 @@ class Remote(private val app: String, private val instrumentation: Instrumentati
         }
         Log.i("NitrateChecks", "Focus: ${found?.let { "\"$it\"" } ?: "nowhere"}")
         return found
-    }
-
-    /** Android answers from a saved copy of the screen that can be a key press behind: this has it look again. */
-    private fun fresh() {
-        val automation = instrumentation.uiAutomation
-        // Before Android 14, setting the service's own details again is what empties the copy.
-        if (Build.VERSION.SDK_INT >= 34) automation.clearCache() else automation.serviceInfo = automation.serviceInfo
     }
 
     /**
@@ -157,24 +128,6 @@ class Remote(private val app: String, private val instrumentation: Instrumentati
         Thread.sleep(800)
         // Where Enter went to the on-screen keyboard instead, Back puts it away.
         if (open()) back()
-    }
-
-    /** What's on screen, as a file: for working out why a check failed. */
-    fun screen(name: String) = device.dumpWindowHierarchy(File(folder, name))
-
-    fun picture(name: String): String {
-        val file = "%02d-%s.png".format(++pictures, name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-'))
-        device.takeScreenshot(File(folder, file), 0.5f, 80)
-        return file
-    }
-
-    fun waitFor(ms: Long, ready: () -> Boolean): Boolean {
-        val until = System.currentTimeMillis() + ms
-        while (true) {
-            if (runCatching(ready).getOrDefault(false)) return true
-            if (System.currentTimeMillis() > until) return false
-            Thread.sleep(200)
-        }
     }
 
     private fun wordsOf(o: UiObject2): String = listOfNotNull(o.contentDescription, o.text).firstOrNull { it.isNotBlank() }

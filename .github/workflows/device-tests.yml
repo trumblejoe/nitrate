@@ -1,5 +1,5 @@
-# The checks that drive the TV app with the remote's keys (docs/features/device-tests.md). Each night, when
-# main has changed, a whole run on an emulator against tools/live-server.sh's Jellyfin (pages, focus,
+# The checks that drive the TV app with the remote's keys and the phone app by touch
+# (docs/features/device-tests.md). Each night, when main has changed, a whole run of each on an emulator against tools/live-server.sh's Jellyfin (pages, focus,
 # search, crashes); a change to the checks themselves is tried on any branch, the PC's script on Windows
 # too. What passes on main goes onto the fixed "device-tests" release, from where the owner's PC runs the
 # same checks on the real Fire TV when asked to (what an emulator can't say: decoders, HDR, speed).
@@ -14,6 +14,8 @@ on:
     paths:
       - 'devicecheck/**'
       - 'tv/src/main/java/dev/nitrate/tv/DeviceCheckDoor.kt'
+      - 'mobile/src/main/java/dev/nitrate/mobile/DeviceCheckDoor.kt'
+      - 'core-android/src/main/java/dev/nitrate/android/checks/**'
       - 'tools/device-tests/**'
       - '.github/workflows/device-tests.yml'
 permissions:
@@ -64,10 +66,11 @@ jobs:
         if: steps.new.outputs.go == 'true'
         run: |
           # A version above every release's, so no update is offered over the checks.
-          NITRATE_VERSION_CODE=9999999 ./gradlew :tv:assembleRelease --console=plain
+          NITRATE_VERSION_CODE=9999999 ./gradlew :tv:assembleRelease :mobile:assembleRelease --console=plain
           ./gradlew :devicecheck:assembleDebug --console=plain
           mkdir dist
           cp tv/build/outputs/apk/release/tv-release.apk dist/nitrate.apk
+          cp mobile/build/outputs/apk/release/mobile-release.apk dist/nitrate-phone.apk
           cp devicecheck/build/outputs/apk/debug/devicecheck-debug.apk dist/device-check-tests.apk
           cp tools/device-tests/nitrate-device-tests.ps1 dist/
           jq -n --arg commit "$GITHUB_SHA" --arg tests "$(sha256sum dist/device-check-tests.apk | cut -d' ' -f1)" \
@@ -116,6 +119,45 @@ jobs:
         with:
           name: emulator-results
           path: rehearsal
+
+  # The phone app's checks. Apart from the TV's, and not waited for by publish: the PC runs only the TV's.
+  phone:
+    needs: build
+    if: needs.build.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: device-tests
+          path: dist
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Jellyfin 12.4 with the test library
+        env:
+          LIVE_SECONDS: "600"
+        run: tools/live-server.sh "$RUNNER_TEMP/jellyfin"
+      - name: Emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The same phone image and hardware as baseline-profiles.yml.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          script: tools/device-tests/rehearse-phone.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-results
+          path: phone-results
 
   publish:
     needs: [script, build, emulator]

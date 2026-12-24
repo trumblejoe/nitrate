@@ -749,27 +749,30 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             } == true
             if (signedIn && !busy) {
                 openItem.value = null
-                // A home-screen widget's title: into the player, resuming, through the usual checks.
-                if (id.startsWith(PARTY_PREFIX)) {
-                    container.openParty(id.removePrefix(PARTY_PREFIX))
-                    return@LaunchedEffect
+                // In the app's own scope: taking the request restarts this effect, which would cancel what still loads.
+                scope.launch {
+                    // A home-screen widget's title: into the player, resuming, through the usual checks.
+                    if (id.startsWith(PARTY_PREFIX)) {
+                        container.openParty(id.removePrefix(PARTY_PREFIX))
+                        return@launch
+                    }
+                    if (id == OPEN_INVITES) {
+                        nav.navigate(WatchPartnersRoute)
+                        return@launch
+                    }
+                    if (id.startsWith(SCHEDULE_PREFIX)) {
+                        container.openScheduleAsk(id.removePrefix(SCHEDULE_PREFIX))
+                        return@launch
+                    }
+                    if (id.startsWith(PLAY_ITEM_PREFIX)) {
+                        runCatching { container.server.getItem(id.removePrefix(PLAY_ITEM_PREFIX)) }.getOrNull()?.let { guarded(it, false, null) }
+                        return@launch
+                    }
+                    // A new season opens its show with that season selected.
+                    val item = runCatching { container.server.getItem(id) }.getOrNull()
+                    val series = item?.seriesId
+                    if (item?.kind == ItemKind.SEASON && series != null) nav.navigate(DetailsRoute(series, seasonId = item.id)) else nav.navigate(DetailsRoute(id))
                 }
-                if (id == OPEN_INVITES) {
-                    nav.navigate(WatchPartnersRoute)
-                    return@LaunchedEffect
-                }
-                if (id.startsWith(SCHEDULE_PREFIX)) {
-                    container.openScheduleAsk(id.removePrefix(SCHEDULE_PREFIX))
-                    return@LaunchedEffect
-                }
-                if (id.startsWith(PLAY_ITEM_PREFIX)) {
-                    runCatching { container.server.getItem(id.removePrefix(PLAY_ITEM_PREFIX)) }.getOrNull()?.let { guarded(it, false, null) }
-                    return@LaunchedEffect
-                }
-                // A new season opens its show with that season selected.
-                val item = runCatching { container.server.getItem(id) }.getOrNull()
-                val series = item?.seriesId
-                if (item?.kind == ItemKind.SEASON && series != null) nav.navigate(DetailsRoute(series, seasonId = item.id)) else nav.navigate(DetailsRoute(id))
             }
         }
         // A Group Watch Session joined: its part plays (through the guards) from where this player starts, waiting for the countdown.

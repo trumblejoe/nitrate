@@ -85,6 +85,13 @@
             android:authorities="${applicationId}.carart"
             android:exported="true" />
 
+        <!-- Titles for the device checks (docs/features/device-tests.md); only the ADB shell can read it. -->
+        <provider
+            android:name=".DeviceCheckDoor"
+            android:authorities="${applicationId}.devicecheck"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
         <!-- Casting goes to Jellyfin's own Chromecast receiver app. -->
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"

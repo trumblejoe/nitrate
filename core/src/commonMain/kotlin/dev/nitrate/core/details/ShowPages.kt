@@ -29,6 +29,21 @@ object ShowPages {
         return (if (target.user.positionMs > 0 && !target.user.played) "Continue " else "Play ") + where
     }
 
+    /**
+     * [seasons] with their counts taken from the show's own episodes ([episodes], all of them): the server
+     * counts files, so a double episode would be one ("8 of 9 watched" on episode 10). A season none of
+     * them belongs to (or all of them, before the episodes are known) keeps the server's counts.
+     */
+    fun counted(seasons: List<MediaItem>, episodes: List<MediaItem>): List<MediaItem> {
+        if (episodes.isEmpty()) return seasons
+        val bySeason = episodes.groupBy { it.seasonId }
+        return seasons.map { season ->
+            val (seen, total) = DetailsFacts.counts(bySeason[season.id].orEmpty())
+            if (total == 0) season
+            else season.copy(childCount = total, user = season.user.copy(played = seen == total, unplayedCount = total - seen))
+        }
+    }
+
     /** Episodes watched in [season], of how many (null: the server didn't say how many it holds). */
     fun watched(season: MediaItem): Pair<Int, Int>? {
         val total = season.childCount ?: return null

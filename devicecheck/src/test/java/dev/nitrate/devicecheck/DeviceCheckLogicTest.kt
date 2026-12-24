@@ -8,12 +8,17 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class DeviceCheckLogicTest {
     /** The words looked for on screen are the ones the TV app shows. */
-    @Test fun screenWordsAreTheAppsOwn() {
-        val shown = File("../tv/src/main/res/values").listFiles { f -> f.name.startsWith("strings") }!!.flatMap { file ->
+    @Test fun screenWordsAreTheAppsOwn() = areTheAppsOwn(ScreenWords.entries, "../tv/src/main/res/values")
+
+    @Test fun phoneWordsAreTheAppsOwn() =
+        areTheAppsOwn(PhoneWords.entries, "../mobile-ui/src/commonMain/composeResources/values", "../app-core/src/commonMain/composeResources/values")
+
+    private fun areTheAppsOwn(words: Map<String, String>, vararg folders: String) {
+        val shown = folders.flatMap { folder -> File(folder).listFiles { f -> f.name.startsWith("strings") }!!.toList() }.flatMap { file ->
             val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("string")
             (0 until nodes.length).map { nodes.item(it) }.map { it.attributes.getNamedItem("name").nodeValue to it.textContent.replace("\\'", "'") }
         }.toMap()
-        ScreenWords.entries.forEach { (name, words) -> assertEquals(name, words, shown[name]) }
+        words.forEach { (name, words) -> assertEquals(name, words, shown[name]) }
     }
 
     @Test fun theSignInIsNeverKept() {

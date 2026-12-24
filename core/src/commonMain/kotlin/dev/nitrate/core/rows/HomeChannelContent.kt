@@ -11,6 +11,12 @@ data class HomeChannelContent(val watchNext: List<WatchNextEntry>, val channel: 
         enum class Kind { CONTINUE, NEXT }
     }
 
+    /** The same with each title as [shown] gives it (spoiler-safe), without those it leaves out. */
+    suspend fun shownAs(shown: suspend (List<MediaItem>) -> List<MediaItem>): HomeChannelContent {
+        val safe = shown((watchNext.map { it.item } + channel).distinctBy { it.id }).associateBy { it.id }
+        return HomeChannelContent(watchNext.mapNotNull { e -> safe[e.item.id]?.let { e.copy(item = it) } }, channel.mapNotNull { safe[it.id] })
+    }
+
     companion object {
         const val WATCH_NEXT_LIMIT = 12
         const val CHANNEL_LIMIT = 20

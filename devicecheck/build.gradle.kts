@@ -30,7 +30,7 @@ android {
         }
     }
 
-    // What the TV's baseline profile uses too (baselineprofile/tv): the remote, the ways through the app, its words.
+    // What the baseline profiles use too (baselineprofile/): the remote and touch, the ways through each app, its words.
     sourceSets.getByName("main").kotlin.directories.add("src/shared/java")
 
     compileOptions {

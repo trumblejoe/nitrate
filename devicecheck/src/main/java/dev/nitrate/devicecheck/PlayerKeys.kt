@@ -1,24 +1,12 @@
 package dev.nitrate.devicecheck
 
-import org.json.JSONObject
-
 /**
  * The player worked with the remote's keys, each key's effect read from the player itself (the door's
  * `player`) and not only from the screen. The rules checked: docs/features/tv-ui.md, "Player controls and focus".
  * It plays for real, so what it plays counts as watched.
  */
 class PlayerKeys(private val remote: Remote, private val door: Door) {
-    private class Now(json: JSONObject) {
-        val open = json.getBoolean("open")
-        val id: String = json.optString("id")
-        val playing = json.optBoolean("playing")
-        val at = json.optLong("positionMs")
-        val length = json.optLong("durationMs")
-        val audio = json.optInt("audio", -1)
-        val subtitle = json.optInt("subtitle", -1)
-    }
-
-    private fun now() = Now(door.ask("player"))
+    private fun now() = PlayerState(door.ask("player"))
     private fun expect(what: String, ms: Long = 5_000, ready: () -> Boolean) {
         if (!remote.waitFor(ms, ready)) error("$what (focus is on \"${remote.focus(0) ?: "nothing"}\")")
     }
@@ -87,8 +75,7 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
     fun upNext(): String {
         val first = now()
         if (first.length < 200_000) error("The episode is too short for this check (${first.length / 1000} s)")
-        // Up Next comes 30 seconds before the end of a file this long (at 90 % of a shorter one).
-        val offered = maxOf(first.length - 30_000, first.length * 9 / 10)
+        val offered = first.upNextAt
         repeat(60) { if (offered - now().at > 32_000) remote.right() }
         if (now().at >= offered) error("Skipping ahead went past where Up Next comes")
         remote.down()
@@ -105,7 +92,7 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
     /** Another track chosen in each list: it changes, playing goes on, and focus is back on the list's button. */
     fun tracks(): String {
         var picture = ""
-        for ((name, chosen) in listOf<Pair<String, (Now) -> Int>>(ScreenWords.audio to { it.audio }, ScreenWords.subtitles to { it.subtitle })) {
+        for ((name, chosen) in listOf<Pair<String, (PlayerState) -> Int>>(ScreenWords.audio to { it.audio }, ScreenWords.subtitles to { it.subtitle })) {
             val before = chosen(now())
             openList(name)
             picture = remote.picture("player $name")
@@ -145,9 +132,4 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
 
     /** Out of the player however the checks ended. */
     fun close() = repeat(4) { if (now().open) remote.back() }
-
-    private companion object {
-        /** The test episode's second audio and subtitle track (tools/live-library.sh), shown only in the lists. */
-        const val OTHER_LANGUAGE = "Spanish"
-    }
 }

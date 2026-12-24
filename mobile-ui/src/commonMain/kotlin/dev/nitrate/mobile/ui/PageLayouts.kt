@@ -389,8 +389,8 @@ internal fun SeasonPosterLine(actions: AppActions, show: MediaItem, season: Medi
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(season.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             SeasonFactsLine(episodes)
-            val shown = episodes.filter { !it.isMissing }
-            val share = if (shown.isEmpty()) 0f else shown.count { it.user.played } / shown.size.toFloat()
+            val (seen, total) = DetailsFacts.counts(episodes)
+            val share = if (total == 0) 0f else seen / total.toFloat()
             Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f))) {
                 if (share > 0f) Box(Modifier.fillMaxWidth(share).height(4.dp).background(accentColor()))
             }

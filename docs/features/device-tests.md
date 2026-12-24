@@ -1,6 +1,6 @@
-# Device tests: checks that drive the TV app
+# Device tests: checks that drive the TV and phone apps
 
-Ordinary tests use a pretend server and no real decoder, remote or television. These work the whole TV app with the remote's keys, in two places:
+Ordinary tests use a pretend server and no real decoder, remote or television. These work the whole TV app with the remote's keys, in two places, and the phone app by touch on an emulator ("The phone app" below):
 
 - **On an emulator, every night main has changed** (`.github/workflows/device-tests.yml`, 05:23 UTC): a fresh install signed in to `tools/live-server.sh`'s Jellyfin. It finds crashes, lost focus, pages that don't open and searches that find nothing. Nothing is needed from anyone.
 - **On the owner's Fire TV, only when they start it** from the Windows PC on the same network: what an emulator can't say (the real decoders, HDR, sound through the receiver, dropped frames, speed). It uses the Nitrate already installed and signed in there: no other app, account or password.
@@ -24,13 +24,13 @@ The settings, the log and the last 30 results are in `%LOCALAPPDATA%\Nitrate dev
 
 ## Nitrate's side: the door
 
-The TV app has a small content provider, `DeviceCheckDoor` (`content://<app id>.devicecheck/…`), that gives the checks titles to open and play, starts a test play and says how it went. It asks for `android.permission.DUMP`, which the ADB shell has and ordinary apps can't get, and never gives out the sign-in. A Nitrate from before the door can't be checked: the run says to update it.
+Each app has a small content provider, `DeviceCheckDoor` (`content://<app id>.devicecheck/…`), over core-android's `CheckDoor`: it gives the checks titles to open and play and says what the player is doing; the TV's also starts a test play and says how it went. It asks for `android.permission.DUMP`, which the ADB shell has and ordinary apps can't get, and never gives out the sign-in. A Nitrate from before the door can't be checked: the run says to update it.
 
 - `about`: the version, and whether anyone is signed in.
 - `titles`: a film, a show, its season and its first episode in watch order, the libraries, and one title for each kind of file (core `CheckTitles`).
-- `play?id=`: the playback overview's test play (half a minute, with a jump ahead). It is never reported to the server, so watched marks, resume points and watch groups stay as they are.
+- `play?id=` (TV): the playback overview's test play (half a minute, with a jump ahead). It is never reported to the server, so watched marks, resume points and watch groups stay as they are.
 - `player`: the player on screen now: the title, playing or paused, the position, and the chosen audio and subtitle tracks.
-- `played?id=`: the player's log, and the result.
+- `played?id=` (TV): the player's log, and the result.
 
 ## What is checked
 
@@ -45,6 +45,20 @@ The TV app has a small content provider, `DeviceCheckDoor` (`content://<app id>.
 
 With the television or receiver off, the Fire TV sees no HDR and no surround output, so those plays say less. The player's controls aren't checked on the owner's TV: that takes real plays, which would count as watched there.
 
+On the emulator only, the TV's home screen must have titles from Nitrate (the Play Next row and its channel).
+
+## The phone app
+
+`PhoneChecks`, on a Pixel 6 emulator in the same workflow (job `phone`, results in the `phone-results` artifact), each night main has changed. It plays for real, so it is never run on anyone's own phone or server. A crash or "not responding" fails the check it happened in, and a frame of 0.7 s or more while moving is a warning, as on the TV.
+
+- Nitrate opens, and reaches Home through the real sign-in page and setup.
+- Home, moved down and back up, then held sideways and upright again.
+- A film, a show and a season page; the film and show libraries with their full lists, and the music library; Settings and its Picture & Sound page; a search that finds the first film.
+- Left for the phone's home screen and opened again, it is where it was.
+- The player (`PhonePlayer`), from the test show's first episode into its second: it turns sideways; the controls hide by themselves and a tap brings them back without pausing; Pause and Play; a double tap skips 10 seconds ahead or back; a tap on the seek bar goes there; Up Next appears and Play now plays the next episode; another audio track and another subtitle chosen, playing on; Back closes a list, then leaves, upright again.
+
+Not checked: downloads, music and books playing, casting, the TV remote, picture-in-picture, the swipes for brightness and volume, tablets, and anything only a real phone shows (its decoders, HDR, speed). The iPhone and Windows apps share these screens but not the player, and have no run of their own.
+
 ## Changing the checks
 
-Add a `check("…")` in `DeviceChecks`; words looked for on screen go in `ScreenWords` (a unit test compares them with the TV's strings). What finds its way through the app (`Remote`, `Ways`, `ScreenWords`, `Door`) is in `devicecheck/src/shared`, which the TV's baseline profile compiles too (`docs/ci.md`). Pushing a change to `devicecheck/`, the door or `tools/device-tests/` to any branch tests the script in Windows PowerShell 5.1 and 7 (`test.ps1`) and does a whole run on the emulator (`rehearse.ps1`; results in the `emulator-results` artifact). The `device-tests` release changes only from main, once the emulator's run has passed. The script is plain ASCII and must work in 5.1.
+Add a `check("…")` in `DeviceChecks`; words looked for on screen go in `ScreenWords` (a unit test compares them with the TV's strings). The phone's are in `PhoneChecks`, its words in `PhoneWords`. What finds its way through the apps (`Remote`, `Ways`, `ScreenWords`; `Touch`, `PhoneWays`, `PhoneWords`; `Screen`, `Door`) is in `devicecheck/src/shared`, which the baseline profiles compile too (`docs/ci.md`). Pushing a change to `devicecheck/`, the door or `tools/device-tests/` to any branch tests the script in Windows PowerShell 5.1 and 7 (`test.ps1`) and does a whole run on the emulator (`rehearse.ps1`; results in the `emulator-results` artifact). The `device-tests` release changes only from main, once the emulator's run has passed. The script is plain ASCII and must work in 5.1.

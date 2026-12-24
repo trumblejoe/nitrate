@@ -117,6 +117,11 @@ data class MediaItem(
     val playlistCard: Boolean = false,
 ) {
     val isEpisode get() = kind == ItemKind.EPISODE
+    /** How many episodes its file holds: 2 for a double (S01E01-E02), else 1. Every count of episodes goes by this. */
+    val episodeCount: Int get() {
+        val first = indexNumber ?: return 1
+        return ((indexNumberEnd ?: first) - first + 1).coerceAtLeast(1)
+    }
     /** Something to play: not an episode the library is missing or that hasn't aired. */
     val isPlayable get() = kind in PLAYABLE && !isMissing
 

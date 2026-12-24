@@ -4,8 +4,11 @@ import android.annotation.SuppressLint
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.tvprovider.media.tv.PreviewChannel
 import androidx.tvprovider.media.tv.PreviewChannelHelper
 import androidx.tvprovider.media.tv.PreviewProgram
@@ -30,9 +33,10 @@ import java.util.concurrent.TimeUnit
 /**
  * Puts Nitrate on the Android TV home screen: what to carry on with in the system "Play Next"
  * row, and a "Nitrate" channel of new things to start. Selecting either opens the app through a
- * `nitrate://` link ([TvLinks]).
+ * `nitrate://` link ([TvLinks]). Anyone in the room sees it: titles go out as [AppContainer.shownOutside] gives them.
  */
-class HomeChannels(private val context: Context, private val server: MediaServer) {
+class HomeChannels(private val context: Context, private val container: AppContainer) {
+    private val server: MediaServer get() = container.server
     private val prefs = context.getSharedPreferences("home_channels", Context.MODE_PRIVATE)
     private val helper = PreviewChannelHelper(context)
 
@@ -44,6 +48,7 @@ class HomeChannels(private val context: Context, private val server: MediaServer
             return
         }
         val content = HomeChannelContent.from(dev.nitrate.core.diagnostics.withQueryOrigin("TV home screen channels") { server.watchingRows(latest = true) })
+            .shownAs(container::shownOutside)
         syncWatchNext(content.watchNext)
         syncChannel(content.channel)
     }
@@ -56,6 +61,10 @@ class HomeChannels(private val context: Context, private val server: MediaServer
         channelId()?.let { channel -> storedIds(PROGRAMS).forEach { runCatching { helper.deletePreviewProgram(it) } }; prefs.edit().remove(PROGRAMS).apply(); runCatching { helper.deletePreviewChannel(channel) } }
         prefs.edit().remove(CHANNEL).apply()
     }
+
+    /** How many titles stand on the home screen now, in Play Next and the channel together (for the device checks). */
+    fun showing(): Int = listOf(TvContractCompat.WatchNextPrograms.CONTENT_URI, TvContractCompat.PreviewPrograms.CONTENT_URI)
+        .sumOf { uri -> context.contentResolver.query(uri, null, null, null, null)?.use { it.count } ?: 0 }
 
     private fun supported() = context.packageManager.hasSystemFeature("android.software.leanback")
 
@@ -81,7 +90,7 @@ class HomeChannels(private val context: Context, private val server: MediaServer
                 .setIntentUri(TvLinks.play(item.id))
                 .setInternalProviderId(item.id)
                 .build()
-            runCatching { context.contentResolver.insert(TvContractCompat.WatchNextPrograms.CONTENT_URI, program.toContentValues()) }.getOrNull()?.let(ContentUris::parseId)
+            runCatching { context.contentResolver.insert(TvContractCompat.WatchNextPrograms.CONTENT_URI, program.toContentValues()) }.onFailure { Log.w(TAG, "A title wasn't added to Play Next", it) }.getOrNull()?.let(ContentUris::parseId)
         }
         storeIds(WATCH_NEXT, ids)
     }
@@ -104,7 +113,7 @@ class HomeChannels(private val context: Context, private val server: MediaServer
                 .setIntentUri(TvLinks.open(item.id))
                 .setInternalProviderId(item.id)
                 .build()
-            runCatching { helper.publishPreviewProgram(program) }.getOrNull()
+            runCatching { helper.publishPreviewProgram(program) }.onFailure { Log.w(TAG, "A title wasn't added to the channel", it) }.getOrNull()
         }
         storeIds(PROGRAMS, ids)
     }
@@ -132,16 +141,15 @@ class HomeChannels(private val context: Context, private val server: MediaServer
     }
 
     private fun createChannel(): Long? = runCatching {
-        val logo = BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
         val channel = PreviewChannel.Builder()
             .setDisplayName("Nitrate")
             .setAppLinkIntentUri(TvLinks.home())
-            .setLogo(logo)
+            .setLogo(logo(context))
             .build()
         val id = helper.publishDefaultChannel(channel)
         prefs.edit().putLong(CHANNEL, id).apply()
         id
-    }.getOrNull()
+    }.onFailure { Log.w(TAG, "The channel wasn't made", it) }.getOrNull()
 
     private fun channelId(): Long? {
         val id = prefs.getLong(CHANNEL, -1).takeIf { it >= 0 } ?: return null
@@ -163,12 +171,18 @@ class HomeChannels(private val context: Context, private val server: MediaServer
         work.enqueueUniqueWork(SOON, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<HomeChannelsWorker>().setInitialDelay(5, TimeUnit.SECONDS).build())
     }
 
-    private companion object {
-        const val CHANNEL = "channel"
-        const val PROGRAMS = "programs"
-        const val WATCH_NEXT = "watch_next"
-        const val PERIODIC = "home-channels"
-        const val SOON = "home-channels-soon"
+    internal companion object {
+        const val TAG = "NitrateHomeChannels"
+        private const val CHANNEL = "channel"
+        private const val PROGRAMS = "programs"
+        private const val WATCH_NEXT = "watch_next"
+        private const val PERIODIC = "home-channels"
+        private const val SOON = "home-channels-soon"
+
+        /** The app's icon, drawn: it's a drawable, not a picture file, and Android refuses a channel without a logo. */
+        fun logo(context: Context): Bitmap = ContextCompat.getDrawable(context, R.mipmap.ic_launcher)!!.toBitmap(LOGO_PX, LOGO_PX)
+
+        private const val LOGO_PX = 160
     }
 }
 
@@ -176,7 +190,7 @@ class HomeChannelsWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val container = (applicationContext as? AppContainer.Owner)?.container ?: return Result.failure()
         if (container.server.userId == null) container.server.restoreSession()
-        return runCatching { HomeChannels(applicationContext, container.server).sync() }.fold({ Result.success() }, { Result.retry() })
+        return runCatching { HomeChannels(applicationContext, container).sync() }.fold({ Result.success() }, { Log.w(HomeChannels.TAG, "The home screen wasn't refreshed", it); Result.retry() })
     }
 }
 
