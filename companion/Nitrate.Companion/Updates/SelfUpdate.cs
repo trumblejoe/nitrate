@@ -14,7 +14,13 @@ public static class UpdatePolicy
     /// <summary>How often to look for a newer version in the plugin repository.</summary>
     public static readonly TimeSpan CheckEvery = TimeSpan.FromHours(6);
 
-    /// <summary>How long after the server starts before the first look.</summary>
+    /// <summary>
+    /// When newer logic is first looked for after a start: almost at once, as a plugin update brings only the
+    /// logic it was built with; the later looks are only for when the first ones couldn't reach the list.
+    /// </summary>
+    public static readonly IReadOnlyList<TimeSpan> LogicAfterStart = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)];
+
+    /// <summary>How long after the server starts before the first look for a newer plugin.</summary>
     public static readonly TimeSpan FirstCheckAfter = TimeSpan.FromMinutes(10);
 
     /// <summary>How often to see whether now is a good time to restart.</summary>
@@ -182,6 +188,8 @@ public sealed class SelfUpdater : IHostedService, IDisposable
 
     private Version? Waiting() => UpdatePolicy.WaitingVersion(Copies().Select(p => (p.Version, p.Instance is not null)));
 
+    private bool AutoUpdates => Copies().FirstOrDefault(p => p.Instance is not null)?.Manifest.AutoUpdate != false;
+
     private int PlayingNow() => _sessions.Sessions.Count(s => s.NowPlayingItem is not null);
 
     /// <summary>Where updates stand now.</summary>
@@ -240,6 +248,21 @@ public sealed class SelfUpdater : IHostedService, IDisposable
     {
         try
         {
+            try
+            {
+                if (AutoUpdates && _logic.Enabled)
+                {
+                    var found = await _logic.CheckAfterStartAsync(UpdatePolicy.LogicAfterStart, stop).ConfigureAwait(false);
+                    _lastCheckedAt = DateTimeOffset.UtcNow;
+                    _lastCheck = found;
+                }
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // The regular looks below carry on whatever happened here.
+                _log.LogWarning(e, "Nitrate Companion: couldn't look for newer logic after the start");
+            }
+
             await Task.Delay(UpdatePolicy.FirstCheckAfter, stop).ConfigureAwait(false);
             while (!stop.IsCancellationRequested)
             {
@@ -259,7 +282,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
         {
             // The admin can switch updates off for this plugin on its page, as for any plugin; asking
             // for a check on the dashboard still installs.
-            if (!asked && Copies().FirstOrDefault(p => p.Instance is not null)?.Manifest.AutoUpdate == false)
+            if (!asked && !AutoUpdates)
             {
                 return;
             }

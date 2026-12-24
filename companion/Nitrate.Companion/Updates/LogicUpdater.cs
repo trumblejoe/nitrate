@@ -142,6 +142,31 @@ public sealed class LogicUpdater
         }
     }
 
+    /// <summary>
+    /// Looks once the server has started: after the first of <paramref name="waits"/>, and after each next
+    /// one only while the list or the package can't be fetched (the network may not be up yet). Says what
+    /// happened, in words.
+    /// </summary>
+    public async Task<string> CheckAfterStartAsync(IReadOnlyList<TimeSpan> waits, CancellationToken cancellationToken)
+    {
+        var said = string.Empty;
+        foreach (var wait in waits)
+        {
+            await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await CheckAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+            {
+                said = "Could not check for newer logic: " + e.Message;
+                _log.LogWarning(e, "Nitrate Companion: couldn't check for newer logic after the start");
+            }
+        }
+
+        return said;
+    }
+
     /// <summary>Downloads and verifies a listed package (throws <see cref="LogicPackageException"/> when it doesn't hold up).</summary>
     public async Task<LogicPackage> DownloadAsync(LogicListing listing, CancellationToken cancellationToken)
     {

@@ -118,6 +118,29 @@ public sealed class LogicUpdaterTests : IDisposable
     }
 
     [Fact]
+    public async Task NewerLogicRunsSoonAfterAStartEvenWhenTheNetworkComesUpLate()
+    {
+        using var key = HostingKit.NewKey();
+        var (updater, host, source) = await Start(key);
+        source.Add(key, "1.0.0.4");
+        source.Unreachable = 2;
+        var waits = new[] { TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero };
+        Assert.Contains("1.0.0.4 is now running", await updater.CheckAfterStartAsync(waits, CancellationToken.None));
+        Assert.Equal("1.0.0.4", host.Status.Version);
+
+        // Never reached: it says so, and the logic that started carries on.
+        source.Unreachable = 3;
+        Assert.Contains("Could not check", await updater.CheckAfterStartAsync(waits, CancellationToken.None));
+        Assert.Equal("1.0.0.4", host.Status.Version);
+
+        // Reached: asked once only.
+        source.Asked = 0;
+        Assert.Contains("up to date", await updater.CheckAfterStartAsync(waits, CancellationToken.None));
+        Assert.Equal(1, source.Asked);
+        await host.DisposeAsync();
+    }
+
+    [Fact]
     public async Task WithoutAKeyOrAListThereAreNoLogicUpdates()
     {
         var (host, _) = HostingKit.Host(_dir, HostingKit.Package("1.0.0.1"));
@@ -143,6 +166,11 @@ public sealed class LogicUpdaterTests : IDisposable
 
         public Dictionary<string, byte[]> Zips { get; } = new();
 
+        /// <summary>Gets or sets how many of the next asks fail, as with no network.</summary>
+        public int Unreachable { get; set; }
+
+        public int Asked { get; set; }
+
         public bool Configured => true;
 
         public LogicListing Add(System.Security.Cryptography.ECDsa key, string version, int contract = ShellContract.Version)
@@ -155,7 +183,13 @@ public sealed class LogicUpdaterTests : IDisposable
             return listing;
         }
 
-        public Task<IReadOnlyList<LogicListing>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<LogicListing>>(Listings.ToList());
+        public Task<IReadOnlyList<LogicListing>> ListAsync(CancellationToken cancellationToken)
+        {
+            Asked++;
+            return Unreachable-- > 0
+                ? Task.FromException<IReadOnlyList<LogicListing>>(new HttpRequestException("no network"))
+                : Task.FromResult<IReadOnlyList<LogicListing>>(Listings.ToList());
+        }
 
         public Task<byte[]> DownloadAsync(string url, CancellationToken cancellationToken) => Task.FromResult(Zips[url]);
     }

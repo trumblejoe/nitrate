@@ -112,8 +112,11 @@ in `companion.db` and the other files already, or rebuilt (formats, presence, ra
 - The `companion-repo` release keeps `logic.json` (newest first: version, contract, url, sha256,
   signature), beside the plugin repository's `manifest.json`. The plugin manifest gets a new
   version only when the shell changed; the logic list whenever the logic changed.
-- The shell's updater (same cadence and controls as before: 10 minutes after start, then every 6
-  hours, not with auto-update off, and at once with "Check for updates now") installs plugin
+- The shell's updater looks for newer logic a few seconds after every start (`UpdatePolicy.LogicAfterStart`,
+  tried again shortly when the list can't be reached): a plugin update brings only the logic it was built
+  with, and the plugin list has a new version only when the shell changed, so without this a restarted
+  server ran old logic for ten minutes. The full look (plugin and logic) comes 10 minutes later, then every 6
+  hours, not with auto-update off, and at once with "Check for updates now". It installs plugin
   updates through Jellyfin as before and swaps logic updates in at once. A logic that needs a newer
   contract is left for the plugin update (restart), and `/Nitrate/Updates` says so.
 
