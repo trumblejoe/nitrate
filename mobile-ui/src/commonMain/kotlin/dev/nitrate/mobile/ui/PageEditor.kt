@@ -323,7 +323,7 @@ private fun EntryDialog(
                             is RowSource.Query -> s.query.describe().text()
                             is RowSource.Collection -> stringResource(Res.string.page_editor_collection_named, s.name)
                             is RowSource.Playlist -> stringResource(Res.string.page_editor_playlist_named, s.name)
-                            is RowSource.AppRow -> stringResource(Res.string.page_editor_app_row_named, dev.nitrate.core.rows.AppRows.title(s.key, null))
+                            is RowSource.AppRow -> stringResource(Res.string.page_editor_app_row_named, dev.nitrate.core.rows.AppRows.title(s.key, null).text())
                             is RowSource.BuiltIn -> ""
                         },
                         style = MaterialTheme.typography.bodySmall,

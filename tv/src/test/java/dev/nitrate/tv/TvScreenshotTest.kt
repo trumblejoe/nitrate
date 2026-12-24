@@ -4992,6 +4992,26 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, caps, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED)
     }
 
+    /** Formats, the picture's: each says in words which decoder this device has for it (its hardware, or Nitrate's own). */
+    @Test fun formatsVideo() = shoot("tv-formats-video", setup = { c ->
+        c.playbackSettings.update { dev.nitrate.core.playback.PlaybackSettings() }
+    }, act = {
+        val list = compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst()
+        list.performScrollToKey("mpeg2video")
+        settle(300)
+        check(shows("8-bit · This device's hardware (OMX.MTK.VIDEO.DECODER.MPEG2)")) { "MPEG-2's decoder" }
+        list.performScrollToKey("vc1")
+        settle(300)
+        check(shows("8-bit · Nitrate's decoder")) { "VC-1's decoder" }
+    }) { c ->
+        val v = { id: String, d: String, hardware: Boolean -> id to dev.nitrate.core.playback.VideoCodecCaps(id, "video/$id", d, hardware, 1920, 1088, false) }
+        val caps = c.capabilities.copy(
+            video = mapOf(v("mpeg2video", "OMX.MTK.VIDEO.DECODER.MPEG2", true), v("vc1", dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER, false)),
+            nitrateDecodes = setOf("vc1"),
+        )
+        dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, caps, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED)
+    }
+
     /**
      * Fixes offered from what real plays showed and from another device on the same receiver, and
      * a receiver on the network: each a line reached with the D-pad, nothing changed until chosen.

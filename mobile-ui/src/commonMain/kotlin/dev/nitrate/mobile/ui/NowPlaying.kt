@@ -171,7 +171,7 @@ fun NowPlayingScreen(
         var note by remember(mark.id) { mutableStateOf(mark.note) }
         NitrateDialog(
             onDismissRequest = { noting = null },
-            title = { Text(stringResource(Res.string.now_playing_bookmark_at, dev.nitrate.core.music.Bookmarks.place(mark, song.chapters))) },
+            title = { Text(stringResource(Res.string.now_playing_bookmark_at, dev.nitrate.core.music.Bookmarks.place(mark, song.chapters).text())) },
             text = { androidx.compose.material3.OutlinedTextField(note, { note = it }, label = { Text(stringResource(Res.string.now_playing_note_optional)) }, modifier = Modifier.fillMaxWidth()) },
             confirmButton = { TextButton(onClick = { saveMarks(dev.nitrate.core.music.Bookmarks.edit(marks, mark.id, note)); noting = null }) { Text(stringResource(Res.string.now_playing_save)) } },
             dismissButton = { TextButton(onClick = { noting = null }) { Text(stringResource(Res.string.now_playing_skip)) } },

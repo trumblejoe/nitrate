@@ -132,13 +132,27 @@ class Remote(private val app: String, private val instrumentation: Instrumentati
     /** The field showing [hint], typed into: OK opens it, then the letters come as from a keyboard, and its Enter. */
     fun type(hint: String, text: String) {
         if (!waitFor(15_000) { shows(hint) }) error("No field \"$hint\" on screen")
-        fun open() = device.hasObject(By.pkg(app).focused(true).clazz("android.widget.EditText"))
+        fun field(): UiObject2? { fresh(); return device.findObject(By.pkg(app).focused(true).clazz("android.widget.EditText")) }
+        fun open() = field() != null
+        // On a busy device the field can be open well before it's seen to be: the keyboard being up says so too.
+        // (Else the next arrow and OK would go to the keyboard, and type one of its letters.)
+        fun keyboardUp() = "mInputShown=true" in shell("dumpsys input_method")
         // A page still settling can move focus away as OK is pressed.
-        val opened = (1..3).any { reach(hint) && run { ok(); waitFor(4_000, ::open) } }
+        val opened = (1..3).any { reach(hint) && run { ok(); waitFor(4_000) { open() || keyboardUp() } } }
         if (!opened) error("The field \"$hint\" didn't open for typing (focus is on \"${focus()}\")")
         Thread.sleep(1_000) // The on-screen keyboard coming up.
-        shell("input text $text")
-        Thread.sleep(700)
+        for (attempt in 1..3) {
+            shell("input text $text")
+            Thread.sleep(700)
+            // Only its length: a password shows as dots. Where the field doesn't say, it's taken as typed.
+            val there = runCatching { field()?.text?.length }.getOrNull() ?: break
+            if (there == text.length) break
+            Log.i("NitrateChecks", "\"$hint\" holds $there characters, not ${text.length}")
+            if (attempt == 3) error("The field \"$hint\" didn't take what was typed")
+            device.pressKeyCode(KeyEvent.KEYCODE_MOVE_END)
+            repeat(there) { device.pressKeyCode(KeyEvent.KEYCODE_DEL) }
+            Thread.sleep(300)
+        }
         device.pressEnter()
         Thread.sleep(800)
         // Where Enter went to the on-screen keyboard instead, Back puts it away.
