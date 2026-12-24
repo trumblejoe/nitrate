@@ -60,8 +60,18 @@ ARM kinds; 8 to 12 bits). FFmpeg's libswscale took about 180 million instruction
 takes about 3 million (1080p 4:2:0 10-bit: 21 million before, 4 now, with identical pictures).
 libswscale is still used for what's left: RGB, grey, and full-range 4:2:2 and 4:4:4.
 
-FFmpeg 6.0 has no NEON for 10-bit H.264 on 32-bit ARM (and only part of it on 64-bit), so decoding
-itself is the larger share now: the deblocking filter first, then motion compensation.
+## 10-bit H.264 on ARM
+
+FFmpeg 6.0 has no NEON for 10-bit H.264 on 32-bit ARM, which Fire TV apps run as, and only part of
+it on 64-bit. `patches/h264-10bit-neon.patch` (Nitrate's own, LGPL like FFmpeg) adds it for both, in
+C with NEON intrinsics: motion compensation, weighting, deblocking and the transforms. Decoding a
+1080p test clip takes 58 million instructions a picture instead of 123 on 32-bit ARM, and 45 instead
+of 92 on 64-bit. What's left is mostly reading the bitstream, which NEON can't help with.
+
+The pictures are identical to the C code's. Only a damaged file can differ: FFmpeg's error
+concealment writes values 10-bit video can't hold, and arithmetic on those isn't defined. When
+FFmpeg or the patch changes, run `tests/checkasm/checkasm --test=h264dsp` and `--test=h264qpel`
+(built for ARM), and compare decoded clips: 4:2:0, 4:2:2, 4:4:4, interlaced, weighted, intra only.
 
 ## The end of the stream
 

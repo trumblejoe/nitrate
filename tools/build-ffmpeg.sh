@@ -40,7 +40,8 @@ if [[ ! -d "$JNI/ffmpeg/.git" ]]; then
     git clone --depth 1 --branch "$FFMPEG_BRANCH" https://git.ffmpeg.org/ffmpeg.git "$JNI/ffmpeg" \
         || git clone --depth 1 --branch "$FFMPEG_BRANCH" https://github.com/FFmpeg/FFmpeg.git "$JNI/ffmpeg"
 fi
-# Nitrate's own changes to FFmpeg (LGPL, like FFmpeg): threads for the VC-1 decoder.
+# Nitrate's own changes to FFmpeg (LGPL, like FFmpeg): threads for the VC-1 decoder, and
+# NEON code for 10-bit H.264.
 for patch in "$ROOT"/ffmpeg-decoder/patches/*.patch; do
     if git -C "$JNI/ffmpeg" apply --reverse --check "$patch" 2>/dev/null; then
         echo "Already applied: $(basename "$patch")"
