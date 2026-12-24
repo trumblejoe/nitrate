@@ -40,20 +40,20 @@ fun factsOf(item: MediaItem, ratings: Boolean = true): List<String> {
 
 /** Year, runtime, when it would end, ratings and quality labels, as many whole facts as fit. */
 @Composable
-fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Boolean = true, withGenres: Boolean = false, lead: String? = null, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Boolean = true, withGenres: Boolean = false, lead: String? = null, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleSmall, separator: String = "   ·   ") {
     // The user's display choices decide which facts appear (end time included); a row can also turn ratings off.
     // The details looks take the genres into the same line (docs/design.md: the facts on one line).
     val genres = item.genres.orEmpty().take(3).takeIf { withGenres && LocalDisplayPrefs.current.genres && it.isNotEmpty() }?.joinToString(", ")
     // The genres after the year, rating and length (before the end time and ratings, which give way first).
     val parts = listOfNotNull(lead) + factsOf(item, ratings = showRatings).let { f -> if (genres != null) f.take(3) + genres + f.drop(3) else f }
     if (parts.isEmpty()) return
-    val style = MaterialTheme.typography.titleSmall
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     // Whole facts only: those that don't fit are left off the end, never cut to "· …".
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         val room = constraints.maxWidth
         val shown = (parts.size downTo 1).firstNotNullOfOrNull { n ->
-            parts.take(n).joinToString("   ·   ").takeIf { n == 1 || measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room }
+            parts.take(n).joinToString(separator).takeIf { n == 1 || measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room }
         }.orEmpty()
         Text(
             shown,

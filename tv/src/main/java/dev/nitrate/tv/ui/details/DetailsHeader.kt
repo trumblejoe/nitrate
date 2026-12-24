@@ -344,7 +344,8 @@ internal fun HiddenDescription(onReveal: () -> Unit) {
 @Composable
 internal fun QuietLink(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     OutlinedButton(
-        onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+        // Its own height, not a button's: the line sits as close to the title as any other words.
+        onClick = onClick, modifier = Modifier.height(32.dp), contentPadding = PaddingValues(horizontal = 12.dp),
         colors = androidx.tv.material3.OutlinedButtonDefaults.colors(
             containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f),
             focusedContainerColor = ButtonGlass, focusedContentColor = androidx.compose.ui.graphics.Color.White,
@@ -372,15 +373,18 @@ internal val HiddenIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy
     ).build()
 }
 
+/** The height of one of what Play starts with: a line of words, lower than a button. */
+private val ChoiceHeight = 36.dp
+
 /** One of what Play starts with as a small button: what it is above what's chosen. */
 @Composable
 private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OutlinedButton(
-        onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+        onClick = onClick, modifier = modifier.height(ChoiceHeight), contentPadding = PaddingValues(horizontal = 12.dp),
         // Quiet words in a line ("Audio English · 5.1"), taking the glass and a white edge only when focused:
         // what Play starts with is a detail, not one more button (docs/design.md).
         colors = androidx.tv.material3.OutlinedButtonDefaults.colors(
-            containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
+            containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.92f),
             focusedContainerColor = ButtonGlass, focusedContentColor = androidx.compose.ui.graphics.Color.White,
         ),
         border = androidx.tv.material3.OutlinedButtonDefaults.border(
@@ -388,9 +392,9 @@ private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modi
             focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, androidx.compose.ui.graphics.Color.White)),
         ),
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.6f), maxLines = 1)
+        Text(label, style = lookType.fact.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.72f), maxLines = 1)
         Spacer(Modifier.width(8.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
+        Text(value, style = lookType.fact, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
     }
 }
 
@@ -447,7 +451,7 @@ internal fun StartsWithLine(
     val anchorFor = { key: String -> if (asButtons) anchors[key] else null }
     if (asButtons) androidx.compose.foundation.layout.Row(
         Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (s != null && tracksShown) {
             ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text(), at("audio")) { picking = "audio" }
@@ -769,7 +773,7 @@ internal fun Description(text: String, title: String) {
     var open by remember { mutableStateOf(false) }
     val body: @Composable () -> Unit = {
         Text(
-            text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            text, style = lookType.story, maxLines = 2, overflow = TextOverflow.Ellipsis,
             textAlign = if (dev.nitrate.tv.ui.components.LocalCentred.current) androidx.compose.ui.text.style.TextAlign.Center else null,
             onTextLayout = { if (it.hasVisualOverflow) cut = true },
             modifier = Modifier.padding(vertical = 2.dp),

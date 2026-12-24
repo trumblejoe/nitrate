@@ -176,8 +176,9 @@ fun Modifier.sprockets(hole: Dp = 9.dp): Modifier = fillMaxWidth().height(6.dp).
 
 /**
  * The looks' buttons, standing on their own over the page (no slab behind them: docs/design.md): Resume and
- * the buttons beside it, then what Play starts with a little apart, on the same line where there's room, else
- * on a line of their own under them. Laid out directly (no subcomposition), so Play is there to take focus as
+ * the buttons beside it, then what Play starts with on a line of its own under them ([beside]: on the same line,
+ * a little apart, where there's room). [choicesInset] draws that line further out, so its words (not the glass
+ * they take when focused) start where the buttons do. Laid out directly (no subcomposition), so Play is there to take focus as
  * the page opens.
  */
 @Composable
@@ -187,6 +188,8 @@ fun LookButtonBar(
     modifier: Modifier = Modifier,
     gap: Dp = 24.dp,
     lineGap: Dp = 10.dp,
+    beside: Boolean = false,
+    choicesInset: Dp = 0.dp,
     buttons: @Composable () -> Unit,
 ) {
     // Each side in a box of its own, so there are always two to measure (a page with no choices has an empty one).
@@ -196,18 +199,18 @@ fun LookButtonBar(
         val gapPx = gap.roundToPx(); val lineGapPx = lineGap.roundToPx()
         val max = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
         val any = c.width > 0
-        val beside = any && b.width + gapPx + c.width <= max
-        val natural = when { !any -> b.width; beside -> b.width + gapPx + c.width; else -> maxOf(b.width, c.width) }
+        val sameLine = beside && any && b.width + gapPx + c.width <= max
+        val natural = when { !any -> b.width; sameLine -> b.width + gapPx + c.width; else -> maxOf(b.width, c.width) }
         val width = if (centred || !constraints.hasBoundedWidth) natural.coerceIn(constraints.minWidth, max) else max
-        val height = if (beside || !any) maxOf(b.height, c.height) else b.height + lineGapPx + c.height
+        val height = if (sameLine || !any) maxOf(b.height, c.height) else b.height + lineGapPx + c.height
         layout(width, height) {
             val start = if (centred) (width - natural) / 2 else 0
-            if (beside || !any) {
+            if (sameLine || !any) {
                 b.placeRelative(start, (height - b.height) / 2)
                 if (any) c.placeRelative(start + b.width + gapPx, (height - c.height) / 2)
             } else {
                 b.placeRelative(if (centred) (width - b.width) / 2 else 0, 0)
-                c.placeRelative(if (centred) (width - c.width) / 2 else 0, b.height + lineGapPx)
+                c.placeRelative(if (centred) (width - c.width) / 2 else -choicesInset.roundToPx(), b.height + lineGapPx)
             }
         }
     }
