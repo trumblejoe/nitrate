@@ -42,7 +42,8 @@ A page has one order, top to bottom, and the same order on every app:
 
 Always in this order: Resume or Play, From start, Trailer, Watched (or the group's mark), Favourite, More;
 then, a little apart, what Play starts with (Audio, Subtitles, Version, Chat) and a show's finish time.
-Where there isn't room beside the buttons, these take a line of their own under them.
+These take a line of their own under the buttons, starting where the words above do: beside the buttons they
+ran out over the artwork. (Steady keeps them beside while they fit: its ground there is the page's own.)
 
 Few layers, one heading. A page has one big heading (the title) and everything else is a step down from
 it: never a second heading under the first (the episode's name is the title, not a line under the show's),
@@ -53,19 +54,25 @@ away rather than restyling it.
 The first screen holds whole things: what sits along its bottom edge is shown in full or starts below it,
 never cut in half by the edge of the screen.
 
+Sizes step down evenly on the TV: the title (52 sp in the serif), the description and Play's name (18), the
+facts, credits and what Play starts with (16), the file's details (14); nothing smaller (`LookType`; Steady
+keeps the sizes of its page of rows). Credits and history sit close together, and the buttons stand further from
+the words than any two lines do from each other.
+
 Text uses one colour in three strengths (the words, the facts, the quiet lines), not a new grey per line,
 and never link colours for plain facts. Spacing groups things: a small gap within a group, a large one
 between groups, never the same gap everywhere.
 
 ## 3. One button style
 
-- Every button in a row is the same height, with its icon and its name inside it. Names never hang under a
+- Every button in a row is the same height (48 dp on the TV, Play and the round ones alike), 12 dp apart so the
+  focused one grows without touching the next (8 on Steady), with its icon and its name inside it. Names never hang under a
   button, and a button never hides its name until focused.
 - One bright button per page: the main action (Resume or Play). Everything else is dark glass
   (`ButtonGlass`), never see-through, so it reads over any artwork.
 - Round, icon-only buttons only for what everyone knows by its mark: More, Watched, Favourite, Download,
-  From start, Shuffle, Play on (the TV mark) and an episode's previous and next (the arrows either side of its
-  title), on every look, Classic too (lit when on). Their names are still spoken, and whether they're on. Trailer
+  From start, Shuffle, Play on (the TV mark) and an episode's previous and next (the arrows, a
+  pair after its title so the title keeps the left edge; one each side where the page is centred), on every look, Classic too (lit when on). Their names are still spoken, and whether they're on. Trailer
   and Play in order keep their names.
 - What the bright button starts says what it needs beside its name: the time left, or for a show when what it
   starts would end ("Play S2:E4 · Ends 8:32 PM"), never a line of its own under the buttons.

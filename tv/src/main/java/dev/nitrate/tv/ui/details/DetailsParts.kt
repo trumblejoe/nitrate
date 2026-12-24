@@ -55,7 +55,7 @@ import dev.nitrate.tv.R
 
 @Composable
 private fun Quiet(text: String, modifier: Modifier = Modifier, maxLines: Int = 1) =
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    Text(text, style = lookType.fact, color = lookType.quiet, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier)
 
 /** A show page's lines: airing and the next new episode, network and creators, how far through it the user is. */
 @Composable
@@ -172,7 +172,7 @@ internal fun SeasonFactsLine(episodes: List<MediaItem>) {
     val watched = episodes.count { !it.isMissing && it.user.played }
     Text(
         listOfNotNull(facts.text(), pluralStringResource(R.plurals.details_parts_watched, watched, watched).takeIf { watched > 0 }).joinToString(" · "),
-        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = LocalLookType.current?.fact ?: MaterialTheme.typography.titleMedium, color = lookType.quiet,
     )
 }
 
@@ -202,7 +202,10 @@ internal fun TechnicalLines(item: MediaItem) {
     if (!LocalDisplayPrefs.current.shows(DetailsPart.TECHNICAL)) return
     val lines = item.facts?.let(DetailsFacts::technical).orEmpty()
     if (lines.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    // In a look, side by side as far as they fit: one or two calm lines rather than a list.
+    if (LocalLookType.current != null) dev.nitrate.showviews.look.LookWrapping(gap = 24.dp, lineGap = 2.dp, centred = dev.nitrate.tv.ui.components.LocalCentred.current) {
+        lines.forEach { Text(it.text(), style = lookType.file, color = lookType.faint, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         lines.forEach { Text(it.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
