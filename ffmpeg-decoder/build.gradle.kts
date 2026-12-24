@@ -27,6 +27,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testOptions { unitTests.isReturnDefaultValues = true }
     if (ffmpegBuilt) {
         externalNativeBuild {
             cmake {
@@ -41,5 +42,6 @@ dependencies {
     api(libs.media3.decoder)
     implementation(libs.media3.exoplayer)
     implementation("androidx.annotation:annotation:1.9.1")
+    testImplementation(libs.junit)
     compileOnly("org.checkerframework:checker-qual:3.49.0")
 }

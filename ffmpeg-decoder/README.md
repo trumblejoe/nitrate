@@ -51,6 +51,14 @@ samples.ffmpeg.org/V-codecs/WVC1), and run a build with `--toolchain=gcc-tsan`. 
 damaged data may differ (`rtvc1.vc1`, and the last picture of `wrong-size-vc1.m2ts`): there the
 decoder uses what an earlier picture left behind.
 
+## The end of the stream
+
+FFmpeg gives pictures some packets late: one or two to put them in display order, and one more for
+each extra thread. `DrainingDecoder` (the video decoder's thread and buffers, in place of Media3's
+`SimpleDecoder`, which never asks the codec for anything at the end) therefore hands out every
+picture still held before it announces the end, so a video's last pictures are shown (up to 9 were
+lost with 8 threads). `DrainingDecoderTest` covers it with a pretend codec, seeking included.
+
 ## Dolby Digital encoder
 
 The same FFmpeg build has one encoder, Dolby Digital (AC-3, FFmpeg's own, LGPL): `Ac3Encoder`

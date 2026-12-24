@@ -8,10 +8,10 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.decoder.DecoderException;
 import androidx.media3.decoder.DecoderInputBuffer;
-import androidx.media3.decoder.SimpleDecoder;
 import androidx.media3.decoder.VideoDecoderOutputBuffer;
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -21,7 +21,7 @@ import java.util.List;
  */
 @UnstableApi
 public final class FfmpegVideoDecoder
-    extends SimpleDecoder<DecoderInputBuffer, VideoDecoderOutputBuffer, FfmpegVideoDecoder.Error> {
+    extends DrainingDecoder<VideoDecoderOutputBuffer, FfmpegVideoDecoder.Error> {
 
   /** A decoding failure. */
   public static final class Error extends DecoderException {
@@ -44,7 +44,7 @@ public final class FfmpegVideoDecoder
   private final long[] time = new long[1];
 
   public FfmpegVideoDecoder(Format format, int threads) throws Error {
-    super(new DecoderInputBuffer[BUFFERS], new VideoDecoderOutputBuffer[BUFFERS]);
+    super(BUFFERS);
     String name = codecName(format.sampleMimeType);
     if (name == null || !FfmpegLibrary.isAvailable()) throw new Error("No software decoder for " + format.sampleMimeType);
     codec = name;
@@ -52,7 +52,9 @@ public final class FfmpegVideoDecoder
     handle = nativeInit(name, extraData(format.initializationData), threads);
     if (handle == 0) throw new Error("Couldn't open the " + name + " decoder");
     int size = format.maxInputSize != Format.NO_VALUE ? format.maxInputSize : 1024 * 1024;
-    setInitialInputBufferSize(size);
+    List<VideoDecoderOutputBuffer> outputs = new ArrayList<>();
+    for (int i = 0; i < BUFFERS; i++) outputs.add(new VideoDecoderOutputBuffer(this::releaseOutputBuffer));
+    start(outputs, size);
   }
 
   /** FFmpeg's decoder for a MIME type, or null when Nitrate doesn't decode it in software. */
@@ -116,24 +118,18 @@ public final class FfmpegVideoDecoder
   }
 
   @Override
-  protected DecoderInputBuffer createInputBuffer() {
-    return new DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_DIRECT);
-  }
-
-  @Override
-  protected VideoDecoderOutputBuffer createOutputBuffer() {
-    return new VideoDecoderOutputBuffer(this::releaseOutputBuffer);
-  }
-
-  @Override
-  protected Error createUnexpectedDecodeException(Throwable error) {
+  Error unexpected(Throwable error) {
     return new Error("Unexpected decode error", error);
+  }
+
+  @Override
+  void reset() {
+    nativeFlush(handle);
   }
 
   @Nullable
   @Override
-  protected Error decode(DecoderInputBuffer input, VideoDecoderOutputBuffer output, boolean reset) {
-    if (reset) nativeFlush(handle);
+  Error decode(DecoderInputBuffer input, VideoDecoderOutputBuffer output) {
     ByteBuffer data = input.data;
     if (data != null && data.limit() > 0) {
       int result = nativeSend(handle, data, data.limit(), input.timeUs);
@@ -145,6 +141,29 @@ public final class FfmpegVideoDecoder
       output.shouldBeSkipped = true;
       return null;
     }
+    return fill(output);
+  }
+
+  @Nullable
+  @Override
+  Error startDraining() {
+    int result = nativeEnd(handle);
+    return result < 0 ? new Error("Decoding the last pictures failed (" + result + ")") : null;
+  }
+
+  @Nullable
+  @Override
+  Error drain(VideoDecoderOutputBuffer output) {
+    if (nativeReceive(handle, info, time) == 0) {
+      output.addFlag(C.BUFFER_FLAG_END_OF_STREAM);
+      return null;
+    }
+    return fill(output);
+  }
+
+  /** Copies the frame just received into [output]. */
+  @Nullable
+  private Error fill(VideoDecoderOutputBuffer output) {
     long timeUs = time[0];
     output.init(timeUs, outputMode, null);
     if (!isAtLeastOutputStartTimeUs(timeUs)) {
@@ -190,6 +209,8 @@ public final class FfmpegVideoDecoder
   private static native long nativeInit(String name, @Nullable byte[] extraData, int threads);
 
   private static native int nativeSend(long handle, ByteBuffer data, int size, long timeUs);
+
+  private static native int nativeEnd(long handle);
 
   private static native int nativeReceive(long handle, int[] info, long[] time);
 

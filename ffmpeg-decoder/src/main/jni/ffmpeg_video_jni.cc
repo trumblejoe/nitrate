@@ -138,9 +138,30 @@ VIDEO_FUNC(jint, nativeSend, jlong handle, jobject data, jint size, jlong timeUs
         r = avcodec_send_packet(d->context, d->packet);
     }
     // A damaged packet is skipped, as hardware decoders do; only lasting failures stop playback.
-    if (r == AVERROR_INVALIDDATA) return 0;
+    // (FFmpeg's VC-1 decoder says -1 for some damage.)
+    if (r == AVERROR_INVALIDDATA || r == -1) return 0;
     if (r < 0) return r;
     return drain(d);
+}
+
+// The stream has ended: takes every frame the decoder still holds (put aside for display order, or
+// in its threads) into the queue. It then takes no packet until flushed. 0: done, < 0: error.
+VIDEO_FUNC(jint, nativeEnd, jlong handle) {
+    Decoder *d = reinterpret_cast<Decoder *>(handle);
+    int r = avcodec_send_packet(d->context, nullptr);
+    if (r == AVERROR(EAGAIN)) {
+        r = drain(d);
+        if (r < 0) return r;
+        r = avcodec_send_packet(d->context, nullptr);
+    }
+    if (r == AVERROR(ENOMEM)) return r;
+    // A damaged picture is reported on its own, with good ones after it: carry on to the end
+    // (FFmpeg gives up by itself after a few; the limit is only a safeguard).
+    for (int damaged = 0; damaged < 64; damaged++) {
+        r = drain(d);
+        if (r == 0 || r == AVERROR(ENOMEM)) return r;
+    }
+    return 0;
 }
 
 // 1: a frame is ready (size and timing in [info]: width, height, colorspace; [time]: µs),
