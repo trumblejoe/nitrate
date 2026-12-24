@@ -37,6 +37,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.preferences)
     api(libs.media3.exoplayer)
+    // What the server converts comes as HLS: found by name as it plays, so without it the app builds and then crashes.
+    implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
     // 3D films shown in 2D: one eye's view cropped and stretched back (only for those).
     implementation(libs.media3.effect)
