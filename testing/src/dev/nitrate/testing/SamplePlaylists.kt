@@ -1,0 +1,42 @@
+package dev.nitrate.testing
+
+import dev.nitrate.core.LibrarySort
+import dev.nitrate.core.MediaServer
+import dev.nitrate.core.model.CollectionKind
+import dev.nitrate.core.model.ImageKind
+import dev.nitrate.core.model.ItemKind
+import dev.nitrate.core.model.MediaItem
+
+/** A server whose playlists are mostly versions of one another: a saga in three orders, a series in two, and three on their own. */
+class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer by base {
+    val library = MediaItem("lib-playlists", "Playlists", ItemKind.LIBRARY, collection = CollectionKind.PLAYLISTS)
+    private val saga = (1..12).map { MediaItem("saga$it", "Booth $it", ItemKind.MOVIE, runtimeMs = 7_200_000, premiereDateMs = it * 86_400_000L) }
+    private val series = (1..10).map { MediaItem("reel$it", "Night Reel $it", ItemKind.EPISODE, seriesId = "series-1", seriesName = "Night Reel", seasonNumber = 1, indexNumber = it, runtimeMs = 2_700_000, premiereDateMs = it * 86_400_000L) }
+    private val films = listOf("m1", "m2", "m3", "m4").map { MediaItem(it, "Film $it", ItemKind.MOVIE, runtimeMs = 6_000_000) }
+    private val lists = listOf(
+        Triple("booth-chrono", "Booth Saga: Chronological Order", saga.drop(6) + saga.take(6)),
+        Triple("booth-release", "Booth Saga: Release Order", saga),
+        Triple("booth-timeline", "Booth Saga: Sacred Timeline", saga.drop(4).reversed()),
+        Triple("reel-films", "Night Reel Essentials", series.take(6)),
+        Triple("reel-all", "Night Reel Complete", series),
+        Triple("halloween", "Halloween", films.take(2)),
+        Triple("rainy", "Rainy day", films.drop(2)),
+        Triple("road", "Road trip", films.drop(1).take(2)),
+    )
+    private fun art(id: String) = when {
+        id.startsWith("booth") || id.startsWith("saga") -> "m1"
+        id.startsWith("reel") -> "series-1"
+        id == "halloween" -> "m2"
+        id == "rainy" -> "m3"
+        id == "road" -> "m4"
+        else -> id
+    }
+
+    override suspend fun libraryPage(library: MediaItem, sort: LibrarySort, startIndex: Int, limit: Int, includeTags: Boolean) =
+        (if (startIndex == 0) lists.map { (id, name, _) -> MediaItem(id, name, ItemKind.PLAYLIST, tags = if (id.startsWith("booth") || id.startsWith("reel")) listOf("Long watches") else emptyList()) } else emptyList()) to lists.size
+    override suspend fun playlistItems(playlistId: String) = lists.first { it.first == playlistId }.third
+    override suspend fun getItem(itemId: String) = if (itemId == library.id) library else lists.firstOrNull { it.first == itemId }?.let { MediaItem(it.first, it.second, ItemKind.PLAYLIST) } ?: base.getItem(itemId)
+    override fun imageUrl(item: MediaItem, kind: ImageKind, maxHeight: Int) = base.imageUrl(item.copy(id = art(item.id)), kind, maxHeight)
+    override fun backdropUrl(item: MediaItem) = base.backdropUrl(item.copy(id = art(item.id)))
+    override fun backdropUrl(item: MediaItem, maxWidth: Int) = backdropUrl(item)
+}

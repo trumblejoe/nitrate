@@ -1,0 +1,279 @@
+package dev.nitrate.mobile.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
+import dev.nitrate.android.viewmodel.GridState
+import dev.nitrate.android.viewmodel.LibraryGridViewModel
+import dev.nitrate.android.words.text
+import dev.nitrate.core.LibrarySort
+import dev.nitrate.core.MediaServer
+import dev.nitrate.core.details.LookPages
+import dev.nitrate.core.model.ImageKind
+import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.model.formatRuntime
+import dev.nitrate.core.playlists.PlaylistStack
+import dev.nitrate.core.playlists.PlaylistStacks
+import dev.nitrate.core.playlists.PlaylistVersion
+import dev.nitrate.core.recap.CatchUps
+import dev.nitrate.core.rows.PlaylistLibraryView
+import dev.nitrate.core.rows.PlaylistProgress
+import dev.nitrate.mobile.ui.res.*
+import dev.nitrate.showviews.look.LookColours
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** The Playlists library's playlists as stacks (core [PlaylistStacks]), by what's in each as kept, then as read again. */
+@Composable
+private fun playlistStacks(actions: AppActions, libraryId: String, state: GridState, view: PlaylistLibraryView): List<PlaylistStack> {
+    var contents by retained<Map<String, List<MediaItem>>>("playlist-contents/$libraryId") { emptyMap() }
+    val ids = remember(state.items) { state.items.map { it.id } }
+    // Whatever the sort, the same playlists: not read again for a new order.
+    LaunchedEffect(ids.toSet(), state.complete) {
+        if (state.complete && ids.isNotEmpty()) actions.container.playlists.contentsOf(ids).collect { contents = it }
+    }
+    val apart = LocalDisplayPrefs.current.apartPlaylists
+    return remember(state.items, contents, view.stacks, apart) {
+        PlaylistStacks.of(state.items, contents, apart = if (view.stacks) apart else ids.toSet())
+    }
+}
+
+/** The page's view options, the same stored choice as the TV's (per display profile). */
+@Composable
+private fun playlistsView(actions: AppActions, libraryId: String): PlaylistLibraryView {
+    val user = actions.server.userId.orEmpty()
+    val view by remember(user, libraryId) { actions.container.displaySettings.view(user, "library/$libraryId", PlaylistLibraryView()) }.collectAsState(PlaylistLibraryView())
+    return view
+}
+
+/** Carries on in [version] where it was left, as a sitting of it; one not under way opens. */
+private fun AppActions.carryOn(version: PlaylistVersion) {
+    val next = version.carryOn ?: return open(version.playlist)
+    container.playlists.startedFrom(version.playlist.id, next.id)
+    play(next.copy(playlistId = version.playlist.id), false)
+}
+
+/**
+ * The Playlists library: what carries on first, then a tile for each playlist, those that are versions of one
+ * series sharing a stacked one, which opens its versions ([PlaylistVersionsScreen]).
+ */
+@Composable
+internal fun PlaylistsPage(actions: AppActions, library: MediaItem, options: Boolean, onOptions: (Boolean) -> Unit) {
+    val vm = viewModel(key = "grid-${library.id}") { LibraryGridViewModel(actions.server, library, LibrarySort.NAME, includeTags = true) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    // Stacking needs every playlist, not just the first page (again after a new sort).
+    LaunchedEffect(state.sort) { vm.loadAll() }
+    val view = playlistsView(actions, library.id)
+    val stacks = playlistStacks(actions, library.id, state, view)
+    val under = stacks.filter { it.watching != null }.maxByOrNull { it.watching?.lastPlayedMs ?: 0L }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 150.dp),
+        contentPadding = screenListPadding(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        if (under != null) item(key = "carry-on", span = { GridItemSpan(maxLineSpan) }) { CarryOnCard(actions, under, view.progress) }
+        items(stacks, key = { it.versions.minOf { v -> v.playlist.id } }) { stack ->
+            StackTile(actions.server, stack, view.progress) {
+                if (stack.several) actions.nav.navigate(PlaylistVersionsRoute(library.id, stack.front.playlist.id)) else actions.open(stack.front.playlist)
+            }
+        }
+    }
+    if (options) PlaylistsOptions(actions, library.id, view, state.sort, vm::setSort) { onOptions(false) }
+}
+
+/** The artwork a stack carries on over: its playlist's, else what's next's, else the first title's with some. */
+private fun artOf(server: MediaServer, version: PlaylistVersion): String? =
+    server.backdropUrl(LookPages.listArt(version.playlist, version.entries.orEmpty(), version.carryOn) { server.backdropUrl(it) != null })
+
+/** The playlist sat in last, over its artwork, with Continue as the page's one bright button. */
+@Composable
+private fun CarryOnCard(actions: AppActions, stack: PlaylistStack, progress: PlaylistProgress) {
+    val version = stack.watching ?: return
+    val next = version.carryOn ?: return
+    AlwaysDark {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LookColours.ButtonGlass)) {
+            artOf(actions.server, version)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize()) }
+            // Dark only where the words are.
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.1f to Color.Transparent, 0.8f to Color.Black.copy(alpha = 0.85f))))
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 96.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stack.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (stack.several) Text(stringResource(Res.string.playlists_page_watching, version.name), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (progress != PlaylistProgress.NONE) version.status?.let { st ->
+                    if (progress == PlaylistProgress.BAR) ProgressLine(st.share, Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                    Text(st.line.text(), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
+                }
+                Row(
+                    Modifier.padding(top = 8.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(LookColours.BrightFace).pressable({ actions.carryOn(version) }).padding(start = 14.dp, end = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Default.PlayArrow, null, tint = LookColours.BrightInk)
+                    Text(stringResource(Res.string.playlists_page_continue, CatchUps.short(next).text()), color = LookColours.BrightInk, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** A tile: a stack has the edge of another card behind it and says how many versions it holds. */
+@Composable
+private fun StackTile(server: MediaServer, stack: PlaylistStack, progress: PlaylistProgress, onOpen: () -> Unit) {
+    val item = remember(stack) { stack.card { server.imageUrl(it, ImageKind.THUMB, 400) != null || server.backdropUrl(it) != null || server.imageUrl(it, ImageKind.PRIMARY, 400) != null } }
+    val picture = server.imageUrl(item, ImageKind.THUMB, 400) ?: server.backdropUrl(item, 640) ?: server.imageUrl(item, ImageKind.PRIMARY, 400)
+    val status = stack.watching?.status.takeIf { progress != PlaylistProgress.NONE }
+    Column(Modifier.fillMaxWidth().pressable(onOpen).semantics(mergeDescendants = true) {}) {
+        // The card behind keeps its room on every tile, so a row's pictures line up.
+        Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().height(5.dp).then(if (stack.several) Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f), RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)) else Modifier))
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            if (picture != null) AsyncImage(picture, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (item.user.isFavorite) Icon(Icons.Default.Favorite, null, tint = accentColor(), modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
+            if (progress == PlaylistProgress.BAR && status != null) ProgressLine(status.share, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp))
+        }
+        Text(stack.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        val size = if (stack.several) pluralStringResource(Res.plurals.playlists_page_versions, stack.versions.size, stack.versions.size)
+        else stack.front.entries?.size?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.playlists_page_titles, it, it) }
+        Text(
+            listOfNotNull(size, status?.takeIf { progress == PlaylistProgress.COUNT }?.line?.text()).joinToString("  ·  "),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun ProgressLine(share: Float, modifier: Modifier, track: Color = Color.White.copy(alpha = 0.3f)) {
+    Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(track)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0f, 1f)).background(LookColours.Progress))
+    }
+}
+
+/** Sort, how progress shows (or that it doesn't), and stacking. */
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaylistsOptions(actions: AppActions, libraryId: String, view: PlaylistLibraryView, sort: LibrarySort, onSort: (LibrarySort) -> Unit, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    fun change(to: (PlaylistLibraryView) -> PlaylistLibraryView) {
+        val user = actions.server.userId ?: return
+        scope.launch { actions.container.displaySettings.updateView(user, "library/$libraryId", PlaylistLibraryView(), to) }
+    }
+    NitrateSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().fadingScroll().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(Res.string.playlists_page_options), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.playlists_page_progress), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlaylistProgress.entries.forEach { p -> FilterChip(selected = view.progress == p, onClick = { change { it.copy(progress = p) } }, label = { Text(p.label.text()) }) }
+            }
+            Text(stringResource(Res.string.playlists_page_sort), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LibrarySort.entries.forEach { s -> FilterChip(selected = sort == s, onClick = { onSort(s) }, label = { Text(s.label.text()) }) }
+            }
+            Row(
+                Modifier.fillMaxWidth().toggleable(view.stacks, role = Role.Switch) { on -> change { it.copy(stacks = on) } }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(Res.string.playlists_page_stacks), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(Res.string.playlists_page_stacks_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = view.stacks, onCheckedChange = null)
+            }
+        }
+    }
+}
+
+/** A stack's versions: a line for each saying what tells it from the others, how much is in it and how far through it is. */
+@Composable
+fun PlaylistVersionsScreen(actions: AppActions, libraryId: String, playlistId: String) {
+    val library = remember(libraryId) { MediaItem(libraryId, "", dev.nitrate.core.model.ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.PLAYLISTS) }
+    val vm = viewModel(key = "grid-$libraryId") { LibraryGridViewModel(actions.server, library, LibrarySort.NAME, includeTags = true) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.loadAll() }
+    val view = playlistsView(actions, libraryId)
+    val stack = playlistStacks(actions, libraryId, state, view).firstOrNull { it.holds(playlistId) }
+    BackScaffold(stack?.name.orEmpty(), onBack = { actions.nav.popBackStack() }) { padding ->
+        when {
+            stack != null -> LazyColumn(
+                Modifier.padding(padding).fillMaxSize(),
+                contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 4.dp, bottom = bottomInset(ScreenPadding)),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                artOf(actions.server, stack.front)?.let { url ->
+                    item(key = "art") { AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(if (wideDetails()) 4f else 16f / 9f).clip(RoundedCornerShape(16.dp))) }
+                }
+                items(stack.versions, key = { it.playlist.id }) { VersionLine(it, view.progress) { actions.open(it.playlist) } }
+            }
+            state.error != null -> Box(Modifier.padding(padding)) { ErrorMessage(state.error!!, vm::loadMore) }
+            else -> ListPlaceholder(Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun VersionLine(version: PlaylistVersion, progress: PlaylistProgress, onOpen: () -> Unit) {
+    val words = MaterialTheme.colorScheme.onSurface
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(words.copy(alpha = 0.08f)).pressable(onOpen).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(version.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = words, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        version.difference?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = words.copy(alpha = 0.8f)) }
+        val status = version.status.takeIf { progress != PlaylistProgress.NONE }
+        val started = version.lastPlayedMs != null || (version.status?.watched ?: 0) > 0
+        val facts = listOfNotNull(
+            version.entries?.size?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.playlists_page_titles, it, it) },
+            version.runtimeMs.takeIf { it > 0 }?.let { formatRuntime(it).text() },
+            status?.let { if (started) it.line.text() else stringResource(Res.string.playlists_page_not_started) },
+        )
+        if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.labelLarge, color = words)
+        if (status != null && started && progress == PlaylistProgress.BAR) ProgressLine(status.share, Modifier.fillMaxWidth().padding(top = 6.dp), track = words.copy(alpha = 0.25f))
+    }
+}

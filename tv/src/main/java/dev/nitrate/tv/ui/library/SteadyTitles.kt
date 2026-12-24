@@ -75,18 +75,18 @@ internal fun BoxScope.SteadyCorner(url: String?, wordsEnd: Boolean) {
 
 /**
  * The words' side of the frame: the page's name ([header], as every section has it) at the top, the words about
- * [shown] at the frame's height with [kicker] over them, and [buttons] under them.
+ * [shown] at the frame's height with [kicker] over them (or the page's own [words]), and [buttons] under them.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SteadySide(repository: MediaServer, shown: MediaItem?, kicker: String?, wordsEnd: Boolean, header: @Composable () -> Unit, buttons: @Composable () -> Unit) {
+internal fun SteadySide(repository: MediaServer, shown: MediaItem?, kicker: String?, wordsEnd: Boolean, header: @Composable () -> Unit, words: (@Composable () -> Unit)? = null, buttons: @Composable () -> Unit) {
     val size = LocalDisplayPrefs.current.tvCaptionSize
     Box(Modifier.width(SteadySideWidth).fillMaxHeight()) {
         // The header keeps the page's own margins either side: let it run past the words' width.
         Box(Modifier.wrapContentWidth(if (wordsEnd) Alignment.End else Alignment.Start, unbounded = true).width(if (wordsEnd) SideWords + Edge * 2 else SteadySideWidth + Edge)) { header() }
         Column(Modifier.padding(start = if (wordsEnd) 0.dp else Edge, end = if (wordsEnd) Edge else 0.dp, top = SteadyFrame.WordsTop)) {
             Box(Modifier.height(SteadyFrame.WordsHeight)) {
-                if (shown != null) ArtCaption(
+                if (words != null) words() else if (shown != null) ArtCaption(
                     shown, label = kicker, end = false, logoUrl = captionLogo(repository, shown, size = size),
                     size = size, compact = size != CaptionSize.NORMAL, steady = true,
                 )

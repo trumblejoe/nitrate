@@ -82,6 +82,8 @@ import org.jetbrains.compose.resources.stringResource
 @Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val artKey: String? = null, val group: String? = null, val playlist: String? = null)
 /** A playlist's page; [at]: opened at that title's entry (a "Continue your playlists" card). */
 @Serializable data class PlaylistRoute(val playlistId: String, val group: String? = null, val at: String? = null)
+/** The versions in one of the Playlists page's stacks: the one holding [playlistId], in the library [libraryId]. */
+@Serializable data class PlaylistVersionsRoute(val libraryId: String, val playlistId: String)
 /** A watch group's page ([titleId]: which of its titles to show first). */
 @Serializable data class GroupRoute(val groupId: String, val titleId: String? = null)
 /** A watch group's whole conversation on one of its titles. */
@@ -544,6 +546,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 }
             }
             screen<PlaylistRoute> { entry -> entry.toRoute<PlaylistRoute>().let { r -> PlaylistScreen(actions, r.playlistId, group = r.group, at = r.at) } }
+            screen<PlaylistVersionsRoute> { entry -> entry.toRoute<PlaylistVersionsRoute>().let { r -> PlaylistVersionsScreen(actions, r.libraryId, r.playlistId) } }
             screen<GroupRoute> { entry -> entry.toRoute<GroupRoute>().let { r -> GroupScreen(actions, r.groupId, r.titleId) } }
             screen<WatchGroupsRoute> { WatchGroupsScreen(actions) }
             screen<GroupChatRoute> { entry -> entry.toRoute<GroupChatRoute>().let { r -> GroupConversationScreen(actions, r.groupId, r.titleId) } }

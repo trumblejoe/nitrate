@@ -99,6 +99,8 @@ fun PlaylistScreen(
     /** Marks the playlist in story order, or not. */
     onCatchUp: ((playlist: MediaItem, next: MediaItem) -> Unit)? = null,
     onStoryOrder: ((playlistId: String, on: Boolean) -> Unit)? = null,
+    /** Keeps the playlist out of the Playlists page's stacks, or not. */
+    onApart: ((playlistId: String, on: Boolean) -> Unit)? = null,
     /**
      * A video playlist: plays [item] as part of it, so it carries on in the playlist's order (Up Next,
      * Continue Watching, Home) from where it's left; resuming, not from the top. Null: played as a queue.
@@ -369,6 +371,12 @@ fun PlaylistScreen(
                     trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pin.inMenu, onCheckedChange = null) },
                 )
             }
+            // Out of the Playlists page's stacks, a tile of its own (core `PlaylistStacks`).
+            if (onApart != null && video) ListItem(
+                selected = false, onClick = { onApart(pl.id, pl.id !in prefsNow.apartPlaylists) },
+                headlineContent = { Text(stringResource(R.string.playlist_screen_apart)) },
+                trailingContent = { dev.nitrate.tv.ui.theme.ThemedSwitch(checked = pl.id in prefsNow.apartPlaylists, onCheckedChange = null) },
+            )
             ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_rename)) })
             ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_delete_playlist)) }, supportingContent = { Text(stringResource(R.string.playlist_screen_delete_playlist_detail)) })
         }

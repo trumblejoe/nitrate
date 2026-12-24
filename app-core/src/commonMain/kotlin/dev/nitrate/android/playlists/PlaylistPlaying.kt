@@ -142,6 +142,39 @@ class PlaylistPlaying(
         if (playlistId == null) kept.clear() else kept.remove(playlistId)
     }
 
+    /**
+     * What's in each of [playlistIds], for the Playlists page's stacks (core `PlaylistStacks`): as kept from last
+     * time at once, then, a few at a time, read again where that's older than [STRUCTURE_MS]. Said whole,
+     * so the page doesn't rearrange itself as each arrives, then again when a playlist's own record moves on
+     * (the player's stop can arrive after the page is back). One that can't be read is left out; one
+     * holding no video is empty.
+     */
+    fun contentsOf(playlistIds: List<String>): kotlinx.coroutines.flow.Flow<Map<String, List<MediaItem>>> = kotlinx.coroutines.flow.flow {
+        val before = playlistIds.mapNotNull { id -> cached(id)?.let { id to it } }.toMap()
+        if (before.isNotEmpty()) emit(before)
+        val few = kotlinx.coroutines.sync.Semaphore(AT_ONCE)
+        val now = coroutineScope {
+            playlistIds.map { id ->
+                async {
+                    few.acquire()
+                    try {
+                        id to entries(id, fresherThanMs = STRUCTURE_MS)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        id to before[id]
+                    } finally {
+                        few.release()
+                    }
+                }
+            }.awaitAll()
+        }
+        val found = now.mapNotNull { (id, entries) -> entries?.let { id to it } }.toMap()
+        known.collect { records ->
+            emit(found.mapValues { (id, entries) -> records[knownKey(id)]?.let { dev.nitrate.core.playlists.PlaylistRecords.apply(entries, it) } ?: entries })
+        }
+    }
+
     // Titles about to play as a sitting of a playlist (title id → playlist id): said where the play
     // starts (the playlist's page, a "Continue your playlists" card, a title opened from a playlist, the
     // next one rolling on in it). Nothing else is a playlist sitting: no guessing from what was played.
@@ -310,6 +343,8 @@ class PlaylistPlaying(
         const val STRUCTURE_MS = 6 * 60 * 60_000L
         /** How many video playlists are looked through for one being watched. */
         const val LOOK_IN = 20
+        /** How many playlists' contents are asked for at once for the Playlists page. */
+        const val AT_ONCE = 3
         /** Titles remembered as about to play from a playlist (a queue started from one can be long). */
         const val MAX_STARTED = 1000
     }

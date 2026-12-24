@@ -210,8 +210,11 @@ data class RowMore(val path: List<String>, val params: Map<String, String>)
 @Serializable
 data class PlaylistLibraryView(
     val image: PlaylistTileImage = PlaylistTileImage.WIDE,
-    val progress: PlaylistProgress = PlaylistProgress.NONE,
+    /** Whether how far through each playlist is shows, and how; hidden, nothing on the page or a stack's says it. */
+    val progress: PlaylistProgress = PlaylistProgress.BAR,
     val groupByTag: Boolean = false,
+    /** Playlists that are versions of one series as one tile (core `playlists/PlaylistStacks`). */
+    val stacks: Boolean = true,
 )
 
 @Serializable

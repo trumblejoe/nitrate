@@ -73,6 +73,9 @@ fun LibraryScreen(
     fullArt: Boolean = false,
     /** Room the menu takes over the page (full art only; elsewhere it has its own space). */
     insets: dev.nitrate.tv.ui.home.MenuInsets = dev.nitrate.tv.ui.home.MenuInsets(),
+    /** The Playlists library: what's in each playlist, and carrying on in one from an entry. */
+    playlists: dev.nitrate.android.playlists.PlaylistPlaying? = null,
+    onPlayFrom: ((playlist: MediaItem, item: MediaItem) -> Unit)? = null,
 ) {
     val library by produceState<Result<MediaItem>?>(null, libraryId) {
         value = runCatching { repository.getItem(libraryId) }
@@ -93,7 +96,7 @@ fun LibraryScreen(
     }
 
     if (lib.collection == CollectionKind.PLAYLISTS) {
-        PlaylistsLibrary(repository, displaySettings, lib, onOpen, onPlay)
+        PlaylistsLibrary(repository, displaySettings, lib, onOpen, onPlay, playlists, onPlayFrom)
         return
     }
 

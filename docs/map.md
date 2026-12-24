@@ -46,6 +46,7 @@ TV and phone ways in, side by side. "Search" means Settings search finds it too.
 | **Library** | A menu stop per library (Collections and Playlists in More) | Library tab → library card |
 | **Details page** | Any card; seasons; tools that list titles (health, overview, household devices); the screensaver; Android TV's home-screen channel | Any card; the tablet hero's Details; notifications; tools that list titles |
 | **Person page** | Cast on details pages (cards and faces); Search → People; Details More → "More from <studio/year>". The player's Cast tab opens a person pop-up, whose "Open their page" leaves the player for it | Cast on details pages; Look's faces; Search → People; Details More → "More from …" |
+| **Versions of a playlist** | Playlists library → a stacked tile | The same |
 | **Playlist** | Its card; "Continue your playlists"; a menu stop after "Add to the menu"; a Home section after "Pin to Home" | Its card; "Continue your playlists"; Home's section list when pinned |
 | **Your pages / custom page** | Menu stop "Your pages" (in More); a stop of its own after "Add to the menu" (or via Menu stops); a Home section after "Pin to Home" | Library tab "Your pages"; pinned to Home's section list |
 | **Customize a page** (on the page only; Display says so) | Menu stop "Customize this page"; hold OK on any card | The sliders at the top of Home, a library or your own page (on a full list: Sort & filter → View); "Edit sections"; Library tab "Arrange" (the libraries' order) |

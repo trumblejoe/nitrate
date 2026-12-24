@@ -1860,6 +1860,33 @@ class ScreenshotTest {
     @Test fun diary() = shoot("phone-diary") { actions -> dev.nitrate.mobile.ui.DiaryScreen(actions) }
 
     /** A video playlist's page: how much is watched, Continue from where it was left, the entry you're up to marked NEXT. */
+    /** The Playlists page: versions of one series share a tile, what carries on is first; and what View options hides. */
+    private fun playlists(name: String, view: dev.nitrate.core.rows.PlaylistLibraryView = dev.nitrate.core.rows.PlaylistLibraryView(), wholeScreen: Boolean = false, act: () -> Unit = {}, page: @Composable (AppActions) -> Unit = { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-playlists") }) {
+        val server = dev.nitrate.testing.PlaylistsServer()
+        shoot(name, server = server, wholeScreen = wholeScreen, act = act, setup = { c ->
+            c.displaySettings.saveView("user-1", "library/lib-playlists", view)
+            c.playlists.markUpTo("booth-timeline", "saga11", true)
+            c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+        }, content = page)
+    }
+    private fun saysAny(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    @Test fun playlistStacks() = playlists("phone-playlists") .also {
+        check(saysAny("3 versions") && saysAny("You are watching: Sacred Timeline") && saysAny("3 of 8 watched")) { "what carries on, and the stacks" }
+        check(!saysAny("Release Order")) { "versions aren't tiles of their own" }
+    }
+    @Test @Config(qualifiers = "w1280dp-h800dp-night-xhdpi") fun playlistStacksTablet() = playlists("tablet-playlists")
+    @Test fun playlistVersions() = playlists("phone-playlist-versions") { dev.nitrate.mobile.ui.PlaylistVersionsScreen(it, "lib-playlists", "booth-release") }.also {
+        check(saysAny("Leaves out 4 films. In the order the story happens.") && saysAny("Not started")) { "how each differs and how far through it is" }
+    }
+    @Test fun playlistsProgressHidden() = playlists("phone-playlists-no-progress", dev.nitrate.core.rows.PlaylistLibraryView(progress = dev.nitrate.core.rows.PlaylistProgress.NONE)).also {
+        check(saysAny("Continue") && !saysAny("watched")) { "Continue stays; no progress anywhere" }
+    }
+    @Test fun playlistsOptions() = playlists("phone-playlists-options", wholeScreen = true, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("View options")).onFirst().performClick(); settle(600)
+        compose.onAllNodesWithText("Hidden").onFirst().performClick(); settle(600)
+        check(!saysAny("3 of 8 watched")) { "Hidden takes effect at once" }
+    })
+
     @Test fun videoPlaylist() {
         shoot("phone-playlist") { actions -> dev.nitrate.mobile.ui.PlaylistScreen(actions, "p1") }
         compose.onAllNodesWithText("Rainy day", substring = true).onFirst().assertExists()

@@ -98,8 +98,8 @@ class TvScreenshotTest {
     @get:Rule
     val slow = dev.nitrate.testing.SlowTestDump()
 
-    private fun shoot(name: String, setup: suspend (AppContainer) -> Unit = {}, act: () -> Unit = {}, settleMs: Long = 1_000, content: @Composable (AppContainer) -> Unit) {
-        val container = AppContainer(compose.activity, "test", "0", serverOverride = FakeServer())
+    private fun shoot(name: String, setup: suspend (AppContainer) -> Unit = {}, act: () -> Unit = {}, settleMs: Long = 1_000, server: dev.nitrate.core.MediaServer = FakeServer(), content: @Composable (AppContainer) -> Unit) {
+        val container = AppContainer(compose.activity, "test", "0", serverOverride = server)
         runBlocking {
             // Stored settings outlive a test in the same process: start each one clean.
             container.displaySettings.import("user-1", emptyMap())
@@ -6710,6 +6710,64 @@ class TvScreenshotTest {
     }
     @Test fun steadyPagePlaylistGroups() = steadyPlaylists("playlist-groups", dev.nitrate.core.rows.PlaylistLibraryView(image = dev.nitrate.core.rows.PlaylistTileImage.SQUARE, groupByTag = true)) {
         settle(800); press("right"); settle(600)
+    }
+    /** The Playlists page with real contents: versions of one series stacked, a stack opened, and progress hidden. */
+    private fun playlistStacks(name: String, view: dev.nitrate.core.rows.PlaylistLibraryView = dev.nitrate.core.rows.PlaylistLibraryView(), played: MutableList<String> = mutableListOf(), opened: MutableList<String> = mutableListOf(), prefs: DisplayPrefs = rowsHome, act: () -> Unit) {
+        val server = dev.nitrate.testing.PlaylistsServer()
+        shoot("tv-playlist-stacks-$name", server = server, setup = { c ->
+            c.displaySettings.savePrefs("user-1", prefs)
+            c.displaySettings.saveView("user-1", "library/lib-playlists", view)
+            c.playlists.markUpTo("booth-timeline", "saga11", true)
+            c.playlists.stoppedOffline("booth-timeline", "saga10", 7_200_000, 7_200_000, played = true)
+        }, act = act) { c ->
+            WithMenu(c) {
+                dev.nitrate.tv.ui.library.PlaylistsLibrary(c.server, c.displaySettings, server.library, onOpen = { opened += it.id }, onPlay = { played += it.id }, playlists = c.playlists, onPlayFrom = { p, i -> played += "${p.id}/${i.id}" })
+            }
+        }
+    }
+    @Test fun playlistStacks() {
+        val played = mutableListOf<String>()
+        playlistStacks("page", played = played) {
+            check(somethingFocused()) { "opens on a playlist" }
+            check(shows("3 versions") && shows("You are watching: Sacred Timeline") && shows("3 of 8 watched")) { "the stack in front says where the user is" }
+            check(!shows("Booth Saga: Release Order")) { "its versions aren't tiles of their own" }
+            // Continue is reached from the tiles, and carries on in the version being watched.
+            press("left"); settle(300)
+            press("ok"); settle(300)
+            check(played == listOf("booth-timeline/saga9")) { "Continue carries on in the playlist: $played" }
+            press("right"); settle(300)
+            check(shows("You are watching: Sacred Timeline")) { "Right goes back to the tile the buttons are about" }
+        }
+    }
+    @Test fun playlistStackOpened() {
+        val opened = mutableListOf<String>()
+        playlistStacks("versions", opened = opened) {
+            press("ok"); settle(1_000)
+            check(shows("Leaves out 4 films. In the order the story happens.")) { "says how each version differs" }
+            check(shows("3 of 8 watched") && shows("Not started")) { "and how far through each is" }
+            press("down"); settle(300); press("ok"); settle(300)
+            check(opened == listOf("booth-release")) { "OK opens a version: $opened" }
+            compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }; settle(1_000)
+            check(shows("You are watching: Sacred Timeline") && somethingFocused()) { "Back returns to the stack's tile" }
+            press("ok"); settle(1_000)
+        }
+    }
+    @Test fun playlistStacksProgressHidden() = playlistStacks("no-progress", dev.nitrate.core.rows.PlaylistLibraryView(progress = dev.nitrate.core.rows.PlaylistProgress.NONE)) {
+        check(!shows("3 of 8 watched")) { "no progress in the words" }
+        press("ok"); settle(1_000)
+        check(shows("Sacred Timeline") && !shows("3 of 8 watched") && !shows("Not started")) { "nor on the versions" }
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }; settle(1_000)
+    }
+    @Test fun playlistStacksGroupedAndOptions() = playlistStacks("options", dev.nitrate.core.rows.PlaylistLibraryView(groupByTag = true), prefs = rowsHome.copy(apartPlaylists = setOf("booth-release"))) {
+        check(shows("Long watches") && shows("2 versions") && shows("Booth Saga: Release Order")) { "one kept separate has its own tile" }
+        fun push(button: String) { compose.onAllNodesWithText(button).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(600) }
+        fun windows() = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
+        push("Groups")
+        check(windows() == 2) { "the groups to go to" }
+        press("down"); press("ok"); settle(1_000)
+        check(windows() == 1 && shows("Halloween") && somethingFocused()) { "goes to the group" }
+        push("View options")
+        check(windows() == 2 && shows("Stack versions together")) { "View options" }
     }
     @Test fun steadyPageLiveTv() = steadyPage("live-tv") { c ->
         dev.nitrate.tv.ui.livetv.LiveTvScreen(c.server, header = { androidx.tv.material3.Text("Live TV", style = androidx.tv.material3.MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 58.dp, top = 24.dp)) }, onPlay = {})

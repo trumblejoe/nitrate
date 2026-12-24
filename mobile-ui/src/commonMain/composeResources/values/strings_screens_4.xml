@@ -332,8 +332,24 @@
     <string name="library_screens_load_failed">Could not load the library</string>
     <string name="library_screens_no_collections">No collections on this server yet.</string>
     <string name="library_screens_no_music_playlists">No music playlists yet.</string>
-    <string name="library_screens_all_watched">All watched</string>
-    <string name="library_screens_unwatched">%1$d unwatched</string>
+    <string name="playlists_page_watching">You are watching: %1$s</string>
+    <string name="playlists_page_continue">Continue %1$s</string>
+    <string name="playlists_page_not_started">Not started</string>
+    <string name="playlists_page_options">View options</string>
+    <string name="playlists_page_progress">Progress</string>
+    <string name="playlists_page_sort">Sort by</string>
+    <string name="playlists_page_stacks">Stack versions together</string>
+    <string name="playlists_page_stacks_note">Playlists of the same series, such as its release and chronological orders, share one tile</string>
+    <string name="playlists_page_apart_on">Keep separate from other versions: on</string>
+    <string name="playlists_page_apart_off">Keep separate from other versions: off</string>
+    <plurals name="playlists_page_versions">
+        <item quantity="one">%1$d version</item>
+        <item quantity="other">%1$d versions</item>
+    </plurals>
+    <plurals name="playlists_page_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
     <string name="library_screens_change_failed">Could not change the playlist</string>
     <string name="library_screens_done_editing">Done editing</string>
     <string name="library_screens_continue">Continue: %1$s</string>

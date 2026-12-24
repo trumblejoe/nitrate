@@ -15,7 +15,6 @@ import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.library_screens_items
 import org.jetbrains.compose.resources.pluralStringResource
 import dev.nitrate.mobile.ui.res.cancel
-import dev.nitrate.mobile.ui.res.library_screens_all_watched
 import dev.nitrate.mobile.ui.res.library_screens_back
 import dev.nitrate.mobile.ui.res.library_screens_change_failed
 import dev.nitrate.mobile.ui.res.library_screens_continue
@@ -64,7 +63,9 @@ import dev.nitrate.mobile.ui.res.library_screens_save
 import dev.nitrate.mobile.ui.res.library_screens_shuffle
 import dev.nitrate.mobile.ui.res.library_screens_story_order_off
 import dev.nitrate.mobile.ui.res.library_screens_story_order_on
-import dev.nitrate.mobile.ui.res.library_screens_unwatched
+import dev.nitrate.mobile.ui.res.playlists_page_apart_off
+import dev.nitrate.mobile.ui.res.playlists_page_apart_on
+import dev.nitrate.mobile.ui.res.playlists_page_options
 import dev.nitrate.mobile.ui.res.library_screens_watched
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -240,7 +241,8 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                     IconButton(onClick = { controls.filtering = true }, modifier = if (controls.filtered) Modifier.semantics { stateDescription = filtered } else Modifier) {
                         Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_list_options), tint = if (controls.filtered) accentTextColor() else onPage())
                     }
-                } else if (rowsShown) IconButton(onClick = { customizing = true }) { Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_customize), tint = onPage()) }
+                } else if (lib?.collection == CollectionKind.PLAYLISTS) IconButton(onClick = { customizing = true }) { Icon(NitrateIcons.Tune, stringResource(Res.string.playlists_page_options), tint = onPage()) }
+                else if (rowsShown) IconButton(onClick = { customizing = true }) { Icon(NitrateIcons.Tune, stringResource(Res.string.library_screens_customize), tint = onPage()) }
             } }
             if (choosing && section != null) SectionSheet(
                 lib?.name ?: "", sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }), onDismiss = { choosing = false },
@@ -250,7 +252,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                 library == null -> Loading()
                 lib == null -> ErrorMessage(library?.exceptionOrNull()?.saidText() ?: stringResource(Res.string.library_screens_load_failed))
                 lib.collection == CollectionKind.LIVE_TV -> Box(Modifier.fillMaxSize()) { LiveTvScreen(actions) }
-                lib.collection == CollectionKind.PLAYLISTS -> LibraryGrid(actions, lib)
+                lib.collection == CollectionKind.PLAYLISTS -> PlaylistsPage(actions, lib, options = customizing, onOptions = { customizing = it })
                 section == null || tab == null -> Loading()
                 else -> Row(Modifier.fillMaxSize()) {
                     if (wide && sections.size > 1) SectionColumn(sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }))
@@ -348,16 +350,15 @@ private fun LibraryRows(actions: AppActions, library: MediaItem, customizing: Bo
 
 @Composable
 private fun LibraryGrid(actions: AppActions, library: MediaItem) {
-    val playlists = library.collection == CollectionKind.PLAYLISTS
-    val vm = viewModel(key = "grid-${library.id}") { LibraryGridViewModel(actions.server, library, LibrarySort.NAME, includeTags = playlists) }
+    val vm = viewModel(key = "grid-${library.id}") { LibraryGridViewModel(actions.server, library, LibrarySort.NAME) }
     val state by vm.state.collectAsStateWithLifecycle()
     val grid = rememberLazyGridState()
     LaunchedEffect(grid) {
         snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { last -> if (last >= state.items.size - 20) vm.loadMore() }
     }
-    val shape = if (playlists) CardShape.SQUARE else CardShape.POSTER
+    val shape = CardShape.POSTER
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = if (playlists) 150.dp else POSTER_MIN),
+        columns = GridCells.Adaptive(minSize = POSTER_MIN),
         state = grid,
         contentPadding = screenListPadding(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -375,7 +376,7 @@ private fun LibraryGrid(actions: AppActions, library: MediaItem) {
                 imageUrl = actions.server.cardImage(item, shape),
                 shape = shape,
                 title = item.name,
-                subtitle = if (playlists) item.user.unplayedCount?.let { if (it == 0) stringResource(Res.string.library_screens_all_watched) else stringResource(Res.string.library_screens_unwatched, it) } else item.productionYear?.toString(),
+                subtitle = item.productionYear?.toString(),
                 onClick = { actions.open(item) },
                 onPlay = actions.cardPlay(item),
             )
@@ -486,6 +487,8 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                 onCatchUp = videoNext?.takeIf { actions.container.canCatchUp(all, it) }?.let { n -> { actions.container.openingCatchUp(n, playlistId); actions.nav.navigate(CatchUpRoute) } },
                 storyOrder = inOrder,
                 onStoryOrder = { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
+                apart = playlistId in prefs.apartPlaylists,
+                onApart = if (!video) null else { on -> actions.container.changePrefs { p -> p.copy(apartPlaylists = if (on) p.apartPlaylists + playlistId else p.apartPlaylists - playlistId) } },
                 onEdit = { editing = true },
                 onRename = { renaming = true },
                 onDelete = { deleting = true },
@@ -688,6 +691,9 @@ private fun PlaylistMoreSheet(
     onCatchUp: (() -> Unit)?,
     storyOrder: Boolean,
     onStoryOrder: (Boolean) -> Unit,
+    /** Kept out of the Playlists page's stacks (core `PlaylistStacks`); null: music, which never stacks. */
+    apart: Boolean,
+    onApart: ((Boolean) -> Unit)?,
     onEdit: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -697,6 +703,7 @@ private fun PlaylistMoreSheet(
         if (onCatchUp != null) choice(stringResource(Res.string.catch_up_screen_name), null, onCatchUp)
         choice(stringResource(Res.string.library_screens_edit_order), null, onEdit)
         choice(if (storyOrder) stringResource(Res.string.library_screens_story_order_on) else stringResource(Res.string.library_screens_story_order_off), null) { onStoryOrder(!storyOrder) }
+        if (onApart != null) choice(if (apart) stringResource(Res.string.playlists_page_apart_on) else stringResource(Res.string.playlists_page_apart_off), null) { onApart(!apart) }
         choice(stringResource(Res.string.library_screens_rename), null, onRename)
         choice(stringResource(Res.string.library_screens_delete_playlist), null, onDelete)
     }

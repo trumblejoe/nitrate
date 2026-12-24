@@ -3435,9 +3435,40 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="pltile_wide">Wide tiles</string>
     <string name="pltile_square">Square tiles</string>
     <!-- Playlist progress marks (Customize) -->
-    <string name="plprogress_none">None</string>
-    <string name="plprogress_count">Unwatched count</string>
+    <string name="plprogress_none">Hidden</string>
+    <string name="plprogress_count">Watched count</string>
     <string name="plprogress_bar">Progress bar</string>
+    <!-- How a playlist differs from the other versions of its series (the Playlists page's stacks) -->
+    <string name="plversion_by_release">In the order they came out.</string>
+    <string name="plversion_by_story">In the order the story happens.</string>
+    <string name="plversion_other_order">In a different order.</string>
+    <string name="plversion_starts">Starts with %1$s.</string>
+    <string name="plversion_same">The same as %1$s.</string>
+    <string name="plversion_same_titles">The same titles as %1$s.</string>
+    <plurals name="plversion_adds_films">
+        <item quantity="one">Adds %1$d film.</item>
+        <item quantity="other">Adds %1$d films.</item>
+    </plurals>
+    <plurals name="plversion_adds_episodes">
+        <item quantity="one">Adds %1$d episode.</item>
+        <item quantity="other">Adds %1$d episodes.</item>
+    </plurals>
+    <plurals name="plversion_adds_titles">
+        <item quantity="one">Adds %1$d title.</item>
+        <item quantity="other">Adds %1$d titles.</item>
+    </plurals>
+    <plurals name="plversion_leaves_films">
+        <item quantity="one">Leaves out %1$d film.</item>
+        <item quantity="other">Leaves out %1$d films.</item>
+    </plurals>
+    <plurals name="plversion_leaves_episodes">
+        <item quantity="one">Leaves out %1$d episode.</item>
+        <item quantity="other">Leaves out %1$d episodes.</item>
+    </plurals>
+    <plurals name="plversion_leaves_titles">
+        <item quantity="one">Leaves out %1$d title.</item>
+        <item quantity="other">Leaves out %1$d titles.</item>
+    </plurals>
     <!-- Row styles: Artwork with its cards hidden -->
     <string name="rowstyle_cards_hidden">Artwork, cards hidden</string>
     <!-- App rows on offer for pages -->

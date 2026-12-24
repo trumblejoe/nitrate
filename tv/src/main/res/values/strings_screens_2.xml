@@ -235,14 +235,22 @@
     <!-- Library: playlists -->
     <string name="playlists_library_groups">Groups</string>
     <string name="playlists_library_view_options">View options</string>
-    <string name="playlists_library_all_watched">All watched</string>
     <string name="playlists_library_tiles">Tiles</string>
     <string name="playlists_library_progress">Progress</string>
     <string name="playlists_library_group_by_tag">Group by tag</string>
     <string name="playlists_library_untagged_note">Untagged playlists go under \"%1$s\"</string>
-    <plurals name="playlists_library_unwatched">
-        <item quantity="one">%1$d unwatched</item>
-        <item quantity="other">%1$d unwatched</item>
+    <string name="playlists_library_continue">Continue %1$s</string>
+    <string name="playlists_library_watching">You are watching: %1$s</string>
+    <string name="playlists_library_not_started">Not started</string>
+    <string name="playlists_library_stacks">Stack versions together</string>
+    <string name="playlists_library_stacks_note">Playlists of the same series, such as its release and chronological orders, share one tile</string>
+    <plurals name="playlists_library_versions">
+        <item quantity="one">%1$d version</item>
+        <item quantity="other">%1$d versions</item>
+    </plurals>
+    <plurals name="playlists_library_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
     </plurals>
 
     <!-- Player: chat strip -->
@@ -473,6 +481,7 @@
     <string name="playlist_screen_pin_home">Pin to Home</string>
     <string name="playlist_screen_remove_menu">Remove from the menu</string>
     <string name="playlist_screen_add_menu">Add to the menu</string>
+    <string name="playlist_screen_apart">Keep separate from other versions</string>
     <string name="playlist_screen_rename">Rename</string>
     <string name="playlist_screen_delete_playlist">Delete playlist</string>
     <string name="playlist_screen_delete_playlist_detail">The titles in it are kept</string>

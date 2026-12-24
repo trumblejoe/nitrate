@@ -285,6 +285,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                         gate.play(item.copy(playlistId = pl.id))
                     }
                 },
+                onApart = { id, on -> savePrefs { p -> p.copy(apartPlaylists = if (on) p.apartPlaylists + id else p.apartPlaylists - id) } },
             )
     }
     ProvideDisplayPrefs(container, userId) {
@@ -701,6 +702,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     libraryId = libraryId,
                     changes = container.serverChanges,
                     dataCache = container.dataCache,
+                    playlists = container.playlists,
+                    onPlayFrom = { pl, item ->
+                        scope.launch {
+                            container.playlists.startedFrom(pl.id, item.id)
+                            gate.play(item.copy(playlistId = pl.id))
+                        }
+                    },
                     onOpen = nav::openItem,
                     onPlay = { item -> gate.play(item) },
                     // Bulk editing: admins, and metadata editors whose libraries include this one.
