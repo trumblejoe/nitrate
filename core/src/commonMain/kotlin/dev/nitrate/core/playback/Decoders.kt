@@ -179,12 +179,41 @@ data class MpvDecoding(
     val width: Int? = null,
     val height: Int? = null,
     val droppedFrames: Int? = null,
+    /** The film's frame rate as the file says it (`container-fps`). */
+    val fps: Float? = null,
+    /** How fast the network is filling mpv's buffer now, bits a second (`cache-speed`; 0 once it's full). */
+    val networkBps: Long? = null,
 ) {
     /** What the report's summary reads of the picture; null until mpv has one. */
     fun videoPath(serverReport: ServerConversion? = null, convertingTo: Words? = null): VideoPath? = videoCodec?.let {
         VideoPath(
             inCodec = it, inWidth = width, inHeight = height, inRange = rangeOf(gamma), outRange = rangeOf(outGamma),
             droppedFrames = droppedFrames ?: 0, serverReport = serverReport, convertingTo = convertingTo,
+        )
+    }
+
+    /** Whether the sound goes to the TV or receiver as the file has it (mpv's "spdif-…" output). */
+    val untouched: Boolean get() = audioOut?.startsWith("spdif", ignoreCase = true) == true
+
+    /**
+     * The picture's path for the trail (Info's Path, a test play): as [videoPath], with the display's
+     * [hz] and size, and HDR that mpv drew as SDR said to be tone-mapped here.
+     */
+    fun trailVideo(display: DisplaySeen?, hz: Float?, subtitles: Words?): VideoPath? = videoPath()?.let { v ->
+        v.copy(
+            inFps = fps, displayWidth = display?.width, displayHeight = display?.height, displayHz = hz, subtitles = subtitles,
+            toneMapped = true.takeIf { v.inRange != null && v.inRange != "SDR" && v.outRange == "SDR" },
+        )
+    }
+
+    /** The sound's path for the trail: the file's [codec] and [inChannels], sent untouched or decoded here ([processing]: what's done to it). */
+    fun trailAudio(codec: String?, inChannels: Int?, processing: Words?): AudioPath? = audioOut?.lowercase()?.let { out ->
+        AudioPath(
+            inCodec = audioCodec ?: codec, inChannels = inChannels,
+            delivery = if (untouched) AudioDelivery.BITSTREAM else AudioDelivery.DECODED,
+            outFormat = if (untouched) codecLabel(codec) else when (out.removeSuffix("p")) { "float", "double" -> "PCM float"; "s16" -> "PCM 16-bit"; "s32" -> "PCM 32-bit"; else -> "PCM" },
+            outChannels = if (untouched) inChannels else audioChannels,
+            processing = listOfNotNull(processing),
         )
     }
 
@@ -209,7 +238,8 @@ data class MpvDecoding(
         fun read(property: (String) -> String?): MpvDecoding {
             fun p(name: String) = property(name)?.takeIf { it.isNotBlank() }
             return MpvDecoding(p("hwdec-current"), p("video-format"), p("audio-codec-name"), p("audio-out-params/format"), p("audio-out-params/channel-count")?.toIntOrNull(),
-                p("video-params/gamma"), p("video-target-params/gamma"), p("video-params/w")?.toIntOrNull(), p("video-params/h")?.toIntOrNull(), p("frame-drop-count")?.toIntOrNull())
+                p("video-params/gamma"), p("video-target-params/gamma"), p("video-params/w")?.toIntOrNull(), p("video-params/h")?.toIntOrNull(), p("frame-drop-count")?.toIntOrNull(),
+                p("container-fps")?.toFloatOrNull(), p("cache-speed")?.toDoubleOrNull()?.let { (it * 8).toLong() })
         }
     }
 }

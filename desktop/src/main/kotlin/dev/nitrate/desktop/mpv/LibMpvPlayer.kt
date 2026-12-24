@@ -223,10 +223,36 @@ class LibMpvPlayer(
         }
     }
 
+    /** The sound's processing now ([setAudioFilter]), and whether the meters' filter follows it. */
+    private var soundFilter = ""
+    private var measuring = false
+    private val metersLock = Any()
+
+    private fun applyFilters() = api.setProperty("af", dev.nitrate.core.playback.DesktopPlayback.filterChain(soundFilter, measuring))
+
+    override fun measureSound(on: Boolean) {
+        if (released || measuring == on) return
+        measuring = on
+        applyFilters()
+    }
+
+    // Read off the UI thread: held against release(), since mpv must not be asked anything once it's going.
+    override fun soundLevels(): dev.nitrate.mobile.ui.SoundLevels? = synchronized(metersLock) {
+        if (released || !measuring) return null
+        // Sent untouched, the filter gets nothing (and what it gave before means nothing).
+        if (api.getString("audio-out-params/format")?.startsWith("spdif") == true) return null
+        val levels = dev.nitrate.core.playback.DesktopPlayback.meterLevels(api.getString("af-metadata/${dev.nitrate.core.playback.DesktopPlayback.METERS_LABEL}")) ?: return null
+        // The file's own layout, unless Nitrate's processing spread it over more speakers.
+        val layout = api.getString("audio-params/channels")?.takeIf { api.getString("audio-params/channel-count")?.toIntOrNull() == levels.size }
+            ?: "3.1".takeIf { levels.size == 4 }
+        dev.nitrate.mobile.ui.SoundLevels(levels, layout)
+    }
+
     override fun setAudioFilter(filter: String, channels: Int?) {
         // An upmix needs the output opened with that many channels; otherwise what the output takes.
         api.setProperty("audio-channels", when (channels) { null -> "auto-safe"; 4 -> "3.1"; 6 -> "5.1"; 8 -> "7.1"; else -> "auto-safe" })
-        api.setProperty("af", filter)
+        soundFilter = filter
+        applyFilters()
     }
 
     override fun decoding() = dev.nitrate.core.playback.MpvDecoding.read { api.getString(it) }
@@ -362,6 +388,8 @@ class LibMpvPlayer(
             renderer?.free()
             renderer = null
         }
+        // A reading under way finishes first.
+        synchronized(metersLock) {}
         frames.release()
         // The event thread leaves mpv_wait_event before the context goes.
         api.wakeup()

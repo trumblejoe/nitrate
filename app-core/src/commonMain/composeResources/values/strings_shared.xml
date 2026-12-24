@@ -558,6 +558,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="trail_difference">%1$s, %2$s: %3$s (%4$s)</string>
     <string name="trail_allowed_set_device">allowed (set to This device)</string>
     <string name="trail_refused_set_server_converts">refused (set to Server converts)</string>
+    <string name="trail_allowed_player_shows">allowed (the player shows it, or tone-maps it for an SDR screen)</string>
     <string name="trail_allowed_display_reports">allowed (the display reports it)</string>
     <string name="trail_refused_display_does_not">refused (the display does not report it)</string>
     <string name="trail_not_codec_device_plays">Not a codec this device plays: the server must convert it</string>
@@ -1896,6 +1897,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="meters_mono">Mono</string>
     <string name="meters_channel">Channel %1$d</string>
     <string name="meters_db">%1$s dB</string>
+    <string name="meters_before_mix">Measured before the volume, and before %1$s channels are mixed to the %2$s this PC sends out.</string>
     <string name="meters_silent">Silent</string>
     <string name="placement_also_in">%1$s: also in %2$s</string>
     <!-- Lower the quality: why it is offered -->
@@ -4282,6 +4284,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="subdraw_styled_mine">Styled (ASS), shown in your subtitle style</string>
     <string name="subdraw_styled_simple">Styled (ASS), shown more simply</string>
     <string name="subdraw_picture">Picture subtitles (%1$s), as the disc drew them</string>
+    <string name="subdraw_mpv">mpv, with libass (%1$s)</string>
     <string name="subdraw_text">Text (%1$s), in your subtitle style</string>
     <string name="player_failed_code">Playback failed: %1$s</string>
     <string name="player_file_missing">This file is missing on the server. It may have been moved, renamed or replaced since the library was last scanned; scanning the library in Jellyfin finds it again.</string>

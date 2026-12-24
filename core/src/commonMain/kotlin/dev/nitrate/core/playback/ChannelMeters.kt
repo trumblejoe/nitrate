@@ -38,10 +38,26 @@ object ChannelMeters {
         else -> emptyList()
     }
 
-    /** Channel [index]'s name among [channels]. */
-    fun name(index: Int, channels: Int): Words = when {
+    /**
+     * The speakers of [channels] as mpv and FFmpeg name the [layout] ("3.1", "quad", "6.1"), in its
+     * order (null: a speaker with no name here, such as one centred behind); the usual ones where
+     * the layout isn't known or is a usual one.
+     */
+    fun speakers(layout: String?, channels: Int): List<Speaker?> = when (layout?.lowercase()) {
+        "2.1" -> listOf(Speaker.FL, Speaker.FR, Speaker.LFE)
+        "3.0(back)" -> listOf(Speaker.FL, Speaker.FR, null)
+        "3.1" -> listOf(Speaker.FL, Speaker.FR, Speaker.FC, Speaker.LFE)
+        "3.1(back)" -> listOf(Speaker.FL, Speaker.FR, Speaker.LFE, null)
+        "4.0" -> listOf(Speaker.FL, Speaker.FR, Speaker.FC, null)
+        "4.1" -> listOf(Speaker.FL, Speaker.FR, Speaker.FC, Speaker.LFE, null)
+        "6.1" -> listOf(Speaker.FL, Speaker.FR, Speaker.FC, Speaker.LFE, null, Speaker.SL, Speaker.SR)
+        else -> null
+    }?.takeIf { it.size == channels } ?: speakers(channels)
+
+    /** Channel [index]'s name among [channels], laid out as [layout] where the player names one. */
+    fun name(index: Int, channels: Int, layout: String? = null): Words = when {
         channels == 1 -> words("meters_mono")
-        else -> speakers(channels).getOrNull(index)?.label ?: words("meters_channel", index + 1)
+        else -> speakers(layout, channels).getOrNull(index)?.label ?: words("meters_channel", index + 1)
     }
 
     /** The bar's next level: up at once, down no faster than [FALL_DB_PER_S]. */

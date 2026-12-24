@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import dev.nitrate.android.words.text
 import dev.nitrate.core.playback.ChannelLevel
 import dev.nitrate.core.playback.ChannelMeters
+import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import kotlinx.coroutines.delay
 
@@ -51,6 +52,10 @@ fun LiveChannelMeters(
     style: MeterStyle,
     channels: Int?,
     untouched: Boolean,
+    /** How the channels are laid out, where the player names it (mpv: "3.1", "quad"). */
+    layout: String? = null,
+    /** Said under the meters (what they're measured before, on Windows). */
+    note: Words? = null,
 ) {
     var levels by remember { mutableStateOf<List<ChannelLevel>?>(null) }
     DisposableEffect(Unit) {
@@ -72,7 +77,10 @@ fun LiveChannelMeters(
     val measured by remember { derivedStateOf { levels?.size } }
     val count = measured ?: channels.takeIf { !untouched }
     when {
-        count != null && count > 0 -> ChannelMeterBars(count, { levels?.getOrNull(it) }, style)
+        count != null && count > 0 -> {
+            ChannelMeterBars(count, { levels?.getOrNull(it) }, style, layout)
+            note?.let { BasicText(it.text(), style = style.label, modifier = Modifier.padding(top = 4.dp)) }
+        }
         untouched -> Column(Modifier.padding(top = 12.dp)) {
             BasicText(words("meters_title").text(), style = style.title, modifier = Modifier.padding(bottom = 4.dp))
             BasicText(words("meters_untouched").text(), style = style.value)
@@ -82,12 +90,12 @@ fun LiveChannelMeters(
 
 /** One meter per channel: its name, the level as a bar with the latest peak marked, and that peak in dB. */
 @Composable
-fun ChannelMeterBars(channels: Int, level: (Int) -> ChannelLevel?, style: MeterStyle) {
+fun ChannelMeterBars(channels: Int, level: (Int) -> ChannelLevel?, style: MeterStyle, layout: String? = null) {
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BasicText(words("meters_title").text(), style = style.title)
         repeat(channels) { c ->
             Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                BasicText(ChannelMeters.name(c, channels).text(), style = style.label, maxLines = 1, modifier = Modifier.width(style.labelWidth))
+                BasicText(ChannelMeters.name(c, channels, layout).text(), style = style.label, maxLines = 1, modifier = Modifier.width(style.labelWidth))
                 Canvas(Modifier.weight(1f).height(8.dp)) {
                     val round = CornerRadius(size.height / 2)
                     drawRoundRect(style.track, cornerRadius = round)

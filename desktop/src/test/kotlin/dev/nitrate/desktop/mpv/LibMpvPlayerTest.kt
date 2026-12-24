@@ -79,6 +79,28 @@ class LibMpvPlayerTest {
     }
 
     @Test
+    fun `the meters follow the sound's processing, give nothing for sound sent untouched, and go with Info`() {
+        val api = FakeMpvApi()
+        val player = LibMpvPlayer(api, config(), windowId = { 0 })
+        player.setAudioFilter("lavfi=[surround=chl_out=3.1]", 4)
+        player.measureSound(true)
+        assertEquals("lavfi=[surround=chl_out=3.1]," + dev.nitrate.core.playback.DesktopPlayback.METERS_FILTER, api.property("af"))
+        val four = (1..4).joinToString(",", "{", "}") { "\"lavfi.astats.$it.Peak_level\":\"-6\",\"lavfi.astats.$it.RMS_level\":\"-20\"" }
+        api.strings = mapOf("af-metadata/nitrate-meters" to four, "audio-params/channels" to "stereo", "audio-params/channel-count" to "2", "audio-out-params/format" to "float")
+        assertEquals(4, player.soundLevels()?.levels?.size)
+        assertEquals("3.1", player.soundLevels()?.layout, "upmixed: not the file's own stereo")
+        api.strings = api.strings + ("audio-out-params/format" to "spdif-ac3")
+        assertNull(player.soundLevels())
+        // A changed sound mode keeps the meters; closing Info leaves the processing alone.
+        player.setAudioFilter("", null)
+        assertEquals(dev.nitrate.core.playback.DesktopPlayback.METERS_FILTER, api.property("af"))
+        player.measureSound(false)
+        assertEquals("", api.property("af"))
+        player.release()
+        assertNull(player.soundLevels())
+    }
+
+    @Test
     fun `positions, pauses, the end and errors come back as state`() {
         val api = FakeMpvApi()
         val player = LibMpvPlayer(api, config(), windowId = { 0 })

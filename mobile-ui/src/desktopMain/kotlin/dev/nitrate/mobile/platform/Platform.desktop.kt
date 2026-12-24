@@ -287,7 +287,8 @@ actual fun toImageBitmap(image: coil3.Image): androidx.compose.ui.graphics.Image
 
 actual fun softwareImage(builder: coil3.request.ImageRequest.Builder): coil3.request.ImageRequest.Builder = builder
 
-actual val canTestPlay: Boolean = false
+// In mpv, where it loaded (DesktopTestPlay).
+actual val canTestPlay: Boolean get() = dev.nitrate.mobile.ui.DesktopMpv.available
 
 // Chromecasts from the PC over the open Cast protocol (DesktopCast), to Jellyfin's receiver as on the phone.
 @Composable

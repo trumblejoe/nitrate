@@ -51,6 +51,9 @@ data class TrailInput(
     val arrivedAudioCodec: String? = null,
     val videoDecoder: String? = null,
     val audioDecoder: String? = null,
+    /** Who decodes, already in words, where the player says it itself (mpv: [Decoders.mpvPicture], [Decoders.mpvSound]); in place of the decoders' names. */
+    val videoDecodedBy: Words? = null,
+    val audioDecodedBy: Words? = null,
     /** The display's refresh rate before playback started (TV), to show a switch. */
     val displayHzBefore: Float? = null,
     /** The refresh-rate choice for this playback. */
@@ -79,6 +82,8 @@ data class Smoothness(
     val passthroughAfterSeek: Boolean? = null,
     /** What knocked sound and picture out of step, if anything ([SyncWatch]). */
     val syncTrouble: Words? = null,
+    /** Whether anything watched for that; the trail says nothing about it otherwise. */
+    val syncWatched: Boolean = true,
 )
 
 /**
@@ -136,6 +141,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                     Override.ALWAYS -> words("trail_allowed_set_device")
                     Override.NEVER -> words("trail_refused_set_server_converts")
                     null -> when {
+                        f.claimed && caps.engine == PlayerEngine.MPV -> words("trail_allowed_player_shows")
                         f.claimed -> words("trail_allowed_display_reports")
                         else -> words("trail_refused_display_does_not")
                     }
@@ -181,7 +187,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
             )
             val out = listOfNotNull(
                 size(video?.displayWidth, video?.displayHeight)?.let { s -> video?.displayHz?.let { words("trail_size_hz", s, PlaybackPredictor.hz(it)) } ?: Words.plain(s) },
-                video?.hdrShown(),
+                video?.hdrShown() ?: video?.outRange,
             ).takeIf { it.isNotEmpty() }?.joinedAll()
             val shownAs = when {
                 video?.inRange == null || video.inRange == "SDR" || video.software || video.toneMapped == true -> "SDR"
@@ -202,11 +208,13 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                 },
                 TrailStep(words("trail_arrived"), TrailActor.MEASURED, arrived ?: words("trail_not_yet"),
                     differs = if (keptHdr && !converted && video?.inRange == "SDR") words("trail_file_hdr_but_sdr") else null),
-                TrailStep(words("trail_decoded"), TrailActor.MEASURED, videoDecoder?.let { Words.of(Decoders.describe(it)) } ?: words("trail_not_yet"),
+                TrailStep(words("trail_decoded"), TrailActor.MEASURED, videoDecodedBy ?: videoDecoder?.let { Words.of(Decoders.describe(it)) } ?: words("trail_not_yet"),
                     differs = prediction?.decoder?.takeIf { decoderTier != null && it != decoderTier && it != DecoderTier.NONE }?.let { words("trail_predicted", it.lower) }),
                 TrailStep(words("trail_nitrate_s_processing"), TrailActor.NITRATE, processing.ifEmpty { listOf(words("trail_none_picture_goes_decoded")) }.joined(words("words_semicolon"))),
                 TrailStep(words("trail_went_out"), TrailActor.DEVICE, out ?: words("trail_not_known"), video?.displayHdr?.let { words("trail_android_reports_display", it.sorted().takeIf { l -> l.isNotEmpty() }?.joinToString() ?: words("trail_no_hdr")) }),
-                TrailStep(words("trail_tv"), TrailActor.YOU, words("trail_expect", shownAs), words("trail_app_cannot_see_hdmi")),
+                // A player that says what it draws in (mpv) has said it above; elsewhere only the TV can show it.
+                if (video?.outRange != null) null
+                else TrailStep(words("trail_tv"), TrailActor.YOU, words("trail_expect", shownAs), words("trail_app_cannot_see_hdmi")),
             ))
         }
 
@@ -245,6 +253,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                 TrailStep(words("trail_arrived"), TrailActor.MEASURED, arrived ?: words("trail_not_yet")),
                 TrailStep(words("trail_decoded"), TrailActor.MEASURED, when {
                     path?.delivery == AudioDelivery.BITSTREAM -> words("trail_not_decoded_passed")
+                    audioDecodedBy != null -> audioDecodedBy
                     audioDecoder != null -> Words.of(Decoders.describe(audioDecoder))
                     else -> words("trail_not_yet")
                 }, path?.decodedWhy?.takeIf { decodedHere }?.let { Words.of(it) }),
@@ -301,7 +310,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                     if (m.stalls == 0) words("trail_none_never_stopped_wait") else plural("trail_stalls_all", m.stalls, m.stalls, dev.nitrate.core.model.formatOneDecimal(m.stalledMs / 1000.0)),
                     if (m.stalls > 0 && slowNet) words("trail_network_slower_than_stream") else null,
                     differs = if (m.stalls > 0) words("trail_stopped_buffer") else null),
-                TrailStep(words("trail_sound_picture"), TrailActor.MEASURED, m.syncTrouble ?: words("trail_step_nothing_knocked_them"),
+                if (!m.syncWatched) null else TrailStep(words("trail_sound_picture"), TrailActor.MEASURED, m.syncTrouble ?: words("trail_step_nothing_knocked_them"),
                     differs = if (m.syncTrouble != null) words("trail_out_step") else null),
                 TrailStep(words("trail_dropped_frames"), TrailActor.MEASURED, Words.plain("${m.droppedFrames}"),
                     differs = if (m.droppedFrames > TestPlay.DROPPED_OK) words("trail_more_than_few_picture") else null),
@@ -333,6 +342,8 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
 
         private fun sameAudio(fileCodec: String, arrived: String): Boolean {
             val a = arrived.lowercase().substringAfter('/')
+            // mpv names codecs as the server does.
+            if (a == fileCodec) return true
             return when (fileCodec) {
                 "ac3" -> a == "ac3"
                 "eac3" -> a == "eac3" || a == "eac3-joc"

@@ -118,6 +118,32 @@ object DesktopPlayback {
         return if (chain.isEmpty()) "" else "lavfi=[" + chain.joinToString(",") + "]"
     }
 
+    /**
+     * mpv's `af` entry that measures each channel without changing the sound, for Info's channel
+     * levels: blocks of 50 ms at 48 kHz, each block's level and peak left in the filter's metadata
+     * (read as `af-metadata/` and [METERS_LABEL]). Last in the chain, after [audioFilter]'s.
+     */
+    const val METERS_LABEL = "nitrate-meters"
+    const val METERS_FILTER = "@$METERS_LABEL:lavfi=[asetnsamples=n=2400:p=0,astats=metadata=1:reset=1:measure_perchannel=Peak_level+RMS_level:measure_overall=none]"
+
+    /** The whole `af`: the sound's processing [filter] ("" for none), and the meters' after it while they [measure]. */
+    fun filterChain(filter: String, measure: Boolean): String = listOf(filter, if (measure) METERS_FILTER else "").filter { it.isNotEmpty() }.joinToString(",")
+
+    /** The levels in what mpv gives for the meters' [metadata] (JSON; digital silence is "-inf"); null while there are none. */
+    fun meterLevels(metadata: String?): List<ChannelLevel>? {
+        val rms = mutableMapOf<Int, Double>()
+        val peak = mutableMapOf<Int, Double>()
+        METER_VALUE.findAll(metadata ?: return null).forEach { m ->
+            val db = m.groupValues[3].toDoubleOrNull()?.takeIf { it.isFinite() } ?: METER_SILENT_DB
+            (if (m.groupValues[2] == "RMS") rms else peak)[m.groupValues[1].toInt()] = db
+        }
+        if (rms.isEmpty() || rms.keys != peak.keys) return null
+        return rms.keys.sorted().map { ChannelLevel(rms.getValue(it), peak.getValue(it)) }
+    }
+
+    private val METER_VALUE = Regex("\"lavfi\\.astats\\.(\\d+)\\.(RMS|Peak)_level\"\\s*:\\s*\"([^\"]*)\"")
+    private const val METER_SILENT_DB = -120.0
+
     /** The words for Info's sound processing line, or null when nothing's done to it. */
     fun processingWords(mode: SoundMode, channels: Int?, upmixTo: Int?): Words? = listOfNotNull(
         upmixTo?.takeIf { (channels ?: 2) == 2 }?.let(LAYOUTS::get)?.let { words("desktop_upmixed_to", it) },

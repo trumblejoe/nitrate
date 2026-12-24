@@ -68,13 +68,14 @@ object TestPlay {
     /** What to ask after [result]: whether the TV switched to HDR (for an HDR file), and what the receiver showed. */
     fun questions(result: TestPlayResult): List<TestQuestion> = buildList {
         val trail = result.trail ?: return@buildList
-        fileHdr(result)?.let { hdr ->
+        // Only where the TV alone can show it: a player that says what it drew in (Windows) needs no answer.
+        fileHdr(result)?.takeIf { trail.part("trail_picture").step("trail_tv") != null }?.let { hdr ->
             add(TestQuestion(TV, words("testplay_did_tv_switch_hdr", hdr)))
         }
         val sound = trail.part("trail_sound")
         val receiver = sound.step("trail_receiver")?.what?.takeIf { it.key == "trail_expect" }?.args?.firstOrNull()
         val out = sound.step("trail_went_out")?.what
-        if (receiver != null && out != null && !out.mentions("stereo") && out.key != "trail_not_yet") add(TestQuestion(RECEIVER, words("testplay_did_receiver_show", receiver)))
+        if (receiver != null && out != null && !out.mentions("2.0") && !out.mentions("1.0") && out.key != "trail_not_yet") add(TestQuestion(RECEIVER, words("testplay_did_receiver_show", receiver)))
     }
 
     /**

@@ -92,8 +92,17 @@ interface MpvPlayer {
     /** Who decodes, from mpv's own properties (for Info's plain "Picture decoder"/"Sound decoder"). */
     fun decoding(): dev.nitrate.core.playback.MpvDecoding = dev.nitrate.core.playback.MpvDecoding()
 
+    /** Measures each channel's level (the player's Info), without changing the sound; off, nothing is measured. */
+    fun measureSound(on: Boolean) {}
+
+    /** What [measureSound] measured last; null while there's nothing (sound sent untouched, or not measuring). May wait for mpv: not on the UI thread. */
+    fun soundLevels(): SoundLevels? = null
+
     fun release()
 }
+
+/** Each channel's level in the sound's last block, and how the channels are laid out as mpv names it ("5.1", "3.1"). */
+data class SoundLevels(val levels: List<dev.nitrate.core.playback.ChannelLevel>, val layout: String?)
 
 /** How a player is set up (from [DesktopPlayerSettings] when it's made). */
 data class MpvConfig(

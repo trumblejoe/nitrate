@@ -18,13 +18,20 @@ class FakeMpvPlayer : MpvPlayer {
     val loads = mutableListOf<MpvMedia>()
     val calls = mutableListOf<String>()
     var released = false
+    /** What every file fails to open with; null: they play. */
+    var fails: String? = null
+    var sound: dev.nitrate.mobile.ui.SoundLevels? = null
+    var decodes = dev.nitrate.core.playback.MpvDecoding()
+    override fun measureSound(on: Boolean) { calls += "measure=$on" }
+    override fun soundLevels() = sound
+    override fun decoding() = decodes
 
     @Composable
     override fun Video(modifier: Modifier) = Box(modifier.background(Color(0xFF203040)))
 
     override fun load(media: MpvMedia) {
         loads += media
-        state.value = MpvState(positionSeconds = media.startSeconds, durationSeconds = 2_700.0, loaded = true)
+        state.value = MpvState(positionSeconds = media.startSeconds, durationSeconds = 2_700.0, loaded = fails == null, error = fails)
     }
     override fun setAudio(id: Int) { calls += "aid=$id" }
     override fun setSubtitle(id: Int) { calls += "sid=$id" }

@@ -132,6 +132,8 @@ import dev.nitrate.mobile.ui.res.player_desktop_unmute
 import dev.nitrate.mobile.ui.res.player_desktop_volume
 import dev.nitrate.mobile.ui.res.player_desktop_write
 import dev.nitrate.mobile.ui.res.player_overlays_buffering
+import dev.nitrate.mobile.ui.res.player_screen_test_play_left
+import dev.nitrate.mobile.ui.res.player_screen_test_play_starting
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -179,14 +181,16 @@ actual fun PlayerScreen(
                 userAgent = "Nitrate/${container.platform.identity.version}",
             ),
         )
-        DesktopPlayerSession(container, reported = clipEndMs == null, player = player, keepsLog = testPlay == null)
+        DesktopPlayerSession(container, reported = clipEndMs == null && testPlay == null, player = player, keepsLog = testPlay == null, testPlay = testPlay != null)
     }
     DisposableEffect(session) {
         // Written as it starts, removed when the player closes cleanly: if the app dies while playing,
         // the next start says so and offers a report (LastRunNotice).
         val s = settings.values.value
         PlayingMarker.started(PlayingMarker.Note(title = "", output = DesktopPlayerSettings.output, mediaOverlay = s.mediaOverlay && DesktopMediaControls.system != null && clipEndMs == null && testPlay == null))
-        if (local) session.loadLocal(itemId, fromStart, startMs) else session.load(itemId, fromStart, startMs)
+        // A test play is loaded below, once the title's length is known.
+        if (testPlay != null) Unit
+        else if (local) session.loadLocal(itemId, fromStart, startMs) else session.load(itemId, fromStart, startMs)
         session.setVolume(settings.values.value.volume)
         container.remote.active = session
         DesktopVolume.handler = session::adjustVolume
@@ -198,7 +202,14 @@ actual fun PlayerScreen(
             PlayingMarker.stopped()
         }
     }
-    DesktopPlayer(actions, session, settings, local, onExit, onEnded, onPlayNext, clipEndMs, testPlay != null)
+    // A test play: a short stretch a few minutes in, then what happened on the way out, for the overview.
+    var testLeft by remember(itemId) { mutableStateOf<Long?>(null) }
+    if (testPlay != null) LaunchedEffect(session) {
+        val result = session.runTestPlay(itemId, container.capabilities) { testLeft = it }
+        testPlay(result)
+        if (result.error != null) onExit() else onEnded()
+    }
+    DesktopPlayer(actions, session, settings, local, onExit, onEnded, onPlayNext, clipEndMs, testPlay != null, testLeft)
 }
 
 /** No libmpv in this build: what's missing, and back. */
@@ -236,6 +247,8 @@ fun DesktopPlayer(
     onPlayNext: ((MediaItem) -> Unit)?,
     clipEndMs: Long?,
     testPlay: Boolean = false,
+    /** A test play's time still to go; null until it starts. */
+    testLeftMs: Long? = null,
 ) {
     val container = actions.container
     val item by session.item.collectAsState()
@@ -279,7 +292,7 @@ fun DesktopPlayer(
     val still = container.stillWatching
     var stillAsk by remember { mutableStateOf<MediaItem?>(null) }
     val playerPrefs by container.playbackSettings.settings.collectAsState(null)
-    LaunchedEffect(item?.id) { item?.let { i -> if (clipEndMs == null) still.started(i.id, i.user.positionMs, i.user.played) } }
+    LaunchedEffect(item?.id) { item?.let { i -> if (clipEndMs == null && !testPlay) still.started(i.id, i.user.positionMs, i.user.played) } }
     DisposableEffect(session) {
         session.onInput = { session.item.value?.let { i -> still.input(i.id, session.currentMs(), i.user.played) } }
         onDispose { session.onInput = null }
@@ -338,6 +351,8 @@ fun DesktopPlayer(
     LaunchedEffect(positionMs, ended) {
         val next = upNext
         when {
+            // A test play ends itself (runTestPlay).
+            testPlay -> Unit
             clipEndMs != null && positionMs >= clipEndMs -> onEnded()
             !ended -> Unit
             sleepAtEnd -> onExit()
@@ -350,7 +365,7 @@ fun DesktopPlayer(
         val current = item ?: return@LaunchedEffect
         upNextFrom = null
         // A sitting of a playlist (started from it; queues too, so its own record counts it): its order decides. Asked first.
-        val ctx = if (!local && clipEndMs == null) runCatching { container.playlists.contextOf(current) }.getOrNull() else null
+        val ctx = if (!local && clipEndMs == null && !testPlay) runCatching { container.playlists.contextOf(current) }.getOrNull() else null
         if (onPlayNext == null) return@LaunchedEffect
         if (ctx != null) {
             inPlaylist = true
@@ -371,7 +386,7 @@ fun DesktopPlayer(
     val syncGroup = container.syncPlay.group.collectAsState().value
     val groupSession = container.groupSessions.current.collectAsState().value
     val chatGroup = container.chat.groupId.collectAsState().value?.takeIf { !local && ((groupSession != null && it == groupSession.id) || (syncGroup != null && it == syncGroup.id)) }
-    val groupChat = if (easy) null else rememberGroupChat(actions, item?.id, enabled = !local && clipEndMs == null) { session.currentMs() }
+    val groupChat = if (easy) null else rememberGroupChat(actions, item?.id, enabled = !local && clipEndMs == null && !testPlay) { session.currentMs() }
     val chatAvailable = groupChatAvailable(groupChat, chatGroup != null)
     val company = rememberWatchCompany(
         actions, item, enabled = !local && clipEndMs == null && !testPlay, groupChat,
@@ -521,7 +536,7 @@ fun DesktopPlayer(
                     }
                 }
 
-                val skipNow = PlaybackMoments.skippable(segments, positionMs).takeIf { !showUpNext && clipEndMs == null }
+                val skipNow = PlaybackMoments.skippable(segments, positionMs).takeIf { !showUpNext && clipEndMs == null && !testPlay }
                 val lowerOffer by session.travel.offer.collectAsState()
                 val lowerWhy by session.travel.why.collectAsState()
                 LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short?.text() ?: stringResource(Res.string.player_overlays_buffering))
@@ -538,7 +553,7 @@ fun DesktopPlayer(
                     item?.let { i -> container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
                     session.seekTo(it.endMs)
                 }
-                LaunchedEffect(positionMs / 1000) { item?.let { i -> container.skipWatch.position(i.id, positionMs, dev.nitrate.android.nowMs()) } }
+                if (!testPlay) LaunchedEffect(positionMs / 1000) { item?.let { i -> container.skipWatch.position(i.id, positionMs, dev.nitrate.android.nowMs()) } }
                 if (showUpNext && next != null) {
                     val remaining = ((durationMs - positionMs) / 1000).toInt()
                     UpNextCard(next, actions.server, seconds = remaining.coerceIn(5, 15).takeIf { !film }, onPlay = { pressed(); playNext(next) }, onHide = { pressed(); upNextHidden = true }, onCountdownEnd = { rollOn(next) }, playlist = upNextFrom)
@@ -548,7 +563,7 @@ fun DesktopPlayer(
                 val skipper = remember(creditScenes, autoSkip) { creditScenes?.let { CreditSkipper(it, autoSkip) } }
                 var creditAction by remember(item?.id) { mutableStateOf<CreditSkipper.Action?>(null) }
                 LaunchedEffect(skipper, positionMs / 500) {
-                    if (clipEndMs != null) return@LaunchedEffect
+                    if (clipEndMs != null || testPlay) return@LaunchedEffect
                     val a = skipper?.at(positionMs) ?: return@LaunchedEffect
                     if (a is CreditSkipper.Action.Skip) session.seekTo(a.toMs)
                     creditAction = a
@@ -563,6 +578,14 @@ fun DesktopPlayer(
 
                 if (groupChat != null && chatAvailable && panel != Panel.CHAT) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
                 SessionOverlay(sessionPlayback, container, Modifier.matchParentSize())
+
+                if (testPlay) Text(
+                    testLeftMs?.let { stringResource(Res.string.player_screen_test_play_left, (it + 999) / 1000) } ?: stringResource(Res.string.player_screen_test_play_starting),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 24.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp),
+                )
 
                 val loadingLabel = stringResource(Res.string.player_desktop_loading)
                 when {
@@ -918,6 +941,23 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                         }
                     }
                 }
+                // What each channel carries, live, as on Android; mpv's own measure, off once this closes.
+                val into = plan.source.streams.firstOrNull { it.kind == StreamKind.AUDIO && it.index == plan.audioIndex }?.channels
+                val layout by session.channelMeter.layout.collectAsState()
+                dev.nitrate.showviews.LiveChannelMeters(
+                    session.channelMeter::levels, { session.channelMeter.listening = it },
+                    dev.nitrate.showviews.MeterStyle(
+                        title = MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                        label = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                        value = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        bar = accentColor(),
+                        track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                        peak = MaterialTheme.colorScheme.onSurface,
+                        labelWidth = 140.dp,
+                    ),
+                    channels = into, untouched = decoding.untouched, layout = layout,
+                    note = decoding.audioChannels?.takeIf { out -> !decoding.untouched && into != null && out < into }?.let { out -> dev.nitrate.core.words.words("meters_before_mix", into!!, out) },
+                )
                 trail?.let {
                     Text(stringResource(Res.string.player_desktop_info_path), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                     TrailView(it)

@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import dev.nitrate.mobile.ui.MpvConfig
 import dev.nitrate.mobile.ui.MpvMedia
 import dev.nitrate.mobile.ui.VideoOutput
+import kotlinx.coroutines.cancel
 import org.junit.Assume.assumeTrue
 import java.io.File
 import kotlin.test.Test
@@ -60,6 +61,39 @@ class MpvIntegrationTest {
             }
         } finally {
             player.release()
+        }
+    }
+
+    /** The real sound path: a 5.1 clip whose channels each have their own level, measured by mpv's own filter, then closed mid-measure. */
+    @Test
+    fun `libmpv measures each channel of a real clip, and closes while it does`() {
+        val lib = LibMpvLoader.load()
+        assumeTrue("no libmpv here", lib is LibMpvLoader.Result.Loaded)
+        val clip = File(kotlin.io.path.createTempDirectory("nitrate-meters").toFile(), "six.mkv")
+        val made = runCatching {
+            ProcessBuilder("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "aevalsrc='0.5*sin(2764*t)|0.25*sin(2764*t)|0.1*sin(2764*t)|0|0.05*sin(2764*t)|0.05*sin(2764*t)':c=5.1:s=48000", "-t", "20", "-c:a", "flac", clip.path)
+                .inheritIO().start().waitFor() == 0
+        }.getOrDefault(false)
+        assumeTrue("no ffmpeg to make a clip", made && clip.exists())
+        repeat(3) {
+            val api = JnaMpvApi.create(lib as LibMpvLoader.Result.Loaded)!!
+            api.setOption("ao", "null")
+            val player = LibMpvPlayer(api, MpvConfig(VideoOutput.SOFTWARE, hardwareDecoding = false, spdif = "", volume = 100, userAgent = "Nitrate/test"), windowId = { 0 })
+            val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+            val meter = dev.nitrate.mobile.ui.DesktopChannelMeter(player, scope)
+            player.load(MpvMedia(clip.absolutePath, emptyMap(), startSeconds = 0.0, audioId = null, subtitleId = 0))
+            meter.listening = true
+            val end = System.currentTimeMillis() + 15_000
+            while ((meter.levels()?.firstOrNull()?.rmsDb ?: -120.0) < -20 && System.currentTimeMillis() < end) Thread.sleep(20)
+            val levels = meter.levels()!!
+            // A sine's RMS is 3 dB under its peak.
+            listOf(-9.0, -15.0, -23.0, -120.0, -29.0, -29.0).forEachIndexed { c, db -> assertTrue(kotlin.math.abs(levels[c].rmsDb - db) < 1, "channel $c: ${levels[c]}") }
+            assertTrue(kotlin.math.abs(levels[0].peakDb + 6) < 1, "${levels[0]}")
+            assertTrue(dev.nitrate.core.playback.ChannelMeters.name(3, levels.size, meter.layout.value) == dev.nitrate.core.playback.Speaker.LFE.label, meter.layout.value)
+            // Closed under the reader: never asked anything once it's gone.
+            player.release()
+            Thread.sleep(100)
+            scope.cancel()
         }
     }
 }

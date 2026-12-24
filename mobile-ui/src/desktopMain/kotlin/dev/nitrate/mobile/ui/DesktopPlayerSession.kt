@@ -63,6 +63,8 @@ class DesktopPlayerSession(
     val player: MpvPlayer,
     /** Keeps this playback's log for details' "Send the last playback's log" (not for a device check's test play). */
     private val keepsLog: Boolean = true,
+    /** A test play: the file as it is, whatever stalls (no lower quality offered or taken). */
+    private val testPlay: Boolean = false,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
 ) : RemotePlayer {
     private val server = container.server
@@ -72,6 +74,9 @@ class DesktopPlayerSession(
     private val _plan = MutableStateFlow<PlaybackPlan?>(null)
     val plan: StateFlow<PlaybackPlan?> = _plan
     private val conversion = dev.nitrate.android.ServerConversionWatch(server, scope)
+
+    /** Each channel's level for Info, measured only while it's open. */
+    val channelMeter = DesktopChannelMeter(player, scope)
 
     /** What's done to the sound for Info ("Upmixed to 5.1 · Clearer dialogue"), or null. */
     private val _soundProcessing = MutableStateFlow<dev.nitrate.core.words.Words?>(null)
@@ -162,7 +167,7 @@ class DesktopPlayerSession(
 
     init {
         // The server converting slower than the film plays: "Lower the quality" offered with why (never done by itself).
-        scope.launch { conversion.behind.collect { r -> r?.let { travel.serverBehind(it, _plan.value?.let(dev.nitrate.core.playback.TravelQuality::streamBps)) } } }
+        scope.launch { conversion.behind.collect { r -> r?.takeIf { !testPlay }?.let { travel.serverBehind(it, _plan.value?.let(dev.nitrate.core.playback.TravelQuality::streamBps)) } } }
     }
     private val _notice = MutableStateFlow<String?>(null)
 
@@ -453,7 +458,7 @@ class DesktopPlayerSession(
                 if (s.durationSeconds > 0) _durationMs.value = (s.durationSeconds * 1000).toLong()
                 _paused.value = s.paused
                 _buffering.value = s.buffering
-                if (download == null && _plan.value != null) {
+                if (download == null && !testPlay && _plan.value != null) {
                     if (kotlin.math.abs(_positionMs.value - before) > 3_000) travel.seeked()
                     travel.look(s.buffering, playing = !s.paused && !s.buffering, streamBps = _plan.value?.let(dev.nitrate.core.playback.TravelQuality::streamBps))
                         ?.let { to -> restartLower(to); showNotice(getString(Res.string.desktop_player_session_lowered, dev.nitrate.core.playback.formatBitrate(to).string())) }
@@ -735,15 +740,28 @@ class DesktopPlayerSession(
 
     /**
      * Info's Path: every decision from the file to what left this PC (the file, what Nitrate asked
-     * for, what the server did, mpv's decoder and sound), marked where it differs from the prediction.
+     * for, what the server did, mpv's decoder and sound), marked where it differs from the prediction;
+     * after a test play with how [smoothness] went too.
      */
-    suspend fun trail(caps: dev.nitrate.core.playback.DeviceCapabilities): dev.nitrate.core.playback.PlaybackTrail? {
+    suspend fun trail(caps: dev.nitrate.core.playback.DeviceCapabilities, smoothness: dev.nitrate.core.playback.Smoothness? = null): dev.nitrate.core.playback.PlaybackTrail? {
         val p = _plan.value ?: return null
         val s = container.playbackSettings.current()
         val prediction = kotlinx.coroutines.withContext(Dispatchers.Default) {
             runCatching { dev.nitrate.core.jellyfin.ProfileCheck.predict(caps, s, p.source, p.audioIndex, p.subtitleIndex.takeIf { it >= 0 }, p.itemId) }.getOrNull()
         }
         val decoding = player.decoding()
+        val display = dev.nitrate.mobile.platform.readDisplaySeen(emptySet())
+        val hz = display?.hz?.takeIf { it > 0 }?.let(DesktopRefresh::rateOf)
+        val audio = p.source.streams.firstOrNull { it.kind == StreamKind.AUDIO && it.index == p.audioIndex } ?: p.source.streams.firstOrNull { it.kind == StreamKind.AUDIO }
+        val subtitle = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == p.subtitleIndex }
+        val drawn = subtitle?.let { s ->
+            val codec = s.codec?.uppercase() ?: "?"
+            when {
+                s.delivery == dev.nitrate.core.model.SubtitleDelivery.ENCODE -> dev.nitrate.core.words.words("subdraw_burned")
+                dev.nitrate.core.playback.isPlainTextSubtitle(s.codec) || dev.nitrate.core.playback.isStyledSubtitle(s.codec) -> dev.nitrate.core.words.words("subdraw_mpv", codec)
+                else -> dev.nitrate.core.words.words("subdraw_picture", codec)
+            }
+        }
         val name = _item.value?.let { i ->
             if (i.kind == dev.nitrate.core.model.ItemKind.EPISODE) listOfNotNull(i.seriesName, "S${i.seasonNumber ?: "?"} E${i.indexNumber ?: "?"}").joinToString(" · ")
             else i.name + (i.productionYear?.let { " ($it)" } ?: "")
@@ -751,9 +769,14 @@ class DesktopPlayerSession(
         return dev.nitrate.core.playback.PlaybackTrail.build(
             dev.nitrate.core.playback.TrailInput(
                 title = name, source = p.source, plan = p, caps = caps, settings = s, prediction = prediction,
-                videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, getString(Res.string.desktop_player_session_graphics_card))?.string(),
-                audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding)?.string(),
+                video = decoding.trailVideo(display, hz, drawn),
+                audio = decoding.trailAudio(audio?.codec, audio?.channels, _soundProcessing.value),
+                arrivedAudioCodec = decoding.audioCodec,
+                videoDecodedBy = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, getString(Res.string.desktop_player_session_graphics_card)),
+                audioDecodedBy = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
+                displayHzBefore = refresh.before ?: hz,
                 serverReport = serverReport.value,
+                smoothness = smoothness,
             ),
         )
     }
@@ -840,6 +863,7 @@ class DesktopPlayerSession(
             val c = counts
             kotlinx.coroutines.MainScope().launch { runCatching { container.downloads.recordPlayback(d.itemId, at, _durationMs.value, ended, c) } }
         } else if (reported) _plan.value?.let { server.reportStopped(it, dev.nitrate.core.playback.PlaybackMoments.stopAtMs(currentMs(), _durationMs.value, _segments.value)) }
+        channelMeter.listening = false
         player.release()
         refresh.restore()
         scope.cancel()

@@ -105,6 +105,33 @@ class PlaybackTrailTest {
         assertTrue(no.single().text.startsWith("The TV did not switch to HDR, and Android reports no HDR here"), no.toString())
     }
 
+    @Test fun mpvSaysWhatItDrewAndSentItself() {
+        val decoding = MpvDecoding(hwdec = "no", videoCodec = "hevc", audioCodec = "truehd", audioOut = "floatp", audioChannels = 2, gamma = "pq", outGamma = "bt.1886", width = 3840, height = 2160, fps = 23.976f)
+        fun trail(d: MpvDecoding) = PlaybackTrail.build(
+            TrailInput(
+                title = "Film", source = film, plan = plan(PlayMethod.DIRECT_PLAY), caps = DesktopPlayback.capabilities("PC", 1920, 1080), settings = PlaybackSettings(),
+                video = d.trailVideo(DisplaySeen(1920, 1080, 60f), 59.94f, null), audio = d.trailAudio("truehd", 8, null), arrivedAudioCodec = d.audioCodec,
+                videoDecodedBy = Decoders.mpvPicture(d, "Graphics card"), audioDecodedBy = Decoders.mpvSound(d),
+                smoothness = Smoothness(startMs = 900, syncWatched = false),
+            ),
+        )
+        val sdr = trail(decoding)
+        val picture = sdr.trails[0].steps.associateBy { it.step.english() }
+        assertEquals("mpv's software decoder (FFmpeg, hevc)", picture.getValue("Decoded by").what)
+        assertEquals("1920×1080 @ 59.94 Hz · tone-mapped to SDR here", picture.getValue("Went out").what)
+        assertTrue("At the TV" !in picture, "the player has said it")
+        val sound = sdr.trails[1].steps.associateBy { it.step.english() }
+        assertEquals("PCM float · 2.0", sound.getValue("Went out").what)
+        assertEquals("Sent the audio untouched", sound.getValue("Server").what)
+        assertTrue(sdr.differences.isEmpty(), sdr.differences.toString())
+        assertTrue(sdr.trails.last().steps.none { it.step.key == "trail_sound_picture" }, "nothing watched the sync")
+        // Nothing to ask: it wasn't HDR on the way out, and stereo has no receiver to check.
+        assertTrue(TestPlay.questions(TestPlayResult("a", "Film", 0, sdr)).isEmpty())
+        val hdr = trail(decoding.copy(outGamma = "pq", audioOut = "spdif-truehd"))
+        assertEquals("1920×1080 @ 59.94 Hz · HDR10", hdr.trails[0].steps.first { it.step.key == "trail_went_out" }.what)
+        assertEquals(listOf(TestPlay.RECEIVER), TestPlay.questions(TestPlayResult("a", "Film", 0, hdr)).map { it.id })
+    }
+
     @Test fun smoothnessAndTheServersOwnReportAreInTheTrail() {
         val trail = PlaybackTrail.build(
             TrailInput(

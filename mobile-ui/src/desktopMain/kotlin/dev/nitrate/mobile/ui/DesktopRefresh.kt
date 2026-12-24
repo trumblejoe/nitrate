@@ -45,6 +45,9 @@ class DesktopRefresh(private val switcher: () -> DisplayModeSwitcher = { Desktop
         return label(target.refreshRate)
     }
 
+    /** The rate the display had before it was switched for this film, or null when it wasn't. */
+    val before: Float? get() = original?.refreshRate?.let(::rateOf)
+
     /** Puts the display back as it was before the first switch; nothing if it was never switched. */
     fun restore() {
         val back = original ?: return
