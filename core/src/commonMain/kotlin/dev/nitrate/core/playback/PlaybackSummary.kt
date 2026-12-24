@@ -122,7 +122,9 @@ class PlaybackSummary(
     }
 
     private suspend fun serverWhy(v: VideoPath): String {
-        if ("VideoRangeTypeNotSupported" in plan.transcodeReasons) return notShown() ?: "the HDR format is not allowed for this device"
+        if ("VideoRangeTypeNotSupported" in plan.transcodeReasons) return notShown()
+            ?: "only Nitrate's decoder takes this file here, and it does not output HDR".takeIf { file?.let { ProfileCheck.nitrateWouldDecode(it, caps, settings) } == true }
+            ?: "the HDR format is not allowed for this device"
         val carries = when {
             v.inCodec == "h264" -> "its H.264 carries no HDR"
             (v.inBits ?: 8) <= 8 -> "it sends 8-bit, which carries no HDR"

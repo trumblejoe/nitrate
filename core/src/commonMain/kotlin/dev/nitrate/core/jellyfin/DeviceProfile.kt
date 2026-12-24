@@ -132,8 +132,21 @@ object JellyfinDeviceProfile {
             if (apple) TranscodingProfileDto("aac", "Audio", "", "aac", "hls", minSegments = 1) else TranscodingProfileDto("mp3", "Audio", "", "mp3", "http"),
         )
 
+        // Nitrate's decoder hands on 8-bit SDR and doesn't tone-map: HDR it would decode goes to the server, which does.
+        val sdrOnly = ProfileConditionDto("EqualsAny", "VideoRangeType", CapabilityRules.SDR_RANGES.joinToString("|"))
         val codecProfiles = CapabilityRules.videoLimits(caps, settings).flatMap { limit ->
             listOfNotNull(
+                CodecProfileDto(type = "Video", codec = limit.codec, container = directPlayOnly, conditions = listOf(sdrOnly)).takeIf { limit.nitrateOnly },
+                // At 1080p and below, levels above the hardware's are Nitrate's decoder's.
+                limit.maxLevel?.takeIf { limit.limitsAbove > 0 }?.let { level ->
+                    CodecProfileDto(
+                        type = "Video",
+                        codec = limit.codec,
+                        applyConditions = listOf(ProfileConditionDto("GreaterThanEqual", "VideoLevel", (level + 1).toString())),
+                        container = directPlayOnly,
+                        conditions = listOf(sdrOnly),
+                    )
+                },
                 CodecProfileDto(
                     type = "Video",
                     codec = limit.codec,
@@ -162,6 +175,7 @@ object JellyfinDeviceProfile {
                             ProfileConditionDto("LessThanEqual", "Width", "1920"),
                             ProfileConditionDto("LessThanEqual", "Height", CapabilityRules.SOFTWARE_MAX_HEIGHT.toString()),
                             ProfileConditionDto("NotEquals", "IsInterlaced", "true"),
+                            sdrOnly,
                         ),
                     )
                 },
@@ -231,6 +245,7 @@ object JellyfinDeviceProfile {
                             ProfileConditionDto("LessThanEqual", "Width", (h * 16 / 9).toString()),
                             ProfileConditionDto("LessThanEqual", "Height", h.toString()),
                             ProfileConditionDto("NotEquals", "IsInterlaced", "true"),
+                            sdrOnly,
                         ),
                     )
                 },

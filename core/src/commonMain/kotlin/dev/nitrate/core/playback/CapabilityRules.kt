@@ -3,6 +3,7 @@ package dev.nitrate.core.playback
 import dev.nitrate.core.words.listed
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
+import dev.nitrate.core.model.MediaStream
 import dev.nitrate.core.model.PlaybackPlan
 import dev.nitrate.core.model.StreamKind
 
@@ -39,8 +40,7 @@ object CapabilityRules {
     fun allowedRangeTypes(caps: DeviceCapabilities, settings: PlaybackSettings): List<String> {
         val allowed = hdrFormats(caps, settings).filter { it.allowed }.map { it.id.removePrefix("range:") }.toSet()
         return buildList {
-            add("SDR")
-            add("DOVIWithSDR")
+            addAll(SDR_RANGES)
             if ("HDR10" in allowed) addAll(listOf("HDR10", "DOVIWithHDR10", "HDR10Plus", "DOVIWithHDR10Plus", "DOVIWithEL", "DOVIWithELHDR10Plus"))
             if (profile7(caps, settings) != Profile7Playback.BASE_LAYER) addAll(listOf("DOVIWithEL", "DOVIWithELHDR10Plus"))
             if ("HDR10Plus" in allowed) add("HDR10Plus")
@@ -121,7 +121,18 @@ object CapabilityRules {
          * software only), or the user sends the codec to Nitrate's decoder, where 8-bit is lighter.
          */
         val convertEightBit: Boolean = false,
-    )
+        /** Only Nitrate's decoder takes this codec here (none of the device's own, or it's set to Nitrate's). */
+        val nitrateOnly: Boolean = false,
+    ) {
+        /** Whether [v] would go to Nitrate's decoder, which hands on 8-bit SDR and doesn't tone-map: its HDR is left to the server. */
+        fun nitrateDecodes(v: MediaStream): Boolean = nitrateOnly ||
+            tenBitMaxHeight != null && (v.bitDepth ?: 8) > 8 ||
+            softwareProfiles && v.profile?.lowercase() in missingProfiles ||
+            limitsAbove > 0 && maxLevel != null && (v.level ?: 0) > maxLevel && (v.height ?: 0) in 1..limitsAbove
+    }
+
+    /** The range types with nothing HDR to lose, all that Nitrate's decoder is given. */
+    val SDR_RANGES = listOf("SDR", "DOVIWithSDR")
 
     /** Limits for every allowed video codec, after per-codec and global caps. */
     fun videoLimits(caps: DeviceCapabilities, settings: PlaybackSettings): List<VideoLimit> {
@@ -157,6 +168,7 @@ object CapabilityRules {
                 userLevel = settings.codecMaxLevel[cap.id],
                 userRefs = settings.codecMaxRefs[cap.id],
                 convertEightBit = softTenBit || nitrate,
+                nitrateOnly = nitrate || c?.decoderName == DeviceCapabilities.SOFTWARE_VIDEO_DECODER,
             ).let { limit -> speedLimits(limit, c, settings.overrides[cap.id] == Override.ALWAYS) }
         }
     }

@@ -95,7 +95,8 @@ object ProfileCheck {
                 when (c.property) {
                     "Width", "Height" -> words("verdict_size", video.height?.toString() ?: "?", name, if (c.property == "Height") c.value else (c.value.toIntOrNull()?.let { (it * 9 / 16).toString() } ?: c.value))
                     "VideoBitDepth" -> words("verdict_bit_depth", video.bitDepth.toString(), name)
-                    "VideoRangeType" -> rangeReason(video.rangeType, caps, settings)
+                    "VideoRangeType" -> if (nitrateWouldDecode(video, caps, settings) && rangeCauses(video.rangeType, caps, settings) == null) words("verdict_tone_mapped_nitrate", rangeName(video.rangeType))
+                        else rangeReason(video.rangeType, caps, settings)
                     "IsInterlaced" -> words("verdict_interlaced")
                     "VideoProfile" -> words("verdict_profile", name, video.profile.toString())
                     "VideoLevel" -> words("verdict_level", name, video.level?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) }.toString(), c.value.toIntOrNull()?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) } ?: c.value)
@@ -179,6 +180,10 @@ object ProfileCheck {
      */
     internal fun rangeReason(range: String?, caps: DeviceCapabilities, settings: PlaybackSettings): Words =
         rangeCauses(range, caps, settings)?.let { words("verdict_tone_mapped", rangeName(range), it) } ?: words("verdict_tone_mapped_plain", rangeName(range))
+
+    /** Whether this picture would be Nitrate's decoder's here, which gives SDR only: why its HDR goes to the server. */
+    internal fun nitrateWouldDecode(video: MediaStream, caps: DeviceCapabilities, settings: PlaybackSettings): Boolean =
+        dev.nitrate.core.playback.CapabilityRules.videoLimits(caps, settings).firstOrNull { it.codec == video.codec?.lowercase() }?.nitrateDecodes(video) == true
 
     /** Why [range] isn't shown as it is here, whoever turns it into SDR: set to Server converts, or not reported by the display; null when neither. */
     internal fun rangeCauses(range: String?, caps: DeviceCapabilities, settings: PlaybackSettings): Words? {

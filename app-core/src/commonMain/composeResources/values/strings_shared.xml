@@ -4222,6 +4222,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="verdict_hdr_unreported">the display does not report %1$s (Android says it shows %2$s)</string>
     <string name="verdict_no_hdr">no HDR</string>
     <string name="verdict_tone_mapped_plain">%1$s is not shown as it is here, so the server tone-maps it to SDR</string>
+    <string name="verdict_tone_mapped_nitrate">%1$s is tone-mapped to SDR by the server: only Nitrate's decoder takes this file here, and it does not output HDR</string>
     <string name="verdict_tone_mapped">%1$s is tone-mapped to SDR by the server: %2$s</string>
     <!-- Dolby Vision profile 7 after the playback test -->
     <string name="p7_because">the playback test found %1$s showed no picture %2$s here, and %3$s</string>

@@ -87,6 +87,7 @@ These are how Jellyfin 12.4 reads a profile. Each has caused a failed or degrade
 
 ### How the profile handles them
 
+- **HDR never goes to Nitrate's decoder**, which hands on 8-bit SDR without tone-mapping (washed-out colours): wherever that decoder would take the file (10-bit H.264, H.264 4:2:2/4:4:4, levels above the hardware's, a codec only it decodes or set to it), only SDR ranges are allowed (`VideoLimit.nitrateDecodes`, `SDR_RANGES`), so the server converts and tone-maps it. The result is correct SDR, never HDR, because of behaviour 5. A download has no server to do it and still plays here, which the report's summary says.
 - **Rules that hold only for playing a file as it is** carry `container = "-ts"`, so they never apply to conversions. Examples: Nitrate's decoder taking H.264 4:2:2, and 10-bit H.264 in software up to 1080p.
 - **Rules only for conversions** carry `container = "ts"`, through `JellyfinDeviceProfile.hardwareOutput`. A conversion must suit the device's own hardware decoder, never the software one, because converting only happens when playing as it is wasn't good enough:
   - 8-bit, where only software takes 10-bit (`VideoLimit.convertEightBit`), or where the codec is sent to Nitrate's decoder (8-bit is lighter in software);

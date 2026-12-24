@@ -64,6 +64,28 @@ class PlaybackSummaryTest {
         has(nitrate["Range"], "received HDR10 -> sent on as SDR")
     }
 
+    /** HDR only Nitrate's decoder could take goes to the server, which tone-maps it; the same file in SDR still plays here. */
+    @Test fun hdrForNitratesDecoderGoesToTheServer() {
+        val eightBit = video("h264", tenBit = false).copy(softwareTenBit = true)
+        val onlyNitrate = VideoCodecCaps("vp9", "video/x", DeviceCapabilities.SOFTWARE_VIDEO_DECODER, hardware = false, maxWidth = 1920, maxHeight = 1080, tenBit = true)
+        val leveled = video("av1").copy(maxLevel = 12, softwareFallback = true)
+        val device = caps(video = listOf(eightBit, video("hevc"), onlyNitrate, leveled))
+        fun verdict(v: MediaStream, s: PlaybackSettings = PlaybackSettings()) =
+            dev.nitrate.core.jellyfin.ProfileCheck.predict(device, s, MediaSource("s", "mkv", 10_000_000, listOf(v)))
+        val hd = hdr10.copy(width = 1920, height = 1080, level = 13)
+        for (codec in listOf("h264", "vp9", "av1")) {
+            val hdr = verdict(hd.copy(codec = codec, profile = null))
+            assertEquals(PredictedDelivery.CONVERTED, hdr.delivery, codec)
+            has(hdr.reasons.english().joinToString(), "only Nitrate's decoder takes this file here")
+            assertEquals(PredictedDelivery.DIRECT, verdict(hd.copy(codec = codec, profile = null, rangeType = "SDR")).delivery, codec)
+        }
+        // The hardware's own HDR is untouched by it: HEVC, and AV1 within the hardware's level.
+        assertEquals(PredictedDelivery.DIRECT, verdict(hd.copy(profile = null)).delivery)
+        assertEquals(PredictedDelivery.DIRECT, verdict(hd.copy(codec = "av1", profile = null, level = 12)).delivery)
+        val s = lines(plan(hd.copy(codec = "h264"), PlayMethod.TRANSCODE, "VideoRangeTypeNotSupported"), device, h264)
+        has(s["HDR"], "became SDR on the server", "only Nitrate's decoder takes this file here")
+    }
+
     @Test fun hdrKeptAndDolbyVisionSentAsHdr10() {
         val shown = lines(plan(hdr10), caps(), arrivedHdr.copy(displayHdr = setOf("HDR10")))
         assertEquals("stayed HDR as far as this device: shown as HDR10", shown["HDR"])
