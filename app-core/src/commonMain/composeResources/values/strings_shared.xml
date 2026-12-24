@@ -1891,6 +1891,12 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="placement_silent">%1$s: silent</string>
     <string name="placement_from">%1$s from %2$s</string>
     <string name="placement_channel">channel %1$d</string>
+    <string name="meters_title">Channel levels</string>
+    <string name="meters_untouched">The audio goes to the TV or receiver untouched, so its levels cannot be measured on this device.</string>
+    <string name="meters_mono">Mono</string>
+    <string name="meters_channel">Channel %1$d</string>
+    <string name="meters_db">%1$s dB</string>
+    <string name="meters_silent">Silent</string>
     <string name="placement_also_in">%1$s: also in %2$s</string>
     <!-- Lower the quality: why it is offered -->
     <string name="bitrate_auto">Auto</string>

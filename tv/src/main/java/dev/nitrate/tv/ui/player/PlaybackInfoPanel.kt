@@ -57,6 +57,8 @@ fun PlaybackInfoPanel(
     video: dev.nitrate.core.playback.VideoPath? = null,
     quality: dev.nitrate.core.playback.QualityDecision? = null,
     trail: dev.nitrate.core.playback.PlaybackTrail? = null,
+    /** The live channel levels, under the audio's rows (while playing only). */
+    meters: (@Composable () -> Unit)? = null,
 ) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -101,6 +103,7 @@ fun PlaybackInfoPanel(
             if (sound.isNotEmpty()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.playback_info_panel_audio), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
                 InfoRows(sound)
+                meters?.invoke()
             }
         }
         // Every decision from the file to what left the device, and who made it.
@@ -152,5 +155,22 @@ internal fun LivePlaybackInfoPanel(
             kotlinx.coroutines.delay(2_000)
         }
     }
-    PlaybackInfoPanel(plan, videoDecoder, audioDecoder, modifier, audio = audio, quality = quality, video = video, trail = trail)
+    PlaybackInfoPanel(plan, videoDecoder, audioDecoder, modifier, audio = audio, quality = quality, video = video, trail = trail) {
+        dev.nitrate.showviews.LiveChannelMeters(
+            session.channelMeters::levels, { session.channelMeters.listening = it }, channelMeterStyle(),
+            channels = audio.outChannels, untouched = audio.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM,
+        )
+    }
 }
+
+/** The channel levels in the panel's own type and colours. */
+@Composable
+internal fun channelMeterStyle() = dev.nitrate.showviews.MeterStyle(
+    title = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+    label = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+    value = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+    bar = MaterialTheme.colorScheme.primary,
+    track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+    peak = MaterialTheme.colorScheme.onSurface,
+    labelWidth = 120.dp,
+)
