@@ -1495,7 +1495,7 @@ class ScreenshotTest {
             (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads")
             c.refreshCompanionForTests()
         }) { DetailsScreen(it, "s1e2", null, group = "g1") }
-        compose.onAllNodesWithText("Chat").onFirst().performClick()
+        compose.onAllNodesWithText("Chat").onFirst().performScrollTo().performClick()
         compose.waitForIdle()
         settle(1_000)
         compose.onAllNodesWithText("New thread").onFirst().assertExists()
