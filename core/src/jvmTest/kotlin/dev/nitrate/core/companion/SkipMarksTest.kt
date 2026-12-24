@@ -22,7 +22,7 @@ class SkipMarksTest {
         val e = d.seasons.single().episodes.single()
         assertEquals("S1 E2 · Chestnut", SkipMarks.label(e).english())
         assertEquals("None", e.intro!!.words.english())
-        assertEquals("no audio 15 s to 2.5 min long shared with the neighbouring episodes in the first 10 min", e.intro!!.reason!!.english())
+        assertEquals("no audio long enough for an intro (up to 2.5 min) shared with the neighbouring episodes in the first 10 min", e.intro!!.reason!!.english())
         assertEquals("Intro 10:12–12:02", e.held.single().words.english())
         assertEquals("1 of 2 · 1 none", d.seasons.single().intros.summary().english())
         assertEquals(listOf("Scene during the credits at 58:55 · spoken", "Scene after the credits at 59:50"), e.scenes.map { it.words.english() })
