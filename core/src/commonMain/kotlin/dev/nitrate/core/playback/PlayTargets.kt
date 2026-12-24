@@ -35,8 +35,11 @@ object PlayTargets {
      * included), null when it's all watched. Jellyfin's Next Up skips placed specials, so it's
      * asked only when the episodes can't be read. Everything offering a show's next episode goes by this.
      */
-    suspend fun nextOf(server: MediaServer, seriesId: String): MediaItem? {
-        val episodes = runCatching { server.allEpisodes(seriesId) }.getOrDefault(emptyList())
+    suspend fun nextOf(server: MediaServer, seriesId: String): MediaItem? =
+        nextOf(server, seriesId, runCatching { server.allEpisodes(seriesId) }.getOrDefault(emptyList()))
+
+    /** [nextOf] for a caller that has read the show's [episodes] already (empty: they couldn't be read). */
+    suspend fun nextOf(server: MediaServer, seriesId: String, episodes: List<MediaItem>): MediaItem? {
         return if (episodes.isNotEmpty()) UpNext.fromNext(episodes).firstOrNull() else runCatching { server.nextUpFor(seriesId) }.getOrNull()
     }
 

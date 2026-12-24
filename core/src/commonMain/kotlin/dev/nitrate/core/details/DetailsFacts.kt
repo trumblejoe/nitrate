@@ -78,12 +78,19 @@ object DetailsFacts {
         val all: Boolean get() = total > 0 && watched == total
     }
 
+    /** Episodes watched of how many, a double episode (one file) counted as the two it holds; those the library is missing left out. */
+    fun counts(episodes: List<MediaItem>): Pair<Int, Int> {
+        val here = episodes.filterNot { it.isMissing }
+        return here.filter { it.user.played }.sumOf { it.episodeCount } to here.sumOf { it.episodeCount }
+    }
+
     /** How far through a show the user is, from its episodes in viewing order ([UpNext.inOrder]); null without any. */
     fun progress(inOrder: List<MediaItem>): Progress? {
         val parts = inOrder.filterNot { it.isMissing }
         if (parts.isEmpty()) return null
         val left = parts.filterNot { it.user.played }.sumOf { ((it.runtimeMs ?: 0L) - it.user.positionMs).coerceAtLeast(0L) }
-        return Progress(parts.count { it.user.played }, parts.size, left, parts.mapNotNull { it.user.lastPlayedMs }.maxOrNull())
+        val (watched, total) = counts(parts)
+        return Progress(watched, total, left, parts.mapNotNull { it.user.lastPlayedMs }.maxOrNull())
     }
 
     /** "34 of 62 watched", "All 62 watched", "62 episodes" (none yet). */
@@ -139,7 +146,7 @@ object DetailsFacts {
         val left = here.filterNot { it.user.played }.sumOf { ((it.runtimeMs ?: 0L) - it.user.positionMs).coerceAtLeast(0L) }
         return listOfNotNull(
             span,
-            plural("df_episodes", here.size, here.size),
+            counts(here).second.let { plural("df_episodes", it, it) },
             total.takeIf { it >= 60_000L }?.let { formatRuntime(it) },
             leftLine(left)?.takeIf { withLeft && left < total },
         ).joined()

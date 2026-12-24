@@ -93,7 +93,7 @@ internal fun SeasonFactsLine(episodes: List<MediaItem>) {
     val prefs = LocalDisplayPrefs.current
     if (!prefs.shows(DetailsPart.SEASON_FACTS)) return
     val facts = DetailsFacts.seasonFacts(episodes, withLeft = prefs.shows(DetailsPart.TIME_LEFT)) ?: return
-    val watched = episodes.count { !it.isMissing && it.user.played }
+    val watched = DetailsFacts.counts(episodes).first
     Quiet(listOfNotNull(facts.text(), stringResource(Res.string.details_parts_watched, watched).takeIf { watched > 0 }).joinToString(" · "))
 }
 

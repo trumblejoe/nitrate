@@ -46,7 +46,10 @@ data class DetailsState(
     @kotlinx.serialization.Transient val watches: dev.nitrate.core.diary.OwnWatches? = null,
     /** Why the last change didn't happen ("Could not mark it watched: …"); the marks stay as the server has them. Not kept. */
     @kotlinx.serialization.Transient val actionError: String? = null,
-)
+) {
+    /** The seasons' counts brought in step with [allEpisodes] (after either changed): a double episode counts as two. */
+    internal fun seasonsCounted() = copy(seasons = dev.nitrate.core.details.ShowPages.counted(seasons, allEpisodes))
+}
 
 class DetailsViewModel(
     private val repository: MediaServer,
@@ -138,7 +141,7 @@ class DetailsViewModel(
                     item = item, error = null, nextUp = nextUp,
                     episodes = it.episodes.fresh(), collection = it.collection.fresh(), contents = it.contents.fresh(),
                     issues = it.issues.fresh(), similar = it.similar.fresh(), allEpisodes = it.allEpisodes.fresh(),
-                )
+                ).seasonsCounted()
             }
             cache?.write(account, key, _state.value.copy(error = null), DetailsState.serializer())
         }
@@ -177,7 +180,7 @@ class DetailsViewModel(
         val needsAll = if (item.kind == ItemKind.SERIES) on(dev.nitrate.core.details.DetailsPart.PROGRESS) || on(dev.nitrate.core.details.DetailsPart.TIME_LEFT) || on(dev.nitrate.core.details.DetailsPart.SPECIALS) || on(dev.nitrate.core.details.DetailsPart.HISTORY) || castSoFar else on(dev.nitrate.core.details.DetailsPart.NEIGHBOURS)
         if (needsAll && _state.value.allEpisodes.isEmpty()) {
             val all = runCatching { dev.nitrate.core.episodes.UpNext.inOrder(repository.allEpisodes(series)) }.getOrNull()
-            if (all != null) _state.update { it.copy(allEpisodes = all) }
+            if (all != null) _state.update { it.copy(allEpisodes = all).seasonsCounted() }
         }
         if (item.kind == ItemKind.SERIES && item.airing?.ended != true && _state.value.nextAiring == null && on(dev.nitrate.core.details.DetailsPart.AIRING)) {
             _state.update { it.copy(nextAiring = runCatching { repository.nextAiring(series) }.getOrNull()) }
@@ -204,7 +207,9 @@ class DetailsViewModel(
         seriesId = series
         // Specials after the numbered seasons; the page opens on the season holding the next episode in watch order (a placed special: the season it airs in).
         val seasons = dev.nitrate.core.details.ShowPages.specialsLast(runCatching { repository.seasons(series) }.getOrDefault(emptyList()))
-        val nextUp = if (ownSeason == null) dev.nitrate.core.playback.PlayTargets.nextOf(repository, series) else null
+        // A show's page reads its episodes once, for the next one and for the seasons' counts together.
+        val all = if (ownSeason == null) runCatching { repository.allEpisodes(series) }.getOrDefault(emptyList()) else emptyList()
+        val nextUp = if (ownSeason == null) dev.nitrate.core.playback.PlayTargets.nextOf(repository, series, all) else null
         val current = _state.value
         // Keep the user's season on reload; otherwise open on the episode's own, the requested or the next-up season.
         val seasonIndex = when {
@@ -214,7 +219,10 @@ class DetailsViewModel(
             nextUp != null -> dev.nitrate.core.details.ShowPages.seasonIndexOf(seasons, nextUp)
             else -> 0
         }.coerceIn(0, (seasons.size - 1).coerceAtLeast(0))
-        _state.update { it.copy(seasons = seasons, nextUp = nextUp, selectedSeason = seasonIndex) }
+        _state.update { it.copy(
+            seasons = seasons, nextUp = nextUp, selectedSeason = seasonIndex,
+            allEpisodes = if (all.isEmpty()) it.allEpisodes else dev.nitrate.core.episodes.UpNext.inOrder(all),
+        ).seasonsCounted() }
         loadEpisodes(seasonIndex)
     }
 
@@ -259,7 +267,7 @@ class DetailsViewModel(
                 episodes = s.episodes.map { e -> if (inside(e)) e.copy(user = e.user.marked(played, now)) else e },
                 contents = s.contents.map { e -> if (inside(e)) e.copy(user = e.user.marked(played, now)) else e },
                 allEpisodes = s.allEpisodes.map { e -> if (inside(e)) e.copy(user = e.user.marked(played, now)) else e },
-            )
+            ).seasonsCounted()
         }
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
             val saved = runCatching { if (container) repository.setPlayed(item.id, played, item.user, parts.ifEmpty { mapOf(item.id to item.user) }) else repository.setPlayed(item.id, played, item.user) }.onFailure { e ->

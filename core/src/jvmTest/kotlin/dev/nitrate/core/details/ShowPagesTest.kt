@@ -39,6 +39,25 @@ class ShowPagesTest {
         assertEquals(50.0, ShowPages.seasonCard(season(6, 3)).user.playedPercentage)
     }
 
+    /** The server counts files: a double (S1:E1-E2) is one there, two here, so the count agrees with the episode numbers. */
+    @Test fun aDoubleEpisodeCountsAsTwo() {
+        fun ep(n: Int, end: Int? = null, played: Boolean = false, season: String = "s") =
+            MediaItem("$season$n", "E$n", ItemKind.EPISODE, seasonId = season, seasonNumber = 1, indexNumber = n, indexNumberEnd = end, user = UserState(played = played))
+        // Episodes 1 to 10 in nine files; all but the last watched.
+        val episodes = listOf(ep(1, end = 2, played = true)) + (3..9).map { ep(it, played = true) } + ep(10)
+        val other = MediaItem("other", "Season 2", ItemKind.SEASON, childCount = 6, user = UserState(unplayedCount = 6))
+        val (counted, untouched) = ShowPages.counted(listOf(season(9, 1), other), episodes)
+        assertEquals("9 of 10 watched", ShowPages.seasonLine(counted).english())
+        assertEquals(other, untouched)
+        assertEquals(9 to 10, DetailsFacts.counts(episodes))
+        assertEquals("9 of 10 watched", DetailsFacts.progressLine(DetailsFacts.progress(episodes)!!).english())
+        assertEquals("10 episodes", DetailsFacts.seasonFacts(episodes, withLeft = false)?.english())
+        val done = ShowPages.counted(listOf(season(9, 1)), episodes.map { it.copy(user = UserState(played = true)) }).single()
+        assertEquals("Watched", ShowPages.seasonLine(done).english())
+        // Nothing read yet: the server's own counts.
+        assertEquals("8 of 9 watched", ShowPages.seasonLine(ShowPages.counted(listOf(season(9, 1)), emptyList()).single()).english())
+    }
+
     @Test fun withoutATotalItSaysWhatsLeft() {
         assertEquals("4 to watch", ShowPages.seasonLine(season(null, 4)).english())
         assertEquals("", ShowPages.seasonLine(season(null, null)).english())
