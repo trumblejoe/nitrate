@@ -25,8 +25,10 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
             remote.ok()
             expect("OK didn't bring the controls back") { controlsUp() }
             if (!now().playing) error("The OK that brings the controls back also paused")
+            // Not looked for again: on a slow emulator they may have hidden by themselves by now, and the next key brings them back.
+        } else {
+            expect("The controls aren't showing") { controlsUp() }
         }
-        expect("The controls aren't showing") { controlsUp() }
     }
 
     /** Focus moved along the controls to the button [words]. */
@@ -99,8 +101,10 @@ class PlayerKeys(private val remote: Remote, private val door: Door) {
             // The list opens on the track in use, and the test episode always has another below it.
             remote.down()
             remote.ok()
+            // Focus first: it plays on, so the controls hide by themselves after 5 seconds, which a slow emulator spends on a few looks.
+            expect("Focus didn't go back to $name once a track was chosen") { remote.focus(0) == name }
+            expect("The list under $name didn't close once a track was chosen") { !listOpen() }
             expect("Choosing another track under $name changed nothing") { chosen(now()) != before }
-            expect("Focus didn't go back to $name once a track was chosen") { !listOpen() && remote.focus(0) == name }
             val at = now().at
             expect("It didn't play on after a track was chosen under $name", 15_000) { now().let { it.playing && it.at > at + 1_000 } }
         }
