@@ -59,7 +59,7 @@ class WatchStateNowTest {
             )
             path == "/WatchOrder/Guides" && !guides -> respond("", HttpStatusCode.NotFound)
             path == "/WatchOrder/Guides" -> respond(
-                """[{"PlaylistId":"cccccccccccccccccccccccccccccccc","Recommended":true,"Breaks":[{"AfterId":"1bbbbbbbbbbbbbbbbbbbbbbbbbbbbbd0","Amount":2,"Unit":"Week"}]}]""",
+                """[{"PlaylistId":"cccccccccccccccccccccccccccccccc","Recommended":true,"Breaks":[{"AfterId":"1bbbbbbbbbbbbbbbbbbbbbbbbbbbbbd0","Amount":2,"Unit":"Week"}],"Missing":3}]""",
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"),
             )
             path == "/Nitrate/Playlists/Records/cccccccccccccccccccccccccccccccc" && request.method.value == "GET" -> respond("", HttpStatusCode.NotFound)
@@ -203,7 +203,7 @@ class WatchStateNowTest {
         val guide = c.playlistGuides().single()
         // The break's own id is its title's backwards: the same every time, and never the title's.
         val weeks = dev.nitrate.core.playlists.PlaylistBreak("0dbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1", "1bbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbd0", 2, dev.nitrate.core.playlists.BreakUnit.WEEK)
-        assertEquals(dev.nitrate.core.playlists.PlaylistGuide(playlist, recommended = true, breaks = listOf(weeks)), guide)
+        assertEquals(dev.nitrate.core.playlists.PlaylistGuide(playlist, recommended = true, breaks = listOf(weeks), missing = 3), guide)
     }
 
     /** Without the plugin there are none, and it isn't asked again at every page. */

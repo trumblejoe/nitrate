@@ -458,7 +458,7 @@ private fun PlaylistVersionsPage(
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
                 itemsIndexed(stack.versions, key = { _, v -> v.playlist.id }) { i, v ->
-                    VersionCard(v, progress, pauses.recommended(v.playlist.id), { onOpen(v) }, { onPlay(v) }, if (i == startAt) Modifier.focusRequester(focus) else Modifier)
+                    VersionCard(v, progress, pauses.recommended(v.playlist.id), pauses.missing(v.playlist.id), { onOpen(v) }, { onPlay(v) }, if (i == startAt) Modifier.focusRequester(focus) else Modifier)
                 }
             }
         }
@@ -466,7 +466,7 @@ private fun PlaylistVersionsPage(
 }
 
 @Composable
-private fun VersionCard(version: PlaylistVersion, progress: PlaylistProgress, recommended: Boolean, onOpen: () -> Unit, onPlay: () -> Unit, modifier: Modifier) {
+private fun VersionCard(version: PlaylistVersion, progress: PlaylistProgress, recommended: Boolean, missing: Int, onOpen: () -> Unit, onPlay: () -> Unit, modifier: Modifier) {
     Card(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().onPlayKey(onPlay),
@@ -479,10 +479,13 @@ private fun VersionCard(version: PlaylistVersion, progress: PlaylistProgress, re
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // One pill fits beside the name; two would cut it short, so they go under it.
+                val both = recommended && missing > 0
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(version.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (recommended) dev.nitrate.tv.ui.playlist.RecommendedPill()
+                    if (!both) dev.nitrate.tv.ui.playlist.GuidePills(recommended, missing)
                 }
+                if (both) dev.nitrate.tv.ui.playlist.GuidePills(recommended, missing, Modifier.padding(vertical = 2.dp))
                 version.difference?.let { Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
             Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -549,7 +552,8 @@ private fun PlaylistTile(
     val next = if (!carryingOn) null else pauses.lineOf(stack.front) ?: listOfNotNull(stack.front.name.takeIf { it != stack.name }, stack.front.carryOn?.let { dev.nitrate.core.recap.CatchUps.short(it).text() }).joinToString("  ·  ")
     // A stack says it of the version, on its page.
     val recommended = !stack.several && !carryingOn && pauses.recommended(stack.front.playlist.id)
-    val said = listOfNotNull(item.spokenTitle, if (recommended) dev.nitrate.core.playlists.PlaylistGuideWords.recommended.text() else null, versions, next, status?.line?.text()).joinToString(", ")
+    val missing = if (carryingOn) 0 else pauses.missing(stack)
+    val said = listOfNotNull(item.spokenTitle, if (recommended) dev.nitrate.core.playlists.PlaylistGuideWords.recommended.text() else null, if (missing > 0) dev.nitrate.core.playlists.PlaylistGuideWords.missingSaid(missing).text() else null, versions, next, status?.line?.text()).joinToString(", ")
     Column(modifier.fillMaxWidth()) {
         // The card behind keeps its room on every tile, so a row's pictures line up.
         Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().height(5.dp).then(if (stack.several) Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f), RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)) else Modifier))
@@ -568,7 +572,11 @@ private fun PlaylistTile(
                     primary != null -> TileImage(primary)
                     else -> Text(item.name, Modifier.align(Alignment.Center).padding(12.dp), textAlign = TextAlign.Center)
                 }
-                if (recommended) dev.nitrate.tv.ui.playlist.RecommendedPill(Modifier.align(Alignment.TopStart).padding(8.dp))
+                // One under the other: a tile is too narrow for both side by side.
+                Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (recommended) dev.nitrate.tv.ui.playlist.RecommendedPill()
+                    if (missing > 0) dev.nitrate.tv.ui.playlist.MissingPill(missing)
+                }
                 if (item.user.isFavorite) {
                     Text("♥", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))

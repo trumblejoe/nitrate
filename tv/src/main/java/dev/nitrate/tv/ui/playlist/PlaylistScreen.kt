@@ -189,6 +189,7 @@ fun PlaylistScreen(
     val reader = dev.nitrate.android.playlists.followPauses(playlists, fresh = true)
     val pauses = reader.of(id, all.takeIf { video && entries != null }, group)
     val recommended = reader.recommended(id)
+    val missing = reader.missing(id)
     var breakShown by remember { mutableStateOf<dev.nitrate.core.playlists.PlaylistBreak?>(null) }
     val breakRow: @Composable (Int) -> Unit = { index ->
         pauses.guide?.breaks?.firstOrNull { b -> list.indexOfLast { it.id == b.afterId } == index }?.let { b ->
@@ -218,6 +219,7 @@ fun PlaylistScreen(
             facts = listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
             status = status,
             recommended = recommended,
+            missing = missing,
             onBreak = pauses.now != null,
             main = when {
                 pauses.now != null -> pauses.nowLine!!.text() to { breakShown = pauses.now!!.pause }
@@ -283,7 +285,7 @@ fun PlaylistScreen(
                 // Group or Individual: the playlist's pill (in one of the user's groups), always there to switch.
                 dev.nitrate.tv.ui.partners.ViewingPill(pl)
                 if (shown.id == pl.id) {
-                    if (recommended) RecommendedPill()
+                    GuidePills(recommended, missing)
                     val runtime = all.sumOf { it.runtimeMs ?: 0L }
                     Text(
                         listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString(" · "),
@@ -587,6 +589,7 @@ private fun PlaylistLook(
     facts: String,
     status: dev.nitrate.core.playlists.PlaylistStatus?,
     recommended: Boolean,
+    missing: Int,
     /** [main] is a break counting down, not Continue. */
     onBreak: Boolean,
     main: Pair<String, () -> Unit>?,
@@ -613,7 +616,7 @@ private fun PlaylistLook(
                             words = { inBand ->
                                 if (steady) dev.nitrate.tv.ui.components.SteadyKicker(stringResource(R.string.playlist_screen_kind))
                                 if (!inBand) dev.nitrate.tv.ui.details.LookTitle(playlist, playlist.name, look.title, null, null, null)
-                                if (recommended) RecommendedPill()
+                                GuidePills(recommended, missing)
                                 Text(
                                     facts, style = if (steady) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                                     color = if (steady) dev.nitrate.tv.ui.components.steadyQuiet else Color.White.copy(alpha = 0.78f),

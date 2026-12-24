@@ -29,8 +29,11 @@ data class PlaylistBreak(val id: String, val afterId: String, val amount: Int = 
     }
 }
 
-/** What the Watch Order Playlists plugin says about a playlist it keeps: that it's the one to watch, and its breaks (`GET /WatchOrder/Guides`). */
-data class PlaylistGuide(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreak> = emptyList())
+/**
+ * What the Watch Order Playlists plugin says about a playlist it keeps: that it's the one to watch, its breaks, and how many
+ * of its titles aren't in the library ([missing]: told to admins only, 0 where they turned the label off) (`GET /WatchOrder/Guides`).
+ */
+data class PlaylistGuide(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreak> = emptyList(), val missing: Int = 0)
 
 /**
  * Where someone is with a break: not there yet, waiting (until [Waiting.endsAtMs]; null: a place to stop,
@@ -175,6 +178,10 @@ class PlaylistPauses(
 /** What both apps call Recommended, a break and what's done with them. */
 object PlaylistGuideWords {
     val recommended = words("plguide_recommended")
+
+    /** "12 missing" on the pill; [missingSaid] is what a tile read out as one says. */
+    fun missing(count: Int) = plural("plguide_missing", count, count)
+    fun missingSaid(count: Int) = plural("plguide_missing_said", count, count)
     val markWatched = words("plbreak_mark_watched")
     val markUnwatched = words("plbreak_mark_unwatched")
     fun next(title: Words) = words("plbreak_next", title)

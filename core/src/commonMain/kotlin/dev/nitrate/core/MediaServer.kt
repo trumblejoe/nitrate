@@ -1468,7 +1468,7 @@ interface MediaServer {
      */
     suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord): dev.nitrate.core.playlists.PlaylistRecord = unsupported()
 
-    /** What the Watch Order Playlists plugin says about the playlists it keeps that the user can see (Recommended and breaks); none without the plugin. */
+    /** What the Watch Order Playlists plugin says about the playlists it keeps that the user can see (Recommended, breaks and, for admins, what's missing); none without the plugin. */
     suspend fun playlistGuides(): List<dev.nitrate.core.playlists.PlaylistGuide> = emptyList()
 
     /** Every playback stop reported from this app, once it's been sent (for playlist records). */

@@ -3471,6 +3471,16 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     </plurals>
     <!-- Breaks in a playlist, and Recommended (from the Watch Order Playlists plugin) -->
     <string name="plguide_recommended">Recommended</string>
+    <!-- For admins: how many of a playlist's episodes and films aren't in the library (a small pill) -->
+    <plurals name="plguide_missing">
+        <item quantity="one">%1$d missing</item>
+        <item quantity="other">%1$d missing</item>
+    </plurals>
+    <!-- The same, read out -->
+    <plurals name="plguide_missing_said">
+        <item quantity="one">%1$d title missing from the library</item>
+        <item quantity="other">%1$d titles missing from the library</item>
+    </plurals>
     <string name="plbreak_stop">A good place to stop</string>
     <string name="plbreak_over">Over</string>
     <string name="plbreak_ahead">Starts when you finish the title before it</string>

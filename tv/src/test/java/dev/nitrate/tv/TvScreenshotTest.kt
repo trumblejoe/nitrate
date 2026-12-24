@@ -6737,7 +6737,7 @@ class TvScreenshotTest {
 
     /** A break in a playlist stands in Continue's place; its details mark it watched, and what follows is next. */
     @Test fun playlistBreak() = playlistBreak("", {
-        check(shows("Break: 7 days left") && shows("Recommended")) { "the break in Continue's place" }
+        check(shows("Break: 7 days left") && shows("Recommended") && shows("3 missing")) { "the break in Continue's place" }
         press("ok"); settle(800)
         check(shows("Next: Booth 9") && shows("Mark as watched")) { "its details" }
         choose("Mark as watched")
@@ -6799,6 +6799,7 @@ class TvScreenshotTest {
             check(somethingFocused()) { "opens on a playlist" }
             check(shows("3 versions") && shows("You are watching: Sacred Timeline") && shows("3 of 8 watched")) { "the stack in front says where the user is" }
             check(!shows("Booth Saga: Release Order")) { "its versions aren't tiles of their own" }
+            check(shows("3 missing") && shows("12 missing")) { "an admin sees what playlists lack, a stack by its versions" }
             // Continue is reached from the tiles, and carries on in the version being watched.
             press("left"); settle(300)
             press("ok"); settle(300)

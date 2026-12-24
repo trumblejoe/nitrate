@@ -404,8 +404,8 @@ internal data class PlaylistSittingDto(val itemId: String, val playlistId: Strin
 
 /** What the Watch Order Playlists plugin says about a playlist it keeps (GET /WatchOrder/Guides). */
 @Serializable
-internal data class PlaylistGuideDto(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreakDto> = emptyList()) {
-    fun toGuide() = dev.nitrate.core.playlists.PlaylistGuide(normalizeId(playlistId), recommended, breaks.map { it.toBreak() })
+internal data class PlaylistGuideDto(val playlistId: String, val recommended: Boolean = false, val breaks: List<PlaylistBreakDto> = emptyList(), val missing: Int = 0) {
+    fun toGuide() = dev.nitrate.core.playlists.PlaylistGuide(normalizeId(playlistId), recommended, breaks.map { it.toBreak() }, missing)
 }
 
 @Serializable

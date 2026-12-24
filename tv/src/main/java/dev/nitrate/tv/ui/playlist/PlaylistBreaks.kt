@@ -1,6 +1,7 @@
 package dev.nitrate.tv.ui.playlist
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +50,27 @@ internal fun RecommendedPill(modifier: Modifier = Modifier) {
         PlaylistGuideWords.recommended.text(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Color.Black, maxLines = 1,
         modifier = modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.92f)).padding(horizontal = 10.dp, vertical = 3.dp),
     )
+}
+
+/** For admins: how many of the playlist's titles aren't in the library. */
+@Composable
+internal fun MissingPill(count: Int, modifier: Modifier = Modifier) {
+    Text(
+        PlaylistGuideWords.missing(count).text(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Color.Black, maxLines = 1,
+        modifier = modifier.clip(RoundedCornerShape(50)).background(MissingAmber).padding(horizontal = 10.dp, vertical = 3.dp),
+    )
+}
+
+private val MissingAmber = Color(0xFFFFB74D)
+
+/** What the Watch Order Playlists plugin says of a playlist, as pills side by side; nothing when it says nothing. */
+@Composable
+internal fun GuidePills(recommended: Boolean, missing: Int, modifier: Modifier = Modifier) {
+    if (!recommended && missing <= 0) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (recommended) RecommendedPill()
+        if (missing > 0) MissingPill(missing)
+    }
 }
 
 /** A break between two entries: how long, and where the user is with it; OK opens it. */

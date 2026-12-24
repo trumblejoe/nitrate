@@ -426,6 +426,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
     val run = entries?.let { if (group != null) dev.nitrate.core.partners.GroupMarks.playlistAsGroupSees(group, it) else it }
     val pauses = reader.of(playlistId, run, group)
     val recommended = reader.recommended(playlistId)
+    val missing = reader.missing(playlistId)
     var breakShown by remember { mutableStateOf<dev.nitrate.core.playlists.PlaylistBreak?>(null) }
     var menuFor by remember { mutableStateOf<MediaItem?>(null) }
     var editing by remember { mutableStateOf(false) }
@@ -520,7 +521,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                         look, poster = dev.nitrate.core.details.LookPages.listPoster(pl, list, videoNext), art = lookArt ?: pl, server = server, wide = wideDetails(), title = title,
                         words = { inBand ->
                             if (!inBand) title()
-                            if (recommended) RecommendedPill()
+                            GuidePills(recommended, missing)
                             val runtime = list.sumOf { it.runtimeMs ?: 0L }
                             Text(
                                 listOfNotNull(pluralStringResource(Res.plurals.library_screens_items, list.size, list.size), runtime.takeIf { it > 0 }?.let { formatRuntime(it).text() }).joinToString("  ·  "),
@@ -568,7 +569,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     }
                     // Group or Individual: the playlist's pill (in one of the user's groups).
                     playlist?.let { ViewingPill(actions, it) }
-                    if (recommended) RecommendedPill()
+                    GuidePills(recommended, missing)
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     status?.takeIf { it.total > 0 }?.let { s ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

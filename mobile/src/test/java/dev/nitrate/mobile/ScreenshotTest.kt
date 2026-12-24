@@ -1916,6 +1916,7 @@ class ScreenshotTest {
     @Test fun playlistStacks() = playlists("phone-playlists") .also {
         check(saysAny("3 versions") && saysAny("You are watching: Sacred Timeline") && saysAny("3 of 8 watched")) { "what carries on, and the stacks" }
         check(!saysAny("Release Order")) { "versions aren't tiles of their own" }
+        check(saysAny("3 missing")) { "an admin sees that a version in the stack lacks titles" }
     }
     @Test fun playlistsUnderWayRow() = playlists("phone-playlists-under-way", several = true).also {
         check(saysAny("Continue your playlists") && saysAny("All playlists") && saysAny("You are watching: Sacred Timeline")) { "every playlist being watched, in a row first" }
@@ -1925,6 +1926,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h800dp-night-xhdpi") fun playlistStacksTablet() = playlists("tablet-playlists", several = true)
     @Test fun playlistVersions() = playlists("phone-playlist-versions") { dev.nitrate.mobile.ui.PlaylistVersionsScreen(it, "lib-playlists", "booth-release") }.also {
         check(saysAny("Leaves out 4 films. In the order the story happens.") && saysAny("Not started")) { "how each differs and how far through it is" }
+        check(saysAny("Recommended") && compose.onAllNodesWithText("missing", substring = true).fetchSemanticsNodes().size == 1) { "only the version that lacks some says so" }
     }
     @Test fun playlistsProgressHidden() = playlists("phone-playlists-no-progress", dev.nitrate.core.rows.PlaylistLibraryView(progress = dev.nitrate.core.rows.PlaylistProgress.NONE)).also {
         check(saysAny("Continue") && !saysAny("watched")) { "Continue stays; no progress anywhere" }

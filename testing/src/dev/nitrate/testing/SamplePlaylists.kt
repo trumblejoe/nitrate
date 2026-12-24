@@ -34,10 +34,12 @@ class PlaylistsServer(private val base: FakeServer = FakeServer()) : MediaServer
 
     override suspend fun libraryPage(library: MediaItem, sort: LibrarySort, startIndex: Int, limit: Int, includeTags: Boolean) =
         (if (startIndex == 0) lists.map { (id, name, _) -> MediaItem(id, name, ItemKind.PLAYLIST, tags = if (id.startsWith("booth") || id.startsWith("reel")) listOf("Long watches") else emptyList()) } else emptyList()) to lists.size
-    /** What the Watch Order Playlists plugin says: the timeline is Recommended, and Halloween. */
+    /** What the Watch Order Playlists plugin says: the timeline is Recommended, and Halloween; to an admin, what each lacks. */
     var guides = listOf(
-        dev.nitrate.core.playlists.PlaylistGuide("booth-timeline", recommended = true),
-        dev.nitrate.core.playlists.PlaylistGuide("halloween", recommended = true),
+        dev.nitrate.core.playlists.PlaylistGuide("booth-timeline", recommended = true, missing = 3),
+        dev.nitrate.core.playlists.PlaylistGuide("halloween", recommended = true, missing = 1),
+        dev.nitrate.core.playlists.PlaylistGuide("reel-all", missing = 12),
+        dev.nitrate.core.playlists.PlaylistGuide("road", missing = 4),
     )
     override suspend fun playlistGuides() = guides
 

@@ -14,6 +14,12 @@ import dev.nitrate.core.playlists.PlaylistPauses
 /** What the Watch Order Playlists plugin says about playlists, and where the user is with their breaks, kept up as time passes and records change. */
 class PauseReader(private val playing: PlaylistPlaying?) {
     fun recommended(playlistId: String): Boolean = playing?.guides?.value?.get(playlistId)?.recommended == true
+
+    /** How many of its titles aren't in the library: 0 for anyone but an admin (the plugin tells nobody else). */
+    fun missing(playlistId: String): Int = playing?.guides?.value?.get(playlistId)?.missing ?: 0
+
+    /** A stack's tile: the most any of its versions lacks (they share most of their titles). */
+    fun missing(stack: dev.nitrate.core.playlists.PlaylistStack): Int = stack.versions.maxOfOrNull { missing(it.playlist.id) } ?: 0
     fun of(playlistId: String, entries: List<MediaItem>?, group: WatchGroup? = null): PlaylistPauses =
         if (playing == null || entries == null) PlaylistPauses.NONE else playing.pausesOf(playlistId, entries, group)
 }
