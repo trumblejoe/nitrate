@@ -493,6 +493,10 @@ class PlaybackSession(
         var lastKept: String? = null
         while (true) {
             kotlinx.coroutines.delay(LOG_KEEP_MS)
+            // The player only answers on the main thread; when that has stopped, the last picture read stands.
+            kotlinx.coroutines.withTimeoutOrNull(PICTURE_WAIT_MS) {
+                kotlinx.coroutines.withContext(Dispatchers.Main) { readPicture() }
+            }
             val report = runCatching { report() }.getOrNull() ?: continue
             val key = "${report.item?.id}|${report.events.size}|${report.error}"
             if (report.item != null && key != lastKept) { lastKept = key; keepLog(report) }
@@ -513,8 +517,24 @@ class PlaybackSession(
         }
     }
 
-    /** The picture's path right now, for a report; null when nothing plays or it can't be read. */
-    fun pictureNow(): dev.nitrate.core.playback.VideoPath? = if (_plan.value == null) null else runCatching { videoSnapshot() }.getOrNull()
+    /** The last picture's path read on the main thread, and the plan it was read for. */
+    @Volatile private var lastPicture: Pair<PlaybackPlan, dev.nitrate.core.playback.VideoPath>? = null
+
+    /**
+     * The picture's path right now, for a report; null when nothing plays or it can't be read. Off
+     * the main thread, where the player refuses to answer, the last one read for this play.
+     */
+    fun pictureNow(): dev.nitrate.core.playback.VideoPath? {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return readPicture()
+        val now = _plan.value ?: return null
+        return lastPicture?.takeIf { it.first === now }?.second
+    }
+
+    /** Main thread only. */
+    private fun readPicture(): dev.nitrate.core.playback.VideoPath? {
+        val now = _plan.value ?: return null
+        return runCatching { videoSnapshot() }.getOrNull()?.also { lastPicture = now to it }
+    }
 
     /** Whether Nitrate asked the server to convert the whole title, and which formats, for this play. */
     val conversionForced: Boolean get() = forcedTranscode
@@ -3025,6 +3045,8 @@ class PlaybackSession(
 
         /** How often this playback's log is kept on the device while it plays. */
         const val LOG_KEEP_MS = 10_000L
+        /** How long the kept log waits for the main thread to read the picture's path. */
+        const val PICTURE_WAIT_MS = 1_000L
 
         /** The sound's clock jumping and straight back this often in one play counts as drift (Fire TV passing DTS-HD through). */
         const val WOBBLES_FOR_TROUBLE = 3
