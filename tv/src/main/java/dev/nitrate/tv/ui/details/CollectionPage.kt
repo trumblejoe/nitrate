@@ -103,7 +103,7 @@ internal fun CollectionPage(
     var removing by remember { mutableStateOf<MediaItem?>(null) }
     val shown = dev.nitrate.tv.ui.partners.spoilerSafe(focused ?: collection)
     // A look other than Classic draws the page as a title's is drawn (core `LookPages`).
-    val look = prefs.detailsStyle.takeIf { dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.COLLECTION) }
+    val look = prefs.detailsStyle.takeIf { dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.COLLECTION) }?.let(dev.nitrate.core.details.LookPages::forList)
 
     if (look != null) CollectionLook(
         look, collection, ordered, status, canContinue, repository, vm, playFocus, onPlay, onOpen, onPlayQueue,

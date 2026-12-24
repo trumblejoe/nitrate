@@ -41,6 +41,10 @@ object LookPages {
     fun forSeason(style: DetailsStyle): DetailsStyle =
         if (style.top == DetailsTop.POSTER || style.top == DetailsTop.LETTERBOX) style.copy(top = DetailsTop.ARTWORK) else style
 
+    /** A collection's or playlist's page in [style]: its titles are a long list that needs the page's width, so Side panel draws it as Artwork. */
+    fun forList(style: DetailsStyle): DetailsStyle =
+        if (style.top == DetailsTop.SIDE_PANEL) style.copy(top = DetailsTop.ARTWORK) else style
+
     /**
      * How a season's episodes are laid out: in a look, the season's episodes come first, as large pictures
      * with the next one marked and the seasons as one bar above them (Timeline), unless Season pages

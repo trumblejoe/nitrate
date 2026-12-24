@@ -3,6 +3,7 @@ package dev.nitrate.tv.ui.details
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.joined
 import dev.nitrate.android.words.text
@@ -378,9 +379,15 @@ private val ChoiceHeight = 36.dp
 
 /** One of what Play starts with as a small button: what it is above what's chosen. */
 @Composable
-private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modifier, wide: Boolean = false, onClick: () -> Unit) {
+    // [wide] (the side panel): a whole line, the choice at its far end; its glass reaches past the words either side, so they line up with the page's.
     OutlinedButton(
-        onClick = onClick, modifier = modifier.height(ChoiceHeight), contentPadding = PaddingValues(horizontal = 12.dp),
+        onClick = onClick, modifier = modifier.then(if (wide) Modifier.layout { measurable, limits ->
+            val out = 12.dp.roundToPx()
+            val placed = measurable.measure(limits.copy(minWidth = limits.maxWidth + 2 * out, maxWidth = limits.maxWidth + 2 * out))
+            layout(limits.maxWidth, placed.height) { placed.place(-out, 0) }
+        } else Modifier).height(if (wide) 32.dp else ChoiceHeight),
+        scale = androidx.tv.material3.OutlinedButtonDefaults.scale(focusedScale = if (wide) 1f else 1.1f), contentPadding = PaddingValues(horizontal = 12.dp),
         // Quiet words in a line ("Audio English · 5.1"), taking the glass and a white edge only when focused:
         // what Play starts with is a detail, not one more button (docs/design.md).
         colors = androidx.tv.material3.OutlinedButtonDefaults.colors(
@@ -393,8 +400,9 @@ private fun ChoiceButton(label: String, value: String, modifier: Modifier = Modi
         ),
     ) {
         Text(label, style = lookType.fact.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.72f), maxLines = 1)
-        Spacer(Modifier.width(8.dp))
-        Text(value, style = lookType.fact, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp))
+        Spacer(Modifier.width(if (wide) 16.dp else 8.dp))
+        Text(value, style = lookType.fact, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = if (wide) androidx.compose.ui.text.style.TextAlign.End else null,
+            modifier = if (wide) Modifier.weight(1f) else Modifier.widthIn(max = 260.dp))
     }
 }
 
@@ -414,6 +422,8 @@ internal fun StartsWithLine(
     removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
     /** The details looks: one small button for each (what it is over what's chosen), each opening its own choices at once. */
     asButtons: Boolean = false,
+    /** With [asButtons]: one under the other, each a line as wide as its column (the side panel). */
+    stacked: Boolean = false,
 ) {
     var setup by remember(playTarget?.id) { mutableStateOf<dev.nitrate.core.playback.TrackSetup?>(null) }
     val chatFor = playTarget?.takeIf { it.isPlayable && chat?.choosable?.invoke(it) == true }
@@ -449,17 +459,19 @@ internal fun StartsWithLine(
     val anchors = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
     fun at(key: String) = Modifier.onGloballyPositioned { anchors[key] = it.boundsInWindow() }
     val anchorFor = { key: String -> if (asButtons) anchors[key] else null }
-    if (asButtons) androidx.compose.foundation.layout.Row(
+    val buttons = @Composable {
+        if (s != null && tracksShown) {
+            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text(), at("audio"), stacked) { picking = "audio" }
+            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text(), at("subtitles"), stacked) { picking = "subtitles" }
+        }
+        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName, at("version"), stacked) { picking = "version" }
+        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName, at("chat"), stacked) { picking = "chat" }
+    }
+    if (asButtons && stacked) Column { buttons() }
+    else if (asButtons) androidx.compose.foundation.layout.Row(
         Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (s != null && tracksShown) {
-            ChoiceButton(stringResource(R.string.details_header_audio), s.audioName.text(), at("audio")) { picking = "audio" }
-            ChoiceButton(stringResource(R.string.details_header_subtitles), s.subtitleName.text(), at("subtitles")) { picking = "subtitles" }
-        }
-        if (versions) ChoiceButton(stringResource(R.string.details_header_version), versionName, at("version")) { picking = "version" }
-        if (chatFor != null) ChoiceButton(stringResource(R.string.details_header_chat), chatName, at("chat")) { picking = "chat" }
-    } else Crumb(
+    ) { buttons() } else Crumb(
         parts.joinToString("   ·   "),
         Modifier.wrapContentWidth(if (centred) Alignment.CenterHorizontally else Alignment.Start, unbounded = true)
             .widthIn(max = 880.dp).offset(x = if (centred) 0.dp else (-10).dp),
@@ -773,7 +785,7 @@ internal fun Description(text: String, title: String) {
     var open by remember { mutableStateOf(false) }
     val body: @Composable () -> Unit = {
         Text(
-            text, style = lookType.story, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            text, style = lookType.story, maxLines = lookType.storyLines, overflow = TextOverflow.Ellipsis,
             textAlign = if (dev.nitrate.tv.ui.components.LocalCentred.current) androidx.compose.ui.text.style.TextAlign.Center else null,
             onTextLayout = { if (it.hasVisualOverflow) cut = true },
             modifier = Modifier.padding(vertical = 2.dp),

@@ -222,6 +222,19 @@ private fun DrawScope.film(p: DisplayPrefs, t: ThemeTokens) {
             words(m, size.height * 0.6f, size.width * 0.26f, h * 0.35f, c(t.inkMuted))
             buttons(t, m, size.height * 0.73f, h * 1.1f)
         }
+        s.top == DetailsTop.SIDE_PANEL -> {
+            val panel = size.width * 0.35f
+            val side = size.width * 0.03f
+            drawRect(if (s.has(DetailsTouch.DRENCH)) Color(0xFF5A2418) else c(t.raised), size = Size(panel, size.height))
+            art(0f, size.height * 0.64f, panel, size.width - panel)
+            words(side, size.height * 0.12f, panel * 0.7f, h, c(t.ink))
+            words(side, size.height * 0.27f, panel * 0.5f, h * 0.35f, c(t.inkMuted))
+            words(side, size.height * 0.34f, panel * 0.76f, h * 0.35f, c(t.inkMuted))
+            words(side, size.height * 0.58f, panel - 2 * side, h * 1.2f, Color(0xFFFFF6EA))
+            repeat(4) { i -> val w = (panel - 2 * side) / 4.6f; words(side + i * w * 1.2f, size.height * 0.71f, w, h * 0.9f, c(t.raisedHigh)) }
+            repeat(2) { words(side, size.height * (0.84f + it * 0.07f), panel - 2 * side, h * 0.35f, c(t.inkMuted)) }
+            repeat(4) { val w = (size.width - panel) * 0.21f; words(panel + side + it * w * 1.1f, size.height * 0.74f, w, w * 0.56f, PosterColours[it]) }
+        }
         s.top == DetailsTop.ARTWORK -> {
             art(0f, size.height)
             drawRect(Brush.horizontalGradient(listOf(c(t.ground).copy(alpha = 0.9f), Color.Transparent), endX = size.width * 0.6f))

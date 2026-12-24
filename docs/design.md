@@ -45,6 +45,13 @@ then, a little apart, what Play starts with (Audio, Subtitles, Version, Chat) an
 These take a line of their own under the buttons, starting where the words above do: beside the buttons they
 ran out over the artwork. (Steady keeps them beside while they fit: its ground there is the page's own.)
 
+Side panel (`LookSidePanel.kt`) is the one look with a slab: a solid panel down the left holds the words and the
+buttons so that nothing at all sits over the artwork beside it. In it each part is as wide as the panel (Play with
+its time left at the far end and its progress along its foot, the marks sharing one row, then a line each for
+Audio, Subtitles, Version and Chat, the choice at the far end), choices open to its right, and the words give way
+in a fixed order until every button is on the first screen (`SideFit`: a shorter description, a smaller title,
+then the credits go to the foot of the page's rows).
+
 Few layers, one heading. A page has one big heading (the title) and everything else is a step down from
 it: never a second heading under the first (the episode's name is the title, not a line under the show's),
 never a row of pills where a line of words will do. Every line of words, quiet links included, starts on
