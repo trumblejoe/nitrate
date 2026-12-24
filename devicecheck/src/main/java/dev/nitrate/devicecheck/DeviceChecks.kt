@@ -1,13 +1,9 @@
 package dev.nitrate.devicecheck
 
-import android.os.Build
-import android.os.Bundle
-import android.util.Log
 import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -28,91 +24,35 @@ class DeviceChecks {
     private val ways = Ways(remote)
     private val door = Door(app, remote::shell)
     private val playerLog = File(folder, "player.log")
-    private lateinit var report: Report
+    private val run = CheckRun(app, instrumentation, folder, remote) { remote.open(); atHome() }
 
     private fun arg(name: String) = args.getString(name) ?: error("The checks need the argument $name")
 
-    @Test fun run() {
-        val nitrate = Regex("versionName=(\\S+)").find(remote.shell("dumpsys package $app"))?.groupValues?.get(1) ?: "not installed"
-        report = Report(folder, mapOf(
-            "Nitrate" to nitrate, "Device" to "${Build.MANUFACTURER} ${Build.MODEL}", "Android" to "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})",
-        ))
-        var finished = false
-        try {
+    @Test fun checks() {
+        run.all {
             // Without these two there's nothing further to check.
-            val started = check("Opens", restarts = true) { opens() } && check("Reaches Home") { reachesHome() }
+            val started = run.check("Opens", restarts = true) { opens() } && run.check("Reaches Home") { reachesHome() }
             if (started) {
                 val titles = door.ask("titles")
                 fun title(what: String) = titles.optJSONObject(what)?.let { it.getString("id") to it.getString("name") }
-                check("Home with the remote") { walk("Home", DOWN * 5 + RIGHT * 6 + UP * 5) }
-                title("film")?.let { (id, name) -> check("Film page") { page(id, name) } }
-                title("show")?.let { (id, name) -> check("Show page") { page(id, name) } }
-                title("season")?.let { (id, name) -> check("Season page") { page(id, "$name season") } }
+                run.check("Home with the remote") { walk("Home", DOWN * 5 + RIGHT * 6 + UP * 5) }
+                title("film")?.let { (id, name) -> run.check("Film page") { page(id, name) } }
+                title("show")?.let { (id, name) -> run.check("Show page") { page(id, name) } }
+                title("season")?.let { (id, name) -> run.check("Season page") { page(id, "$name season") } }
                 titles.optJSONArray("libraries").objects().distinctBy { it.getString("kind") }.filter { it.getString("kind") in setOf("MOVIES", "TV_SHOWS", "MUSIC") }.forEach { l ->
                     val name = l.getString("name")
-                    check("Library: $name") { fromMenu(name) ?: walk(name, DOWN * 4 + RIGHT * 4 + UP * 3) }
+                    run.check("Library: $name") { fromMenu(name) ?: walk(name, DOWN * 4 + RIGHT * 4 + UP * 3) }
                 }
-                check("Settings") { fromMenu(ScreenWords.settings) ?: walk("Settings", DOWN * 8 + UP * 7) }
-                title("film")?.let { (_, name) -> check("Search") { search(name) } }
-                titles.optJSONArray("plays").objects().forEach { p -> check("Plays: ${p.getString("kind")}") { play(p) } }
+                run.check("Settings") { fromMenu(ScreenWords.settings) ?: walk("Settings", DOWN * 8 + UP * 7) }
+                title("film")?.let { (_, name) -> run.check("Search") { search(name) } }
+                titles.optJSONArray("plays").objects().forEach { p -> run.check("Plays: ${p.getString("kind")}") { play(p) } }
                 titles.optJSONArray("without").strings().takeIf { it.isNotEmpty() }?.let {
-                    report.add(Finding("Kinds of file not tried", Outcome.SKIPPED, "The library has none (looking through its first few thousand titles): ${it.joinToString()}"))
+                    run.report.add(Finding("Kinds of file not tried", Outcome.SKIPPED, "The library has none (looking through its first few thousand titles): ${it.joinToString()}"))
                 }
                 // Real plays, which count as watched: only on the emulator, never in the owner's history.
                 if (args.getString("server") != null) title("start")?.let { (id, _) -> playerControls(id) }
             }
-            finished = true
-        } catch (e: TvInUse) {
-            report.add(Finding("The run", Outcome.SKIPPED, "Stopped: ${e.message}. Someone may be using the TV."))
-        } catch (e: Exception) {
-            report.add(Finding("The run", Outcome.FAILED, e.message ?: e.toString()))
-            finished = true
-        } finally {
-            report.write(finished)
-            say(report.summary)
         }
-        // For Android Studio and CI; tools/device-tests reads the report.
-        if (report.failed.isNotEmpty()) fail(report.markdown(finished))
-    }
-
-    /**
-     * Runs one check: its finding, or a failure with a picture; true when it didn't fail. Someone using the TV ends
-     * the run. [restarts] is for a check that closes Nitrate itself, which is then no failure.
-     */
-    private fun check(name: String, restarts: Boolean = false, body: () -> Finding): Boolean {
-        say(name)
-        val crashesBefore = crashes()
-        val pid = if (restarts) "" else remote.pid()
-        val finding = try {
-            body().copy(check = name)
-        } catch (e: TvInUse) {
-            throw e
-        } catch (e: Exception) {
-            val picture = runCatching { remote.picture("failed $name") }.getOrNull()
-            runCatching { remote.screen((picture ?: "failed").removeSuffix(".png") + ".xml") }
-            Finding(name, Outcome.FAILED, e.message ?: e.toString(), pictures = listOfNotNull(picture))
-        }
-        // A crash is the finding, whatever the check itself made of it.
-        val crash = crashes().drop(crashesBefore.size)
-        val now = remote.pid()
-        val result = when {
-            crash.isNotEmpty() -> finding.copy(outcome = Outcome.FAILED, detail = "Nitrate crashed: ${crash.first()}")
-            pid.isNotEmpty() && now != pid -> finding.copy(outcome = Outcome.FAILED, detail = "Nitrate closed or was restarted. ${finding.detail}".trim())
-            else -> finding
-        }
-        report.add(result)
-        // Up again for the next check.
-        if (now.isEmpty()) runCatching { remote.open(); atHome() }
-        return result.outcome != Outcome.FAILED
-    }
-
-    /** Nitrate's crashes and "not responding"s in the device's log, one line each. */
-    private fun crashes(): List<String> {
-        val crash = remote.shell("logcat -d -b crash -v raw").lines()
-        val java = crash.indices.filter { crash[it].startsWith("Process: $app,") }.map { crash.getOrNull(it + 1).orEmpty().ifEmpty { "no reason given" } }
-        val native = crash.filter { it.startsWith("pid: ") && ">>> $app <<<" in it }.map { "in native code ($it)" }
-        val anr = remote.shell("logcat -d -v raw -s ActivityManager:E").lines().filter { it.startsWith("ANR in $app") }.map { "it stopped responding" }
-        return java + native + anr
     }
 
     private fun opens(): Finding {
@@ -159,7 +99,7 @@ class DeviceChecks {
 
     /** Presses [keys] on the page showing; after every one something must have focus. */
     private fun walk(page: String, keys: List<Int>): Finding {
-        remote.shell("dumpsys gfxinfo $app reset")
+        run.countFrames()
         if (remote.focus(20_000) == null) error("Nothing on the page took focus within 20 seconds")
         val picture = remote.picture(page)
         val nameless = mutableListOf<Int>()
@@ -172,12 +112,7 @@ class DeviceChecks {
         }
         // Whatever took the keys, it wasn't a page that works.
         if (seen.size == 1) error("The arrows moved nothing: focus stayed on \"${seen.first()}\"")
-        val frames = remote.shell("dumpsys gfxinfo $app")
-        fun figure(name: String) = Regex("(?m)^\\s*${Regex.escape(name)}: (.+)$").find(frames)?.groupValues?.get(1)?.trim()
-        // With hardly a frame drawn, Android's percentiles are made up.
-        val worst = figure("99th percentile").takeIf { (figure("Total frames rendered")?.toIntOrNull() ?: 0) >= 20 }
-        val facts = listOf("Slow frames" to figure("Janky frames"), "Slowest 1 in 100 frames" to worst).mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
-        val slow = (worst?.removeSuffix("ms")?.toIntOrNull() ?: 0) >= FROZEN_MS
+        val (facts, slow) = run.frames()
         return when {
             nameless.isNotEmpty() -> Finding("", Outcome.WARNING, "Something with no name had focus after press ${nameless.joinToString()}", facts, listOf(picture))
             slow -> Finding("", Outcome.WARNING, "The screen froze for a moment while moving", facts, listOf(picture))
@@ -243,19 +178,13 @@ class DeviceChecks {
         val player = PlayerKeys(remote, door)
         fun passed(picture: String) = Finding("", Outcome.PASSED, "", pictures = listOf(picture))
         try {
-            check("Player: pause and skip") { player.starts(first); passed(player.pausesAndSkips()) } &&
-                check("Player: Up Next") { passed(player.upNext()) } &&
-                check("Player: audio and subtitles") { passed(player.tracks()) } &&
-                check("Player: Back") { player.backs(); Finding("", Outcome.PASSED, "") }
+            run.check("Player: pause and skip") { player.starts(first); passed(player.pausesAndSkips()) } &&
+                run.check("Player: Up Next") { passed(player.upNext()) } &&
+                run.check("Player: audio and subtitles") { passed(player.tracks()) } &&
+                run.check("Player: Back") { player.backs(); Finding("", Outcome.PASSED, "") }
         } finally {
             runCatching { player.close() }
         }
-    }
-
-    /** Progress, for whoever watches the run (`am instrument` prints it) and the device's log. */
-    private fun say(what: String) {
-        Log.i("NitrateChecks", what)
-        instrumentation.sendStatus(0, Bundle().apply { putString("check", what) })
     }
 
     private operator fun List<Int>.times(n: Int) = List(n) { this }.flatten()
@@ -267,9 +196,6 @@ class DeviceChecks {
         val NAMES = mapOf(
             KeyEvent.KEYCODE_DPAD_DOWN to "Down", KeyEvent.KEYCODE_DPAD_UP to "Up", KeyEvent.KEYCODE_DPAD_RIGHT to "Right", KeyEvent.KEYCODE_DPAD_LEFT to "Left",
         )
-
-        /** Android's own line for a frozen frame. */
-        const val FROZEN_MS = 700
 
         /** A test play gives up by itself after a little over two and a half minutes. */
         const val PLAY_LIMIT_MS = 200_000L

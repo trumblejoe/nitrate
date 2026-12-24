@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# The phone app's checks on the emulator, for .github/workflows/device-tests.yml: Nitrate and the checks from
+# dist/, tools/live-server.sh's Jellyfin. The results go into phone-results/; fails when any check failed.
+set -euo pipefail
+results=phone-results
+mkdir -p "$results"
+adb install -r -g dist/nitrate-phone.apk
+adb install -r -g dist/device-check-tests.apk
+# Signed with the dev key its id ends in .dev.
+app=$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package:\(dev\.nitrate\.app\(\.dev\)\?\)$/\1/p' | head -1)
+test -n "$app"
+# The emulator reaches the runner's Jellyfin at 10.0.2.2.
+timeout 1800 adb shell am instrument -w -r -e class dev.nitrate.devicecheck.PhoneChecks -e app "$app" \
+  -e server 10.0.2.2:8096 -e user nitrate -e password nitrate-live \
+  dev.nitrate.devicecheck/androidx.test.runner.AndroidJUnitRunner > "$results/output.txt" 2>&1 || true
+adb exec-out run-as dev.nitrate.devicecheck tar -c -C files/run . | tar -x -C "$results" || true
+adb logcat -d -v time > "$results/logcat.txt" || true
+if [ ! -f "$results/report.json" ]; then tail -50 "$results/output.txt"; exit 1; fi
+cat "$results/report.md"
+jq -e '.finished and ([.findings[] | select(.outcome == "FAILED")] | length == 0)' "$results/report.json"

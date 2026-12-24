@@ -1,0 +1,119 @@
+package dev.nitrate.devicecheck
+
+import android.app.Instrumentation
+import android.graphics.Point
+import android.graphics.Rect
+import android.os.SystemClock
+import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
+import java.io.File
+
+/** Nitrate on a phone ([app], its id) worked by touch, as a person would. */
+class Touch(app: String, instrumentation: Instrumentation, folder: File) : Screen(app, instrumentation, folder) {
+    override fun open() = start("-a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
+
+    /** A title's page, as from a tapped notification. */
+    fun openTitle(id: String) = start("-f $SAME_WINDOW --es dev.nitrate.OPEN_ITEM $id")
+
+    /** A title playing, as from a home-screen widget. */
+    fun play(id: String) = start("-f $SAME_WINDOW --es dev.nitrate.mobile.PLAY_ITEM $id")
+
+    private fun start(how: String) { shell("am start -W -n $app/dev.nitrate.mobile.MainActivity $how") }
+
+    fun exactly(words: String) = place(words) != null
+
+    /** Taps what says [words] (or more than that, as a card with its year), moving down the page to find it where [scroll]. */
+    fun tap(words: String, patience: Long = 15_000, scroll: Boolean = true) {
+        var at: Point? = null
+        fun look() = (place(words) ?: place(words, exactly = false))?.also { at = it } != null
+        if (!waitFor(patience, ::look) && scroll) (1..5).firstOrNull { swipe(on = true); look() }
+        val point = at ?: lost("\"$words\"")
+        Log.i("NitrateChecks", "Tap: $words")
+        tapAt(point.x, point.y)
+        Thread.sleep(1_500)
+    }
+
+    fun tapAt(x: Int, y: Int) { device.click(x, y) }
+
+    /** Two taps close enough together to count as a double tap ([UiDevice.click] waits too long between them). */
+    fun doubleTap(x: Int, y: Int) {
+        repeat(2) {
+            val down = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+                instrumentation.uiAutomation.injectInputEvent(event, true)
+                event.recycle()
+            }
+            Thread.sleep(80)
+        }
+    }
+
+    val width get() = device.displayWidth
+    val height get() = device.displayHeight
+
+    /** Where the first thing of [kind] (its class, as Android's accessibility names it) is on screen. */
+    fun boundsOf(kind: String): Rect? {
+        fresh()
+        return try { device.findObject(By.pkg(app).clazz(kind))?.visibleBounds } catch (_: StaleObjectException) { null }
+    }
+
+    fun back() { device.pressBack(); Thread.sleep(1_500) }
+    fun leave() { device.pressHome(); Thread.sleep(2_000) }
+
+    /** The phone held sideways, or upright again. */
+    fun turn(sideways: Boolean) {
+        if (sideways) device.setOrientationLeft() else { device.setOrientationNatural(); device.unfreezeRotation() }
+        Thread.sleep(2_000)
+    }
+
+    /** One swipe up the middle of the screen, [on] down the page or back. */
+    fun swipe(on: Boolean) {
+        val x = width / 2
+        val (low, high) = height * 3 / 4 to height / 4
+        if (on) device.swipe(x, low, x, high, 12) else device.swipe(x, high, x, low, 12)
+        Thread.sleep(900)
+    }
+
+    /** Types into the field showing [hint] and sends the page off with Enter. */
+    fun type(hint: String, text: String) {
+        tap(hint)
+        typeHere(text)
+        device.pressEnter()
+        Thread.sleep(1_000)
+    }
+
+    /** Types into the field already open. */
+    fun typeHere(text: String) {
+        await("a field open for typing") { fresh(); device.hasObject(By.pkg(app).focused(true).clazz("android.widget.EditText")) }
+        Thread.sleep(1_000) // The on-screen keyboard coming up.
+        shell("input text $text")
+        Thread.sleep(700)
+    }
+
+    fun await(what: String, ms: Long = 60_000, ready: () -> Boolean) { if (!waitFor(ms, ready)) lost(what) }
+
+    /** The middle of what says [words] (as text, or as what a screen reader says), or null. */
+    private fun place(words: String, exactly: Boolean = true): Point? {
+        fresh()
+        val found = if (exactly) device.findObject(By.pkg(app).text(words)) ?: device.findObject(By.pkg(app).desc(words))
+        else device.findObject(By.pkg(app).textContains(words)) ?: device.findObject(By.pkg(app).descContains(words))
+        return try { found?.visibleCenter } catch (_: StaleObjectException) { null }
+    }
+
+    private fun lost(what: String): Nothing {
+        if (pid().isEmpty()) throw AppGone()
+        fresh()
+        val words = device.findObjects(By.pkg(app)).mapNotNull { o ->
+            try { listOfNotNull(o.text, o.contentDescription).firstOrNull { it.isNotBlank() } } catch (_: StaleObjectException) { null }
+        }.distinct().take(60)
+        error("Couldn't reach $what. On screen in ${device.currentPackageName}: ${words.joinToString(" | ")}")
+    }
+
+    private companion object {
+        /** New task, clear top, single top: the open Nitrate takes it, as its own notifications ask. */
+        const val SAME_WINDOW = "0x34000000"
+    }
+}

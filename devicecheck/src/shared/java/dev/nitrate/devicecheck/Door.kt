@@ -3,11 +3,11 @@ package dev.nitrate.devicecheck
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Nitrate's side of the checks (the TV app's `DeviceCheckDoor`), asked as the developer connection. */
+/** Nitrate's side of the checks (each app's `DeviceCheckDoor`), asked as the developer connection. */
 class Door(private val app: String, private val shell: (String) -> String) {
     fun ask(what: String, id: String? = null): JSONObject {
         val said = shell("content read --uri content://$app.devicecheck/$what" + if (id == null) "" else "?id=$id").trim()
-        val answer = runCatching { JSONObject(said) }.getOrNull() ?: error("Nitrate didn't answer the checks. Is the newest version on the TV? (${said.take(200)})")
+        val answer = runCatching { JSONObject(said) }.getOrNull() ?: error("Nitrate didn't answer the checks. Is the newest version installed? (${said.take(200)})")
         answer.optString("error").takeIf { it.isNotEmpty() }?.let { error("Nitrate couldn't answer \"$what\": $it") }
         return answer
     }
