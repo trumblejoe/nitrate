@@ -1062,6 +1062,7 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="videopath_base">%1$s (its base layer)</string>
     <string name="videopath_base_kind">%1$s (%2$s, its base layer)</string>
     <string name="videopath_named">%1$s (%2$s)</string>
+    <string name="videopath_nitrate_sdr">shown as SDR without tone mapping: Nitrate's decoder does not output HDR, so colours may look washed out</string>
     <string name="videopath_tone_mapped_here">tone-mapped to SDR here</string>
     <string name="videopath_sent_hdr_no_tonemap">sent as HDR (this device's decoder does not tone-map; Server converts in Formats has the server do it)</string>
     <string name="videopath_sent_hdr_because">sent as HDR (%1$s)</string>

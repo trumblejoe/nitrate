@@ -60,6 +60,12 @@ data class VideoPath(
     val level: Words? = null,
     /** Why the decoder is the one it is when it isn't this device's hardware ([Decoders.pictureWhy]). */
     val decoderWhy: Words? = null,
+    /** The bits a colour the decoder gets, as the stream says; null when it doesn't. */
+    val inBits: Int? = null,
+    /** How long it has played steadily, which [droppedFrames] is counted over. */
+    val playedMs: Long? = null,
+    /** The range the player draws in, where it says (mpv): "SDR", "HDR10" or "HLG". */
+    val outRange: String? = null,
 ) {
     /** Every row, in the order the picture travels: [serverRows], [deviceRows], [screenRows]. */
     fun rows(): List<Pair<Words, Words>> = serverRows() + deviceRows() + screenRows()
@@ -120,6 +126,8 @@ data class VideoPath(
         val range = inRange ?: return null
         return when {
             range == "SDR" -> null
+            // Nitrate's decoder hands on 8-bit SDR pictures and doesn't tone-map.
+            software -> words("videopath_nitrate_sdr")
             toneMapped == true -> words("videopath_tone_mapped_here")
             toneMapped == false -> words("videopath_sent_hdr_no_tonemap")
             sentAsHdr != null -> words("videopath_sent_hdr_because", sentAsHdr)

@@ -598,6 +598,9 @@ class DesktopPlayerSession(
             audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding)?.string(),
             events = player.describe().map { (k, v) -> "mpv · ${k.key.removePrefix("mpvinfo_")}: $v" } + listOfNotNull(_soundProcessing.value?.let { "Sound processing: ${it.string()}" }),
             error = _error.value?.let { dev.nitrate.core.words.Words.plain(it) },
+            video = decoding.videoPath(serverReport.value, _plan.value?.takeIf { it.method == dev.nitrate.core.model.PlayMethod.TRANSCODE }?.let { dev.nitrate.core.playback.VideoPath.convertingTo(it.url) }),
+            forcedConversion = convertedAfterFailure,
+            convertedParts = converted,
         )
     }
 

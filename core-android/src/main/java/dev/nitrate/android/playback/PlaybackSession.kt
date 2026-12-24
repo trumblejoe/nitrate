@@ -513,6 +513,13 @@ class PlaybackSession(
         }
     }
 
+    /** The picture's path right now, for a report; null when nothing plays or it can't be read. */
+    fun pictureNow(): dev.nitrate.core.playback.VideoPath? = if (_plan.value == null) null else runCatching { videoSnapshot() }.getOrNull()
+
+    /** Whether Nitrate asked the server to convert the whole title, and which formats, for this play. */
+    val conversionForced: Boolean get() = forcedTranscode
+    val partsConverted: Set<String> get() = converted
+
     private fun videoSnapshot(): dev.nitrate.core.playback.VideoPath {
         val p = _plan.value
         val stream = p?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }
@@ -541,6 +548,8 @@ class PlaybackSession(
             inHeight = f?.height?.takeIf { it > 0 } ?: stream?.height,
             inFps = f?.frameRate?.takeIf { it > 0 } ?: stream?.frameRate,
             inRange = shownRange,
+            inBits = f?.colorInfo?.lumaBitdepth?.takeIf { it > 0 } ?: dev.nitrate.core.playback.PlaybackSummary.bitsOf(f?.codecs),
+            playedMs = smoothMs,
             fileRange = fileRange?.takeIf { it != shownRange },
             profile7 = profile7Now().takeIf { type.startsWith("DOVIWithEL", ignoreCase = true) },
             dvLayers = dvLayers.takeIf { type.startsWith("DOVIWithEL", ignoreCase = true) },

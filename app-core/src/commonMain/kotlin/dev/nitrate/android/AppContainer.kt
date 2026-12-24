@@ -1352,6 +1352,9 @@ class AppContainer(
             uiFrames = player?.uiFrames.orEmpty(),
             screenFrames = screens,
             display = runCatching { displayNow() }.getOrNull(),
+            video = player?.video,
+            forcedConversion = player?.forcedConversion == true,
+            convertedParts = player?.convertedParts.orEmpty(),
         ).render { it.string() }
 
     // ---- Ways of watching: which audio and subtitles each title starts with ----

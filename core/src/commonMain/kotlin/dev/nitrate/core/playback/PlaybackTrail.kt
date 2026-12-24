@@ -184,7 +184,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                 video?.hdrShown(),
             ).takeIf { it.isNotEmpty() }?.joinedAll()
             val shownAs = when {
-                video?.inRange == null || video.inRange == "SDR" -> "SDR"
+                video?.inRange == null || video.inRange == "SDR" || video.software || video.toneMapped == true -> "SDR"
                 video.displayHdr?.contains(video.inRange) == true -> video.inRange
                 video.inRange == "Dolby Vision" && video.displayHdr?.contains("HDR10") == true -> "HDR10"
                 else -> words("trail_if_device_sends_hdr", video.inRange)
@@ -319,13 +319,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
             ))
         }
 
-        private fun TrailInput.videoConverted(): Boolean {
-            val p = plan ?: return false
-            if (p.method != PlayMethod.TRANSCODE) return false
-            serverReport?.videoDirect?.let { return !it }
-            if (p.transcodeReasons.isEmpty()) return true
-            return p.transcodeReasons.any { it.startsWith("Video") || it.startsWith("Subtitle") || "Bitrate" in it || it == "DirectPlayError" || it == "UnknownVideoStreamInfo" }
-        }
+        private fun TrailInput.videoConverted(): Boolean = pictureConverted(plan, serverReport)
 
         private fun TrailInput.actualDelivery(converted: Boolean): PredictedDelivery? = when (plan?.method) {
             null -> null

@@ -617,6 +617,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             audioDecoder = if (m == null) apple else decoding?.let { dev.nitrate.core.playback.Decoders.mpvSound(it)?.string() },
             events = emptyList(),
             error = _error.value?.let { dev.nitrate.core.words.Words.plain(it) },
+            video = decoding?.videoPath(convertingTo = _plan.value?.takeIf { it.method == dev.nitrate.core.model.PlayMethod.TRANSCODE }?.let { dev.nitrate.core.playback.VideoPath.convertingTo(it.url) }),
         )
     }
 

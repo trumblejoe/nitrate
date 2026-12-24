@@ -173,7 +173,23 @@ data class MpvDecoding(
     val audioOut: String? = null,
     /** How many channels the sound goes out with (mpv's audio-out-params/channel-count). */
     val audioChannels: Int? = null,
+    /** The picture's transfer as decoded and as drawn ("pq", "hlg", "bt.1886"; `video-params/gamma`, `video-target-params/gamma`). */
+    val gamma: String? = null,
+    val outGamma: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val droppedFrames: Int? = null,
 ) {
+    /** What the report's summary reads of the picture; null until mpv has one. */
+    fun videoPath(serverReport: ServerConversion? = null, convertingTo: Words? = null): VideoPath? = videoCodec?.let {
+        VideoPath(
+            inCodec = it, inWidth = width, inHeight = height, inRange = rangeOf(gamma), outRange = rangeOf(outGamma),
+            droppedFrames = droppedFrames ?: 0, serverReport = serverReport, convertingTo = convertingTo,
+        )
+    }
+
+    private fun rangeOf(gamma: String?): String? = when (gamma) { null -> null; "pq" -> "HDR10"; "hlg" -> "HLG"; else -> "SDR" }
+
     /**
      * How the sound goes out, as the audio sync check names it ([AvSync.outputLabel] keys): a format
      * sent untouched (mpv's "spdif-…" output) or decoded here by channels.
@@ -192,7 +208,8 @@ data class MpvDecoding(
         /** Read through [property] (mpv's property as a string, or null). */
         fun read(property: (String) -> String?): MpvDecoding {
             fun p(name: String) = property(name)?.takeIf { it.isNotBlank() }
-            return MpvDecoding(p("hwdec-current"), p("video-format"), p("audio-codec-name"), p("audio-out-params/format"), p("audio-out-params/channel-count")?.toIntOrNull())
+            return MpvDecoding(p("hwdec-current"), p("video-format"), p("audio-codec-name"), p("audio-out-params/format"), p("audio-out-params/channel-count")?.toIntOrNull(),
+                p("video-params/gamma"), p("video-target-params/gamma"), p("video-params/w")?.toIntOrNull(), p("video-params/h")?.toIntOrNull(), p("frame-drop-count")?.toIntOrNull())
         }
     }
 }

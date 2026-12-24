@@ -59,6 +59,10 @@ data class ServerConversion(
         else -> null
     }
 
+    /** Where HDR is turned into SDR ("Intel Quick Sync", "the processor"), read by the Companion; null when it isn't, or not known. */
+    val toneMapPlace: Words?
+        get() = parts?.let { where(it.toneMap, it.toneMapWith) }
+
     /**
      * Whether it keeps up with a film of [filmFps]: converting faster than the film plays. Null
      * when there's nothing to judge (copied, or no speed yet).
@@ -88,7 +92,7 @@ data class ServerConversion(
                     head,
                     if (decode != null && decode == encode) words("conv_decoded_encoded_on", decode) else decode?.let { words("conv_decoded_on", it) },
                     if (decode != null && decode == encode) null else encode?.let { words("conv_encoded_on", it) },
-                    where(p.toneMap, p.toneMapWith)?.let { words("conv_tone_mapped_on", it) },
+                    toneMapPlace?.let { words("conv_tone_mapped_on", it) },
                     if (p.subtitlesBurnedIn) words("conv_subtitles_burned") else null,
                     speed?.let { words("conv_running_at", it) },
                 ).joined(words("words_comma"))

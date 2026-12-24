@@ -31,12 +31,31 @@ data class PlaybackReport(
     val screenFrames: List<String> = emptyList(),
     /** The display's refresh rate as the report was made, and whether Nitrate is holding it at a film's rate (null where unknown). */
     val display: DisplayNow? = null,
+    /** The picture's path as the player knows it (what arrived, its range, how it's shown), for the summary. */
+    val video: VideoPath? = null,
+    /** Nitrate asked the server to convert it all, or these formats, for this play. */
+    val forcedConversion: Boolean = false,
+    val convertedParts: Set<String> = emptySet(),
 ) {
     /** The report as text, [say] reading shared text ([Words]) in English (app-core's `Words.string()`). */
     suspend fun render(say: suspend (Words) -> String): String = buildString {
         line("$app $version playback report, $createdAt")
         line("Device: ${caps.model}, display ${caps.displayWidth}x${caps.displayHeight}")
         line()
+
+        plan?.let { p ->
+            // What the TV check saw and whether it's a Fire TV word how HDR reaches the display.
+            val path = video?.copy(
+                tvShowedHdr = settings.deviceCheck?.seen?.let(TvCheck::showedHdr) == true,
+                fireTv = caps.model.startsWith("Amazon", ignoreCase = true),
+            )
+            val lines = PlaybackSummary(p, caps, settings, path, videoDecoder, forcedConversion, convertedParts, say).lines()
+            if (lines.isNotEmpty()) {
+                section("Summary of the picture")
+                lines.forEach { line(it) }
+                line()
+            }
+        }
 
         item?.let { i ->
             section("Item")

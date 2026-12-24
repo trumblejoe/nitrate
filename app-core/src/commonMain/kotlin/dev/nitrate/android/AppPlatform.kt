@@ -148,4 +148,9 @@ class PlayerReport(
     val error: dev.nitrate.core.words.Words?,
     /** How smoothly the player's screen drew ([dev.nitrate.core.playback.FrameStats.lines]). */
     val uiFrames: List<String> = emptyList(),
+    /** The picture's path (what arrived, HDR, how it's shown), for the report's summary. */
+    val video: dev.nitrate.core.playback.VideoPath? = null,
+    /** Nitrate asked the server to convert it all, or these formats, for this play. */
+    val forcedConversion: Boolean = false,
+    val convertedParts: Set<String> = emptySet(),
 )

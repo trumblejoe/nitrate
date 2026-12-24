@@ -145,7 +145,18 @@ Checks only find and offer. They never change a setting by themselves (CLAUDE.md
 
 ## Reading a playback report
 
-"Send a report…" from the player (or its fixer) puts it in a problem report as "This playback", saved on the server (the Companion's Reports, else Dashboard → Logs). Read these sections in this order:
+"Send a report…" from the player (or its fixer) puts it in a problem report as "This playback", saved on the server (the Companion's Reports, else Dashboard → Logs).
+
+It opens with **Summary of the picture** (core `playback/PlaybackSummary`), in plain words: the file, what the server did and why, what arrived, who decoded it and why, the range at each step (`file HDR10 -> received SDR -> sent on as SDR`), and dropped pictures. Its **HDR** line names the step where HDR became SDR and the reason:
+
+- **the server**: tone-mapped because the display doesn't report that HDR or Formats refuses it, or lost because the picture was converted for another reason. With the Companion it says on what hardware, or that it wasn't tone-mapped at all.
+- **this device's decoder**: asked for SDR because the display doesn't report the HDR (`ToneMapping`).
+- **Nitrate's decoder**: it hands on 8-bit SDR pictures and doesn't tone-map, so the colours may look washed out.
+- **mpv** (Windows, iOS): it tone-maps for an SDR display itself. Apple's player says nothing, so neither does the summary.
+
+HDR that leaves the device as HDR is as far as Nitrate can see: the HDMI signal is the TV's to show.
+
+For the details, read these sections in this order:
 
 1. **Server decision**: the method, the reasons, and the URL's encoder options (Stage 4).
 2. **File streams**: what the file really is (codec, profile, bit depth, level, reference frames).

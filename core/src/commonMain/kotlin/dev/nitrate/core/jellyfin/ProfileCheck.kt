@@ -177,7 +177,11 @@ object ProfileCheck {
      * shown it (the file's own, then the base layer it falls back to): set to Never, turned off
      * after failures here, or not reported by the display.
      */
-    internal fun rangeReason(range: String?, caps: DeviceCapabilities, settings: PlaybackSettings): Words {
+    internal fun rangeReason(range: String?, caps: DeviceCapabilities, settings: PlaybackSettings): Words =
+        rangeCauses(range, caps, settings)?.let { words("verdict_tone_mapped", rangeName(range), it) } ?: words("verdict_tone_mapped_plain", rangeName(range))
+
+    /** Why [range] isn't shown as it is here, whoever turns it into SDR: set to Server converts, or not reported by the display; null when neither. */
+    internal fun rangeCauses(range: String?, caps: DeviceCapabilities, settings: PlaybackSettings): Words? {
         val formats = when (range) {
             "HDR10" -> listOf("HDR10")
             "HDR10Plus" -> listOf("HDR10Plus", "HDR10")
@@ -196,8 +200,7 @@ object ProfileCheck {
             if (never.isNotEmpty()) add(if (never.size == 1) words("verdict_hdr_never_one", names(never)) else words("verdict_hdr_never_more", names(never)))
             if (unreported.isNotEmpty()) add(words("verdict_hdr_unreported", names(unreported), caps.hdr.sorted().takeIf { it.isNotEmpty() }?.let { listed(it.map(::name)) } ?: words("verdict_no_hdr")))
         }
-        return if (causes.isEmpty()) words("verdict_tone_mapped_plain", rangeName(range))
-        else words("verdict_tone_mapped", rangeName(range), causes.joined(words("words_semicolon")))
+        return causes.takeIf { it.isNotEmpty() }?.joined(words("words_semicolon"))
     }
 
     /** Reasons that say the server draws the subtitles into the picture, or tone-maps HDR (for the prediction's own lines). */
