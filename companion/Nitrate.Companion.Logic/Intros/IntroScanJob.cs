@@ -18,8 +18,8 @@ namespace Nitrate.Companion.Intros;
 /// (<see cref="IntroFinder"/>) and hands what it finds to Jellyfin as Intro segments
 /// (<see cref="Segments.CompanionSegmentProvider"/>), with any "Previously on…" recap
 /// (<see cref="RecapFinder"/>), so Skip Intro and Skip Recap work in every app. A season is looked at
-/// again only when one of its episodes is new or changed; fingerprints are kept, so that costs
-/// only the new file's read.
+/// again only when one of its episodes is new or changed, the rules changed, or a logo in it was
+/// learned (<see cref="LogoBook"/>); fingerprints are kept, so that costs only the new file's read.
 /// </summary>
 public class IntroScanJob : IScheduledTask
 {
@@ -33,10 +33,14 @@ public class IntroScanJob : IScheduledTask
     /// <summary>Asked before a file is read, so it is read once for every task that goes through the whole of it (<see cref="Nitrate.Companion.Scanning.TogetherReader"/> sets it).</summary>
     public Func<BaseItem, Nitrate.Companion.Scanning.TogetherFor, CancellationToken, Task>? Together { get; set; }
 
+    /// <summary>The services' and studios' logos learned from this library.</summary>
+    public LogoBook Logos { get; }
+
     /// <summary>Initializes a new instance of the <see cref="IntroScanJob"/> class.</summary>
     public IntroScanJob(IntroStore store, ILibraryManager library, IMediaEncoder encoder, IMediaSegmentManager segments, ILogger<IntroScanJob> log, Nitrate.Companion.Storage.CompanionDb db)
     {
         _failures = new Nitrate.Companion.Scanning.ReadFailures(db, "intros");
+        Logos = new LogoBook(db);
         _store = store;
         _library = library;
         _encoder = encoder;
@@ -206,32 +210,19 @@ public class IntroScanJob : IScheduledTask
         var work = shows
             .SelectMany(show => show.Seasons
                 .Select(season => (Show: show.Order, Season: season))
-                .Where(x => x.Season.Count >= 2 && x.Season.Any(e => wanted.Contains(e.Id))))
+                .Where(x => x.Season.Count >= 2 && x.Season.Any(e => wanted.Contains(e.Id) || Outdated(e))))
             .ToList();
         run.Looked = only == null ? episodes.Count : episodes.Count(e => only.Contains(e.Id));
         run.AlreadyDone = run.Looked - wanted.Count - missing.Count;
-        var done = 0;
-        foreach (var group in work.GroupBy(w => w.Show))
+        await CompareAsync(work, progress, cancellationToken).ConfigureAwait(false);
+        if (only == null)
         {
-            // Whole-episode fingerprints for recaps, only while this show is being looked at.
-            var whole = new Dictionary<Guid, uint[]>();
-            foreach (var (show, season) in group)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                progress.Report(100.0 * done++ / Math.Max(1, work.Count));
-                try
-                {
-                    await ScanSeasonAsync(show, season, whole, cancellationToken).ConfigureAwait(false);
-                }
-                catch (Exception e) when (e is OperationCanceledException || cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception e)
-                {
-                    _log.LogWarning("Intros: couldn't check {Series} season {Season}: {Message}", season[0].SeriesName, season[0].ParentIndexNumber, e.Message);
-                }
-            }
+            LearnLogos(shows.SelectMany(show => show.Seasons), cancellationToken);
+            // Seasons with a logo just learned, from the fingerprints kept.
+            await CompareAsync(
+                shows.SelectMany(show => show.Seasons.Select(season => (Show: show.Order, Season: season))).Where(x => x.Season.Count >= 2 && x.Season.Any(Outdated)).ToList(),
+                null,
+                cancellationToken).ConfigureAwait(false);
         }
 
         // Whole-sound fingerprints are kept only for each show's last few episodes: the ones the
@@ -252,6 +243,96 @@ public class IntroScanJob : IScheduledTask
 
         run.Finish();
         progress.Report(100);
+    }
+
+    /// <summary>Whether [e] was compared by older rules, or before a logo in it was known (its file unchanged, so its fingerprint is kept).</summary>
+    private bool Outdated(Episode e) => _store.Outdated(e.Id) && !_store.Needs(e.Id, VersionOf(e));
+
+    private async Task CompareAsync(List<(List<Episode> Show, List<Episode> Season)> work, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        var done = 0;
+        foreach (var group in work.GroupBy(w => w.Show))
+        {
+            // Whole-episode fingerprints for recaps, only while this show is being looked at.
+            var whole = new Dictionary<Guid, uint[]>();
+            foreach (var (show, season) in group)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(100.0 * done++ / Math.Max(1, work.Count));
+                try
+                {
+                    await ScanSeasonAsync(show, season, whole, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is OperationCanceledException || cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception e)
+                {
+                    _log.LogWarning("Intros: couldn't check {Series} season {Season}: {Message}", season[0].SeriesName, season[0].ParentIndexNumber, e.Message);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Learns logos (<see cref="LogoBook"/>) from the start of each season's second episode (a first
+    /// one is often made differently) and of an intro the season shares; seasons one is found in are
+    /// marked to be compared again. Only seasons new or changed since are compared with the others.
+    /// </summary>
+    private void LearnLogos(IEnumerable<List<Episode>> seasons, CancellationToken cancellationToken)
+    {
+        var places = new List<(string Key, string Signature, Episode Episode, long StartMs, List<Episode> Season)>();
+        foreach (var season in seasons)
+        {
+            var read = season.Where(e => _store.Get(e.Id)?.Version == VersionOf(e)).ToList();
+            if (read.Count < 2)
+            {
+                continue;
+            }
+
+            void Add(string part, Episode e, long startMs)
+            {
+                var key = string.Create(CultureInfo.InvariantCulture, $"{e.SeriesId:N}|{season.Max(s => s.ParentIndexNumber)}|{part}");
+                places.Add((key, string.Create(CultureInfo.InvariantCulture, $"{VersionOf(e)}|{startMs}"), e, startMs, season));
+            }
+
+            Add("start", read[1], 0);
+            if (read.Skip(1).Append(read[0]).FirstOrDefault(e => _store.Get(e.Id)!.Intro is { StartMs: > 0 }) is { } with)
+            {
+                Add("intro", with, _store.Get(with.Id)!.Intro!.StartMs);
+            }
+        }
+
+        Logos.KeepOnly(places.Select(p => p.Key).ToHashSet());
+        if (places.All(p => Logos.Compared(p.Key, p.Signature)))
+        {
+            return;
+        }
+
+        var heads = new List<LogoHead>();
+        var seasonOf = new Dictionary<LogoHead, List<Episode>>(ReferenceEqualityComparer.Instance);
+        foreach (var p in places)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_store.Print(p.Episode.Id, VersionOf(p.Episode)) is not { } print)
+            {
+                continue;
+            }
+
+            var from = Math.Min(print.Length, (int)(p.StartMs / AudioPrint.FrameMs));
+            var to = Math.Min(print.Length, from + (int)(LogoFinder.HeadMs / AudioPrint.FrameMs));
+            var head = new LogoHead(p.Key, p.Signature, p.Episode.SeriesId, p.Episode.SeriesName ?? string.Empty, print[from..to]);
+            heads.Add(head);
+            seasonOf[head] = p.Season;
+        }
+
+        var before = Logos.Prints.Count;
+        Logos.Learn(heads, holding => holding.SelectMany(h => seasonOf[h]).Distinct().ToList().ForEach(e => _store.CompareAgain(e.Id)), cancellationToken);
+        if (Logos.Prints.Count > before)
+        {
+            _log.LogInformation("Intros: {Count} new logos heard in different shows, told apart from their intros", Logos.Prints.Count - before);
+        }
     }
 
     /// <summary>Missing files by show, most first: <c>Xena: Warrior Princess 134, Noir 26</c> (and how many shows more).</summary>
@@ -350,7 +431,7 @@ public class IntroScanJob : IScheduledTask
             kept.Add(e);
         }
 
-        var found = IntroFinder.Find(prints);
+        var found = IntroFinder.Find(prints, Logos.Prints);
         if (Nitrate.Companion.Scanning.TaskRun.Current is { } compared)
         {
             compared.Count("seasons compared");
@@ -366,11 +447,15 @@ public class IntroScanJob : IScheduledTask
             // season gaining an episode never has its earlier episodes' sound read again.
             var recap = before == null || before.Version != VersionOf(e)
                 ? await RecapAsync(show, e, prints[i], found[i], whole, cancellationToken).ConfigureAwait(false)
-                : before.Recap;
+                : RecapFinder.Beside(before.Recap, found[i]);
             // What people rejected stays rejected until the file itself changes.
             var same = before?.Version == VersionOf(e);
-            _store.Put(e.Id, new IntroResult(VersionOf(e), found[i], DateTimeOffset.UtcNow, recap, same && before!.IntroRejected, same && before!.RecapRejected));
-            if ((found[i] != null || recap != null) && (found[i] != before?.Intro || recap != before?.Recap))
+            // An intro found elsewhere (a logo was reported, and this is the show's own) is not the one rejected.
+            var elsewhere = found[i] is { } f && before?.Intro is { } b && (f.StartMs >= b.EndMs || f.EndMs <= b.StartMs);
+            _store.Put(e.Id, new IntroResult(VersionOf(e), found[i], DateTimeOffset.UtcNow, recap, same && !elsewhere && before!.IntroRejected, same && before!.RecapRejected, IntroFinder.Rules));
+            // What Jellyfin holds changes with the times alone, and also when an intro given before is none after all.
+            var (was, wasRecap) = (before?.Intro, before?.Recap);
+            if ((found[i] == null ? was != null : !found[i]!.SameTimes(was)) || (recap == null ? wasRecap != null : !recap.SameTimes(wasRecap)))
             {
                 // Jellyfin asks every segment provider again (others' segments are made afresh too).
                 await _segments.RunSegmentPluginProviders(e, _library.GetLibraryOptions(e), true, cancellationToken).ConfigureAwait(false);

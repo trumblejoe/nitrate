@@ -1,5 +1,10 @@
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Entities.TV;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.MediaEncoding;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nitrate.Companion.Intros;
+using Nitrate.Companion.Storage;
 using Nitrate.Companion.Themes;
 using Xunit;
 
@@ -55,4 +60,27 @@ public class ThemeKeeperTests
     [Fact]
     public void AnEpisodePlaysItsShowsSong() =>
         Assert.Equal(Id(9), ThemeKeeper.OwnerOf(new Episode { Id = Id(1), SeriesId = Id(9) }));
+
+    [Fact]
+    public void ALogoLearnedLaterOnlyMovesWhereTheSongIsPlayedFrom()
+    {
+        var show = new Series { Id = Id(9), Name = "Show" };
+        var episode = new Episode { Id = Id(1), SeriesId = show.Id, Path = "/not/there.mkv", ParentIndexNumber = 1, IndexNumber = 1 };
+        // Nothing is asked of either: the song is not made again.
+        var library = SmartCollectionTriggerTests.Fake.Of<ILibraryManager>(_ => { });
+        var encoder = SmartCollectionTriggerTests.Fake.Of<IMediaEncoder>(_ => { });
+        var data = Directory.CreateTempSubdirectory().FullName;
+        var paths = SmartCollectionTriggerTests.Fake.Of<IApplicationPaths>(f => f.Answers["DataPath"] = _ => data);
+        using var db = new CompanionDb(":memory:");
+        db.PutResult("themes", show.Id, new KeptTheme($"opening|{episode.Id:N}|0-34000", 4, DateTimeOffset.UnixEpoch));
+        var intros = new IntroStore(db);
+        intros.Put(episode.Id, new IntroResult("v", new Intro(0, 34_000, 4_200), DateTimeOffset.UnixEpoch));
+        var keeper = new ThemeKeeper(db, library, intros, encoder, paths, TimeProvider.System, NullLogger<ThemeKeeper>.Instance);
+        Assert.Equal(0, keeper.PlayFromMs(show.Id));
+
+        keeper.KeepPlayFrom(show.Id, keeper.OpeningOf(new[] { episode })!);
+
+        Assert.Equal(4_200, keeper.PlayFromMs(show.Id));
+        Assert.Equal(DateTimeOffset.UnixEpoch, db.Results<KeptTheme>("themes")[show.Id].At);
+    }
 }

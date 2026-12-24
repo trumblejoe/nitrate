@@ -17,14 +17,16 @@ namespace Nitrate.Companion.Themes;
 /// <param name="Version">What it was made from (<see cref="ThemeSource.Version"/>).</param>
 /// <param name="Bytes">How large the kept song is.</param>
 /// <param name="At">When it was made.</param>
-public record KeptTheme(string Version, long Bytes, DateTimeOffset At);
+/// <param name="PlayFromMs">Where the show's own music starts in it, after a service's logo (0: at once).</param>
+public record KeptTheme(string Version, long Bytes, DateTimeOffset At, long PlayFromMs = 0);
 
 /// <summary>Where a title's theme song comes from: its own theme file, or its show's opening.</summary>
 /// <param name="Path">The file it's read from.</param>
 /// <param name="Version">Tells one source from another (a replaced file, another opening).</param>
 /// <param name="StartMs">Where the song starts in the file.</param>
 /// <param name="LengthMs">How long it is; null when the server doesn't know.</param>
-public record ThemeSource(string Path, string Version, long StartMs, long? LengthMs);
+/// <param name="PlayFromMs">Where in the song the apps start and start again: after the logos an opening begins with (<see cref="Intro.LogoMs"/>). Not part of the version: a logo learned later only changes this number, and the song is not made again.</param>
+public record ThemeSource(string Path, string Version, long StartMs, long? LengthMs, long PlayFromMs = 0);
 
 /// <summary>A title that has a theme song, for choosing which are kept.</summary>
 /// <param name="Id">The film or show.</param>
@@ -133,6 +135,9 @@ public class ThemeKeeper
         }
     }
 
+    /// <summary>Where [owner]'s kept song is to be played from.</summary>
+    public long PlayFromMs(Guid owner) => Kept(owner)?.PlayFromMs ?? 0;
+
     /// <summary>
     /// Which episode's opening stands for a show: in the first season (specials aside) where any was
     /// found, the one of middling length, so one found too short or too long isn't it.
@@ -209,6 +214,11 @@ public class ThemeKeeper
         }
 
         gone.ForEach(Forget);
+        foreach (var id in fitting)
+        {
+            KeepPlayFrom(id, sources[id]);
+        }
+
         var made = 0;
         foreach (var id in fitting.Where(id => Needs(id, sources[id])))
         {
@@ -270,6 +280,19 @@ public class ThemeKeeper
         };
     }
 
+    /// <summary>Notes where a song made already is played from, when a logo in it was learned since.</summary>
+    public void KeepPlayFrom(Guid id, ThemeSource source)
+    {
+        lock (_lock)
+        {
+            if (_kept.TryGetValue(id, out var kept) && kept.Version == source.Version && kept.PlayFromMs != source.PlayFromMs)
+            {
+                _kept[id] = kept with { PlayFromMs = source.PlayFromMs };
+                _db.PutResult(Kind, id, _kept[id]);
+            }
+        }
+    }
+
     private static string Key(Guid id) => id.ToString("N", CultureInfo.InvariantCulture);
 
     private string PathOf(Guid owner) => Path.Combine(_folder, Key(owner) + ".m4a");
@@ -290,10 +313,11 @@ public class ThemeKeeper
             ? new ThemeSource(song.Path, "file|" + song.Path + "|" + song.DateModified.Ticks.ToString(CultureInfo.InvariantCulture), 0, song.RunTimeTicks is > 0 and { } t ? t / TimeSpan.TicksPerMillisecond : null)
             : null;
 
-    private ThemeSource? OpeningOf(IEnumerable<Episode> episodes)
+    /// <summary>The opening among [episodes] (one show's) its song is cut from, and where past its logos it is played from.</summary>
+    public ThemeSource? OpeningOf(IEnumerable<Episode> episodes)
     {
         var byId = episodes.Where(e => !string.IsNullOrEmpty(e.Path)).ToDictionary(e => e.Id);
-        ThemeSource Source(Episode e, Intro i) => new(e.Path, string.Create(CultureInfo.InvariantCulture, $"opening|{e.Id:N}|{i.StartMs}-{i.EndMs}"), i.StartMs, i.EndMs - i.StartMs);
+        ThemeSource Source(Episode e, Intro i) => new(e.Path, string.Create(CultureInfo.InvariantCulture, $"opening|{e.Id:N}|{i.StartMs}-{i.EndMs}"), i.StartMs, i.EndMs - i.StartMs, i.LogoMs);
         // The one kept stays for as long as its episode and opening do, though new episodes would pick another.
         if (byId.Values.FirstOrDefault() is { } any && Kept(any.SeriesId) is { } kept)
         {
@@ -329,7 +353,7 @@ public class ThemeKeeper
             lock (_lock)
             {
                 File.Move(temp, PathOf(id), overwrite: true);
-                _kept[id] = new KeptTheme(source.Version, bytes, _time.GetUtcNow());
+                _kept[id] = new KeptTheme(source.Version, bytes, _time.GetUtcNow(), source.PlayFromMs);
                 _db.PutResult(Kind, id, _kept[id]);
             }
 

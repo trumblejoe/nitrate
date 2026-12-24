@@ -30,6 +30,17 @@ public static class RecapFinder
     /// <summary>An earlier episode: its whole sound's fingerprint, and its intro if known (not counted).</summary>
     public record Earlier(uint[] Print, Intro? Intro);
 
+    /// <summary>[recap] as it stands beside [intro] found since: it stops where the intro starts, and is none if too little is left.</summary>
+    public static Intro? Beside(Intro? recap, Intro? intro)
+    {
+        if (recap == null || intro == null || intro.StartMs >= recap.EndMs || intro.EndMs <= recap.StartMs)
+        {
+            return recap;
+        }
+
+        return intro.StartMs - recap.StartMs >= MinMs ? recap with { EndMs = intro.StartMs } : null;
+    }
+
     /// <summary>
     /// The recap at the start of an episode whose opening is [opening] (its fingerprint), before
     /// [intro] when that's known, from clips of [earlier] episodes; null when there's none.

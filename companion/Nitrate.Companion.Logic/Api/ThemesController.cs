@@ -10,7 +10,8 @@ namespace Nitrate.Companion.Api;
 /// <summary>A title's theme song.</summary>
 /// <param name="OwnerId">Whose song it is (an episode's is its show's): the same song for the same owner.</param>
 /// <param name="State"><c>kept</c>, <c>pending</c>, <c>original</c> or <c>none</c> (<see cref="ThemeKeeper.State"/>).</param>
-public record ThemeOut(string OwnerId, string State);
+/// <param name="PlayFromMs">Where the kept song is played from, each time round: after a service's logo at its start.</param>
+public record ThemeOut(string OwnerId, string State, long PlayFromMs = 0);
 
 /// <summary>Theme songs kept by the Companion, so details pages never wake a media disk for them.</summary>
 [ApiController]
@@ -43,7 +44,8 @@ public class ThemesController : ControllerBase
         }
 
         var owner = ThemeKeeper.OwnerOf(item);
-        return Ok(new ThemeOut(owner.ToString("N"), _themes.Ask(owner).ToString().ToLowerInvariant()));
+        var state = _themes.Ask(owner);
+        return Ok(new ThemeOut(owner.ToString("N"), state.ToString().ToLowerInvariant(), state == ThemeKeeper.State.Kept ? _themes.PlayFromMs(owner) : 0));
     }
 
     /// <summary>The kept song itself (AAC in MP4); 404 when none is kept.</summary>

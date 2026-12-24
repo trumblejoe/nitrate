@@ -72,4 +72,47 @@ public class NewTitleJobsTests
         Assert.NotNull(credits.Get(_other));
         Assert.NotNull(bars.Get(_other));
     }
+
+    [Fact]
+    public async Task TheNightLearnsLogosAndComparesAgainWithoutReadingAFile()
+    {
+        var store = new IntroStore(_db);
+        var random = new Random(5);
+        uint[] Noise(int frames) => Enumerable.Range(0, frames).Select(_ => (uint)random.Next(1, int.MaxValue)).ToArray();
+        var logo = Noise(65);
+        Guid Show(string name)
+        {
+            var (series, theme) = (Guid.NewGuid(), Noise(400));
+            for (var n = 1; n <= 3; n++)
+            {
+                var e = Add(new Episode { Name = "E" + n, SeriesId = series, SeriesName = name, ParentIndexNumber = 1, IndexNumber = n }, $"/not/there/{name}/{n}.mkv", 40);
+                store.SavePrint(e.Id, IntroScanJob.VersionOf(e), logo.Concat(theme).Concat(Noise(500)).ToArray());
+                // As older rules left it.
+                store.Put(e.Id, new IntroResult(IntroScanJob.VersionOf(e), new Intro(0, 29_700), DateTimeOffset.UnixEpoch));
+            }
+
+            return series;
+        }
+
+        Show("One Show");
+        IntroScanJob Job() => new(store, Library(), Encoder(), Segments(), NullLogger<IntroScanJob>.Instance, _db);
+        await Job().ExecuteAsync(new Progress<double>(), default);
+        // A service with one show here can't be told from it.
+        Assert.All(_items.Keys, id => Assert.Equal(0, store.Get(id)!.Intro!.LogoMs));
+
+        Show("Another");
+        await Job().ExecuteAsync(new Progress<double>(), default);
+        Assert.Equal(6, _items.Count);
+        Assert.All(_items.Keys, id =>
+        {
+            var intro = store.Get(id)!.Intro!;
+            Assert.InRange(intro.LogoMs, 3_900, 4_400);
+            Assert.InRange(intro.EndMs, 29_000, 30_500);
+        });
+
+        // Nothing new: nothing compared again.
+        var at = _items.Keys.ToDictionary(id => id, id => store.Get(id)!.Checked);
+        await Job().ExecuteAsync(new Progress<double>(), default);
+        Assert.All(at, a => Assert.Equal(a.Value, store.Get(a.Key)!.Checked));
+    }
 }

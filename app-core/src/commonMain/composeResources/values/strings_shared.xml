@@ -4737,13 +4737,14 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="srv_script_versions_history_not_kept">That version's history is not kept.</string>
     <string name="srv_settings_wrong_kind">A setting has a value of the wrong kind.</string>
     <string name="srv_skip_alone">the only episode of its season here: nothing to compare with</string>
-    <string name="srv_skip_hint_closest">Closest: %1$s s shared at %2$s (an intro needs at least 15 s)</string>
+    <string name="srv_skip_hint_closest">Closest: %1$s s shared at %2$s (an intro needs at least 15 s, or 8 s when most of the season shares it after the start of the episode; logos and silence do not count)</string>
+    <string name="srv_skip_hint_logo">Shares only a service's or studio's logo, %1$s s at %2$s</string>
     <string name="srv_skip_hint_no_neighbour">No neighbouring episode has been read yet</string>
     <string name="srv_skip_hint_not_read">Not read yet</string>
     <string name="srv_skip_hint_nothing_shared">Shares no audio with the neighbouring episodes in the first %1$s min: the intro may start later, or change in each episode</string>
     <string name="srv_skip_hint_too_long">Shares %1$s s at %2$s, longer than an intro (2.5 min at most): a two-part episode or a recap?</string>
     <string name="srv_skip_no_plain_credits">no final credits on a plain background at the end (credits over pictures are not found)</string>
-    <string name="srv_skip_no_shared_audio">no audio 15 s to 2.5 min long shared with the neighbouring episodes in the first %1$s min</string>
+    <string name="srv_skip_no_shared_audio">no audio long enough for an intro (up to 2.5 min) shared with the neighbouring episodes in the first %1$s min</string>
     <string name="srv_skip_reported_wrong">people reported that the one found was wrong</string>
     <string name="srv_skip_too_short">shorter than 10 min</string>
     <string name="srv_skip_waiting_credits">waiting for tonight's Find scenes in the credits</string>

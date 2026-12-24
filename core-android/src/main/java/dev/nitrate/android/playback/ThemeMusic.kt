@@ -81,7 +81,12 @@ class AndroidThemeMusic(context: Context, private val server: MediaServer) : The
             }
         if (playingSong != null && p.isPlaying) fadeOut()
         playingSong = song.key
-        p.setMediaItem(MediaItem.fromUri(song.url))
+        // From after a service's logo it starts with, each time round (a clipped item repeats from its start).
+        p.setMediaItem(
+            MediaItem.Builder().setUri(song.url)
+                .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(song.playFromMs).build())
+                .build(),
+        )
         p.repeatMode = Player.REPEAT_MODE_ONE
         p.volume = 0f
         p.prepare()

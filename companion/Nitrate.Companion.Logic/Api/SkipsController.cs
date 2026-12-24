@@ -140,7 +140,7 @@ public record SkipDetail(Guid Id, string Name, int? Year, bool Show, bool Checki
 /// <summary>Why an episode has no intro: the closest its opening came to an episode beside it.</summary>
 /// <param name="EpisodeId">The episode.</param>
 /// <param name="AtMs">Where the longest stretch of shared sound starts in it.</param>
-/// <param name="SharedMs">How long it is (an intro needs <see cref="IntroFinder.MinMs"/>).</param>
+/// <param name="SharedMs">How long it is (an intro needs <see cref="IntroFinder.MinMs"/>, or <see cref="IntroFinder.ShortMinMs"/> across the season).</param>
 /// <param name="Why">In a few words.</param>
 public record SkipHint(Guid EpisodeId, long? AtMs, long? SharedMs, Said Why);
 
@@ -492,6 +492,7 @@ public class SkipsController : ControllerBase
         }
 
         var prints = group.Select(e => _intros.Print(e.Id, IntroScanJob.VersionOf(e))).ToList();
+        var logos = _introJob.Logos.Prints;
         var hints = new List<SkipHint>();
         for (var i = 0; i < group.Count; i++)
         {
@@ -518,10 +519,21 @@ public class SkipsController : ControllerBase
             }
 
             var best = IntroFinder.Closest(print, neighbours);
+            if (best is { } l && l.LengthMs <= IntroFinder.MaxMs)
+            {
+                var from = (int)(l.StartMs / AudioPrint.FrameMs);
+                var stretch = print[from..Math.Min(print.Length, from + (int)(l.LengthMs / AudioPrint.FrameMs))];
+                if (IntroFinder.Parts(stretch, logos) is { LogoFrames: > 0, OwnMs: < 2_000 })
+                {
+                    hints.Add(new SkipHint(e.Id, l.StartMs, l.LengthMs, Said.It("skip_hint_logo", "Shares only a service's or studio's logo, " + Seconds(l.LengthMs) + " at " + Clock(l.StartMs), SecondsNumber(l.LengthMs), Clock(l.StartMs))));
+                    continue;
+                }
+            }
+
             hints.Add(best is { } b
                 ? new SkipHint(e.Id, b.StartMs, b.LengthMs, b.LengthMs > IntroFinder.MaxMs
                     ? Said.It("skip_hint_too_long", "Shares " + Seconds(b.LengthMs) + " at " + Clock(b.StartMs) + ", longer than an intro (2.5 min at most): a two-part episode or a recap?", SecondsNumber(b.LengthMs), Clock(b.StartMs))
-                    : Said.It("skip_hint_closest", "Closest: " + Seconds(b.LengthMs) + " shared at " + Clock(b.StartMs) + " (an intro needs at least 15 s)", SecondsNumber(b.LengthMs), Clock(b.StartMs)))
+                    : Said.It("skip_hint_closest", "Closest: " + Seconds(b.LengthMs) + " shared at " + Clock(b.StartMs) + " (an intro needs at least 15 s, or 8 s when most of the season shares it after the start of the episode; logos and silence do not count)", SecondsNumber(b.LengthMs), Clock(b.StartMs)))
                 : new SkipHint(e.Id, null, null, Said.It("skip_hint_nothing_shared", "Shares no audio with the neighbouring episodes in the first " + searched + ": the intro may start later, or change in each episode", SkipMarks.MinutesNumber(searchedMs))));
         }
 
