@@ -96,6 +96,8 @@ internal fun ShowFacts(show: MediaItem, state: DetailsState) {
 @Composable
 private fun QuietParts(parts: List<String>) {
     if (parts.isEmpty()) return
+    // (The side panel, short of room: whether it's airing and when there's more; the network is at the foot of its rows, [SideDetails].)
+    LocalSideFit.current?.let { fit -> dev.nitrate.tv.ui.components.PackedLines(parts, "  ·  ", lookType.fact, lookType.quiet, if (fit < SideFit.NO_CREDITS) 4 else 2); return }
     val whole = parts.joinToString("   ·   ")
     androidx.compose.foundation.layout.FlowRow(
         Modifier.clearAndSetSemantics { text = androidx.compose.ui.text.AnnotatedString(whole) },
@@ -160,6 +162,15 @@ internal fun SteadyDetails(item: MediaItem, state: DetailsState, modifier: Modif
     }
 }
 
+/** At the foot of a side panel page's rows: all of what its panel had only part of the room for (who made it, when it was watched, the file; a show's network and creators). */
+@Composable
+internal fun SideDetails(item: MediaItem, state: DetailsState, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (item.isPlayable) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { CreditsLine(item); HistoryLine(item, state.watches) }
+        SteadyDetails(item, state)
+    }
+}
+
 /** The device's offset from UTC now, so "today" and "yesterday" are the viewer's. */
 internal fun offset(): Long = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
 
@@ -170,8 +181,10 @@ internal fun SeasonFactsLine(episodes: List<MediaItem>) {
     if (!prefs.shows(DetailsPart.SEASON_FACTS)) return
     val facts = DetailsFacts.seasonFacts(episodes, withLeft = prefs.shows(DetailsPart.TIME_LEFT)) ?: return
     val watched = episodes.count { !it.isMissing && it.user.played }
-    Text(
-        listOfNotNull(facts.text(), pluralStringResource(R.plurals.details_parts_watched, watched, watched).takeIf { watched > 0 }).joinToString(" · "),
+    val line = listOfNotNull(facts.text(), pluralStringResource(R.plurals.details_parts_watched, watched, watched).takeIf { watched > 0 }).joinToString(" · ")
+    if (LocalSideFit.current != null) dev.nitrate.tv.ui.components.PackedLines(line.split(" · "), "  ·  ", lookType.fact, lookType.quiet, 2)
+    else Text(
+        line,
         style = LocalLookType.current?.fact ?: MaterialTheme.typography.titleMedium, color = lookType.quiet,
     )
 }
@@ -202,6 +215,8 @@ internal fun TechnicalLines(item: MediaItem) {
     if (!LocalDisplayPrefs.current.shows(DetailsPart.TECHNICAL)) return
     val lines = item.facts?.let(DetailsFacts::technical).orEmpty()
     if (lines.isEmpty()) return
+    // The side panel has room for what matters most, the picture; the rest is at the foot of its rows ([SideDetails]).
+    if (LocalSideFit.current != null) { Text(lines.first().text(), style = lookType.file, color = lookType.faint, maxLines = 1, overflow = TextOverflow.Ellipsis); return }
     // In a look, side by side as far as they fit: one or two calm lines rather than a list.
     if (LocalLookType.current != null) dev.nitrate.showviews.look.LookWrapping(gap = 24.dp, lineGap = 2.dp, centred = dev.nitrate.tv.ui.components.LocalCentred.current) {
         lines.forEach { Text(it.text(), style = lookType.file, color = lookType.faint, maxLines = 1, overflow = TextOverflow.Ellipsis) }

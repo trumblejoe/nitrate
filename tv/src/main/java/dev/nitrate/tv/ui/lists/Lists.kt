@@ -155,10 +155,13 @@ fun SidePanel(width: Int, content: @Composable () -> Unit) {
     }
 }
 
+/** Set where the buttons sit in a column of their own (the details looks' side panel): their choices open to its right, over the page, rather than over the buttons above or below. */
+val LocalChoicesToTheRight = androidx.compose.runtime.compositionLocalOf { false }
+
 /**
  * Choices that open beside the button they belong to, rather than as a panel at the screen's edge: dark
  * glass like [SidePanel], under [anchor] (the button's bounds in the window, `boundsInWindow`) or over it
- * when there's more room there, kept on the screen, with a small point aimed at the button. Like the
+ * when there's more room there (or to its right: [LocalChoicesToTheRight]), kept on the screen, with a small point aimed at the button. Like the
  * side panels it holds focus until it closes and Back closes it. The [content] gets a bounded height:
  * a `LazyColumn` inside takes what's left (`Modifier.weight(1f, fill = false)` in a column).
  */
@@ -181,6 +184,9 @@ fun AnchoredPanel(anchor: androidx.compose.ui.geometry.Rect, onDismiss: () -> Un
         val solid = androidx.compose.ui.graphics.Color(base[2] or 0xFF000000)
         val shape = RoundedCornerShape(tokens.cornerLarge.dp)
         val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+        val right = LocalChoicesToTheRight.current
+        // Where the panel's top landed (to its right only), for its point: read as it's drawn.
+        val placedTop = remember { androidx.compose.runtime.mutableIntStateOf(0) }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val screenW = constraints.maxWidth
             val screenH = constraints.maxHeight
@@ -192,8 +198,8 @@ fun AnchoredPanel(anchor: androidx.compose.ui.geometry.Rect, onDismiss: () -> Un
                 val roomBelow = (screenH - anchor.bottom.toInt() - gap - margin).coerceAtLeast(0)
                 val roomAbove = (anchor.top.toInt() - gap - margin).coerceAtLeast(0)
                 val below = roomBelow >= 360.dp.roundToPx() || roomBelow >= roomAbove
-                val maxH = if (below) roomBelow else roomAbove
-                val x = anchor.left.toInt().coerceIn(margin, (screenW - w - margin).coerceAtLeast(margin))
+                val maxH = if (right) screenH - 2 * margin else if (below) roomBelow else roomAbove
+                val x = (if (right) anchor.right.toInt() + 36.dp.roundToPx() else anchor.left.toInt()).coerceIn(margin, (screenW - w - margin).coerceAtLeast(margin))
                 // The point's colour: the glass's own at the edge it sits on.
                 val edge = if (below) pane.first() else pane.last()
                 androidx.compose.ui.layout.Layout(
@@ -202,20 +208,22 @@ fun AnchoredPanel(anchor: androidx.compose.ui.geometry.Rect, onDismiss: () -> Un
                             visibleState = shown,
                             enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) +
                                 androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(160), initialScale = 0.96f,
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.1f, if (below) 0f else 1f)),
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (right) 0f else 0.1f, if (right) 0.5f else if (below) 0f else 1f)),
                         ) {
                             androidx.compose.foundation.layout.Box(
                                 Modifier
                                     // The point at the button, in the glass's colour, drawn just outside the panel's edge.
                                     .drawBehind {
                                         val cx = (anchor.center.x - x).coerceIn(point * 2, size.width - point * 2)
+                                        val cy = (anchor.center.y - placedTop.intValue).coerceIn(point * 3, (size.height - point * 3).coerceAtLeast(point * 3))
                                         val path = androidx.compose.ui.graphics.Path().apply {
-                                            if (below) { moveTo(cx - point, 1f); lineTo(cx, -point); lineTo(cx + point, 1f) }
+                                            if (right) { moveTo(1f, cy - point); lineTo(-point, cy); lineTo(1f, cy + point) }
+                                            else if (below) { moveTo(cx - point, 1f); lineTo(cx, -point); lineTo(cx + point, 1f) }
                                             else { moveTo(cx - point, size.height - 1f); lineTo(cx, size.height + point); lineTo(cx + point, size.height - 1f) }
                                             close()
                                         }
                                         drawPath(path, solid)
-                                        drawPath(path, edge)
+                                        drawPath(path, if (right) androidx.compose.ui.graphics.lerp(pane.first(), pane.last(), (cy / size.height).coerceIn(0f, 1f)) else edge)
                                     }
                                     .clip(shape)
                                     .background(solid, shape)
@@ -228,8 +236,11 @@ fun AnchoredPanel(anchor: androidx.compose.ui.geometry.Rect, onDismiss: () -> Un
                     },
                 ) { measurables, _ ->
                     val panel = measurables.first().measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, maxHeight = maxH.coerceAtLeast(1)))
+                    // To the right: level with the button, up as far as it needs to stay on the screen.
+                    val top = (anchor.center.y.toInt() - panel.height / 2).coerceIn(margin, (screenH - margin - panel.height).coerceAtLeast(margin))
+                    placedTop.intValue = top
                     layout(screenW, screenH) {
-                        panel.place(x, if (below) anchor.bottom.toInt() + gap else anchor.top.toInt() - gap - panel.height)
+                        if (right) panel.place(x, top) else panel.place(x, if (below) anchor.bottom.toInt() + gap else anchor.top.toInt() - gap - panel.height)
                     }
                 }
             }

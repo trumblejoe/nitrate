@@ -154,7 +154,7 @@ internal fun RowTitle(text: String) {
  * whichever card happens to sit under the button above; after that, on the card last focused there.
  */
 @Composable
-internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit, current: String? = null, titled: Boolean = true) {
+internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit, current: String? = null, titled: Boolean = true, cardWidth: androidx.compose.ui.unit.Dp = 150.dp) {
     Column {
         if (titled) RowTitle(stringResource(R.string.details_rows_seasons))
         // How far through each season goes with "Watched so far" (off: just its size).
@@ -172,10 +172,11 @@ internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: M
                     modifier = if (season.id == seasons[start].id) Modifier.focusRequester(here) else Modifier,
                     item = dev.nitrate.core.details.ShowPages.seasonCard(season, withProgress = progress),
                     imageUrl = repository.imageUrl(season, ImageKind.PRIMARY, 360) ?: repository.imageUrl(show, ImageKind.PRIMARY, 360),
-                    width = 150.dp,
+                    width = cardWidth,
                     aspectRatio = 2f / 3f,
                     title = season.name.ifBlank { stringResource(R.string.details_rows_season_number, season.indexNumber.toString()) },
-                    subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(season) else dev.nitrate.core.details.ShowPages.seasonSize(season)).text().ifEmpty { null },
+                    // How long it is where a small card (the side panel's) has no room for how far through it: its bar says that.
+                    subtitle = (if (progress && (cardWidth >= 120.dp || season.user.played)) dev.nitrate.core.details.ShowPages.seasonLine(season) else dev.nitrate.core.details.ShowPages.seasonSize(season)).text().ifEmpty { null },
                     onClick = { onOpen(season.copy(kind = ItemKind.SEASON, seriesId = season.seriesId ?: show.id)) },
                 )
             }

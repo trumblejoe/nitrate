@@ -4869,6 +4869,10 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="dlook_steady_detail">The title, description and buttons always in the same place, on a plain dark ground, with the artwork fading in beside them.</string>
     <string name="dlook_top_steady">Steady</string>
     <string name="dlook_top_steady_detail">The words and buttons always in the same place, where Home's Steady arrangement has them, with the artwork fading in beside them. On a phone, the same as Artwork.</string>
+    <string name="dlook_side_panel">Side panel</string>
+    <string name="dlook_side_panel_detail">The title, description and every button in a panel down the left in the title's own colour, with the whole artwork beside it and the season's episodes, or the cast, underneath.</string>
+    <string name="dlook_top_side_panel">Side panel</string>
+    <string name="dlook_top_side_panel_detail">The words and buttons in a panel down the left, with nothing over the artwork beside it. Collections, playlists and phones use Artwork instead.</string>
     <string name="dlook_top_full_frame">Full screen</string>
     <string name="dlook_top_full_frame_detail">The artwork fills the screen, with the words and buttons along the bottom. An unwatched episode shows its show's artwork.</string>
     <string name="dlook_touch_idle_fade">Artwork first</string>

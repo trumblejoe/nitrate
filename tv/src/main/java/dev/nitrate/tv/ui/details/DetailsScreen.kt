@@ -91,7 +91,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.nitrate.tv.R
 
-internal val PagePadding = 58.dp
+/** From the screen's edge to the page's words and rows; the side panel's right-hand column has its own ([SidePanelPage]). */
+internal val PagePadding: androidx.compose.ui.unit.Dp @Composable get() = LocalPagePadding.current
+internal val LocalPagePadding = androidx.compose.runtime.compositionLocalOf { 58.dp }
 
 /** How far the page scrolls (px) before the artwork behind it is fully dimmed, and how dim that is. */
 private const val ScrollDimPx = 360f
@@ -270,7 +272,43 @@ fun DetailsScreen(
         val sectionTop = with(androidx.compose.ui.platform.LocalDensity.current) { SectionTop.toPx() }
         val holdStill = remember(pageScroll, list, sectionTop) { SectionScroll(pageScroll, list, sectionTop) }
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides holdStill) {
-        LazyColumn(
+        // Side panel: the words and buttons keep to a panel of their own, the page's rows scroll beside it under the
+        // whole artwork; what belongs with the title (the season, the cast) sits right under the picture, and while
+        // focus is there the column rests at its top (as far down as shows all of it, with bigger text).
+        val side = look?.top == dev.nitrate.core.details.DetailsTop.SIDE_PANEL
+        val sideHas = side && !seasonPage && hasSteadyDetails(item, state)
+        val stripFocus = remember { FocusRequester() }
+        var stripFocused by remember { mutableStateOf(false) }
+        LaunchedEffect(stripFocused) {
+            if (stripFocused) runCatching {
+                val over = list.layoutInfo.let { l -> (l.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 0) - l.viewportSize.height }.coerceAtLeast(0)
+                list.animateScrollToItem(0, over)
+            }
+        }
+        val lookHeader = @Composable {
+            if (look != null) androidx.compose.runtime.CompositionLocalProvider(LocalTint provides tint) {
+                LookHeader(look, item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat, removeMadeTrack, people,
+                    season = if (seasonPage) state.seasons.getOrNull(state.selectedSeason) else null, detailsBelow = steadyBelow)
+            }
+        }
+        // The specials that aired in this season among its episodes, where they aired (when wanted).
+        val pageSeason = state.seasons.getOrNull(state.selectedSeason)
+        val listed = if (seasonPage && pageSeason != null && prefs.shows(dev.nitrate.core.details.DetailsPart.SPECIALS)) dev.nitrate.core.details.DetailsFacts.seasonWithSpecials(pageSeason, state.episodes, state.allEpisodes) else state.episodes
+        val strip: (@Composable () -> Unit)? = when {
+            !side -> null
+            (seasonPage || item.kind == ItemKind.EPISODE) && state.seasons.isNotEmpty() -> ({
+                EpisodeStrip(state, listed, here = if (seasonPage) seasonPlayable.firstOrNull { !it.user.played } else item, thisId = item.id.takeIf { !seasonPage }, marksNext = seasonPage && seasonPlayable.any { it.user.played || it.user.positionMs > 0 },
+                    focus = stripFocus, repository = repository, onSelectSeason = vm::selectSeason, onOpen = onOpen, onPlay = onPlay)
+            })
+            showPage && state.seasons.isNotEmpty() -> ({ Box(Modifier.focusRequester(stripFocus).focusGroup()) { SeasonsRow(item, state.seasons, repository, onOpen, current = currentSeason, titled = false, cardWidth = 90.dp) } })
+            filmCastFirst && people.isNotEmpty() -> ({
+                Box(Modifier.focusRequester(stripFocus).focusGroup()) {
+                    if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) Faces(people, repository, padded = true, title = peopleTitle) else CastRow(people, repository, peopleTitle)
+                }
+            })
+            else -> null
+        }
+        val rows = @Composable { LazyColumn(
             modifier = Modifier.graphicsLayer { alpha = 1f - idle.amount.value },
             state = list,
             contentPadding = PaddingValues(bottom = 48.dp),
@@ -280,6 +318,7 @@ fun DetailsScreen(
             // (a film's cast, a show's seasons, an episode's season); a title with no such row keeps it by the buttons.
             fun steadyDetails() {
                 if (steadyBelow && steadyHas) section("steady-details", pageScroll) { SteadyDetails(item, state, Modifier.padding(horizontal = PagePadding)) }
+                if (sideHas) section("side-details", pageScroll) { SideDetails(item, state, Modifier.padding(horizontal = PagePadding)) }
             }
             fun castSection() {
                 if (people.isEmpty() || tabbed) return
@@ -287,16 +326,15 @@ fun DetailsScreen(
                 if (look?.has(dev.nitrate.core.details.DetailsTouch.FACES) == true) section("cast", pageScroll) { Faces(people, repository, padded = true, title = peopleTitle) }
                 else section("cast", pageScroll) { CastRow(people, repository, peopleTitle) }
             }
-            section("header", pageScroll) {
+            if (side && look != null) section("header", pageScroll) {
+                SideTop(look, item, repository, onStripFocused = { stripFocused = it; holdStill.holding = it }, strip = strip)
+            } else section("header", pageScroll) {
                 Box(Modifier.onFocusChanged { headerFocused = it.hasFocus }) {
                     val header: @Composable (Float?, androidx.compose.ui.unit.Dp) -> Unit = { fraction, start ->
                         Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat, removeMadeTrack = removeMadeTrack,
                             season = if (seasonPage) state.seasons.getOrNull(state.selectedSeason) else null, fraction = fraction, start = start)
                     }
-                    if (look != null) androidx.compose.runtime.CompositionLocalProvider(LocalTint provides tint) {
-                        LookHeader(look, item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat, removeMadeTrack, people,
-                            season = if (seasonPage) state.seasons.getOrNull(state.selectedSeason) else null, detailsBelow = steadyBelow)
-                    } else when (showLayout) {
+                    if (look != null) lookHeader() else when (showLayout) {
                         // Cinematic: the artwork has the screen's top to itself; the title sits low on it.
                         dev.nitrate.core.pages.ShowLayout.CINEMATIC -> Column { Spacer(Modifier.height(36.dp)); header(0.55f, PagePadding) }
                         // Poster and tabs: the poster and a few facts beside the title.
@@ -326,13 +364,12 @@ fun DetailsScreen(
                         current = currentSeason, onOpen = onOpen, onPlay = onPlay,
                     )
                 }
-            } else if (showPage && state.seasons.isNotEmpty()) {
+            } else if (showPage && !side && state.seasons.isNotEmpty()) {
                 section("seasons", pageScroll) { SeasonsRow(item, state.seasons, repository, onOpen, current = currentSeason) }
             }
-            if (seasonPage) {
-                // The specials that aired in this season among its episodes, where they aired (when wanted).
-                val season = state.seasons.getOrNull(state.selectedSeason)
-                val listed = if (season != null && prefs.shows(dev.nitrate.core.details.DetailsPart.SPECIALS)) dev.nitrate.core.details.DetailsFacts.seasonWithSpecials(season, state.episodes, state.allEpisodes) else state.episodes
+            // (Side panel has the season under the artwork, whatever Season pages is set to.)
+            if (seasonPage && !side) {
+                val season = pageSeason
                 // The episode Play starts (the next unwatched, else the first), marked once the season
                 // is under way; coming down into the episodes lands on it, not on episode 1.
                 val target = seasonPlayable.firstOrNull { !it.user.played } ?: seasonPlayable.firstOrNull()
@@ -383,7 +420,7 @@ fun DetailsScreen(
             }
             // A film's cast comes straight under its buttons, before chapters, Mix and the collection: who's in
             // it is what people look for first (a show's comes after its seasons, an episode's after the season).
-            if (filmCastFirst) castSection()
+            if (filmCastFirst && !side) castSection()
             if (item.kind != ItemKind.EPISODE) steadyDetails()
             // A film's or episode's chapters (Display → Details pages → Chapters).
             if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.nitrate.core.details.DetailsPart.CHAPTERS)) {
@@ -394,7 +431,7 @@ fun DetailsScreen(
                 section("mix", pageScroll) { MixPanel(mix, Modifier.padding(horizontal = PagePadding, vertical = 12.dp)) }
             }
             // An episode's page: the rest of its season (and the show's other seasons).
-            if (item.kind == ItemKind.EPISODE && state.seasons.isNotEmpty()) {
+            if (item.kind == ItemKind.EPISODE && !side && state.seasons.isNotEmpty()) {
                 section("seasons", pageScroll) {
                     // One season: its name heads the row (a single chip to choose from chose nothing).
                     if (state.seasons.size > 1) SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason)
@@ -566,7 +603,11 @@ fun DetailsScreen(
             if (state.similar.isNotEmpty() && prefs.similar && !tabbed) {
                 section("similar", pageScroll) { SimilarRow(state.similar, repository, onOpen, stringResource(R.string.details_screen_more_like_this)) }
             }
-        }
+        } }
+        if (side && look != null) SidePanelPage(
+            look, tint, playFocus, stripFocus, stripReady = { strip != null && list.firstVisibleItemIndex == 0 },
+            onPanelFocused = { headerFocused = it }, panel = lookHeader, rows = rows,
+        ) else rows()
         }
     }
 }

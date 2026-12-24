@@ -3314,6 +3314,106 @@ class TvScreenshotTest {
         compose.onAllNodesWithText("★ 7.8", substring = true).onFirst().assertExists()
     }
 
+    // ---- Side panel: the words and buttons in a panel, the whole artwork beside it ----
+
+    /** With everything Play starts with. */
+    private fun sidePanel(name: String, id: String, season: String? = null, prefs: (dev.nitrate.core.pages.DisplayPrefs) -> dev.nitrate.core.pages.DisplayPrefs = { it }, opened: (String) -> Unit = {}, act: () -> Unit = {}) = shoot(name, setup = { c ->
+        c.displaySettings.savePrefs("user-1", prefs(dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.SIDE_PANEL.style)))
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads")
+        c.refreshCompanionForTests()
+    }, act = act) { c ->
+        dev.nitrate.tv.ui.details.DetailsScreen(c.server, id, season, onPlay = { _, _ -> }, onOpen = { opened(it.id) }, trackSetup = { c.trackSetup(it) }, chat = c.detailsChat("g1"))
+    }
+    private fun boxOf(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m).onFirst().fetchSemanticsNode().boundsInRoot
+    private fun focusedBox() = boxOf(androidx.compose.ui.test.isFocused())
+    private val panelEdge get() = with(compose.density) { 340.dp.toPx() }
+
+    /** Play focused; Right goes to this episode, Left comes back to Play, and OK on another episode opens it. */
+    @Test fun detailsLookSidePanelEpisode() {
+        var opened = ""
+        sidePanel("tv-details-look-side-panel-episode", "s1e2", opened = { opened = it })
+        val play = focusedBox()
+        val chat = boxOf(androidx.compose.ui.test.hasText("Chat"))
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        check(play.right < panelEdge && chat.bottom < screen.bottom) { "Play at $play, Chat at $chat" }
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Next episode", substring = true)).assertCountEquals(0)
+        press("right")
+        settle(600)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-details-look-side-panel-episode-row.png")
+        val card = focusedBox()
+        check(card.left > panelEdge && card.bottom < screen.bottom) { "Right went to $card" }
+        press("left")
+        settle(400)
+        if (focusedBox().left > panelEdge) { press("left"); settle(400) }
+        check(focusedBox() == play) { "Left went to ${focusedBox()}, not Play at $play" }
+        // Back in the row where it was left (the first episode), then along to the third.
+        repeat(3) { press("right"); settle(400) }
+        press("ok"); settle(400)
+        check(opened == "s1e3") { "opened $opened" }
+    }
+
+    /** A row's choices open to the panel's right, level with it, its buttons still in view. */
+    @Test fun detailsLookSidePanelSubtitles() = sidePanel("tv-details-look-side-panel-subtitles", "s1e2", act = { repeat(3) { press("down") }; press("ok"); settle(600) })
+    @Test fun detailsLookSidePanelMore() = sidePanel("tv-details-look-side-panel-more", "m1", act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(600)
+    })
+
+    /** A long name, a long description and everything Play starts with: the words give way, every button stays on the screen. */
+    @Test fun detailsLookSidePanelLong() {
+        shoot("tv-details-look-side-panel-long", setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.SIDE_PANEL.style))
+            (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads")
+            c.refreshCompanionForTests()
+        }) { c ->
+            val server = androidx.compose.runtime.remember {
+                object : dev.nitrate.core.MediaServer by c.server {
+                    override suspend fun getItem(itemId: String) = c.server.getItem(itemId).copy(name = "The Projectionist's Unfinished Apprentice", overview = "A projectionist discovers a reel that shouldn't exist, and the more of it is shown the less the town around the cinema agrees on what happened there. ".repeat(3))
+                }
+            }
+            dev.nitrate.tv.ui.details.DetailsScreen(server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) }, chat = c.detailsChat("g1"))
+        }
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val chat = boxOf(androidx.compose.ui.test.hasText("Chat"))
+        val title = boxOf(androidx.compose.ui.test.hasText("The Projectionist", substring = true))
+        check(chat.bottom < screen.bottom && title.top > 0f) { "the title at $title, Chat at $chat" }
+    }
+
+    @Test fun detailsLookSidePanelFilm() {
+        sidePanel("tv-details-look-side-panel-film", "m1")
+        // Down past the cast to the rest of the page, the panel staying where it is.
+        val title = boxOf(androidx.compose.ui.test.hasText("Resume"))
+        press("right"); settle(400)
+        check(focusedBox().left > panelEdge) { "Right stayed in the panel" }
+        press("down"); settle(800)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-details-look-side-panel-film-down.png")
+        check(focusedBox().left > panelEdge) { "Down left the rows" }
+        check(boxOf(androidx.compose.ui.test.hasText("Resume")).top == title.top) { "the panel moved" }
+    }
+    @Test fun detailsLookSidePanelShow() = sidePanel("tv-details-look-side-panel-show", "series-1")
+    @Test fun detailsLookSidePanelSeason() = sidePanel("tv-details-look-side-panel-season", "series-1", season = "season-2")
+    @Test fun detailsLookSidePanelPlain() = sidePanel("tv-details-look-side-panel-plain", "m2", prefs = { it.copy(detailsStyle = it.detailsStyle.copy(title = dev.nitrate.core.details.DetailsTitleStyle.BILLING, resume = dev.nitrate.core.details.ResumeStyle.FRAME, touches = emptySet())) })
+    /** Entered from a watch group: the pill and Open group fit the panel, the group's mark is one of the marks, and everything stays on the screen. */
+    @Test fun detailsLookSidePanelGroup() {
+        shoot("tv-details-look-side-panel-group", setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsStyle = dev.nitrate.core.details.DetailsLook.SIDE_PANEL.style))
+            (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads")
+            c.refreshCompanionForTests()
+        }, act = { settle(600) }) { c ->
+            dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, "g1", onSwitch = {}, onOpenGroup = { _, _ -> }) {
+                dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, trackSetup = { c.trackSetup(it) }, chat = c.detailsChat("g1"))
+            }
+        }
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        check(boxOf(androidx.compose.ui.test.hasText("Chat")).bottom < screen.bottom) { "Chat is off the screen" }
+        compose.onAllNodesWithText("▾", substring = true).onFirst().assertExists()
+    }
+    @Test fun detailsLookSidePanelEasy() = sidePanel("tv-details-look-side-panel-easy", "s1e2", prefs = { it.withEasyMode(true) })
+    @Test fun detailsLookSidePanelSpoiler() {
+        sidePanel("tv-details-look-side-panel-spoiler", "s2e4", prefs = { it.copy(hideSpoilers = true) })
+        compose.onAllNodesWithText("Episode title 4", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Something flickers", substring = true).assertCountEquals(0)
+    }
+
     /** Every button the same height and clear of its neighbour, Play focused; Audio on a line of its own under them, its words starting where Play does. */
     private fun startsWithUnderTheButtons(main: String) {
         fun of(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m and androidx.compose.ui.test.hasClickAction()).onFirst().fetchSemanticsNode()
@@ -6656,7 +6756,7 @@ class TvScreenshotTest {
     /** Display → Details pages, its Look: the four looks, then each part to mix; mixing reads "Your own" and Classic brings back the layouts. */
     @Test fun detailsLookSettings() {
         shoot("tv-settings-details-look") { c -> dev.nitrate.tv.ui.pages.DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.DETAILS) }
-        listOf("Classic", "Moments", "Drenched poster", "Opening credits", "Top of the page", "Play button").forEach {
+        listOf("Classic", "Moments", "Drenched poster", "Opening credits", "Side panel", "Top of the page", "Play button").forEach {
             compose.onAllNodesWithText(it).onFirst().assertExists()
         }
         compose.onAllNodesWithText("Serif", substring = true).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)

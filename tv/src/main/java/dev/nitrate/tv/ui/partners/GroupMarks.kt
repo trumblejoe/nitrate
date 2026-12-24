@@ -101,7 +101,8 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier) {
     if (groups.isEmpty()) return
     val current = groups.firstOrNull { it.id == viewing.groupId }
     var choosing by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.Row(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+    // Wraps where it's narrow (the details looks' side panel).
+    androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
         dev.nitrate.tv.ui.theme.OutlinedButton(
             onClick = { if (groups.size == 1) switch(if (current == null) groups[0].id else null) else choosing = true },
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),

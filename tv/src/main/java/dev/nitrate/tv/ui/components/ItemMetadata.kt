@@ -41,13 +41,14 @@ fun factsOf(item: MediaItem, ratings: Boolean = true): List<String> {
 /** Year, runtime, when it would end, ratings and quality labels, as many whole facts as fit. */
 @Composable
 fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Boolean = true, withGenres: Boolean = false, lead: String? = null, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleSmall, separator: String = "   ·   ") {
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleSmall, separator: String = "   ·   ", lines: Int = 1) {
     // The user's display choices decide which facts appear (end time included); a row can also turn ratings off.
     // The details looks take the genres into the same line (docs/design.md: the facts on one line).
     val genres = item.genres.orEmpty().take(3).takeIf { withGenres && LocalDisplayPrefs.current.genres && it.isNotEmpty() }?.joinToString(", ")
     // The genres after the year, rating and length (before the end time and ratings, which give way first).
     val parts = listOfNotNull(lead) + factsOf(item, ratings = showRatings).let { f -> if (genres != null) f.take(3) + genres + f.drop(3) else f }
     if (parts.isEmpty()) return
+    if (lines > 1) { PackedLines(parts, separator, style, color, lines, modifier); return }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     // Whole facts only: those that don't fit are left off the end, never cut to "· …".
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
@@ -62,6 +63,25 @@ fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Bo
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * [parts] over up to [lines] lines of a narrow column: each line takes whole parts while they fit, with no separator
+ * left hanging at its end; one that fits on none of them is left out (one wider than the column is cut short).
+ */
+@Composable
+fun PackedLines(parts: List<String>, separator: String, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, lines: Int, modifier: Modifier = Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth
+        val packed = mutableListOf<String>()
+        parts.forEach { part ->
+            val joined = packed.lastOrNull()?.let { it + separator + part }
+            if (joined != null && measurer.measure(joined, style, maxLines = 1, softWrap = false).size.width <= room) packed[packed.lastIndex] = joined
+            else if (packed.size < lines) packed += part
+        }
+        Text(packed.joinToString("\n"), style = style, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis)
     }
 }
 

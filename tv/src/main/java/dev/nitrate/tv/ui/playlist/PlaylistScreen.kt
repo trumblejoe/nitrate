@@ -185,7 +185,7 @@ fun PlaylistScreen(
 
     val shown = dev.nitrate.tv.ui.partners.spoilerSafe(focused ?: pl)
     // A look other than Classic draws the page as a title's is drawn (core `LookPages`).
-    val look = prefsNow.detailsStyle.takeIf { dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.PLAYLIST) }
+    val look = prefsNow.detailsStyle.takeIf { dev.nitrate.core.details.LookPages.draws(it, dev.nitrate.core.details.LookPage.PLAYLIST) }?.let(dev.nitrate.core.details.LookPages::forList)
     if (look != null) {
         val canContinue = video && next != null && (placeAt != null || next.id != all.firstOrNull()?.id)
         val storyNext = list.firstOrNull { !it.user.played }
