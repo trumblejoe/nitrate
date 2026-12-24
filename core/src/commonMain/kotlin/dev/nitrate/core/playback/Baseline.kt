@@ -11,7 +11,8 @@ import dev.nitrate.core.words.plural
  * Checkup's count, shown as known, and never counted as a failure ([known]).
  *
  * Android's HDR list isn't trusted where this TV showed HDR in the check while Android listed none
- * (some boxes, Fire TV on Always HDR, send it anyway): then every picture clip is played.
+ * (some boxes, Fire TV on Always HDR, send it anyway): then every picture clip is played. A Fire TV
+ * listing none ([hdrDoubted]) is asked about HDR10 all the same, so the check can find that out.
  */
 data class Baseline(
     /** "HDR10", "HLG", "DOVI", "HDR10Plus"; null: not known. */
@@ -20,20 +21,26 @@ data class Baseline(
     val untouched: Set<String>?,
     /** The most channels the output takes. */
     val channels: Int?,
+    /** A Fire TV: on Always HDR it lists no HDR and sends it anyway, so an empty list there says nothing about HDR10. */
+    val fireTv: Boolean = false,
 ) {
+    /** The box says the screen takes no HDR, but its word isn't enough. */
+    private val hdrDoubted: Boolean get() = fireTv && hdr?.isEmpty() == true
+
+
     /** Why [clip]'s answer is already known from this, in a few words; null when it's worth playing. */
     fun known(clip: CheckClip, seen: Map<String, SeenClip> = emptyMap()): Words? {
         if (clip.isPicture) {
             val hdr = hdr ?: return null
-            if (shownUnreported(seen)) return null
+            if (shownUnreported(seen) || hdrDoubted && clip.format == "HDR10") return null
             if (clip.format in TvCheck.PICTURES && clip.format !in hdr) return if (hdr.isEmpty()) words("baseline_no_hdr") else words("baseline_not_taken", pictureName(clip.format))
             return null
         }
         // The phone's HDR highlights clips stand in for the HDR10 and HLG pictures: known alike.
         if (clip.format.startsWith(TvCheck.PEAKS_PREFIX)) {
             val hdr = hdr ?: return null
-            if (shownUnreported(seen)) return null
             val format = clip.format.removePrefix(TvCheck.PEAKS_PREFIX)
+            if (shownUnreported(seen) || hdrDoubted && format == "HDR10") return null
             return if (format !in hdr) (if (hdr.isEmpty()) words("baseline_no_hdr") else words("baseline_not_taken", pictureName(format))) else null
         }
         if (clip.isDecode || clip.isLook || !clip.kind.equals("Sound", ignoreCase = true)) return null
@@ -56,6 +63,7 @@ data class Baseline(
             untouched = output?.claims?.takeIf { it.isNotEmpty() }?.map { it.lowercase() }?.toSet()
                 ?: caps?.audio?.filterValues { it.passthrough }?.keys?.takeIf { it.isNotEmpty() },
             channels = output?.maxChannels,
+            fireTv = caps?.model?.startsWith("Amazon", ignoreCase = true) == true,
         )
 
         fun pictureName(id: String) = when (id) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> id }

@@ -624,7 +624,7 @@ fun TvCheckScreen(
                 when {
                     displayHdr == null || wanted == null -> {}
                     displayHdr.isEmpty() ->
-                        Text(stringResource(R.string.tv_check_box_no_hdr), style = MaterialTheme.typography.bodyMedium, color = Amber)
+                        Text(stringResource(if (dev.nitrate.tv.ui.player.isFireTv()) R.string.tv_check_box_no_hdr_fire_tv else R.string.tv_check_box_no_hdr), style = MaterialTheme.typography.bodyMedium, color = Amber)
                     wanted in displayHdr ->
                         Text(stringResource(R.string.tv_check_box_accepts, wanted), style = MaterialTheme.typography.bodyMedium, color = Green)
                     else ->

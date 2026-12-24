@@ -24,6 +24,22 @@ class BaselineTest {
         assertNull(throughReceiver.known(clip("Picture", "HLG"), seen))
     }
 
+    /** A Fire TV listing no HDR may be sending it (Always HDR): HDR10 is asked about, by eye or by phone, and opens the rest once shown. */
+    @Test fun aFireTvListingNoHdrIsStillAskedAboutHdr10() {
+        val fireTv = throughReceiver.copy(fireTv = true)
+        assertNull(fireTv.known(clip("Picture", "HDR10")))
+        assertNull(fireTv.known(clip("Look", "peaks:HDR10")))
+        assertEquals("The screen takes no HDR", fireTv.known(clip("Picture", "HLG"))?.english())
+        assertEquals("The screen takes no HDR", fireTv.known(clip("Look", "peaks:HLG"))?.english())
+        val shown = mapOf("hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10", 1, displayHdr = emptySet()))
+        assertNull(fireTv.known(clip("Picture", "HLG"), shown))
+        // One that lists some HDR is believed about the rest.
+        assertEquals("The screen does not take HDR10", Baseline(setOf("HLG"), null, null, fireTv = true).known(clip("Picture", "HDR10"))?.english())
+        val caps = DeviceCapabilities(emptyMap(), emptyMap(), emptySet(), 3840, 2160, "Amazon AFTKRT")
+        assertEquals(true, Baseline.of(caps, null).fireTv)
+        assertEquals(false, Baseline.of(caps.copy(model = "Google Chromecast"), null).fireTv)
+    }
+
     @Test fun soundTheOutputDoesntTakeIsKnown() {
         assertNull(throughReceiver.known(clip("Sound", "truehd"))?.english())
         assertEquals("Not accepted untouched: decoded here", straightIn.known(clip("Sound", "truehd"))?.english())
