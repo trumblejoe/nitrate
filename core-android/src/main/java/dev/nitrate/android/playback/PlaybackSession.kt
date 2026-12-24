@@ -342,6 +342,14 @@ class PlaybackSession(
     @Volatile private var videoFormat: androidx.media3.common.Format? = null
     @Volatile private var audioInFormat: androidx.media3.common.Format? = null
     @Volatile private var droppedFrames = 0
+    /** Nitrate's decoder's own count, and what it had shown at the last look ([lookAtPace]). */
+    private val pictures = dev.nitrate.ffmpeg.PictureCounts()
+    private var shownSeen = 0
+    private var lateSeen = 0
+    @Volatile private var missedPictures = 0
+
+    /** Pictures not on screen in time: dropped, or with Nitrate's decoder also those shown late. */
+    private val lostPictures: Int get() = maxOf(droppedFrames, missedPictures)
 
     /** Whether AAC's decoder was last started with night mode's loudness settings ([NitrateAudioRenderer]). */
     @Volatile private var aacNightAsked = false
@@ -422,7 +430,7 @@ class PlaybackSession(
         val out = soundOut
         val played = smoothMs
         val seen = troublesSeen.toSet()
-        val dropped = droppedFrames
+        val dropped = lostPictures
         val picture = pictureWay()
         // How it went, for the admin's quality summary (PlayQuality): its start, stops to buffer, conversion.
         val startedIn = firstFrameAt?.let { it - askedAt }
@@ -493,6 +501,10 @@ class PlaybackSession(
         var lastKept: String? = null
         while (true) {
             kotlinx.coroutines.delay(LOG_KEEP_MS)
+            // The player only answers on the main thread; when that has stopped, the last picture read stands.
+            kotlinx.coroutines.withTimeoutOrNull(PICTURE_WAIT_MS) {
+                kotlinx.coroutines.withContext(Dispatchers.Main) { readPicture() }
+            }
             val report = runCatching { report() }.getOrNull() ?: continue
             val key = "${report.item?.id}|${report.events.size}|${report.error}"
             if (report.item != null && key != lastKept) { lastKept = key; keepLog(report) }
@@ -513,8 +525,24 @@ class PlaybackSession(
         }
     }
 
-    /** The picture's path right now, for a report; null when nothing plays or it can't be read. */
-    fun pictureNow(): dev.nitrate.core.playback.VideoPath? = if (_plan.value == null) null else runCatching { videoSnapshot() }.getOrNull()
+    /** The last picture's path read on the main thread, and the plan it was read for. */
+    @Volatile private var lastPicture: Pair<PlaybackPlan, dev.nitrate.core.playback.VideoPath>? = null
+
+    /**
+     * The picture's path right now, for a report; null when nothing plays or it can't be read. Off
+     * the main thread, where the player refuses to answer, the last one read for this play.
+     */
+    fun pictureNow(): dev.nitrate.core.playback.VideoPath? {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return readPicture()
+        val now = _plan.value ?: return null
+        return lastPicture?.takeIf { it.first === now }?.second
+    }
+
+    /** Main thread only. */
+    private fun readPicture(): dev.nitrate.core.playback.VideoPath? {
+        val now = _plan.value ?: return null
+        return runCatching { videoSnapshot() }.getOrNull()?.also { lastPicture = now to it }
+    }
 
     /** Whether Nitrate asked the server to convert the whole title, and which formats, for this play. */
     val conversionForced: Boolean get() = forcedTranscode
@@ -559,7 +587,8 @@ class PlaybackSession(
             displayHeight = display?.height,
             displayHz = display?.hz,
             displayHdr = display?.hdr,
-            droppedFrames = droppedFrames,
+            droppedFrames = droppedNow(),
+            pace = paceNow(),
             syncTrouble = _syncWarning.value?.text,
             bufferedMs = exo.totalBufferedDuration.takeIf { _plan.value != null },
             networkBps = networkBps?.takeIf { p?.url?.startsWith("/") != true },
@@ -814,7 +843,7 @@ class PlaybackSession(
                         log(if (done) "HDR on a screen without it: the decoder tone-maps it to SDR" else "HDR on a screen without it: the decoder ignored the request for SDR")
                     },
                 )
-                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50)
+                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50, pictures)
             }
 
             // Opus with more than two channels: FFmpeg's decoder ahead of the device's own (which on
@@ -1299,6 +1328,7 @@ class PlaybackSession(
                 val stallsBefore = syncWatch.stalls
                 if (steady) smoothMs += dev.nitrate.core.playback.SyncWatch.CLOCK_EVERY_MS
                 if (steady && System.currentTimeMillis() - seekedAt > SETTLE_AFTER_SEEK_MS) stutterWatch.played(dev.nitrate.core.playback.SyncWatch.CLOCK_EVERY_MS)
+                lookAtPace(steady && System.currentTimeMillis() - seekedAt > SETTLE_AFTER_SEEK_MS, dev.nitrate.core.playback.SyncWatch.CLOCK_EVERY_MS)
                 val fixed = syncWatch.clock(exo.currentPosition, System.currentTimeMillis(), steady)
                 if (syncWatch.stalls > stallsBefore) log(
                     if (syncWatch.lastJumpWasReturn) "Sound clock jumped back (${syncWatch.lastStallMs} ms): its timing wobbled, the sound didn't stop; not drift"
@@ -1438,7 +1468,8 @@ class PlaybackSession(
                 this@PlaybackSession.droppedFrames += droppedFrames
                 log("Dropped $droppedFrames video frames in ${elapsedMs}ms")
                 // Frames dropped while it starts again after a seek or a restart aren't the decoder falling behind.
-                if (System.currentTimeMillis() - seekedAt > SETTLE_AFTER_SEEK_MS) stutterWatch.dropped(droppedFrames)
+                // Nitrate's decoder is watched by [lookAtPace], which sees these too.
+                if (System.currentTimeMillis() - seekedAt > SETTLE_AFTER_SEEK_MS && !decodedByNitrate()) stutterWatch.dropped(droppedFrames)
                 checkStutter()
             }
 
@@ -1924,7 +1955,7 @@ class PlaybackSession(
             )
         }
         if (localProgress != null) return sync?.let { dev.nitrate.core.playback.PlaybackDiagnosis(dev.nitrate.core.playback.PlaybackQuality.ORIGINAL, words("doctor_plays_from_device"), listOf(it), p) }
-        val d = dev.nitrate.core.playback.PlaybackDoctor.diagnose(p, caps, settings.current(), forcedTranscode, quality = _quality.value, converted = converted, stutter = droppedFrames to smoothMs)
+        val d = dev.nitrate.core.playback.PlaybackDoctor.diagnose(p, caps, settings.current(), forcedTranscode, quality = _quality.value, converted = converted, stutter = lostPictures to smoothMs)
         return if (sync == null) d else d.copy(findings = listOf(sync) + d.findings)
     }
 
@@ -1958,7 +1989,7 @@ class PlaybackSession(
             startMs = firstFrameAt?.let { it - askedAt },
             stalls = stalls,
             stalledMs = stalledMs,
-            droppedFrames = droppedFrames,
+            droppedFrames = lostPictures,
             syncTrouble = _syncWarning.value?.let { it.line },
             networkBps = networkBps?.takeIf { p?.url?.startsWith("/") != true },
             streamBps = streamBps?.takeIf { p?.url?.startsWith("/") != true },
@@ -2017,7 +2048,7 @@ class PlaybackSession(
     @Volatile private var frameRateChoice: dev.nitrate.core.playback.FrameRateMatch? = null
 
     /** Frames dropped since this title started. */
-    val droppedFrameCount: Int get() = droppedFrames
+    val droppedFrameCount: Int get() = lostPictures
 
     /**
      * Every decision from the file to what left this device, as far as it's gone: the file, what
@@ -2193,13 +2224,48 @@ class PlaybackSession(
         restart(exo.currentPosition, forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
     }
 
+    private fun pictureRate(): Float? =
+        videoFormat?.frameRate?.takeIf { it > 0 } ?: _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate
+
+    private fun decodedByNitrate() = _videoDecoder.value?.startsWith(dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER) == true
+
+    /**
+     * Whether Nitrate's decoder kept up over the last [ms], if they were played steadily: a decoder too
+     * slow for Media3 to drop anything ([dev.nitrate.ffmpeg.PictureCounts]) is still seen struggling.
+     */
+    private fun lookAtPace(steady: Boolean, ms: Long) {
+        if (!decodedByNitrate()) return
+        val shown = pictures.shown.get()
+        val late = pictures.late.get()
+        val missed = if (steady) dev.nitrate.core.playback.PicturePace.missed(pictureRate(), ms, shown - shownSeen, late - lateSeen) else 0
+        shownSeen = shown
+        lateSeen = late
+        if (missed == 0) return
+        missedPictures += missed
+        stutterWatch.dropped(missed)
+        checkStutter()
+    }
+
+    /** Every drop so far: Media3 announces them only in fifties, its counters have the rest. */
+    private fun droppedNow(): Int = maxOf(droppedFrames, exo.videoDecoderCounters?.let { it.ensureUpdated(); it.droppedBufferCount } ?: 0)
+
+    private fun paceNow(): dev.nitrate.core.playback.PicturePace? {
+        val decoded = pictures.decoded.get().takeIf { it > 0 && decodedByNitrate() } ?: return null
+        val shown = pictures.shown.get()
+        return dev.nitrate.core.playback.PicturePace(
+            shown = shown, late = pictures.late.get(), worstLateMs = pictures.worstLateUs.get() / 1000,
+            decodeMs = pictures.decodeNs.get() / 1e6 / decoded, worstDecodeMs = pictures.worstDecodeNs.get() / 1_000_000,
+            drawMs = pictures.drawNs.get() / 1e6 / shown.coerceAtLeast(1), decoded = decoded, interlaced = pictures.interlaced.get(),
+        )
+    }
+
     /**
      * Offers the stutter fixes once the picture is plainly struggling ([stutterOffer]): once per title,
      * not over another offer, not in a test play or a group's play (the group's pace is the group's).
      */
     private fun checkStutter() {
         if (stutterOffered || quiet || group != null || localProgress != null || _lowerQualityOffer.value != null) return
-        val fps = videoFormat?.frameRate?.takeIf { it > 0 } ?: _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate
+        val fps = pictureRate()
         if (!stutterWatch.struggling(fps)) return
         stutterOffered = true
         val p = _plan.value ?: return
@@ -2208,7 +2274,7 @@ class PlaybackSession(
         scope.launch {
             val current = runCatching { settings.current() }.getOrNull() ?: return@launch
             val offer = dev.nitrate.core.playback.StutterOffer.of(way, codec, current, capabilities().nitrateDecodes) ?: return@launch
-            log("Stuttering: ${stutterWatch.dropped} frames dropped in ${stutterWatch.playedMs / 1000} s of steady play (${way ?: "?"}); offering to convert")
+            log("Stuttering: ${stutterWatch.dropped} frames dropped or late in ${stutterWatch.playedMs / 1000} s of steady play (${way ?: "?"}); offering to convert")
             _stutterOffer.value = offer
             // Not answered in a while: put aside.
             delay(OFFER_SHOWN_MS)
@@ -2236,6 +2302,10 @@ class PlaybackSession(
         closePlay()
         videoFormat = null
         droppedFrames = 0
+        missedPictures = 0
+        pictures.reset()
+        shownSeen = 0
+        lateSeen = 0
         stutterWatch.reset()
         stutterOffered = false
         _stutterOffer.value = null
@@ -3025,6 +3095,8 @@ class PlaybackSession(
 
         /** How often this playback's log is kept on the device while it plays. */
         const val LOG_KEEP_MS = 10_000L
+        /** How long the kept log waits for the main thread to read the picture's path. */
+        const val PICTURE_WAIT_MS = 1_000L
 
         /** The sound's clock jumping and straight back this often in one play counts as drift (Fire TV passing DTS-HD through). */
         const val WOBBLES_FOR_TROUBLE = 3

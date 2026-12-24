@@ -38,7 +38,7 @@ class CompanionShortcutsTest {
             // Dune played lately; the server's similar titles for it (one of them, D, watched since).
             "/Nitrate/Because/Facts" -> """{"Recent":[{"Id":"${"1".repeat(32)}","Kind":"Movie","Name":"Dune"}],"Similar":[{"TitleId":"${"1".repeat(32)}","ItemIds":["${"c".repeat(32)}","${"d".repeat(32)}","${"e".repeat(32)}","${"7".repeat(32)}"]}]}"""
             "/Nitrate/Formats" -> """[{"Id":"${"f".repeat(32)}","Video":[{"Codec":"hevc","BitDepth":10,"RangeType":"HDR10"}],"Audio":["eac3"]},{"Id":"${"9".repeat(32)}","Video":[{"Codec":"h264","BitDepth":8,"RangeType":"SDR"}],"Audio":["aac"]}]"""
-            "/Nitrate/Themes/show" -> """{"OwnerId":"${"a".repeat(32)}","State":"$theme"}"""
+            "/Nitrate/Themes/show" -> """{"OwnerId":"${"a".repeat(32)}","State":"$theme","PlayFromMs":4200}"""
             "/Items/show/ThemeSongs" -> """{"Items":[{"Id":"${"b".repeat(32)}","Name":"theme","Type":"Audio"}],"TotalRecordCount":1}"""
             "/Items" -> if (request.url.parameters["ids"] != null) request.url.parameters["ids"]!!.split(',').joinToString(",", """{"Items":[""", "]}") { id ->
                     when (id[0]) {
@@ -115,6 +115,8 @@ class CompanionShortcutsTest {
         features = """["themes"]"""
         val kept = client().themeSong("show")!!
         assertTrue(kept.url, kept.url.endsWith("/Nitrate/Themes/${"a".repeat(32)}/Song"))
+        // After the service's logo it starts with.
+        assertEquals(4200L, kept.playFromMs)
         // Still to be copied: silence, not the file on the sleeping disk.
         theme = "pending"
         assertEquals(null, client().themeSong("show"))

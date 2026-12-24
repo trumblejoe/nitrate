@@ -92,6 +92,8 @@ class DesktopPlatform(
     private val bitstream: () -> Set<String> = { emptySet() },
     /** Where notifications are said (Windows' notification area); null: none (tests). */
     private val tray: TrayMessages? = null,
+    /** A new mpv for theme music, when libmpv is there; null: none (tests). */
+    private val mpv: () -> dev.nitrate.desktop.mpv.MpvApi? = { null },
 ) : AppPlatform {
     init {
         listOf(folders.data, folders.cache).forEach { it.mkdirs() }
@@ -153,8 +155,7 @@ class DesktopPlatform(
     // The displays' EDIDs: every desktop system lets a program read them (Windows' registry, Linux's DRM files, macOS' ioreg).
     override fun hdmiReport(): dev.nitrate.core.playback.EdidFacts? = DisplayEdid.cached()
 
-    // Theme songs aren't on the desktop yet.
-    override fun themeMusic(server: MediaServer): ThemeMusic = ThemeMusic.None
+    override fun themeMusic(server: MediaServer): ThemeMusic = DesktopThemeMusic(server, mpv)
     override fun speech(): dev.nitrate.android.writing.Speech = DesktopSpeech()
 
     // Notifications in Windows' notification area while Nitrate runs, their switches in notifications.properties.

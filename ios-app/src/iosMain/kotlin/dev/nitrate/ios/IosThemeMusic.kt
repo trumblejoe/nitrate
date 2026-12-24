@@ -88,14 +88,16 @@ class IosThemeMusic(private val server: MediaServer) : ThemeMusic {
         val item = AVPlayerItem(asset = asset)
         val p = player ?: AVPlayer().also { player = it }
         looping?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
-        // Round and round while the page is open.
+        // From after a service's logo it starts with, round and round while the page is open.
+        val from = CMTimeMake(song.playFromMs, 1000)
         looping = NSNotificationCenter.defaultCenter.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, item, NSOperationQueue.mainQueue) { _ ->
-            p.seekToTime(CMTimeMake(0, 1))
+            p.seekToTime(from)
             p.play()
         }
         playingSong = song.key
         p.replaceCurrentItemWithPlayerItem(item)
         p.volume = 0f
+        if (song.playFromMs > 0) p.seekToTime(from)
         p.play()
         for (step in 1..FADE_STEPS) {
             p.volume = VOLUME * step / FADE_STEPS

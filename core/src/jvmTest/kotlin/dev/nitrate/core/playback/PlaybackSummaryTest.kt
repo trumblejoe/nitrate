@@ -41,6 +41,29 @@ class PlaybackSummaryTest {
         assertEquals("14 in 6 min 0 s of playing", s["Dropped pictures"])
     }
 
+    /** Slower than about ten pictures a second, the player drops none: the report says they were late. */
+    @Test fun aDecoderTooSlowToDropAnythingIsSaidToBeBehind() {
+        val v = MediaStream(0, StreamKind.VIDEO, codec = "vc1", profile = "Advanced", width = 1920, height = 1080, bitDepth = 8, rangeType = "SDR", frameRate = 23.976f)
+        val pace = PicturePace(shown = 1600, late = 1590, worstLateMs = 12_440, decodeMs = 124.96, worstDecodeMs = 310, drawMs = 6.2, decoded = 1601, interlaced = 1601)
+        val s = lines(plan(v), caps(), VideoPath(inCodec = "vc1", inRange = "SDR", playedMs = 202_000, pace = pace), "FFmpeg (software) vc1")
+        assertEquals(
+            "1600 pictures shown, 1590 of them late (up to 12.4 s behind the sound); decoding took 125.0 ms a picture (at worst 310 ms) and drawing 6.2 ms, " +
+                "with 41.7 ms for each; 1601 of 1601 pictures are coded as interlaced", s["Keeping up"],
+        )
+        has(PicturePace(4800, 0, 0, 20.0, 60, 6.0, 4800, 0).line(null), "none late; decoding took 20.0 ms a picture (at worst 60 ms) and drawing 6.0 ms")
+    }
+
+    @Test fun latePicturesCountAsMissedForTheStutterOffer() {
+        assertEquals(0, PicturePace.missed(23.976f, 2_000, shown = 47, late = 0))
+        assertEquals(0, PicturePace.missed(23.976f, 2_000, shown = 45, late = 0))
+        assertEquals(47, PicturePace.missed(23.976f, 2_000, shown = 16, late = 16))
+        assertEquals(0, PicturePace.missed(null, 2_000, shown = 0, late = 0))
+        // Five late pictures a second, none dropped: offered as soon as there's been enough steady play.
+        val watch = StutterWatch()
+        repeat(5) { watch.played(2_000); watch.dropped(PicturePace.missed(23.976f, 2_000, shown = 10, late = 10)) }
+        assertTrue(watch.struggling(23.976f))
+    }
+
     @Test fun theServerToneMapsWhatTheDisplayDoesNotReport() {
         val report = ServerConversion(videoDirect = false, videoCodec = "h264", hardware = "qsv", parts = ConversionParts(toneMap = "hardware"))
         val s = lines(plan(hdr10, PlayMethod.TRANSCODE, "VideoRangeTypeNotSupported"), noHdr, h264.copy(serverReport = report))

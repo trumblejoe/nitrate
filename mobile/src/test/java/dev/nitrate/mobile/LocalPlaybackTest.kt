@@ -65,6 +65,30 @@ class LocalPlaybackTest {
         }
     }
 
+    /** The log kept as a title plays, written off the main thread, still says what picture arrived. */
+    @Test fun theKeptLogHasThePicture() {
+        ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
+            val container = AppContainer(activity, "test", "0", serverOverride = FakeServer())
+            val kept = java.util.concurrent.CopyOnWriteArrayList<dev.nitrate.android.PlayerReport>()
+            val session = PlaybackSession(activity, container.server, container.playbackSettings, "This device", onEnded = {}, keepLog = { kept += it })
+            val file = wav(File(activity.cacheDir, "kept.wav"))
+            val plan = PlaybackPlan(
+                itemId = "m3", url = file.absolutePath, method = PlayMethod.DIRECT_PLAY, playSessionId = null,
+                source = MediaSource("s3", "wav", null, emptyList()), isHls = false, audioIndex = null, subtitleIndex = -1,
+                externalSubtitles = emptyList(), transcodeReasons = emptyList(),
+            )
+            session.loadLocal(MediaItem("m3", "Downloaded", ItemKind.MOVIE), plan, 0) { _, _, _ -> }
+            val end = System.currentTimeMillis() + 20_000
+            while (System.currentTimeMillis() < end && kept.isEmpty()) {
+                ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS); Thread.sleep(10)
+            }
+            val whilePlaying = kept.toList()
+            session.release()
+            assertTrue("nothing kept", whilePlaying.isNotEmpty())
+            assertTrue("kept without the picture", whilePlaying.first().video != null)
+        }
+    }
+
     @Test fun downloadedStyledSubtitlesKeepTheirStyle() = styled(bom = false)
 
     /** Jellyfin writes subtitles it extracts from a video with a byte-order mark first. */

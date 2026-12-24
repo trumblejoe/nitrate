@@ -41,7 +41,7 @@ internal data class PersonDto(val id: String, val name: String? = null, val role
 
 /** The Companion's word on a title's theme song: `kept`, `pending`, `original` or `none`. */
 @Serializable
-internal data class ThemeDto(val ownerId: String = "", val state: String = "")
+internal data class ThemeDto(val ownerId: String = "", val state: String = "", val playFromMs: Long = 0)
 
 @Serializable
 internal data class ThemeMediaDto(val items: List<ItemDto> = emptyList(), val ownerId: String? = null)

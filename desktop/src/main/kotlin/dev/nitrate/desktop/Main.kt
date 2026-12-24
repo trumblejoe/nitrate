@@ -49,6 +49,9 @@ object DesktopApp {
     /** An item to open once signed in. */
     val openItem = MutableStateFlow<String?>(null)
 
+    /** libmpv, once [registerMpv] has found it. */
+    internal var libMpv: dev.nitrate.desktop.mpv.LibMpvLoader.Result.Loaded? = null
+
     val downloads = DesktopDownloadScheduler { container }
 
     val platform: DesktopPlatform by lazy {
@@ -65,6 +68,7 @@ object DesktopApp {
                     w.requestFocus()
                 }
             },
+            mpv = { libMpv?.let { dev.nitrate.desktop.mpv.JnaMpvApi.create(it) } },
         )
     }
 
@@ -113,6 +117,10 @@ fun main() {
             }
             FollowFullscreen(state)
             FollowPip(state, window)
+            // Theme music never plays while the window is minimised.
+            LaunchedEffect(state.isMinimized) {
+                DesktopApp.container.themeMusic.let { if (state.isMinimized) it.onAppHidden() else it.onAppShown() }
+            }
             DesktopContent(DesktopApp.container, DesktopApp.openItem, cacheDir = DesktopApp.platform.cacheDir, onMouseBack = { mouseBack(window) })
             LaunchedEffect(Unit) {
                 DesktopApp.container.newEpisodes.ensureScheduled()
@@ -147,7 +155,7 @@ private object LoggingWindowErrors : androidx.compose.ui.window.WindowExceptionH
 private fun registerMpv() {
     // Refresh-rate matching (Windows): the player switches the display to suit each film.
     WindowsDisplayModes.install()
-    when (val lib = dev.nitrate.desktop.mpv.LibMpvLoader.load()) {
+    when (val lib = dev.nitrate.desktop.mpv.LibMpvLoader.load().also { DesktopApp.libMpv = it as? dev.nitrate.desktop.mpv.LibMpvLoader.Result.Loaded }) {
         is dev.nitrate.desktop.mpv.LibMpvLoader.Result.Loaded -> dev.nitrate.mobile.ui.DesktopMpv.factory = { config ->
             val api = dev.nitrate.desktop.mpv.JnaMpvApi.create(lib) ?: error("libmpv could not start a player")
             dev.nitrate.desktop.mpv.LibMpvPlayer(api, config, windowId = { com.sun.jna.Native.getComponentID(it) }, logFile = DesktopLog.mpvLog())

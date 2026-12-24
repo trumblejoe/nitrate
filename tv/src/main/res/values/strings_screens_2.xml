@@ -672,6 +672,7 @@
     <string name="tv_check_ask_picture">Did the TV show it?</string>
     <string name="tv_check_ask_receiver">Did the receiver show it?</string>
     <string name="tv_check_where_to_look">The TV\'s own badge or picture info (its remote\'s Info or Display button) · not the clip\'s words or the label in the corner</string>
+    <string name="tv_check_box_no_hdr_fire_tv">This Fire TV reports that the TV accepts no HDR, but on Always HDR it can send HDR all the same. Go by the TV: if its badge or picture info says HDR, answer Yes, even if it already did before the clip</string>
     <string name="tv_check_box_no_hdr">This box reports that the TV accepts no HDR: it shows HDR as an ordinary picture, so the TV shows SDR · for a TV that supports HDR: Settings → Picture &amp; Sound → Your equipment → How to set it up</string>
     <string name="tv_check_box_accepts">This box reports that the TV accepts %1$s: it is sent as %1$s · no badge on this TV? Not sure is fine</string>
     <string name="tv_check_box_accepts_other">This box reports that the TV accepts %1$s, not %2$s: it is sent as %3$s</string>

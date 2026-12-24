@@ -89,7 +89,7 @@ public static class SkipMarks
 
             return result.Intro is { } i
                 ? new SkipMark(SkipMark.Found, i.StartMs, i.EndMs)
-                : new SkipMark(SkipMark.None, Why: Said.It("skip_no_shared_audio", "no audio 15 s to 2.5 min long shared with the neighbouring episodes in the first " + Minutes(IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000)), MinutesNumber(IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000))));
+                : new SkipMark(SkipMark.None, Why: Said.It("skip_no_shared_audio", "no audio long enough for an intro (up to 2.5 min) shared with the neighbouring episodes in the first " + Minutes(IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000)), MinutesNumber(IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000))));
         }
 
         return Unread(failure, version) ?? (compared < 2

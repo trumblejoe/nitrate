@@ -9,7 +9,8 @@ namespace Nitrate.Companion.Intros;
 /// <param name="Recap">Its "Previously on…" recap (null: none found).</param>
 /// <param name="IntroRejected">People said the intro found was wrong: none is given for this version of the file.</param>
 /// <param name="RecapRejected">People said the recap found was wrong.</param>
-public record IntroResult(string Version, Intro? Intro, DateTimeOffset Checked, Intro? Recap = null, bool IntroRejected = false, bool RecapRejected = false)
+/// <param name="Rules">Which rules it was found by (<see cref="IntroFinder.Rules"/>); older ones are compared again, no file read.</param>
+public record IntroResult(string Version, Intro? Intro, DateTimeOffset Checked, Intro? Recap = null, bool IntroRejected = false, bool RecapRejected = false, int Rules = 0)
 {
     /// <summary>What's handed out: rejected parts left out.</summary>
     public IntroResult Effective() => this with { Intro = IntroRejected ? null : Intro, Recap = RecapRejected ? null : Recap };
@@ -54,6 +55,18 @@ public class IntroStore
 
     /// <summary>Whether [item] needs reading (never read, or read as another version).</summary>
     public bool Needs(Guid item, string version) => Get(item)?.Version != version;
+
+    /// <summary>Whether [item]'s season is to be compared again though its file is unchanged: found by older rules, or a logo learned since is in it.</summary>
+    public bool Outdated(Guid item) => Get(item) is { } r && r.Rules != IntroFinder.Rules;
+
+    /// <summary>Has [item]'s season compared again (<see cref="Outdated"/>).</summary>
+    public void CompareAgain(Guid item)
+    {
+        if (Get(item) is { } r)
+        {
+            Put(item, r with { Rules = 0 });
+        }
+    }
 
     /// <summary>Keeps [item]'s result.</summary>
     public void Put(Guid item, IntroResult result)

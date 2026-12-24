@@ -66,6 +66,8 @@ data class VideoPath(
     val playedMs: Long? = null,
     /** The range the player draws in, where it says (mpv): "SDR", "HDR10" or "HLG". */
     val outRange: String? = null,
+    /** How well Nitrate's decoder keeps up, where it decodes. */
+    val pace: PicturePace? = null,
 ) {
     /** Every row, in the order the picture travels: [serverRows], [deviceRows], [screenRows]. */
     fun rows(): List<Pair<Words, Words>> = serverRows() + deviceRows() + screenRows()

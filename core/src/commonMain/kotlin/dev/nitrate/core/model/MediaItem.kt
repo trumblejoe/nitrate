@@ -247,8 +247,8 @@ fun MediaItem.unblurredSpoiler(): MediaItem =
     if (kind == ItemKind.EPISODE && seriesId != null && images.seriesPrimary != null) showPictured()
     else copy(images = images.copy(primary = null, thumb = null, backdrops = emptyList()))
 
-/** The theme song a details page plays: the same [key] is the same song (a show's, on its seasons and episodes), at [url] (with the Authorization header). */
-data class ThemeSong(val key: String, val url: String)
+/** The theme song a details page plays: the same [key] is the same song (a show's, on its seasons and episodes), at [url] (with the Authorization header), from [playFromMs] each time round (after a service's logo it starts with). */
+data class ThemeSong(val key: String, val url: String, val playFromMs: Long = 0)
 
 /** A title's theme songs; [ownerId] is the item they belong to when that's not the title itself (its series). */
 data class ThemeMusicInfo(val songs: List<MediaItem>, val ownerId: String?) {

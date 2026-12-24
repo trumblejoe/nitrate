@@ -85,6 +85,96 @@ public class IntroTests
         Assert.All(found, Assert.Null);
     }
 
+    private static readonly short[] Logo = Sound(900, 4);
+
+    private static readonly double[] Opens = { 20, 47, 33, 71, 15 };
+
+    private static short[] Silence(double seconds) => new short[(int)(seconds * Rate)];
+
+    /// <summary>As <see cref="Episode"/>, silence left silent as an encoder leaves it.</summary>
+    private static uint[] Quiet(int seed, params short[][] parts)
+    {
+        var random = new Random(seed);
+        return AudioPrint.Of(parts.SelectMany(p => p).Select(s => s == 0 ? (short)0 : (short)Math.Clamp(s + (random.NextDouble() * 600) - 300, short.MinValue, short.MaxValue)).ToArray());
+    }
+
+    private static List<uint[]> Logos() => LogoFinder.Shared(Quiet(1, Logo, Sound(2, 16)), Quiet(3, Logo, Silence(1), Sound(4, 15)));
+
+    private static IReadOnlyList<Intro?> Season(Func<int, short[][]> episode, IReadOnlyList<uint[]>? logos = null) =>
+        IntroFinder.Find(Enumerable.Range(0, Opens.Length).Select(i => Quiet(i, episode(i).Append(Sound(50 + i, 20)).ToArray())).ToList(), logos);
+
+    [Fact]
+    public void ASoundDifferentShowsShareIsALogo()
+    {
+        Assert.InRange(Assert.Single(Logos()).Length * AudioPrint.FrameMs, 3_000, 4_500);
+        // Nothing alike; silence alike; and more than a logo's length, or running on past what was compared: a theme they share.
+        Assert.Empty(LogoFinder.Shared(Quiet(1, Sound(2, 20)), Quiet(3, Sound(4, 20))));
+        Assert.Empty(LogoFinder.Shared(Quiet(1, Silence(8), Sound(2, 12)), Quiet(3, Silence(8), Sound(4, 12))));
+        Assert.Empty(LogoFinder.Shared(Quiet(1, Theme)[..312], Quiet(3, Theme)[..312]));
+        Assert.Empty(LogoFinder.Shared(Quiet(1, Sound(2, 10), Theme)[..312], Quiet(3, Theme)[..312]));
+        Assert.True(LogoFinder.SameFamily("The List", "The List: Dark Days"));
+        Assert.True(LogoFinder.SameFamily("Dragon", "dragon Z"));
+        Assert.False(LogoFinder.SameFamily("Dragon", "Dragonfly"));
+        Assert.False(LogoFinder.SameFamily("One Show", "Another"));
+    }
+
+    [Fact]
+    public void ALogoBeforeTheIntroIsSkippedWithItAndItsLengthKnown()
+    {
+        foreach (var gap in new[] { 0.0, 5.0 })
+        {
+            Assert.All(Season(_ => new[] { Logo, Silence(gap), Theme }, Logos()), i =>
+            {
+                Assert.InRange(i!.StartMs, 0, 300);
+                Assert.InRange(i.LogoMs, 3_300, 4_600 + (gap * 1000));
+                Assert.InRange(i.EndMs, 33_000 + (gap * 1000), 34_600 + (gap * 1000));
+            });
+        }
+
+        // Its own scene between them: the intro alone.
+        var found = Season(i => new[] { Logo, Sound(10 + i, Opens[i]), Theme }, Logos());
+        for (var i = 0; i < found.Count; i++)
+        {
+            Assert.InRange(found[i]!.StartMs, ((4 + Opens[i]) * 1000) - 600, ((4 + Opens[i]) * 1000) + 600);
+            Assert.Equal(0, found[i]!.LogoMs);
+        }
+    }
+
+    [Fact]
+    public void ALogoAndSilenceAreNoIntro() =>
+        Assert.All(Season(i => new[] { Logo, Silence(12), Sound(10 + i, Opens[i]) }), Assert.Null);
+
+    [Fact]
+    public void AShortIntroMostOfTheSeasonSharesCounts()
+    {
+        var title = Sound(1001, 11);
+        var found = Season(i => new[] { Sound(10 + i, Opens[i]), title });
+        for (var i = 0; i < found.Count; i++)
+        {
+            Assert.InRange(found[i]!.StartMs, (Opens[i] * 1000) - 600, (Opens[i] * 1000) + 600);
+            Assert.InRange(found[i]!.EndMs - found[i]!.StartMs, 10_000, 12_000);
+        }
+
+        // Shared by two of five, or heard as each episode starts (a logo's place).
+        Assert.All(Season(i => new[] { Sound(10 + i, Opens[i]), i < 2 ? title : Sound(2000 + i, 11) }), Assert.Null);
+        Assert.All(Season(i => new[] { title, Sound(10 + i, Opens[i]) }), Assert.Null);
+    }
+
+    [Fact]
+    public void FootageTooLongForAnIntroDoesNotHideOne()
+    {
+        var footage = Sound(77, 160);
+        Assert.All(Season(i => new[] { footage, Sound(10 + i, Opens[i]), Theme }), i => Assert.InRange(i!.EndMs - i.StartMs, 29_000, 31_500));
+    }
+
+    [Fact]
+    public void ARecapStopsWhereAnIntroFoundLaterStarts()
+    {
+        Assert.Equal(new Intro(0, 40_000), RecapFinder.Beside(new Intro(0, 50_000), new Intro(40_000, 51_000)));
+        Assert.Null(RecapFinder.Beside(new Intro(0, 20_000), new Intro(10_000, 21_000)));
+        Assert.Equal(new Intro(0, 20_000), RecapFinder.Beside(new Intro(0, 20_000), new Intro(30_000, 41_000)));
+    }
+
     [Fact]
     public void PreviouslyOnIsClipsFromEarlierEpisodes()
     {

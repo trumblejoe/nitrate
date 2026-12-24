@@ -168,7 +168,9 @@ For the details, read these sections in this order:
 3. **Decoders in use**: who decoded each part.
 4. **What this device reports**: the probe (Stage 1).
 5. **What Nitrate allows**: the limits sent (Stage 3), including "Format choices", "10-bit allowed by test", "Conversions asked for", and "Display now".
-6. **Player events**: the sequence, including "Video in" (what actually arrived, such as `avc1.7A0032`), decoder errors, and the retries. "Network: reading from byte … failed after … ms" is a connection the player lost and made again by itself; a title that starts late with one of these waited for the server.
+6. **"Dropped pictures: 0" isn't proof it was smooth**: a decoder slower than about ten pictures a second has every late picture shown and none dropped (Media3 won't leave the screen still for more than a tenth of a second), so the film runs slow behind its sound. With Nitrate's decoder read "Keeping up" (core `PicturePace`, counted by `PictureCounts`): pictures shown and how many late, how far behind the sound, the time decoding and drawing took for each, and whether they're coded as interlaced (VC-1 decodes those one at a time). Late pictures count towards the stutter offer as dropped ones do.
+7. **"Failed to connect to surface, err -22"** in Android's log: something else still holds the screen, not a format the decoder can't take. Nitrate's own decoder did until it drew through a handle it closes with itself (`ScreenHold`), so "Convert this time" after it always failed in the device's HEVC and H.264 decoders and ended in Nitrate's.
+8. **Player events**: the sequence, including "Video in" (what actually arrived, such as `avc1.7A0032`), decoder errors, and the retries. "Network: reading from byte … failed after … ms" is a connection the player lost and made again by itself; a title that starts late with one of these waited for the server.
 
 Codec strings worth recognising: `avc1.64…` is H.264 High (8-bit), `avc1.6E…` is High 10, `avc1.7A…` is High 4:2:2, and `avc1.F4…` is High 4:4:4; `hvc1.1…` is HEVC Main (8-bit) and `hvc1.2…` is Main 10. The last two numbers of the "Video in" line are the luma and chroma bit depths.
 

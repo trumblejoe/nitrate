@@ -55,6 +55,7 @@ class PlaybackSummary(
             ).joinToString(" -> "),
             "HDR: " + hdr(f),
             video?.let { v -> "Dropped pictures: ${v.droppedFrames}" + (v.playedMs?.let { " in ${time(it)} of playing" } ?: "") },
+            video?.pace?.let { "Keeping up: " + it.line(f.frameRate) },
         )
     }
 

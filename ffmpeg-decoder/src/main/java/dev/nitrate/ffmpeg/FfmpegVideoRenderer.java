@@ -9,6 +9,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.decoder.CryptoConfig;
 import androidx.media3.decoder.VideoDecoderOutputBuffer;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
+import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.RendererCapabilities;
 import androidx.media3.exoplayer.video.DecoderVideoRenderer;
 import androidx.media3.exoplayer.video.VideoRendererEventListener;
@@ -24,11 +25,19 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   private static final int MAX_WIDTH = 1920;
   private static final int MAX_HEIGHT = 1088;
 
+  private final PictureCounts counts;
+  private final ScreenHold<Surface> screen = ScreenHold.ofSurface();
   @Nullable private FfmpegVideoDecoder decoder;
 
   public FfmpegVideoRenderer(long allowedJoiningTimeMs, @Nullable Handler eventHandler,
       @Nullable VideoRendererEventListener eventListener, int maxDroppedFramesToNotify) {
+    this(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify, new PictureCounts());
+  }
+
+  public FfmpegVideoRenderer(long allowedJoiningTimeMs, @Nullable Handler eventHandler,
+      @Nullable VideoRendererEventListener eventListener, int maxDroppedFramesToNotify, PictureCounts counts) {
     super(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify);
+    this.counts = counts;
   }
 
   @Override
@@ -54,7 +63,7 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   @Override
   protected FfmpegVideoDecoder createDecoder(Format format, @Nullable CryptoConfig cryptoConfig)
       throws FfmpegVideoDecoder.Error {
-    FfmpegVideoDecoder created = new FfmpegVideoDecoder(format, threads());
+    FfmpegVideoDecoder created = new FfmpegVideoDecoder(format, threads(), counts);
     decoder = created;
     return created;
   }
@@ -94,14 +103,48 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
     return count;
   }
 
+  /** Late, but shown so that the screen isn't still for long: counted, as Media3 says nothing of it. */
+  @Override
+  protected boolean shouldForceRenderOutputBuffer(long earlyUs, long elapsedSinceLastRenderUs) {
+    boolean force = super.shouldForceRenderOutputBuffer(earlyUs, elapsedSinceLastRenderUs);
+    if (force) {
+      counts.late.incrementAndGet();
+      counts.behind(-earlyUs);
+    }
+    return force;
+  }
+
+  @Override
+  protected boolean shouldDropOutputBuffer(long earlyUs, long elapsedRealtimeUs) {
+    boolean drop = super.shouldDropOutputBuffer(earlyUs, elapsedRealtimeUs);
+    if (drop) counts.behind(-earlyUs);
+    return drop;
+  }
+
   @Override
   protected void renderOutputBufferToSurface(VideoDecoderOutputBuffer outputBuffer, Surface surface)
       throws FfmpegVideoDecoder.Error {
+    long start = System.nanoTime();
     try {
-      FfmpegVideoDecoder.renderToSurface(outputBuffer, surface);
+      FfmpegVideoDecoder.renderToSurface(outputBuffer, screen.on(surface));
+      counts.drawn(System.nanoTime() - start);
     } finally {
       outputBuffer.release();
     }
+  }
+
+  /** The player gave another screen, or took this one away: someone else may want it. */
+  @Override
+  public void handleMessage(int messageType, @Nullable Object message) throws ExoPlaybackException {
+    if (messageType == MSG_SET_VIDEO_OUTPUT) screen.letGo();
+    super.handleMessage(messageType, message);
+  }
+
+  /** Done with, whether for good or for another format: the device's own decoder may be next. */
+  @Override
+  protected void releaseDecoder() {
+    super.releaseDecoder();
+    screen.letGo();
   }
 
   @Override
