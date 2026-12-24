@@ -572,9 +572,9 @@ internal fun SeasonGrid(
                     AsyncImage(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
             }
-            val played = listed.filter { !it.isMissing }
-            if (played.isNotEmpty() && LocalDisplayPrefs.current.shows(DetailsPart.PROGRESS)) {
-                val share = played.count { it.user.played } / played.size.toFloat()
+            val (seen, total) = DetailsFacts.counts(listed)
+            if (total > 0 && LocalDisplayPrefs.current.shows(DetailsPart.PROGRESS)) {
+                val share = seen / total.toFloat()
                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))) {
                     if (share > 0f) Box(Modifier.fillMaxWidth(share).height(5.dp).background(MaterialTheme.colorScheme.primary))
                 }
