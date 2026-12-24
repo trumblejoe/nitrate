@@ -23,6 +23,12 @@ object ScreenWords {
         "profile_corner_settings" to "Settings",
         "menu_popup_search" to "Search",
         "menu_popup_more" to "More",
+        "player_controls_play" to "Play",
+        "player_controls_pause" to "Pause",
+        "player_controls_position" to "Position",
+        "player_screen_audio" to "Audio",
+        "player_screen_subtitles" to "Subtitles",
+        "up_next_card_play_now" to "Play now",
     )
 
     val connect = entries.getValue("connect_screen_title")
@@ -40,4 +46,10 @@ object ScreenWords {
     val settings = entries.getValue("menu_stop_settings")
     val search = entries.getValue("menu_popup_search")
     val more = entries.getValue("menu_popup_more")
+    val play = entries.getValue("player_controls_play")
+    val pause = entries.getValue("player_controls_pause")
+    val position = entries.getValue("player_controls_position")
+    val audio = entries.getValue("player_screen_audio")
+    val subtitles = entries.getValue("player_screen_subtitles")
+    val playNow = entries.getValue("up_next_card_play_now")
 }

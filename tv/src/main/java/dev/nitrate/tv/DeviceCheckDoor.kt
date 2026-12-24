@@ -7,13 +7,16 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import dev.nitrate.android.playback.PlaybackSession
 import dev.nitrate.android.words.string
+import dev.nitrate.core.episodes.UpNext
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.pages.Browse
 import dev.nitrate.core.playback.CheckTitles
 import dev.nitrate.tv.ui.TvRequest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -36,6 +39,7 @@ class DeviceCheckDoor : ContentProvider() {
                     "titles" -> titles()
                     "play" -> play(uri.getQueryParameter("id")!!)
                     "played" -> played(uri.getQueryParameter("id")!!)
+                    "player" -> player()
                     else -> JSONObject().put("error", "unknown")
                 }
             }
@@ -66,6 +70,8 @@ class DeviceCheckDoor : ContentProvider() {
             film?.let { put("film", JSONObject().put("id", it.id).put("name", it.name)) }
             episode?.let { e ->
                 put("show", JSONObject().put("id", e.seriesId).put("name", e.seriesName.orEmpty()))
+                // Where watching the show starts, so playing it never asks about an earlier episode.
+                UpNext.inOrder(server.allEpisodes(e.seriesId!!)).firstOrNull()?.let { put("start", JSONObject().put("id", it.id).put("name", it.name)) }
                 e.seasonId?.let { put("season", JSONObject().put("id", it).put("name", e.seriesName.orEmpty())) }
             }
             put("libraries", JSONArray(server.views().filter { it.collection != null }.map { JSONObject().put("name", it.name).put("kind", it.collection!!.name) }))
@@ -99,6 +105,16 @@ class DeviceCheckDoor : ContentProvider() {
             put("differences", JSONArray(result.trail?.differences.orEmpty().map { it.string() }))
             result.trail?.let { put("trail", it.render { w -> w.string() }) }
         })
+    }
+
+    /** The player on screen as it is now: what the remote's keys did to it. */
+    private suspend fun player(): JSONObject = withContext(Dispatchers.Main) {
+        val session = app.container.remote.active as? PlaybackSession
+        val now = session?.nowPlaying() ?: return@withContext JSONObject().put("open", session != null)
+        JSONObject().put("open", true).put("id", now.item.id).put("name", now.item.name).put("playing", now.playing)
+            .put("positionMs", now.positionMs).put("durationMs", now.durationMs).apply {
+                session.plan.value?.let { put("audio", it.audioIndex ?: -1).put("subtitle", it.subtitleIndex) }
+            }
     }
 
     override fun onCreate() = true

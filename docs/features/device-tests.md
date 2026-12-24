@@ -27,8 +27,9 @@ The settings, the log and the last 30 results are in `%LOCALAPPDATA%\Nitrate dev
 The TV app has a small content provider, `DeviceCheckDoor` (`content://<app id>.devicecheck/…`), that gives the checks titles to open and play, starts a test play and says how it went. It asks for `android.permission.DUMP`, which the ADB shell has and ordinary apps can't get, and never gives out the sign-in. A Nitrate from before the door can't be checked: the run says to update it.
 
 - `about`: the version, and whether anyone is signed in.
-- `titles`: a film, a show and a season, the libraries, and one title for each kind of file (core `CheckTitles`).
+- `titles`: a film, a show, its season and its first episode in watch order, the libraries, and one title for each kind of file (core `CheckTitles`).
 - `play?id=`: the playback overview's test play (half a minute, with a jump ahead). It is never reported to the server, so watched marks, resume points and watch groups stay as they are.
+- `player`: the player on screen now: the title, playing or paused, the position, and the chosen audio and subtitle tracks.
 - `played?id=`: the player's log, and the result.
 
 ## What is checked
@@ -39,9 +40,10 @@ The TV app has a small content provider, `DeviceCheckDoor` (`content://<app id>.
 - Home, a film, a show and a season page, one library of each kind (from the menu, with the arrows) and Settings: after every press something must have focus; something focused with no name is a warning. Slow frames are noted, and a frame of 0.7 s or more is a warning. The menu may be a list or a bar along the top, with libraries in groups ("Movies" in "Anime" is Anime Movies); a bar is left with Down, as Back on Home closes Nitrate. A page not found in the menu is a warning on the owner's TV, where the menu may be arranged differently, and a failure on the emulator.
 - Search finds the first film.
 - A test play of one title for each kind of file the library has (H.264 4:2:2, 10-bit H.264, VC-1, Dolby Vision, HDR10, AV1, DTS, TrueHD, Dolby Digital Plus, ASS subtitles, plain H.264). Not playing is a failure; playing differently from Nitrate's prediction is a warning. The report gives the decoders, the sound output and dropped frames.
+- On the emulator only, the player's controls (`PlayerKeys`), on real plays from the test show's first episode into its second: OK brings the controls back without pausing and they hide by themselves; Pause and Play; the seek bar's 30 seconds ahead and 10 back; Up Next appears with focus on Play now, and OK plays the next episode; another audio track and another subtitle chosen, with focus back on the button and playback going on; Back closes the list, then hides the controls, then leaves. Each key's effect is read from the player (the door's `player`), not only from the screen. One failing skips the rest, as each goes on from the one before.
 - A crash or "not responding" at any point fails the check it happened in.
 
-With the television or receiver off, the Fire TV sees no HDR and no surround output, so those plays say less. The player's controls aren't checked here: pressing them would disturb a test play.
+With the television or receiver off, the Fire TV sees no HDR and no surround output, so those plays say less. The player's controls aren't checked on the owner's TV: that takes real plays, which would count as watched there.
 
 ## Changing the checks
 

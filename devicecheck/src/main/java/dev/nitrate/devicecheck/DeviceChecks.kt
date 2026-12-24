@@ -58,6 +58,8 @@ class DeviceChecks {
                 titles.optJSONArray("without").strings().takeIf { it.isNotEmpty() }?.let {
                     report.add(Finding("Kinds of file not tried", Outcome.SKIPPED, "The library has none (looking through its first few thousand titles): ${it.joinToString()}"))
                 }
+                // Real plays, which count as watched: only on the emulator, never in the owner's history.
+                if (args.getString("server") != null) title("start")?.let { (id, _) -> playerControls(id) }
             }
             finished = true
         } catch (e: TvInUse) {
@@ -234,6 +236,20 @@ class DeviceChecks {
             else -> Outcome.WARNING
         }
         return Finding("", outcome, if (outcome == Outcome.PASSED) "" else r.getString("summary"), facts, listOfNotNull(picture))
+    }
+
+    /** The player's controls, from a show's first episode into its second. Each check goes on from the one before. */
+    private fun playerControls(first: String) {
+        val player = PlayerKeys(remote, door)
+        fun passed(picture: String) = Finding("", Outcome.PASSED, "", pictures = listOf(picture))
+        try {
+            check("Player: pause and skip") { player.starts(first); passed(player.pausesAndSkips()) } &&
+                check("Player: Up Next") { passed(player.upNext()) } &&
+                check("Player: audio and subtitles") { passed(player.tracks()) } &&
+                check("Player: Back") { player.backs(); Finding("", Outcome.PASSED, "") }
+        } finally {
+            runCatching { player.close() }
+        }
     }
 
     /** Progress, for whoever watches the run (`am instrument` prints it) and the device's log. */

@@ -34,8 +34,8 @@ video() {
 }
 # Two sound tracks (English, Spanish) for the track-choice test.
 video_two_tracks() {
-  ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=30:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=30 \
-    -f lavfi -i sine=frequency=660:duration=30 -i "$chapters" -map 0 -map 1 -map 2 -map_metadata 3 -map_chapters 3 \
+  ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=${LIVE_SECONDS:-30}:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=${LIVE_SECONDS:-30} \
+    -f lavfi -i sine=frequency=660:duration=${LIVE_SECONDS:-30} -i "$chapters" -map 0 -map 1 -map 2 -map_metadata 3 -map_chapters 3 \
     -c:v libx264 -preset ultrafast -c:a aac -metadata:s:a:0 language=eng -metadata:s:a:1 language=spa "$1"
 }
 film() { # folder, title, year, extra NFO
