@@ -455,7 +455,7 @@ private fun LazyListScope.advancedPage(
                 stringResource(
                     if (it.tenBit) (if (it.softwareTenBit) R.string.playback_settings_video_10bit_ffmpeg else R.string.playback_settings_video_10bit)
                     else (if (it.softwareTenBit) R.string.playback_settings_video_8bit_ffmpeg else R.string.playback_settings_video_8bit),
-                    it.maxWidth, it.maxHeight, dev.nitrate.core.playback.Decoders.describe(it.decoderName),
+                    it.maxWidth, it.maxHeight, dev.nitrate.core.playback.Decoders.describe(it.decoderName).text(),
                 )
             }
             val limits = listOfNotNull(
