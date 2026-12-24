@@ -40,6 +40,15 @@ if [[ ! -d "$JNI/ffmpeg/.git" ]]; then
     git clone --depth 1 --branch "$FFMPEG_BRANCH" https://git.ffmpeg.org/ffmpeg.git "$JNI/ffmpeg" \
         || git clone --depth 1 --branch "$FFMPEG_BRANCH" https://github.com/FFmpeg/FFmpeg.git "$JNI/ffmpeg"
 fi
+# Nitrate's own changes to FFmpeg (LGPL, like FFmpeg): threads for the VC-1 decoder.
+for patch in "$ROOT"/ffmpeg-decoder/patches/*.patch; do
+    if git -C "$JNI/ffmpeg" apply --reverse --check "$patch" 2>/dev/null; then
+        echo "Already applied: $(basename "$patch")"
+    else
+        git -C "$JNI/ffmpeg" apply "$patch" \
+            || { echo "$(basename "$patch") doesn't apply: delete $JNI/ffmpeg for a fresh copy, or update the patch to $FFMPEG_BRANCH"; exit 1; }
+    fi
+done
 # dav1d, built static for each ABI with the NDK's compiler, installed beside FFmpeg's libraries.
 DAV1D_SRC="$JNI/dav1d-src"
 if [[ ! -d "$DAV1D_SRC/.git" ]]; then

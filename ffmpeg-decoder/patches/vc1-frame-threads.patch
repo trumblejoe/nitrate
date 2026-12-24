@@ -1,0 +1,502 @@
+Frame threading for the VC-1 (and WMV3) decoder, for FFmpeg release/6.0.
+
+Nitrate's own change to FFmpeg (December 2026), under FFmpeg's licence, the LGPL 2.1 or later.
+FFmpeg decodes VC-1 on one thread only. With this, each progressive picture is decoded on a
+thread of its own, which waits for the rows it needs of the pictures it refers to. Interlaced
+pictures are still decoded one at a time. tools/build-ffmpeg.sh applies it; how it was checked,
+and what to check when FFmpeg is updated, is in ffmpeg-decoder/README.md.
+
+diff --git a/libavcodec/vc1.c b/libavcodec/vc1.c
+index d4014d2..e63e912 100644
+--- a/libavcodec/vc1.c
++++ b/libavcodec/vc1.c
+@@ -1045,8 +1045,10 @@ int ff_vc1_parse_frame_header_adv(VC1Context *v, GetBitContext* gb)
+                 if (v->intcomp) {
+                     v->lumscale = get_bits(gb, 6);
+                     v->lumshift = get_bits(gb, 6);
+-                    INIT_LUT(v->lumscale, v->lumshift, v->last_luty[0], v->last_lutuv[0], 1);
+-                    INIT_LUT(v->lumscale, v->lumshift, v->last_luty[1], v->last_lutuv[1], 1);
++                    if (!v->pic_header_flag) {
++                        INIT_LUT(v->lumscale, v->lumshift, v->last_luty[0], v->last_lutuv[0], 1);
++                        INIT_LUT(v->lumscale, v->lumshift, v->last_luty[1], v->last_lutuv[1], 1);
++                    }
+                     v->last_use_ic = 1;
+                 }
+                 status = bitplane_decoding(v->s.mbskip_table, &v->skip_is_raw, v);
+@@ -1105,7 +1107,10 @@ int ff_vc1_parse_frame_header_adv(VC1Context *v, GetBitContext* gb)
+                     v->lumscale2 = v->lumscale;
+                     v->lumshift2 = v->lumshift;
+                 }
+-                if (v->field_mode && v->second_field) {
++                if (v->pic_header_flag) {
++                    /* The tables are chained: a picture header repeated by a
++                     * slice must not apply the compensation a second time. */
++                } else if (v->field_mode && v->second_field) {
+                     if (v->cur_field_type) {
+                         INIT_LUT(v->lumscale , v->lumshift , v->curr_luty[v->cur_field_type^1], v->curr_lutuv[v->cur_field_type^1], 0);
+                         INIT_LUT(v->lumscale2, v->lumshift2, v->last_luty[v->cur_field_type  ], v->last_lutuv[v->cur_field_type  ], 1);
+diff --git a/libavcodec/vc1.h b/libavcodec/vc1.h
+index 3b6be78..c5099c9 100644
+--- a/libavcodec/vc1.h
++++ b/libavcodec/vc1.h
+@@ -396,6 +396,13 @@ typedef struct VC1Context{
+ 
+     int parse_only;              ///< Context is used within parser
+     int resync_marker;           ///< could this stream contain resync markers
++
++    /**
++     * Frame threading: set while the rows of the current picture are being
++     * decoded in order, so that they can be reported to the threads decoding
++     * the pictures that refer to it.
++     */
++    int report_progress;
+ } VC1Context;
+ 
+ /**
+diff --git a/libavcodec/vc1_block.c b/libavcodec/vc1_block.c
+index 1baa6a9..8d27645 100644
+--- a/libavcodec/vc1_block.c
++++ b/libavcodec/vc1_block.c
+@@ -31,6 +31,7 @@
+ #include "mpegvideo.h"
+ #include "mpegvideodec.h"
+ #include "msmpeg4_vc1_data.h"
++#include "threadframe.h"
+ #include "unary.h"
+ #include "vc1.h"
+ #include "vc1_pred.h"
+@@ -2533,6 +2534,20 @@ static int vc1_decode_b_mb_intfr(VC1Context *v)
+     return 0;
+ }
+ 
++/**
++ * Frame threading: report the rows that are final once row s->mb_y is decoded.
++ * Overlap smoothing and the loop filter trail decoding by up to two rows,
++ * except at the end of a slice, which they never cross.
++ */
++static void vc1_report_row(VC1Context *v)
++{
++    MpegEncContext *s = &v->s;
++
++    if (v->report_progress && !s->er.error_occurred)
++        ff_thread_report_progress(&s->current_picture_ptr->tf,
++                                  s->mb_y == s->end_mb_y - 1 ? s->mb_y : s->mb_y - 2, 0);
++}
++
+ /** Decode blocks of I-frame
+  */
+ static void vc1_decode_i_blocks(VC1Context *v)
+@@ -2646,6 +2661,7 @@ static void vc1_decode_i_blocks(VC1Context *v)
+         }
+ 
+         s->first_slice_line = 0;
++        vc1_report_row(v);
+     }
+ 
+     /* This is intentionally mb_height and not end_mb_y - unlike in advanced
+@@ -2786,6 +2802,7 @@ static int vc1_decode_i_blocks_adv(VC1Context *v)
+             inc_blk_idx(v->cur_blk_idx);
+         }
+         s->first_slice_line = 0;
++        vc1_report_row(v);
+     }
+ 
+     ff_er_add_slice(&s->er, 0, s->start_mb_y << v->field_mode, s->mb_width - 1,
+@@ -2876,6 +2893,7 @@ static void vc1_decode_p_blocks(VC1Context *v)
+                 v->luma_mv - s->mb_stride,
+                 sizeof(v->luma_mv_base[0]) * 2 * s->mb_stride);
+         s->first_slice_line = 0;
++        vc1_report_row(v);
+     }
+     ff_er_add_slice(&s->er, 0, s->start_mb_y << v->field_mode, s->mb_width - 1,
+                     (s->end_mb_y << v->field_mode) - 1, ER_MB_END);
+@@ -2912,6 +2930,9 @@ static void vc1_decode_b_blocks(VC1Context *v)
+ 
+     s->first_slice_line = 1;
+     for (s->mb_y = s->start_mb_y; s->mb_y < s->end_mb_y; s->mb_y++) {
++        /* direct mode reads the motion vectors of the next picture's same row */
++        if (v->fcm == PROGRESSIVE)
++            ff_thread_await_progress(&s->next_picture.tf, s->mb_y, 0);
+         s->mb_x = 0;
+         init_block_index(v);
+         for (; s->mb_x < s->mb_width; s->mb_x++) {
+@@ -2972,10 +2993,17 @@ static void vc1_decode_skip_blocks(VC1Context *v)
+         s->mb_x = 0;
+         init_block_index(v);
+         update_block_index(s);
++        if (v->fcm == PROGRESSIVE)
++            ff_thread_await_progress(&s->last_picture.tf, s->mb_y, 0);
++        /* B-frames may take their direct motion vectors from here */
++        for (int i = 0; i < 2; i++)
++            memset(s->current_picture.motion_val[1][s->block_index[2 * i]], 0,
++                   2 * s->mb_width * sizeof(*s->current_picture.motion_val[1]));
+         memcpy(s->dest[0], s->last_picture.f->data[0] + s->mb_y * 16 * s->linesize,   s->linesize   * 16);
+         memcpy(s->dest[1], s->last_picture.f->data[1] + s->mb_y *  8 * s->uvlinesize, s->uvlinesize *  8);
+         memcpy(s->dest[2], s->last_picture.f->data[2] + s->mb_y *  8 * s->uvlinesize, s->uvlinesize *  8);
+         s->first_slice_line = 0;
++        vc1_report_row(v);
+     }
+ }
+ 
+diff --git a/libavcodec/vc1_mc.c b/libavcodec/vc1_mc.c
+index 1b8d879..0872624 100644
+--- a/libavcodec/vc1_mc.c
++++ b/libavcodec/vc1_mc.c
+@@ -30,8 +30,28 @@
+ #include "h264chroma.h"
+ #include "mathops.h"
+ #include "mpegvideo.h"
++#include "threadframe.h"
+ #include "vc1.h"
+ 
++/**
++ * Frame threading: wait until the reference picture is decoded down to the
++ * given lines (the last ones motion compensation reads). Interlaced pictures
++ * only start once their references are complete, see vc1_decode_frame().
++ */
++static av_always_inline void vc1_await_reference(VC1Context *v, int dir,
++                                                 int last_y, int last_uvy)
++{
++    MpegEncContext *s = &v->s;
++
++    if (v->fcm == PROGRESSIVE && HAVE_THREADS &&
++        s->avctx->active_thread_type & FF_THREAD_FRAME) {
++        const Picture *ref = dir ? &s->next_picture : &s->last_picture;
++        int mb_y = FFMAX(last_y >> 4, last_uvy >> 3);
++
++        ff_thread_await_progress(&ref->tf, av_clip(mb_y, 0, s->mb_height - 1), 0);
++    }
++}
++
+ static av_always_inline void vc1_scale_luma(uint8_t *srcY,
+                                             int k, int linesize)
+ {
+@@ -272,6 +292,9 @@ void ff_vc1_mc_1mv(VC1Context *v, int dir)
+         }
+     }
+ 
++    /* the luma filter reads two lines, the chroma one one, below the block */
++    vc1_await_reference(v, dir, src_y + 15 + 2, uvsrc_y + 7 + 1);
++
+     srcY += src_y   * s->linesize   + src_x;
+     srcU += uvsrc_y * s->uvlinesize + uvsrc_x;
+     srcV += uvsrc_y * s->uvlinesize + uvsrc_x;
+@@ -553,6 +576,8 @@ void ff_vc1_mc_4mv_luma(VC1Context *v, int n, int dir, int avg)
+             src_y = av_clip(src_y, -18, s->avctx->coded_height + 1);
+     }
+ 
++    vc1_await_reference(v, dir, src_y + 7 + 2, 0);
++
+     srcY += src_y * s->linesize + src_x;
+     if (v->field_mode && v->ref_field_type[dir])
+         srcY += linesize;
+@@ -723,6 +748,8 @@ void ff_vc1_mc_4mv_chroma(VC1Context *v, int dir)
+         return;
+     }
+ 
++    vc1_await_reference(v, dir, 0, uvsrc_y + 7 + 1);
++
+     srcU += uvsrc_y * s->uvlinesize + uvsrc_x;
+     srcV += uvsrc_y * s->uvlinesize + uvsrc_x;
+ 
+@@ -1058,6 +1085,8 @@ void ff_vc1_interp_mc(VC1Context *v)
+         }
+     }
+ 
++    vc1_await_reference(v, 1, src_y + 15 + 2, uvsrc_y + 7 + 1);
++
+     srcY += src_y   * s->linesize   + src_x;
+     srcU += uvsrc_y * s->uvlinesize + uvsrc_x;
+     srcV += uvsrc_y * s->uvlinesize + uvsrc_x;
+diff --git a/libavcodec/vc1_pred.c b/libavcodec/vc1_pred.c
+index ad2caf6..db753e7 100644
+--- a/libavcodec/vc1_pred.c
++++ b/libavcodec/vc1_pred.c
+@@ -302,7 +302,7 @@ void ff_vc1_pred_mv(VC1Context *v, int n, int dmv_x, int dmv_y,
+ 
+     if (a_valid) {
+         A = s->current_picture.motion_val[dir][xy - wrap + v->blocks_off];
+-        a_f = v->mv_f[dir][xy - wrap + v->blocks_off];
++        a_f = v->field_mode && v->mv_f[dir][xy - wrap + v->blocks_off];
+         num_oppfield  += a_f;
+         num_samefield += 1 - a_f;
+         field_predA[0] = A[0];
+@@ -313,7 +313,7 @@ void ff_vc1_pred_mv(VC1Context *v, int n, int dmv_x, int dmv_y,
+     }
+     if (b_valid) {
+         B = s->current_picture.motion_val[dir][xy - wrap + off + v->blocks_off];
+-        b_f = v->mv_f[dir][xy - wrap + off + v->blocks_off];
++        b_f = v->field_mode && v->mv_f[dir][xy - wrap + off + v->blocks_off];
+         num_oppfield  += b_f;
+         num_samefield += 1 - b_f;
+         field_predB[0] = B[0];
+@@ -324,7 +324,7 @@ void ff_vc1_pred_mv(VC1Context *v, int n, int dmv_x, int dmv_y,
+     }
+     if (c_valid) {
+         C = s->current_picture.motion_val[dir][xy - 1 + v->blocks_off];
+-        c_f = v->mv_f[dir][xy - 1 + v->blocks_off];
++        c_f = v->field_mode && v->mv_f[dir][xy - 1 + v->blocks_off];
+         num_oppfield  += c_f;
+         num_samefield += 1 - c_f;
+         field_predC[0] = C[0];
+diff --git a/libavcodec/vc1dec.c b/libavcodec/vc1dec.c
+index 5cb4c54..c3abb56 100644
+--- a/libavcodec/vc1dec.c
++++ b/libavcodec/vc1dec.c
+@@ -41,6 +41,8 @@
+ #include "msmpeg4_vc1_data.h"
+ #include "profiles.h"
+ #include "simple_idct.h"
++#include "thread.h"
++#include "threadframe.h"
+ #include "vc1.h"
+ #include "vc1data.h"
+ #include "vc1_vlc_data.h"
+@@ -419,21 +421,16 @@ static enum AVPixelFormat vc1_get_format(AVCodecContext *avctx)
+     return ff_get_format(avctx, avctx->codec->pix_fmts);
+ }
+ 
+-av_cold int ff_vc1_decode_init(AVCodecContext *avctx)
++/** Allocate everything that depends on the picture size. */
++static av_cold int vc1_init_context(AVCodecContext *avctx)
+ {
+     VC1Context *const v = avctx->priv_data;
+     MpegEncContext *const s = &v->s;
+     int ret;
+ 
+-    ret = av_image_check_size(avctx->width, avctx->height, 0, avctx);
+-    if (ret < 0)
+-        return ret;
+-
+     ff_mpv_decode_init(s, avctx);
+     ff_mpv_idct_init(s);
+ 
+-    avctx->pix_fmt = vc1_get_format(avctx);
+-
+     ret = ff_mpv_common_init(s);
+     if (ret < 0)
+         return ret;
+@@ -454,6 +451,93 @@ av_cold int ff_vc1_decode_init(AVCodecContext *avctx)
+     return 0;
+ }
+ 
++av_cold int ff_vc1_decode_init(AVCodecContext *avctx)
++{
++    int ret = av_image_check_size(avctx->width, avctx->height, 0, avctx);
++    if (ret < 0)
++        return ret;
++
++    avctx->pix_fmt = vc1_get_format(avctx);
++
++    return vc1_init_context(avctx);
++}
++
++#if HAVE_THREADS
++/**
++ * Frame threading: take over what the next picture needs from the one before.
++ *
++ * src may already be decoding a progressive picture, so only what is settled
++ * before ff_thread_finish_setup() (or, for the fields a slice header repeats,
++ * written again with the same value) may be read here.
++ */
++static int vc1_update_thread_context(AVCodecContext *dst,
++                                     const AVCodecContext *src)
++{
++    VC1Context       *const v  = dst->priv_data;
++    const VC1Context *const v1 = src->priv_data;
++    MpegEncContext       *const s  = &v->s;
++    const MpegEncContext *const s1 = &v1->s;
++    int ret;
++
++    if (dst == src)
++        return 0;
++
++    /* entry point header */
++    v->broken_link      = v1->broken_link;
++    v->closed_entry     = v1->closed_entry;
++    v->panscanflag      = v1->panscanflag;
++    v->refdist_flag     = v1->refdist_flag;
++    s->loop_filter      = s1->loop_filter;
++    v->fastuvmc         = v1->fastuvmc;
++    v->extended_mv      = v1->extended_mv;
++    v->dquant           = v1->dquant;
++    v->vstransform      = v1->vstransform;
++    v->overlap          = v1->overlap;
++    v->quantizer_mode   = v1->quantizer_mode;
++    v->extended_dmv     = v1->extended_dmv;
++    v->range_mapy_flag  = v1->range_mapy_flag;
++    v->range_mapy       = v1->range_mapy;
++    v->range_mapuv_flag = v1->range_mapuv_flag;
++    v->range_mapuv      = v1->range_mapuv;
++
++    /* picture header fields that later pictures build on */
++    v->rnd      = v1->rnd;
++    v->refdist  = v1->refdist;
++    v->dmvrange = v1->dmvrange;
++
++    /* intensity compensation of the reference pictures */
++    v->last_use_ic = v1->last_use_ic;
++    v->next_use_ic = v1->next_use_ic;
++    memcpy(v->last_luty,  v1->last_luty,  sizeof(v->last_luty));
++    memcpy(v->last_lutuv, v1->last_lutuv, sizeof(v->last_lutuv));
++    memcpy(v->next_luty,  v1->next_luty,  sizeof(v->next_luty));
++    memcpy(v->next_lutuv, v1->next_lutuv, sizeof(v->next_lutuv));
++
++    if (s->context_initialized &&
++        (!s1->context_initialized ||
++         s->width != s1->width || s->height != s1->height))
++        ff_vc1_decode_end(dst);
++    if (!s1->context_initialized)
++        return 0;
++    if (!s->context_initialized && (ret = vc1_init_context(dst)) < 0)
++        return ret;
++
++    s->h_edge_pos = s1->h_edge_pos;
++    s->v_edge_pos = s1->v_edge_pos;
++
++    /* field flags of the next reference's motion vectors, for direct mode;
++     * only written by field pictures, which are complete by now */
++    if (v->interlace) {
++        int mb_height = FFALIGN(s->height + 15 >> 4, 2);
++        int size      = s->b8_stride * (mb_height * 2 + 1) + s->mb_stride * (mb_height + 1) * 2;
++        int offset    = s->b8_stride + 1;
++        memcpy(v->mv_f_next[0] - offset, v1->mv_f_next[0] - offset, 2 * size);
++    }
++
++    return ff_mpeg_update_thread_context(dst, src);
++}
++#endif
++
+ av_cold void ff_vc1_init_transposed_scantables(VC1Context *v)
+ {
+     int i;
+@@ -828,7 +912,7 @@ static int vc1_decode_frame(AVCodecContext *avctx, AVFrame *pict,
+     MpegEncContext *s = &v->s;
+     uint8_t *buf2 = NULL;
+     const uint8_t *buf_start = buf, *buf_start_second_field = NULL;
+-    int mb_height, n_slices1=-1;
++    int mb_height, n_slices1=-1, frame_started = 0;
+     struct {
+         uint8_t *buf;
+         GetBitContext gb;
+@@ -837,7 +921,8 @@ static int vc1_decode_frame(AVCodecContext *avctx, AVFrame *pict,
+         int raw_size;
+     } *slices = NULL, *tmp;
+ 
+-    v->second_field = 0;
++    v->second_field    = 0;
++    v->report_progress = 0;
+ 
+     if(s->avctx->flags & AV_CODEC_FLAG_LOW_DELAY)
+         s->low_delay = 1;
+@@ -1071,6 +1156,7 @@ static int vc1_decode_frame(AVCodecContext *avctx, AVFrame *pict,
+     if ((ret = ff_mpv_frame_start(s, avctx)) < 0) {
+         goto err;
+     }
++    frame_started = 1;
+ 
+     v->s.current_picture_ptr->field_picture = v->field_mode;
+     v->s.current_picture_ptr->f->interlaced_frame = (v->fcm != PROGRESSIVE);
+@@ -1088,6 +1174,22 @@ static int vc1_decode_frame(AVCodecContext *avctx, AVFrame *pict,
+         s->current_picture_ptr->f->repeat_pict = v->rptfrm * 2;
+     }
+ 
++    if (!avctx->hwaccel) {
++        if (v->fcm == PROGRESSIVE) {
++            /* The next thread may start: it waits for the rows it needs. */
++            v->report_progress = s->current_picture_ptr->reference;
++            ff_thread_finish_setup(avctx);
++        } else {
++            /* Interlaced pictures are decoded one at a time. The setup ends
++             * with the picture, as its fields refer to each other and to
++             * state that lives in the context. */
++            if (s->last_picture_ptr)
++                ff_thread_await_progress(&s->last_picture_ptr->tf, INT_MAX, 0);
++            if (s->pict_type == AV_PICTURE_TYPE_B)
++                ff_thread_await_progress(&s->next_picture_ptr->tf, INT_MAX, 0);
++        }
++    }
++
+     if (avctx->hwaccel) {
+         s->mb_y = 0;
+         if (v->field_mode && buf_start_second_field) {
+@@ -1233,6 +1335,7 @@ static int vc1_decode_frame(AVCodecContext *avctx, AVFrame *pict,
+                     av_log(v->s.avctx, AV_LOG_ERROR, "Slice %d starts beyond "
+                            "picture boundary (%d >= %d)\n", i,
+                            slices[i - 1].mby_start, mb_height);
++                    v->report_progress = 0;
+                     continue;
+                 }
+                 v->second_field = 1;
+@@ -1252,6 +1355,7 @@ static int vc1_decode_frame(AVCodecContext *avctx, AVFrame *pict,
+                         ret = AVERROR_INVALIDDATA;
+                         if (avctx->err_recognition & AV_EF_EXPLODE)
+                             goto err;
++                        v->report_progress = 0;
+                         continue;
+                     }
+                 } else if (get_bits1(&s->gb)) {
+@@ -1261,6 +1365,7 @@ static int vc1_decode_frame(AVCodecContext *avctx, AVFrame *pict,
+                         ret = AVERROR_INVALIDDATA;
+                         if (avctx->err_recognition & AV_EF_EXPLODE)
+                             goto err;
++                        v->report_progress = 0;
+                         continue;
+                     }
+                 }
+@@ -1273,18 +1378,21 @@ static int vc1_decode_frame(AVCodecContext *avctx, AVFrame *pict,
+             else {
+                 if (i >= n_slices) {
+                     av_log(v->s.avctx, AV_LOG_ERROR, "first field slice count too large\n");
++                    v->report_progress = 0;
+                     continue;
+                 }
+                 s->end_mb_y = (i == n_slices1 + 1) ? mb_height : FFMIN(mb_height, slices[i].mby_start % mb_height);
+             }
+             if (s->end_mb_y <= s->start_mb_y) {
+                 av_log(v->s.avctx, AV_LOG_ERROR, "end mb y %d %d invalid\n", s->end_mb_y, s->start_mb_y);
++                v->report_progress = 0;
+                 continue;
+             }
+             if (((s->pict_type == AV_PICTURE_TYPE_P && !v->p_frame_skipped) ||
+                  (s->pict_type == AV_PICTURE_TYPE_B && !v->bi_type)) &&
+                 !v->cbpcy_vlc) {
+                 av_log(v->s.avctx, AV_LOG_ERROR, "missing cbpcy_vlc\n");
++                v->report_progress = 0;
+                 continue;
+             }
+             ff_vc1_decode_blocks(v);
+@@ -1362,6 +1470,9 @@ end:
+     return buf_size;
+ 
+ err:
++    /* never leave another thread waiting for this picture */
++    if (frame_started)
++        ff_thread_report_progress(&s->current_picture_ptr->tf, INT_MAX, 0);
+     av_free(buf2);
+     for (i = 0; i < n_slices; i++)
+         av_free(slices[i].buf);
+@@ -1401,7 +1512,10 @@ const FFCodec ff_vc1_decoder = {
+     .close          = ff_vc1_decode_end,
+     FF_CODEC_DECODE_CB(vc1_decode_frame),
+     .flush          = ff_mpeg_flush,
+-    .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_DELAY,
++    UPDATE_THREAD_CONTEXT(vc1_update_thread_context),
++    .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_DELAY |
++                      AV_CODEC_CAP_FRAME_THREADS,
++    .caps_internal  = FF_CODEC_CAP_ALLOCATE_PROGRESS,
+     .p.pix_fmts     = vc1_hwaccel_pixfmt_list_420,
+     .hw_configs     = (const AVCodecHWConfigInternal *const []) {
+ #if CONFIG_VC1_DXVA2_HWACCEL
+@@ -1438,7 +1552,10 @@ const FFCodec ff_wmv3_decoder = {
+     .close          = ff_vc1_decode_end,
+     FF_CODEC_DECODE_CB(vc1_decode_frame),
+     .flush          = ff_mpeg_flush,
+-    .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_DELAY,
++    UPDATE_THREAD_CONTEXT(vc1_update_thread_context),
++    .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_DELAY |
++                      AV_CODEC_CAP_FRAME_THREADS,
++    .caps_internal  = FF_CODEC_CAP_ALLOCATE_PROGRESS,
+     .p.pix_fmts     = vc1_hwaccel_pixfmt_list_420,
+     .hw_configs     = (const AVCodecHWConfigInternal *const []) {
+ #if CONFIG_WMV3_DXVA2_HWACCEL

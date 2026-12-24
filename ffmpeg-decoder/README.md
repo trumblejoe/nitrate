@@ -29,6 +29,28 @@ decoders are then left out for that format (`PlaybackSession`'s codec selector).
 Updating Media3: copy the new extension sources over these (keeping the video renderer out) and
 re-run `tools/build-ffmpeg.sh`.
 
+## Threads for VC-1
+
+FFmpeg's VC-1 decoder uses one thread, which is too little for 1080p on a TV box.
+`patches/vc1-frame-threads.patch` (Nitrate's own, LGPL like FFmpeg) gives it frame threads, as
+FFmpeg's H.264 and MPEG-4 decoders have; `tools/build-ffmpeg.sh` applies it, and the renderer's
+thread count (one per core, up to 8) then counts for VC-1 too.
+
+- A progressive picture lets the next one start once its header is read. Motion compensation waits
+  for the rows it reads of the reference picture, and a row is reported two rows late, because
+  overlap smoothing and the loop filter still change the rows above the one being decoded.
+- Interlaced pictures are decoded one at a time (their fields refer to each other). Nitrate leaves
+  interlaced video to the server anyway.
+- Two small corrections come with it, so that the result never depends on which thread decoded what:
+  a picture header repeated by a slice no longer applies intensity compensation twice, and a skipped
+  picture counts as having no motion.
+
+When FFmpeg or the patch changes, compare `ffmpeg -threads N -f framecrc` with the unpatched
+decoder's output, for several N, on FFmpeg's own samples (fate-suite.ffmpeg.org/vc1,
+samples.ffmpeg.org/V-codecs/WVC1), and run a build with `--toolchain=gcc-tsan`. Only pictures with
+damaged data may differ (`rtvc1.vc1`, and the last picture of `wrong-size-vc1.m2ts`): there the
+decoder uses what an earlier picture left behind.
+
 ## Dolby Digital encoder
 
 The same FFmpeg build has one encoder, Dolby Digital (AC-3, FFmpeg's own, LGPL): `Ac3Encoder`

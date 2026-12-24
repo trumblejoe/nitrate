@@ -20,7 +20,8 @@ object OpenSource {
             note = "Decodes DTS, Dolby TrueHD, Dolby Digital (Plus), ALAC, MPEG audio (MP1, MP2, MP3) and Opus with more than two channels, and H.264 (including 10-bit), MPEG-2, " +
                 "MPEG-4 Part 2, VC-1, VP9 and (through dav1d) AV1 video up to 1080p, when the device cannot; and encodes processed audio to Dolby Digital " +
                 "(its AC-3 encoder) where that is chosen. Built from FFmpeg release/6.0 with only " +
-                "those decoders and that encoder (plus libswscale and libswresample) and nothing GPL or non-free; it is a separate library " +
+                "those decoders and that encoder (plus libswscale and libswresample) and nothing GPL or non-free, and with Nitrate's own change, " +
+                "under the same licence, that decodes VC-1 on several threads (ffmpeg-decoder/patches); it is a separate library " +
                 "(libffmpegJNI.so) the app loads at run time. Source: https://ffmpeg.org/download.html; build script and " +
                 "options: tools/build-ffmpeg.sh in https://github.com/trumblejoe/nitrate.",
         ),
