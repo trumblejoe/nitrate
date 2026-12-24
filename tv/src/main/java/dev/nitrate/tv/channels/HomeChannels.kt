@@ -30,9 +30,10 @@ import java.util.concurrent.TimeUnit
 /**
  * Puts Nitrate on the Android TV home screen: what to carry on with in the system "Play Next"
  * row, and a "Nitrate" channel of new things to start. Selecting either opens the app through a
- * `nitrate://` link ([TvLinks]).
+ * `nitrate://` link ([TvLinks]). Anyone in the room sees it: titles go out as [AppContainer.shownOutside] gives them.
  */
-class HomeChannels(private val context: Context, private val server: MediaServer) {
+class HomeChannels(private val context: Context, private val container: AppContainer) {
+    private val server: MediaServer get() = container.server
     private val prefs = context.getSharedPreferences("home_channels", Context.MODE_PRIVATE)
     private val helper = PreviewChannelHelper(context)
 
@@ -44,6 +45,7 @@ class HomeChannels(private val context: Context, private val server: MediaServer
             return
         }
         val content = HomeChannelContent.from(dev.nitrate.core.diagnostics.withQueryOrigin("TV home screen channels") { server.watchingRows(latest = true) })
+            .shownAs(container::shownOutside)
         syncWatchNext(content.watchNext)
         syncChannel(content.channel)
     }
@@ -56,6 +58,10 @@ class HomeChannels(private val context: Context, private val server: MediaServer
         channelId()?.let { channel -> storedIds(PROGRAMS).forEach { runCatching { helper.deletePreviewProgram(it) } }; prefs.edit().remove(PROGRAMS).apply(); runCatching { helper.deletePreviewChannel(channel) } }
         prefs.edit().remove(CHANNEL).apply()
     }
+
+    /** How many titles stand on the home screen now, in Play Next and the channel together (for the device checks). */
+    fun showing(): Int = listOf(TvContractCompat.WatchNextPrograms.CONTENT_URI, TvContractCompat.PreviewPrograms.CONTENT_URI)
+        .sumOf { uri -> context.contentResolver.query(uri, null, null, null, null)?.use { it.count } ?: 0 }
 
     private fun supported() = context.packageManager.hasSystemFeature("android.software.leanback")
 
@@ -176,7 +182,7 @@ class HomeChannelsWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val container = (applicationContext as? AppContainer.Owner)?.container ?: return Result.failure()
         if (container.server.userId == null) container.server.restoreSession()
-        return runCatching { HomeChannels(applicationContext, container.server).sync() }.fold({ Result.success() }, { Result.retry() })
+        return runCatching { HomeChannels(applicationContext, container).sync() }.fold({ Result.success() }, { Result.retry() })
     }
 }
 

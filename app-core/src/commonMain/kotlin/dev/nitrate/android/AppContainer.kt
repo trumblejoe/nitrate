@@ -2208,6 +2208,27 @@ class AppContainer(
         }
     }
 
+    /**
+     * [items] as they may stand outside the app, where anyone in the room sees them (the TV's home
+     * screen): by the same spoiler rules as every screen, without what the parent PIN locks (even while it's
+     * unlocked in the app). Pictures can't be blurred there: a spoiler shows its show's instead. Everything is
+     * asked for afresh, as the app may be closed; it throws when that fails, so nothing is shown by half the rules.
+     */
+    suspend fun shownOutside(items: List<dev.nitrate.core.model.MediaItem>): List<dev.nitrate.core.model.MediaItem> {
+        val user = server.userId ?: return emptyList()
+        val prefs = displaySettings.prefs(user).first()
+        val groups = server.companion()?.features?.contains(dev.nitrate.core.partners.WatchPartners.FEATURE) == true
+        val info = if (groups) server.partners() else null
+        val standings = if (groups) server.groupStandings() else emptyMap()
+        playlists.loadRecords()
+        return family.shownLocked(items).map { item ->
+            val name = dev.nitrate.core.partners.Spoilers.name(item).string()
+            dev.nitrate.core.partners.Spoilers.safe(item, prefs, emptyList(), info, blurs = false, written = { name }) {
+                dev.nitrate.core.partners.PartLock.of(it, info, standings) != null
+            }
+        }
+    }
+
     /** A child's screen time and bedtime on this device, while their display profile is in use (Settings → Family). */
     val childTime by lazy {
         dev.nitrate.android.family.ChildTime(

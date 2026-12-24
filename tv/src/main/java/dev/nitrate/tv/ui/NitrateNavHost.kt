@@ -948,13 +948,15 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         )
     }
     // The home screen channel and Play Next row follow what's watched.
-    val homeChannels = remember { dev.nitrate.tv.channels.HomeChannels(context, container.server) }
+    val homeChannels = remember { dev.nitrate.tv.channels.HomeChannels(context, container) }
     LaunchedEffect(account?.id) {
         homeChannels.schedule()
         homeChannels.refreshSoon()
     }
     val leftPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == false
     LaunchedEffect(leftPlayer) { if (leftPlayer) homeChannels.refreshSoon() }
+    // On the way out to the home screen: what was marked, locked or set to hide spoilers in the meantime.
+    LaunchedEffect(appVisible) { if (!appVisible) homeChannels.refreshSoon() }
     // A Group Watch Session joined: its part plays (through the guards) from where this player starts, waiting for the countdown.
     LaunchedEffect(Unit) {
         container.groupSessions.openRequests.collect { open ->

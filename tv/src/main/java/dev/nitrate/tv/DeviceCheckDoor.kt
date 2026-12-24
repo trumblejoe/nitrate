@@ -3,6 +3,7 @@ package dev.nitrate.tv
 import dev.nitrate.android.checks.CheckDoor
 import dev.nitrate.android.playback.PlaybackSession
 import dev.nitrate.android.words.string
+import dev.nitrate.tv.channels.HomeChannels
 import dev.nitrate.tv.ui.TvRequest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,6 +20,8 @@ class DeviceCheckDoor : CheckDoor(BuildConfig.VERSION_NAME) {
     override suspend fun answer(what: String?, id: String?): JSONObject? = when (what) {
         "play" -> play(id!!)
         "played" -> played(id!!)
+        // How many titles Nitrate has on the TV's own home screen.
+        "homescreen" -> JSONObject().put("titles", HomeChannels(app, container).showing())
         else -> null
     }
 

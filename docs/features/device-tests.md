@@ -45,6 +45,8 @@ Each app has a small content provider, `DeviceCheckDoor` (`content://<app id>.de
 
 With the television or receiver off, the Fire TV sees no HDR and no surround output, so those plays say less. The player's controls aren't checked on the owner's TV: that takes real plays, which would count as watched there.
 
+On the emulator only, the TV's home screen must have titles from Nitrate (the Play Next row and its channel).
+
 ## The phone app
 
 `PhoneChecks`, on a Pixel 6 emulator in the same workflow (job `phone`, results in the `phone-results` artifact), each night main has changed. It plays for real, so it is never run on anyone's own phone or server. A crash or "not responding" fails the check it happened in, and a frame of 0.7 s or more while moving is a warning, as on the TV.

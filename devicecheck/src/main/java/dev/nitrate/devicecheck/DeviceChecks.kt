@@ -49,10 +49,19 @@ class DeviceChecks {
                 titles.optJSONArray("without").strings().takeIf { it.isNotEmpty() }?.let {
                     run.report.add(Finding("Kinds of file not tried", Outcome.SKIPPED, "The library has none (looking through its first few thousand titles): ${it.joinToString()}"))
                 }
+                // A Fire TV's home screen has no place for it.
+                if (args.getString("server") != null) run.check("On the TV's home screen") { homeScreen() }
                 // Real plays, which count as watched: only on the emulator, never in the owner's history.
                 if (args.getString("server") != null) title("start")?.let { (id, _) -> playerControls(id) }
             }
         }
+    }
+
+    /** Nitrate's titles on the TV's own home screen, put there by a background job a few seconds after signing in. */
+    private fun homeScreen(): Finding {
+        fun titles() = door.ask("homescreen").getInt("titles")
+        if (!remote.waitFor(60_000) { titles() > 0 }) error("Nitrate has put nothing on the TV's home screen (${titles()} titles)")
+        return Finding("", Outcome.PASSED, "", mapOf("Titles" to "${titles()}"))
     }
 
     private fun opens(): Finding {

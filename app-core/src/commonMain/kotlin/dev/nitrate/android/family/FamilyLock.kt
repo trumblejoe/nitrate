@@ -75,10 +75,14 @@ class FamilyLock(private val profiles: ProfileStore, private val server: () -> M
      * [items] without the titles locked here (all of them while the lock is off or everything is
      * unlocked): what every list shows. Episodes' shows are looked up once each, together.
      */
-    suspend fun shown(items: List<MediaItem>): List<MediaItem> {
+    suspend fun shown(items: List<MediaItem>): List<MediaItem> = shown(items, unlocksState.value)
+
+    /** [items] without anything the lock covers, unlocked for now or not: for what stays on show after the app is left. */
+    suspend fun shownLocked(items: List<MediaItem>): List<MediaItem> = shown(items, Unlocks.NONE)
+
+    private suspend fun shown(items: List<MediaItem>, unlocks: Unlocks): List<MediaItem> {
         val settings = settings.first()
         if (!settings.on || items.isEmpty()) return items
-        val unlocks = unlocksState.value
         val now = clock()
         if (unlocks.everything(now)) return items
         val scale = scale()
